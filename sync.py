@@ -232,7 +232,27 @@ class Engine:
   if route=='pull':return self._pull(dev,b)
   if route=='push':return self._push(dev,b)
   if route=='blob':return self._blob(dev,b)
+  if route=='apk_manifest':return self._apk_manifest()
+  if route=='apk_chunk':return self._apk_chunk(b)
   raise SyncError('unknown_route')
+ # ---- Android app updates: this PC only relays the signed files from <data>/AndroidUpdates.
+ # The phone verifies the Ed25519 signature, APK hash and signing certificate itself.
+ APK_MANIFEST='kharchabook-android-updates.json';APK_CHUNK=384*1024
+ def _apk_dir(self):return Path(getattr(self,'updates_dir',None) or self.work.parent/'AndroidUpdates')
+ def _apk_manifest(self):
+  d=self._apk_dir();m=d/self.APK_MANIFEST;s=d/(self.APK_MANIFEST+'.sig')
+  if not (m.is_file() and s.is_file()) or m.stat().st_size>200_000:return {'available':False}
+  return {'available':True,'manifest':b64e(m.read_bytes()),'sig':b64e(s.read_bytes())}
+ def _apk_chunk(self,b):
+  name=str(b.get('apk') or '');idx=int(b.get('index') or 0)
+  if not re.fullmatch(r'[\w.\-]+\.apk',name) or idx<0:raise SyncError('bad_request')
+  f=self._apk_dir()/name
+  if not f.is_file():return {'error':'not_found','message':'The update file is not on the computer.'}
+  size=f.stat().st_size;total=max(1,-(-size//self.APK_CHUNK))
+  if idx>=total:raise SyncError('bad_request')
+  with open(f,'rb') as fh:
+   fh.seek(idx*self.APK_CHUNK);data=fh.read(self.APK_CHUNK)
+  return {'index':idx,'total':total,'size':size,'data':b64e(data)}
  def _hello(self):
   with self.connect() as c:db_id=(c.execute("SELECT value FROM app_meta WHERE key='db_id'").fetchone() or [''])[0]
   return {'server_id':self.server_id(),'db_id':db_id,'epoch':self.epoch(),'protocol':PROTOCOL,'min_protocol':MIN_PROTOCOL,'app_version':self.version,'time':store.now()}
