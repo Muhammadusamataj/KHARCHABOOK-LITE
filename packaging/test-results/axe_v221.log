@@ -1,0 +1,33 @@
+light / 
+   color-contrast(serious) x1: .side-status > span
+light /?view=ledger&id=sample-plot 
+   color-contrast(serious) x1: .side-status > span
+light /?view=registers 
+   color-contrast(serious) x1: .side-status > span
+light /?view=report&id=sample-plot 
+   color-contrast(serious) x1: .side-status > span
+light /?view=settings&section=categories 
+   color-contrast(serious) x1: .side-status > span
+light /?view=settings&section=updates 
+   color-contrast(serious) x1: .side-status > span
+light /?view=settings&section=general 
+   color-contrast(serious) x1: .side-status > span
+light /?view=settings&section=backup 
+   color-contrast(serious) x1: .side-status > span
+light /?view=settings&section=phone 
+   color-contrast(serious) x1: .side-status > span
+light /?view=history 
+   color-contrast(serious) x1: .side-status > span
+light /login OK
+dark / 
+   color-contrast(serious) x1: .side-status > span
+dark /?view=ledger&id=sample-plot OK
+dark /?view=registers OK
+dark /?view=report&id=sample-plot OK
+dark /?view=settings&section=categories OK
+dark /?view=settings&section=updates OK
+dark /?view=settings&section=general OK
+dark /?view=settings&section=backup OK
+dark /?view=settings&section=phone OK
+dark /?view=history OK
+dark /login OK

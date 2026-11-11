@@ -1,0 +1,110 @@
+test_auto_backup_due_logic_and_retention (test_backend.T.test_auto_backup_due_logic_and_retention) ... ok
+test_corrupt_database_enters_recovery_mode_and_restores (test_backend.T.test_corrupt_database_enters_recovery_mode_and_restores) ... ok
+test_csrf_and_dns_rebinding_blocked (test_backend.T.test_csrf_and_dns_rebinding_blocked) ... ok
+test_damaged_and_foreign_files_rejected (test_backend.T.test_damaged_and_foreign_files_rejected) ... ok
+test_excel_export_identical_to_v1 (test_backend.T.test_excel_export_identical_to_v1) ... ok
+test_excel_import_messy_sheet (test_backend.T.test_excel_import_messy_sheet) ... /usr/local/lib/python3.13/xml/etree/ElementTree.py:1667: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6287256c0>
+  return self.target.start(tag, attrib)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_excel_import_original_formats_round_trip (test_backend.T.test_excel_import_original_formats_round_trip) ... ok
+test_history_and_recovery (test_backend.T.test_history_and_recovery) ... ok
+test_lan_requires_passcode_and_protects_admin_actions (test_backend.T.test_lan_requires_passcode_and_protects_admin_actions) ... ok
+test_merge_duplicates_conflicts_and_deletions (test_backend.T.test_merge_duplicates_conflicts_and_deletions) ... ok
+test_migrate_v1_database_preserves_everything (test_backend.T.test_migrate_v1_database_preserves_everything) ... ok
+test_migrated_db_still_opens_with_old_schema_queries (test_backend.T.test_migrated_db_still_opens_with_old_schema_queries)
+Rollback safety: the v2.0 code paths (select * / explicit inserts) work on a migrated DB. ... <frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc629973010>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6286ed210>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6286ed3f0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6286ef3d0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_multiline_voucher_and_undo (test_backend.T.test_multiline_voucher_and_undo) ... ok
+test_new_install_has_no_demo_data (test_backend.T.test_new_install_has_no_demo_data) ... <frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6286ee2f0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_pdf_options_and_branding (test_backend.T.test_pdf_options_and_branding) ... ok
+test_performance_large_book (test_backend.T.test_performance_large_book) ...   20k entries /api/meta: 103 ms
+  20k entries /api/dashboard: 28 ms
+  20k entries /api/ledger/2739c528483549aa82e3d9b3c14da44c: 188 ms
+ok
+test_restore_raw_v1_database_file (test_backend.T.test_restore_raw_v1_database_file) ... /home/claude/src/KharchaBook_Lite/tests/test_backend.py:294: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc622d8cc70>
+  import gc;gc.collect()   # v1 leaves connections open; closing them checkpoints the WAL like quitting the app does
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/src/KharchaBook_Lite/tests/test_backend.py:294: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc622d8cb80>
+  import gc;gc.collect()   # v1 leaves connections open; closing them checkpoints the WAL like quitting the app does
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_same_register_name_on_two_pcs_is_merged (test_backend.T.test_same_register_name_on_two_pcs_is_merged) ... ok
+test_sample_data_is_flagged_and_removable (test_backend.T.test_sample_data_is_flagged_and_removable) ... ok
+test_transfer_to_new_pc_replace_is_exact (test_backend.T.test_transfer_to_new_pc_replace_is_exact) ... ok
+test_untouched_legacy_seed_is_flagged_not_deleted (test_backend.T.test_untouched_legacy_seed_is_flagged_not_deleted) ... <frozen importlib._bootstrap>:74: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6288c73d0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:74: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6288c74c0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:74: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6288c75b0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:74: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6288c76a0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:74: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6288c7790>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:74: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6288c7880>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:74: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6288c4f40>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_validation_messages (test_backend.T.test_validation_messages) ... ok
+test_custom_categories_fixed_mode_and_history_safety (test_v22.V22.test_custom_categories_fixed_mode_and_history_safety) ... <frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc6288c75b0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_default_categories_per_register_type (test_v22.V22.test_default_categories_per_register_type) ... ok
+test_encrypted_backups_and_transfer (test_v22.V22.test_encrypted_backups_and_transfer) ... ok
+test_google_drive_status_is_honest (test_v22.V22.test_google_drive_status_is_honest) ... ok
+test_meta_recent_categories_suggestions_and_rate (test_v22.V22.test_meta_recent_categories_suggestions_and_rate) ... ok
+test_no_overlapping_backup_jobs (test_v22.V22.test_no_overlapping_backup_jobs) ... ok
+test_offline_update_source_is_graceful (test_v22.V22.test_offline_update_source_is_graceful) ... ok
+test_on_exit_backs_up_only_when_changed (test_v22.V22.test_on_exit_backs_up_only_when_changed) ... ok
+test_phone_session_expiry (test_v22.V22.test_phone_session_expiry) ... ok
+test_release_tool_publish_promote_verify (test_v22.V22.test_release_tool_publish_promote_verify) ... ok
+test_rename_category_keeps_or_updates_entries_with_undo (test_v22.V22.test_rename_category_keeps_or_updates_entries_with_undo) ... ok
+test_repeated_merge_does_not_change_totals_and_per_conflict_choice (test_v22.V22.test_repeated_merge_does_not_change_totals_and_per_conflict_choice) ... ok
+test_settings_survive_restart (test_v22.V22.test_settings_survive_restart) ... ok
+test_transfer_carries_categories_prefs_not_machine_settings (test_v22.V22.test_transfer_carries_categories_prefs_not_machine_settings) ... ok
+test_two_destinations_one_failing_and_retry (test_v22.V22.test_two_destinations_one_failing_and_retry) ... ok
+test_update_detects_newer_signed_release_and_stages_verified_copy (test_v22.V22.test_update_detects_newer_signed_release_and_stages_verified_copy) ... ok
+test_update_refuses_unsigned_tampered_wrong_key_bad_hash_downgrade_replay (test_v22.V22.test_update_refuses_unsigned_tampered_wrong_key_bad_hash_downgrade_replay) ... ok
+test_upgrade_from_v21_database (test_v22.V22.test_upgrade_from_v21_database) ... /home/claude/src/KharchaBook_Lite/app.py:235: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc621cf1d50>
+  class Handler(BaseHTTPRequestHandler):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_v21_backup_settings_migrate_to_destinations (test_v22.V22.test_v21_backup_settings_migrate_to_destinations) ... ok
+test_window_args_recover_off_screen (test_v22.V22.test_window_args_recover_off_screen) ... <frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc621df8040>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc621df8130>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_attach_photo_multiple_pdf_view_download_and_counts (test_v23.V23.test_attach_photo_multiple_pdf_view_download_and_counts) ... ok
+test_backup_contains_receipts_and_transfer_to_new_pc_replace (test_v23.V23.test_backup_contains_receipts_and_transfer_to_new_pc_replace) ... ok
+test_backup_made_by_22_after_rollback (test_v23.V23.test_backup_made_by_22_after_rollback)
+2.2 (after going back) writes backups with attachment *records* but no files. ... ok
+test_encrypted_backup_with_receipts_chunked (test_v23.V23.test_encrypted_backup_with_receipts_chunked) ... ok
+test_excel_export_unchanged_with_attachments (test_v23.V23.test_excel_export_unchanged_with_attachments) ... ok
+test_merge_twice_no_duplicate_attachments_and_undo (test_v23.V23.test_merge_twice_no_duplicate_attachments_and_undo) ... ok
+test_migration_v3_to_v4_keeps_everything (test_v23.V23.test_migration_v3_to_v4_keeps_everything) ... ok
+test_missing_or_corrupt_files_never_give_false_success (test_v23.V23.test_missing_or_corrupt_files_never_give_false_success) ... ok
+test_old_22_backups_still_restore (test_v23.V23.test_old_22_backups_still_restore) ... ok
+test_phone_can_upload_and_view_but_not_admin (test_v23.V23.test_phone_can_upload_and_view_but_not_admin) ... ok
+test_purge_after_30_days_and_unreferenced_files_cleaned (test_v23.V23.test_purge_after_30_days_and_unreferenced_files_cleaned) ... ok
+test_remove_recover_replace_and_survive_restart (test_v23.V23.test_remove_recover_replace_and_survive_restart) ... ok
+test_validation_rejects_unsafe_and_broken_files (test_v23.V23.test_validation_rejects_unsafe_and_broken_files) ... ok
+test_backup_folder_usage_is_reported (test_v231.V231.test_backup_folder_usage_is_reported) ... ok
+test_possible_duplicate_is_reported_never_blocked (test_v231.V231.test_possible_duplicate_is_reported_never_blocked) ... ok
+test_verify_backup_is_non_destructive (test_v231.V231.test_verify_backup_is_non_destructive) ... ok
+
+----------------------------------------------------------------------
+Ran 58 tests in 42.945s
+
+OK

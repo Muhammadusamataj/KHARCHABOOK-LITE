@@ -1,0 +1,66 @@
+== 1. KharchaBook 2.1.0 in daily use
+  PASS  2.1.0 installed and running
+  PASS  2.1.0 has 5 real entries, no demo data
+== 1b. silent upgrade to 2.2.0 while 2.1.0 is running
+  PASS  installer closed the running 2.1.0 first
+  PASS  program upgraded (version.txt 2.2.0)
+  PASS  2.1.0 kept for rollback
+  PASS  installer saved a pre-update safety copy
+  PASS  2.2.0 starts on the 2.1 data
+  PASS  every entry survived (5)
+  PASS  plot total unchanged
+  PASS  database upgraded to schema 3, integrity ok
+  PASS  custom 2.1 category kept (not reclassified)
+  PASS  old 'Food' entry keeps its category
+  PASS  plot default categories seeded
+  PASS  2.1 backup folder migrated to a destination
+  PASS  Excel export identical to the original v1 layout
+  PASS  headers exactly as v1 (plot + general)
+== 2. v2.2 features in the installed exe
+  PASS  custom category added
+  PASS  duplicate category refused (case-insensitive)
+  PASS  entry saved with sub-category and rate
+  PASS  Google Drive destination added (encrypted)
+  PASS  backup password stored protected (DPAPI), not in plain text
+  PASS  Back Up Now wrote to both destinations
+  PASS  local copy is a plain verified backup
+  PASS  Drive copy is encrypted (no readable database inside)
+  PASS  Drive state is honest (never 'confirmed uploaded')
+  PASS  encrypted backup asks for the password
+  PASS  wrong password refused
+  PASS  right password opens it (preview: nothing new, no duplicates)
+  PASS  Drive unavailable: local backup still succeeds, Drive marked for retry
+  PASS  Drive back: retried and caught up
+  PASS  restart: entries (7) kept
+  PASS  restart: entry preferences kept
+  PASS  restart: phone access still on
+  PASS  restart: backup destinations kept
+  PASS  restart: custom category kept
+  PASS  one-page summary PDF from the exe
+== 3. signed updates from an update folder
+  PASS  release tool published + verified
+  PASS  tampered manifest refused
+  PASS  unsigned manifest refused
+  PASS  manifest signed by a different key refused
+  PASS  genuine manifest: 2.2.1 offered with release notes
+  PASS  modified installer refused at download (size/SHA-256)
+  PASS  genuine installer staged and verified
+  PASS  updated to 2.2.1 and relaunched automatically
+  PASS  every entry kept through the update (7)
+  PASS  verified pre-update backup made
+  PASS  app reports the update succeeded
+  PASS  2.2.0 kept for rollback
+  PASS  no downgrade/re-offer: 2.2.1 is up to date
+== 4. failed update
+  PASS  after a failed installer the current version (2.2.1) re-opens
+  PASS  data intact after failed update (7)
+  PASS  failure is reported to the user
+  PASS  replayed older manifest refused
+== 5. rollback + uninstall
+  PASS  rolled back: 2.2.0 running again
+  PASS  2.2.0 reads the data after rollback (7)
+  PASS  2.2.0 can still save
+  PASS  uninstall removed the program
+  PASS  uninstall kept the data
+
+RESULT: 58 passed, 0 failed

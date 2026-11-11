@@ -1,0 +1,38 @@
+# KharchaBook Lite — AI Collaboration Contract
+
+**Start here, regardless of which AI assistant or coding agent is used.** This repository is the portable, authoritative handoff for KharchaBook Lite. Read `docs/AI_PROJECT_CONTEXT.md`, `docs/WORKFLOWS_AND_ACCEPTANCE.md`, `docs/CODE_MAP_AND_TESTS.md`, and `docs/RELEASE_CONTRACT.md` before proposing changes. Check `docs/CURRENT_STATUS.md` and `CHANGELOG.md` for the current version. Do not assume the conversation history will be available.
+
+## The product in one paragraph
+KharchaBook Lite is a **private, offline-first Windows expense register** built to replace the owner's daily construction Plot/project and General/Home Excel bookkeeping workflow, **not** to replicate Microsoft Excel or grow into an ERP. It also offers optional same-Wi-Fi phone access, receipt photo/PDF attachments, professional PDF statements, original-format Excel import/export, backups and signed installer updates. The owner is a non-developer; favor reliable, fast, familiar workflows and Roman Urdu explanations over new modules. Keep it separate from the unrelated **Construction Brain** project.
+
+## Non-negotiable rules
+1. **Audit the existing code first.** Different AIs have repeatedly proposed already-built features. Confirm presence/absence by looking at code and tests; cite the relevant module/function in reports. No speculative rewrites.
+2. **Do not change user data without explicit approval.** Work on isolated test databases. Never rewrite existing amounts, quantities, dates, voucher numbers, descriptions or attachments; do not remove suspected demo/test expenses on your own.
+3. **Financial correctness over cosmetics.** Preserve debit/credit adjustment signs, true running balances, period brought-forward and closing amounts, and the *unchanged original full-register Excel layouts*. Never sum cumulative running-balance cells as spending.
+4. **Quantity integrity.** Units are optional but meaningful; never add bags and tons together. Historical `Qty=1` with no rate/unit is **ambiguous**: never invent a quantity or silently migrate it. Existing v2.4 UI labels such entries unverified.
+5. **Voucher number is a physical-document reference.** The owner writes V# on physical invoices and files them in numerical order. Never silently renumber. Several lines may deliberately share one V#; attached scans stay linked to their original expense.
+6. **Preserve everyday speed.** Quick Entry, 3-at-once/multi-line entry where supported, Save & New, description suggestions/autocomplete, quantity/rate entry, shortcut keys, and inline edit already exist. Avoid creating redundant features or extra dialogs.
+7. **Read-only analysis.** Selection, search, filtered totals, summaries and export must not change transaction records. Distinguish filtered totals from manually selected totals. Search is not fuzzy by default: `gera, gaira` is an **explicit OR** search, not silent equivalence.
+8. **Preserve offline architecture and privacy.** SQLite data stays local; phone access is passcode-protected on trusted private Wi-Fi only, over HTTP; no public internet exposure, online account, AI cloud or live multi-PC sync.
+9. **Preserve safety and compatibility.** Attachments, `.kbackup` backup/verify/restore/merge, local and folder/HTTPS signed updates, pre-update safety copies and rollback must not regress. Update signing key is external and must never be included or committed. Do not forge/publish an update without valid signing access.
+10. **Scope discipline.** Fix confirmed bugs and changes with direct user benefit. Do not add supplier ERP, payroll, inventory, formula grids, pivot designers, enterprise cloud or dashboards unless separately requested and approved.
+11. **Evidence, not confidence.** Distinguish source inspection, unit tests, browser/Wine tests, and actual physical Windows/phone testing. Do not claim a test passed unless run or directly evidenced by a current log. If a dependency, key, old workbook or live hardware is unavailable, say so.
+12. **Do not release without approval.** For planning tasks, report plan and stop. For approved implementation tasks, test, document changes, then follow `docs/RELEASE_CONTRACT.md`.
+
+## How to approach a new task
+- Read `docs/CURRENT_STATUS.md`, the task request, then inspect affected files and run relevant baseline tests.
+- Explain the existing implementation, concrete gap, minimal patch, risks, and precise acceptance checks. Ask approval only for significant new functionality, destructive changes, schema migrations or changed accounting semantics.
+- Implement minimal diffs with regression tests in the existing structure. Update `CHANGELOG.md` and `docs/CURRENT_STATUS.md` only when the release/state genuinely changes.
+- Supply the agreed **three release artifacts** only when a release is explicitly requested: Windows Installer `.exe`, complete Source `.zip`, and Signed Update Files `.zip`. No separate preview HTML or report files; summarize in chat. Never assume Google Drive upload is necessary: the owner normally updates from a locally extracted signed folder.
+- End your session with a succinct handoff using `docs/AI_HANDOFF_TEMPLATE.md` so another AI can continue without retelling the whole story.
+
+## Sources and conflict resolution
+Latest explicit owner instructions > verified current source code and tests > up-to-date versioned docs > older audits/chat prompts. Research reports are **hypotheses until checked**. Do not assume a planned feature exists until confirmed in code.
+
+## Active master quality cycle
+
+The owner's latest consolidated instruction authorizes six sequential phases on `quality/master`, starting with P0 financial/import/date integrity. `docs/QUALITY_TRACKER.md` is the single active issue tracker. Historical trackers are evidence only. The separate `feature/print-bills` stays frozen; preserve its existing implementation for phase 4. Bulk Delete and Project File are approved in phases 3/5; Android/offline sync/Tailscale remain excluded. Use disposable databases, verify each phase and record blockers honestly; do not stop safe authorized work merely because genuine legacy fixtures, physical devices or release signing are unavailable. Publishing/security-sensitive release actions still require their documented gates.
+
+## Current handoff
+
+The integrated candidate is 2.5.0/schema 5, not released. Read docs/MASTER_QUALITY_HANDOFF.md and docs/QUALITY_TRACKER.md for current gates; older version snapshots are historical. Frozen Print Bills branch is unchanged. Do not treat legacy-fixture skips or browser emulation as genuine compatibility/hardware passes. Preserve established updates.py/release_tool.py and trusted key; no key replacement, private key inclusion or fabricated signed artifacts.

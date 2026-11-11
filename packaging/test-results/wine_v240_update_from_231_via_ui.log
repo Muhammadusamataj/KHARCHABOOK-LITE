@@ -1,0 +1,30 @@
+== KharchaBook 2.3.1 (delivered installer) in use
+  PASS  2.3.1 running
+== Settings > Software Updates > Check > Download > Install (real UI)
+    AVAILABLE: KharchaBook 2.4.0 is available
+    READY: true
+    INSTALL CLICKED
+  PASS  re-opened by itself as 2.4.0
+  PASS  pre-update backup (with receipts) made
+  PASS  update reported as successful
+  PASS  all 32 entries intact and unchanged (row hash), data format 4 (no migration)
+  PASS  receipts byte-identical after the update
+  PASS  preferences + backup settings kept
+  PASS  full Excel export identical before/after (plot + general register: values, formulas, formats)
+== 2.4 in the installed exe
+brought forward 21,095,605 · 9 period entries · closing 21,386,090 = independent 21,386,090
+  PASS  period export: one Brought forward balance row, closing = independent running total
+  PASS  filtered (search) export lists only matching entries
+  PASS  optional unit saved by the exe ("50 bags"), no schema change
+  PASS  exports and calculations are read-only (row hash unchanged)
+    PASS drag-select 4 amounts → Rs 337,000 (independent)
+    PASS Gera search count + total: 2 of 24 entries · Rs 246,000
+    PASS receipt paperclip shown in search results
+    PASS Summary by Category total = filtered total
+    PASS phone layout: no horizontal scroll
+    PASS no page errors []
+  PASS  selection bar + Gera search + summary in the installed exe UI
+  PASS  Check for Updates on 2.4.0: up to date
+
+RESULT: 14 passed, 0 failed
+EXIT=0

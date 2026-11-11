@@ -1,0 +1,14 @@
+test_transfer_shared_identity_does_not_swallow_legitimate_repeat (test_financial_audit.FinancialAudit.test_transfer_shared_identity_does_not_swallow_legitimate_repeat) ... FAIL
+
+======================================================================
+FAIL: test_transfer_shared_identity_does_not_swallow_legitimate_repeat (test_financial_audit.FinancialAudit.test_transfer_shared_identity_does_not_swallow_legitimate_repeat)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/quality/KharchaBook_Lite/tests/test_financial_audit.py", line 63, in test_transfer_shared_identity_does_not_swallow_legitimate_repeat
+    self.assertEqual(ins['plan']['counts']['new'],1,'shared identity consumes its one matching fingerprint; second row is genuinely additional')
+AssertionError: 0 != 1 : shared identity consumes its one matching fingerprint; second row is genuinely additional
+
+----------------------------------------------------------------------
+Ran 1 test in 0.595s
+
+FAILED (failures=1)

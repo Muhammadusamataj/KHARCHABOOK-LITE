@@ -1,0 +1,810 @@
+/* KharchaBook Lite 2.1 — settings, backup & transfer, restore, phone access, Excel import,
+   multi-line vouchers, change history, recently deleted, onboarding and recovery. */
+'use strict';
+(function(){
+const K = window.KB;
+const {$, $$, esc, I, money, nf, fdate, fdateShort, api, toast, openSheet, closeSheet, go, route, S, loadLedgers, findLedger,
+       emptyState, render, download, store, setTheme, getMeta, invalidate, attachAC, suggestionsFor, parseAmount, today, qtyFmt,
+       defaultLedgerId, MOD, upload, ago, reveal, guessCategory} = K;
+const REMOTE = () => K.info.remote;
+const plural = (n, a, b) => `${nf.format(n)} ${n === 1 ? a : (b || a + 's')}`;
+const dt = s => { if (!s) return ''; const d = new Date(s); return d.toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}) + ' · ' + d.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}); };
+const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+
+/* =====================================================================
+   Settings
+   ===================================================================== */
+const SECTIONS = [
+  ['general','General',I.gear], ['categories','Categories',I.layers], ['backup','Backup & Transfer',I.shield], ['phone','Phone Access',I.phone],
+  ['branding','Reports & Branding',I.doc], ['data','Data & History',I.clock], ['updates','Software Updates',I.down], ['about','About',I.info]];
+async function viewSettings(r){
+  const p = new URLSearchParams(location.search);
+  let sec = p.get('section') || 'general';
+  const allowed = REMOTE() ? ['general','phone','about'] : SECTIONS.map(s => s[0]);
+  if (!allowed.includes(sec)) sec = 'general';
+  const body = await SECTION[sec].html();
+  return `<div class="page-head"><div><div class="eyebrow">Preferences</div><h1 class="title">Settings</h1></div></div>
+  <div class="settings-layout">
+    <nav class="settings-nav" aria-label="Settings sections">${SECTIONS.filter(s => allowed.includes(s[0])).map(([k,t,ic]) => `<button class="side-item ${k===sec?'active':''}" data-sec="${k}" ${k===sec?'aria-current="page"':''}>${ic}<span>${t}</span></button>`).join('')}</nav>
+    <div class="settings-body" id="secBody" data-current="${sec}">${body}</div>
+  </div>`;
+}
+viewSettings.after = () => {
+  $$('.settings-nav [data-sec]').forEach(b => b.onclick = () => { history.replaceState({}, '', `?view=settings&section=${b.dataset.sec}`); render(); });
+  const sec = $('#secBody')?.dataset.current; SECTION[sec]?.bind?.();
+};
+K.views.settings = viewSettings;
+
+const group = (label, rows, foot) => `<div class="group-label">${label}</div><div class="settings-group">${rows}</div>${foot ? `<div class="group-foot">${foot}</div>` : ''}`;
+const srow = (title, sub, end, id) => `<div class="settings-row" ${id ? `id="${id}"` : ''}><div class="main"><div class="t">${title}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>${end || ''}</div>`;
+
+const SECTION = {};
+SECTION.general = {
+  async html(){
+    const t = K.themePref();
+    const pr = K.prefs || {}, en = pr.entry || {}, tb = pr.table || {};
+    const seg = (id, label, opts, cur) => `<div class="seg" id="${id}" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
+    return group('Appearance', srow('Theme', REMOTE() ? 'Applies to this device' : 'Saved with your data, so it follows you to another computer',
+      `<div class="seg" id="stTheme" role="group" aria-label="Theme">${['system','light','dark'].map(x => `<button type="button" data-v="${x}" aria-pressed="${t===x}">${x[0].toUpperCase()+x.slice(1)}</button>`).join('')}</div>`)
+      + (REMOTE() ? '' : srow('Table rows', 'Compact fits more entries on screen', seg('stDensity', 'Table rows', [['comfortable','Comfortable'],['compact','Compact']], tb.density || 'comfortable'))))
+    + (REMOTE() ? '' : group('Entering expenses',
+        srow('Enter key', 'In the quick-entry row and expense form', seg('stEnter', 'Enter key', [['save','Saves'],['next','Next field']], en.enter || 'save'))
+      + srow('New entries start on', '', seg('stDate', 'Default date', [['last','Last date used'],['today','Today']], en.date_default || 'last')),
+        'Tip: in Amount you can type sums like 50*1350. With Qty and Rate filled, the amount is worked out for you.'))
+    + group('Keyboard shortcuts', `<div class="settings-row"><div class="shortcuts" style="width:100%">
+        <span>New expense</span><span><span class="kbd">N</span></span>
+        <span>New multi-line voucher</span><span><span class="kbd">V</span></span>
+        <span>Quick entry row (in a register)</span><span><span class="kbd">Q</span></span>
+        <span>Save · save &amp; add another</span><span><span class="kbd">↵</span><span class="kbd">${MOD}</span><span class="kbd">↵</span></span>
+        <span>Search entries</span><span><span class="kbd">/</span></span>
+        <span>Overview · Registers · Reports</span><span><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span></span>
+        <span>Export Excel · PDF (in a register)</span><span><span class="kbd">E</span><span class="kbd">P</span></span>
+        <span>Edit cell · row actions</span><span><span class="kbd">Double-click</span><span class="kbd">↵</span><span class="kbd">⌫</span><span class="kbd">D</span></span>
+        <span>Settings</span><span><span class="kbd">,</span></span>
+      </div></div>`);
+  },
+  bind(){
+    $('#stTheme').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setTheme(b.dataset.v, true); $$('#stTheme button').forEach(x => x.setAttribute('aria-pressed', x === b)); toast({text:'Theme saved'}); });
+    const pref = (id, build) => $('#' + id)?.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; $$('#' + id + ' button').forEach(x => x.setAttribute('aria-pressed', x === b));
+      try { K.prefs = await api('prefs/set', {method:'POST', body: JSON.stringify(build(b.dataset.v))}); K.info.prefs = K.prefs; document.documentElement.classList.toggle('compact', K.prefs.table.density === 'compact'); S.meta = {}; toast({text:'Saved'}); } catch(err){ toast({text: err.message, err: true}); } });
+    pref('stDensity', v => ({table: {density: v}})); pref('stEnter', v => ({entry: {enter: v}})); pref('stDate', v => ({entry: {date_default: v}}));
+  }
+};
+
+/* ---------- Backup & Transfer (several destinations at once) ---------- */
+const CLOUD_TXT = {none: '', pending: 'Google Drive for Desktop isn’t running, so the upload is waiting. Start Google Drive to upload it.', unknown: 'Saved in your Google Drive folder. Google Drive for Desktop uploads it in the background — KharchaBook can’t see when the upload finishes; check the Drive icon in the taskbar.'};
+function destCard(d, cloud){
+  const st = d.last_error ? `<span class="st warn">${I.alert} ${esc(d.last_error)}${d.failures > 1 ? ` · ${d.failures} tries` : ''} — will retry automatically</span>`
+    : d.in_progress ? `<span class="st"><span class="spinner"></span> Copying…</span>`
+    : d.last_ok ? `<span class="st ok">${I.check} Last saved ${esc(ago(d.last_ok))}</span>` : `<span class="st">${d.enabled ? 'No backup here yet' : 'Off'}</span>`;
+  const avail = d.folder && d.available === false ? `<div class="s warn-text">This folder isn’t reachable right now (drive disconnected or not signed in). Other destinations still back up.</div>` : '';
+  const cl = d.kind === 'gdrive' && d.enabled && d.cloud && CLOUD_TXT[d.cloud] ? `<div class="s cloud-note">${I.cloud} ${CLOUD_TXT[d.cloud]}</div>` : '';
+  return `<div class="dest ${d.enabled ? 'on' : ''}" data-dest="${esc(d.id)}">
+    <div class="dest-head"><span class="dest-ic ${d.kind}">${d.kind === 'gdrive' ? I.cloud : I.shield}</span>
+      <div class="main"><div class="t">${esc(d.label)}</div><div class="s path">${d.folder ? esc(d.folder) : 'No folder chosen'}</div></div>
+      <button class="switch" role="switch" data-dtoggle aria-checked="${d.enabled}" aria-label="Back up to ${esc(d.label)}"></button></div>
+    <div class="dest-status">${st}</div>${avail}${cl}
+    ${d.stored && d.stored.count ? `<div class="s faint">${plural(d.stored.count, 'automatic backup')} in this folder · ${kb(d.stored.bytes)}${d.stored.count >= 2 ? ` · about ${kb(d.stored.bytes / d.stored.count)} each` : ''}</div>` : ''}
+    <div class="dest-actions"><button class="btn sm" data-dfolder>${d.folder ? 'Change Folder…' : 'Choose Folder…'}</button>${d.folder ? `<button class="btn sm" data-dopen>Open</button>` : ''}
+      ${d.kind === 'gdrive' && !d.folder && cloud.length ? cloud.map(c => `<button class="chip strong" data-dcloud="${esc(c.path)}">${I.cloud} Use ${esc(c.label)}</button>`).join('') : ''}
+      <span class="spacer"></span>
+      <label class="mini-sel">Keep <select class="input sm" data-dkeep aria-label="Backups to keep">${[...new Set([5,10,20,30,90,365,+d.keep])].sort((a, b) => a - b).map(n => `<option value="${n}" ${+d.keep === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="check sm"><input type="checkbox" data-denc ${d.encrypt ? 'checked' : ''}> Password-protect</label></div>
+  </div>`;
+}
+SECTION.backup = {
+  async html(){
+    const [b, cf] = await Promise.all([api('backups'), api('cloud-folders').catch(() => ({folders: []}))]);
+    SECTION.backup.data = b; SECTION.backup.cloud = cf.folders;
+    const en = b.destinations.filter(d => d.enabled), oks = en.map(d => d.last_ok).filter(Boolean).sort(), errs = en.filter(d => d.last_error);
+    const last = oks[oks.length - 1];
+    const status = b.running ? `<span class="status"><span class="spinner"></span></span><div class="main"><div class="t">Backing up…</div><div class="s">You can keep working.</div></div>`
+      : !en.length ? `<span class="status warn">${I.alert}</span><div class="main"><div class="t">Backups are off</div><div class="s">Turn on at least one destination below.</div></div>`
+      : errs.length && errs.length === en.length ? `<span class="status warn">${I.alert}</span><div class="main"><div class="t">Last backup didn’t work</div><div class="s">${esc(errs[0].label)}: ${esc(errs[0].last_error)}</div></div>`
+      : last ? `<span class="status ${errs.length ? 'warn' : 'ok'}">${errs.length ? I.alert : I.check}</span><div class="main"><div class="t">Backed up ${esc(ago(last))}</div><div class="s">${errs.length ? esc(errs.map(d => d.label).join(', ')) + ' needs attention — the other destinations are fine.' : en.map(d => esc(d.label)).join(' + ')}</div></div>`
+      : `<span class="status">${I.shield}</span><div class="main"><div class="t">No backup yet</div><div class="s">Make your first backup now — it takes a second.</div></div>`;
+    const sch = b.schedule;
+    return `
+    <div class="card backup-hero">${status}<button class="btn primary" id="bkNow" ${b.running ? 'disabled' : ''}>${I.shield} Back Up Now</button></div>
+    <div class="group-label">Where backups go</div>
+    <div class="dests">${b.destinations.map(d => destCard(d, SECTION.backup.cloud)).join('')}</div>
+    <div class="group-foot">Each destination gets its own verified copy. If one is unavailable (USB unplugged, Google Drive not running), the others still back up, and the missed one is retried automatically. KharchaBook never syncs its live database — only finished backup files are written.</div>
+    ${group('Schedule',
+      srow('Back up automatically', 'Only when something changed', `<div class="seg" id="bkEvery" role="group" aria-label="How often">${[['hourly','Hourly'],['daily','Daily'],['weekly','Weekly'],['off','Off']].map(([k,t]) => `<button type="button" data-v="${k}" aria-pressed="${sch.every===k}">${t}</button>`).join('')}</div>`) +
+      srow('Also when closing KharchaBook', 'If something changed since the last backup', `<button class="switch" role="switch" id="bkExit" aria-checked="${!!sch.on_exit}" aria-label="Back up when closing"></button>`))}
+    ${group('Backup password',
+      srow(b.has_password ? 'Password is set' : 'No password set', b.has_password ? 'Destinations marked “Password-protect” are encrypted (AES-256). Keep the password safe — backups can’t be opened without it.' : 'Optional. Recommended for Google Drive copies. Stored protected by Windows for this user.',
+        `<span class="actions"><button class="btn sm" id="bkPw">${b.has_password ? 'Change…' : 'Set Password…'}</button>${b.has_password ? '<button class="btn sm danger" id="bkPwOff">Remove</button>' : ''}</span>`))}
+    ${group('Move to another computer',
+      srow('Save a transfer file', 'One file with all registers, entries, vouchers, bills &amp; receipts, categories, history and preferences. Copy it by USB, email, WhatsApp or Google Drive.', `<button class="btn sm" id="bkTransfer">${I.down} Save Transfer File…</button>`) +
+      srow('Restore or bring in data', 'Open a backup or transfer file. You can merge it with what’s here or replace everything.', `<label class="btn sm primary file-btn">${I.upload} Choose File…<input type="file" id="bkFile" accept=".kbackup,.sqlite3,.db"></label>`))}
+    ${group('Available backups', b.backups.length ? b.backups.slice(0, 12).map(x => srow(
+        `${esc(x.kind === 'safety' ? x.name.replace(/\.kbackup$/,'') : dt(x.modified))}`,
+        `${x.kind === 'safety' ? 'Safety copy · ' + esc(dt(x.modified)) : x.kind === 'gdrive' ? 'Google Drive folder' : 'Backup'}${x.entries != null ? ' · ' + plural(x.entries, 'entry', 'entries') : ''} · ${kb(x.size)}`,
+        `<span class="row-acts"><button class="btn sm plain" data-verify-path="${esc(x.path)}" title="Test-restore this backup in a temporary folder — your data isn’t touched">Verify</button><button class="btn sm" data-restore-path="${esc(x.path)}">Restore…</button></span>`)).join('') : srow('No backups yet', 'They’ll appear here after the first backup.'))}`;
+  },
+  bind(){
+    const B = SECTION.backup;
+    const save = async (patch, msg) => { try { await api('backup/config', {method:'PUT', body: JSON.stringify(patch)}); if (msg) toast({text: msg}); K.refreshStatus(); render(); } catch(e){ toast({text: e.message, err: true}); render(); } };
+    const pickFolder = async (cur, title) => { let path = null;
+      try { path = (await api('pick-folder', {method:'POST', body: JSON.stringify({title})})).path; } catch(e){}
+      if (path === null && K.info.platform !== 'nt') path = prompt('Folder for backups (full path):', cur || '');
+      return path; };
+    $$('[data-dest]').forEach(card => { const id = card.dataset.dest, d = B.data.destinations.find(x => x.id === id);
+      $('[data-dtoggle]', card).onclick = async e => { const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
+        if (on && !d.folder){ const p = await pickFolder('', `Choose a folder for ${d.label} backups`); if (!p) return; return save({destinations: [{id, folder: p, enabled: true}]}, `${d.label} backups on`); }
+        save({destinations: [{id, enabled: on}]}, on ? `${d.label} backups on` : `${d.label} backups off`); };
+      $('[data-dfolder]', card).onclick = async () => { const p = await pickFolder(d.folder, `Choose a folder for ${d.label} backups`); if (p) save({destinations: [{id, folder: p}]}, 'Folder changed'); };
+      $('[data-dopen]', card)?.addEventListener('click', () => reveal(d.folder));
+      $$('[data-dcloud]', card).forEach(b => b.onclick = () => save({destinations: [{id, folder: b.dataset.dcloud, enabled: true}]}, 'Google Drive backups on'));
+      $('[data-dkeep]', card).onchange = e => save({destinations: [{id, keep: +e.target.value}]});
+      $('[data-denc]', card).onchange = e => { if (e.target.checked && !B.data.has_password){ e.target.checked = false; askPassword(true); return; } save({destinations: [{id, encrypt: e.target.checked}]}, e.target.checked ? 'Backups here will be password-protected' : 'Password protection off for this destination'); };
+    });
+    $('#bkEvery').addEventListener('click', e => { const b = e.target.closest('button'); if (b) save({schedule: {every: b.dataset.v}}, b.dataset.v === 'off' ? 'Automatic backups off' : 'Schedule saved'); });
+    $('#bkExit').onclick = e => { const on = e.currentTarget.getAttribute('aria-checked') !== 'true'; save({schedule: {on_exit: on}}); };
+    $('#bkNow').onclick = async e => { const b = e.currentTarget; b.disabled = true; b.innerHTML = '<span class="spinner"></span> Backing up…';
+      try { await api('backup/now', {method:'POST', body: '{}'});
+        for (let i = 0; i < 240; i++){ await new Promise(r => setTimeout(r, 500)); const st = await api('backups'); if (!st.running){
+          const en = st.destinations.filter(d => d.enabled), bad = en.filter(d => d.last_error), good = en.filter(d => !d.last_error && d.last_ok);
+          toast(bad.length ? {text: good.length ? `Backed up to ${good.map(d => d.label).join(' and ')}` : 'Backup didn’t work', sub: bad.map(d => `${d.label}: ${d.last_error}`).join(' · '), err: !good.length, duration: 8000}
+            : {text: 'Backup complete', sub: en.map(d => d.label).join(' + '), action: 'Show', onAction: () => reveal(en[0].last_path)});
+          break; } }
+      } catch(err){ toast({text: err.message, err: true}); }
+      K.refreshStatus(); render(); };
+    $('#bkPw').onclick = () => askPassword(false);
+    $('#bkPwOff')?.addEventListener('click', async () => { await api('backup/password', {method:'POST', body: JSON.stringify({password: ''})}); toast({text:'Backup password removed. New backups are not encrypted.'}); render(); });
+    $('#bkTransfer').onclick = () => saveTransfer();
+    $('#bkFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) startRestore({file: f}); };
+    $$('[data-restore-path]').forEach(b => b.onclick = () => startRestore({path: b.dataset.restorePath}));
+    $$('[data-verify-path]').forEach(b => b.onclick = async () => {
+      b.disabled = true; const t = toast({text: 'Verifying backup…', spinner: true, duration: 0});
+      try { const r = await api('backup/verify', {method: 'POST', body: JSON.stringify({path: b.dataset.verifyPath})});
+        if (r.ok) t.update({text: 'Backup verified — it can be restored', sub: `${plural(r.counts.ledgers, 'register')} · ${plural(r.counts.expenses, 'entry', 'entries')}${r.attachments ? ' · ' + plural(r.attachments, 'receipt') : ''}${r.encrypted ? ' · password OK' : ''}`, icon: 'check', duration: 7000});
+        else t.update({text: r.needs_password ? 'This backup needs its password — use Restore… to open it' : 'This backup can’t be restored', sub: r.needs_password ? '' : r.error, err: true, icon: 'alert', duration: 9000}); }
+      catch(e){ t.update({text: e.message, err: true, icon: 'alert', duration: 6000}); }
+      b.disabled = false; });
+    const open = new URLSearchParams(location.search).get('open');
+    if (open){ history.replaceState({}, '', '?view=settings&section=backup'); startRestore({path: open}); }
+  }
+};
+function askPassword(thenEncrypt){
+  const sh = openSheet(`<form class="sheet" role="dialog" aria-modal="true" aria-labelledby="pwT"><div class="sheet-head"><h2 id="pwT">Backup Password</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-body"><p class="muted" style="margin:0">Used to encrypt backups for destinations you mark “Password-protect”. <b>Without this password those backups can’t be opened</b> — write it down somewhere safe.</p>
+    <div class="field"><label for="pw1">Password (at least 6 characters)</label><input class="input" type="password" id="pw1" autocomplete="new-password"></div>
+    <div class="field"><label for="pw2">Repeat password</label><input class="input" type="password" id="pw2" autocomplete="new-password"><div class="hint" id="pwErr"></div></div></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Save Password</button></div></form>`);
+  $('#pw1', sh).focus();
+  $('form', sh).onsubmit = async e => { e.preventDefault(); const a = $('#pw1', sh).value, b = $('#pw2', sh).value;
+    if (a !== b){ $('#pwErr', sh).textContent = 'The passwords don’t match.'; return; }
+    try { await api('backup/password', {method:'POST', body: JSON.stringify({password: a})}); closeSheet(); toast({text: 'Backup password saved'}); render(); }
+    catch(err){ $('#pwErr', sh).textContent = err.message; } };
+}
+function saveTransfer(){
+  const sh = openSheet(`<form class="sheet" role="dialog" aria-modal="true" aria-labelledby="trT"><div class="sheet-head"><h2 id="trT">Save Transfer File</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-body"><p class="muted" style="margin:0">One file with everything: registers, entries, vouchers, opening balances, categories, history, theme and report branding. Settings that belong to this computer (window, phone access, backup folders) aren’t included.</p>
+    <label class="check"><input type="checkbox" id="trProt"> Protect with a password</label>
+    <div class="field" id="trPwF" hidden><label for="trPw">Password for this file</label><input class="input" type="password" id="trPw" autocomplete="new-password"><div class="hint">Tell the other person the password separately (e.g. by phone).</div></div></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">${I.down} Save to Downloads</button></div></form>`);
+  $('#trProt', sh).onchange = e => { $('#trPwF', sh).hidden = !e.target.checked; if (e.target.checked) $('#trPw', sh).focus(); };
+  $('form', sh).onsubmit = async e => { e.preventDefault(); const pw = $('#trProt', sh).checked ? $('#trPw', sh).value : '';
+    if ($('#trProt', sh).checked && pw.length < 6){ toast({text:'Use a password of at least 6 characters', err: true}); return; }
+    closeSheet(); const t = toast({text:'Saving transfer file…', spinner: true, duration: 0});
+    try { const r = await api('backup/save', {method:'POST', body: JSON.stringify({transfer: true, password: pw || undefined})});
+      t.update({text: r.encrypted ? 'Protected transfer file saved to Downloads' : 'Transfer file saved to Downloads', sub: r.name, action: 'Show', onAction: () => reveal(r.path), duration: 9000}); }
+    catch(err){ t.update({text: err.message, err: true, icon: 'alert'}); } };
+}
+
+/* ---------- Restore / merge flow ---------- */
+async function startRestore({file, path}){
+  const t = toast({text:'Checking backup…', spinner: true, duration: 0});
+  let res;
+  try { res = file ? await upload('restore/inspect', file) : await api('restore/inspect-path', {method:'POST', body: JSON.stringify({path})}); t.remove(); }
+  catch(e){ t.update({text: e.message, err: true, icon: 'alert', duration: 7000}); return; }
+  if (res.needs_password) return unlockBackup(res);
+  openRestoreSheet(res);
+}
+function unlockBackup(res){
+  const sh = openSheet(`<form class="sheet" role="dialog" aria-modal="true" aria-labelledby="ulT"><div class="sheet-head"><h2 id="ulT">Password Needed</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-body"><p class="muted" style="margin:0">“${esc(res.file || 'This backup')}” is protected with a password.</p>
+    <div class="field"><label for="ulPw">Password</label><input class="input" type="password" id="ulPw" autocomplete="off"><div class="hint" id="ulErr">${esc(res.error || '')}</div></div></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="ulGo">Open</button></div></form>`);
+  $('#ulPw', sh).focus();
+  $('form', sh).onsubmit = async e => { e.preventDefault(); $('#ulGo', sh).disabled = true;
+    try { const r = await api('restore/unlock', {method:'POST', body: JSON.stringify({token: res.token, password: $('#ulPw', sh).value})});
+      if (r.needs_password){ $('#ulErr', sh).textContent = r.error || 'That password isn’t right.'; $('#ulPw', sh).select(); $('#ulGo', sh).disabled = false; res.token = r.token; return; }
+      closeSheet(true); openRestoreSheet(r); }
+    catch(err){ $('#ulErr', sh).textContent = err.message; $('#ulGo', sh).disabled = false; } };
+}
+K.startRestore = startRestore;
+function openRestoreSheet(res){
+  const inf = res.info, plan = res.plan, cur = res.current, safe = res.safe_mode;
+  const c = plan ? plan.counts : {};
+  let mode = safe ? 'replace' : 'merge';
+  const regRows = (inf.registers || []).map(r => { const m = plan ? plan.registers.find(x => x.id === r.id) : null;
+    const badge = !m ? '' : m.match === 'new' ? '<span class="tag plot">New</span>' : m.match === 'name' ? `<span class="tag">Matches “${esc(m.target_name)}”</span>` : m.match === 'deleted_here' ? '<span class="tag warn">Deleted here</span>' : '<span class="tag">Already here</span>';
+    return `<div class="mini-row"><span>${esc(r.name)}</span><span class="faint">${plural(r.n, 'entry', 'entries')}</span>${badge}</div>`; }).join('');
+  const FL = {date:'date', voucher:'voucher', description:'description', category:'category', subcategory:'subcategory', qty:'qty', rate:'rate', amount:'amount', direction:'type', register:'register'};
+  const show = (x, f) => f === 'amount' || f === 'rate' ? money(x[f]) : f === 'date' ? fdateShort(x[f]) : esc(x[f] ?? '');
+  const conflictList = plan && plan.samples.conflict.length ? `<details class="conflicts" open><summary>${plural(c.conflict, 'entry was', 'entries were')} changed on both computers — choose which to keep</summary>
+    <div class="cf-list">${plan.samples.conflict.map(x => `<div class="cf" data-cf="${esc(x.id)}"><div class="cf-t">${esc(x.mine.description)} <span class="faint">· ${(x.fields || []).map(f => FL[f] || f).join(', ')} differ</span></div>
+      <div class="cf-opts"><label><input type="radio" name="cf-${esc(x.id)}" value="keep" checked> This computer: ${(x.fields || ['amount']).filter(f => f !== 'register').map(f => show(x.mine, f)).join(' · ')}</label>
+      <label><input type="radio" name="cf-${esc(x.id)}" value="theirs"> Backup: ${(x.fields || ['amount']).filter(f => f !== 'register').map(f => show(x.theirs, f)).join(' · ')}</label></div></div>`).join('')}</div>
+    ${c.conflict > plan.samples.conflict.length ? `<div class="faint" style="font-size:12px;margin-top:6px">Showing the first ${plan.samples.conflict.length}. The rest use the choice below.</div>` : ''}</details>` : '';
+  const sheet = openSheet(`
+  <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="rsTitle">
+    <div class="sheet-head"><div><h2 id="rsTitle">${safe ? 'Recover Your Data' : 'Restore or Transfer'}</h2><div class="muted" style="font-size:13px;margin-top:3px">${esc(inf.file || 'Backup')}</div></div><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-body">
+      <div class="info-card"><div><div class="lbl">This backup</div><div class="big">${plural(inf.counts.ledgers, 'register')} · ${plural(inf.counts.expenses, 'entry', 'entries')}</div>
+        ${inf.attachments && inf.attachments.count ? `<div class="s">${plural(inf.attachments.count, 'attached file', 'attached files')} attached · verified</div>` : ''}
+        <div class="s">${inf.computer ? 'From ' + esc(inf.computer) + ' · ' : ''}${esc(dt(inf.created_at))}${inf.app_version ? ' · KharchaBook ' + esc(inf.app_version) : ''}</div></div>
+        ${cur ? `<div><div class="lbl">On this computer now</div><div class="big">${plural(cur.ledgers, 'register')} · ${plural(cur.expenses, 'entry', 'entries')}</div></div>` : ''}</div>
+      <div class="reg-list">${regRows}</div>
+      ${safe ? `<div class="notice warn">${I.alert}<div>Your current data can’t be opened, so this backup will <b>replace</b> it. The damaged file is kept aside, not deleted.</div></div>` : `
+      <div class="mode-cards" role="radiogroup" aria-label="How to restore">
+        <label class="mode-card"><input type="radio" name="rsMode" value="merge" checked><div><div class="t">Merge <span class="tag plot">Recommended</span></div>
+          <div class="s">Adds what’s new from the backup. Nothing on this computer is removed.</div>
+          <div class="counts">${!c.new && !plan.new_registers && !c.conflict && !c.duplicate && !c.deleted_here ? '<b>Everything in this backup is already here.</b> ' : ''}<b>${nf.format(c.new)}</b> new ${c.new === 1 ? 'entry' : 'entries'}${plan.new_registers ? ` · <b>${plan.new_registers}</b> new ${plan.new_registers === 1 ? 'register' : 'registers'}` : ''} · ${nf.format(c.same)} already here${c.duplicate ? ` · ${nf.format(c.duplicate)} possible ${c.duplicate === 1 ? 'duplicate' : 'duplicates'}` : ''}${c.conflict ? ` · ${nf.format(c.conflict)} changed on both` : ''}${c.deleted_here ? ` · ${nf.format(c.deleted_here)} deleted here` : ''}</div></div></label>
+        <label class="mode-card"><input type="radio" name="rsMode" value="replace"><div><div class="t">Replace everything</div>
+          <div class="s">This computer will match the backup exactly${cur ? ` — the current ${plural(cur.expenses, 'entry', 'entries')} are replaced` : ''}.</div></div></label>
+      </div>
+      <div id="rsMergeOpts" class="opts">
+        ${c.duplicate ? `<label class="check"><input type="checkbox" id="rsDup"> Also add the ${plural(c.duplicate, 'possible duplicate')} <span class="faint">(same date, description and amount already here)</span></label>` : ''}
+        ${c.deleted_here ? `<label class="check"><input type="checkbox" id="rsDel"> Bring back ${plural(c.deleted_here, 'entry', 'entries')} you deleted on this computer</label>` : ''}
+        ${c.conflict ? `${conflictList}<div class="check-group"><span class="lbl">${c.conflict > plan.samples.conflict.length ? 'For the remaining changed entries' : 'Set all changed entries to'}</span><div class="seg" id="rsConf"><button type="button" data-v="keep" aria-pressed="true">Keep this computer’s</button><button type="button" data-v="theirs" aria-pressed="false">Use the backup’s</button></div></div>` : ''}
+        ${plan && plan.attachments_new ? `<div class="faint" style="font-size:12.5px">${plural(plan.attachments_new, 'receipt')} from the backup will be attached to their entries.</div>` : ''}
+        ${plan && plan.documents_new ? `<div class="faint">${plan.documents_new} supporting documents will be added to Project File.</div>` : ''}
+        ${plan && plan.documents_if_restoring_projects ? `<div class="faint">${plan.documents_if_restoring_projects} supporting documents belong to deleted projects and return only if you choose to bring those projects back.</div>` : ''}
+        ${plan && plan.document_conflicts ? `<div class="notice warn">${plan.document_conflicts} supporting-document records differ. This computer’s details will be kept; the original incoming records remain in the backup.</div>` : ''}
+        ${plan && plan.categories_new ? `<div class="faint" style="font-size:12.5px">${plural(plan.categories_new, 'category', 'categories')} from the backup will be added to your lists.</div>` : ''}
+        ${inf.branding || inf.prefs ? `<label class="check"><input type="checkbox" id="rsSet"> Also use the backup’s theme and report branding</label>` : ''}
+      </div>
+      <label class="check danger-check" id="rsConfirmRow" hidden><input type="checkbox" id="rsConfirm"> I understand the current data on this computer will be replaced</label>`}
+      <div class="faint" style="font-size:12.5px">${I.shield} A safety copy of your current data is saved first, so you can undo this.</div>
+    </div>
+    <div class="sheet-foot"><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="rsGo">${safe ? 'Recover' : (c.new || plan?.new_registers || c.conflict || c.duplicate || c.deleted_here ? 'Merge' : 'Merge')}</button></div>
+  </div>`);
+  let conf = 'keep';
+  $('#rsConf', sheet)?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; conf = b.dataset.v; $$('#rsConf button', sheet).forEach(x => x.setAttribute('aria-pressed', x === b));
+    if (!(c.conflict > (plan?.samples.conflict.length || 0))) $$('.cf input[value="' + conf + '"]', sheet).forEach(r => r.checked = true); });
+  $$('[name=rsMode]', sheet).forEach(r => r.onchange = () => { mode = r.value; $('#rsMergeOpts', sheet).hidden = mode !== 'merge'; $('#rsConfirmRow', sheet).hidden = mode !== 'replace'; $('#rsGo', sheet).textContent = mode === 'merge' ? 'Merge' : 'Replace'; $('#rsGo', sheet).classList.toggle('danger-fill', mode === 'replace'); });
+  $('#rsGo', sheet).onclick = async e => {
+    if (mode === 'replace' && !safe && !$('#rsConfirm', sheet).checked){ $('#rsConfirmRow', sheet).classList.add('shake'); setTimeout(() => $('#rsConfirmRow', sheet)?.classList.remove('shake'), 500); return; }
+    const btn = e.currentTarget; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Working…';
+    try {
+      let conflicts = conf;
+      if ($$('.cf', sheet).length){ conflicts = {}; $$('.cf', sheet).forEach(cf => { conflicts[cf.dataset.cf] = $('input:checked', cf).value; }); }
+      const r = await api('restore/apply', {method:'POST', body: JSON.stringify({token: res.token, mode, conflicts, conflicts_default: conf, include_duplicates: !!$('#rsDup', sheet)?.checked, include_deleted: !!$('#rsDel', sheet)?.checked, apply_settings: !!$('#rsSet', sheet)?.checked})});
+      closeSheet(true); S.meta = {};
+      showRestoreDone(r);
+    } catch(err){ btn.disabled = false; btn.textContent = mode === 'merge' ? 'Merge' : 'Replace'; toast({text: err.message, err: true, duration: 7000}); }
+  };
+}
+function showRestoreDone(r){
+  const txt = r.mode === 'merge' ? `${plural(r.added, 'entry', 'entries')} added${r.new_registers ? `, ${plural(r.new_registers, 'new register')}` : ''}${r.updated ? `, ${nf.format(r.updated)} updated` : ''}.` : r.counts ? `This computer now has ${plural(r.counts.ledgers, 'register')} and ${plural(r.counts.expenses, 'entry', 'entries')}.` : 'Your data has been recovered.';
+  const rows = r.mode === 'merge' ? [['Added', r.added], ['Updated (you chose the backup’s version)', r.updated], ['Already here — skipped', r.skipped_same], ['Possible duplicates — skipped', r.skipped_duplicates], ['Deleted on this computer — skipped', r.skipped_deleted], ['Changed on both — kept this computer’s', r.conflicts_kept], ['New registers', r.new_registers], ['Categories added', r.categories_added], ['Receipts attached', r.attachments_added]].filter(x => x[1]) : [];
+  const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rdTitle">
+    <div class="sheet-body done"><div class="done-ic">${I.check}</div><h2 id="rdTitle">${r.mode === 'merge' ? 'Merge complete' : 'Restore complete'}</h2><p>${txt}</p>
+    ${rows.length ? `<div class="result-table">${rows.map(([k, v]) => `<div><span>${k}</span><b>${nf.format(v)}</b></div>`).join('')}</div>` : ''}
+    <p class="faint" style="font-size:12.5px">Changed your mind? You can put everything back exactly as it was.</p></div>
+    <div class="sheet-foot">${r.safety && !r.recovered ? `<button class="btn" id="rdUndo">Undo</button>` : ''}<span class="spacer"></span><button class="btn primary" id="rdDone">Done</button></div></div>`);
+  $('#rdDone', sheet).onclick = () => { closeSheet(); K.boot(); };
+  $('#rdUndo', sheet)?.addEventListener('click', async () => { try { await api('restore/undo', {method:'POST', body: JSON.stringify({path: r.safety})}); closeSheet(); toast({text:'Your previous data is back'}); K.boot(); } catch(e){ toast({text: e.message, err: true}); } });
+}
+
+/* ---------- Phone access ---------- */
+SECTION.phone = {
+  async html(){
+    if (REMOTE()) return group('This device', srow('Signed in', 'You’re using the KharchaBook data on the main computer over Wi‑Fi.', `<button class="btn sm" id="phOut">Sign Out</button>`));
+    const s = await api('lan'); SECTION.phone.data = s;
+    if (!s.enabled) return `
+      <div class="card phone-intro"><div class="ph-art">${I.phone}</div><div><h3>Use KharchaBook on your phone</h3><p class="muted">Phones on the same Wi‑Fi can add and look up expenses in this computer’s books. A passcode keeps other devices out. Nothing goes to the internet.</p></div></div>
+      ${group('Turn on phone access', `<div class="settings-row col"><div class="field" style="width:100%"><label for="phPass">Choose a passcode (at least 6 characters)</label>
+        <div class="pass-row"><input class="input" type="password" id="phPass" autocomplete="new-password" minlength="6" placeholder="Passcode for your phones"><button class="btn primary" id="phOn">Turn On</button></div><div class="hint" id="phErr"></div></div></div>`,
+        'Use only on your home or office Wi‑Fi. Windows may ask once to allow KharchaBook on private networks — choose Allow.')}`;
+    return `
+      <div class="card phone-on">${s.qr ? `<div class="qr" aria-hidden="true">${s.qr}</div>` : ''}<div class="main">
+        <div class="lbl">${s.running ? '<span class="dot-live"></span> Phone access is on' : 'Phone access is on, but not running'}</div>
+        ${s.url ? `<div class="url">${esc(s.url)}</div><p class="muted">Scan the code with your phone’s camera, or type the address into the phone’s browser. Then enter your passcode. Tip: “Add to Home Screen” to open it like an app.</p>` : `<p class="danger">${esc(s.error || 'Not connected to a network.')}</p>`}
+        <div class="actions"><button class="btn sm" id="phCopy" ${s.url ? '' : 'disabled'}>${I.copy} Copy Address</button><button class="btn sm" id="phPassChg">Change Passcode…</button><button class="btn sm danger" id="phOff">Turn Off</button></div></div></div>
+      ${group('Connection', srow('Status', s.running ? `Listening on ${esc(s.url)}${s.ip_changed ? ' — this PC’s network address just changed; KharchaBook will switch to the new one within a minute' : ''}` : esc(s.error || 'Not running'), `<button class="btn sm" id="phTest" ${s.url ? '' : 'disabled'}>Test Connection</button>`) +
+        `<details class="settings-row trouble"><summary>Phone can’t connect?</summary><ol>
+          <li>Phone and computer must be on the <b>same Wi‑Fi</b> (not mobile data, not a “Guest” network — guest networks block devices from seeing each other).</li>
+          <li>When Windows asked about KharchaBook and the firewall, it needs <b>Allow on private networks</b>. Fix: Windows Security › Firewall › Allow an app › KharchaBook › tick Private.</li>
+          <li>Your Wi‑Fi should be set to <b>Private</b> in Windows (Settings › Network › Wi‑Fi › your network › Private network).</li>
+          <li>If the computer’s address changed (after a restart of the router), scan the new QR code.</li>
+          <li>This is local-network access only. It doesn’t sync to the cloud and doesn’t work over the internet.</li></ol></details>`)}
+      ${group('Signed-in devices', s.sessions.length ? s.sessions.slice().reverse().map(x => srow(esc(x.device), `Signed in ${esc(ago(x.created))} · last used ${esc(ago(x.last_seen))}`, `<button class="btn sm" data-revoke="${esc(x.id)}">Sign Out</button>`)).join('') : srow('No devices yet', 'Phones appear here after they sign in.'),
+        `Phones can add, edit and export entries. Backups, restore, categories and settings can only be changed on this computer. Phones are signed out after ${s.session_days?.idle || 30} days without use (or ${s.session_days?.max || 90} days after sign-in).`)}`;
+  },
+  bind(){
+    $('#phOut')?.addEventListener('click', async () => { await api('logout', {method:'POST'}).catch(() => {}); location.href = '/login'; });
+    $('#phOn')?.addEventListener('click', async () => { const p = $('#phPass').value; try { await api('lan/enable', {method:'POST', body: JSON.stringify({passcode: p})}); toast({text:'Phone access is on'}); render(); } catch(e){ $('#phErr').textContent = e.message; $('#phPass').classList.add('invalid'); $('#phPass').focus(); } });
+    $('#phPass')?.addEventListener('keydown', e => { if (e.key === 'Enter') $('#phOn').click(); });
+    $('#phOff')?.addEventListener('click', async () => { await api('lan/disable', {method:'POST'}); toast({text:'Phone access is off. All phones were signed out.'}); render(); });
+    $('#phCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(SECTION.phone.data.url); toast({text:'Address copied'}); } catch(e){ toast({text: SECTION.phone.data.url}); } });
+    $('#phPassChg')?.addEventListener('click', () => {
+      const sh = openSheet(`<form class="sheet" role="dialog" aria-modal="true" aria-labelledby="pcT"><div class="sheet-head"><h2 id="pcT">Change Passcode</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+        <div class="sheet-body"><div class="field"><label for="pcNew">New passcode</label><input class="input" type="password" id="pcNew" autocomplete="new-password"><div class="hint">All phones will need to sign in again.</div></div></div>
+        <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Change</button></div></form>`);
+      $('#pcNew', sh).focus();
+      $('form', sh).onsubmit = async e => { e.preventDefault(); try { await api('lan/passcode', {method:'POST', body: JSON.stringify({passcode: $('#pcNew', sh).value})}); closeSheet(); toast({text:'Passcode changed'}); render(); } catch(err){ toast({text: err.message, err: true}); } };
+    });
+    $('#phTest')?.addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; b.innerHTML = '<span class="spinner"></span> Testing…';
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+      try { await fetch(SECTION.phone.data.url + '/health', {mode: 'no-cors', signal: ctl.signal, cache: 'no-store'}); toast({text: 'Phone access is reachable on this network', sub: 'If a phone still can’t connect, see “Phone can’t connect?”'}); }
+      catch(err){ toast({text: 'Not reachable at ' + SECTION.phone.data.url, sub: 'Check the Windows firewall (see tips below)', err: true, duration: 8000}); }
+      clearTimeout(t); b.disabled = false; b.textContent = 'Test Connection'; });
+    $$('[data-revoke]').forEach(b => b.onclick = async () => { await api('lan/revoke', {method:'POST', body: JSON.stringify({id: b.dataset.revoke})}); toast({text:'Device signed out'}); render(); });
+  }
+};
+
+/* ---------- Reports & branding ---------- */
+SECTION.branding = {
+  async html(){
+    const b = await api('branding'); SECTION.branding.data = b;
+    return `<form id="brForm" autocomplete="off">${group('Statement header',
+      `<div class="settings-row col"><div class="form-grid" style="width:100%">
+        <div class="field c3 m-full"><label for="brName">Business or your name</label><input class="input" id="brName" maxlength="120" value="${esc(b.name || '')}" placeholder="Shown at the top of PDF statements"></div>
+        <div class="field c3 m-full"><label for="brDetails">Address, phone</label><input class="input" id="brDetails" maxlength="200" value="${esc(b.details || '')}" placeholder="Optional"></div>
+        <div class="field c3 m-full"><label for="brPrep">Prepared by</label><input class="input" id="brPrep" maxlength="80" value="${esc(b.prepared_by || '')}" placeholder="Name under the signature line"></div>
+        <div class="field c3 m-full"><label for="brAppr">Approved by</label><input class="input" id="brAppr" maxlength="80" value="${esc(b.approved_by || '')}" placeholder="Optional"></div>
+        <div class="field c6"><label for="brHead">Line under the header <span class="faint">(optional)</span></label><input class="input" id="brHead" maxlength="200" value="${esc(b.header || '')}" placeholder="e.g. Private & confidential — prepared for the owner"></div>
+        <div class="field c6"><label for="brFoot">Note at the end of statements</label><input class="input" id="brFoot" maxlength="300" value="${esc(b.footer || '')}" placeholder="e.g. All amounts verified against vouchers."></div>
+      </div></div>` +
+      srow('Logo', 'PNG or JPG, shown top-left on statements', `<div class="logo-box">${b.has_logo ? `<img src="/api/branding/logo?${Date.now()}" alt="Current logo">` : ''}<label class="btn sm file-btn">${b.has_logo ? 'Replace…' : 'Choose…'}<input type="file" id="brLogo" accept="image/png,image/jpeg"></label>${b.has_logo ? '<button type="button" class="btn sm" id="brNoLogo">Remove</button>' : ''}</div>`) +
+      srow('Signature lines', 'Prepared by / Approved by at the end', `<button type="button" class="switch" role="switch" id="brSig" aria-checked="${b.signatures !== false}" aria-label="Signature lines"></button>`))}
+      <div class="form-actions"><button type="button" class="btn" data-go="report">Preview a Statement</button><button class="btn primary">Save</button></div></form>
+      <div class="group-foot">Branding appears on PDF statements only. Your Excel export keeps its original simple layout.</div>`;
+  },
+  bind(){
+    $('#brSig').onclick = e => e.currentTarget.setAttribute('aria-checked', e.currentTarget.getAttribute('aria-checked') !== 'true');
+    $('#brForm').onsubmit = async e => { e.preventDefault();
+      try { await api('branding/set', {method:'POST', body: JSON.stringify({name: $('#brName').value, details: $('#brDetails').value, prepared_by: $('#brPrep').value, approved_by: $('#brAppr').value, footer: $('#brFoot').value, header: $('#brHead').value, signatures: $('#brSig').getAttribute('aria-checked') === 'true'})}); toast({text:'Branding saved'}); }
+      catch(err){ toast({text: err.message, err: true}); } };
+    $('#brLogo').onchange = e => { const f = e.target.files[0]; if (!f) return; if (f.size > 4e6){ toast({text:'Please choose an image under 4 MB', err: true}); return; }
+      const rd = new FileReader(); rd.onload = async () => { try { await api('branding/set', {method:'POST', body: JSON.stringify({logo: rd.result})}); toast({text:'Logo saved'}); render(); } catch(err){ toast({text: err.message, err: true}); } }; rd.readAsDataURL(f); };
+    $('#brNoLogo')?.addEventListener('click', async () => { await api('branding/set', {method:'POST', body: JSON.stringify({remove_logo: true})}); toast({text:'Logo removed'}); render(); });
+  }
+};
+
+/* ---------- Data & history ---------- */
+SECTION.data = {
+  async html(){
+    const samples = S.ledgers.filter(l => l.is_sample);
+    return group('Bring in data',
+        srow('Import from Excel or CSV', 'Your old registers — preview first, duplicates are skipped.', `<button class="btn sm" id="dtImport">${I.upload} Import…</button>`) +
+        srow('Restore or transfer', 'From a KharchaBook backup file', `<button class="btn sm" data-go-sec="backup">Open</button>`))
+      + group('Recover', srow('Recently deleted', `${plural(K.info.counts?.deleted || 0, 'item')} you can bring back`, `<button class="btn sm" data-go="deleted">View</button>`) +
+        srow('Change history', 'Every addition, edit and deletion, with undo', `<button class="btn sm" data-go="history">View</button>`))
+      + group('Sample data', samples.length ? srow('Sample registers are loaded', samples.map(s => esc(s.name)).join(', '), `<button class="btn sm danger" id="dtRmSample">Remove</button>`) : srow('Explore with sample data', 'Adds two clearly marked example registers you can remove any time.', `<button class="btn sm" id="dtSample">Add Samples</button>`))
+      + (REMOTE() ? '' : group('Bills & receipts', srow('Attached files', '<span id="dtAttStats">…</span>', `<button class="btn sm" id="dtAttCheck">Check Receipts</button>`) + '<div id="dtAttRes"></div>',
+          'Receipts are kept in the Attachments folder next to your data and are included in every backup and transfer file. Removed receipts can be restored for 30 days.'))
+      + group('Where your data lives', srow('Database', esc(K.info.db), `<button class="btn sm" id="dtShow">Show in Folder</button>`), 'Your books stay on this computer. Nothing is sent to the internet.');
+  },
+  bind(){
+    $('#dtImport').onclick = () => openImport({});
+    $$('[data-go-sec]').forEach(b => b.onclick = () => { history.replaceState({}, '', '?view=settings&section=' + b.dataset.goSec); render(); });
+    $('#dtSample')?.addEventListener('click', async () => { await api('sample/load', {method:'POST'}); await loadLedgers(); toast({text:'Sample registers added'}); go('dashboard'); });
+    $('#dtRmSample')?.addEventListener('click', () => removeSamples());
+    $('#dtShow').onclick = () => reveal(K.info.db);
+    const sz = n => n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+    const run = async deep => {
+      const r = await api('attachments/check' + (deep ? '?deep=1' : ''));
+      const st = $('#dtAttStats'); if (!st) return;
+      st.textContent = r.attachments ? `${plural(r.attachments, 'receipt')} · ${sz(r.stored_bytes)} on disk${r.files < r.attachments ? ' (identical files stored once)' : ''}` : 'No receipts attached yet';
+      const box = $('#dtAttRes');
+      if (!deep) return;
+      box.innerHTML = r.problems.length ? srow(`${plural(r.problems.length, 'receipt file')} missing or damaged`, r.problems.slice(0, 4).map(p => esc(p.name) + ' — ' + p.problem).join('<br>') + '<br>Backups stop until this is fixed: restore the files from a backup (Restore › Merge brings them back), or remove these records.', `<button class="btn sm danger" id="dtAttForget">Remove Records…</button>`)
+        : srow('All receipt files are present and verified', 'Every file matches its SHA-256 fingerprint.', `<span class="status ok">${I.check}</span>`);
+      $('#dtAttForget')?.addEventListener('click', async e => {
+        const b = e.currentTarget; if (!b.dataset.sure){ b.dataset.sure = '1'; b.textContent = 'Confirm — entries stay'; return; }
+        const x = await api('attachments/forget', {method: 'POST', body: JSON.stringify({ids: r.problems.map(p => p.id)})}); toast({text: `${plural(x.removed, 'record')} removed`}); run(true); });
+    };
+    if ($('#dtAttCheck')){ run(false).catch(() => {}); $('#dtAttCheck').onclick = async () => { const b = $('#dtAttCheck'); b.disabled = true; try { await run(true); } catch(e){ toast({text: e.message, err: true}); } b.disabled = false; }; }
+  }
+};
+
+/* ---------- About & updates ---------- */
+SECTION.about = {
+  async html(){
+    const u = REMOTE() ? {version: K.info.version} : await api('updates'); SECTION.about.data = u;
+    return `<div class="card about"><span class="brand-mark lg" aria-hidden="true"></span><div><h3>KharchaBook Lite</h3><div class="muted">Version ${esc(u.version)} · Private &amp; offline${u.schema ? ' · data format v' + u.schema : ''}</div></div></div>`
+      + (REMOTE() ? '' : group('Updates', srow('Software updates', 'Check, download and install verified updates, or go back to the previous version.', `<button class="btn sm" data-go-sec="updates">Open</button>`) +
+        (u.pre_update_backups?.length ? srow('Data from before the last update', esc(dt(u.pre_update_backups[0].modified)), `<button class="btn sm" data-restore-path="${esc(u.pre_update_backups[0].path)}">Restore…</button>`) : '')))
+      + group('Credits', srow('Typeface', 'Inter — SIL Open Font License') + srow('Components', 'SQLite, openpyxl, ReportLab, Pillow, segno, cryptography'));
+  },
+  bind(){
+    $$('[data-go-sec]').forEach(b => b.onclick = () => { history.replaceState({}, '', '?view=settings&section=' + b.dataset.goSec); render(); });
+    $$('[data-restore-path]').forEach(b => b.onclick = () => startRestore({path: b.dataset.restorePath}));
+  }
+};
+
+/* ---------- Categories ---------- */
+SECTION.categories = {
+  scope: 'plot',
+  async html(){
+    const sc = SECTION.categories.scope; const d = await api('categories?scope=' + sc); SECTION.categories.data = d;
+    const row = (c, i, n, sub) => `<div class="cat-row ${c.active ? '' : 'off'} ${sub ? 'sub' : ''}" data-cid="${esc(c.id)}">
+      ${sub ? '<span class="cat-sub-mark" aria-hidden="true">↳</span>' : `<span class="cat-move"><button class="icon-btn sm" data-up ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(c.name)} up" title="Move up">${I.chevD.replace('M6 8l4 4 4-4','M6 12l4-4 4 4')}</button><button class="icon-btn sm" data-down ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${esc(c.name)} down" title="Move down">${I.chevD}</button></span>`}
+      <button class="cat-name" data-rename title="Rename">${esc(c.name)}${c.active ? '' : ' <span class="tag xs">Off</span>'}</button>
+      <span class="faint cat-count">${c.count ? plural(c.count, 'entry', 'entries') : 'Not used yet'}</span>
+      ${!sub ? `<button class="btn plain sm" data-addsub>${I.plus} Sub</button>` : ''}
+      <button class="switch sm" role="switch" data-active aria-checked="${!!c.active}" aria-label="${esc(c.name)} available for new entries"></button>
+      ${!c.count && !(c.subs || []).length ? `<button class="icon-btn sm" data-del aria-label="Remove ${esc(c.name)}" title="Remove">${I.trash}</button>` : '<span class="icon-sp"></span>'}
+    </div>`;
+    return `<div class="seg" id="ctScope" role="group" aria-label="Register type"><button type="button" data-v="plot" aria-pressed="${sc === 'plot'}">Plot / Project registers</button><button type="button" data-v="general" aria-pressed="${sc === 'general'}">General / Home registers</button></div>
+    ${group('Categories', `<div class="cat-list">${d.categories.map((c, i) => row(c, i, d.categories.length) + (c.subs || []).map(sb => row(sb, 0, 1, true)).join('')).join('')}</div>
+      <form class="settings-row" id="ctAdd"><input class="input" id="ctName" placeholder="New category name" maxlength="80" aria-label="New category name" style="flex:1;min-width:180px"><button class="btn sm primary">${I.plus} Add</button></form>`,
+      'Turned-off categories disappear from the list when entering expenses, but past entries keep them. Renaming never changes past entries unless you choose to.')}
+    ${group('Rules', srow('Fixed categories only', 'New entries must use a category from these lists. Turn off to allow typing a new category while entering (it’s added here automatically).',
+      `<button class="switch" role="switch" id="ctFixed" aria-checked="${!!d.fixed}" aria-label="Fixed categories only"></button>`))}`;
+  },
+  bind(){
+    const C = SECTION.categories, d = C.data;
+    const find = id => { for (const c of d.categories){ if (c.id === id) return c; for (const sb of c.subs || []) if (sb.id === id) return {...sb, parent: c}; } };
+    const reload = () => { S.meta = {}; render(); };
+    $('#ctScope').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ C.scope = b.dataset.v; render(); } });
+    $('#ctAdd').onsubmit = async e => { e.preventDefault(); const n = $('#ctName').value.trim(); if (!n) return $('#ctName').focus();
+      try { await api('categories/manage/add', {method:'POST', body: JSON.stringify({scope: C.scope, name: n})}); toast({text: `“${n}” added`}); reload(); setTimeout(() => $('#ctName')?.focus(), 50); } catch(err){ toast({text: err.message, err: true}); } };
+    $('#ctFixed').onclick = async e => { const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
+      K.prefs = await api('prefs/set', {method:'POST', body: JSON.stringify({entry: {fixed_categories: on}})}); K.info.prefs = K.prefs; toast({text: on ? 'Only listed categories can be used' : 'New categories can be typed while entering'}); reload(); };
+    $$('.cat-row').forEach(rw => { const c = find(rw.dataset.cid);
+      $('[data-active]', rw).onclick = async () => { await api('categories/manage/' + c.id, {method:'PUT', body: JSON.stringify({active: !c.active})}); toast({text: c.active ? `“${c.name}” turned off — past entries keep it` : `“${c.name}” turned on`}); reload(); };
+      $('[data-del]', rw)?.addEventListener('click', async () => { try { await api('categories/manage/' + c.id, {method:'DELETE'}); toast({text: `“${c.name}” removed`}); reload(); } catch(err){ toast({text: err.message, err: true}); } });
+      const mv = async dir => { const ids = d.categories.map(x => x.id); const i = ids.indexOf(c.id); const j = i + dir; if (j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]];
+        await api('categories/manage/reorder', {method:'POST', body: JSON.stringify({scope: C.scope, ids})}); S.meta = {}; await render(); $(`.cat-row[data-cid="${CSS.escape(c.id)}"] [data-${dir < 0 ? 'up' : 'down'}]`)?.focus(); };
+      $('[data-up]', rw)?.addEventListener('click', () => mv(-1)); $('[data-down]', rw)?.addEventListener('click', () => mv(1));
+      $('[data-addsub]', rw)?.addEventListener('click', () => nameSheet(`New subcategory of ${c.name}`, '', async n => { await api('categories/manage/add', {method:'POST', body: JSON.stringify({scope: C.scope, name: n, parent_id: c.id})}); toast({text: `“${c.name} › ${n}” added`}); reload(); }));
+      $('[data-rename]', rw).onclick = () => nameSheet(`Rename “${c.name}”`, c.name, async (n, upd) => {
+        const r = await api('categories/manage/' + c.id, {method:'PUT', body: JSON.stringify({name: n, update_entries: upd})});
+        toast({text: `Renamed to “${n}”`, sub: r.entries_updated ? `${plural(r.entries_updated, 'entry', 'entries')} updated` : 'Past entries unchanged', action: r.batch && r.entries_updated ? 'Undo' : null,
+          onAction: async () => { await api(`batch/${r.batch}/undo`, {method:'POST'}); toast({text: 'Rename undone'}); reload(); }}); reload(); }, c.count);
+    });
+  }
+};
+function nameSheet(title, value, onSave, used){
+  const sh = openSheet(`<form class="sheet" role="dialog" aria-modal="true" aria-labelledby="nmT"><div class="sheet-head"><h2 id="nmT">${esc(title)}</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-body"><div class="field"><label for="nmIn">Name</label><input class="input" id="nmIn" maxlength="80" value="${esc(value)}"></div>
+    ${used ? `<label class="check"><input type="checkbox" id="nmUpd"> Also change the ${plural(used, 'past entry', 'past entries')} to the new name</label><div class="hint">Leave unticked to keep past entries exactly as they are. Either way you can undo.</div>` : ''}</div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Save</button></div></form>`);
+  const inp = $('#nmIn', sh); inp.focus(); inp.select();
+  $('form', sh).onsubmit = async e => { e.preventDefault(); const n = inp.value.trim(); if (!n) return inp.focus();
+    try { await onSave(n, !!$('#nmUpd', sh)?.checked); closeSheet(); } catch(err){ toast({text: err.message, err: true}); } };
+}
+
+/* ---------- Software updates ---------- */
+SECTION.updates = {
+  async html(){
+    const u = await api('updates'); SECTION.updates.data = u; const st = u.status, cfg = u.config, rel = st.release;
+    const srcSet = cfg.source === 'https' ? !!cfg.url : !!cfg.folder;
+    const card = !srcSet ? `<span class="status">${I.down}</span><div class="main"><div class="t">Set where updates come from</div><div class="s">Choose the update folder (e.g. a shared Google Drive folder) below.</div></div>`
+      : st.state === 'checking' ? `<span class="status"><span class="spinner"></span></span><div class="main"><div class="t">Checking for updates…</div></div>`
+      : st.state === 'available' ? `<span class="status ok">${I.down}</span><div class="main"><div class="t">KharchaBook ${esc(rel.version)} is available${rel.channel === 'beta' ? ' <span class="tag warn">Beta</span>' : ''}</div><div class="s">You have ${esc(u.version)}${rel.released ? ' · released ' + esc(fdate(rel.released)) : ''}</div></div><button class="btn primary" id="upDl">${I.down} Download</button>`
+      : st.state === 'staging' ? `<span class="status"><span class="spinner"></span></span><div class="main"><div class="t">Downloading and verifying ${esc(rel.version)}…</div><div class="progress"><i style="width:${st.progress}%"></i></div></div>`
+      : st.state === 'ready' ? `<span class="status ok">${I.check}</span><div class="main"><div class="t">${esc(rel.version)} is ready to install</div><div class="s">Verified: publisher signature and file fingerprint (SHA-256) match.</div></div><button class="btn primary" id="upInstall" ${u.can_install ? '' : 'disabled title="Only in the installed Windows app"'}>Install &amp; Restart…</button>`
+      : st.state === 'error' ? `<span class="status warn">${I.alert}</span><div class="main"><div class="t">Couldn’t check for updates</div><div class="s">${esc(st.error)}</div></div><button class="btn" id="upCheck2">Try Again</button>`
+      : st.state === 'uptodate' ? `<span class="status ok">${I.check}</span><div class="main"><div class="t">KharchaBook is up to date</div><div class="s">Version ${esc(u.version)} · checked ${esc(ago(st.checked_at))}</div></div>`
+      : `<span class="status">${I.down}</span><div class="main"><div class="t">Version ${esc(u.version)}</div><div class="s">Not checked yet.</div></div>`;
+    return `<div class="card backup-hero">${card}</div>
+    ${rel && (st.state === 'available' || st.state === 'ready' || st.state === 'staging') && rel.notes ? `<div class="group-label">What’s new in ${esc(rel.version)}</div><div class="card notes">${esc(rel.notes).replace(/\n/g, '<br>')}</div>` : ''}
+    ${group('Update settings',
+      srow('Channel', 'Stable is recommended. Beta gets new versions earlier for testing.', `<div class="seg" id="upCh" role="group" aria-label="Update channel"><button type="button" data-v="stable" aria-pressed="${cfg.channel !== 'beta'}">Stable</button><button type="button" data-v="beta" aria-pressed="${cfg.channel === 'beta'}">Beta</button></div>`) +
+      srow('Get updates from', cfg.source === 'https' ? esc(cfg.url || 'Not set') : esc(cfg.folder || 'No folder chosen'), `<span class="actions"><button class="btn sm" id="upFolder">${cfg.source === 'https' ? 'Use a Folder…' : (cfg.folder ? 'Change…' : 'Choose Folder…')}</button><button class="btn sm" id="upUrl">Web Address…</button></span>`) +
+      srow('Check automatically', 'Once a day while KharchaBook is open. Works offline — it simply waits.', `<button class="switch" role="switch" id="upAuto" aria-checked="${cfg.auto_check !== false}" aria-label="Check automatically"></button>`) +
+      `<div class="settings-row"><span class="spacer"></span><button class="btn" id="upCheck" ${srcSet ? '' : 'disabled'}>Check for Updates</button></div>`,
+      'Only updates signed by the KharchaBook publisher are accepted, and only newer versions. Before installing, your data is backed up and checked; if anything goes wrong, KharchaBook re-opens on the current version.')}
+    ${u.previous ? group('Go back', srow(`Go back to version ${esc(u.previous)}`, 'If something doesn’t feel right after an update. Your data stays as it is now.', `<button class="btn sm" id="abRollback">Go Back…</button>`)) : ''}`;
+  },
+  bind(){
+    const U = SECTION.updates, u = U.data;
+    const cfg = async patch => { try { await api('updates/config', {method:'PUT', body: JSON.stringify(patch)}); render(); } catch(e){ toast({text: e.message, err: true}); } };
+    const check = async () => { await api('updates/check', {method:'POST'}); render(); };
+    $('#upCheck')?.addEventListener('click', check); $('#upCheck2')?.addEventListener('click', check);
+    $('#upCh').addEventListener('click', e => { const b = e.target.closest('button'); if (b) cfg({channel: b.dataset.v}); });
+    $('#upAuto').onclick = e => cfg({auto_check: e.currentTarget.getAttribute('aria-checked') !== 'true'});
+    $('#upFolder').onclick = async () => { let p = null; try { p = (await api('pick-folder', {method:'POST', body: JSON.stringify({title: 'Choose the KharchaBook update folder'})})).path; } catch(e){}
+      if (p === null && K.info.platform !== 'nt') p = prompt('Update folder (full path):', u.config.folder || ''); if (p) cfg({source: 'folder', folder: p}); };
+    $('#upUrl').onclick = () => nameSheet('Update web address (https://)', u.config.url || 'https://', async v => { await api('updates/config', {method:'PUT', body: JSON.stringify({source: 'https', url: v})}); render(); });
+    $('#upDl')?.addEventListener('click', async () => { await api('updates/download', {method:'POST'}); render();
+      for (let i = 0; i < 600; i++){ await new Promise(r => setTimeout(r, 500)); const x = await api('updates'); if (x.status.state !== 'staging'){ render(); break; } const bar = $('.progress i'); if (bar) bar.style.width = x.status.progress + '%'; } });
+    $('#upInstall')?.addEventListener('click', () => {
+      const v = u.status.release.version;
+      const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="inT"><div class="sheet-head"><h2 id="inT">Install KharchaBook ${esc(v)}?</h2><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+        <div class="sheet-body"><ol class="steps"><li>Your data is backed up and checked.</li><li>KharchaBook closes (phones are disconnected for a moment).</li><li>The verified installer runs.</li><li>KharchaBook opens again — on ${esc(v)}, or on ${esc(u.version)} if anything went wrong.</li></ol></div>
+        <div class="sheet-foot"><span class="spacer"></span><button class="btn" data-close>Not Now</button><button class="btn primary" id="inGo">Install &amp; Restart</button></div></div>`);
+      $('#inGo', sh).onclick = async () => { $('#inGo', sh).disabled = true;
+        try { await api('updates/install', {method:'POST'}); document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><span class="spinner"></span><h3>Installing the update…</h3><p>KharchaBook will open again in a moment.</p></div>'; }
+        catch(e){ $('#inGo', sh).disabled = false; toast({text: e.message, err: true}); } };
+    });
+    $('#abRollback')?.addEventListener('click', () => {
+      const v = u.previous;
+      const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rbT"><div class="sheet-head"><h2 id="rbT">Go back to ${esc(v)}?</h2><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+        <div class="sheet-body"><p>KharchaBook will close, switch to version ${esc(v)} and open again. Your registers and entries stay exactly as they are now.</p></div>
+        <div class="sheet-foot"><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="rbGo">Go Back</button></div></div>`);
+      $('#rbGo', sh).onclick = async () => { try { await api('rollback', {method:'POST'}); document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><h3>Switching versions…</h3><p>KharchaBook will open again in a moment.</p></div>'; } catch(e){ toast({text: e.message, err: true}); } };
+    });
+    if (u.status.state === 'staging') setTimeout(() => { if (route().view === 'settings') render(); }, 1000);
+  }
+};
+
+async function removeSamples(){
+  const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="smT"><div class="sheet-head"><h2 id="smT">Remove sample data?</h2><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-body"><p>The sample registers and their entries will be removed. You can bring them back from Recently Deleted.</p></div>
+    <div class="sheet-foot"><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="smGo">Remove</button></div></div>`);
+  $('#smGo', sh).onclick = async () => { await api('sample/remove', {method:'POST'}); closeSheet(); await loadLedgers(); toast({text:'Sample data removed'}); go('dashboard'); };
+}
+K.removeSamples = removeSamples;
+
+/* =====================================================================
+   Onboarding, sample banner, recovery
+   ===================================================================== */
+K.onboarding = () => `
+  <div class="welcome">
+    <span class="brand-mark xl" aria-hidden="true"></span>
+    <h1 class="title">Welcome to KharchaBook</h1>
+    <p class="subtitle">A calm, private book for your plots, projects and home expenses. Everything stays on this computer.</p>
+    <div class="welcome-grid">
+      <button class="card welcome-card" data-action="new-register"><span class="avatar plot">${I.book}</span><b>Start a new register</b><span>For a plot, a project or your household.</span></button>
+      <button class="card welcome-card" data-action="import-excel"><span class="avatar">${I.table}</span><b>Import from Excel</b><span>Bring in your existing register sheets.</span></button>
+      <label class="card welcome-card file-btn"><span class="avatar">${I.shield}</span><b>Restore or transfer</b><span>From a KharchaBook backup or another PC.</span><input type="file" id="wcFile" accept=".kbackup,.sqlite3,.db"></label>
+    </div>
+    <button class="btn plain" data-action="load-sample">Just looking? Explore with sample data</button>
+  </div>`;
+K.bindOnboarding = () => { $('#wcFile')?.addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) startRestore({file: f}); }); };
+K.sampleBanner = samples => {
+  if (!samples || !samples.length) return '';
+  const suspected = samples.some(s => s.kind === 2);
+  return suspected ? `<div class="banner">${I.info}<div class="main"><b>Are these your real records?</b> ${samples.map(s => esc(s.name)).join(' and ')} match the example data that came with an earlier version of KharchaBook.</div><button class="btn sm" data-action="keep-samples">Yes, Keep Them</button><button class="btn sm" data-action="remove-samples">Remove</button></div>`
+    : `<div class="banner">${I.info}<div class="main"><b>You’re exploring sample data.</b> It isn’t part of your records and is marked “Sample” in statements.</div><button class="btn sm" data-action="remove-samples">Remove Sample Data</button></div>`;
+};
+K.recovery = async () => {
+  let b = {backups: []}; try { b = await api('backups'); } catch(e){}
+  return `<div class="welcome"><div class="done-ic warn">${I.alert}</div><h1 class="title">KharchaBook couldn’t open your data</h1>
+    <p class="subtitle">${esc(K.info.safe_mode || '')}</p><p class="muted">Nothing has been deleted. Restore your most recent backup below — the damaged file is kept aside.</p>
+    <div class="card" style="width:min(640px,100%);text-align:left">${b.backups.length ? b.backups.slice(0, 8).map(x => srow(esc(dt(x.modified)), `${x.kind === 'safety' ? 'Safety copy' : 'Backup'}${x.entries != null ? ' · ' + plural(x.entries, 'entry', 'entries') : ''}`, `<button class="btn sm primary" data-restore-path="${esc(x.path)}">Restore</button>`)).join('') : srow('No backups found here', 'Choose a backup file instead.')}
+    <div class="settings-row"><label class="btn file-btn">${I.upload} Choose Backup File…<input type="file" id="rcFile" accept=".kbackup,.sqlite3,.db"></label></div></div></div>`;
+};
+K.bindRecovery = () => { $$('[data-restore-path]').forEach(b => b.onclick = () => startRestore({path: b.dataset.restorePath})); $('#rcFile')?.addEventListener('change', e => { const f = e.target.files[0]; if (f) startRestore({file: f}); }); };
+
+/* =====================================================================
+   History & recently deleted
+   ===================================================================== */
+const ACT = {create: ['Added', I.plus, ''], update: ['Changed', I.pencil, ''], delete: ['Deleted', I.trash, 'danger'], restore: ['Restored', I.check, 'ok'], import: ['Imported', I.upload, '']};
+const SRC = {desktop: '', phone: 'Phone', import: 'Import', restore: 'Restore'};
+async function viewHistory(r){
+  const d = await api('history' + (r.id ? '?ledger=' + encodeURIComponent(r.id) : ''));
+  const L = r.id ? findLedger(r.id) : null;
+  S.histItems = d.items;
+  return `<div class="page-head"><div>${L ? `<button class="crumb" data-ledger="${esc(L.id)}">${I.chevL}${esc(L.name)}</button>` : ''}<h1 class="title">Change History</h1><div class="subtitle">Every addition, edit and deletion${L ? ' in this register' : ''}. Nothing here is ever lost.</div></div>
+    <div class="actions"><button class="btn" data-go="deleted">${I.trash} Recently Deleted</button></div></div>
+    <section class="card">${d.items.length ? historyList(d.items) : emptyState(I.clock, 'No changes yet', 'Changes appear here as you work.')}</section>`;
+}
+function historyList(items){
+  let day = '', out = '';
+  for (const h of items){
+    const dd = h.at.slice(0, 10);
+    if (dd !== day){ day = dd; out += `<div class="day-label">${dd === today() ? 'Today' : fdate(dd)}</div>`; }
+    const [verb, ic, cls] = ACT[h.action] || ['', I.info, ''];
+    const can = (h.action === 'delete') || (h.action === 'update') || (h.action === 'import' && h.batch && h.entity === 'excel') || (h.action === 'bulk-delete' && h.batch);
+    out += `<div class="row hist"><div class="avatar ${cls}">${ic}</div><div class="main"><div class="t">${esc(h.summary)}</div><div class="s">${verb} ${h.entity === 'ledger' ? 'register' : h.entity === 'expense' ? 'entry' : ''} · ${h.at.slice(11, 16)}${SRC[h.source] ? ' · ' + SRC[h.source] : ''}</div></div>
+      ${can ? `<button class="btn sm" data-hist="${h.id}" data-kind="${h.action}" ${h.batch ? `data-batch="${esc(h.batch)}"` : ''} data-entity="${h.entity}">${h.action === 'bulk-delete' ? 'Undo Bulk Delete' : h.action === 'delete' ? 'Restore' : h.action === 'update' ? 'Revert' : 'Undo Import'}</button>` : ''}</div>`;
+  }
+  return `<div class="list">${out}</div>`;
+}
+viewHistory.after = () => bindHistoryButtons();
+function bindHistoryButtons(){
+  $$('[data-hist]').forEach(b => b.onclick = async () => {
+    try {
+      if (b.dataset.kind === 'bulk-delete'){const r=await api(`batch/${b.dataset.batch}/undo`,{method:'POST'});toast({text:`${r.removed} entries restored`});}
+      else if (b.dataset.kind === 'import'){ const r = await api(`batch/${b.dataset.batch}/undo`, {method:'POST'}); toast({text: `${plural(r.removed, 'imported entry', 'imported entries')} removed`}); }
+      else { const r = await api(`history/${b.dataset.hist}/restore`, {method:'POST'}); toast({text: b.dataset.kind === 'delete' ? 'Restored' : 'Change reverted', action: r.ledger_id ? 'Open' : null, onAction: () => { S.highlight = r.id; go('ledger', r.ledger_id); }}); }
+      S.meta = {}; await loadLedgers(); K.refreshStatus(); render();
+    } catch(e){ toast({text: e.message, err: true}); }
+  });
+}
+K.views.history = viewHistory;
+
+async function viewDeleted(){
+  const d = await api('deleted');
+  return `<div class="page-head"><div><h1 class="title">Recently Deleted</h1><div class="subtitle">Deleted entries and registers can be brought back with everything they contained.</div></div>
+    <div class="actions"><button class="btn" data-go="history">${I.clock} Change History</button></div></div>
+    <section class="card">${d.items.length ? `<div class="list">${d.items.map(x => `
+      <div class="row"><div class="avatar ${x.entity === 'ledger' ? 'plot' : ''}">${x.entity === 'ledger' ? I.book : I.trash}</div>
+        <div class="main"><div class="t">${esc(x.summary)}</div><div class="s">${x.entity === 'ledger' ? `Register with ${plural(x.count, 'entry', 'entries')}` : `${esc(x.ledger_name)}${x.date ? ' · ' + fdate(x.date) : ''}`} · deleted ${esc(ago(x.at))}${x.ledger_missing ? ' · restore its register first' : ''}</div></div>
+        <button class="btn sm" data-hist="${x.id}" data-kind="delete" ${x.ledger_missing ? 'disabled' : ''}>Restore</button></div>`).join('')}</div>` : emptyState(I.trash, 'Nothing deleted', 'When you delete an entry or register, it waits here so you can bring it back.')}</section>`;
+}
+viewDeleted.after = () => bindHistoryButtons();
+K.views.deleted = viewDeleted;
+
+/* =====================================================================
+   Multi-line voucher
+   ===================================================================== */
+async function openVoucher({ledgerId} = {}){
+  if (!S.ledgers.length) await loadLedgers();
+  if (!S.ledgers.length){ K.openRegister(); return; }
+  const r = route();
+  let lid = ledgerId || (r.view === 'ledger' ? r.id : null) || defaultLedgerId();
+  if (!findLedger(lid)) lid = S.ledgers[0].id;
+  const sheet = openSheet(`
+  <form class="sheet wide" id="vcForm" novalidate autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="vcTitle">
+    <div class="sheet-head"><div><h2 id="vcTitle">New Voucher</h2><div class="muted" style="font-size:13px;margin-top:3px">Several items under one voucher number · in <span class="reg-pick"><span id="vcLedName"></span>${I.chevD}<select id="vcLedger" aria-label="Register">${S.ledgers.map(l => `<option value="${esc(l.id)}" ${l.id === lid ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></span></div></div>
+      <button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-body">
+      <div class="form-grid"><div class="field c2"><label for="vcDate">Date</label><input class="input" type="date" id="vcDate" value="${esc(K.defaultDate())}"></div>
+        <div class="field c2"><label for="vcNo">Voucher no.</label><input class="input" id="vcNo" maxlength="60"></div><div class="c2"></div></div>
+      <div class="lines" role="table" aria-label="Voucher lines"><div class="line head" role="row"><span>Description</span><span>Category</span><span class="qcol">Qty</span><span class="qcol r">Rate</span><span class="r">Amount</span><span></span></div><div id="vcLines"></div></div>
+      <button type="button" class="btn plain sm" id="vcAdd" style="align-self:flex-start">${I.plus} Add line</button>
+    </div>
+    <div class="sheet-foot"><div><div class="faint" style="font-size:12px">Voucher total</div><div class="vtotal money" id="vcTotal">Rs 0</div></div><span class="spacer"></span>
+      <span class="faint hide-m" style="font-size:12px"><span class="kbd">↵</span> next line · <span class="kbd">${MOD}</span><span class="kbd">↵</span> save</span>
+      <button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="vcSave">Save Voucher</button></div>
+  </form>`);
+  const F = id => $('#' + id, sheet);
+  let plot = true;
+  const total = () => { let t = 0; $$('.line[data-l]', sheet).forEach(l => { const a = parseAmount($('.l-amt', l).value); if (a > 0) t += a; }); F('vcTotal').textContent = money(t); };
+  const addLine = (focus) => {
+    const el = document.createElement('div'); el.className = 'line'; el.dataset.l = '1'; el.setAttribute('role', 'row');
+    el.innerHTML = `<span class="ac"><input class="input l-desc" placeholder="Item" aria-label="Description" maxlength="500"><div class="ac-list"></div></span><span class="lc"><input class="input l-cat" placeholder="Category" aria-label="Category"></span><span class="qcol"><input class="input l-qty" value="1" aria-label="Quantity with an optional unit, e.g. 50 bags" title="Quantity — add a unit to include it in material totals, e.g. 50 bags"></span><span class="qcol"><input class="input l-rate r money" inputmode="decimal" placeholder="—" aria-label="Rate"></span><span><input class="input l-amt r money" inputmode="decimal" placeholder="0" aria-label="Amount"></span><button type="button" class="icon-btn sm l-del" aria-label="Remove line">${I.x}</button>`;
+    F('vcLines').appendChild(el);
+    $$('.qcol', el).forEach(q => q.style.display = plot ? '' : 'none');
+    el.picker = K.attachCatPicker($('.l-cat', el), () => lid, () => (plot ? $('.l-qty', el) : $('.l-amt', el)).focus());
+    attachAC($('.l-desc', el), q => suggestionsFor(lid, q), it => { if (!$('.l-cat', el).value) $('.l-cat', el).value = it.category || ''; if (plot && it.rate && !$('.l-rate', el).value) $('.l-rate', el).placeholder = nf.format(it.rate); (plot ? $('.l-qty', el) : $('.l-amt', el)).focus(); });
+    $('.l-desc', el).addEventListener('change', () => { if (!$('.l-cat', el).value && $('.l-desc', el).value) $('.l-cat', el).placeholder = K.suggestCat($('.l-desc', el).value, lid); });
+    let amtT = false; const calc = () => { if (amtT || !plot) return; const qt = K.parseQty($('.l-qty', el).value).qty, rt = K.parseRate($('.l-rate', el).value); if (qt > 0 && rt !== null && rt >= 0){ $('.l-amt', el).value = String(Math.round(qt * rt)); total(); } };
+    $('.l-qty', el).addEventListener('input', calc); $('.l-rate', el).addEventListener('input', calc);
+    $('.l-amt', el).addEventListener('input', () => { amtT = !!$('.l-amt', el).value; total(); });
+    $('.l-amt', el).addEventListener('keydown', e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey){ e.preventDefault(); if (el === F('vcLines').lastElementChild) addLine(true); else $('.l-desc', el.nextElementSibling).focus(); } });
+    $('.l-del', el).onclick = () => { if ($$('.line[data-l]', sheet).length > 1){ el.remove(); total(); } else { $$('input', el).forEach(i => i.value = i.classList.contains('l-qty') ? '1' : ''); } };
+    if (focus) $('.l-desc', el).focus();
+  };
+  const setLedger = async () => {
+    lid = F('vcLedger').value; const L = findLedger(lid); plot = L.type === 'plot'; F('vcLedName').textContent = L.name;
+    $$('.qcol', sheet).forEach(q => q.style.display = plot ? '' : 'none'); $('.lines', sheet).classList.toggle('general', !plot);
+    try { const m = await getMeta(lid); if (!F('vcNo').value || F('vcNo').dataset.auto) { F('vcNo').value = m.next_voucher; F('vcNo').dataset.auto = '1'; } } catch(e){}
+  };
+  F('vcNo').addEventListener('input', () => delete F('vcNo').dataset.auto);
+  F('vcLedger').onchange = setLedger; F('vcAdd').onclick = () => addLine(true);
+  for (let i = 0; i < 3; i++) addLine(false);
+  setLedger();
+  $$('.l-desc', sheet)[0].focus();
+  let busy = false;
+  const save = async () => {
+    if (busy) return;                       // Ctrl+Enter twice must not save the voucher twice
+    const lines = []; let bad = null;
+    $$('.line[data-l]', sheet).forEach(l => { const d = $('.l-desc', l).value.trim(), a = parseAmount($('.l-amt', l).value); if (!d && !$('.l-amt', l).value) return;
+      if (!d){ bad = bad || $('.l-desc', l); return; } if (a == null || Number.isNaN(a) || a < 0){ bad = bad || $('.l-amt', l); return; }
+      if (l.picker && !l.picker.valid()){ bad = bad || $('.l-cat', l); return; }
+      const pc = K.parseCat($('.l-cat', l).value.trim() || K.suggestCat(d, lid)); const rt = plot ? K.parseRate($('.l-rate', l).value) : null;
+      const pq=plot?K.parseQty($('.l-qty',l).value):{qty:1,unit:'',bad:false};
+      if(pq.bad){bad=bad||$('.l-qty',l);return;}
+      if(rt!==null&&(!Number.isFinite(rt)||rt<0)){bad=bad||$('.l-rate',l);return;}
+      lines.push({description: d, amount: a, category: pc.category, subcategory: pc.subcategory, qty: plot ? (pq.qty || 1) : 1, unit: plot ? pq.unit : '', rate: rt}); });
+    if (bad){ bad.classList.add('invalid'); bad.focus(); toast({text:'Check the highlighted line', err: true}); return; }
+    if (!lines.length){ $('.l-desc', sheet).focus(); toast({text:'Add at least one item', err: true}); return; }
+    F('vcSave').disabled = true; busy = true;
+    try { const r = await api('expenses/batch', {method:'POST', body: JSON.stringify({ledger_id: lid, date: F('vcDate').value, voucher: F('vcNo').value.trim(), lines})});
+      K.setLastDate(F('vcDate').value); invalidate(lid); closeSheet();
+      toast({text: `Voucher ${F('vcNo').value || ''} saved`, sub: `${plural(lines.length, 'item')} · ${money(lines.reduce((a, l) => a + l.amount, 0))}`, action: 'Undo', duration: 6000, onAction: async () => { await api(`batch/${r.batch}/undo`, {method:'POST'}); invalidate(lid); render(); toast({text:'Voucher removed'}); }});
+      if (route().view === 'ledger' && route().id === lid){ S.highlight = r.ids[r.ids.length - 1]; render(); } else go('ledger', lid);
+    } catch(e){ F('vcSave').disabled = false; busy = false; toast({text: e.message, err: true}); }
+  };
+  sheet.querySelector('form').addEventListener('submit', e => { e.preventDefault(); save(); });
+  sheet.querySelector('form').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); save(); } else if (e.key === 'Enter' && e.target.matches('.l-desc,.l-cat,.l-qty,.l-rate')){ e.preventDefault(); const l = e.target.closest('.line'); if (e.target.matches('.l-qty')){ $('.l-amt', l).focus(); return; } const n = $$('input', l).filter(x => x.offsetParent !== null); const i = n.indexOf(e.target); (n[i + 1] || $('.l-amt', l)).focus(); } });
+}
+K.openVoucher = openVoucher;
+
+/* =====================================================================
+   Excel import
+   ===================================================================== */
+const FIELD_LABEL = {date:'Date', voucher:'Voucher', description:'Description', category:'Category', qty:'Qty', cr:'Cr (expense)', dr:'Dr (adjustment)', amount:'Amount'};
+async function openImport({ledgerId}){
+  const sheet = openSheet(`
+  <div class="sheet xwide" role="dialog" aria-modal="true" aria-labelledby="imTitle">
+    <div class="sheet-head"><div><h2 id="imTitle">Import from Excel</h2><div class="muted" style="font-size:13px;margin-top:3px">Your original register sheets work as they are — including KharchaBook’s own Excel files.</div></div><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-body" id="imBody">
+      <label class="drop" id="imDrop"><input type="file" id="imFile" accept=".xlsx,.xlsm,.csv">${I.upload}<b>Choose an Excel or CSV file</b><span>or drop it here</span></label>
+    </div>
+    <div class="sheet-foot" id="imFoot"><span class="spacer"></span><button class="btn" data-close>Cancel</button></div>
+  </div>`);
+  const pick = async f => {
+    $('#imBody', sheet).innerHTML = `<div class="empty"><span class="spinner"></span><p>Reading ${esc(f.name)}…</p></div>`;
+    try { const ins = await upload('import/inspect', f); importStep2(sheet, ins, ledgerId); }
+    catch(e){ $('#imBody', sheet).innerHTML = `<div class="notice warn">${I.alert}<div>${esc(e.message)}</div></div><label class="drop"><input type="file" id="imFile2" accept=".xlsx,.xlsm,.csv">${I.upload}<b>Choose another file</b></label>`; $('#imFile2', sheet).onchange = ev => ev.target.files[0] && pick(ev.target.files[0]); }
+  };
+  $('#imFile', sheet).onchange = e => e.target.files[0] && pick(e.target.files[0]);
+  const drop = $('#imDrop', sheet);
+  ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) pick(f); });
+}
+K.openImport = openImport;
+function importStep2(sheet, ins, ledgerId){
+  const det = ins.detected; let mapping = {...det.mapping}, items = [], filter = 'all', opening = null, previewId = null, show = 300, seq = 0, busy = false;
+  const chosen = new Set();
+  const guessName = det.title || ins.name.replace(/\.(xlsx|xlsm|csv)$/i, '').replace(/^KharchaBook_/, '').replace(/_\d{4}-\d{2}-\d{2}$/, '').replace(/_/g, ' ');
+  const isPlot = 'cr' in mapping || 'voucher' in mapping || 'qty' in mapping;
+  let target = ledgerId && findLedger(ledgerId) ? ledgerId : '__new';
+  const cols = det.headers.length ? det.headers : (ins.preview_rows[0] || []).map((_, i) => 'Column ' + (i + 1));
+  const labels = {new:'New', possible:'Possible Duplicate — Review', duplicate:'Already Exists', error:'Invalid'};
+  $('#imBody', sheet).innerHTML = `
+    <div class="form-grid">
+      <div class="field c3 m-full"><label for="imTarget">Import into</label><select class="input" id="imTarget"><option value="__new">New register…</option>${S.ledgers.map(l => `<option value="${esc(l.id)}" ${l.id === target ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div>
+      <div class="field c3 m-full" id="imNewF"><label for="imName">New register name</label><input class="input" id="imName" value="${esc(guessName)}"></div>
+      <div class="field c2" id="imTypeF"><label for="imType">Type</label><select class="input" id="imType"><option value="plot" ${isPlot ? 'selected' : ''}>Plot / Project</option><option value="general" ${isPlot ? '' : 'selected'}>General / Home</option></select></div>
+      <div class="field c4" id="imOpenF" hidden><label class="check"><input type="checkbox" id="imOpen"> <span id="imOpenL"></span></label></div>
+      <div class="field c4"><label for="imSheet">Worksheet</label><select class="input" id="imSheet">${(ins.sheets || ['CSV']).map(v => `<option ${v === (ins.sheet || ins.sheets?.[0]) ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
+      <div class="field c4"><label for="imDateOrder">Text date format</label><select class="input" id="imDateOrder"><option value="auto">Unambiguous dates only</option><option value="dmy">DD/MM/YYYY (day first)</option><option value="mdy">MM/DD/YYYY (month first)</option></select></div>
+      <div class="field c4"><label class="check"><input type="checkbox" id="imCarry"> Copy blank dates from previous row (review each copied date)</label></div>
+    </div>
+    <p class="muted">Check the source date beside its interpretation. Ambiguous or missing dates are blocked until resolved. Already-existing rows stay excluded. Possible duplicates and warned rows require your review.</p>
+    <details class="mapping"><summary>Columns — change if needed</summary><div class="map-grid">${Object.keys(FIELD_LABEL).map(f => `<div class="field"><label>${FIELD_LABEL[f]}</label><select class="input sm" data-map="${f}"><option value="">—</option>${cols.map((c, i) => `<option value="${i}" ${mapping[f] === i ? 'selected' : ''}>${esc(c || 'Column ' + (i + 1))}</option>`).join('')}</select></div>`).join('')}</div></details>
+    <div class="im-bar"><div class="seg" id="imFilter">${['all','new','possible','duplicate','error'].map(v => `<button type="button" data-v="${v}" aria-pressed="${v === 'all'}">${v === 'all' ? 'All' : labels[v]}</button>`).join('')}</div><span class="faint" id="imCounts"></span></div>
+    <div class="im-table"><table class="tbl"><thead><tr><th><input type="checkbox" id="imAll" aria-label="Select safe new rows only"></th><th>Row</th><th>Source date → interpreted</th><th>Voucher</th><th>Description / review evidence</th><th>Category</th><th>Qty</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody id="imRows"></tbody></table></div>
+    <button type="button" class="btn sm" id="imMore" hidden>Show more rows</button>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="imReviewed"> I reviewed the selected warnings and possible duplicates against the source and existing entries.</label>`;
+  const T = id => $('#' + id, sheet);
+  $('#imFoot', sheet).innerHTML = '<span class="faint" id="imSel"></span><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="imGo" disabled>Import</button>';
+  const config = () => ({token:ins.token, header_row:det.header_row, mapping, ledger_id:target === '__new' ? '' : target, scope:T('imType').value, sheet:T('imSheet').value, date_order:T('imDateOrder').value, carry_dates:T('imCarry').checked,opening_column:det.balance_column??null});
+  const draw = () => {
+    const vis = items.filter(i => filter === 'all' || i.status === filter);
+    T('imRows').innerHTML = vis.slice(0,show).map(i => `<tr class="${i.status}"><td><input type="checkbox" data-row="${i.row}" ${chosen.has(i.row) ? 'checked' : ''} ${['error','duplicate'].includes(i.status) ? 'disabled' : ''} aria-label="Select import row ${i.row}"></td><td class="faint">${i.row}</td><td>${esc(i.raw_date || '(blank)')}<br><b>${i.date ? fdate(i.date) : 'Unresolved'}</b><div class="faint">${esc(i.date_source)}</div></td><td>${esc(i.voucher || '')}</td><td>${esc(i.description || '—')}${i.warnings.length ? `<div class="warnline">${esc(i.warnings.join(' · '))}</div>` : ''}${i.candidates?.length ? `<details><summary>Compare ${i.candidates.length} existing candidate(s)</summary>${i.candidates.map(x => `<div>${esc(x.date)} · ${esc(x.voucher || 'No voucher')} · ${esc(x.description)} · Qty ${esc(x.qty)} · ${money(x.amount)}</div>`).join('')}</details>` : ''}</td><td>${esc(i.category)}</td><td>${i.qty == null ? '—' : nf.format(i.qty)}</td><td class="r">${i.amount == null ? '—' : (i.direction === 'adjustment' ? '−' : '') + nf.format(i.amount)}</td><td><span class="pill ${i.status === 'error' ? 'bad' : i.status === 'new' && !i.requires_review ? 'ok' : ''}">${labels[i.status]}${i.status === 'new' && i.requires_review ? ' — review warnings' : ''}</span>${i.errors.length ? `<div class="warnline">${esc(i.errors.join(' · '))}</div>` : ''}</td></tr>`).join('') || '<tr><td colspan="9">No rows in this group.</td></tr>';
+    T('imMore').hidden = vis.length <= show;
+    const selected = items.filter(i => chosen.has(i.row)), n = selected.length;
+    T('imSel').textContent = `${n} selected · ${money(selected.reduce((a,i) => a + (i.direction === 'adjustment' ? -i.amount : i.amount),0))}`;
+    T('imGo').disabled = busy || !previewId || (!n && !(opening!=null&&!T('imOpenF').hidden&&T('imOpen').checked)) || (selected.some(i => i.requires_review) && !T('imReviewed').checked);
+    T('imGo').textContent = busy ? 'Importing…' : n ? `Import ${n}` : opening!=null&&T('imOpen').checked ? 'Import Opening Balance' : 'Import';
+  };
+  async function refresh(){
+    const my=++seq; previewId=null; chosen.clear();T('imReviewed').checked=false;draw();
+    try {
+      const r=await api('import/preview',{method:'POST',body:JSON.stringify(config())});
+      if (my!==seq) return;
+      items=r.items;opening=r.opening;previewId=r.preview_id;
+      items.forEach(i => {if (i.status==='new' && !i.requires_review) chosen.add(i.row);});
+      T('imCounts').textContent=Object.keys(labels).map(k => `${r.counts[k]} ${labels[k]}`).join(' · ');
+      const L=findLedger(target);T('imOpenF').hidden=opening==null || (L && +L.opening===opening);
+      T('imOpenL').textContent=opening==null ? '' : `Use ${money(opening)} as the opening balance/cost from the source context row`;
+      draw();
+    } catch(e){if(my===seq){items=[];chosen.clear();draw();toast({text:e.message,err:true});}}
+  }
+  const syncTarget=()=>{target=T('imTarget').value;T('imNewF').hidden=T('imTypeF').hidden=target!=='__new';refresh();};
+  T('imTarget').onchange=syncTarget;T('imType').onchange=T('imDateOrder').onchange=T('imCarry').onchange=refresh;
+  T('imSheet').onchange=async()=>{++seq;previewId=null;chosen.clear();draw();try{const result=await api('import/sheet',{method:'POST',body:JSON.stringify({token:ins.token,sheet:T('imSheet').value})});importStep2(sheet,{...ins,...result},target==='__new'?null:target);}catch(e){toast({text:e.message,err:true});}};
+  T('imFilter').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.v;$$('#imFilter button',sheet).forEach(x=>x.setAttribute('aria-pressed',x===b));show=300;draw();};
+  $$('[data-map]',sheet).forEach(el=>el.onchange=()=>{if(el.value==='')delete mapping[el.dataset.map];else mapping[el.dataset.map]=+el.value;refresh();});
+  T('imRows').onchange=e=>{const el=e.target.closest('[data-row]');if(!el)return;el.checked?chosen.add(+el.dataset.row):chosen.delete(+el.dataset.row);T('imReviewed').checked=false;draw();};
+  T('imAll').onchange=e=>{items.filter(i=>i.status==='new'&&!i.requires_review&&(filter==='all'||i.status===filter)).forEach(i=>e.target.checked?chosen.add(i.row):chosen.delete(i.row));draw();};
+  T('imReviewed').onchange=T('imOpen').onchange=draw;T('imMore').onclick=()=>{show+=300;draw();};
+  T('imGo').onclick=async()=>{
+    if(busy)return;busy=true;draw();
+    const body={...config(),preview_id:previewId,confirm_opening:!T('imOpenF').hidden&&T('imOpen').checked,rows:[...chosen],reviewed_rows:T('imReviewed').checked?items.filter(i=>chosen.has(i.row)&&i.requires_review).map(i=>i.row):[]};
+    if(target==='__new')body.new_ledger={name:T('imName').value.trim()||guessName,type:T('imType').value,opening:opening!=null&&!T('imOpenF').hidden&&T('imOpen').checked?opening:0};
+    else body.set_opening=!T('imOpenF').hidden&&T('imOpen').checked;
+    try{const r=await api('import/apply',{method:'POST',body:JSON.stringify(body)});closeSheet();await loadLedgers();invalidate(r.ledger_id);toast({text:r.replayed?'This import already completed':!r.added&&body.confirm_opening?'Opening balance imported; no transactions added':`${r.added} entries imported; ${r.skipped_existing} already-existing rows excluded`,action:r.undo_available?'Undo':undefined,duration:8000,onAction:async()=>{await api(`batch/${r.batch}/undo`,{method:'POST'});toast({text:'Import undone'});render();}});go('ledger',r.ledger_id);}catch(e){busy=false;draw();toast({text:e.message,err:true});}
+  };
+  syncTarget();
+}
+
+})();
+
+/* Explicit destructive action, separate from read-only calculation selection. */
+window.KB.openBulkDelete = async function(ledgerId, ids){
+  const K=window.KB;
+  try{
+    const result=await K.api('expenses/delete-preview',{method:'POST',body:JSON.stringify({ledger_id:ledgerId,ids})});
+    const sh=K.openSheet(`<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="bdTitle"><div class="sheet-head"><div><h2 id="bdTitle">Delete ${result.count} selected entries?</h2><p class="muted">${K.esc(result.ledger.name)} · review every entry below</p></div><button type="button" class="icon-btn" data-close aria-label="Close">${K.I.x}</button></div><div class="sheet-body"><p>Net amount removed: <b>${K.money(result.net)}</b>. Original receipt files are retained. A safety backup is saved first. You can undo this entire deletion from History.</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Voucher</th><th>Description</th><th class="r">Amount</th><th>Receipts</th></tr></thead><tbody>${result.items.map(x=>`<tr><td>${K.fdateShort(x.date)}</td><td>${K.esc(x.voucher||'No voucher')}</td><td>${K.esc(x.description)}</td><td class="r">${K.money(K.signed(x))}</td><td>${x.receipt_count}</td></tr>`).join('')}</tbody></table></div><label class="check danger-check" style="margin-top:16px"><input type="checkbox" id="bdConfirm"> Delete exactly these ${result.count} entries from ${K.esc(result.ledger.name)}.</label><p class="hint" id="bdError" role="alert"></p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn danger" id="bdGo" disabled>Delete ${result.count} Entries</button></div></div>`);
+    const confirm=K.$('#bdConfirm',sh),go=K.$('#bdGo',sh);let busy=false;
+    confirm.onchange=()=>{go.disabled=busy||!confirm.checked;};
+    go.onclick=async()=>{
+      if(busy||!confirm.checked)return;busy=true;go.disabled=true;
+      try{
+        const r=await K.api('expenses/delete-selected',{method:'POST',body:JSON.stringify({token:result.token,count:result.count,confirmation:'delete-selected'})});
+        K.closeSheet();K.selClear();K.invalidate(ledgerId);await K.loadLedgers();K.render();
+        K.toast({text:`${r.deleted} selected entries deleted`,action:'Undo Bulk Delete',duration:12000,onAction:async()=>{
+          try{await K.api(`batch/${r.batch}/undo`,{method:'POST'});K.invalidate(ledgerId);await K.loadLedgers();K.render();K.toast({text:'Entire deletion undone'});}catch(e){K.toast({text:e.message,err:true});}
+        }});
+      }catch(e){busy=false;go.disabled=!confirm.checked;K.$('#bdError',sh).textContent=e.message;}
+    };
+    K.$('.sheet-foot [data-close]',sh).focus();
+  }catch(e){K.toast({text:e.message,err:true});}
+};

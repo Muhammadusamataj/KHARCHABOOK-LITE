@@ -1,0 +1,28 @@
+== KharchaBook 2.2.0 (the delivered installer) in use
+  PASS  2.2.0 installed and running
+== Settings › Software Updates › Check for Updates › Download › Install & Restart (real UI)
+    AVAILABLE: KharchaBook 2.2.1 is available
+    READY: true
+    INSTALL CLICKED
+  PASS  KharchaBook re-opened by itself as 2.2.1
+  PASS  program files are 2.2.1 (version.txt)
+  PASS  2.2.0 kept for Go back
+  PASS  verified backup made before the update
+  PASS  app reports: updated to 2.2.1
+  PASS  all entries intact (4)
+  PASS  register total unchanged (33730000)
+  PASS  long description stored unchanged
+  PASS  database integrity ok, data format 3
+  PASS  preferences kept (dark, Enter=next, compact)
+  PASS  custom category + sub-category kept
+  PASS  backup settings kept (folder, keep 15, weekly)
+  PASS  phone access still on
+  PASS  update source + channel kept
+  PASS  Excel export identical before/after the update and to the original v1 layout
+  PASS  computer settings file carried over (window, backup, phone, updates)
+    TOAST: ""
+    TABLE: {"hscroll":false,"rows":[97,59,39]}
+    ERR []
+  PASS  Check for Updates on 2.2.1: up to date (no re-install loop)
+
+RESULT: 18 passed, 0 failed

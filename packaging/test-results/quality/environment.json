@@ -1,0 +1,18 @@
+{
+  "python": "3.12.14",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "runtime_dependencies": {
+    "openpyxl": "3.1.5",
+    "reportlab": "4.4.9",
+    "Pillow": "13.0.0",
+    "segno": "1.6.6",
+    "cryptography": "50.0.0",
+    "pypdf": "6.10.0"
+  },
+  "build_tools": {
+    "wine": null,
+    "makensis": null
+  },
+  "signed_upgrade": "not executed: authorized key/environment and stable installer/manifest not supplied",
+  "genuine_legacy_fixtures": "KB_V1_APP and KB_V21_DIR not supplied"
+}

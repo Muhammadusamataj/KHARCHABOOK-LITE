@@ -1,0 +1,1 @@
+PASS numeric parsers; Quick Entry negative/zero/malformed validation; exact decimal and zero rates; expense sheet whole-rupee amount; voucher whole-batch validation; zero JS errors

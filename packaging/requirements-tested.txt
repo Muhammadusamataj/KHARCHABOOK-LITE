@@ -1,0 +1,7 @@
+# Runtime versions used for the Linux candidate regression. Windows builds require platform-appropriate wheels.
+openpyxl==3.1.5
+reportlab==4.4.9
+Pillow==13.0.0
+segno==1.6.6
+cryptography==50.0.0
+pypdf==6.10.0

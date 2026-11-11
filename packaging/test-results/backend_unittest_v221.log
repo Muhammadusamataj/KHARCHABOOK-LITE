@@ -1,0 +1,58 @@
+....../usr/local/lib/python3.13/site-packages/openpyxl/descriptors/base.py:68: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f538da9b010>
+  def __set__(self, instance, value):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+....<frozen importlib._bootstrap>:488: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537ff9b790>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:488: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537ff9b970>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537ff9b4c0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537f626110>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+../usr/local/lib/python3.13/site-packages/reportlab/pdfbase/ttfonts.py:858: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537ff9b880>
+  charWidths[char] = aw
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.  20k entries /api/meta: 98 ms
+  20k entries /api/dashboard: 32 ms
+  20k entries /api/ledger/315d5c886488485fa5c3ade533019657: 220 ms
+./home/claude/src/KharchaBook_Lite/tests/test_backend.py:294: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537ef764d0>
+  import gc;gc.collect()   # v1 leaves connections open; closing them checkpoints the WAL like quitting the app does
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/src/KharchaBook_Lite/tests/test_backend.py:294: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537f626110>
+  import gc;gc.collect()   # v1 leaves connections open; closing them checkpoints the WAL like quitting the app does
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+...../home/claude/src/KharchaBook_Lite/store.py:44: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537effaa70>
+  'home2026':[('2026-11-10','',d,a,cat,1) for d,a,cat in [('ANISHA SALARY OCT & NOV, 2026',20000,'Salary'),('FEE BAKHTAWAR, MEHRU, FATIMA EACH 15500',46500,'Education'),('UNIFORM BAKHTAWAR ETC',50000,'Education'),('HASSAN HOSTEL FEE',100100,'Education'),('LABOR WEEKLY SERVANT',25000,'Labour'),('SHOPPER ROOF BHANA',15000,'Home'),('GHASS',40000,'Home'),('FAYYAZ KHAN',100000,'Other'),('KOTLA HOME EXPENSE',100000,'Home')]]}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/src/KharchaBook_Lite/store.py:44: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537effa980>
+  'home2026':[('2026-11-10','',d,a,cat,1) for d,a,cat in [('ANISHA SALARY OCT & NOV, 2026',20000,'Salary'),('FEE BAKHTAWAR, MEHRU, FATIMA EACH 15500',46500,'Education'),('UNIFORM BAKHTAWAR ETC',50000,'Education'),('HASSAN HOSTEL FEE',100100,'Education'),('LABOR WEEKLY SERVANT',25000,'Labour'),('SHOPPER ROOF BHANA',15000,'Home'),('GHASS',40000,'Home'),('FAYYAZ KHAN',100000,'Other'),('KOTLA HOME EXPENSE',100000,'Home')]]}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/src/KharchaBook_Lite/store.py:44: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537effab60>
+  'home2026':[('2026-11-10','',d,a,cat,1) for d,a,cat in [('ANISHA SALARY OCT & NOV, 2026',20000,'Salary'),('FEE BAKHTAWAR, MEHRU, FATIMA EACH 15500',46500,'Education'),('UNIFORM BAKHTAWAR ETC',50000,'Education'),('HASSAN HOSTEL FEE',100100,'Education'),('LABOR WEEKLY SERVANT',25000,'Labour'),('SHOPPER ROOF BHANA',15000,'Home'),('GHASS',40000,'Home'),('FAYYAZ KHAN',100000,'Other'),('KOTLA HOME EXPENSE',100000,'Home')]]}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/src/KharchaBook_Lite/store.py:44: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537effac50>
+  'home2026':[('2026-11-10','',d,a,cat,1) for d,a,cat in [('ANISHA SALARY OCT & NOV, 2026',20000,'Salary'),('FEE BAKHTAWAR, MEHRU, FATIMA EACH 15500',46500,'Education'),('UNIFORM BAKHTAWAR ETC',50000,'Education'),('HASSAN HOSTEL FEE',100100,'Education'),('LABOR WEEKLY SERVANT',25000,'Labour'),('SHOPPER ROOF BHANA',15000,'Home'),('GHASS',40000,'Home'),('FAYYAZ KHAN',100000,'Other'),('KOTLA HOME EXPENSE',100000,'Home')]]}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/src/KharchaBook_Lite/store.py:44: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537effad40>
+  'home2026':[('2026-11-10','',d,a,cat,1) for d,a,cat in [('ANISHA SALARY OCT & NOV, 2026',20000,'Salary'),('FEE BAKHTAWAR, MEHRU, FATIMA EACH 15500',46500,'Education'),('UNIFORM BAKHTAWAR ETC',50000,'Education'),('HASSAN HOSTEL FEE',100100,'Education'),('LABOR WEEKLY SERVANT',25000,'Labour'),('SHOPPER ROOF BHANA',15000,'Home'),('GHASS',40000,'Home'),('FAYYAZ KHAN',100000,'Other'),('KOTLA HOME EXPENSE',100000,'Home')]]}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/src/KharchaBook_Lite/store.py:44: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537effae30>
+  'home2026':[('2026-11-10','',d,a,cat,1) for d,a,cat in [('ANISHA SALARY OCT & NOV, 2026',20000,'Salary'),('FEE BAKHTAWAR, MEHRU, FATIMA EACH 15500',46500,'Education'),('UNIFORM BAKHTAWAR ETC',50000,'Education'),('HASSAN HOSTEL FEE',100100,'Education'),('LABOR WEEKLY SERVANT',25000,'Labour'),('SHOPPER ROOF BHANA',15000,'Home'),('GHASS',40000,'Home'),('FAYYAZ KHAN',100000,'Other'),('KOTLA HOME EXPENSE',100000,'Home')]]}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/src/KharchaBook_Lite/store.py:44: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537eff9120>
+  'home2026':[('2026-11-10','',d,a,cat,1) for d,a,cat in [('ANISHA SALARY OCT & NOV, 2026',20000,'Salary'),('FEE BAKHTAWAR, MEHRU, FATIMA EACH 15500',46500,'Education'),('UNIFORM BAKHTAWAR ETC',50000,'Education'),('HASSAN HOSTEL FEE',100100,'Education'),('LABOR WEEKLY SERVANT',25000,'Labour'),('SHOPPER ROOF BHANA',15000,'Home'),('GHASS',40000,'Home'),('FAYYAZ KHAN',100000,'Other'),('KOTLA HOME EXPENSE',100000,'Home')]]}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/src/KharchaBook_Lite/store.py:44: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537d2fc5e0>
+  'home2026':[('2026-11-10','',d,a,cat,1) for d,a,cat in [('ANISHA SALARY OCT & NOV, 2026',20000,'Salary'),('FEE BAKHTAWAR, MEHRU, FATIMA EACH 15500',46500,'Education'),('UNIFORM BAKHTAWAR ETC',50000,'Education'),('HASSAN HOSTEL FEE',100100,'Education'),('LABOR WEEKLY SERVANT',25000,'Labour'),('SHOPPER ROOF BHANA',15000,'Home'),('GHASS',40000,'Home'),('FAYYAZ KHAN',100000,'Other'),('KOTLA HOME EXPENSE',100000,'Home')]]}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+...................<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537d20ca90>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537d80cf40>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f537d80ce50>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..
+----------------------------------------------------------------------
+Ran 42 tests in 30.017s
+
+OK

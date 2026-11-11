@@ -1,0 +1,15 @@
+const { chromium } = require('playwright');
+(async()=>{const B=process.argv[2];const b=await chromium.launch();const p=await (await b.newContext({viewport:{width:1360,height:860}})).newPage();
+const cnt=async d=>p.evaluate(async d=>{const r=await fetch('/api/ledger/sample-plot').then(r=>r.json());return r.items.filter(x=>x.description===d).length},d);
+await p.goto(B+'/?view=ledger&id=sample-plot');await p.waitForSelector('#quick');
+await p.fill('#qkDesc','DBL quick');await p.fill('#qkAmt','100');await p.focus('#qkAmt');await p.keyboard.press('Enter');await p.keyboard.press('Enter');await p.waitForTimeout(1500);
+console.log('quick entry double Enter ->',await cnt('DBL quick'));
+await p.keyboard.press('Escape');await p.evaluate(()=>KB.openExpense({ledgerId:'sample-plot'}));await p.waitForSelector('#exForm');
+await p.fill('#exDesc','DBL sheet');await p.fill('#exAmt','200');await p.keyboard.press('Control+Enter');await p.keyboard.press('Control+Enter');await p.waitForTimeout(1500);
+console.log('sheet Ctrl+Enter x2 ->',await cnt('DBL sheet'));
+await p.keyboard.press('Escape');await p.waitForTimeout(300);await p.evaluate(()=>KB.openVoucher({ledgerId:'sample-plot'}));await p.waitForSelector('#vcForm');
+await p.fill('.l-desc','DBL voucher');await p.fill('.l-amt','300');await p.keyboard.press('Control+Enter');await p.keyboard.press('Control+Enter');await p.waitForTimeout(1500);
+console.log('voucher Ctrl+Enter x2 ->',await cnt('DBL voucher'));
+await p.goto(B+'/');await p.waitForSelector('#qaForm');await p.selectOption('#qaLedger','sample-plot');await p.fill('#qaDesc','DBL dash');await p.fill('#qaAmt','400');await p.focus('#qaAmt');await p.keyboard.press('Enter');await p.keyboard.press('Enter');await p.waitForTimeout(1500);
+console.log('dashboard quick add Enter x2 ->',await cnt('DBL dash'));
+await b.close();})();

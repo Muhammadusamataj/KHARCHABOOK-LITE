@@ -1,0 +1,11 @@
+RUN v24
+RESULT v24 0 /tmp/kb-existing-v24.log
+RUN v231
+RESULT v231 0 /tmp/kb-existing-v231.log
+RUN v22
+RESULT v22 0 /tmp/kb-existing-v22.log
+RUN attachments-desktop
+RESULT attachments-desktop 0 /tmp/kb-existing-attachments-desktop.log
+RUN attachments-mobile
+RESULT attachments-mobile 0 /tmp/kb-existing-attachments-mobile.log
+BROWSER FIXTURES /tmp/kb-existing-ui-sample-4sb9ly59

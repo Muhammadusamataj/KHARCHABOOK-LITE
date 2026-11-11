@@ -1,0 +1,9 @@
+{
+  "archive_advertised_id": "a4039d5c10f70c1b83b3f1437eb7bf1ef9506b4b",
+  "local_base": "8780e1d829c33b9510b5d5aa28468d51369abfdb",
+  "identical_count": 163,
+  "different": [
+    "README.txt"
+  ],
+  "upstream_git_history": "not supplied"
+}

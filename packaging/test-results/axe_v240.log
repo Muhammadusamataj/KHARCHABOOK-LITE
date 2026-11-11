@@ -1,0 +1,39 @@
+light / OK
+light /?view=ledger&id=sample-plot OK
+light /?view=registers OK
+light /?view=report&id=sample-plot OK
+light /?view=settings&section=categories OK
+light /?view=settings&section=updates OK
+light /?view=settings&section=general OK
+light /?view=settings&section=backup OK
+light /?view=settings&section=phone OK
+light /?view=history OK
+light /login OK
+dark / OK
+dark /?view=ledger&id=sample-plot OK
+dark /?view=registers OK
+dark /?view=report&id=sample-plot OK
+dark /?view=settings&section=categories OK
+dark /?view=settings&section=updates OK
+dark /?view=settings&section=general OK
+dark /?view=settings&section=backup OK
+dark /?view=settings&section=phone OK
+dark /?view=history OK
+dark /login OK
+light expense sheet + receipts OK
+light viewer OK
+dark expense sheet + receipts OK
+dark viewer OK
+light desktop selection bar (2 selectedSumRs 246,000AverageRs 123,000) OK
+light desktop summary sheet OK
+light desktop export menu OK
+light desktop ledger menu OK
+light phone selection bar (2 selectedSumRs 246,000AverageRs 123,000) OK
+light phone summary sheet OK
+dark desktop selection bar (2 selectedSumRs 246,000AverageRs 123,000) OK
+dark desktop summary sheet OK
+dark desktop export menu OK
+dark desktop ledger menu OK
+dark phone selection bar (2 selectedSumRs 246,000AverageRs 123,000) OK
+dark phone summary sheet OK
+violations 0

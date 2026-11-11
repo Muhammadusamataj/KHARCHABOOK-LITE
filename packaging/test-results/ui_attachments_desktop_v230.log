@@ -1,0 +1,16 @@
+PASS Add Bill or Receipt offered
+PASS 3 files previewed before upload
+PASS optional photo compression offered
+PASS expense saved with 3 attachments (malicious file refused) att=3
+PASS types stored: bill_photo.jpg, receipt2.png, invoice.pdf
+PASS paperclip shown in the register
+PASS viewer shows 1 of 3
+PASS PDF shown in the viewer
+PASS View original size
+PASS Esc closes viewer
+PASS attachment count 3
+PASS removed after confirmation
+PASS Undo restores it
+PASS attachment added while editing
+PASS removed receipt listed in Recently Deleted
+PASS no page errors []

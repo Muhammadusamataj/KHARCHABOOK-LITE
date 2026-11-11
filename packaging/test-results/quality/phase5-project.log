@@ -1,0 +1,14 @@
+test_additive_schema4_migration_preserves_financial_rows_and_originals (test_project_file.ProjectFile.test_additive_schema4_migration_preserves_financial_rows_and_originals) ... ok
+test_handover_has_all_months_correct_index_no_financial_changes (test_project_file.ProjectFile.test_handover_has_all_months_correct_index_no_financial_changes) ... ok
+test_lan_unauthenticated_blocked_and_authenticated_document_upload (test_project_file.ProjectFile.test_lan_unauthenticated_blocked_and_authenticated_document_upload) ... ok
+test_merge_duplicate_expense_retains_its_receipt_and_document_link (test_project_file.ProjectFile.test_merge_duplicate_expense_retains_its_receipt_and_document_link) ... ok
+test_missing_document_is_indexed_and_selection_is_explicit (test_project_file.ProjectFile.test_missing_document_is_indexed_and_selection_is_explicit) ... ok
+test_optional_link_reuses_file_and_survives_expense_or_receipt_deletion (test_project_file.ProjectFile.test_optional_link_reuses_file_and_survives_expense_or_receipt_deletion) ... ok
+test_plain_encrypted_replace_and_repeated_merge_preserve_documents (test_project_file.ProjectFile.test_plain_encrypted_replace_and_repeated_merge_preserve_documents) ... ok
+test_scope_guards_and_document_history (test_project_file.ProjectFile.test_scope_guards_and_document_history) ... ok
+test_supporting_upload_never_creates_expense_or_changes_financials (test_project_file.ProjectFile.test_supporting_upload_never_creates_expense_or_changes_financials) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 6.613s
+
+OK

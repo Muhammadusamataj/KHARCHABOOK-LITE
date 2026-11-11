@@ -1,0 +1,9 @@
+PASS qty × rate fills amount (72500)
+PASS quick entry saved with category › sub and rate {"a":72500,"c":"Material","s":"Cement","r":1450}
+PASS Add category field present
+PASS custom category created through Settings
+PASS duplicate category (case-insensitive) refused: {"error":"“e2e scaffolding” already exists here."}
+PASS compact density pref applied after reload
+PASS desktop summary save succeeded
+PASS one-page summary PDF downloaded, pages=1
+PASS no page errors []

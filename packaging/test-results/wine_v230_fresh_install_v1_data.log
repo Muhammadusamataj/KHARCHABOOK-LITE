@@ -1,0 +1,38 @@
+== 1. Existing v1 database (created by the original app.py)
+  PASS  v1 database has 33 entries before install
+== 2. Silent install
+  PASS  program installed to %LOCALAPPDATA%\Programs
+  PASS  uninstaller written
+  PASS  desktop shortcut created
+  PASS  Start Menu entry created
+  PASS  Apps & Features registry entry
+find: '"/tmp/claude-0/-home-claude/8f4b81ee-2fa4-5fe2-8702-3dc84c404bb9/scratchpad/wi230/wineprefix-test/drive_c"': No such file or directory
+  PASS  no Python on the test machine (python*.exe absent)
+== 3. First launch (installed exe, headless test mode)
+  PASS  app starts and answers
+  PASS  existing v1 entry visible
+  PASS  all 33 v1 entries preserved
+  PASS  UI served
+== 4. Data saving
+  PASS  new expense saved (id 53e74021bb9f4e4e88950aceefec7ecf)
+  PASS  edit saved
+== 5. Exports
+  PASS  PDF statement generated
+  PASS  Excel files identical to original v1 format
+== 6. Restart
+  PASS  app closed by --quit
+  PASS  app restarts
+  PASS  saved + edited entry persisted after restart
+== 7. Desktop launch mode (window falls back to default browser under Wine)
+  PASS  desktop-mode launch serves the app
+== 8. Upgrade-in-place (re-run installer over existing install)
+  PASS  reinstall keeps data
+== 9. Uninstall (silent)
+  PASS  program files removed
+  PASS  desktop shortcut removed
+  PASS  Start Menu entry removed
+  PASS  registry entry removed
+  PASS  expense database kept after uninstall
+  PASS  entries intact after uninstall (34 = 33 v1 + 1 new)
+
+RESULT: 26 passed, 0 failed

@@ -1,0 +1,60 @@
+== PC-A: KharchaBook 2.0.0 in daily use
+  PASS  2.0.0 installed and running
+  PASS  2.0.0 has 34 entries (demo + 2 real)
+== PC-A: upgrade to 2.1.0 (silent installer over the running install)
+  PASS  installer closed the running 2.0.0 first
+  PASS  program upgraded (version.txt 2.1.0)
+  PASS  previous version kept for rollback
+  PASS  installer saved a pre-update safety copy of the data
+  PASS  Apps & Features shows 2.1.0
+  PASS  .kbackup files open with KharchaBook
+  PASS  2.1.0 starts on the 2.0 data
+  PASS  every entry survived the upgrade (34)
+  PASS  real entries present
+  PASS  data format migrated (user_version 2)
+  PASS  edited demo registers are treated as real (not flagged sample)
+  PASS  pre-migration safety copy written by the app
+  PASS  theme bug fixed: setting persists
+== PC-A: security of the installed app
+  PASS  cross-site form POST blocked
+  PASS  DNS-rebinding host blocked
+  PASS  quit requires the instance token
+== PC-A: everyday use in 2.1.0
+  PASS  deleted entry recovered from Recently Deleted
+  PASS  PDF statement with branding + voucher subtotals
+  PASS  Excel export identical to the original v1 format
+  PASS  transfer file saved (Z:\tmp\claude-0\-home-claude\8f4b81ee-2fa4-5fe2-8702-3dc84c404bb9\scratchpad\wintests\usb\KharchaBook Transfer 2026-11-10 1108.kbackup)
+  PASS  automatic-backup folder backup works
+== Phone access over the network (installed exe)
+  PASS  phone without sign-in refused (http://192.0.2.2:8765)
+  PASS  wrong passcode refused
+  PASS  phone signs in and reads data
+  PASS  phone can add an entry
+  PASS  phone cannot restore/replace data
+  PASS  turning off closes the network listener
+== PC-B: brand-new computer, fresh 2.1.0 install
+  PASS  new installation starts empty (no demo data treated as real)
+  PASS  transfer file validated
+  PASS  PC-B is identical to PC-A at transfer time (registers, entries, vouchers, history, settings)
+  PASS  theme travelled with the transfer
+== PC-A: merge PC-B's work back (the same groceries were typed on both)
+  PASS  merge plan: 1 new, 1 duplicate detected
+  PASS  PC-B's new entry merged
+  PASS  duplicate not imported twice
+  PASS  entry deleted on PC-A did not come back
+== PC-A: roll back to 2.0.0, then upgrade again
+  PASS  rolled back: 2.0.0 is running again
+  PASS  2.0.0 reads the upgraded data (all 40 entries)
+  PASS  2.0.0 can still save
+  PASS  Apps & Features shows 2.0.0
+  PASS  upgraded again: entry saved by 2.0 after rollback is kept
+  PASS  integrity OK after all of the above
+== PC-A: restart persistence + uninstall keeps data
+  PASS  restart: still 41 entries
+  PASS  program removed
+  PASS  shortcuts removed
+  PASS  file association removed
+  PASS  data kept after uninstall (41 entries)
+  PASS  backups kept after uninstall
+
+RESULT: 49 passed, 0 failed

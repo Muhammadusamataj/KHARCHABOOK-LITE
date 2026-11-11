@@ -1,0 +1,10 @@
+test_invalid_scope_duplicates_empty_and_large_selection (test_bulk_delete.BulkDelete.test_invalid_scope_duplicates_empty_and_large_selection) ... ok
+test_preview_readonly_confirm_delete_undo_and_repeat (test_bulk_delete.BulkDelete.test_preview_readonly_confirm_delete_undo_and_repeat) ... ok
+test_stale_edit_rejects_entire_operation (test_bulk_delete.BulkDelete.test_stale_edit_rejects_entire_operation) ... ok
+test_thousand_entries_atomic_scope_and_restoration (test_bulk_delete.BulkDelete.test_thousand_entries_atomic_scope_and_restoration) ... ok
+test_undo_with_partial_restore_and_changed_record_does_not_overwrite (test_bulk_delete.BulkDelete.test_undo_with_partial_restore_and_changed_record_does_not_overwrite) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 3.150s
+
+OK

@@ -1,0 +1,24 @@
+== KharchaBook 2.3.0 (delivered installer) in use
+  PASS  2.3.0 running
+== Settings > Software Updates > Check > Download > Install (real UI)
+    AVAILABLE: KharchaBook 2.3.1 is available
+    READY: true
+    INSTALL CLICKED
+  PASS  re-opened by itself as 2.3.1
+  PASS  pre-update backup (with receipts) made
+  PASS  update reported as successful
+  PASS  all 32 entries intact, data format 4 (no migration needed)
+  PASS  receipts byte-identical after the update
+  PASS  preferences + backup settings kept
+  PASS  Excel export identical before/after
+  PASS  Verify a backup in the exe (non-destructive)
+== 2.3.1 fixes in the installed exe (UI driven by Playwright)
+    quick entry double Enter -> 1
+    sheet Ctrl+Enter x2 -> 1
+    voucher Ctrl+Enter x2 -> 1
+    dashboard quick add Enter x2 -> 1
+  PASS  repeated Enter / Ctrl+Enter saves each entry once (quick entry, sheet, voucher, dashboard)
+  PASS  possible-duplicate notice from the exe
+  PASS  Check for Updates on 2.3.1: up to date
+
+RESULT: 12 passed, 0 failed

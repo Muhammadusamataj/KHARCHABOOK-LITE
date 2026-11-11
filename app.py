@@ -1,0 +1,1457 @@
+#!/usr/bin/env python3
+"""KharchaBook Lite - private offline expense book for Windows.
+
+A small local web server (stdlib + SQLite) shown in a native-feeling app window.
+Database location, original tables and the Excel export format are unchanged from v1.
+"""
+import os,sys,json,uuid,io,datetime,threading,webbrowser,socket,subprocess,time,mimetypes,shutil,tempfile,secrets,re,base64
+from pathlib import Path
+from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
+from urllib.parse import urlparse,parse_qs,unquote,quote
+from urllib.request import urlopen,Request
+import hashlib
+import store,backup,importer,lan,updates,attachments,project_file
+from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
+
+APP_NAME='KharchaBook Lite'
+VERSION='2.5.0'
+ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
+ROOT.mkdir(parents=True,exist_ok=True)
+DB=ROOT/'kharchabook.sqlite3'
+SETTINGS=ROOT/'settings.json'
+INSTANCE=ROOT/'.instance.json'
+BACKUPS=ROOT/'Backups'
+SAFETY=BACKUPS/'Safety'
+WORK=ROOT/'.work'
+UPDATES_DIR=ROOT/'Updates'
+ATTACH=ROOT/'Attachments'          # bill/receipt files (content-addressed, app-managed)
+attachments.STORE=ATTACH
+UPDATE_RESULT=ROOT/'.update_result'
+UPDATE_PENDING=ROOT/'.update_pending.json'
+PORT=int(os.environ.get('KHARCHABOOK_PORT','8765'))
+ASSET=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))
+STATIC=ASSET/'static'
+FROZEN=getattr(sys,'frozen',False)
+INSTALL_DIR=Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
+DEFAULT_CATEGORIES=store.DEFAULT_CATEGORIES
+SAFE_MODE=None          # set to an error message when the database can't be opened
+TOKEN=secrets.token_urlsafe(24)
+
+def log(msg):
+ try:
+  with open(ROOT/'kharchabook.log','a',encoding='utf-8') as f:f.write(f'{datetime.datetime.now():%Y-%m-%d %H:%M:%S}  {msg}\n')
+ except Exception:pass
+
+def connection():return store.connect(DB)
+
+# ---------------------------------------------------------------------------
+# settings (per-computer) — thread-safe, atomic writes
+# ---------------------------------------------------------------------------
+_slock=threading.RLock()
+def load_settings():
+ with _slock:
+  try:s=json.loads(SETTINGS.read_text(encoding='utf-8'))
+  except Exception:s={}
+  if 'lan' in s and isinstance(s['lan'],bool):s['lan']={'enabled':s['lan']}   # v2.0 format
+  return s
+def update_settings(fn):
+ with _slock:
+  s=load_settings();fn(s)
+  tmp=SETTINGS.with_suffix('.tmp');tmp.write_text(json.dumps(s,indent=1),encoding='utf-8');os.replace(tmp,SETTINGS)
+  return s
+
+# ---- small secrets (backup password) protected with Windows DPAPI (this user, this PC)
+def protect(text):
+ if os.name=='nt':
+  try:
+   import ctypes,ctypes.wintypes as w
+   class BLOB(ctypes.Structure):_fields_=[('cbData',w.DWORD),('pbData',ctypes.POINTER(ctypes.c_char))]
+   raw=text.encode('utf-8');inp=BLOB(len(raw),ctypes.cast(ctypes.create_string_buffer(raw,len(raw)),ctypes.POINTER(ctypes.c_char)));out=BLOB()
+   if ctypes.windll.crypt32.CryptProtectData(ctypes.byref(inp),None,None,None,None,0,ctypes.byref(out)):
+    data=ctypes.string_at(out.pbData,out.cbData);ctypes.windll.kernel32.LocalFree(out.pbData)
+    return 'dpapi:'+base64.b64encode(data).decode()
+  except Exception as e:log(f'dpapi protect: {e!r}')
+ return 'plain:'+base64.b64encode(text.encode('utf-8')).decode()
+def unprotect(blob):
+ if not blob:return None
+ kind,_,data=blob.partition(':')
+ try:raw=base64.b64decode(data)
+ except Exception:return None
+ if kind=='plain':return raw.decode('utf-8')
+ if kind=='dpapi' and os.name=='nt':
+  try:
+   import ctypes,ctypes.wintypes as w
+   class BLOB(ctypes.Structure):_fields_=[('cbData',w.DWORD),('pbData',ctypes.POINTER(ctypes.c_char))]
+   inp=BLOB(len(raw),ctypes.cast(ctypes.create_string_buffer(raw,len(raw)),ctypes.POINTER(ctypes.c_char)));out=BLOB()
+   if ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(inp),None,None,None,None,0,ctypes.byref(out)):
+    d=ctypes.string_at(out.pbData,out.cbData);ctypes.windll.kernel32.LocalFree(out.pbData);return d.decode('utf-8')
+  except Exception as e:log(f'dpapi unprotect: {e!r}')
+ return None
+def backup_password():return unprotect(load_settings().get('backup_password'))
+
+GUARD=lan.Guard(load_settings,update_settings)
+BACKUP=backup.BackupManager(DB,load_settings,update_settings,BACKUPS,VERSION,log,backup_password)
+AUTO=BACKUP   # name used by older code paths
+UPD={'state':'idle','error':None,'release':None,'progress':0,'staged':None,'checked_at':None}
+
+def update_cfg():
+ u={'source':'folder','folder':None,'url':'','channel':'stable','auto_check':True,'last_sequence':0,**(load_settings().get('updates') or {})}
+ return u
+
+def setup():
+ """Open/upgrade the database. Never inserts demo data; on failure enter recovery mode."""
+ global SAFE_MODE
+ for d in(BACKUPS,SAFETY,WORK,ATTACH):d.mkdir(parents=True,exist_ok=True)
+ shutil.rmtree(WORK,ignore_errors=True);WORK.mkdir(exist_ok=True)
+ try:
+  if DB.exists():
+   ok,msg=store.integrity(DB)
+   if not ok:raise RuntimeError('The database failed its integrity check: '+msg)
+  r=store.migrate(DB,SAFETY,VERSION)
+  if r['from']!=r['to']:log(f"migrated data v{r['from']} -> v{r['to']} (safety copy: {r['backup']})")
+  backup.prune(SAFETY,'Before upgrade*.sqlite3',10)
+  try:
+   with connection() as c:r2=attachments.maintenance(c)
+   if r2['purged'] or r2['files_removed']:log(f"attachments maintenance: {r2}")
+  except Exception as e:log(f'attachments maintenance: {e!r}')
+  SAFE_MODE=None
+  BACKUP.config()          # migrates 2.1 single-folder settings to destinations (once)
+  with connection() as c:  # 2.1 kept the last register in browser storage; nothing to migrate
+   c.execute('PRAGMA wal_checkpoint(PASSIVE)')
+ except Exception as e:
+  SAFE_MODE=str(e);log('SAFE MODE: '+SAFE_MODE)
+
+def local_ip():
+ try:
+  s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.connect(('10.255.255.255',1));ip=s.getsockname()[0];s.close();return ip
+ except Exception:
+  try:return socket.gethostbyname(socket.gethostname())
+  except Exception:return None
+
+def safe_name(name):
+ return ''.join(x for x in name if x.isalnum() or x in '-_ ').strip().replace(' ','_') or 'Register'
+
+def downloads_dir():
+ for p in(Path.home()/'Downloads',Path.home()/'Documents',Path.home()):
+  if p.is_dir():return p
+ return ROOT
+
+# ---------------------------------------------------------------------------
+# read models
+# ---------------------------------------------------------------------------
+def dashboard(c):
+ ledgers=store.ledger_summaries(c)
+ today=datetime.date.today();month=today.strftime('%Y-%m')
+ prev=(today.replace(day=1)-datetime.timedelta(days=1)).strftime('%Y-%m')
+ months=[];y,m=today.year,today.month
+ for _ in range(12):
+  months.append(f'{y:04d}-{m:02d}');m-=1
+  if m==0:y,m=y-1,12
+ months.reverse()
+ bym={r['m']:r['t'] for r in c.execute(f"SELECT substr(date,1,7) m,sum({store.NET}) t FROM expenses WHERE date>=? GROUP BY m",(months[0]+'-01',))}
+ recent=[dict(r) for r in c.execute('SELECT e.*,l.name ledger_name,l.type ledger_type,l.is_sample FROM expenses e JOIN ledgers l ON l.id=e.ledger_id ORDER BY e.date DESC,e.created_at DESC,e.rowid DESC LIMIT 8')]
+ real=[l for l in ledgers if not l.get('is_sample')]
+ return {'ledgers':ledgers,'recent':recent,'monthly':[{'month':k,'total':bym.get(k,0)} for k in months],
+         'samples':[{'id':l['id'],'name':l['name'],'kind':l['is_sample']} for l in ledgers if l.get('is_sample')],
+         'totals':{'expenses':sum(l['expenses'] for l in ledgers),'entries':sum(l['count'] for l in ledgers),
+                   'project':sum(l['expenses'] for l in ledgers if l['type']=='plot'),
+                   'general':sum(l['expenses'] for l in ledgers if l['type']=='general'),
+                   'this_month':bym.get(month,0),'last_month':bym.get(prev,0)}}
+
+def next_voucher(vs):
+ best=None
+ for v in vs:
+  m=re.match(r'^(.*?)(\d+)$',v or '')
+  if m and (best is None or int(m.group(2))>best[1]):best=(m.group(1),int(m.group(2)))
+ return f'{best[0]}{best[1]+1}' if best else 'V1'
+
+def meta(c,lid=None):
+ led=store.get_ledger(c,lid) if lid else None
+ scope=(led or {}).get('type','plot')
+ cl=store.list_categories(c,scope,include_inactive=False)
+ cats=[x['name'] for x in cl]
+ tree=[{'name':x['name'],'subs':[sb['name'] for sb in x['subs'] if sb['active']]} for x in cl]
+ last=None;vouchers=[]
+ if lid:
+  r=c.execute('SELECT date,voucher,category FROM expenses WHERE ledger_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1',(lid,)).fetchone()
+  last=dict(r) if r else None
+  vouchers=[r['voucher'] for r in c.execute("SELECT voucher FROM expenses WHERE ledger_id=? AND voucher<>'' GROUP BY voucher ORDER BY max(created_at) DESC,max(rowid) DESC LIMIT 12",(lid,))]
+ recent=store.recent_categories(c,lid) if lid else []
+ return {'scope':scope,'categories':cats,'tree':tree,'recent_categories':recent,'suggestions':store.suggestions(c,None,600),'last':last,'vouchers':vouchers,
+         'next_voucher':next_voucher(vouchers),'keywords':importer.KEYWORDS_GENERAL if scope=='general' else importer.KEYWORDS_PLOT,'prefs':store.get_prefs(c)}
+
+def prefs(c):
+ try:return store.get_prefs(c)
+ except Exception:return dict(store.DEFAULT_PREFS)
+
+# ---------------------------------------------------------------------------
+# pending uploads (restore / import), kept in memory for one hour
+# ---------------------------------------------------------------------------
+PENDING={};_plock=threading.Lock();_import_lock=threading.RLock();_bulk_lock=threading.RLock()
+def pend(kind,**kv):
+ tok=secrets.token_urlsafe(12)
+ with _plock:
+  for k,v in list(PENDING.items()):
+   if time.time()-v['t']>3600:shutil.rmtree(v.get('dir',''),ignore_errors=True);PENDING.pop(k,None)
+  PENDING[tok]={'kind':kind,'t':time.time(),**kv}
+ return tok
+def pending(tok,kind):
+ p=PENDING.get(tok)
+ if not p or p['kind']!=kind or time.time()-p['t']>3600:raise store.Invalid('This file is no longer loaded. Please choose it again.')
+ return p
+
+def safety_backup(reason):
+ out=backup.unique(SAFETY/backup.backup_name(f'Before {reason} '))
+ backup.make_backup(DB,out,VERSION,'before '+reason)
+ backup.prune(SAFETY,'Before *.kbackup',20)
+ return str(out)
+
+def inspect_backup_file(path,name,password=None):
+ d=Path(tempfile.mkdtemp(dir=WORK))
+ try:dbp,info=backup.inspect(path,d,VERSION,password)
+ except backup.PasswordRequired as e:
+  tok=pend('locked',dir=str(d),path=str(path),name=name)
+  return {'needs_password':True,'token':tok,'error':str(e) if password else None,'file':name}
+ plan=None
+ if not SAFE_MODE:
+  cur=connection();inc=store.connect(dbp)
+  try:plan=backup.plan_merge(cur,inc)
+  finally:cur.close();inc.close()
+ info['file']=name
+ tok=pend('restore',dir=str(d),db=str(dbp),info=info)
+ if plan:PENDING[tok]['plan']=plan
+ cur_summary=None
+ if not SAFE_MODE:
+  c=connection()
+  try:cur_summary=backup.summarize(c)
+  finally:c.close()
+ return {'token':tok,'info':info,'current':cur_summary,'plan':{k:v for k,v in (plan or {}).items() if not k.startswith('_')} if plan else None,'safe_mode':bool(SAFE_MODE)}
+
+# ---------------------------------------------------------------------------
+# HTTP
+# ---------------------------------------------------------------------------
+PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login'}
+LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/attachments/','/api/receipts/')
+
+class Handler(BaseHTTPRequestHandler):
+ server_version='KharchaBook'
+ def log_message(self,fmt,*args):pass
+ # -- helpers
+ def send(self,code,data,typ='application/json',filename=None,inline=False,cache=False,headers=None):
+  if isinstance(data,(dict,list)):data=json.dumps(data,ensure_ascii=False).encode()
+  if isinstance(data,str):data=data.encode()
+  self.send_response(code)
+  self.send_header('Content-Type',typ+'; charset=utf-8' if typ.startswith('text/') or typ in('application/json','application/javascript') else typ)
+  self.send_header('Content-Length',str(len(data)))
+  self.send_header('Cache-Control','public, max-age=86400' if cache else 'no-store')
+  self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer')
+  self.send_header('X-Frame-Options','SAMEORIGIN')
+  if typ=='text/html':self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-src 'self' blob:; object-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
+  for k,v in (headers or {}).items():self.send_header(k,v)
+  if filename:
+   filename=re.sub(r'[\x00-\x1f\x7f]','',str(filename))
+   fallback=filename.encode('ascii','replace').decode().replace('"','_').replace('\\','_')
+   self.send_header('Content-Disposition',f'{"inline" if inline else "attachment"}; filename="{fallback}"; filename*=UTF-8\'\'{quote(filename,safe="")}')
+  self.end_headers()
+  if self.command!='HEAD':self.wfile.write(data)
+ def error(self,msg,code=400,**extra):self.send(code,{'error':msg,**extra})
+ def body(self,limit=2_000_000):
+  n=int(self.headers.get('Content-Length','0') or 0)
+  if n>limit:raise store.Invalid('Request too large.')
+  return json.loads(self.rfile.read(n) or b'{}')
+ def upload(self,limit=None):
+  n=int(self.headers.get('Content-Length','0') or 0)
+  if n<=0:raise store.Invalid('No file received.')
+  if limit and n>limit:
+   left=n                                   # drain the body so the browser gets the message, not a broken connection
+   while left>0 and n<=backup.MAX_UPLOAD:
+    b=self.rfile.read(min(1<<20,left))
+    if not b:break
+    left-=len(b)
+   raise store.Invalid(f'This file is too large ({n//1048576} MB). The limit is {limit//1048576} MB per file.')
+  if n>backup.MAX_UPLOAD:raise store.Invalid('This file is too large (300 MB maximum).')
+  name=unquote(self.headers.get('X-Filename','upload'))[:200]
+  d=Path(tempfile.mkdtemp(dir=WORK));p=d/('upload'+Path(name).suffix.lower()[:8])
+  left=n
+  with open(p,'wb') as f:
+   while left>0:
+    b=self.rfile.read(min(1<<20,left))
+    if not b:break
+    f.write(b);left-=len(b)
+  if left:raise store.Invalid('The upload was interrupted. Please try again.')
+  return p,name
+ @property
+ def remote(self):return getattr(self.server,'remote',False)
+ def source(self):return 'phone' if self.remote else 'desktop'
+ def cookie(self,name):
+  for part in (self.headers.get('Cookie') or '').split(';'):
+   k,_,v=part.strip().partition('=')
+   if k==name:return v
+  return None
+ # -- security gate: Host (DNS-rebinding), CSRF, phone sign-in, local-only actions
+ def gate(self,path):
+  host=(self.headers.get('Host') or '').rsplit(':',1)[0].strip('[]').lower()
+  allowed={'localhost','127.0.0.1','::1'}
+  if self.remote:allowed|={getattr(self.server,'lan_ip','') or ''}
+  if host not in allowed:
+   self.error('Blocked request from an unknown address.',403);return False
+  if self.command not in('GET','HEAD'):
+   if self.headers.get('X-KB')!='1':self.error('Blocked request.',403);return False
+   origin=self.headers.get('Origin')
+   if origin and urlparse(origin).hostname not in allowed:self.error('Blocked cross-site request.',403);return False
+  if self.remote:
+   if path in PUBLIC_REMOTE or path.startswith('/static/'):return True
+   if not GUARD.session(self.cookie('kb_session')):
+    if path in('/','/index.html'):self.send(302,'',headers={'Location':'/login'})
+    else:self.error('Please sign in on this device.',401,auth=True)
+    return False
+   if path.startswith(LOCAL_ONLY_PREFIX) or path=='/__quit' or (path.startswith('/api/ledger/') and self.command=='DELETE'):
+    self.error('This can only be done on the main computer.',403);return False
+  return True
+ def safe_mode_block(self,p):
+  if SAFE_MODE and p.startswith('/api/') and not p.startswith(('/api/info','/api/backups','/api/restore','/api/client-error','/api/reveal')):
+   self.error('KharchaBook couldn’t open your data. Restore a backup to continue.',503,recovery=True);return True
+  return False
+ def static(self,rel):
+  f=(STATIC/rel).resolve()
+  if STATIC.resolve() not in f.parents or not f.is_file():return self.error('Not found',404)
+  typ={'.js':'application/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.ico':'image/x-icon'}.get(f.suffix) or mimetypes.guess_type(str(f))[0] or 'application/octet-stream'
+  return self.send(200,f.read_bytes(),typ,cache=f.suffix in('.woff2','.png','.ico'))
+ def index(self):
+  html=(STATIC/'index.html').read_text(encoding='utf-8')
+  attrs=f' data-remote="{1 if self.remote else 0}" data-version="{VERSION}"'
+  if not self.remote and not SAFE_MODE:
+   try:
+    c=connection()
+    try:t=prefs(c).get('theme','system')
+    finally:c.close()
+    if t in('light','dark','system'):attrs+=f' data-theme-pref="{t}"'+(f' data-theme="{t}"' if t!='system' else '')
+   except Exception:pass
+  return self.send(200,html.replace('<html lang="en">','<html lang="en"'+attrs+'>',1),'text/html')
+ def route(self,method):
+  u=urlparse(self.path);p=u.path;q={k:v[0] for k,v in parse_qs(u.query).items()}
+  if not self.gate(p):return
+  if self.safe_mode_block(p):return
+  try:
+   fn=getattr(self,f'{method}_routes')
+   r=fn(p,q)
+   if r is False:self.error('Not found',404)
+  except (BrokenPipeError,ConnectionResetError):return   # client navigated away; do not send a second response
+  except store.Invalid as e:self.error(str(e))
+  except backup.BackupError as e:self.error(str(e))
+  except KeyError as e:self.error(str(e).strip("'"),404)
+  except (ValueError,TypeError,json.JSONDecodeError) as e:log(f'{method} {p}: {e!r}');self.error('That request wasn’t valid.')
+  except Exception as e:
+   log(f'{method} {p}: {e!r}');self.error('Something went wrong: '+str(e)[:200],500)
+ def do_GET(self):self.route('GET')
+ def do_HEAD(self):self.route('GET')
+ def do_POST(self):self.route('POST')
+ def do_PUT(self):self.route('PUT')
+ def do_DELETE(self):self.route('DELETE')
+
+ # ------------------------------------------------------------------ GET
+ def GET_routes(self,p,q):
+  if p in('/','/index.html'):return self.index()
+  if p=='/login':return self.static('login.html')
+  if p.startswith('/static/'):return self.static(unquote(p[8:]))
+  if p in('/favicon.svg','/icon.png'):return self.static(p[1:])
+  if p=='/favicon.ico':return self.static('favicon.ico')
+  if p=='/manifest.webmanifest':return self.send(200,{'name':APP_NAME,'short_name':'KharchaBook','start_url':'/','display':'standalone','background_color':'#f5f5f7','theme_color':'#f5f5f7','icons':[{'src':'/icon.png','sizes':'512x512','type':'image/png'}]})
+  if p=='/health':return self.send(200,{'ok':True,'app':'kharchabook','version':VERSION})
+  if p=='/api/info':return self.send(200,self.info())
+  if p=='/api/summary':
+   with connection() as c:ledgers=store.ledger_summaries(c)
+   return self.send(200,{'ledgers':ledgers,'entries':sum(l['count'] for l in ledgers)})
+  if p=='/api/dashboard':
+   with connection() as c:return self.send(200,dashboard(c))
+  if p=='/api/meta':
+   with connection() as c:return self.send(200,meta(c,q.get('ledger')))
+  if p.startswith('/api/ledger/'):
+   lid=unquote(p[12:])
+   with connection() as c:
+    l=store.get_ledger(c,lid)
+    if not l:return self.error('This register no longer exists.',404)
+    items=rows(c,lid);total=sum(x['amount'] if x['direction']=='expense' else -x['amount'] for x in items)
+    ac=attachments.counts(c)
+    for x in items:x['att']=ac.get(x['id'],0)
+   return self.send(200,{'ledger':l,'items':items,'expenses':total,'total':l['opening']+total})
+  if p=='/api/project-file':
+   with connection() as c:
+    c.execute('BEGIN');data=project_file.project(c,q.get('ledger'),q.get('q',''),q.get('offset',0))
+   return self.send(200,data)
+  if p.startswith('/api/expense/') and p.endswith('/attachments'):
+   eid=unquote(p[len('/api/expense/'):-len('/attachments')])
+   with connection() as c:
+    if not store.get_expense(c,eid):raise KeyError('This entry no longer exists.')
+    return self.send(200,{'items':attachments.list_for(c,eid)})
+  if p.startswith('/api/attachment/'):return self.serve_attachment(p,q)
+  if p=='/api/attachments/check':
+   with connection() as c:return self.send(200,{'problems':attachments.check(c,deep=q.get('deep')=='1'),**attachments.stats(c)})
+  if p=='/export.receipts.zip':return self.export_receipts(q)
+  if p=='/api/history':
+   with connection() as c:return self.send(200,{'items':store.history_list(c,q.get('ledger'),200,int(q['before']) if q.get('before') else None)})
+  if p=='/api/deleted':
+   with connection() as c:return self.send(200,{'items':store.deleted_items(c)})
+  if p=='/api/backups':return self.send(200,self.backups_state())
+  if p=='/api/cloud-folders':return self.send(200,{'folders':backup.cloud_folders()})
+  if p=='/api/lan':return self.send(200,self.lan_state())
+  if p=='/api/branding':
+   with connection() as c:b=store.get_meta(c,'branding',{}) or {}
+   return self.send(200,{k:v for k,v in b.items() if k!='logo'}|{'has_logo':bool(b.get('logo'))})
+  if p=='/api/branding/logo':
+   with connection() as c:b=store.get_meta(c,'branding',{}) or {}
+   if not b.get('logo'):return self.error('No logo',404)
+   return self.send(200,base64.b64decode(b['logo']),'image/png')
+  if p=='/api/update' or p=='/api/updates':return self.send(200,self.update_state())
+  if p=='/api/categories':
+   scope=q.get('scope','plot')
+   if scope not in('plot','general'):raise store.Invalid('Unknown register type.')
+   with connection() as c:return self.send(200,{'scope':scope,'categories':store.list_categories(c,scope),'fixed':store.get_prefs(c)['entry']['fixed_categories']})
+  if p=='/api/prefs':
+   with connection() as c:return self.send(200,store.get_prefs(c))
+  if p=='/api/backup':
+   out=WORK/f'dl-{uuid.uuid4().hex}.kbackup';backup.make_backup(DB,out,VERSION,'download')
+   data=out.read_bytes();out.unlink()
+   return self.send(200,data,'application/octet-stream',backup.backup_name())
+  if p in('/export.xlsx','/export.pdf'):
+   data,name,typ=self.build_export('xlsx' if p.endswith('xlsx') else 'pdf',q)
+   return self.send(200,data,typ,name,inline=q.get('inline')=='1')
+  return False
+
+ def build_export(self,kind,q):
+  if kind=='pdf' and q.get('book') in ('bills','combined','handover'):
+   return self.build_bill_book(q)
+  lid=q.get('ledger','')
+  with connection() as c:
+   l=store.get_ledger(c,lid)
+   if not l:raise KeyError('This register no longer exists.')
+   dfrom,dto,sq=q.get('from') or '',q.get('to') or '',(q.get('q') or '').strip()
+   if kind=='xlsx':
+    name='KharchaBook_'+''.join(x for x in l['name'] if x.isalnum() or x in '-_').replace(' ','_')+'_'+datetime.date.today().isoformat()
+    X='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    if not (dfrom or dto or sq):
+     full=rows(c,lid)
+     if l['type']=='general' and int(l.get('opening') or 0):
+      # Keep the original four columns, but include the recorded opening as a
+      # balance-only context row. It must never enter the AMOUNT/spending sum.
+      day=full[0]['date'] if full else datetime.date.today().isoformat()
+      return filtered_sheet_bytes(l,full,carry=l['opening'],carry_date=day,carry_label='Opening balance'),name+'.xlsx',X
+     return sheet_bytes(l,full),name+'.xlsx',X
+    allr=rows(c,lid);dmy=lambda d:'/'.join(reversed(d.split('-')))
+    period=[x for x in allr if (not dfrom or x['date']>=dfrom) and (not dto or x['date']<=dto)]
+    span=(f"{dmy(dfrom) if dfrom else 'start'} – {dmy(dto) if dto else 'latest'}") if (dfrom or dto) else ''
+    if sq:
+     m=store.search_matcher(sq);items=[x for x in period if m(x)]
+     note=f'Filtered: search “{sq}”'+(f' · {span}' if span else '')+f' · {len(items)} of {len(allr)} entries · Total = running total of the matching entries only'
+     return filtered_sheet_bytes(l,items,note=note),name+'_filtered.xlsx',X
+    if not dfrom:                                       # from the beginning: a normal register up to a date
+     if l['type']=='general' and int(l.get('opening') or 0):
+      day=period[0]['date'] if period else dto
+      return filtered_sheet_bytes(l,period,carry=l['opening'],carry_date=day,carry_label='Opening balance'),name+'_to_'+dto+'.xlsx',X
+     return sheet_bytes(l,period),name+'_to_'+dto+'.xlsx',X
+    sg=lambda x:x['amount'] if x['direction']=='expense' else -x['amount']
+    prior=[x for x in allr if x['date']<dfrom]
+    carry=int(l.get('opening') or 0)+sum(sg(x) for x in prior)
+    note=f'Period {span} · starts from the balance brought forward on {dmy(dfrom)}'
+    if l['type']!='plot' and not prior and not carry:
+     return filtered_sheet_bytes(l,period,note=note),name+'_'+dfrom+'.xlsx',X
+    return filtered_sheet_bytes(l,period,carry=carry,carry_date=dfrom,note=note),name+'_'+dfrom+'.xlsx',X
+   items=rows(c,lid);brand=store.get_meta(c,'branding',{}) or {}
+   if q.get('receipts')=='1':
+    ac=attachments.counts(c)
+    for x in items:x['att']=ac.get(x['id'],0)
+  import report_pdf
+  opts={'summary':q.get('summary','1')!='0','vouchers':q.get('vouchers')=='1','signatures':brand.get('signatures',True) if q.get('signatures') is None else q.get('signatures')=='1',
+        'mode':'summary' if q.get('mode')=='summary' else 'full','notes':str(q.get('notes') or '')[:600],'receipts':q.get('receipts')=='1','match':(q.get('q') or '').strip()[:100]}
+  pdf=report_pdf.build(l,items,q.get('from') or None,q.get('to') or None,str(STATIC/'fonts'),brand=brand,options=opts)
+  return pdf,('KharchaBook_Summary_' if opts['mode']=='summary' else 'KharchaBook_Statement_')+safe_name(l['name'])+'_'+datetime.date.today().isoformat()+('_filtered' if opts['match'] else '')+'.pdf','application/pdf'
+
+ def build_bill_book(self,q):
+  """Receipt-only export; no database or attachment mutations."""
+  import bill_book
+  if self.remote:raise store.Invalid('Print Bills is available on the host computer. Use Reports there.')
+  lid=q.get('ledger','');ids=set(filter(None,(q.get('ids') or '').split(',')))
+  dfrom,dto=q.get('from') or '',q.get('to') or ''
+  for value in (dfrom,dto):
+   if value:
+    try:datetime.date.fromisoformat(value)
+    except ValueError:raise store.Invalid('Choose valid dates for the bill book.')
+  if dfrom and dto and dfrom>dto:raise store.Invalid('From date must be on or before To date.')
+  if ids and q.get('book') in ('combined','handover'):
+   raise store.Invalid('Use Print Bills for selected entries. Project Report + Bills supports the full register or a date range.')
+  with connection() as c:
+   # Snapshot all selection metadata together, then release SQLite before PDF work.
+   c.execute('BEGIN')
+   l=store.get_ledger(c,lid)
+   if not l:raise KeyError('This register no longer exists.')
+   allitems=rows(c,lid)
+   if ids-set(x['id'] for x in allitems):raise store.Invalid('Some selected entries no longer belong to this register. Refresh and select again.')
+   matcher=store.search_matcher((q.get('q') or '').strip()[:100])
+   items=[x for x in allitems if (not ids or x['id'] in ids) and (not dfrom or x['date']>=dfrom) and (not dto or x['date']<=dto) and matcher(x)]
+   linked={x['id']:attachments.list_for(c,x['id']) for x in items}
+   brand=store.get_meta(c,'branding',{}) or {}
+   documents=project_file.list_documents(c,lid) if q.get('book')=='handover' else []
+   all_document_count=len(documents)
+   allowed_documents={d['id'] for d in documents}
+   if q.get('document_ids') is not None:
+    selected=set(filter(None,str(q['document_ids']).split(','))) if q['document_ids']!='none' else set()
+    if selected-allowed_documents:raise store.Invalid('Some selected supporting documents no longer belong to this project. Refresh Project File.')
+    documents=[d for d in documents if d['id'] in selected]
+   if q.get('exclude_document_ids'):
+    excluded=set(filter(None,q['exclude_document_ids'].split(',')))
+    if excluded-allowed_documents:raise store.Invalid('Supporting document selection changed. Refresh Project File.')
+    documents=[d for d in documents if d['id'] not in excluded]
+   if q.get('receipts')=='1':
+    ac=attachments.counts(c)
+    for x in allitems:x['att']=ac.get(x['id'],0)
+  prefix=[]
+  if q.get('book') in ('combined','handover'):
+   import report_pdf
+   opts={'summary':True if q.get('book')=='handover' else q.get('summary','1')!='0','vouchers':q.get('vouchers')=='1',
+         'signatures':brand.get('signatures',True),'notes':str(q.get('notes') or '')[:600],
+         'match':(q.get('q') or '').strip()[:100],'receipts':q.get('receipts')=='1'}
+   # Both reports use the complete ledger and its existing period/balance logic.
+   for mode in ('summary','full'):
+    prefix.append(report_pdf.build(l,allitems,dfrom or None,dto or None,str(STATIC/'fonts'),brand=brand,options={**opts,'mode':mode}))
+    if mode=='summary' and q.get('book')=='handover':prefix.append(project_file.monthly_pdf(l,allitems,dfrom,dto,opts['match'],str(STATIC/'fonts')))
+  scope=(f"Period: {dfrom or 'start'} to {dto or 'latest'}" if dfrom or dto else 'Full register')
+  if ids:scope+=f' · explicitly selected entries: {len(ids)}'
+  if q.get('q'):scope+=' · search: '+str(q['q'])
+  scope+=f' · {len(items)} ledger entries'
+  with attachments.LOCK:
+   try:
+    if q.get('book')=='handover':
+     refs=[a for aa in linked.values() for a in aa]+[d['attachment'] for d in documents]
+     if len(refs)>bill_book.MAX_REFERENCES or sum(a['size'] for a in refs)>bill_book.MAX_SOURCE_BYTES:raise bill_book.BookLimitError('Final handover exceeds 1000 references or 256 MB of source files. Choose a smaller financial period or supporting-document selection.')
+    data=bill_book.build(l,items,linked,prefix=prefix,scope=scope,fontdir=str(STATIC/'fonts'))
+    if q.get('book')=='handover':
+     document_entries,document_links=project_file.printable_entries(documents)
+     data=bill_book.build(l,document_entries,document_links,prefix=[data],scope=f'Supporting documents: {len(documents)} selected · {all_document_count-len(documents)} deliberately excluded. Financial scope: {scope}',fontdir=str(STATIC/'fonts'),section='supporting')
+   except bill_book.BookLimitError as e:raise store.Invalid(str(e))
+  name=('KharchaBook_Project_Handover_' if q.get('book')=='handover' else 'KharchaBook_Project_Report_Bills_' if prefix else 'KharchaBook_Bills_')+safe_name(l['name'])+'_'+datetime.date.today().isoformat()+'.pdf'
+  return data,name,'application/pdf'
+
+ ATT_HDR={'Cross-Origin-Resource-Policy':'same-origin'}
+ def serve_attachment(self,p,q):
+  rest=unquote(p[len('/api/attachment/'):]);aid,_,sub=rest.partition('/')
+  with connection() as c:a=attachments.get(c,aid,include_deleted=True)
+  if not a:raise KeyError('This attachment no longer exists.')
+  if sub=='thumb':
+   t=attachments.thumbnail(a)
+   if not t:return self.error('No preview',404)
+   return self.send(200,t.read_bytes(),'image/jpeg',cache=True,headers=self.ATT_HDR)
+  if sub:return False
+  f=attachments.file_path(a['sha256'],a['ext'])
+  if not f.exists():return self.error('This receipt file is missing from the Attachments folder.',404)
+  hdr=dict(self.ATT_HDR)
+  if a['mime'].startswith('image/'):hdr['Content-Security-Policy']="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+  return self.send(200,f.read_bytes(),a['mime'],filename=a['name'],inline=q.get('download')!='1',headers=hdr)
+ def export_receipts(self,q):
+  data,name=self.build_receipts(q);return self.send(200,data,'application/zip',name)
+ def build_receipts(self,q):
+  """ZIP of the receipts of one register (optionally a date range or chosen entries)."""
+  import zipfile
+  lid=q.get('ledger','');ids=set(filter(None,(q.get('ids') or '').split(',')))
+  with connection() as c:
+   l=store.get_ledger(c,lid)
+   if not l:raise KeyError('This register no longer exists.')
+   items=[x for x in rows(c,lid,{k:q[k] for k in('from','to') if q.get(k)}) if not ids or x['id'] in ids]
+   att=[(x,a) for x in items for a in attachments.list_for(c,x['id'])]
+  if not att:raise store.Invalid('There are no receipts attached in this selection.')
+  out=WORK/f'receipts-{uuid.uuid4().hex}.zip';used=set()
+  with zipfile.ZipFile(out,'w',zipfile.ZIP_STORED,allowZip64=True) as z:
+   for x,a in att:
+    f=attachments.file_path(a['sha256'],attachments.TYPES[a['mime']])
+    if not f.exists():continue
+    base=safe_name(f"{x['date']} {x['voucher'] or ''} {x['description'][:40]} - {Path(a['name']).stem}".replace('  ',' '))[:110]
+    nm=base+attachments.TYPES[a['mime']];i=2
+    while nm in used:nm=f'{base} ({i}){attachments.TYPES[a["mime"]]}';i+=1
+    used.add(nm);z.write(f,nm)
+  data=out.read_bytes();out.unlink(missing_ok=True)
+  name='KharchaBook_Receipts_'+safe_name(l['name'])+'_'+datetime.date.today().isoformat()+'.zip'
+  return data,name
+ def receive_attachment(self):
+  path,name=self.upload(attachments.MAX_BYTES)
+  try:return path,name,attachments.validate(path,name)
+  except Exception:
+   shutil.rmtree(path.parent,ignore_errors=True);raise
+ def info(self):
+  s=load_settings();lanc=s.get('lan') or {}
+  d={'version':VERSION,'remote':self.remote,'safe_mode':SAFE_MODE,'db':str(DB) if not self.remote else '','folder':str(ROOT) if not self.remote else '',
+     'lan_enabled':bool(lanc.get('enabled')),'platform':os.name}
+  if not SAFE_MODE:
+   try:
+    c=connection()
+    try:
+     d['prefs']=prefs(c);d['counts']={'ledgers':c.execute('SELECT count(*) FROM ledgers').fetchone()[0],'deleted':len(store.deleted_items(c,99))}
+    finally:c.close()
+   except Exception:pass
+  if not self.remote:
+   st=BACKUP.status();en=[x for x in st['destinations'] if x['enabled']]
+   oks=[x['last_ok'] for x in en if x['last_ok']]
+   d['backup']={'enabled':bool(en) and (st['schedule']['every']!='off' or st['schedule']['on_exit']),'last_ok':max(oks) if oks else None,
+                'last_error':next((f"{x['label']}: {x['last_error']}" for x in en if x['last_error']),None),'running':st['running'],
+                'destinations':[{'label':x['label'],'kind':x['kind'],'last_ok':x['last_ok'],'error':x['last_error'],'cloud':x['cloud']} for x in en]}
+   d['local']={'last_ledger':(s.get('ui') or {}).get('last_ledger')}
+   d['update']={'state':UPD['state'],'version':(UPD.get('release') or {}).get('version')} if UPD['state'] in('available','ready') else None
+   r=read_update_result()
+   if r:d['update_result']=r
+  return d
+
+ def backups_state(self):
+  st=BACKUP.status()
+  return {**st,'default_folder':str(BACKUPS),'safety_folder':str(SAFETY),'has_password':bool(load_settings().get('backup_password')),
+          'backups':backup.list_backups([(k,f) for k,f in BACKUP.folders()]+[('auto',str(BACKUPS)),('safety',str(SAFETY))])[:80]}
+
+ def lan_state(self):
+  l=load_settings().get('lan') or {};srv=LAN_SERVER.get('srv')
+  url=f'http://{LAN_SERVER["ip"]}:{LAN_SERVER["port"]}' if srv else None
+  qr=None
+  if url:
+   try:
+    import segno;qr=segno.make(url,error='m').svg_inline(scale=4,border=2,dark='#1d1d1f',light='#ffffff')
+   except Exception:qr=None
+  ip=local_ip()
+  return {'enabled':bool(l.get('enabled')),'running':bool(srv),'url':url,'qr':qr,'has_passcode':bool((l.get('pass') or {}).get('hash')),
+          'sessions':GUARD.public_sessions(),'error':LAN_SERVER.get('error'),'network_ip':ip,'ip_changed':bool(srv and ip and ip!=LAN_SERVER['ip']),
+          'session_days':{'idle':GUARD.IDLE_DAYS,'max':GUARD.MAX_DAYS}}
+
+ def update_state(self):
+  prev=INSTALL_DIR/'previous'
+  pv=None
+  if (prev/'KharchaBook.exe').exists():
+   try:pv=(prev/'version.txt').read_text().strip() or 'previous version'
+   except Exception:pv='previous version'
+  ups=[b for b in backup.list_backups([('safety',str(SAFETY))]) if 'update' in b['name'].lower() or 'upgrade' in b['name'].lower()][:5]
+  cfg=update_cfg()
+  return {'version':VERSION,'previous':pv if pv and pv!=VERSION else None,'can_rollback':bool(FROZEN and os.name=='nt' and pv and pv!=VERSION),
+          'install_dir':str(INSTALL_DIR),'pre_update_backups':ups,'config':{k:cfg[k] for k in('source','folder','url','channel','auto_check')},
+          'status':{k:UPD[k] for k in('state','error','release','progress','checked_at')},'can_install':bool(FROZEN and os.name=='nt'),
+          'schema':store.SCHEMA_VERSION}
+
+ # ------------------------------------------------------------------ POST
+ def POST_routes(self,p,q):
+  if p=='/__quit':
+   if self.remote or self.headers.get('X-KB-Token')!=TOKEN:return self.error('Forbidden',403)
+   self.send(200,{'ok':True});log('quit requested');threading.Timer(0.3,lambda:os._exit(0)).start();return
+  if p=='/api/login':
+   d=self.body();tok,err=GUARD.login(self.client_address[0],d.get('passcode'),d.get('device'))
+   if err:return self.error(err,401)
+   return self.send(200,{'ok':True},headers={'Set-Cookie':f'kb_session={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7776000'})
+  if p=='/api/logout':
+   s=GUARD.session(self.cookie('kb_session'))
+   if s:GUARD.revoke(s['id'])
+   return self.send(200,{'ok':True},headers={'Set-Cookie':'kb_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'})
+  if p=='/api/client-error':
+   d=self.body(20000);log('client: '+str(d.get('message',''))[:500]);return self.send(200,{'ok':True})
+  if p=='/api/ledgers':
+   with connection() as c:lid=store.add_ledger(c,self.body(),self.source())
+   return self.send(201,{'id':lid})
+  if p=='/api/expenses':
+   with connection() as c:
+    eid=store.add_expense(c,self.body(),self.source())
+    sim=store.similar_expense(c,eid)
+   return self.send(200,{'id':eid,'success':True,**({'similar':sim} if sim else {})})
+  if p=='/api/project-file/upload':
+   path,name=self.upload(attachments.MAX_BYTES)
+   try:
+    with connection() as c:
+     c.execute('BEGIN IMMEDIATE');doc=project_file.add(c,q.get('ledger'),path,name,q,self.source())
+   finally:shutil.rmtree(path.parent,ignore_errors=True)
+   return self.send(201,doc)
+  if p=='/api/project-file/from-receipt':
+   d=self.body()
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE');doc=project_file.from_receipt(c,d.get('ledger_id'),d.get('attachment_id'),d,self.source())
+   return self.send(201,doc)
+  if p=='/api/expenses/delete-preview':
+   d=self.body()
+   with connection() as c:
+    c.execute('BEGIN');preview=store.delete_selection(c,d.get('ledger_id'),d.get('ids'))
+   tok=pend('bulk-delete',preview=preview)
+   return self.send(200,{'token':tok,**preview})
+  if p=='/api/expenses/delete-selected':return self.delete_selected(self.body())
+  if p=='/api/expenses/batch':
+   d=self.body();lines=d.get('lines') or []
+   if not lines:raise store.Invalid('Add at least one line.')
+   if len(lines)>500:raise store.Invalid('Too many lines (500 max).')
+   batch='voucher-'+uuid.uuid4().hex[:10];ids=[]
+   with connection() as c:
+    for i,ln in enumerate(lines,1):
+     try:ids.append(store.add_expense(c,{**ln,'ledger_id':d.get('ledger_id'),'date':d.get('date'),'voucher':d.get('voucher','')},self.source(),batch=batch))
+     except store.Invalid as e:raise store.Invalid(f'Line {i}: {e}')
+   return self.send(200,{'ids':ids,'batch':batch})
+  m=re.fullmatch(r'/api/history/(\d+)/restore',p)
+  if m:
+   with connection() as c:r=store.restore_history(c,int(m.group(1)),self.source())
+   return self.send(200,r)
+  m=re.fullmatch(r'/api/batch/([\w-]+)/undo',p)
+  if m:
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE');n=store.undo_batch(c,m.group(1),self.source())
+   return self.send(200,{'removed':n})
+  if p=='/api/sample/load':
+   with connection() as c:store.load_sample(c)
+   return self.send(200,{'ok':True})
+  if p=='/api/sample/remove':
+   with connection() as c:n=store.remove_samples(c)
+   return self.send(200,{'removed':n})
+  if p=='/api/sample/keep':
+   with connection() as c:store.keep_samples(c)
+   return self.send(200,{'ok':True})
+  # --- backup & restore
+  if p=='/api/backup/now':
+   d=self.body()
+   if d.get('wait'):
+    r=BACKUP.run('manual',force=True,only=d.get('only'))
+    if not r:return self.error('No backup destination is turned on. Turn one on below.')
+    if r.get('busy'):return self.error(r['error'])
+    return self.send(200 if r.get('ok') else 400,{**r,'status':BACKUP.status()} if r.get('ok') else {'error':r.get('error') or 'Backup failed.','results':r.get('results'),'status':BACKUP.status()})
+   if not any(x['enabled'] for x in BACKUP.config()['destinations']):return self.error('No backup destination is turned on. Turn one on below.')
+   started=BACKUP.run_async('manual',True,d.get('only'))
+   return self.send(200,{'started':started,'running':True})
+  if p=='/api/backup/password':
+   d=self.body();pw=d.get('password')
+   if pw:
+    if len(pw)<6:raise store.Invalid('Use a password of at least 6 characters.')
+    update_settings(lambda s:s.update(backup_password=protect(pw)))
+   else:
+    cfg=BACKUP.config()
+    for x in cfg['destinations']:x['encrypt']=False
+    update_settings(lambda s:(s.pop('backup_password',None),s.update(backup=cfg)))
+   return self.send(200,self.backups_state())
+  if p=='/api/backup/save':
+   d=self.body();folder=d.get('folder') or str(downloads_dir())
+   ok,folder=backup.check_folder(folder)
+   if not ok:raise store.Invalid(folder)
+   out=backup.unique(Path(folder)/backup.backup_name('KharchaBook Transfer ' if d.get('transfer') else 'KharchaBook Backup '))
+   reason='transfer' if d.get('transfer') else 'manual'
+   if d.get('password'):
+    tmp=WORK/f'plain-{uuid.uuid4().hex}.kbackup'
+    try:
+     m=backup.make_backup(DB,tmp,VERSION,reason);backup.encrypt_backup(tmp,out,d['password'],{'app_version':VERSION,'reason':reason,'computer':socket.gethostname()})
+    finally:tmp.unlink(missing_ok=True)
+   else:m=backup.make_backup(DB,out,VERSION,reason)
+   return self.send(200,{'path':str(out),'name':out.name,'counts':m['counts'],'encrypted':bool(d.get('password'))})
+  if p=='/api/backup/verify':
+   # Non-destructive test restore: unpack, decrypt (saved password), check every fingerprint and the
+   # database in a private temporary folder, then throw it away. The live data is never touched.
+   d=self.body();path=Path(d.get('path',''))
+   if not path.is_file():raise store.Invalid('That backup file can’t be found.')
+   td=Path(tempfile.mkdtemp(dir=WORK))
+   try:
+    try:_,info=backup.inspect(path,td,VERSION,d.get('password') or backup_password())
+    except backup.PasswordRequired as e:return self.send(200,{'ok':False,'needs_password':True,'error':str(e)})
+    except backup.BackupError as e:return self.send(200,{'ok':False,'error':str(e)})
+    return self.send(200,{'ok':True,'counts':info.get('counts'),'attachments':(info.get('attachments') or {}).get('count',0),'created_at':info.get('created_at'),'app_version':info.get('app_version'),'encrypted':bool(backup.read_manifest(path) and (backup.read_manifest(path) or {}).get('encrypted'))})
+   finally:shutil.rmtree(td,ignore_errors=True)
+  if p=='/api/restore/inspect':
+   path,name=self.upload()
+   return self.send(200,inspect_backup_file(path,name))
+  if p=='/api/restore/inspect-path':
+   d=self.body();path=Path(d.get('path',''))
+   if not path.is_file():raise store.Invalid('That backup file can’t be found.')
+   return self.send(200,inspect_backup_file(path,path.name))
+  if p=='/api/restore/unlock':
+   d=self.body();pd=pending(d.get('token'),'locked')
+   return self.send(200,inspect_backup_file(Path(pd['path']),pd['name'],d.get('password') or ''))
+  if p=='/api/restore/apply':return self.restore_apply(self.body())
+  if p=='/api/restore/undo':
+   d=self.body();path=Path(d.get('path',''))
+   if not path.is_file() or SAFETY.resolve() not in path.resolve().parents:raise store.Invalid('That safety copy can’t be found.')
+   dd=Path(tempfile.mkdtemp(dir=WORK));dbp,_=backup.inspect(path,dd,VERSION)
+   inc=store.connect(dbp)
+   try:backup.import_attachment_files(inc,dd/'attachments',ATTACH,lenient=True)
+   finally:inc.close()
+   backup.replace_database(DB,dbp)
+   with connection() as c:backup.drop_rows_without_files(c,ATTACH)
+   with connection() as c:store.hist(c,'restore','backup',None,None,'Undo: data put back as it was before the restore',source='desktop')
+   return self.send(200,{'ok':True})
+  # --- Excel import
+  if p=='/api/import/inspect':
+   path,name=self.upload()
+   tbl,sheets=importer.read_table(path,name)
+   if not tbl:raise store.Invalid('This file is empty.')
+   det=importer.detect(tbl)
+   tok=pend('import',dir=str(path.parent),path=str(path),rows=tbl,name=name,sheets=sheets)
+   return self.send(200,{'token':tok,'detected':det,'sheets':sheets,'rows':len(tbl),'name':name,'sheet':getattr(tbl,'sheet','CSV'),'preview_rows':[[str(v) if v is not None else '' for v in r[:12]] for r in tbl[max(0,det['header_row']):max(0,det['header_row'])+6]]})
+  if p=='/api/import/sheet':
+   d=self.body();pd=pending(d.get('token'),'import')
+   tbl,sheets=importer.read_table(pd['path'],pd['name'],d.get('sheet'))
+   pd.update(rows=tbl,sheets=sheets);pd.pop('preview',None)
+   det=importer.detect(tbl)
+   return self.send(200,{'detected':det,'sheet':getattr(tbl,'sheet','CSV'),'rows':len(tbl),'preview_rows':[[str(v) if v is not None else '' for v in r[:12]] for r in tbl[:6]]})
+  if p=='/api/import/preview':
+   d=self.body();pd=pending(d.get('token'),'import')
+   items,opening=self.parse_import(pd,d)
+   preview_id=secrets.token_urlsafe(18)
+   pd['preview']={'id':preview_id,'config':self.import_config(d),'opening':opening,'items':{i['row']:i for i in items}}
+   return self.send(200,{'items':items,'opening':opening,'preview_id':preview_id,'counts':{s:sum(1 for i in items if i['status']==s) for s in('new','possible','duplicate','error')}})
+  if p=='/api/import/apply':return self.import_apply(self.body())
+  # --- settings helpers (desktop only)
+  if p.startswith('/api/expense/') and p.endswith('/attachments'):
+   eid=unquote(p[len('/api/expense/'):-len('/attachments')])
+   path,name,info=self.receive_attachment()
+   try:
+    with connection() as c:a=attachments.add(c,eid,path,name,self.source(),info=info)
+   finally:shutil.rmtree(path.parent,ignore_errors=True)
+   return self.send(201,a)
+  if p.startswith('/api/attachment/') and p.endswith('/replace'):
+   aid=unquote(p[len('/api/attachment/'):-len('/replace')])
+   path,name,info=self.receive_attachment()
+   try:
+    with connection() as c:
+     old_=attachments.get(c,aid)
+     if not old_:raise KeyError('This attachment was already removed.')
+     b='replace-'+uuid.uuid4().hex[:8]
+     a=attachments.add(c,old_['expense_id'],path,name,self.source(),batch=b,info=info);attachments.remove(c,aid,self.source(),batch=b)
+   finally:shutil.rmtree(path.parent,ignore_errors=True)
+   return self.send(201,a)
+  if p.startswith('/api/attachment/') and p.endswith('/save'):
+   if self.remote:return self.error('Use Download on this device.',403)
+   aid=unquote(p[len('/api/attachment/'):-len('/save')])
+   with connection() as c:a=attachments.get(c,aid,include_deleted=True)
+   if not a:raise KeyError('This attachment no longer exists.')
+   f=attachments.file_path(a['sha256'],a['ext'])
+   if not f.exists():raise store.Invalid('This receipt file is missing from the Attachments folder.')
+   out=backup.unique(downloads_dir()/attachments.clean_name(a['name'],a['ext']));shutil.copyfile(f,out)
+   return self.send(200,{'path':str(out),'name':out.name,'folder':str(out.parent)})
+  if p=='/api/attachments/forget':
+   d=self.body()
+   with connection() as c:n=attachments.forget_broken(c,set(d.get('ids') or []),self.source())
+   return self.send(200,{'removed':n})
+  if p=='/api/receipts/save':
+   if self.remote:return self.error('Use Download on this device.',403)
+   d=self.body();q2={k:str(v) for k,v in d.items() if v not in(None,'')}
+   data,name=self.build_receipts(q2)
+   out=backup.unique(downloads_dir()/name);out.write_bytes(data)
+   return self.send(200,{'path':str(out),'name':out.name,'folder':str(out.parent)})
+  if p=='/api/export/save':
+   d=self.body();kind=d.get('kind')
+   if kind not in('xlsx','pdf'):raise store.Invalid('Unknown export.')
+   data,name,_=self.build_export(kind,{k:str(v) for k,v in d.items() if v not in(None,'')})
+   out=backup.unique(downloads_dir()/name);out.write_bytes(data)
+   return self.send(200,{'path':str(out),'name':out.name,'folder':str(out.parent)})
+  if p=='/api/reveal':
+   d=self.body();path=Path(d.get('path',''))
+   if not path.exists():raise store.Invalid('That file can’t be found any more.')
+   reveal(path);return self.send(200,{'ok':True})
+  if p=='/api/pick-folder':
+   return self.send(200,{'path':pick_folder(self.body().get('title') or 'Choose a folder')})
+  if p=='/api/lan/enable':
+   d=self.body();cfg=load_settings().get('lan') or {}
+   if d.get('passcode') or not (cfg.get('pass') or {}).get('hash'):
+    err=GUARD.set_passcode(d.get('passcode'))
+    if err:raise store.Invalid(err)
+   update_settings(lambda s:s.setdefault('lan',{}).update(enabled=True))
+   start_lan();return self.send(200,self.lan_state())
+  if p=='/api/lan/disable':
+   update_settings(lambda s:s.setdefault('lan',{}).update(enabled=False));stop_lan();GUARD.revoke(None)
+   return self.send(200,self.lan_state())
+  if p=='/api/lan/passcode':
+   err=GUARD.set_passcode(self.body().get('passcode'))
+   if err:raise store.Invalid(err)
+   return self.send(200,self.lan_state())
+  if p=='/api/lan/revoke':
+   GUARD.revoke(self.body().get('id') or None);return self.send(200,self.lan_state())
+  if p=='/api/branding/set':return self.branding_set(self.body(3_000_000))
+  if p=='/api/rollback':return self.rollback()
+  # --- categories (management is desktop-only; entry from phones uses the same rules)
+  if p=='/api/categories/manage/add':
+   d=self.body()
+   with connection() as c:r=store.add_category(c,d.get('scope'),d.get('name'),d.get('parent_id'))
+   return self.send(200,r)
+  if p=='/api/categories/manage/reorder':
+   d=self.body()
+   with connection() as c:store.reorder_categories(c,d.get('scope'),d.get('ids') or [])
+   return self.send(200,{'ok':True})
+  # --- preferences that travel with the data
+  if p=='/api/prefs/set':
+   with connection() as c:r=store.set_prefs(c,self.body())
+   return self.send(200,r)   # respond only after the commit
+  # --- this computer's state
+  if p=='/api/local-state':
+   d=self.body()
+   if 'last_ledger' in d:update_settings(lambda s:s.setdefault('ui',{}).update(last_ledger=str(d['last_ledger'])[:64]))
+   return self.send(200,{'ok':True})
+  if p=='/api/window':
+   d=self.body()
+   try:w={'x':int(d['x']),'y':int(d['y']),'w':max(640,int(d['w'])),'h':max(480,int(d['h'])),'maximized':bool(d.get('maximized'))}
+   except Exception:raise store.Invalid('Invalid window size.')
+   update_settings(lambda s:s.update(window=w));return self.send(200,{'ok':True})
+  # --- software updates
+  if p=='/api/updates/check':
+   check_updates(manual=True);return self.send(200,self.update_state())
+  if p=='/api/updates/download':
+   if UPD['state'] not in('available','error') or not UPD.get('release'):raise store.Invalid('Check for updates first.')
+   threading.Thread(target=download_update,daemon=True).start();return self.send(200,self.update_state())
+  if p=='/api/updates/install':return self.install_update()
+  if p=='/api/updates/ack':clear_update_result();return self.send(200,{'ok':True})
+  return False
+
+ def restore_apply(self,d):
+  pd=pending(d.get('token'),'restore');mode=d.get('mode')
+  if mode not in('merge','replace'):raise store.Invalid('Choose Merge or Replace.')
+  if SAFE_MODE:
+   if mode!='replace':raise store.Invalid('Your current data can’t be opened, so only Replace is possible.')
+   broken=ROOT/f'kharchabook.damaged-{store.stamp()}.sqlite3'
+   for ext in('','-wal','-shm'):
+    if Path(str(DB)+ext).exists():os.replace(str(DB)+ext,str(broken)+ext)
+   inc=store.connect(pd['db'])
+   try:backup.import_attachment_files(inc,Path(pd['dir'])/'attachments',ATTACH,lenient=True)
+   finally:inc.close()
+   shutil.copyfile(pd['db'],DB)
+   with store.connect(DB) as c:
+    if attachments.has_table(c):backup.drop_rows_without_files(c,ATTACH)
+   setup()
+   if not SAFE_MODE:BACKUP.start()
+   return self.send(200,{'ok':True,'mode':'replace','safety':str(broken),'recovered':not SAFE_MODE})
+  safety=safety_backup('restore' if mode=='replace' else 'merge')
+  if mode=='replace':
+   lenient=bool(pd['info'].get('attachments_without_files'))
+   inc=store.connect(pd['db'])
+   try:backup.import_attachment_files(inc,Path(pd['dir'])/'attachments',ATTACH,lenient=lenient)   # files first, then the data that refers to them
+   finally:inc.close()
+   backup.replace_database(DB,pd['db'])
+   if lenient:
+    with connection() as c:backup.drop_rows_without_files(c,ATTACH)
+   with connection() as c:
+    store.hist(c,'restore','backup',None,None,f"Replaced all data with backup “{pd['info'].get('file','')}”",source='desktop')
+    s=backup.summarize(c)
+   res={'ok':True,'mode':'replace','safety':safety,'counts':{'ledgers':s['ledgers'],'expenses':s['expenses']}}
+  else:
+   cur=connection();inc=store.connect(pd['db'])
+   try:
+    with cur:
+     cur.execute('BEGIN IMMEDIATE')
+     plan=backup.plan_merge(cur,inc)   # re-plan under the write lock
+     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH)
+     if d.get('apply_settings'):
+      for k in('branding','prefs'):
+       v=store.get_meta(inc,k,None)
+       if v is not None:store.set_meta(cur,k,v)
+   finally:cur.close();inc.close()
+   res={'ok':True,'mode':'merge','safety':safety,**r}
+  ok,msg=store.integrity(DB)
+  if not ok:   # should never happen; put the data back
+   dd=Path(tempfile.mkdtemp(dir=WORK));dbp,_=backup.inspect(safety,dd,VERSION);backup.replace_database(DB,dbp)   # its receipt files are already here (nothing is deleted)
+   raise store.Invalid('The restored data failed verification, so your previous data was put back. ('+msg+')')
+  PENDING.pop(d.get('token'),None)
+  return self.send(200,res)
+
+ def delete_selected(self,d):
+  if d.get('confirmation')!='delete-selected':raise store.Invalid('Explicitly confirm the selected-entry deletion.')
+  key='bulk_delete_receipt:'+hashlib.sha256(str(d.get('token')).encode()).hexdigest()
+  with _bulk_lock:
+   with connection() as c:previous=store.get_meta(c,key)
+   if previous:return self.send(200,{**previous,'replayed':True})
+   preview=pending(d.get('token'),'bulk-delete')['preview']
+   if isinstance(d.get('count'),bool) or d.get('count')!=preview['count']:raise store.Invalid('Confirm the exact number of selected entries.')
+   safety=safety_backup('bulk delete')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=store.apply_delete_selection(c,preview,self.source())
+    result['safety']=safety;store.set_meta(c,key,result)
+  return self.send(200,result)
+
+ def import_config(self,d):
+  return json.dumps({'header_row':int(d.get('header_row',-1)),'mapping':d.get('mapping') or {},'ledger_id':d.get('ledger_id') or '', 'scope':d.get('scope') or 'plot','sheet':d.get('sheet') or '', 'date_order':d.get('date_order') or 'auto','carry_dates':d.get('carry_dates') is True,'opening_column':d.get('opening_column')},sort_keys=True)
+
+ def parse_import(self,pd,d,c=None):
+  if c is None:
+   with connection() as conn:
+    conn.execute('BEGIN')
+    return self.parse_import(pd,d,conn)
+  if len(pd.get('sheets',[]))>1 and d.get('sheet')!=getattr(pd['rows'],'sheet',None):raise store.Invalid('Choose and confirm the worksheet before previewing.')
+  hdr=int(d.get('header_row',-1));mapping={k:int(v) for k,v in (d.get('mapping') or {}).items() if v not in(None,'',-1)}
+  led=store.get_ledger(c,d.get('ledger_id') or '')
+  if d.get('ledger_id') and not led:raise store.Invalid('The selected register no longer exists.')
+  scope=led['type'] if led else (d.get('scope') if d.get('scope') in('plot','general') else 'plot')
+  known={s['description'].casefold():s['category'] for s in store.suggestions(c,led['id'] if led else None,5000)}
+  existing=[dict(r) for r in c.execute('SELECT * FROM expenses WHERE ledger_id=? ORDER BY date,created_at,rowid',(d.get('ledger_id') or '',))]
+  items,opening=importer.parse(pd['rows'],hdr,mapping,known,scope,d.get('date_order') or 'auto',d.get('carry_dates') is True,d.get('opening_column'))
+  importer.mark_duplicates(items,existing)
+  return items,opening
+
+ def import_apply(self,d):
+  pd=pending(d.get('token'),'import')
+  receipt_key='import_receipt:'+hashlib.sha256(str(d.get('token')).encode()).hexdigest()
+  digest=hashlib.sha256(json.dumps(d,sort_keys=True).encode()).hexdigest()
+  with _import_lock:
+   with connection() as c:previous=store.get_meta(c,receipt_key)
+   if previous:
+    if previous['digest']!=digest:raise store.Invalid('This upload was already imported. Choose the file again for a different selection.')
+    return self.send(200,{**previous['result'],'replayed':True})
+   preview=pd.get('preview') or {}
+   if not d.get('preview_id') or d['preview_id']!=preview.get('id') or self.import_config(d)!=preview.get('config'):
+    raise store.Invalid('Preview changed or expired. Refresh the preview and review the rows again.')
+   want=set(int(x) for x in d.get('rows') or [])
+   opening_only=not want and preview.get('opening') is not None and d.get('confirm_opening') is True and (bool(d.get('new_ledger')) or d.get('set_opening') is True)
+   if (not want and not opening_only) or want-set(preview['items']):raise store.Invalid('Select valid rows, or explicitly confirm the source opening balance in the current preview.')
+   reviewed=set(int(x) for x in d.get('reviewed_rows') or [])
+   safety=safety_backup('import');batch='import-'+uuid.uuid4().hex[:10]
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    items,opening=self.parse_import(pd,d,c)
+    if d.get('set_opening') and opening is None:raise store.Invalid('The current preview has no valid opening balance to apply.')
+    if opening_only and opening!=preview.get('opening'):raise store.Invalid('Source opening changed; preview and confirm it again.')
+    if opening_only and d.get('new_ledger') and d['new_ledger'].get('opening') not in (None,'',opening):raise store.Invalid('Confirm the exact source opening balance before importing an opening-only register.')
+    chosen=[i for i in items if i['row'] in want]
+    if len(chosen)!=len(want) or any(i['status']=='error' for i in chosen):raise store.Invalid('Selected rows contain invalid data. Correct the source and preview again.')
+    skipped=sum(i['status']=='duplicate' for i in chosen)
+    chosen=[i for i in chosen if i['status']!='duplicate']
+    for it in chosen:
+     old=preview['items'][it['row']]
+     if it['requires_review']:
+      if it['row'] not in reviewed or it['status']!=old['status'] or it['candidates']!=old['candidates']:
+       raise store.Invalid('Review each suspicious row in the current preview before importing. The register may have changed.')
+    lid=d.get('ledger_id')
+    if d.get('new_ledger'):
+     if lid:raise store.Invalid('Choose either a new register or an existing register, not both.')
+     nl=d['new_ledger'];lid=store.add_ledger(c,{**nl,'opening':nl.get('opening') if nl.get('opening') not in(None,'') else (opening or 0)},'import',batch=batch)
+    elif not store.get_ledger(c,lid):raise store.Invalid('Choose a register to import into.')
+    elif d.get('set_opening') and opening is not None:
+     l=store.get_ledger(c,lid);store.update_ledger(c,lid,{**l,'opening':opening},'import',batch=batch)
+    for it in chosen:store.add_expense(c,{**it,'ledger_id':lid},'import',batch=batch)
+    if chosen or d.get('new_ledger') or d.get('set_opening'):
+     store.hist(c,'import','excel',batch,lid,f"Imported {len(chosen)} entries from {pd['name']}; {skipped} already-existing rows skipped",batch=batch,source='import')
+    result={'ok':True,'ledger_id':lid,'added':len(chosen),'skipped_existing':skipped,'batch':batch,'safety':safety,'undo_available':bool(chosen or d.get('new_ledger') or d.get('set_opening'))}
+    store.set_meta(c,receipt_key,{'digest':digest,'result':result})
+   # Acknowledge only after the database commit, so a retry never repeats the import.
+   return self.send(200,result)
+
+ def branding_set(self,d):
+  with connection() as c:
+   b=store.get_meta(c,'branding',{}) or {}
+   for k in('name','details','prepared_by','approved_by','footer','header'):
+    if k in d:b[k]=str(d[k] or '').strip()[:300]
+   if 'signatures' in d:b['signatures']=bool(d['signatures'])
+   if d.get('remove_logo'):b.pop('logo',None)
+   if d.get('logo'):
+    m=re.match(r'data:image/(png|jpeg|jpg|webp);base64,(.+)',d['logo'],re.S)
+    if not m:raise store.Invalid('Please choose a PNG or JPG image.')
+    from PIL import Image
+    try:
+     im=Image.open(io.BytesIO(base64.b64decode(m.group(2))));im.load()
+    except Exception:raise store.Invalid('This image could not be read.')
+    im=im.convert('RGBA');im.thumbnail((900,300))
+    out=io.BytesIO();im.save(out,'PNG',optimize=True);b['logo']=base64.b64encode(out.getvalue()).decode()
+   store.set_meta(c,'branding',b)
+  return self.send(200,{k:v for k,v in b.items() if k!='logo'}|{'has_logo':bool(b.get('logo'))})
+
+ def install_update(self):
+  if UPD['state']!='ready' or not UPD.get('staged'):raise store.Invalid('The update isn’t ready yet.')
+  rel=UPD['release'];staged=Path(UPD['staged'])
+  if not staged.exists() or updates.sha256_file(staged)!=rel['sha256']:   # verify again right before running it
+   UPD.update(state='error',error='The downloaded installer changed, so it was discarded.');staged.unlink(missing_ok=True)
+   raise store.Invalid(UPD['error'])
+  if not (FROZEN and os.name=='nt'):raise store.Invalid('Updates can only be installed in the installed Windows app.')
+  safety=safety_backup(f"update to {rel['version']}")      # verified pre-update backup
+  UPDATE_PENDING.write_text(json.dumps({'from':VERSION,'to':rel['version'],'at':store.now(),'safety':safety}))
+  UPDATE_RESULT.unlink(missing_ok=True)
+  script=updates.write_update_script(staged,INSTALL_DIR,UPDATE_RESULT,rel['version'])
+  log(f"installing update {rel['version']} (safety copy {safety})")
+  self.send(200,{'ok':True,'version':rel['version']})
+  stop_lan()
+  subprocess.Popen(['cmd','/c',str(script)],creationflags=0x08000000|0x00000008,close_fds=True)
+  threading.Timer(0.6,lambda:(shutdown_quick(),os._exit(0))).start()
+
+ def rollback(self):
+  st=self.update_state()
+  if not st['can_rollback']:raise store.Invalid('There is no previous version to go back to.')
+  script=Path(tempfile.gettempdir())/f'kharchabook-rollback-{uuid.uuid4().hex[:6]}.cmd'
+  script.write_text(rollback_script(INSTALL_DIR,st['previous']),encoding='utf-8')
+  log(f'rollback to {st["previous"]} requested')
+  self.send(200,{'ok':True,'previous':st['previous']})
+  subprocess.Popen(['cmd','/c',str(script)],creationflags=0x08000000|0x00000008,close_fds=True)
+  threading.Timer(0.5,lambda:os._exit(0)).start()
+
+ # ------------------------------------------------------------------ PUT / DELETE
+ def PUT_routes(self,p,q):
+  if p.startswith('/api/project-file/document/'):
+   d=self.body()
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE');doc=project_file.update(c,unquote(p.rsplit('/',1)[1]),d,self.source())
+   return self.send(200,doc)
+  if p.startswith('/api/expense/'):
+   with connection() as c:store.update_expense(c,unquote(p[13:]),self.body(),self.source())
+   return self.send(200,{'success':True})
+  if p.startswith('/api/ledger/'):
+   lid=unquote(p[12:])
+   with connection() as c:store.update_ledger(c,lid,self.body(),self.source())
+   return self.send(200,{'id':lid,'success':True})
+  if p.startswith('/api/categories/manage/'):
+   cid=unquote(p[len('/api/categories/manage/'):])
+   with connection() as c:r=store.update_category(c,cid,self.body())
+   return self.send(200,r)
+  if p=='/api/backup/config':
+   return self.send(200,{'config':BACKUP.set_config(self.body()),**self.backups_state()})
+  if p=='/api/updates/config':
+   d=self.body();cfg=update_cfg()
+   if 'channel' in d:
+    if d['channel'] not in updates.CHANNELS:raise store.Invalid('Unknown channel.')
+    cfg['channel']=d['channel']
+   if 'auto_check' in d:cfg['auto_check']=bool(d['auto_check'])
+   if 'source' in d:
+    if d['source'] not in('folder','https'):raise store.Invalid('Unknown update source.')
+    cfg['source']=d['source']
+   if 'folder' in d:cfg['folder']=str(d['folder'] or '').strip() or None
+   if 'url' in d:
+    u=str(d['url'] or '').strip()
+    if u and not u.lower().startswith('https://'):raise store.Invalid('Update address must start with https://')
+    cfg['url']=u
+   update_settings(lambda s:s.update(updates=cfg));UPD.update(state='idle',error=None,release=None)
+   return self.send(200,self.update_state())
+  if p=='/api/settings':
+   d=self.body()
+   if 'theme' in d:
+    if d['theme'] not in('system','light','dark'):raise store.Invalid('Unknown theme.')
+    with connection() as c:store.set_prefs(c,{'theme':d['theme']})
+   if 'auto_backup' in d:
+    a=d['auto_backup'];upd={}
+    if 'enabled' in a:upd['enabled']=bool(a['enabled'])
+    if 'every' in a:
+     if a['every'] not in backup.INTERVALS:raise store.Invalid('Unknown schedule.')
+     upd['every']=a['every']
+    if 'keep' in a:upd['keep']=max(3,min(365,int(a['keep'])))
+    if 'folder' in a:
+     if a['folder']:
+      ok,f=backup.check_folder(a['folder'])
+      if not ok:raise store.Invalid(f)
+      upd['folder']=f
+     else:upd['folder']=None
+    BACKUP.set_config({'schedule':{k:v for k,v in upd.items() if k=='every'},'destinations':[{'id':'local',**{k:v for k,v in upd.items() if k in('folder','keep','enabled')}}]})
+   return self.send(200,{'ok':True})
+  return False
+
+ def DELETE_routes(self,p,q):
+  if p.startswith('/api/project-file/document/'):
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE');project_file.remove(c,unquote(p.rsplit('/',1)[1]),self.source())
+   return self.send(200,{'ok':True})
+  if p.startswith('/api/expense/'):
+   with connection() as c:ok=store.delete_expense(c,unquote(p[13:]),self.source())
+   return self.send(200,{'deleted':ok})
+  if p.startswith('/api/ledger/'):
+   with connection() as c:ok=store.delete_ledger(c,unquote(p[12:]),self.source())
+   return self.send(200,{'deleted':ok})
+  if p.startswith('/api/attachment/'):
+   aid=unquote(p[len('/api/attachment/'):])
+   with connection() as c:
+    attachments.remove(c,aid,self.source())
+    hid=c.execute("SELECT max(id) FROM history WHERE entity='attachment' AND entity_id=? AND action='delete'",(aid,)).fetchone()[0]
+   return self.send(200,{'deleted':True,'history_id':hid})
+  if p.startswith('/api/categories/manage/'):
+   with connection() as c:store.delete_category(c,unquote(p[len('/api/categories/manage/'):]))
+   return self.send(200,{'deleted':True})
+  return False
+
+# ---------------------------------------------------------------------------
+# OS helpers
+# ---------------------------------------------------------------------------
+def reveal(path):
+ path=Path(path)
+ if os.name=='nt':subprocess.Popen(['explorer','/select,',str(path)] if path.is_file() else ['explorer',str(path)])
+ elif sys.platform=='darwin':subprocess.Popen(['open','-R',str(path)])
+ else:subprocess.Popen(['xdg-open',str(path if path.is_dir() else path.parent)])
+
+def pick_folder(title):
+ if os.name!='nt':return None
+ ps=("Add-Type -AssemblyName System.Windows.Forms;$o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
+     "$f=New-Object System.Windows.Forms.FolderBrowserDialog;$f.Description='"+title.replace("'","")+"';$f.ShowNewFolderButton=$true;"
+     "if($f.ShowDialog($o) -eq 'OK'){[Console]::Out.Write($f.SelectedPath)}")
+ try:
+  r=subprocess.run(['powershell','-NoProfile','-STA','-ExecutionPolicy','Bypass','-Command',ps],capture_output=True,text=True,timeout=600,creationflags=0x08000000)
+  return r.stdout.strip() or None
+ except Exception as e:
+  log(f'pick folder: {e!r}');return None
+
+def rollback_script(inst,prev_version):
+ inst=str(inst)
+ return f'''@echo off
+setlocal
+set "INST={inst}"
+set n=0
+:wait
+ping -n 2 127.0.0.1 >nul
+set /a n+=1
+if %n% gtr 60 goto done
+if exist "%INST%\\_rb" rmdir /s /q "%INST%\\_rb"
+mkdir "%INST%\\_rb"
+move "%INST%\\KharchaBook.exe" "%INST%\\_rb\\KharchaBook.exe" >nul 2>&1
+if exist "%INST%\\KharchaBook.exe" goto wait
+move "%INST%\\_internal" "%INST%\\_rb\\_internal" >nul 2>&1
+move "%INST%\\previous\\_internal" "%INST%\\_internal" >nul
+move "%INST%\\previous\\KharchaBook.exe" "%INST%\\KharchaBook.exe" >nul
+if exist "%INST%\\previous\\version.txt" copy /y "%INST%\\previous\\version.txt" "%INST%\\version.txt" >nul
+rmdir /s /q "%INST%\\previous"
+rmdir /s /q "%INST%\\_rb"
+reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\KharchaBookLite" /v DisplayVersion /d "{prev_version}" /f >nul 2>&1
+start "" "%INST%\\KharchaBook.exe"
+:done
+endlocal
+'''
+
+# ---------------------------------------------------------------------------
+# servers + desktop shell
+# ---------------------------------------------------------------------------
+LAN_SERVER={'srv':None,'ip':None,'port':None,'error':None}
+MAIN={'port':PORT}
+def start_lan():
+ stop_lan()
+ ip=local_ip()
+ if not ip or ip.startswith('127.'):
+  LAN_SERVER['error']='This computer isn’t connected to a network.';return
+ try:
+  srv=ThreadingHTTPServer((ip,MAIN['port']),Handler);srv.remote=True;srv.lan_ip=ip;srv.daemon_threads=True
+  threading.Thread(target=srv.serve_forever,daemon=True,name='lan').start()
+  LAN_SERVER.update(srv=srv,ip=ip,port=MAIN['port'],error=None);log(f'phone access on {ip}:{MAIN["port"]}')
+ except OSError as e:
+  LAN_SERVER['error']='Phone access couldn’t start ('+(e.strerror or str(e))+').';log('lan: '+repr(e))
+def stop_lan():
+ srv=LAN_SERVER.get('srv')
+ if srv:
+  try:srv.shutdown();srv.server_close()
+  except Exception:pass
+ LAN_SERVER.update(srv=None)
+
+def read_instance():
+ try:return json.loads(INSTANCE.read_text())
+ except Exception:return None
+
+def running_instance():
+ inst=read_instance()
+ ports=[inst['port']] if inst and inst.get('port') else []
+ ports+= [p for p in range(PORT,PORT+15) if p not in ports]
+ for port in ports[:16]:
+  try:
+   with urlopen(f'http://127.0.0.1:{port}/health',timeout=1.2) as r:
+    if json.loads(r.read()).get('app')=='kharchabook':return port
+  except Exception:continue
+ return None
+
+def post_local(port,path,data=None,token=None):
+ req=Request(f'http://127.0.0.1:{port}{path}',data=json.dumps(data or {}).encode(),method='POST',headers={'Content-Type':'application/json','X-KB':'1',**({'X-KB-Token':token} if token else {})})
+ with urlopen(req,timeout=5) as r:return json.loads(r.read())
+
+def find_app_browser():
+ """Microsoft Edge ships with Windows 10/11; Chrome is used if present instead."""
+ if os.name!='nt':return None
+ env=os.environ.get
+ for rel in(r'Microsoft\Edge\Application\msedge.exe',r'Google\Chrome\Application\chrome.exe'):
+  for b in(env('PROGRAMFILES(X86)'),env('PROGRAMFILES'),env('LOCALAPPDATA')):
+   if b and Path(b,rel).is_file():return str(Path(b,rel))
+ return shutil.which('msedge') or shutil.which('chrome')
+
+# ---- window placement (computer-specific): maximized by default, remembered, never off-screen
+def monitors():
+ """Work areas of connected displays as (left, top, right, bottom); [] when unknown."""
+ if os.name!='nt':return []
+ try:
+  import ctypes,ctypes.wintypes as w
+  out=[]
+  class MI(ctypes.Structure):_fields_=[('cbSize',w.DWORD),('rcMonitor',w.RECT),('rcWork',w.RECT),('dwFlags',w.DWORD)]
+  Proc=ctypes.WINFUNCTYPE(ctypes.c_int,w.HMONITOR,w.HDC,ctypes.POINTER(w.RECT),w.LPARAM)
+  def cb(hm,hdc,rc,lp):
+   mi=MI();mi.cbSize=ctypes.sizeof(MI)
+   if ctypes.windll.user32.GetMonitorInfoW(hm,ctypes.byref(mi)):
+    r=mi.rcWork;out.append((r.left,r.top,r.right,r.bottom))
+   return 1
+  ctypes.windll.user32.EnumDisplayMonitors(None,None,Proc(cb),0)
+  return out
+ except Exception as e:
+  log(f'monitors: {e!r}');return []
+
+def window_args(placement,mons):
+ """Edge/Chrome app-window flags. First launch, invalid data, or a window that would land
+ outside every connected display -> maximized on the primary screen (taskbar stays visible)."""
+ if not placement or placement.get('maximized',True):return ['--start-maximized']
+ try:x,y,wd,ht=int(placement['x']),int(placement['y']),int(placement['w']),int(placement['h'])
+ except Exception:return ['--start-maximized']
+ if wd<640 or ht<480:return ['--start-maximized']
+ if mons:
+  def visible(m):   # at least 120x80 px of the title-bar area must be on this display
+   l,t,r,b=m;return min(x+wd,r)-max(x,l)>=120 and min(y+80,b)-max(y,t)>=40
+  if not any(visible(m) for m in mons):return ['--start-maximized']
+  big=max(mons,key=lambda m:(m[2]-m[0])*(m[3]-m[1]))
+  wd=min(wd,big[2]-big[0]);ht=min(ht,big[3]-big[1])
+ return [f'--window-position={x},{y}',f'--window-size={wd},{ht}']
+
+def focus_existing_window():
+ """Bring an already-open KharchaBook window to the front (restoring it if minimized)."""
+ if os.name!='nt':return False
+ try:
+  import ctypes,ctypes.wintypes as w
+  u=ctypes.windll.user32;found=[]
+  Proc=ctypes.WINFUNCTYPE(ctypes.c_bool,w.HWND,w.LPARAM)
+  def cb(h,lp):
+   n=u.GetWindowTextLengthW(h)
+   if n and u.IsWindowVisible(h):
+    b=ctypes.create_unicode_buffer(n+1);u.GetWindowTextW(h,b,n+1)
+    if b.value.startswith('KharchaBook'):found.append(h)
+   return True
+  u.EnumWindows(Proc(cb),0)
+  if not found:return False
+  h=found[0]
+  if u.IsIconic(h):u.ShowWindow(h,9)   # SW_RESTORE
+  u.SetForegroundWindow(h);return True
+ except Exception as e:
+  log(f'focus window: {e!r}');return False
+
+def open_window(url):
+ b=find_app_browser()
+ if not b:webbrowser.open(url);return None
+ profile=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'KharchaBookLite'/'Window';profile.mkdir(parents=True,exist_ok=True)
+ args=[b,f'--app={url}',f'--user-data-dir={profile}',*window_args(load_settings().get('window'),monitors()),
+       '--no-first-run','--no-default-browser-check','--disable-sync','--disable-background-mode','--disable-session-crashed-bubble',
+       '--disable-features=Translate,msEdgeSidebarV2,msHubApps,msImplicitSignin,EdgeShoppingAssistantEnabled,msEdgeCollections,AutofillServerCommunication',
+       '--edge-skip-compat-layer-relaunch']
+ return subprocess.Popen(args,creationflags=0x08000000 if os.name=='nt' else 0)
+
+# ---- software updates
+def read_update_result():
+ """After an update the helper script leaves the installer's exit code behind."""
+ try:pend_=json.loads(UPDATE_PENDING.read_text())
+ except Exception:return None
+ rc=None
+ try:rc=UPDATE_RESULT.read_text().strip()
+ except Exception:pass
+ if rc is None and (time.time()-UPDATE_PENDING.stat().st_mtime)<120:return None
+ ok=VERSION==pend_.get('to')
+ return {'ok':ok,'from':pend_.get('from'),'to':pend_.get('to'),'code':rc,'safety':pend_.get('safety')}
+def clear_update_result():
+ for f in(UPDATE_PENDING,UPDATE_RESULT):f.unlink(missing_ok=True)
+
+def check_updates(manual=False):
+ cfg=update_cfg()
+ if not (cfg.get('folder') if cfg['source']=='folder' else cfg.get('url')):
+  UPD.update(state='idle',error='No update source is set.' if manual else None);return
+ UPD.update(state='checking',error=None)
+ try:
+  prov=updates.make_provider(cfg)
+  data,sig=prov.manifest()
+  man=updates.verify_manifest(data,sig)
+  rel=updates.select_release(man,cfg['channel'],VERSION,store.SCHEMA_VERSION,cfg.get('last_sequence',0))
+  update_settings(lambda s:s.setdefault('updates',{}).update(last_sequence=max(int(cfg.get('last_sequence') or 0),man['sequence']),last_check=store.now()))
+  UPD.update(state='available' if rel else 'uptodate',release=rel,checked_at=store.now(),progress=0,staged=None)
+ except updates.UpdateError as e:
+  UPD.update(state='error',error=str(e),checked_at=store.now());log('update check: '+str(e))
+ except Exception as e:
+  UPD.update(state='error',error='Update check failed: '+str(e)[:120],checked_at=store.now());log(f'update check: {e!r}')
+
+def download_update():
+ rel=UPD.get('release')
+ if not rel:return
+ UPD.update(state='staging',progress=0,error=None)
+ try:
+  prov=updates.make_provider(update_cfg())
+  def prog(done,total):UPD['progress']=int(done*100/(total or rel['size'] or 1))
+  path=updates.stage(prov,rel,UPDATES_DIR,prog)
+  UPD.update(state='ready',staged=str(path),progress=100)
+ except updates.UpdateError as e:UPD.update(state='error',error=str(e))
+ except Exception as e:UPD.update(state='error',error='Download failed: '+str(e)[:120]);log(f'update download: {e!r}')
+
+def update_loop(stop):
+ stop.wait(60)
+ while not stop.is_set():
+  cfg=update_cfg()
+  try:
+   last=datetime.datetime.fromisoformat(cfg.get('last_check')) if cfg.get('last_check') else None
+  except Exception:last=None
+  if cfg.get('auto_check',True) and UPD['state'] in('idle','uptodate','error') and (not last or (datetime.datetime.now()-last).total_seconds()>20*3600):
+   check_updates()
+  stop.wait(3600)
+
+def network_watch(stop):
+ """If phone access is on and the PC's Wi-Fi address changes, move the listener to the new address."""
+ while not stop.wait(60):
+  try:
+   if LAN_SERVER.get('srv'):
+    ip=local_ip()
+    if ip and ip!=LAN_SERVER['ip'] and not ip.startswith('127.'):log(f'network address changed {LAN_SERVER["ip"]} -> {ip}');start_lan()
+   elif (load_settings().get('lan') or {}).get('enabled') and LAN_SERVER.get('error'):
+    start_lan()            # e.g. Wi-Fi came back after the app started
+  except Exception as e:log(f'network watch: {e!r}')
+
+STOP=threading.Event()
+
+def make_server():
+ last=None;ports=[load_settings().get('last_port') or PORT]+list(range(PORT,PORT+15))
+ for port in dict.fromkeys(ports):
+  try:
+   srv=ThreadingHTTPServer(('127.0.0.1',port),Handler);srv.remote=False;srv.daemon_threads=True;return srv
+  except OSError as e:last=e
+ raise last
+
+def main(argv):
+ if '--quit' in argv:   # used by the installer/uninstaller to close a running copy
+  inst=read_instance()
+  for port in([inst['port']] if inst else [])+list(range(PORT,PORT+15)):
+   try:post_local(port,'/__quit',token=(inst or {}).get('token'));break
+   except Exception:pass
+   try:urlopen(f'http://127.0.0.1:{port}/__quit',timeout=1).read()   # v2.0 compatibility
+   except Exception:pass
+  return
+ headless='--server' in argv or '--no-browser' in argv
+ open_file=next((a for a in argv if a.lower().endswith(('.kbackup','.sqlite3')) and Path(a).is_file()),None)
+ if not headless:
+  port=running_instance()
+  if port:
+   url=f'http://127.0.0.1:{port}/'
+   if open_file:url+=f'?view=settings&section=backup&open={quote(str(Path(open_file).resolve()))}';open_window(url);return
+   if not focus_existing_window():open_window(url)
+   return
+ setup()
+ srv=make_server();port=srv.server_address[1];MAIN['port']=port
+ update_settings(lambda s:s.update(last_port=port))
+ INSTANCE.write_text(json.dumps({'pid':os.getpid(),'port':port,'token':TOKEN,'version':VERSION}))
+ if (load_settings().get('lan') or {}).get('enabled') or '--lan' in argv:start_lan()
+ url=f'http://127.0.0.1:{port}/'
+ print(f'\n  {APP_NAME.upper()} {VERSION}\n  Desktop:  {url}')
+ if LAN_SERVER['srv']:print(f"  Phones:   http://{LAN_SERVER['ip']}:{port}  (passcode required)")
+ print('  Data:     '+str(DB)+('\n  RECOVERY MODE: '+SAFE_MODE if SAFE_MODE else '')+'\n')
+ log(f'start v{VERSION} port={port} frozen={FROZEN} safe_mode={bool(SAFE_MODE)}')
+ if not SAFE_MODE:BACKUP.start()
+ threading.Thread(target=update_loop,args=(STOP,),daemon=True,name='updates').start()
+ threading.Thread(target=network_watch,args=(STOP,),daemon=True,name='netwatch').start()
+ if open_file:url+=f'?view=settings&section=backup&open={quote(str(Path(open_file).resolve()))}'
+ if headless:
+  try:srv.serve_forever()
+  except KeyboardInterrupt:print('\nStopped')
+  finally:shutdown(srv)
+  return
+ t=threading.Thread(target=srv.serve_forever,daemon=True);t.start()
+ started=time.time();proc=open_window(url)
+ try:
+  if proc is not None:
+   proc.wait()
+   if time.time()-started<4:webbrowser.open(url);t.join()
+  else:t.join()
+ except KeyboardInterrupt:pass
+ finally:shutdown(srv)
+
+def shutdown(srv):
+ """Close cleanly: finish the on-exit backup, stop listeners, checkpoint the database journal."""
+ STOP.set()
+ try:
+  if not SAFE_MODE:BACKUP.on_exit()
+ except Exception as e:log(f'backup on close: {e!r}')
+ stop_lan()
+ try:srv.shutdown();srv.server_close()
+ except Exception:pass
+ shutdown_quick()
+ log('stop')
+
+def shutdown_quick():
+ try:
+  if not SAFE_MODE:
+   c=store.connect(DB);c.execute('PRAGMA wal_checkpoint(TRUNCATE)');c.close()
+ except Exception as e:log(f'checkpoint: {e!r}')
+ try:
+  if (read_instance() or {}).get('pid')==os.getpid():INSTANCE.unlink()
+ except Exception:pass
+
+if __name__=='__main__':
+ try:main(sys.argv[1:])
+ except Exception as e:
+  log(f'fatal: {e!r}');raise

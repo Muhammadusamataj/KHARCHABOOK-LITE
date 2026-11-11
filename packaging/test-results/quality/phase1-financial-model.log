@@ -1,0 +1,8 @@
+test_seeded_crud_vouchers_periods_search_and_readonly_exports (test_financial_audit.FinancialAudit.test_seeded_crud_vouchers_periods_search_and_readonly_exports) ... ok
+test_transfer_shared_identity_does_not_swallow_legitimate_repeat (test_financial_audit.FinancialAudit.test_transfer_shared_identity_does_not_swallow_legitimate_repeat) ... ok
+test_undo_refuses_later_edits_and_history_restore_preserves_original (test_financial_audit.FinancialAudit.test_undo_refuses_later_edits_and_history_restore_preserves_original) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 2.130s
+
+OK

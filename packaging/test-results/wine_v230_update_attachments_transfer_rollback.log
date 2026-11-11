@@ -1,0 +1,48 @@
+== PC-A: KharchaBook 2.2.1 in use
+  PASS  2.2.1 installed and running
+== PC-A: update 2.2.1 -> 2.3.0 through Settings > Software Updates (real UI, signed folder)
+    AVAILABLE: KharchaBook 2.3.0 is available
+    READY: true
+    INSTALL CLICKED
+  PASS  KharchaBook re-opened by itself as 2.3.0
+  PASS  verified backup made before the update
+  PASS  app reports: updated 2.2.1 -> 2.3.0
+  PASS  all 3 entries intact; data format 4; integrity ok
+  PASS  preferences + backup destinations + password kept
+  PASS  Excel export identical before/after the update
+== PC-A: bills & receipts in the installed exe
+  PASS  photo, PNG, PDF and WEBP attached (multiple per entry)
+  PASS  register shows attachment counts
+  PASS  original file returned byte-for-byte
+  PASS  thumbnail generated inside the exe (Pillow, WEBP)
+  PASS  fake image (renamed .exe) refused
+  PASS  files stored in the app's Attachments folder under SHA-256 names
+  PASS  phone over Wi-Fi: not signed in -> refused
+  PASS  phone over Wi-Fi: photo uploaded and viewable
+  PASS  same photo stored once (deduplicated)
+  PASS  Back Up Now: local backup contains all 4 receipt files
+  PASS  Back Up Now: Google Drive copy encrypted (receipts inside, unreadable)
+  PASS  restart: receipts still attached and viewable
+== PC-B: fresh 2.3.0, restore the transfer file
+  PASS  fresh 2.3.0 starts empty
+  PASS  transfer preview: 5 receipts, verified
+  PASS  PC-B: entries and receipts restored with their expenses
+  PASS  PC-B: every receipt file present and SHA-256 verified
+  PASS  PC-B: original bytes identical
+  PASS  encrypted Drive backup asks for the password
+  PASS  encrypted Drive backup opens with the password; merge adds nothing new
+== PC-A: merge PC-B's transfer twice
+  PASS  merge 1: new entry + 2 receipts added
+  PASS  merge 2: nothing duplicated
+  PASS  PC-A: receipt records and files not duplicated
+  PASS  remove: receipt goes to Recently Deleted
+  PASS  recover: receipt back
+  PASS  Check for Updates on 2.3.0: up to date
+== PC-A: go back to 2.2.1, then 2.3.0 again
+  PASS  rolled back: 2.2.1 running
+  PASS  2.2.1 opens the 2.3 data: all 4 entries
+  PASS  2.2.1 can still save
+  PASS  receipt files untouched while on 2.2.1
+  PASS  back on 2.3.0: receipts intact, entry from 2.2.1 kept
+
+RESULT: 37 passed, 0 failed

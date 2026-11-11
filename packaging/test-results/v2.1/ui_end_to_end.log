@@ -1,0 +1,41 @@
+== Reported bug 1: theme persistence
+  PASS  dark theme survives reload
+  PASS  dark theme applied in a fresh window/profile (saved with data, not per-port browser storage)
+  PASS  dark applied before first paint (server-injected)
+  PASS  light theme survives reload
+== Reported bug 2: Wi-Fi (phone access) toggle
+  PASS  weak passcode explained inline
+  PASS  phone access turns on without errors
+  PASS  server state: enabled at http://192.0.2.2:8765
+  PASS  phone access turns off
+== First run + registers
+  PASS  register created, opened
+== Quick entry (keyboard only)
+  PASS  Q focuses quick entry
+  PASS  quick entry saved, amount 50*1350, category guessed Material
+  PASS  focus back on description for next entry
+  PASS  voucher kept between rows; autocomplete reused category
+== Multi-line voucher
+  PASS  next voucher number suggested (V4)
+  PASS  live voucher total
+  PASS  voucher saved as 2 lines, categories guessed
+== Excel import with preview + duplicates
+  PASS  preview counts: 3 new entries · 1 already in the register · 0 with problems
+  PASS  imported into register (8 entries now)
+== Delete + recover register
+  PASS  register deleted
+  PASS  register restored with every entry
+== Backup now + transfer file + restore (merge) via UI
+  PASS  backup now recorded
+  PASS  sidebar shows backup status
+  PASS  merge preview shows the entry deleted here
+== Replace requires confirmation
+  PASS  replace blocked until confirmed
+  PASS  undo after replace ran
+== Exports save natively + history view
+  PASS  Excel saved to Downloads with "Show in Folder"
+  PASS  history lists changes
+== Mobile layout
+  PASS  no horizontal scroll on phone
+ERRORS ["Failed to load resource: the server responded with a status of 400 (Bad Request)"]
+ALL PASSED

@@ -1,0 +1,31 @@
+test_auto_backup_due_logic_and_retention (test_backend.T.test_auto_backup_due_logic_and_retention) ... ok
+test_corrupt_database_enters_recovery_mode_and_restores (test_backend.T.test_corrupt_database_enters_recovery_mode_and_restores) ... ok
+test_csrf_and_dns_rebinding_blocked (test_backend.T.test_csrf_and_dns_rebinding_blocked) ... ok
+test_damaged_and_foreign_files_rejected (test_backend.T.test_damaged_and_foreign_files_rejected) ... ok
+test_excel_export_identical_to_v1 (test_backend.T.test_excel_export_identical_to_v1) ... ok
+test_excel_import_messy_sheet (test_backend.T.test_excel_import_messy_sheet) ... ok
+test_excel_import_original_formats_round_trip (test_backend.T.test_excel_import_original_formats_round_trip) ... ok
+test_history_and_recovery (test_backend.T.test_history_and_recovery) ... ok
+test_lan_requires_passcode_and_protects_admin_actions (test_backend.T.test_lan_requires_passcode_and_protects_admin_actions) ... ok
+test_merge_duplicates_conflicts_and_deletions (test_backend.T.test_merge_duplicates_conflicts_and_deletions) ... ok
+test_migrate_v1_database_preserves_everything (test_backend.T.test_migrate_v1_database_preserves_everything) ... ok
+test_migrated_db_still_opens_with_old_schema_queries (test_backend.T.test_migrated_db_still_opens_with_old_schema_queries)
+Rollback safety: the v2.0 code paths (select * / explicit inserts) work on a migrated DB. ... ok
+test_multiline_voucher_and_undo (test_backend.T.test_multiline_voucher_and_undo) ... ok
+test_new_install_has_no_demo_data (test_backend.T.test_new_install_has_no_demo_data) ... ok
+test_pdf_options_and_branding (test_backend.T.test_pdf_options_and_branding) ... ok
+test_performance_large_book (test_backend.T.test_performance_large_book) ...   20k entries /api/meta: 67 ms
+  20k entries /api/dashboard: 29 ms
+  20k entries /api/ledger/b6f970de197640588055482799dbdd99: 190 ms
+ok
+test_restore_raw_v1_database_file (test_backend.T.test_restore_raw_v1_database_file) ... ok
+test_same_register_name_on_two_pcs_is_merged (test_backend.T.test_same_register_name_on_two_pcs_is_merged) ... ok
+test_sample_data_is_flagged_and_removable (test_backend.T.test_sample_data_is_flagged_and_removable) ... ok
+test_transfer_to_new_pc_replace_is_exact (test_backend.T.test_transfer_to_new_pc_replace_is_exact) ... ok
+test_untouched_legacy_seed_is_flagged_not_deleted (test_backend.T.test_untouched_legacy_seed_is_flagged_not_deleted) ... ok
+test_validation_messages (test_backend.T.test_validation_messages) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 18.236s
+
+OK

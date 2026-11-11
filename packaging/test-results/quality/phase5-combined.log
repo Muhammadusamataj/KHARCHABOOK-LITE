@@ -1,0 +1,120 @@
+test_auto_backup_due_logic_and_retention (test_backend.T.test_auto_backup_due_logic_and_retention) ... ok
+test_corrupt_database_enters_recovery_mode_and_restores (test_backend.T.test_corrupt_database_enters_recovery_mode_and_restores) ... ok
+test_csrf_and_dns_rebinding_blocked (test_backend.T.test_csrf_and_dns_rebinding_blocked) ... ok
+test_damaged_and_foreign_files_rejected (test_backend.T.test_damaged_and_foreign_files_rejected) ... ok
+test_excel_export_identical_to_v1 (test_backend.T.test_excel_export_identical_to_v1) ... skipped 'set KB_V1_APP'
+test_excel_import_messy_sheet (test_backend.T.test_excel_import_messy_sheet) ... ok
+test_excel_import_original_formats_round_trip (test_backend.T.test_excel_import_original_formats_round_trip) ... ok
+test_history_and_recovery (test_backend.T.test_history_and_recovery) ... ok
+test_lan_requires_passcode_and_protects_admin_actions (test_backend.T.test_lan_requires_passcode_and_protects_admin_actions) ... ok
+test_merge_duplicates_conflicts_and_deletions (test_backend.T.test_merge_duplicates_conflicts_and_deletions) ... ok
+test_migrate_v1_database_preserves_everything (test_backend.T.test_migrate_v1_database_preserves_everything) ... skipped 'set KB_V1_APP to the original app.py'
+test_migrated_db_still_opens_with_old_schema_queries (test_backend.T.test_migrated_db_still_opens_with_old_schema_queries)
+Rollback safety: the v2.0 code paths (select * / explicit inserts) work on a migrated DB. ... ok
+test_multiline_voucher_and_undo (test_backend.T.test_multiline_voucher_and_undo) ... ok
+test_new_install_has_no_demo_data (test_backend.T.test_new_install_has_no_demo_data) ... ok
+test_pdf_options_and_branding (test_backend.T.test_pdf_options_and_branding) ... ok
+test_performance_large_book (test_backend.T.test_performance_large_book) ... ok
+test_restore_raw_v1_database_file (test_backend.T.test_restore_raw_v1_database_file) ... skipped 'set KB_V1_APP'
+test_same_register_name_on_two_pcs_is_merged (test_backend.T.test_same_register_name_on_two_pcs_is_merged) ... ok
+test_sample_data_is_flagged_and_removable (test_backend.T.test_sample_data_is_flagged_and_removable) ... ok
+test_transfer_to_new_pc_replace_is_exact (test_backend.T.test_transfer_to_new_pc_replace_is_exact) ... ok
+test_untouched_legacy_seed_is_flagged_not_deleted (test_backend.T.test_untouched_legacy_seed_is_flagged_not_deleted) ... skipped 'set KB_V1_APP'
+test_validation_messages (test_backend.T.test_validation_messages) ... ok
+test_annotated_pdf_is_explicit_not_silently_lost (test_bill_book.BillBook.test_annotated_pdf_is_explicit_not_silently_lost) ... ok
+test_dates_registers_selection_and_combined_ledger_totals (test_bill_book.BillBook.test_dates_registers_selection_and_combined_ledger_totals) ... ok
+test_exif_rotation_and_limits (test_bill_book.BillBook.test_exif_rotation_and_limits) ... ok
+test_integrity_corruption_and_no_receipts (test_bill_book.BillBook.test_integrity_corruption_and_no_receipts) ... ok
+test_large_index_fifty_references_and_exact_page_ranges (test_bill_book.BillBook.test_large_index_fifty_references_and_exact_page_ranges) ... ok
+test_long_thermal_image_continues_without_losing_pixels (test_bill_book.BillBook.test_long_thermal_image_continues_without_losing_pixels) ... ok
+test_missing_corrupt_encrypted_and_unattached_are_explicit (test_bill_book.BillBook.test_missing_corrupt_encrypted_and_unattached_are_explicit) ... ok
+test_mixed_webp_png_multipage_pdf_rotation_and_page_index (test_bill_book.BillBook.test_mixed_webp_png_multipage_pdf_rotation_and_page_index) ... ok
+test_multiple_shared_vouchers_duplicates_and_no_voucher (test_bill_book.BillBook.test_multiple_shared_vouchers_duplicates_and_no_voucher) ... ok
+test_one_jpg_and_original_zip_unchanged (test_bill_book.BillBook.test_one_jpg_and_original_zip_unchanged) ... ok
+test_thousand_references_long_index_and_no_mutations (test_bill_book.BillBook.test_thousand_references_long_index_and_no_mutations) ... ok
+test_voucher_spelling_groups_remain_distinct_and_general_register (test_bill_book.BillBook.test_voucher_spelling_groups_remain_distinct_and_general_register) ... ok
+test_invalid_scope_duplicates_empty_and_large_selection (test_bulk_delete.BulkDelete.test_invalid_scope_duplicates_empty_and_large_selection) ... ok
+test_preview_readonly_confirm_delete_undo_and_repeat (test_bulk_delete.BulkDelete.test_preview_readonly_confirm_delete_undo_and_repeat) ... ok
+test_stale_edit_rejects_entire_operation (test_bulk_delete.BulkDelete.test_stale_edit_rejects_entire_operation) ... ok
+test_thousand_entries_atomic_scope_and_restoration (test_bulk_delete.BulkDelete.test_thousand_entries_atomic_scope_and_restoration) ... ok
+test_undo_with_partial_restore_and_changed_record_does_not_overwrite (test_bulk_delete.BulkDelete.test_undo_with_partial_restore_and_changed_record_does_not_overwrite) ... ok
+test_seeded_crud_vouchers_periods_search_and_readonly_exports (test_financial_audit.FinancialAudit.test_seeded_crud_vouchers_periods_search_and_readonly_exports) ... ok
+test_transfer_shared_identity_does_not_swallow_legitimate_repeat (test_financial_audit.FinancialAudit.test_transfer_shared_identity_does_not_swallow_legitimate_repeat) ... ok
+test_undo_refuses_later_edits_and_history_restore_preserves_original (test_financial_audit.FinancialAudit.test_undo_refuses_later_edits_and_history_restore_preserves_original) ... ok
+test_atomic_invalid_selection_and_undo_opening_idempotent (test_import_integrity.ImportAPI.test_atomic_invalid_selection_and_undo_opening_idempotent) ... ok
+test_changed_description_manual_review_and_readonly_preview (test_import_integrity.ImportAPI.test_changed_description_manual_review_and_readonly_preview) ... ok
+test_commit_revalidates_concurrent_payment (test_import_integrity.ImportAPI.test_commit_revalidates_concurrent_payment) ... ok
+test_concurrent_retries_commit_only_one_copy (test_import_integrity.ImportAPI.test_concurrent_retries_commit_only_one_copy) ... ok
+test_interrupted_transaction_rolls_back_and_retry_is_safe (test_import_integrity.ImportAPI.test_interrupted_transaction_rolls_back_and_retry_is_safe) ... ok
+test_invalid_formula_and_multisheet_selection (test_import_integrity.ImportAPI.test_invalid_formula_and_multisheet_selection) ... ok
+test_ledger_boundaries_never_silently_normalize_zero_or_nan (test_import_integrity.ImportAPI.test_ledger_boundaries_never_silently_normalize_zero_or_nan) ... ok
+test_repeat_same_request_exactly_once_and_reimport_zero (test_import_integrity.ImportAPI.test_repeat_same_request_exactly_once_and_reimport_zero) ... ok
+test_amount_formats_and_true_date_epochs (test_import_integrity.Parsing.test_amount_formats_and_true_date_epochs) ... ok
+test_blank_dates_require_opt_in_and_row_review (test_import_integrity.Parsing.test_blank_dates_require_opt_in_and_row_review) ... ok
+test_conflicting_debits_invalid_qty_nonfinite_and_rounding (test_import_integrity.Parsing.test_conflicting_debits_invalid_qty_nonfinite_and_rounding) ... ok
+test_dates_never_guess_ambiguous_and_explicit_order (test_import_integrity.Parsing.test_dates_never_guess_ambiguous_and_explicit_order) ... ok
+test_exact_count_and_changed_description_or_voucher_review (test_import_integrity.Parsing.test_exact_count_and_changed_description_or_voucher_review) ... ok
+test_legitimate_voucher_lines_not_deduplicated (test_import_integrity.Parsing.test_legitimate_voucher_lines_not_deduplicated) ... ok
+test_same_file_extra_copy_review_and_zero_amount (test_import_integrity.Parsing.test_same_file_extra_copy_review_and_zero_amount) ... ok
+test_additive_schema4_migration_preserves_financial_rows_and_originals (test_project_file.ProjectFile.test_additive_schema4_migration_preserves_financial_rows_and_originals) ... ok
+test_handover_has_all_months_correct_index_no_financial_changes (test_project_file.ProjectFile.test_handover_has_all_months_correct_index_no_financial_changes) ... ok
+test_lan_unauthenticated_blocked_and_authenticated_document_upload (test_project_file.ProjectFile.test_lan_unauthenticated_blocked_and_authenticated_document_upload) ... ok
+test_merge_duplicate_expense_retains_its_receipt_and_document_link (test_project_file.ProjectFile.test_merge_duplicate_expense_retains_its_receipt_and_document_link) ... ok
+test_missing_document_is_indexed_and_selection_is_explicit (test_project_file.ProjectFile.test_missing_document_is_indexed_and_selection_is_explicit) ... ok
+test_optional_link_reuses_file_and_survives_expense_or_receipt_deletion (test_project_file.ProjectFile.test_optional_link_reuses_file_and_survives_expense_or_receipt_deletion) ... ok
+test_plain_encrypted_replace_and_repeated_merge_preserve_documents (test_project_file.ProjectFile.test_plain_encrypted_replace_and_repeated_merge_preserve_documents) ... ok
+test_scope_guards_and_document_history (test_project_file.ProjectFile.test_scope_guards_and_document_history) ... ok
+test_supporting_upload_never_creates_expense_or_changes_financials (test_project_file.ProjectFile.test_supporting_upload_never_creates_expense_or_changes_financials) ... ok
+test_custom_categories_fixed_mode_and_history_safety (test_v22.V22.test_custom_categories_fixed_mode_and_history_safety) ... ok
+test_default_categories_per_register_type (test_v22.V22.test_default_categories_per_register_type) ... ok
+test_encrypted_backups_and_transfer (test_v22.V22.test_encrypted_backups_and_transfer) ... ok
+test_google_drive_status_is_honest (test_v22.V22.test_google_drive_status_is_honest) ... ok
+test_meta_recent_categories_suggestions_and_rate (test_v22.V22.test_meta_recent_categories_suggestions_and_rate) ... ok
+test_no_overlapping_backup_jobs (test_v22.V22.test_no_overlapping_backup_jobs) ... ok
+test_offline_update_source_is_graceful (test_v22.V22.test_offline_update_source_is_graceful) ... ok
+test_on_exit_backs_up_only_when_changed (test_v22.V22.test_on_exit_backs_up_only_when_changed) ... ok
+test_phone_session_expiry (test_v22.V22.test_phone_session_expiry) ... ok
+test_release_tool_publish_promote_verify (test_v22.V22.test_release_tool_publish_promote_verify) ... ok
+test_rename_category_keeps_or_updates_entries_with_undo (test_v22.V22.test_rename_category_keeps_or_updates_entries_with_undo) ... ok
+test_repeated_merge_does_not_change_totals_and_per_conflict_choice (test_v22.V22.test_repeated_merge_does_not_change_totals_and_per_conflict_choice) ... ok
+test_settings_survive_restart (test_v22.V22.test_settings_survive_restart) ... ok
+test_transfer_carries_categories_prefs_not_machine_settings (test_v22.V22.test_transfer_carries_categories_prefs_not_machine_settings) ... ok
+test_two_destinations_one_failing_and_retry (test_v22.V22.test_two_destinations_one_failing_and_retry) ... ok
+test_update_detects_newer_signed_release_and_stages_verified_copy (test_v22.V22.test_update_detects_newer_signed_release_and_stages_verified_copy) ... ok
+test_update_refuses_unsigned_tampered_wrong_key_bad_hash_downgrade_replay (test_v22.V22.test_update_refuses_unsigned_tampered_wrong_key_bad_hash_downgrade_replay) ... ok
+test_upgrade_from_v21_database (test_v22.V22.test_upgrade_from_v21_database) ... skipped 'set KB_V21_DIR'
+test_v21_backup_settings_migrate_to_destinations (test_v22.V22.test_v21_backup_settings_migrate_to_destinations) ... ok
+test_window_args_recover_off_screen (test_v22.V22.test_window_args_recover_off_screen) ... ok
+test_attach_photo_multiple_pdf_view_download_and_counts (test_v23.V23.test_attach_photo_multiple_pdf_view_download_and_counts) ... ok
+test_backup_contains_receipts_and_transfer_to_new_pc_replace (test_v23.V23.test_backup_contains_receipts_and_transfer_to_new_pc_replace) ... ok
+test_backup_made_by_22_after_rollback (test_v23.V23.test_backup_made_by_22_after_rollback)
+2.2 (after going back) writes backups with attachment *records* but no files. ... ok
+test_encrypted_backup_with_receipts_chunked (test_v23.V23.test_encrypted_backup_with_receipts_chunked) ... ok
+test_excel_export_unchanged_with_attachments (test_v23.V23.test_excel_export_unchanged_with_attachments) ... ok
+test_merge_twice_no_duplicate_attachments_and_undo (test_v23.V23.test_merge_twice_no_duplicate_attachments_and_undo) ... ok
+test_migration_v3_to_v4_keeps_everything (test_v23.V23.test_migration_v3_to_v4_keeps_everything) ... ok
+test_missing_or_corrupt_files_never_give_false_success (test_v23.V23.test_missing_or_corrupt_files_never_give_false_success) ... ok
+test_old_22_backups_still_restore (test_v23.V23.test_old_22_backups_still_restore) ... ok
+test_phone_can_upload_and_view_but_not_admin (test_v23.V23.test_phone_can_upload_and_view_but_not_admin) ... ok
+test_purge_after_30_days_and_unreferenced_files_cleaned (test_v23.V23.test_purge_after_30_days_and_unreferenced_files_cleaned) ... ok
+test_remove_recover_replace_and_survive_restart (test_v23.V23.test_remove_recover_replace_and_survive_restart) ... ok
+test_validation_rejects_unsafe_and_broken_files (test_v23.V23.test_validation_rejects_unsafe_and_broken_files) ... ok
+test_backup_folder_usage_is_reported (test_v231.V231.test_backup_folder_usage_is_reported) ... ok
+test_possible_duplicate_is_reported_never_blocked (test_v231.V231.test_possible_duplicate_is_reported_never_blocked) ... ok
+test_verify_backup_is_non_destructive (test_v231.V231.test_verify_backup_is_non_destructive) ... ok
+test_full_export_unchanged_and_to_only_export (test_v24.V24.test_full_export_unchanged_and_to_only_export) ... ok
+test_period_excel_plot_and_general_reconcile_independently (test_v24.V24.test_period_excel_plot_and_general_reconcile_independently) ... ok
+test_period_pdf_matches_excel_closing (test_v24.V24.test_period_pdf_matches_excel_closing) ... ok
+test_reading_and_exporting_never_change_history (test_v24.V24.test_reading_and_exporting_never_change_history) ... ok
+test_search_export_excel_and_pdf (test_v24.V24.test_search_export_excel_and_pdf) ... ok
+test_search_rules (test_v24.V24.test_search_rules) ... ok
+test_units_optional_no_migration_and_round_trip (test_v24.V24.test_units_optional_no_migration_and_round_trip) ... ok
+
+----------------------------------------------------------------------
+Ran 109 tests in 90.086s
+
+OK (skipped=5)
+  20k entries /api/meta: 131 ms
+  20k entries /api/dashboard: 31 ms
+  20k entries /api/ledger/7aede3559e5c44659c85fe4f9849a510: 414 ms
+  1000 references: 1051 PDF pages / 51 index pages / 33192366 bytes / 19.60s

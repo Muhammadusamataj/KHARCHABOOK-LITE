@@ -1,0 +1,9 @@
+test_lan_requires_passcode_and_protects_admin_actions (test_backend.T.test_lan_requires_passcode_and_protects_admin_actions) ... ok
+test_phone_can_upload_and_view_but_not_admin (test_v23.V23.test_phone_can_upload_and_view_but_not_admin) ... ok
+test_csrf_and_dns_rebinding_blocked (test_backend.T.test_csrf_and_dns_rebinding_blocked) ... ok
+test_phone_session_expiry (test_v22.V22.test_phone_session_expiry) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.703s
+
+OK

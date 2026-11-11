@@ -1,0 +1,6 @@
+PASS original ledger_excel.sheet_bytes AST identical to base
+PASS updates.py and packaging/release_tool.py unchanged from base
+PASS candidate app/Windows/NSIS version 2.5.0 consistent; request for 2.4.0 rejected
+PASS Python compileall, changed JavaScript node --check, shell bash -n, git diff --check
+PASS frozen feature/print-bills HEAD 81378a32aefe2cffd39c69e3f038cb9a6e2a5e95 unchanged, clean
+PASS no tracked private signing key or financial database/backup files

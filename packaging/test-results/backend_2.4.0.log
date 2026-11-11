@@ -1,0 +1,64 @@
+...../usr/local/lib/python3.13/xml/etree/ElementTree.py:1667: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe611e3ac50>
+  return self.target.start(tag, attrib)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.....<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe6137909a0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe613790b80>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./home/claude/src/KharchaBook_Lite/backup.py:528: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe6137904f0>
+  def __init__(self,db,settings_get,settings_update,default_folder,app_version,log,password_get=None):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./usr/local/lib/python3.13/json/decoder.py:361: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe61149d120>
+  obj, end = self.scan_once(s, idx)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+../usr/local/lib/python3.13/site-packages/reportlab/pdfgen/canvas.py:1982: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe6137908b0>
+  @property
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.  20k entries /api/meta: 97 ms
+  20k entries /api/dashboard: 48 ms
+  20k entries /api/ledger/b775c688693e4b499fb76caa537ffc38: 260 ms
+./home/claude/src/KharchaBook_Lite/tests/test_backend.py:294: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe611e39d50>
+  import gc;gc.collect()   # v1 leaves connections open; closing them checkpoints the WAL like quitting the app does
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/claude/src/KharchaBook_Lite/tests/test_backend.py:294: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe611e38f40>
+  import gc;gc.collect()   # v1 leaves connections open; closing them checkpoints the WAL like quitting the app does
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+....<frozen importlib._bootstrap>:491: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe602fb1120>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:491: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe602fb1030>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:491: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe602fb1210>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:491: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe602fb1300>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:491: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe602fb13f0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:491: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe602fb14e0>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap>:491: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe602fb0f40>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe602fb1300>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+................./home/claude/src/KharchaBook_Lite/lan.py:24: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe603b76f20>
+  self.get=get;self.update=update;self.fails={};self.lock=threading.Lock();self._touch={}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe603cdee30>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe603cded40>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+........<frozen importlib._bootstrap_external>:781: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe602f73a60>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+............/usr/local/lib/python3.13/site-packages/openpyxl/styles/colors.py:59: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe61100fd30>
+  m = aRGB_REGEX.match(value)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./usr/local/lib/python3.13/site-packages/openpyxl/cell/cell.py:164: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe61100e7a0>
+  if next(ILLEGAL_CHARACTERS_RE.finditer(value), None):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+../usr/local/lib/python3.13/site-packages/openpyxl/compat/numbers.py:91: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe60351a6b0>
+  def __instancecheck__(cls, instance):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.
+----------------------------------------------------------------------
+Ran 65 tests in 47.169s
+
+OK

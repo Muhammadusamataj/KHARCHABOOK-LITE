@@ -1,0 +1,35 @@
+PASS 1. drag 6 adjacent → Rs 1,108,000 (independent) · bar: 6 selectedSumRs 1,108,000AverageRs 184,667MinRs 0MaxRs 550,000 Delete
+PASS 2. Ctrl-click 6 non-adjacent (one adjustment) → Rs 929,540 · bar: 6 selectedSumRs 929,540AverageRs 154,923Min−Rs 10,000MaxRs 400,0001 adjustment subtracted
+PASS 4. footer total is separate from the selection; Esc clears the selection
+PASS Shift-click range + Ctrl+C copies the values, one per line: "282000\n117000\n0"
+PASS clicking Sum copies the plain number
+PASS 5/6. bags and ton totalled separately; 2 unverified Qty 1 shown, not added: 5 quantitieston2bags70 2 unverified Qty 1 Delete Selected…Print BillsSummaryCopy ✕
+PASS 6. only unverified quantities → no invented total
+PASS 9. double-click still edits the amount inline
+PASS 9. editing leaves no selection behind
+PASS 9. N still opens New Expense
+PASS Qty "5,000 bricks" × Rate 15 fills 75,000
+PASS saved qty 5000, unit "bricks"
+PASS Gera search: count + combined amount: 2 of 28 entries · Rs 246,000
+PASS every Gera entry listed, with its receipt paperclip
+PASS receipt opens from the search results
+PASS footer labelled "Filtered total"
+PASS Excel asks: Filtered or Full register
+PASS filtered Excel downloaded: KharchaBook_SamplePlotNo101_2026-11-11_filtered.xlsx
+PASS summary total = filtered total
+PASS Esc closes the Summary sheet (focus moves into the dialog)
+PASS no page errors []
+PASS 3. 10k register: filter matches 2500 (only 1000 rendered) and the total includes every match
+PASS 3. Select all → all 2,500 matches incl. those not on screen
+PASS 10. Shift-range of 501 cells
+MEASURED (10,000 entries, Chromium): page load+render 593 ms · filter 59 ms · select-all 2,500 32 ms · Shift-range 501 6 ms · summary 11 ms
+PASS 10. performance goals met (filter <150, select-all <300, range <100, summary <300 ms)
+PASS 10k: no page errors []
+PASS phone: newest 300 shown + "Show earlier entries"
+PASS phone: older entries reachable (800 after one tap)
+PASS phone: normal tap still opens the entry
+PASS phone: long-press enters selection mode
+PASS phone: tap to add → 3 selected, correct sum
+PASS phone: taps in selection mode don’t open entries
+PASS phone: Done leaves selection mode
+PASS phone: no page errors []

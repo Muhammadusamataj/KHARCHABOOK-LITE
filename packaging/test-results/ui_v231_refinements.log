@@ -1,0 +1,22 @@
+PASS quick entry: Enter ×3 saves once
+PASS expense sheet: Ctrl+Enter ×2 saves once
+PASS voucher: Ctrl+Enter ×2 saves once
+PASS Save & New: consecutive entries each saved once
+PASS Save & New: focus back on Description
+PASS possible duplicate still saved
+PASS possible-duplicate notice with Undo: Saved · possible duplicate · Possible duplicate — same as “Fast A” on 10/11/2026Undo
+PASS sheet dismissed by clicking outside
+PASS unsaved entry restored after dismissal + reload
+PASS restored-draft note shown
+PASS draft cleared once saved
+PASS draft is never saved as a transaction by itself
+PASS empty sheet dismissed: no draft
+PASS same day: last used date kept for batch entry
+PASS next day: default date is today again
+PASS report periods include past months: All Time | This Month | Last Month | September 2026 | July 2026 | March 2026 | This Year | Custom
+PASS July 2026: 5 entries Rs 559,875, b/f 20,319,000, closing 20,878,875 (checked independently) · Brought forwardRs 20,319,000Expenses (5)Rs 559,875Closing totalRs 20,878,875
+PASS brought-forward balance shown for a past month
+PASS PC: photos keep original bytes unless Compress is ticked
+PASS no page errors []
+PASS phone: toast uses the screen width (359px of 390)
+PASS phone: Compress photos on by default

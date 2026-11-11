@@ -1,0 +1,6 @@
+test_transfer_shared_identity_does_not_swallow_legitimate_repeat (test_financial_audit.FinancialAudit.test_transfer_shared_identity_does_not_swallow_legitimate_repeat) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.626s
+
+OK

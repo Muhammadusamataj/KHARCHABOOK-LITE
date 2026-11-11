@@ -1,0 +1,8 @@
+Unreleased source candidate 2.5.0
+Branch: quality/master
+Exact commit: 5381904846d3d7a530e5cc60afba4fbc91e3811b
+Exact local base: 8780e1d829c33b9510b5d5aa28468d51369abfdb
+Stable version: 2.4.0
+Release approval: NOT GRANTED
+No Windows installer or signed update is included.
+See docs/MASTER_QUALITY_HANDOFF.md and docs/QUALITY_TRACKER.md for executed checks and remaining blockers.
