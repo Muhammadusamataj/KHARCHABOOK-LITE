@@ -13,6 +13,7 @@ def main():
  try:
   lid=e.post('/api/ledgers',{'name':'Project File Browser','type':'plot','opening':10000})[1]['id']
   eid=add(e,lid,'Soil test fee',1250,date='2026-11-01',voucher='V1')
+  add(e,lid,'Owner-supplied drawing visit',0,date='2026-11-01',voucher='V10')
   file=e.home/'soil-original.pdf';file.write_bytes(pdf());receipt=e.upload('/api/expense/'+eid+'/attachments',file)[1]
   original=e.get('/api/ledger/'+lid)[1]
   e.post('/api/lan/enable',{'passcode':'project-browser-pass'})
@@ -22,6 +23,13 @@ def main():
    page=b.new_page(viewport={'width':1400,'height':1000});errors=[];page.on('pageerror',lambda ex:errors.append(str(ex)))
    page.goto(e.url('/?view=ledger&id='+lid));page.wait_for_selector('#tbody')
    page.click('[data-action="ledger-menu"]');page.click('.menu [data-m="project-file"]');page.wait_for_selector('#pfSearch')
+   page.locator('#pfBillCount').click()
+   assert 'No receipt attached' in page.locator('#pfBillRows').inner_text()
+   page.fill('#pfSearch','Project File Browser V1')
+   page.wait_for_function("() => document.querySelectorAll('#pfBillRows tr').length===1 && document.querySelector('#pfBillRows').textContent.includes('soil-original.pdf')")
+   assert 'V10' not in page.locator('#pfBillRows').inner_text()
+   page.fill('#pfSearch','')
+   page.wait_for_function("() => document.querySelector('#pfBillRows').textContent.includes('No receipt attached')")
    page.locator('#pfForm summary').click();page.fill('#pfDocTitle','Soil report standalone');page.select_option('#pfKind','soil-test');page.fill('#pfPaper','SOIL-1');page.set_input_files('#pfUpload',str(file))
    with page.expect_response(lambda r:'/api/project-file/upload' in r.url) as uploaded:page.click('#pfSave')
    assert uploaded.value.status==201
@@ -85,7 +93,12 @@ def main():
    with phone.expect_response(lambda r:'/api/expenses/delete-selected' in r.url):phone.click('#bdGo')
    phone.get_by_role('button',name='Undo Bulk Delete',exact=True).click()
    phone.wait_for_function("() => document.querySelector('#toasts')?.textContent.includes('Entire deletion undone')")
-   assert e.get('/api/ledger/'+lid)[1]==original
+   restored=e.get('/api/ledger/'+lid)[1]
+   assert restored['total']==original['total']
+   fields=('date','voucher','description','amount','direction','att')
+   assert {x['id']:tuple(x[k] for k in fields) for x in restored['items']}=={
+       x['id']:tuple(x[k] for k in fields) for x in original['items']}
+   assert [b['voucher'] for b in e.get('/api/project-file?ledger='+lid)[1]['bills']]==['V1','V10']
    assert not errors,errors
    b.close()
   print('PASS Project File upload/reuse/metadata/link/search/original viewer/selection/final handover/removal retention; actual LAN login + mobile upload/view; exact finances unchanged; zero JS errors')

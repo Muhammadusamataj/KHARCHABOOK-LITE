@@ -63,7 +63,13 @@ def read_table(path,filename,sheet=None):
    ws=wb[sheet] if sheet is not None else wb.worksheets[0]
    if ws.max_row*ws.max_column>2_000_000 or ws.max_row>100_000 or ws.max_column>256:
     raise store.Invalid('This worksheet is too large. Export a smaller used range (100,000 rows / 2 million cells maximum).')
-   rows=TableRows([list(r) for r in ws.iter_rows(values_only=True)])
+   rows=TableRows()
+   rows.date_formats={}
+   for i,row in enumerate(ws.iter_rows()):
+    rows.append([cell.value for cell in row])
+    for j,cell in enumerate(row):
+     if cell.data_type=='d' and isinstance(cell.value,datetime.date):
+      rows.date_formats[i,j]=cell.number_format
    rows.epoch=wb.epoch;rows.sheet=ws.title;rows.sheets=list(wb.sheetnames)
    raw=load_workbook(path,read_only=True,data_only=False)
    rows.formulas={(i,j) for i,row in enumerate(raw[ws.title].iter_rows()) for j,cell in enumerate(row) if cell.data_type=='f'}
@@ -113,12 +119,25 @@ def guess_columns(rows):
  for j in range(n):
   vals=[r[j] for r in sample if j<len(r) and r[j] not in(None,'')]
   if not vals:continue
-  if 'date' not in m and sum(1 for v in vals if parse_date(v)[0])>=len(vals)*.6:m['date']=j
+  if 'date' not in m and sum(1 for v in vals if parse_date(v,epoch=getattr(rows,'epoch',None))[0] or ambiguous_text_date(v))>=len(vals)*.6:m['date']=j
   elif 'description' not in m and sum(1 for v in vals if isinstance(v,str) and parse_amount(v) is None)>=len(vals)*.6:m['description']=j
   elif 'amount' not in m and sum(1 for v in vals if parse_amount(v) is not None)>=len(vals)*.6:m['amount']=j
  return m
 
 DATE_FORMATS=['%d-%b-%Y','%d-%b-%y','%d %b %Y','%d %B %Y','%b %d, %Y','%B %d, %Y','%d %b, %Y']
+NUMERIC_DATE=re.compile(r'(\d{1,2})[./-](\d{1,2})[./-](\d{4})')
+AMBIGUOUS_DATE='Ambiguous date: choose DD/MM or MM/DD for this file'
+
+def date_text(v):
+ return re.sub(r'\s+00:00(:00)?$','',str(v).strip())
+
+def ambiguous_parts(a,b):
+ return 1<=a<=12 and 1<=b<=12 and a!=b
+
+def ambiguous_text_date(v):
+ match=NUMERIC_DATE.fullmatch(date_text(v)) if isinstance(v,str) else None
+ return bool(match and int(match[3]) and ambiguous_parts(int(match[1]),int(match[2])))
+
 def parse_date(v,date_order='auto',epoch=None):
  if v is None or v=='':return None,None
  if isinstance(v,bool):return None,'Invalid date'
@@ -129,16 +148,16 @@ def parse_date(v,date_order='auto',epoch=None):
   from openpyxl.utils.datetime import from_excel, WINDOWS_EPOCH
   try:return from_excel(v,epoch or WINDOWS_EPOCH).date().isoformat(),None
   except (ValueError,OverflowError,AttributeError):return None,'Invalid Excel serial date'
- s=re.sub(r'\s+00:00(:00)?$','',str(v).strip())
+ s=date_text(v)
  try:
   if re.fullmatch(r'\d{4}[-/]\d{1,2}[-/]\d{1,2}',s):
    y,m,d=map(int,re.split('[-/]',s));return datetime.date(y,m,d).isoformat(),None
-  numeric=re.fullmatch(r'(\d{1,2})[./-](\d{1,2})[./-](\d{4})',s)
+  numeric=NUMERIC_DATE.fullmatch(s)
   if numeric:
    a,b,y=map(int,numeric.groups())
    if date_order not in ('auto','dmy','mdy'):return None,'Choose DD/MM or MM/DD'
    if date_order=='auto':
-    if a<=12 and b<=12 and a!=b:return None,'Ambiguous date: choose DD/MM or MM/DD for this file'
+    if y and ambiguous_parts(a,b):return None,AMBIGUOUS_DATE
     date_order='dmy' if a>12 or a==b else 'mdy'
    d,m=(a,b) if date_order=='dmy' else (b,a)
    return datetime.date(y,m,d).isoformat(),None
@@ -193,12 +212,15 @@ def parse(rows,header_row,mapping,known=None,scope='plot',date_order='auto',carr
    if g('date') in (None,''):continue
    warnings.append('Summary-like description: verify whether this is a real payment')
   if not desc and all(g(f) in(None,'') for f in ('date','voucher','amount','cr','dr')):continue
-  d,w=parse_date(g('date'),date_order,getattr(rows,'epoch',None))
-  if w:warnings.append(w)
-  if not d and g('date') in(None,'') and last_date and carry_dates:
+  raw_date=g('date')
+  date_formula=(i,mapping['date']) in formulas
+  d,w=parse_date(raw_date,date_order,getattr(rows,'epoch',None))
+  if d and w:warnings.append(w)
+  if not d and raw_date in(None,'') and not date_formula and last_date and carry_dates:
    d=last_date;warnings.append('Date copied from the previous dated row: verify this entry')
   if not d:errors.append(w or 'Date missing: enter it in the source, or explicitly enable and review copied dates')
-  else:last_date=d
+  # An explicit but unresolved date starts a new group. Do not inherit an earlier group's date.
+  if raw_date not in(None,'') or date_formula:last_date=d
   for field in ('amount','cr','dr','qty'):
    if g(field) not in(None,'') and parse_amount(g(field)) is None:errors.append(field.upper()+' is not a valid finite number')
   for field,col in mapping.items():
@@ -229,7 +251,13 @@ def parse(rows,header_row,mapping,known=None,scope='plot',date_order='auto',carr
    opening=int(round(value));continue
   if not items and scope=='plot' and desc.lower()=='plot' and not voucher:errors.append('Correct this plot opening row before importing; it must not become a transaction.')
   cat=str(g('category') or '').strip()[:80] or (known or {}).get(desc.casefold()) or guess_category(desc,scope=scope)
-  items.append({'row':i+1,'date':d,'raw_date':str(g('date') or ''),'date_source':'Excel date cell' if isinstance(g('date'),(datetime.date,datetime.datetime)) else 'source value',
+  date_format=getattr(rows,'date_formats',{}).get((i,mapping['date']))
+  date_source='Excel date cell' if isinstance(raw_date,datetime.date) else 'Excel serial' if isinstance(raw_date,(int,float)) and not isinstance(raw_date,bool) else 'Text date' if isinstance(raw_date,str) else 'Source value'
+  swapped_date=None
+  if d and (date_source in ('Excel date cell','Excel serial') or ambiguous_text_date(raw_date)):
+   year,month,day=d.split('-')
+   if ambiguous_parts(int(month),int(day)):swapped_date=f'{year}-{day}-{month}'
+  items.append({'row':i+1,'date':d,'raw_date':str(raw_date) if raw_date is not None else '','date_source':date_source,'date_format':date_format,'swapped_date':swapped_date,
                 'voucher':voucher,'description':desc,'category':cat,'qty':qty,'amount':int(round(value)) if value is not None and math.isfinite(value) else None,'direction':direction,
                 'errors':errors,'warnings':warnings,'requires_review':bool(warnings)})
  return items,opening
@@ -240,28 +268,36 @@ def mark_duplicates(items,existing):
  """
  norm=lambda s:re.sub(r'\s+',' ',str(s or '').strip()).casefold()
  def key(x):return (x['date'],norm(x['description']),int(x['amount']),x.get('direction') or 'expense',str(x.get('voucher') or '').strip(),float(x.get('qty') or 1))
- bag=Counter(key(x) for x in existing);seen=Counter();bydate=defaultdict(list);byvoucher=defaultdict(list);bydesc=defaultdict(list)
+ def reference(x):return (x['date'],norm(x['voucher'] if x.get('voucher') else ''),norm(x['description']),x.get('direction') or 'expense')
+ bag=Counter(key(x) for x in existing);bydate=defaultdict(list);byvoucher=defaultdict(list);bydesc=defaultdict(list);byreference=defaultdict(list)
  for x in existing:
   a=(int(x['amount']),x.get('direction') or 'expense')
   bydate[(x['date'],*a)].append(x)
   if x.get('voucher'):byvoucher[(norm(x['voucher']),*a)].append(x)
   bydesc[(norm(x['description']),*a)].append(x)
+  byreference[reference(x)].append(x)
  incoming=set()
  for it in items:
   it['warnings']=list(it['warnings']);it['candidates']=[]
   if it['errors']:it['status']='error';continue
-  k=key(it);seen[k]+=1
+  k=key(it)
   if bag[k]>0:
    bag[k]-=1;it['status']='duplicate';continue
   a=(it['amount'],it['direction'])
   candidates=(byvoucher.get((norm(it.get('voucher')),*a),[])[:20] if it.get('voucher') else [])+bydesc.get((norm(it['description']),*a),[])[:20]
   # Same-day/amount rows with a changed voucher or quantity also deserve review.
   candidates+=bydate.get((it['date'],*a),[])[:20]
+  swapped=bydate.get((it.get('swapped_date'),*a),[])
+  different_amount=[x for x in byreference.get(reference(it),()) if x['amount']!=it['amount']][:20]
   prior=(k in incoming)
-  if candidates or prior:
+  if candidates or swapped or different_amount or prior:
    it['status']='possible';it['requires_review']=True
-   it['warnings'].append('Possible existing payment: compare voucher, date, description and quantity' if candidates else 'Repeated row in this workbook: explicitly review before importing another copy')
-   it['candidates']=[{f:x.get(f) for f in ('id','date','voucher','description','amount','qty','direction','updated_at')} for x in candidates[:20]]
+   if swapped:it['warnings'].append('Same amount on the reversed day/month in this register: verify the date against the original document')
+   if different_amount:it['warnings'].append('Same date, voucher and description with a different amount: compare the original document')
+   if not swapped and not different_amount:
+    it['warnings'].append('Possible existing payment: compare voucher, date, description and quantity' if candidates else 'Repeated row in this workbook: explicitly review before importing another copy')
+   unique={x['id']:x for x in swapped[:20]+different_amount+candidates}
+   it['candidates']=[{f:x.get(f) for f in ('id','date','voucher','description','amount','qty','direction','updated_at')} for x in list(unique.values())[:20]]
   else:it['status']='new'
   incoming.add(k)
  return items

@@ -1,6 +1,6 @@
 # Master quality handoff — 2026-11-11
 
-Candidate 2.5.0, SQLite schema 5, backup format 2. Branch `quality/master`. Stable remains 2.4.0. **Implemented/tested source, not release-approved, installed, signed or published.** Use `QUALITY_TRACKER.md` as the single current issue tracker; historical trackers are evidence only.
+This handoff records the original 2.5.0 integration, SQLite schema 5 and backup format 2. The current signed staging build is 2.5.1. See `CURRENT_STATUS.md` and `QUALITY_TRACKER.md` for the latest Windows upgrade evidence. The published stable manifest remains at 2.4.0.
 
 ## Source lineage / integration
 
@@ -35,10 +35,10 @@ The following results are from the original integrated candidate. See the Window
 
 Both original LAN auth suites now reach the local server and pass unchanged 401/security assertions; production authentication was not weakened. Five genuine legacy fixture tests remain unverified (names in tracker). Source code/syntax/version checks pass, protected sheet_bytes AST/updater/release signer unchanged.
 
-## Remaining gates / authorized release workflow
+## Windows verification and release workflow
 
-Windows Sandbox verified fresh installation and two server launches each for the cached 2.4.0 installer and the unsigned 2.5.0 build. A separate packaged migration and Excel comparison passed. The original v1/v2.1 fixtures, physical phone/camera and printer checks, current signed stable manifest and authorized signer remain outstanding. The stable Settings update and restart still require a signed candidate.
+Windows Sandbox verified fresh installation and server launches for the cached 2.4.0 installer and the original 2.5.0 build. A separate packaged migration and Excel comparison passed. The signed 2.5.1 build also passed the actual Settings update from 2.5.0. The original v1/v2.1 fixtures and physical phone/camera and printer checks remain outstanding.
 
-Before release, rerun the genuine legacy checks when the fixtures are supplied. Verify the current stable manifest signature and sequence against the built-in trusted key, then use `packaging/release_tool.py` in the existing authorized signing environment to increment the verified sequence and stage the signed release outside the published folder. Verify signature, hashes, versions and installer byte identity. Exercise both local-folder and URL checks, then run Settings → Software Updates → Check for Updates → Install → Restart on disposable stable data. Compare IDs, dates, V#, balances and original file hashes, and confirm the updater reports up to date after restarting. Prepare the three agreed files after validation. Get owner approval before live installation or publication.
+For future releases, verify the current stable manifest signature and sequence against the built-in trusted key. Use `packaging/release_tool.py` in the existing authorized signing environment and stage outside the published folder. Verify signature, hashes, versions and installer byte identity. Exercise local-folder and HTTPS checks, then run the actual Settings upgrade on disposable data and confirm the app reports up to date. Compare IDs, dates, V#, balances and original file hashes. Rerun the genuine legacy checks when fixtures become available. Get owner approval before live installation or publication.
 
 No Android APK, offline mobile sync, Tailscale or unrelated ERP. No extra preview/audit release artifacts.

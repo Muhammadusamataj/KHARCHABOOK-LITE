@@ -91,22 +91,35 @@ def list_documents(c,lid):
   result.append(d)
  return result
 
+def voucher_order(row):
+ voucher=row.get('voucher') or ''
+ natural=tuple((0,int(p)) if p.isdecimal() else (1,p.casefold()) for p in re.split(r'(\d+)',voucher))
+ return (not bool(voucher),natural,voucher.casefold(),voucher,row['date'])
+
 def project(c,lid,query='',offset=0,limit=100):
  ledger=store.get_ledger(c,lid)
  if not ledger:raise store.Invalid('Project/register not found.')
  offset=max(0,int(offset));limit=max(1,min(200,int(limit)))
  bills=[]
- for row in c.execute('SELECT a.*,e.date,e.voucher,e.description,e.amount,e.direction FROM attachments a JOIN expenses e ON e.id=a.expense_id WHERE e.ledger_id=? AND a.deleted_at IS NULL ORDER BY e.date,e.created_at,e.rowid,a.created_at,a.rowid',(lid,)):
-  r=dict(row);bills.append({**attachments.public(r),'date':r['date'],'voucher':r['voucher'],'description':r['description'],'amount':r['amount'],'direction':r['direction']})
- natural=lambda v:tuple((0,int(p)) if p.isdigit() else (1,p.casefold()) for p in re.split(r'(\d+)',v))
- bills.sort(key=lambda r:(not bool(r.get('voucher')),natural(r.get('voucher') or ''),(r.get('voucher') or '').casefold(),r.get('voucher') or '',r['date']))
+ for row in c.execute('''SELECT a.*,e.id AS ledger_expense_id,e.date,e.voucher,e.description,e.amount,e.direction
+                         FROM expenses e LEFT JOIN attachments a ON a.expense_id=e.id AND a.deleted_at IS NULL
+                         WHERE e.ledger_id=? ORDER BY e.date,e.created_at,e.rowid,a.created_at,a.rowid''',(lid,)):
+  r=dict(row);ref=attachments.public(r) if r['id'] else {'id':None,'expense_id':r['ledger_expense_id']}
+  bills.append({**ref,**{k:r[k] for k in ('date','voucher','description','amount','direction')}})
+ bills.sort(key=voucher_order)
  docs=list_documents(c,lid);total_documents=len(docs)
  words=str(query or '').casefold().split()
- matches=lambda text:all(w in text.casefold() for w in words)
+ project_name=ledger['name']+' '+(ledger.get('address') or '')
+ voucher_tokens={w:re.compile(r'(?<!\w)'+re.escape(w)+r'(?!\w)') for w in words if re.fullmatch(r'v\d+',w)}
+ def matches(text):
+  text=(project_name+' '+text).casefold()
+  return all(voucher_tokens[w].search(text) if w in voucher_tokens else w in text for w in words)
  bills=[b for b in bills if matches(' '.join(str(b.get(k) or '') for k in ('voucher','description','name','date')))]
  docs=[d for d in docs if matches(' '.join([d['title'],d['kind_label'],d['paper_ref'],d['attachment']['name'],(d['linked_expense'] or {}).get('description',''),(d['linked_expense'] or {}).get('voucher','')]))]
+ without=sum(b['id'] is None for b in bills)
  return {'ledger':ledger,'bills':bills[offset:offset+limit],'documents':docs[offset:offset+limit],
-         'counts':{'bills':len(bills),'documents':len(docs)},'total_documents':total_documents,'has_more':offset+limit<max(len(bills),len(docs)),'offset':offset,'limit':limit,'kinds':KINDS}
+         'counts':{'bills':len(bills)-without,'without_receipts':without,'documents':len(docs)},'total_documents':total_documents,
+         'has_more':offset+limit<max(len(bills),len(docs)),'offset':offset,'limit':limit,'kinds':KINDS}
 
 def revert(c,did,before,source='desktop'):
  current=get(c,did)

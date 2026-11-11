@@ -1,7 +1,7 @@
 @echo off
 rem Builds dist\KharchaBook-Lite-Setup-<version>.exe on Windows 10/11.
 rem Usage: BUILD_INSTALLER_WINDOWS.bat            (version from app.py)
-rem        BUILD_INSTALLER_WINDOWS.bat 2.5.0      (must match VERSION in app.py)
+rem        BUILD_INSTALLER_WINDOWS.bat 2.5.2      (must match VERSION in app.py)
 rem Needs: Python 3.10+ (python.org, "Add to PATH") and NSIS 3 (winget install NSIS.NSIS).
 setlocal
 set VER=%~1

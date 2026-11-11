@@ -2,7 +2,6 @@
 PDF pages keep vector text; only page geometry is normalized for A4 printing.
 """
 import io
-import re
 import warnings
 import time
 from collections import Counter
@@ -15,6 +14,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, 
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.colors import HexColor
 import attachments
+from project_file import voucher_order
 import report_pdf
 from report_pdf import esc, money, _fonts
 F = report_pdf.F
@@ -29,11 +29,6 @@ MAX_SECONDS = 120
 
 class BookLimitError(ValueError):
     pass
-
-
-def natural(value):
-    return tuple((0, int(p)) if p.isdigit() else (1, p.casefold())
-                 for p in re.split(r'(\d+)', value))
 
 
 def overlay(label, footer, warning=None, number=None):
@@ -134,7 +129,7 @@ def index_pdf(ledger, records, counts, offset, scope, section='bills'):
              Spacer(1, 12), p(scope), Spacer(1, 8),
              p(f"{counts['included']} included references · {counts['failed']} missing/unreadable references · "
                +(f"{counts['duplicates']} repeated content references (all retained)." if section=='supporting' else f"{counts['without']} entries without receipts · {counts['duplicates']} repeated content references (all retained).")),
-             Spacer(1, 8), p('WARNING: Missing or unreadable bills have a warning page. Check every failed reference before handover.' if counts['failed'] else 'All referenced files were included.'),
+             Spacer(1, 8), p('WARNING: Missing or unreadable files have a warning page. Check every failed reference before handover.' if counts['failed'] else 'All referenced files were included.'),
              Spacer(1, 8), p(('No supporting documents selected or recorded.' if section=='supporting' else 'No receipts are attached in this selection.') if not counts['included'] and not counts['failed'] else 'Original file references are listed below.'),
              Spacer(1, 8), p('Independent project records. Added dates show when the files were stored. Financial amounts apply to the expense ledger. Every selected reference is retained, including files also printed with bills. Very long images continue across overlapping pages.' if section=='supporting' else 'Amounts identify ledger entries, not attachment totals. An entry amount repeats for each of its attachments. Bills are grouped by voucher in natural numeric order; entries without a voucher follow by date. No references are deduplicated. Very long images continue across overlapping pages.'), Spacer(1, 12)]
     data = [[p(s) for s in (['Paper ref.', 'Added / description', 'Financial amount', 'Original filename / status', 'Pages'] if section=='supporting' else ['Voucher', 'Date / description', 'Amount (PKR)', 'Original filename / status', 'Pages'])]]
@@ -165,7 +160,7 @@ def build(ledger, entries, linked, prefix=(), scope='Full register', fontdir='st
     refs = [a for aa in linked.values() for a in aa]
     if len(refs) > MAX_REFERENCES or sum(a['size'] for a in refs) > MAX_SOURCE_BYTES:
         raise BookLimitError('Bill book exceeds 1000 references or 256 MB of source files. Choose a smaller date range or selection.')
-    entries = sorted(entries, key=lambda x: (not bool(x.get('voucher')), natural(x.get('voucher') or ''), (x.get('voucher') or '').casefold(), x.get('voucher') or '', x['date'], x.get('created_at','')))
+    entries = sorted(entries, key=lambda x: (*voucher_order(x),x.get('created_at','')))
     # Stable sort retains the ledger's rowid tie-break for same-date/time entries.
     appendix = PdfWriter(); records = []
     hashes = Counter(a['sha256'] for aa in linked.values() for a in aa)
@@ -201,7 +196,8 @@ def build(ledger, entries, linked, prefix=(), scope='Full register', fontdir='st
             for i, page in enumerate(pages):
                 label = (f"Supporting document · added {x['date']} · page {i+1}/{len(pages)}" if x.get('is_supporting') else f"Voucher {x.get('voucher') or 'not assigned'} · {x['date']} · receipt {i+1}/{len(pages)}")
                 page = appendix.add_page(page)
-                page.merge_page(overlay(label, "Original attachment · see bill index for entry and filename"))
+                index_name = 'supporting documents index' if x.get('is_supporting') else 'bill index'
+                page.merge_page(overlay(label, f'Original attachment · see {index_name}'))
             records.append(dict(entry=x, attachment=a, start=start, count=len(pages), status=status))
     writer = PdfWriter()
     for data in prefix:
@@ -220,6 +216,7 @@ def build(ledger, entries, linked, prefix=(), scope='Full register', fontdir='st
     for i, page in enumerate(appendix.pages):
         page.merge_page(overlay('', '', number=len(writer.pages)+1))
         writer.add_page(page)
-    writer.add_metadata({'/Title': ledger['name']+' — Bill book', '/Author':'KharchaBook Lite'})
+    title = 'Final project handover' if section=='supporting' else 'Project report and bills' if prefix else 'Bill book'
+    writer.add_metadata({'/Title': ledger['name']+' — '+title, '/Author':'KharchaBook Lite'})
     out = io.BytesIO(); writer.write(out)
     return out.getvalue()

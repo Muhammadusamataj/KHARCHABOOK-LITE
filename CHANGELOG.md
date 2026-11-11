@@ -1,6 +1,18 @@
 # Changelog — KharchaBook Lite
 
-## 2.5.0 — unreleased master quality candidate
+## 2.5.2 — Project File and handover maintenance
+
+- Project File keeps entries without receipts visible in voucher order and distinguishes them from attached bills. Search can combine the project name with a voucher or document type. A voucher search for V2 excludes V20.
+- Project File and Bill Book use the same natural voucher order. Handover PDFs identify their supporting appendix and keep one set of signature lines on the overview.
+- SQLite schema 5 and backup format 2 are unchanged.
+
+## 2.5.1 — Excel import date and duplicate fixes
+
+- Import preview flags matching signed amounts on a reversed day/month for review, preserves genuine Excel calendar dates across display formats, and stops blank-date carry after an unresolved source date. Preview shows the cell format and interpreted calendar date.
+- Import flags a changed amount for review when the date, voucher, description and direction match. Stale duplicate reviews require a fresh preview before any newly importable row can be added. Comparison amounts show the sign of existing adjustments.
+- SQLite schema 5 and backup format 2 are retained from 2.5.0. No historical transactions were edited.
+
+## 2.5.0 — master quality candidate
 
 - Conservative, count-aware import classifications; explicit ambiguous dates, safe blank-date carry and formula/DrCr validation; atomic commit revalidation/replay protection; preserved Undo Import.
 - Fixed nonfinite/zero quantity validation, exact decimal unit rates, General opening Excel round trips and order-dependent transfer duplicate counts. No historical records rewritten.

@@ -35,4 +35,4 @@ The owner's latest consolidated instruction authorizes six sequential phases on 
 
 ## Current handoff
 
-The integrated candidate is 2.5.0/schema 5 and remains unreleased. Read `docs/CURRENT_STATUS.md`, `docs/MASTER_QUALITY_HANDOFF.md` and `docs/QUALITY_TRACKER.md` for the Windows build, disposable migration evidence and remaining gates. The original candidate ZIP is the recovery copy. The local Git baseline represents the extracted archive. Preserve the frozen Print Bills branch, `updates.py`, `packaging/release_tool.py` and the trusted key. Use only the existing authorized signing environment.
+The owner reports running 2.5.1. The Project File maintenance candidate is 2.5.2/schema 5. Read `docs/CURRENT_STATUS.md`, `docs/MASTER_QUALITY_HANDOFF.md` and `docs/QUALITY_TRACKER.md` for Windows build, disposable upgrade evidence and remaining gates. Preserve the frozen Print Bills branch, `updates.py`, `packaging/release_tool.py` and the trusted key. Use only the existing authorized signing environment.

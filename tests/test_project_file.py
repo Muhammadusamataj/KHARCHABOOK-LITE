@@ -99,13 +99,29 @@ class ProjectFile(unittest.TestCase):
   d=self.upload(paper_ref='SOIL-1');before=self.snapshot()
   st,b,h=self.e.get('/export.pdf?ledger='+self.lid+'&book=handover');self.assertEqual(st,200,b if st!=200 else '')
   reader=PdfReader(io.BytesIO(b));text='\n'.join(p.extract_text() for p in reader.pages)
+  self.assertTrue(reader.metadata.title.endswith('Final project handover'))
+  self.assertEqual(text.count('PREPARED BY'),1)
   self.assertIn('12,450',text);self.assertIn('Monthly expenditure',text)
   for month in range(1,13):self.assertIn(f'2025-{month:02}',text)
   self.assertIn('Supporting documents index',text);self.assertIn('Financial amount',text);self.assertIn('SOIL-1',text)
   indexes=[i for i,p in enumerate(reader.pages) if 'Supporting documents index' in p.extract_text()]
   first=indexes[0];self.assertIn(str(first+2),reader.pages[first].extract_text());self.assertIn('PDF page '+str(first+2),reader.pages[first+1].extract_text())
+  self.assertIn('see supporting documents index',reader.pages[first+1].extract_text())
   self.assertEqual(self.snapshot(),before,'export changes zero database records or original files')
   (self.e.home/'handover.pdf').write_bytes(b)
+ def test_project_file_voucher_search_and_unattached_entries(self):
+  first=add(self.e,self.lid,'Concrete without receipt',2250,voucher='V2')
+  other=add(self.e,self.lid,'Roofing with receipt',7750,voucher='V20')
+  self.e.upload('/api/expense/'+other+'/attachments',self.file)
+  self.upload(expense_id=other,title='Approval for V20',kind='approval')
+  foreign=self.e.post('/api/ledgers',{'name':'Foreign site','type':'plot'})[1]['id']
+  add(self.e,foreign,'Foreign concrete',900,voucher='V2')
+  before=self.snapshot()
+  st,result,_=self.e.get('/api/project-file?'+urlencode({'ledger':self.lid,'q':'Construction Project V2'}))
+  self.assertEqual(st,200,result)
+  self.assertEqual(result['counts'],{'bills':0,'without_receipts':1,'documents':0})
+  self.assertEqual([(r['expense_id'],r['voucher'],r['id']) for r in result['bills']],[(first,'V2',None)])
+  self.assertEqual(self.snapshot(),before)
  def test_missing_document_is_indexed_and_selection_is_explicit(self):
   d=self.upload();a=self.project()['documents'][0]['attachment']
   import attachments

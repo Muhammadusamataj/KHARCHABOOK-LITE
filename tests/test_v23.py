@@ -247,7 +247,11 @@ class V23(unittest.TestCase):
   if not e.app.LAN_SERVER['srv']:self.skipTest('no LAN interface in this environment')
   def rq(method,path,data=None,raw=None,cookie=None,headers=None):
    return lan_request(e,method,path,data=data,raw=raw,cookie=cookie,headers=headers)
-  self.assertEqual(rq('POST',f'/api/expense/{a}/attachments',raw=jpeg(),headers={'X-Filename':'cam.jpg'})[0],401,'not signed in')
+  # The listener rejects unauthenticated uploads before reading the body. Wait
+  # for that response rather than racing a closed socket against a JPEG send.
+  self.assertEqual(rq('POST',f'/api/expense/{a}/attachments',raw=b'',headers={
+   'X-Filename':'cam.jpg','Content-Type':'image/jpeg','Content-Length':str(len(jpeg())),
+   'Expect':'100-continue'})[0],401,'not signed in')
   st,_,h=rq('POST','/api/login',{'passcode':'kharcha-2026','device':'Phone'});ck=h['Set-Cookie'].split(';')[0]
   st,body,_=rq('POST',f'/api/expense/{a}/attachments',raw=jpeg(),cookie=ck,headers={'X-Filename':'cam.jpg','Content-Type':'image/jpeg'});self.assertEqual(st,201,body)
   aid=json.loads(body)['id']

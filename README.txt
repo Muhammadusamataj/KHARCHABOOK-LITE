@@ -1,16 +1,15 @@
-UNRELEASED MASTER QUALITY CANDIDATE — 2.5.0 (stable remains 2.4.0)
+KHARCHABOOK LITE 2.5.2 — MAINTENANCE CANDIDATE SOURCE
 Read AGENTS.md, docs/CURRENT_STATUS.md, docs/QUALITY_TRACKER.md and
- docs/MASTER_QUALITY_HANDOFF.md first. This is tested source for review/integration,
-not an installed/signed/published release. SQLite schema 5 is additive.
-Do not overwrite newer approved Excel/date fixes or the frozen Print Bills branch.
+docs/MASTER_QUALITY_HANDOFF.md for the Windows build and signed update evidence.
 
 AI / CODING AGENTS: START WITH AGENTS.md and docs/CURRENT_STATUS.md; see docs/AI_PROJECT_CONTEXT.md for established requirements.
 
-KHARCHABOOK LITE 2.4.0 — private, offline expense book for Windows
+KHARCHABOOK LITE 2.5.2 — private, offline expense book for Windows
 =================================================================
 
 INSTALL / UPDATE
-- Run KharchaBook-Lite-Setup-2.4.0.exe (or Settings > Software Updates > Check for Updates). No administrator rights, no Python, no internet.
+- For a fresh installation, run KharchaBook-Lite-Setup-2.5.2.exe. No administrator rights, Python or internet required.
+- For a signed local update, verify your backup, extract the Signed Update Files ZIP and choose the inner KharchaBook Updates folder in Settings > Software Updates. Choose Check for Updates > Download > Install & Restart.
 - Desktop shortcut + Start Menu entry "KharchaBook Lite". Uninstall from Settings › Apps.
 - Updating from 2.0 / 2.1: just run the new installer. It closes the app, saves a safety copy
   of your data, keeps the old version so you can go back (Settings › Software Updates), and upgrades

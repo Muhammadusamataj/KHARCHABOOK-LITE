@@ -1,17 +1,14 @@
-KHARCHABOOK LITE — AI HANDOFF PACK (v2.4.0)
+KHARCHABOOK LITE — AI HANDOFF (v2.5.2)
 =========================================
 
 Purpose: Give any coding AI enough verified project context to help without repeating the development history.
 
 WHAT YOU HAVE
-- The existing KharchaBook_Lite_v2.4.0_Source.zip (full source; retain it).
-- This small KharchaBook_AI_Handoff_2.4.0.zip (AI instructions and project context only).
+- KharchaBook_Lite_v2.5.2_Source.zip contains the full source and handoff.
 
 ONE-TIME SETUP
-1. Extract your existing KharchaBook_Lite_v2.4.0_Source.zip.
-2. Extract this AI handoff ZIP into the SAME parent folder so its KharchaBook_Lite/ files merge into that extracted project folder.
-3. Keep the resulting KharchaBook_Lite project folder together. Give any new AI the source files PLUS these handoff documents, or have the developer include these documents in the NEXT source ZIP.
-4. At the start of a new AI session, say:
+1. Extract KharchaBook_Lite_v2.5.2_Source.zip and keep the project folder together.
+2. At the start of a new AI session, say:
    "This is my KharchaBook Lite project. Read AGENTS.md and docs/CURRENT_STATUS.md before making any changes. Follow the linked project requirements, inspect the source first, and preserve the existing accounting/voucher/backup/update workflows. Today's task is: [my request]."
 
 PRIMARY ENTRY FILE: AGENTS.md

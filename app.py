@@ -14,7 +14,7 @@ import store,backup,importer,lan,updates,attachments,project_file
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.5.0'
+VERSION='2.5.2'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -512,7 +512,11 @@ class Handler(BaseHTTPRequestHandler):
          'match':(q.get('q') or '').strip()[:100],'receipts':q.get('receipts')=='1'}
    # Both reports use the complete ledger and its existing period/balance logic.
    for mode in ('summary','full'):
-    prefix.append(report_pdf.build(l,allitems,dfrom or None,dto or None,str(STATIC/'fonts'),brand=brand,options={**opts,'mode':mode}))
+    # The handover overview is the sign-off page. Repeating signatures in the
+    # statement can add a page with only duplicate signature lines.
+    sign=opts['signatures'] and (mode=='summary' or q.get('book')!='handover')
+    prefix.append(report_pdf.build(l,allitems,dfrom or None,dto or None,str(STATIC/'fonts'),brand=brand,
+                                   options={**opts,'mode':mode,'signatures':sign}))
     if mode=='summary' and q.get('book')=='handover':prefix.append(project_file.monthly_pdf(l,allitems,dfrom,dto,opts['match'],str(STATIC/'fonts')))
   scope=(f"Period: {dfrom or 'start'} to {dto or 'latest'}" if dfrom or dto else 'Full register')
   if ids:scope+=f' · explicitly selected entries: {len(ids)}'
@@ -1002,9 +1006,10 @@ class Handler(BaseHTTPRequestHandler):
     chosen=[i for i in chosen if i['status']!='duplicate']
     for it in chosen:
      old=preview['items'][it['row']]
-     if it['requires_review']:
-      if it['row'] not in reviewed or it['status']!=old['status'] or it['candidates']!=old['candidates']:
-       raise store.Invalid('Review each suspicious row in the current preview before importing. The register may have changed.')
+     if it['status']!=old['status'] or it['candidates']!=old['candidates'] or it['warnings']!=old['warnings']:
+      raise store.Invalid('The register changed since preview. Refresh the preview and review the rows again.')
+     if it['requires_review'] and it['row'] not in reviewed:
+      raise store.Invalid('Review each suspicious row in the current preview before importing.')
     lid=d.get('ledger_id')
     if d.get('new_ledger'):
      if lid:raise store.Invalid('Choose either a new register or an existing register, not both.')

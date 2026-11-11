@@ -1,8 +1,8 @@
-Unreleased source candidate 2.5.0
+KharchaBook Lite 2.5.2 maintenance candidate source
 Branch: quality/master
-Exact commit: 5381904846d3d7a530e5cc60afba4fbc91e3811b
-Exact local base: 8780e1d829c33b9510b5d5aa28468d51369abfdb
-Stable version: 2.4.0
-Release approval: NOT GRANTED
-No Windows installer or signed update is included.
+Original 2.5.0 candidate archive commit: 5381904846d3d7a530e5cc60afba4fbc91e3811b
+Extracted 2.5.0 local recovery snapshot: 1e4530c
+Data schema: 5
+Verified local update baseline: 2.5.1 at manifest sequence 7
+Staged maintenance update: 2.5.2 at manifest sequence 8
 See docs/MASTER_QUALITY_HANDOFF.md and docs/QUALITY_TRACKER.md for executed checks and remaining blockers.

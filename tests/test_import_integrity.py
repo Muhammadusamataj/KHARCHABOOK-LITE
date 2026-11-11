@@ -2,7 +2,9 @@
 import io,sys,unittest,datetime,sqlite3,json,hashlib,threading
 from pathlib import Path
 from openpyxl import Workbook
-from openpyxl.utils.datetime import MAC_EPOCH
+from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH, to_excel
+from xml.etree import ElementTree
+from zipfile import ZipFile
 sys.path.insert(0,str(Path(__file__).parent))
 from test_backend import Env,add
 import importer
@@ -21,6 +23,12 @@ class Parsing(unittest.TestCase):
   rows=[['2026-11-01','V1','Cement',1,None,100],[None,'V1','Labour',1,None,20]]
   self.assertTrue(self.parse(rows)[1]['errors'])
   copied=self.parse(rows,carry_dates=True)[1];self.assertEqual(copied['date'],'2026-11-01');self.assertTrue(copied['requires_review'])
+ def test_unresolved_explicit_date_blocks_following_blank_dates(self):
+  rows=[['2026-03-01','V1','First',1,None,100],['05/03/2026','V2','Next group',1,None,20],[None,'V2','Same voucher',1,None,30]]
+  items=self.parse(rows,carry_dates=True)
+  self.assertEqual([row['date'] for row in items],['2026-03-01',None,None])
+  self.assertEqual(self.parse(rows,carry_dates=True,date_order='dmy')[2]['date'],'2026-03-05')
+  self.assertEqual(importer.guess_columns([['05/03/2026','Cement',100],['03/05/2026','Sand',200]]),{'date':0,'description':1,'amount':2})
  def test_conflicting_debits_invalid_qty_nonfinite_and_rounding(self):
   for row in [['2026-11-01','V1','both',1,100,200],['2026-11-01','V1','negative',1,-100,None],['2026-11-01','V1','qty',0,None,100],['2026-11-01','V1','qty','NaN',None,100],['2026-11-01','V1','amount',1,None,'1,2']]:self.assertTrue(self.parse([row])[0]['errors'],row)
   i=self.parse([['2026-11-01','V1','rounding',1,None,12.75]])[0];self.assertTrue(i['requires_review']);self.assertEqual(i['amount'],13)
@@ -72,11 +80,105 @@ class ImportAPI(unittest.TestCase):
   d2,pv2=self.inspect([['2026-11-01','V1','Bricks',5,None,1250]])
   self.assertEqual(pv2['items'][0]['status'],'duplicate');self.assertEqual(self.apply(d2,pv2)[1]['added'],0)
   self.assertEqual(len(self.e.get('/api/ledger/'+self.lid)[1]['items']),1)
+ def test_excel_calendar_date_and_mixed_text_date_orders(self):
+  for scope,epoch in [('plot',WINDOWS_EPOCH),('general',MAC_EPOCH)]:
+   with self.subTest(scope=scope):
+    lid=self.e.post('/api/ledgers',{'name':scope+' dates','type':scope})[1]['id']
+    add(self.e,lid,'Cement',100,date='2026-03-05',voucher='V1')
+    add(self.e,lid,'Labour',200,date='2026-03-05',voucher='V2')
+    before=self.snapshot()
+    wb=Workbook();wb.epoch=epoch;ws=wb.active;ws.append(['Date','Voucher','Description','Amount'])
+    march=datetime.datetime(2026,3,5)
+    ws.append([march,'V1','Cement',100]);ws['A2'].number_format='mm/dd/yyyy'
+    ws.append([march,'V1','Cement',100]);ws['A3'].number_format='dd/mm/yyyy'
+    ws.append(['03/05/2026','V2','Labour',200]);ws.append(['05/03/2026','V2','Labour',200])
+    ws.append(['2026-03-20','V3','ISO entry',300]);ws.append(['21/03/2026','V4','Day-first only',400])
+    ws.append(['03/22/2026','V5','Month-first only',500])
+    d,pv=self.inspect(workbook=wb,ledger_id=lid,scope=scope)
+    with ZipFile(self.e.home/'input.xlsx') as archive:
+     xml=ElementTree.fromstring(archive.read('xl/worksheets/sheet1.xml'))
+     cells={cell.get('r'):cell for cell in xml.findall('.//{*}c')}
+     for ref in ('A2','A3'):
+      self.assertEqual(cells[ref].get('t'),'n')
+      self.assertEqual(float(cells[ref].find('{*}v').text),to_excel(march,epoch))
+     self.assertNotEqual(cells['A2'].get('s'),cells['A3'].get('s'))
+     self.assertEqual(cells['A4'].get('t'),'inlineStr')
+     self.assertEqual(cells['A4'].find('.//{*}t').text,'03/05/2026')
+    self.assertEqual([r['date_format'] for r in pv['items'][:2]],['mm/dd/yyyy','dd/mm/yyyy'])
+    self.assertEqual([r['raw_date'] for r in pv['items'][:2]],['2026-03-05 00:00:00']*2)
+    self.assertEqual([(r['date'],r['status']) for r in pv['items']],[
+     ('2026-03-05','duplicate'),('2026-03-05','possible'),(None,'error'),(None,'error'),
+     ('2026-03-20','new'),('2026-03-21','new'),('2026-03-22','new')])
+    self.assertEqual(self.apply(d,pv,rows=[4],reviewed_rows=[4])[0],400)
+    for order,exact,alternate,incompatible in [('mdy',4,5,7),('dmy',5,4,8)]:
+     config={**d,'date_order':order}
+     st,resolved,_=self.e.post('/api/import/preview',config);self.assertEqual(st,200,resolved)
+     rows={r['row']:r for r in resolved['items']}
+     self.assertEqual((rows[exact]['date'],rows[exact]['status']),('2026-03-05','duplicate'))
+     self.assertEqual((rows[alternate]['date'],rows[alternate]['status']),('2026-05-03','possible'))
+     self.assertEqual(rows[incompatible]['status'],'error')
+     self.assertEqual(self.apply(config,resolved,rows=[alternate])[0],400)
+    self.assertEqual(self.snapshot(),before)
+ def test_stored_may_date_checks_march_even_when_references_differ(self):
+  original=add(self.e,self.lid,'Cement from supplier',1250,date='2026-03-05',voucher='V5',qty=4)
+  before=self.snapshot()
+  d,pv=self.inspect([[datetime.date(2026,5,3),'V8','Building material',1,None,1250]])
+  item=pv['items'][0]
+  self.assertEqual((item['date'],item['status'],item['requires_review']),('2026-05-03','possible',True))
+  self.assertEqual([r['id'] for r in item['candidates']],[original])
+  self.assertEqual(self.apply(d,pv)[0],400)
+  self.assertEqual(self.snapshot(),before)
+  st,result,_=self.apply(d,pv,reviewed_rows=[2]);self.assertEqual(st,200,result)
+  st,result,_=self.e.post('/api/batch/'+result['batch']+'/undo');self.assertEqual(st,200,result)
+  rows=self.e.get('/api/ledger/'+self.lid)[1]['items']
+  self.assertEqual([(r['id'],r['date'],r['voucher'],r['description'],r['amount']) for r in rows],
+                   [(original,'2026-03-05','V5','Cement from supplier',1250)])
+ def test_march_may_export_reimport_preserves_both_register_layouts(self):
+  for scope in ('plot','general'):
+   lid=self.e.post('/api/ledgers',{'name':scope+' export','type':scope,'opening':1000})[1]['id']
+   voucher='V5' if scope=='plot' else ''
+   add(self.e,lid,'Cement',1250,date='2026-03-05',voucher=voucher)
+   add(self.e,lid,'Refund',250,date='2026-05-03',direction='adjustment',voucher=voucher)
+   before=self.snapshot()
+   st,raw,_=self.e.get('/export.xlsx?ledger='+lid);self.assertEqual(st,200)
+   path=self.e.home/'roundtrip.xlsx';path.write_bytes(raw)
+   st,ins,_=self.e.upload('/api/import/inspect',path);self.assertEqual(st,200,ins)
+   det=ins['detected']
+   d={'token':ins['token'],'header_row':det['header_row'],'mapping':det['mapping'],
+      'opening_column':det['balance_column'],'ledger_id':lid,'scope':scope,'date_order':'mdy'}
+   st,pv,_=self.e.post('/api/import/preview',d);self.assertEqual(st,200,pv)
+   self.assertEqual([(r['date'],r['voucher'],r['amount'],r['direction'],r['status']) for r in pv['items']],
+                    [('2026-03-05',voucher,1250,'expense','duplicate'),('2026-05-03',voucher,250,'adjustment','duplicate')])
+   self.assertEqual(pv['opening'],1000)
+   self.assertEqual(self.snapshot(),before)
  def test_commit_revalidates_concurrent_payment(self):
   d,pv=self.inspect([['2026-11-01','V1','Bricks revised',5,None,1250]])
   add(self.e,self.lid,'Bricks',1250,date='2026-11-01',voucher='V1',qty=5)
   self.assertEqual(self.apply(d,pv)[0],400)
   self.assertEqual(len(self.e.get('/api/ledger/'+self.lid)[1]['items']),1)
+ def test_stale_already_exists_row_cannot_be_imported_after_removal(self):
+  eid=add(self.e,self.lid,'Bricks',1250,date='2026-11-01',voucher='V1')
+  d,pv=self.inspect([['2026-11-01','V1','Bricks',1,None,1250]])
+  self.assertEqual(pv['items'][0]['status'],'duplicate')
+  self.assertEqual(self.e.delete('/api/expense/'+eid)[0],200)
+  before=self.snapshot()
+  self.assertEqual(self.apply(d,pv)[0],400)
+  self.assertEqual(self.snapshot(),before)
+  st,fresh,_=self.e.post('/api/import/preview',d);self.assertEqual(st,200,fresh)
+  self.assertEqual(fresh['items'][0]['status'],'new')
+  self.assertEqual(self.apply(d,fresh)[1]['added'],1)
+ def test_changed_amount_on_same_date_and_description_requires_review(self):
+  eid=add(self.e,self.lid,'Cement',1250,date='2026-11-01',voucher='V1')
+  d,pv=self.inspect([['2026-11-01','V1','Cement',1,None,1200],
+                     ['2026-11-01','V1','Labour',1,None,1200],
+                     ['2026-11-01','V1','Cement',1,1200,None]])
+  self.assertEqual([row['status'] for row in pv['items']],['possible','new','new'])
+  self.assertEqual([row['id'] for row in pv['items'][0]['candidates']],[eid])
+  self.assertEqual(self.apply(d,pv,rows=[2])[0],400)
+  self.assertEqual(self.e.delete('/api/expense/'+eid)[0],200)
+  before=self.snapshot()
+  self.assertEqual(self.apply(d,pv,rows=[2],reviewed_rows=[2])[0],400)
+  self.assertEqual(self.snapshot(),before)
  def test_atomic_invalid_selection_and_undo_opening_idempotent(self):
   d,pv=self.inspect([['2026-11-01','','Plot',1,None,5000],['2026-11-01','V1','Bricks',5,None,1250],['bad','V2','Invalid',1,None,100]])
   before=self.snapshot();self.assertEqual(self.apply(d,pv)[0],400);self.assertEqual(self.snapshot(),before)
