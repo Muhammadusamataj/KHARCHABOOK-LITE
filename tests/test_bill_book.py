@@ -51,8 +51,8 @@ class BillBook(unittest.TestCase):
         self.assertEqual(status,201,data)
         return data
 
-    def export(self, extra='', combined=False):
-        st,b,h = self.e.get(f'/export.pdf?ledger={self.lid}&book={"combined" if combined else "bills"}'+extra)
+    def export(self, extra='', combined=False, timeout=30):
+        st,b,h = self.e.get(f'/export.pdf?ledger={self.lid}&book={"combined" if combined else "bills"}'+extra, timeout=timeout)
         self.assertEqual(st,200,b if st!=200 else '')
         self.assertIn('application/pdf',h['Content-Type'])
         return PdfReader(io.BytesIO(b)), b
@@ -255,7 +255,7 @@ class BillBook(unittest.TestCase):
                     cols=list(row)
                     c.execute('INSERT INTO attachments ('+','.join(cols)+') VALUES ('+','.join('?' for _ in cols)+')',[row[k] for k in cols])
         before=self.snapshot();started=time.monotonic()
-        r,b=self.export()
+        r,b=self.export(timeout=90)
         nindex=next(i for i,p in enumerate(r.pages) if 'ORIGINAL PAGE' in p.extract_text())
         self.assertEqual(len(r.pages)-nindex,1000)
         index='\n'.join(p.extract_text() for p in r.pages[:nindex])

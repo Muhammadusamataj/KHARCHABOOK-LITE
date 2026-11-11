@@ -1,12 +1,17 @@
 """KharchaBook 2.4: period/filter-aware exports with correct running balances, shared search rules,
 optional units (no migration), historic data untouched. Financial results are checked against an
 independent calculation from raw database rows and an independent evaluation of the Excel formulas."""
-import os,sys,io,re,json,sqlite3,hashlib,unittest,subprocess,shutil,zipfile
+import os,sys,io,re,json,sqlite3,hashlib,unittest,zipfile
 from pathlib import Path
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parent
 sys.path.insert(0,str(HERE));sys.path.insert(0,str(ROOT))
 from test_backend import Env,add
 from openpyxl import load_workbook
+
+def pdf_text(data):
+ import fitz
+ with fitz.open(stream=data,filetype='pdf') as doc:
+  return '\n'.join(page.get_text() for page in doc)
 
 def evaluate(ws):
  """Independent evaluator for the export's formulas (=X$n+SUM(A$a:Ab)-SUM(B$a:Bb) and simpler)."""
@@ -91,10 +96,9 @@ class V24(unittest.TestCase):
   self.assertNotEqual(ws['B2'].value,'Brought forward');self.assertEqual(ws['B2'].value,'Bricks 5000')
 
  def test_period_pdf_matches_excel_closing(self):
-  if not shutil.which('pdftotext'):self.skipTest('pdftotext not available')
   e=self.env();p=self.book(e)
-  st,b,_=e.get(f'/export.pdf?ledger={p}&from=2026-07-01&to=2026-07-31');f=e.home/'p.pdf';f.write_bytes(b)
-  t=subprocess.run(['pdftotext',str(f),'-'],capture_output=True,text=True).stdout
+  st,b,_=e.get(f'/export.pdf?ledger={p}&from=2026-07-01&to=2026-07-31')
+  self.assertEqual(st,200);t=pdf_text(b)
   self.assertIn('1,287,500',t.replace(' ',','),'PDF closing equals the independent figure')
   self.assertIn('Brought forward',t)
 
@@ -109,10 +113,9 @@ class V24(unittest.TestCase):
   # search + period
   st,b,_=e.get(f'/export.xlsx?ledger={p}&q=gera&from=2026-06-01&to=2026-12-31');rr=rows_of(sheet(b),3)
   self.assertEqual([r[2].value for r in rr],['Gera dumper 3'])
-  if shutil.which('pdftotext'):
-   st,b,_=e.get(f'/export.pdf?ledger={p}&q=dumper');f=e.home/'s.pdf';f.write_bytes(b)
-   t=subprocess.run(['pdftotext',str(f),'-'],capture_output=True,text=True).stdout
-   self.assertIn('135,500',t);self.assertIn('matching',t);self.assertNotIn('Bricks 5000',t)
+  st,b,_=e.get(f'/export.pdf?ledger={p}&q=dumper')
+  self.assertEqual(st,200);t=pdf_text(b)
+  self.assertIn('135,500',t);self.assertIn('matching',t);self.assertNotIn('Bricks 5000',t)
 
  def test_full_export_unchanged_and_to_only_export(self):
   e=self.env();p=self.book(e)

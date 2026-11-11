@@ -98,9 +98,8 @@ class V23(unittest.TestCase):
   # restart (new process on the same data folder)
   home=e.home;e.close();self.envs.remove(e)
   os.environ['KHARCHABOOK_HOME']=str(home);e2=Env.__new__(Env);e2.home=home
-  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates'):sys.modules.pop(m,None)
-  import app;e2.app=app;app.setup();e2.srv=app.make_server();e2.port=e2.srv.server_address[1];app.MAIN['port']=e2.port
-  import threading;threading.Thread(target=e2.srv.serve_forever,daemon=True).start();self.envs.append(e2)
+  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book'):sys.modules.pop(m,None)
+  import app;e2.app=app;app.setup();e2.start();self.envs.append(e2)
   items=e2.get(f'/api/expense/{a}/attachments')[1]['items'];self.assertEqual(len(items),2)
   self.assertEqual(e2.get('/api/attachment/'+items[0]['id'])[1],jpeg())
 

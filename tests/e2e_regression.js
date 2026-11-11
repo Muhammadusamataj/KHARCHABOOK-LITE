@@ -60,10 +60,10 @@ let fails=0; const ok=(c,m)=>{console.log((c?'  PASS  ':'  FAIL  ')+m); if(!c){f
   console.log('== Excel import with preview + duplicates');
   await p.click('[data-action="ledger-menu"]'); await p.click('.menu [data-m="import"]'); await p.setInputFiles('#imFile',xlsx); await p.waitForSelector('#imRows tr');
   await p.waitForTimeout(600);
-  const counts=await p.textContent('#imCounts'); ok(/already in the register/.test(counts),'preview counts: '+counts);
+  const counts=await p.textContent('#imCounts'); ok(/\b[1-9]\d* Already Exists\b/.test(counts),'preview counts: '+counts);
   await p.screenshot({path:out+'/22-import.png'});
   await p.click('#imGo'); await p.waitForTimeout(1200);
-  led=await api('ledger/'+lid); ok(led.items.length>5,'imported into register ('+led.items.length+' entries now)');
+  led=await api('ledger/'+lid); ok(led.items.length===6 && led.items.filter(i=>i.description==='Cement 50 bags').length===1,'one new row imported and the existing cement row is unchanged');
 
   console.log('== Delete + recover register');
   await p.click('[data-action="ledger-menu"]'); await p.click('.menu [data-m="del"]'); await p.click('#drGo'); await p.waitForTimeout(700);

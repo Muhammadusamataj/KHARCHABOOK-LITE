@@ -35,4 +35,4 @@ The owner's latest consolidated instruction authorizes six sequential phases on 
 
 ## Current handoff
 
-The integrated candidate is 2.5.0/schema 5, not released. Read docs/MASTER_QUALITY_HANDOFF.md and docs/QUALITY_TRACKER.md for current gates; older version snapshots are historical. Frozen Print Bills branch is unchanged. Do not treat legacy-fixture skips or browser emulation as genuine compatibility/hardware passes. Preserve established updates.py/release_tool.py and trusted key; no key replacement, private key inclusion or fabricated signed artifacts.
+The integrated candidate is 2.5.0/schema 5 and remains unreleased. Read `docs/CURRENT_STATUS.md`, `docs/MASTER_QUALITY_HANDOFF.md` and `docs/QUALITY_TRACKER.md` for the Windows build, disposable migration evidence and remaining gates. The original candidate ZIP is the recovery copy. The local Git baseline represents the extracted archive. Preserve the frozen Print Bills branch, `updates.py`, `packaging/release_tool.py` and the trusted key. Use only the existing authorized signing environment.

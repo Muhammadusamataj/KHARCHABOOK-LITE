@@ -230,8 +230,7 @@ class V22(unittest.TestCase):
   e.put('/api/updates/config',{'channel':'beta','folder':str(e.home/'upd')})
   home=e.home;e.close();self.envs.remove(e)
   os.environ['KHARCHABOOK_HOME']=str(home);e2=Env.__new__(Env);fresh_modules()
-  import app;e2.app=app;e2.home=home;app.setup();e2.srv=app.make_server();e2.port=e2.srv.server_address[1]
-  import threading;threading.Thread(target=e2.srv.serve_forever,daemon=True).start();self.envs.append(e2)
+  import app;e2.app=app;e2.home=home;app.setup();e2.start();self.envs.append(e2)
   pr=e2.get('/api/prefs')[1];self.assertEqual((pr['theme'],pr['entry']['enter'],pr['entry']['date_default'],pr['table']['density'],pr['export']['pdf_summary']),('light','next','today','compact',False))
   info=e2.get('/api/info')[1];self.assertEqual(info['local']['last_ledger'],lid)
   self.assertEqual(e2.get('/api/updates')[1]['config']['channel'],'beta')

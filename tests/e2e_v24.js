@@ -39,7 +39,7 @@ const txt = s => s.replace(/\s+/g, ' ').trim();
   // Ctrl+C copies the selected values (one per line)
   await c2[0].click(); await p.keyboard.down('Shift'); await c2[2].click(); await p.keyboard.up('Shift'); await p.keyboard.press('Control+c'); await p.waitForTimeout(200);
   const clip = await p.evaluate(() => navigator.clipboard.readText()); const ids3 = []; for (const i of [0, 1, 2]) ids3.push(await idOf(c2[i]));
-  ok(clip === ids3.map(id => String(sg(by2[id]))).join('\n'), 'Shift-click range + Ctrl+C copies the values, one per line: ' + JSON.stringify(clip));
+  ok(clip.replace(/\r\n/g, '\n') === ids3.map(id => String(sg(by2[id]))).join('\n'), 'Shift-click range + Ctrl+C copies the values, one per line: ' + JSON.stringify(clip));
   await p.click('#selbar .sb-fig'); await p.waitForTimeout(150); ok(await p.evaluate(() => navigator.clipboard.readText()) === String(ids3.reduce((a, id) => a + sg(by2[id]), 0)), 'clicking Sum copies the plain number');
   await p.keyboard.press('Escape');
   // 5/6. quantities: units never mixed; unverified Qty 1 never counted

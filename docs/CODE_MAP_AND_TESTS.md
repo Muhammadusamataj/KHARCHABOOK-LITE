@@ -12,7 +12,7 @@ The older v2.4 map below remains historical context. Current additions:
 | `tests/e2e_quality.py`, `e2e_numeric_integrity.py`, `e2e_bill_book.py`, `e2e_project_file.py` | Chromium desktop/mobile acceptance; installed executable `/usr/bin/chromium`. |
 | `packaging/check_build_version.py`, `requirements-tested.txt` | Candidate build metadata consistency and tested dependency versions; no signing. |
 
-Run `python -m unittest discover -s tests -v`. Five tests need genuine original fixtures; see tracker. Browser tests need Playwright and Chromium. Older JS suites accept `KB_CHROMIUM` for the installed executable. Current evidence: `packaging/test-results/quality/phase6-*`. See MASTER_QUALITY_HANDOFF.md before integration or packaging.
+Run `python -m unittest discover -s tests -v` after installing the runtime dependencies and the test-only `PyMuPDF==1.26.5` used for PDF rendering and text extraction. Five tests need genuine original fixtures. Browser tests use Playwright and a Chromium browser. Older JS suites accept `KB_CHROMIUM` for the installed browser. See `QUALITY_TRACKER.md` for Windows verification and `packaging/test-results/quality/phase6-*` for historical evidence. Read `MASTER_QUALITY_HANDOFF.md` before integration or packaging.
 
 ---
 

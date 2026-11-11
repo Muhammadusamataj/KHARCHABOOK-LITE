@@ -36,16 +36,23 @@ class Env:
   for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book'):sys.modules.pop(m,None)
   import app;self.app=app
   app.setup()
-  self.srv=app.make_server();self.port=self.srv.server_address[1];app.MAIN['port']=self.port
+  self.start()
+ def start(self):
+  app=self.app
+  downloads=self.home/'saved-files';downloads.mkdir(exist_ok=True)
+  app.downloads_dir=lambda:downloads
+  self.srv=app.ThreadingHTTPServer(('127.0.0.1',0),app.Handler)
+  self.srv.remote=False;self.srv.daemon_threads=True
+  self.port=self.srv.server_address[1];app.MAIN['port']=self.port
   threading.Thread(target=self.srv.serve_forever,daemon=True).start()
  def url(self,p):return f'http://127.0.0.1:{self.port}{p}'
- def req(self,method,path,data=None,raw=None,headers=None,host=None):
+ def req(self,method,path,data=None,raw=None,headers=None,host=None,timeout=30):
   h={'X-KB':'1','Content-Type':'application/json',**(headers or {})}
   if host:h['Host']=host
   body=raw if raw is not None else (json.dumps(data).encode() if data is not None else (b'' if method!='GET' else None))
   r=Request(self.url(path),data=body,method=method,headers=h)
   try:
-   with urlopen(r,timeout=30) as resp:
+   with urlopen(r,timeout=timeout) as resp:
     b=resp.read();ct=resp.headers.get('Content-Type','')
     return resp.status,(json.loads(b) if 'json' in ct else b),resp.headers
   except HTTPError as e:
@@ -134,7 +141,7 @@ class T(unittest.TestCase):
   for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book'):sys.modules.pop(m,None)
   import app;b.app=app;b.home=a.home;app.setup()
   self.assertTrue(app.SAFE_MODE,'damaged DB detected')
-  b.srv=app.make_server();b.port=b.srv.server_address[1];threading.Thread(target=b.srv.serve_forever,daemon=True).start();self.envs.append(b)
+  b.start();self.envs.append(b)
   st,r,_=b.get('/api/dashboard');self.assertEqual(st,503);self.assertTrue(r.get('recovery'))
   tok=b.upload('/api/restore/inspect',bk)[1]['token']
   st,r,_=b.post('/api/restore/apply',{'token':tok,'mode':'replace'});self.assertEqual(st,200,r);self.assertTrue(r['recovered'])

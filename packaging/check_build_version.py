@@ -4,18 +4,18 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
 
 def check(requested=None):
- tree=ast.parse((ROOT/'app.py').read_text())
+ tree=ast.parse((ROOT/'app.py').read_text(encoding='utf-8'))
  version=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='VERSION' for t in n.targets))
  if not re.fullmatch(r'\d+\.\d+\.\d+',version):raise ValueError('Application version must be X.Y.Z')
  if requested and requested!=version:raise ValueError(f'Installer version {requested} differs from app.py {version}')
- resource=(ROOT/'packaging/version_info.txt').read_text()
+ resource=(ROOT/'packaging/version_info.txt').read_text(encoding='utf-8')
  expected=tuple(map(int,version.split('.')))+(0,)
  for label in ('filevers','prodvers'):
   m=re.search(label+r'=\(([^)]+)\)',resource)
   if not m or tuple(map(int,m[1].split(',')))!=expected:raise ValueError(f'{label} differs from app.py')
  for label in ('FileVersion','ProductVersion'):
   if not re.search(r"StringStruct\('"+label+r"',\s*'"+re.escape(version)+r"'\)",resource):raise ValueError(f'{label} differs from app.py')
- nsis=(ROOT/'packaging/KharchaBook.nsi').read_text()
+ nsis=(ROOT/'packaging/KharchaBook.nsi').read_text(encoding='utf-8')
  if not re.search(r'!define\s+VERSION\s+"'+re.escape(version)+r'"',nsis):raise ValueError('NSIS default differs from app.py')
  return version
 
