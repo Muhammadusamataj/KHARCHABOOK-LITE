@@ -120,22 +120,22 @@ def get(c,aid,include_deleted=False):
  r=c.execute('SELECT * FROM attachments WHERE id=?'+('' if include_deleted else ' AND deleted_at IS NULL'),(aid,)).fetchone()
  return dict(r) if r else None
 
-def create_reference(c,owner_id,src,name,source='desktop',batch=None,info=None):
+def create_reference(c,owner_id,src,name,source='desktop',batch=None,info=None,aid=None):
  """Create immutable attachment metadata for a validated expense/document owner."""
  info=info or validate(src,name)
  sha,size=put_file(src,info["ext"])
- aid=uuid.uuid4().hex;nm=clean_name(name,info['ext'])
+ aid=aid or uuid.uuid4().hex;nm=clean_name(name,info['ext'])
  c.execute('INSERT INTO attachments(id,expense_id,sha256,ext,name,mime,size,width,height,created_at,source,batch) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
            (aid,owner_id,sha,info['ext'],nm,info['mime'],size,info['width'],info['height'],store.now(),source,batch))
  return public(get(c,aid))
 
-def add(c,expense_id,src,name,source='desktop',batch=None,info=None):
+def add(c,expense_id,src,name,source='desktop',batch=None,info=None,aid=None):
  """Validate + store + link. The caller commits."""
  x=store.get_expense(c,expense_id)
  if not x:raise KeyError('This entry no longer exists.')
  n=c.execute('SELECT count(*) FROM attachments WHERE expense_id=? AND deleted_at IS NULL',(expense_id,)).fetchone()[0]
  if n>=MAX_PER_EXPENSE:raise AttachmentError(f'An entry can have up to {MAX_PER_EXPENSE} attachments.')
- a=create_reference(c,expense_id,src,name,source,batch,info)
+ a=create_reference(c,expense_id,src,name,source,batch,info,aid)
  store.hist(c,'create','attachment',a['id'],x['ledger_id'],f"Receipt “{a['name']}” attached to {x['description'][:60]}",after={'id':a['id'],'expense_id':expense_id,'name':a['name']},batch=batch,source=source)
  return a
 

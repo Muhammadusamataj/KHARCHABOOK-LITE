@@ -33,7 +33,7 @@ class Env:
  def __init__(self,name):
   self.home=Path(tempfile.mkdtemp(prefix=f'kb-{name}-'))
   os.environ['KHARCHABOOK_HOME']=str(self.home)
-  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book'):sys.modules.pop(m,None)
+  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync'):sys.modules.pop(m,None)
   import app;self.app=app
   app.setup()
   self.start()
@@ -101,7 +101,7 @@ class T(unittest.TestCase):
   with v1.connection() as c:c.execute("INSERT INTO expenses(id,ledger_id,date,voucher,description,amount,category,qty) VALUES('real1','plot883','2026-11-05','V3','Real steel',87500,'Material',2)")
   before=sqlite3.connect(home/'kharchabook.sqlite3').execute('SELECT * FROM expenses ORDER BY id').fetchall()
   e=Env.__new__(Env);e.home=home
-  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book'):sys.modules.pop(m,None)
+  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync'):sys.modules.pop(m,None)
   import app;app.setup();self.assertIsNone(app.SAFE_MODE)
   c=sqlite3.connect(home/'kharchabook.sqlite3')
   import store;self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],store.SCHEMA_VERSION)
@@ -116,7 +116,7 @@ class T(unittest.TestCase):
  def test_untouched_legacy_seed_is_flagged_not_deleted(self):
   home=Path(tempfile.mkdtemp());os.environ['KHARCHABOOK_HOME']=str(home)
   spec=importlib.util.spec_from_file_location('v1app2',V1);v1=importlib.util.module_from_spec(spec);spec.loader.exec_module(v1);v1.setup()
-  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book'):sys.modules.pop(m,None)
+  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync'):sys.modules.pop(m,None)
   import app;app.setup()
   c=sqlite3.connect(home/'kharchabook.sqlite3')
   self.assertEqual(c.execute("SELECT count(*) FROM ledgers WHERE is_sample=2").fetchone()[0],2)
@@ -138,7 +138,7 @@ class T(unittest.TestCase):
   data=bytearray(db.read_bytes());data[100:3000]=b'\x07'*2900;db.write_bytes(bytes(data))
   os.environ['KHARCHABOOK_HOME']=str(a.home)
   b=Env.__new__(Env)
-  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book'):sys.modules.pop(m,None)
+  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync'):sys.modules.pop(m,None)
   import app;b.app=app;b.home=a.home;app.setup()
   self.assertTrue(app.SAFE_MODE,'damaged DB detected')
   b.start();self.envs.append(b)

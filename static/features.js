@@ -314,7 +314,9 @@ SECTION.phone = {
           <li>If the computer’s address changed (after a restart of the router), scan the new QR code.</li>
           <li>This is local-network access only. It doesn’t sync to the cloud and doesn’t work over the internet.</li></ol></details>`)}
       ${group('Signed-in devices', s.sessions.length ? s.sessions.slice().reverse().map(x => srow(esc(x.device), `Signed in ${esc(ago(x.created))} · last used ${esc(ago(x.last_seen))}`, `<button class="btn sm" data-revoke="${esc(x.id)}">Sign Out</button>`)).join('') : srow('No devices yet', 'Phones appear here after they sign in.'),
-        `Phones can add, edit and export entries. Backups, restore, categories and settings can only be changed on this computer. Phones are signed out after ${s.session_days?.idle || 30} days without use (or ${s.session_days?.max || 90} days after sign-in).`)}`;
+        `Phones can add, edit and export entries. Backups, restore, categories and settings can only be changed on this computer. Phones are signed out after ${s.session_days?.idle || 30} days without use (or ${s.session_days?.max || 90} days after sign-in).`)}
+      ${group('KharchaBook Android app', (s.sync_devices || []).filter(d => !d.revoked_at).map(d => srow(esc(d.name), `Paired ${esc(ago(d.created))} · last sync ${esc(ago(d.last_seen))}`, `<button class="btn sm" data-syrevoke="${esc(d.id)}">Remove</button>`)).join('') + srow('Pair a phone', s.running ? 'Shows a one-time QR code to scan in the Android app.' : 'Turn on phone access first.', `<button class="btn sm" id="syPair" ${s.running ? '' : 'disabled'}>Pair…</button>`),
+        'The Android app keeps a copy of your registers for offline use and can add new entries and receipts. Everything it sends is encrypted for this computer only. It cannot edit or delete existing entries.')}`;
   },
   bind(){
     $('#phOut')?.addEventListener('click', async () => { await api('logout', {method:'POST'}).catch(() => {}); location.href = '/login'; });
@@ -334,6 +336,16 @@ SECTION.phone = {
       try { await fetch(SECTION.phone.data.url + '/health', {mode: 'no-cors', signal: ctl.signal, cache: 'no-store'}); toast({text: 'Phone access is reachable on this network', sub: 'If a phone still can’t connect, see “Phone can’t connect?”'}); }
       catch(err){ toast({text: 'Not reachable at ' + SECTION.phone.data.url, sub: 'Check the Windows firewall (see tips below)', err: true, duration: 8000}); }
       clearTimeout(t); b.disabled = false; b.textContent = 'Test Connection'; });
+    $('#syPair')?.addEventListener('click', async () => {
+      let d; try { d = await api('lan/sync/pair', {method:'POST'}); } catch(e){ toast({text: e.message, err: true}); return; }
+      const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="syT"><div class="sheet-head"><h2 id="syT">Pair the Android app</h2></div>
+        <div class="sheet-body" style="text-align:center"><p class="muted" style="margin-top:0">On the phone open KharchaBook › Settings › Pair with computer, and scan this code. It works once and expires in ${Math.round(d.expires_in / 60)} minutes.</p>
+        <div style="display:inline-block;background:#fff;padding:10px;border-radius:12px">${d.qr || ''}</div>
+        <details style="text-align:left;margin-top:10px"><summary>Can’t scan? Show pairing text</summary><textarea class="input" readonly rows="3" style="width:100%;margin-top:6px;font-size:12px">${esc(d.text)}</textarea></details></div>
+        <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-close>Done</button></div></div>`);
+      $('[data-close]', sh).addEventListener('click', () => { api('lan/sync/cancel', {method:'POST'}).catch(() => {}); setTimeout(render, 300); });
+    });
+    $$('[data-syrevoke]').forEach(b => b.onclick = async () => { if (!confirm('Remove this phone? It will no longer be able to sync. Voucher numbers it was holding are released.')) return; await api('lan/sync/revoke', {method:'POST', body: JSON.stringify({id: b.dataset.syrevoke})}); toast({text:'Phone removed'}); render(); });
     $$('[data-revoke]').forEach(b => b.onclick = async () => { await api('lan/revoke', {method:'POST', body: JSON.stringify({id: b.dataset.revoke})}); toast({text:'Device signed out'}); render(); });
   }
 };

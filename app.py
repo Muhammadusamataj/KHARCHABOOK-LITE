@@ -10,7 +10,7 @@ from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib
-import store,backup,importer,lan,updates,attachments,project_file
+import store,backup,importer,lan,updates,attachments,project_file,sync
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -90,6 +90,7 @@ def unprotect(blob):
 def backup_password():return unprotect(load_settings().get('backup_password'))
 
 GUARD=lan.Guard(load_settings,update_settings)
+SYNC=sync.Engine(load_settings,update_settings,connection,WORK,VERSION,protect,unprotect,log)   # Android companion
 BACKUP=backup.BackupManager(DB,load_settings,update_settings,BACKUPS,VERSION,log,backup_password)
 AUTO=BACKUP   # name used by older code paths
 UPD={'state':'idle','error':None,'release':None,'progress':0,'staged':None,'checked_at':None}
@@ -178,7 +179,7 @@ def meta(c,lid=None):
   vouchers=[r['voucher'] for r in c.execute("SELECT voucher FROM expenses WHERE ledger_id=? AND voucher<>'' GROUP BY voucher ORDER BY max(created_at) DESC,max(rowid) DESC LIMIT 12",(lid,))]
  recent=store.recent_categories(c,lid) if lid else []
  return {'scope':scope,'categories':cats,'tree':tree,'recent_categories':recent,'suggestions':store.suggestions(c,None,600),'last':last,'vouchers':vouchers,
-         'next_voucher':next_voucher(vouchers),'keywords':importer.KEYWORDS_GENERAL if scope=='general' else importer.KEYWORDS_PLOT,'prefs':store.get_prefs(c)}
+         'next_voucher':sync.skip_reserved(c,lid,next_voucher(vouchers)),'reserved_vouchers':sync.reserved_summary(c,lid),'keywords':importer.KEYWORDS_GENERAL if scope=='general' else importer.KEYWORDS_PLOT,'prefs':store.get_prefs(c)}
 
 def prefs(c):
  try:return store.get_prefs(c)
@@ -230,7 +231,7 @@ def inspect_backup_file(path,name,password=None):
 # ---------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------
-PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login'}
+PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
 LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/attachments/','/api/receipts/')
 
 class Handler(BaseHTTPRequestHandler):
@@ -617,7 +618,7 @@ class Handler(BaseHTTPRequestHandler):
    except Exception:qr=None
   ip=local_ip()
   return {'enabled':bool(l.get('enabled')),'running':bool(srv),'url':url,'qr':qr,'has_passcode':bool((l.get('pass') or {}).get('hash')),
-          'sessions':GUARD.public_sessions(),'error':LAN_SERVER.get('error'),'network_ip':ip,'ip_changed':bool(srv and ip and ip!=LAN_SERVER['ip']),
+          'sessions':GUARD.public_sessions(),'sync_devices':SYNC.public_devices(),'error':LAN_SERVER.get('error'),'network_ip':ip,'ip_changed':bool(srv and ip and ip!=LAN_SERVER['ip']),
           'session_days':{'idle':GUARD.IDLE_DAYS,'max':GUARD.MAX_DAYS}}
 
  def update_state(self):
@@ -638,6 +639,9 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/__quit':
    if self.remote or self.headers.get('X-KB-Token')!=TOKEN:return self.error('Forbidden',403)
    self.send(200,{'ok':True});log('quit requested');threading.Timer(0.3,lambda:os._exit(0)).start();return
+  if p=='/api/sync':            # Android companion: every body is sealed with a per-device key (see sync.py)
+   if not (load_settings().get('lan') or {}).get('enabled'):return self.error('disabled',403)
+   code,out=SYNC.handle(self.body(3_000_000),self.client_address[0]);return self.send(code,out)
   if p=='/api/login':
    d=self.body();tok,err=GUARD.login(self.client_address[0],d.get('passcode'),d.get('device'))
    if err:return self.error(err,401)
@@ -767,7 +771,7 @@ class Handler(BaseHTTPRequestHandler):
    inc=store.connect(dbp)
    try:backup.import_attachment_files(inc,dd/'attachments',ATTACH,lenient=True)
    finally:inc.close()
-   backup.replace_database(DB,dbp)
+   backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')
    with connection() as c:backup.drop_rows_without_files(c,ATTACH)
    with connection() as c:store.hist(c,'restore','backup',None,None,'Undo: data put back as it was before the restore',source='desktop')
    return self.send(200,{'ok':True})
@@ -856,6 +860,17 @@ class Handler(BaseHTTPRequestHandler):
    err=GUARD.set_passcode(self.body().get('passcode'))
    if err:raise store.Invalid(err)
    return self.send(200,self.lan_state())
+  if p=='/api/lan/sync/pair':
+   if not LAN_SERVER.get('srv'):raise store.Invalid('Turn on phone access first.')
+   k=SYNC.pair_start();text='|'.join(['kbpair1',k['server_id'],f"{LAN_SERVER['ip']}:{LAN_SERVER['port']}",k['key'],re.sub(r'[^\w .-]','',socket.gethostname())[:40]])
+   qr=None
+   try:
+    import segno;qr=segno.make(text,error='m').svg_inline(scale=4,border=2,dark='#1d1d1f',light='#ffffff')
+   except Exception:pass
+   return self.send(200,{'qr':qr,'text':text,'expires_in':k['expires_in']})
+  if p=='/api/lan/sync/cancel':SYNC.pair_cancel();return self.send(200,{'ok':True})
+  if p=='/api/lan/sync/revoke':
+   SYNC.revoke(str(self.body().get('id') or ''));return self.send(200,self.lan_state())
   if p=='/api/lan/revoke':
    GUARD.revoke(self.body().get('id') or None);return self.send(200,self.lan_state())
   if p=='/api/branding/set':return self.branding_set(self.body(3_000_000))
@@ -916,7 +931,7 @@ class Handler(BaseHTTPRequestHandler):
    inc=store.connect(pd['db'])
    try:backup.import_attachment_files(inc,Path(pd['dir'])/'attachments',ATTACH,lenient=lenient)   # files first, then the data that refers to them
    finally:inc.close()
-   backup.replace_database(DB,pd['db'])
+   backup.replace_database(DB,pd['db']);SYNC.bump_epoch('restore')
    if lenient:
     with connection() as c:backup.drop_rows_without_files(c,ATTACH)
    with connection() as c:
@@ -938,7 +953,7 @@ class Handler(BaseHTTPRequestHandler):
    res={'ok':True,'mode':'merge','safety':safety,**r}
   ok,msg=store.integrity(DB)
   if not ok:   # should never happen; put the data back
-   dd=Path(tempfile.mkdtemp(dir=WORK));dbp,_=backup.inspect(safety,dd,VERSION);backup.replace_database(DB,dbp)   # its receipt files are already here (nothing is deleted)
+   dd=Path(tempfile.mkdtemp(dir=WORK));dbp,_=backup.inspect(safety,dd,VERSION);backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')   # its receipt files are already here (nothing is deleted)
    raise store.Invalid('The restored data failed verification, so your previous data was put back. ('+msg+')')
   PENDING.pop(d.get('token'),None)
   return self.send(200,res)
