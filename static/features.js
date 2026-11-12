@@ -340,7 +340,7 @@ SECTION.phone = {
       let d; try { d = await api('lan/sync/pair', {method:'POST'}); } catch(e){ toast({text: e.message, err: true}); return; }
       const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="syT"><div class="sheet-head"><h2 id="syT">Pair the Android app</h2></div>
         <div class="sheet-body" style="text-align:center"><p class="muted" style="margin-top:0">On the phone open KharchaBook › Settings › Pair with computer, and scan this code. It works once and expires in ${Math.round(d.expires_in / 60)} minutes.</p>
-        <div style="display:inline-block;background:#fff;padding:10px;border-radius:12px">${d.qr || ''}</div>
+        <div class="qr-pair" aria-hidden="true">${d.qr || ''}</div>
         <details style="text-align:left;margin-top:10px"><summary>Can’t scan? Show pairing text</summary><textarea class="input" readonly rows="3" style="width:100%;margin-top:6px;font-size:12px">${esc(d.text)}</textarea></details></div>
         <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-close>Done</button></div></div>`);
       $('[data-close]', sh).addEventListener('click', () => { api('lan/sync/cancel', {method:'POST'}).catch(() => {}); setTimeout(render, 300); });

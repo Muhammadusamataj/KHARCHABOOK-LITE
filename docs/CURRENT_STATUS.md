@@ -19,3 +19,7 @@ Android APK, offline mobile sync, Tailscale and unrelated ERP remain deferred.
 The Excel date maintenance correction is included in 2.5.1. Preview flags a same-amount, same-direction entry on the reversed day/month for review while keeping the date stored in a genuine Excel cell. An unresolved explicit date stops carry into subsequent blank rows. No historical records were corrected.
 
 The follow-up duplicate audit also corrected changed-amount matching, stale preview revalidation and the sign shown for existing adjustments in preview comparisons.
+
+## Android companion branch — 2026-11-12
+
+A separate development clone holds **2.6.0 (Android companion sync)** on branch `feature/android-sync`, built on the verified 2.5.2 working tree. It adds `sync.py` and a pairing section in Settings › Phone Access. Schema 5 and backup format 2 are unchanged. The matching Android app source is a separate project (`KharchaBook_Dev\android`). 2.6.0 is an unreleased candidate: unsigned, not Sandbox-update-tested, and not yet tested with a physical phone. See the 2.6.0 section of `QUALITY_TRACKER.md`. The 2.5.2 release remains on hold in the original checkout.

@@ -1,5 +1,15 @@
 # Changelog — KharchaBook Lite
 
+## 2.6.0 — Android companion sync (unreleased candidate)
+
+- New `sync.py`: one sealed endpoint (`POST /api/sync`) on the existing phone-access listener for the KharchaBook Lite Android app. Every request and reply is AES-256-GCM encrypted with a per-phone key; pairing uses a one-time QR code shown in Settings › Phone Access. Phones can be removed there.
+- The phone can only add entries and receipts (and fill in a blank voucher number once). It cannot edit or delete. Each write is idempotent by operation id, so retries never duplicate. Phone entries appear in History with source "phone" and the existing Undo.
+- Voucher numbers: the PC reserves numbers per Plot register for a paired phone; the desktop "Next voucher" suggestion skips reserved numbers. Nothing is renumbered. Removing a phone releases its unused numbers.
+- Receipts arrive in verified chunks (size + SHA-256) with a phone-supplied attachment id.
+- A Replace restore raises a sync epoch so phones review entries that are no longer on the PC instead of replaying them.
+- Additive tables `sync_ops` and `sync_vouchers` are created on first use. SQLite schema stays 5 and backup format stays 2. Paired-phone keys are kept in settings.json (DPAPI-protected), never in backups.
+- The PC can relay signed Android update files placed in `<data>/AndroidUpdates`; the phone verifies them itself.
+
 ## 2.5.2 — Project File and handover maintenance
 
 - Project File keeps entries without receipts visible in voucher order and distinguishes them from attached bills. Search can combine the project name with a voucher or document type. A voucher search for V2 excludes V20.

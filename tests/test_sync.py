@@ -252,6 +252,18 @@ class Sync(unittest.TestCase):
   st,r,_=self.e.post('/api/restore/apply',{'token':ins['token'],'mode':'merge'});self.assertEqual(st,200,r)
   self.assertEqual(len(self.ledger(self.plot)['items']),1)
 
+ # ---- Android app updates are only relayed; the phone does the verifying
+ def test_android_update_files_are_relayed_byte_identical_and_names_are_confined(self):
+  self.assertEqual(self.p.call('apk_manifest')[1],{'available':False})
+  d=self.e.home/'AndroidUpdates';d.mkdir();apk=os.urandom(900_000)
+  (d/'kharchabook-android-updates.json').write_bytes(b'{"signed":"list"}');(d/'kharchabook-android-updates.json.sig').write_bytes(b'c2ln\n');(d/'KharchaBook-Lite-Android-1.0.1.apk').write_bytes(apk)
+  m=self.p.call('apk_manifest')[1];self.assertTrue(m['available']);self.assertEqual(base64.b64decode(m['manifest']),b'{"signed":"list"}')
+  first=self.p.call('apk_chunk',{'apk':'KharchaBook-Lite-Android-1.0.1.apk','index':0})[1];got=base64.b64decode(first['data'])
+  for i in range(1,first['total']):got+=base64.b64decode(self.p.call('apk_chunk',{'apk':'KharchaBook-Lite-Android-1.0.1.apk','index':i})[1]['data'])
+  self.assertEqual(got,apk);self.assertEqual(first['size'],len(apk))
+  for bad in('../settings.json','..\\kharchabook.sqlite3','kharchabook-android-updates.json','C:/Windows/x.apk'):
+   self.assertIn(self.p.call('apk_chunk',{'apk':bad,'index':0})[1].get('error'),('bad_request',),bad)
+  self.assertEqual(self.p.call('apk_chunk',{'apk':'missing.apk','index':0})[1]['error'],'not_found')
  # ---- size
  def test_realistic_register_pull_and_bulk_push(self):
   c=sqlite3.connect(self.e.home/'kharchabook.sqlite3')

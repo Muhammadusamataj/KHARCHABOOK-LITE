@@ -33,6 +33,10 @@ Latest explicit owner instructions > verified current source code and tests > up
 
 The owner's latest consolidated instruction authorizes six sequential phases on `quality/master`, starting with P0 financial/import/date integrity. `docs/QUALITY_TRACKER.md` is the single active issue tracker. Historical trackers are evidence only. The separate `feature/print-bills` stays frozen; preserve its existing implementation for phase 4. Bulk Delete and Project File are approved in phases 3/5; Android/offline sync/Tailscale remain excluded. Use disposable databases, verify each phase and record blockers honestly; do not stop safe authorized work merely because genuine legacy fixtures, physical devices or release signing are unavailable. Publishing/security-sensitive release actions still require their documented gates.
 
+## Android companion (approved 2026-11-12)
+
+The owner approved a KharchaBook Lite Android app with offline entry and LAN sync. This overrides the earlier "Android/offline sync excluded" notes for the `feature/android-sync` branch only. Tailscale/internet sync, cloud services and background sync remain excluded. Rules: the PC stays authoritative; the phone only adds entries and receipts; no separate phone voucher series; nothing is renumbered; do not start the Android emulator. Read `sync.py` and the 2.6.0 section of `docs/QUALITY_TRACKER.md` before touching sync.
+
 ## Current handoff
 
 The owner reports running 2.5.1. The Project File maintenance candidate is 2.5.2/schema 5. Read `docs/CURRENT_STATUS.md`, `docs/MASTER_QUALITY_HANDOFF.md` and `docs/QUALITY_TRACKER.md` for Windows build, disposable upgrade evidence and remaining gates. Preserve the frozen Print Bills branch, `updates.py`, `packaging/release_tool.py` and the trusted key. Use only the existing authorized signing environment.

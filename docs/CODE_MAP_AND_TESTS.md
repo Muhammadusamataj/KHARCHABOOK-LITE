@@ -54,3 +54,10 @@ Run `python -m unittest discover -s tests -v` after installing the runtime depen
 
 ## Physical environment gaps
 The packaged tests include Wine + Chromium simulations. Real Windows Edge/WebView window placement, display scaling, clipboard interaction with actual Excel, and physical phone gestures/camera should be checked on owner's real devices. Google Drive for Desktop upload completion is a separate observation from successfully writing to the configured folder.
+
+## Android companion sync (2.6.0 candidate)
+
+- `sync.py` — `Engine.handle()` is the only entry point (`POST /api/sync`). Pairing (`pair_start`, `_pair`), sealed routes (`hello`, `pull`, `push`, `blob`, `apk_manifest`, `apk_chunk`), voucher reservation (`reserve`, `skip_reserved`, `release_device`), register snapshots (`ledger_rows`, `ledger_hash`). Read its module docstring before changing anything.
+- `app.py` hooks: `SYNC` engine, `/api/sync`, `/api/lan/sync/pair|cancel|revoke` (local only), `meta()` voucher suggestion, `SYNC.bump_epoch` after Replace restore.
+- `tests/test_sync.py` — a simulated phone (`Phone` class) speaking the real wire protocol.
+- The Android app and its Windows-run integration tests live in the separate Android source.

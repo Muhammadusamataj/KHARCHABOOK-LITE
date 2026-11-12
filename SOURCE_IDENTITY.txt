@@ -1,5 +1,5 @@
-KharchaBook Lite 2.5.2 maintenance candidate source
-Branch: quality/master
+KharchaBook Lite 2.6.0 Android-sync candidate source (built on the verified 2.5.2 maintenance candidate)
+Branch: feature/android-sync (from quality/master)
 Original 2.5.0 candidate archive commit: 5381904846d3d7a530e5cc60afba4fbc91e3811b
 Extracted 2.5.0 local recovery snapshot: 1e4530c
 Data schema: 5
