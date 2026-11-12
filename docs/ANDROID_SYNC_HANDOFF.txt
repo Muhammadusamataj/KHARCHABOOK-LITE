@@ -22,13 +22,28 @@ VERIFIED ON WINDOWS (automated, disposable data)
   visual appearance is NOT verified). The phone screens ran with a browser stand-in for the Android plugins.
   Release APK builds and is signed (apksigner verify OK). Windows installer builds; packaged exe reports 2.6.0.
 
-NOT VERIFIED - NEEDS THE OWNER'S PHONE (USB debugging or manual install)
-  1. Install APK; app opens; on-device SQLite adapter (executeSet batches) works; data survives force-stop and reboot.
-  2. Camera capture and file picker; receipt bytes equal on phone and PC (compare SHA-256).
-  3. QR pairing with the real scanner; sync over real Wi-Fi from the phone; behaviour with PC off, then on.
-  4. 20 offline entries on the phone -> exactly 20 on a DISPOSABLE Windows instance.
-  5. Software Updates: choose ZIP -> verify -> Android install prompt -> data kept (needs a 1.0.1 test build).
-  6. Visual check of every screen, dark mode, keyboard behaviour, back button.
+VERIFIED ON THE OWNER'S PHONE (vivo V2427, Android 16, USB; debug-signed build of the same code; disposable
+packaged 2.6.0 server with sample data; driven through the real screens with android/tools/device.mjs)
+  - Installs and opens; on-device SQLite works including large atomic batches.
+  - Paired over real Wi-Fi with a typed one-time code; registers synced; reserved numbers V4-V8 offered.
+  - PC server stopped: 20 entries entered through the real form (one 3-line voucher on V4 with an adjustment,
+    7 without a number, 10 in a General register). Totals on the phone correct (+67,121 and +5,500).
+  - Force-stop and reopen: all 20 still pending. Server restarted: synced; PC had exactly 13 + 10 entries, distinct
+    ids, totals 519,621 and 5,500 equal to an independent sum, 20 phone-source history rows, V4 on three lines.
+  - Camera: 3072x4096 JPEG, 4,094,802 bytes; SHA-256 identical in the phone's private storage and on the PC
+    (d310d2ce...5303c); attached to the right entry (V5).
+  - Ledger screen checked by screenshot in dark mode.
+  The test build and its sample data were then removed from the phone. One defect found and fixed afterwards
+  (default category was the first in the list, e.g. "Salary"); the rebuilt release APK was NOT re-run on the phone.
+
+STILL NOT VERIFIED ON A PHONE
+  1. The release-signed APK itself (only the debug-signed build of the same code ran).
+  2. QR pairing with the real scanner (needs a person to point the camera); file picker; PDF receipt from the phone.
+  3. Persistence after a full phone reboot (force-stop was tested).
+  4. Software Updates: choose ZIP -> verify -> Android install prompt -> data kept (needs a 1.0.1 test build and a
+     person to confirm Android's prompt). Update download from the PC.
+  5. Automatic sync on resume and automatic rediscovery after a real PC address change, from the phone.
+  6. Light mode, keyboard behaviour, back button, remaining screens visually.
   Do not start the Android emulator (owner instruction; the PC cannot run it).
 
 NOT DONE - WINDOWS RELEASE GATES
