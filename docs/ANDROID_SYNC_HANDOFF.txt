@@ -1,0 +1,54 @@
+KHARCHABOOK LITE - ANDROID COMPANION + WINDOWS SYNC: HANDOFF (Claude, 2026-11-12)
+=====================================================================================
+
+STATUS: development candidate. NOT released, NOT installed anywhere, NOT tested on a physical phone.
+
+WHERE THINGS ARE
+  C:\Users\abc\KharchaBook_Dev\windows    Windows 2.6.0 candidate. Git clone, branch feature/android-sync.
+                                           226a589 = verified 2.5.2 working tree (baseline); later commits = sync work.
+  C:\Users\abc\KharchaBook_Dev\android    Android app 1.0.0 (com.kharchabook.lite). Own Git repository.
+  C:\Users\abc\KharchaBook_Dev\release-candidate   Candidate files (see its README).
+  C:\Users\abc\KharchaBook_Keys\android   PRIVATE: Android release keystore + Android update-signing key. Back up. Never ship.
+  Untouched: original Windows checkout (22 uncommitted 2.5.2 files), the 2.5.2 safety copy, live app and live data,
+             the Windows update key on I:\ (not read or used in this work), the stable published update folder.
+
+VERIFIED ON WINDOWS (automated, disposable data)
+  Windows full regression on 2.6.0: 146 tests, 141 passed, 5 legacy-fixture skips, 0 failures.
+  tests/test_sync.py: 27 passed.
+  Android core against the real server code (android/test/run.mjs): 15 passed.
+  Android update checks (test/update.mjs): 6 passed. Python signer -> JS verifier interop (test/staged.mjs): passed.
+  Real Wi-Fi listener pair + sync (test/lan.mjs): passed against source and against the packaged 2.6.0 exe.
+  Desktop pairing sheet and all phone screens exercised in a desktop browser by DOM checks (no screenshots, so
+  visual appearance is NOT verified). The phone screens ran with a browser stand-in for the Android plugins.
+  Release APK builds and is signed (apksigner verify OK). Windows installer builds; packaged exe reports 2.6.0.
+
+NOT VERIFIED - NEEDS THE OWNER'S PHONE (USB debugging or manual install)
+  1. Install APK; app opens; on-device SQLite adapter (executeSet batches) works; data survives force-stop and reboot.
+  2. Camera capture and file picker; receipt bytes equal on phone and PC (compare SHA-256).
+  3. QR pairing with the real scanner; sync over real Wi-Fi from the phone; behaviour with PC off, then on.
+  4. 20 offline entries on the phone -> exactly 20 on a DISPOSABLE Windows instance.
+  5. Software Updates: choose ZIP -> verify -> Android install prompt -> data kept (needs a 1.0.1 test build).
+  6. Visual check of every screen, dark mode, keyboard behaviour, back button.
+  Do not start the Android emulator (owner instruction; the PC cannot run it).
+
+NOT DONE - WINDOWS RELEASE GATES
+  a. Sign the 2.6.0 update manifest (sequence 9, min-version 2.5.1, schema 5). Requires the owner's approval to use
+     the existing Ed25519 key at I:\kharchabook-release-signing-key.pem with packaging/release_tool.py.
+  b. Windows Sandbox Settings update test 2.5.1/2.5.2 -> 2.6.0 on disposable data (Codex's update-lab scripts are in
+     the original checkout's .venv\update-lab-252 and the safety copy's evidence_logs).
+  c. Edge browser suites for the desktop UI were not rerun on 2.6.0.
+  d. 2.5.2 itself was never released; 2.6.0 contains all of 2.5.2.
+
+KNOWN ISSUES / DECISIONS FOR THE OWNER
+  - Pre-existing flaky test (about 1 run in 10, also on untouched 2.5.2): test_csrf_and_dns_rebinding_blocked.
+  - Reserved voucher numbers leave gaps if a phone never uses them; removing the phone in Settings releases them.
+    A paired phone holds up to 5 numbers per Plot register it has opened.
+  - Existing desktop behaviour drops zero padding in the next-voucher suggestion (P-0041 -> P-42); unchanged.
+  - Phone category choice is limited to the PC's list (new categories are added on the PC).
+  - LAN traffic is encrypted (AES-256-GCM) but has no forward secrecy; the device key sits in app-private storage.
+  - The APK is about 44 MB because it carries native libraries for four CPU types.
+  - Receipts on the phone cannot be viewed for entries that came from the PC (only counts are shown).
+
+HOW TO RESUME
+  Read windows\AGENTS.md, windows\sync.py (docstring), windows\docs\QUALITY_TRACKER.md (2.6.0 section),
+  android\AGENTS.md and android\README.md. Run the test commands in android\README.md before changing anything.
