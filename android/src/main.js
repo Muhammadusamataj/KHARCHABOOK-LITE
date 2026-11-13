@@ -1,0 +1,438 @@
+// KharchaBook Lite for Android — screens. All data comes from the phone's own database (src/core/store.js).
+import { Store, today, signed, defaultCategory } from './core/store.js';
+import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED } from './core/sync.js';
+import { verifyManifest, selectRelease, checkApk, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
+import { TRUSTED_UPDATE_KEYS } from './update_key.js';
+import { b64, unb64, sha256Hex } from './core/crypto.js';
+import { openDb, http, files, takePhoto, scanQr, discoverPairing, appInfo, App, KbUpdate, Filesystem, Directory } from './platform.js';
+import { unzipSync } from 'fflate';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => 'Rs ' + Math.round(Number(n) || 0).toLocaleString('en-PK');
+const dmy = d => { const [y, m, dd] = String(d || '').split('-'); return y ? `${dd}/${m}/${y}` : ''; };
+const ago = iso => { if (!iso) return 'never'; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return dmy(iso.slice(0, 10)); };
+const I = {
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00-1.2-2.9H3a2 2 0 110-4h.1a1.7 1.7 0 001.2-2.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 002.9-1.2V3a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 001.2 2.9h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>',
+  sync: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0014.5 4.5L20 16m0 4v-4h-4"/></svg>',
+};
+let store, engine, info = { version: '0', build: 0 }, route = { name: 'home' }, lastAuto = 0, previewDownloading = false;
+
+function toast(text, bad) { const t = $('#toast'); t.innerHTML = `<div class="${bad ? 'bad' : ''}">${esc(text)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => { t.innerHTML = ''; }, bad ? 5000 : 2600); }
+function sheet(html) { const l = $('#layer'); l.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; l.onclick = e => { if (e.target === l || e.target.closest('[data-close]')) closeSheet(); }; return l.firstChild; }
+function closeSheet() { $('#layer').innerHTML = ''; }
+function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); $('#cfYes', s).onclick = () => { closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
+const go = (name, p = {}) => { route = { name, ...p }; render(); window.scrollTo(0, 0); };
+async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
+
+// ---- sync
+async function syncNow(manual) {
+  const st = await engine.state(); if (!st.paired) { if (manual) toast('Pair this phone with the computer first.', true); return; }
+  lastAuto = Date.now(); const p = engine.sync(); refreshBar(); const r = await p;
+  if (manual) toast(r.ok ? 'Up to date with the computer' : r.error, !r.ok);
+  if (['home', 'ledger', 'settings'].includes(route.name) && !$('#layer').firstChild) render(); else refreshBar();
+}
+const autoSync = () => { if (Date.now() - lastAuto > 20000) syncNow(false); };
+async function barHtml() {
+  const st = await engine.state(), c = await store.counts();
+  if (!st.paired) return `<div class="sync"><span class="dot"></span><div class="t"><b>Not paired with a computer</b><span>Entries are saved on this phone until you pair.</span></div><button class="btn sm primary" data-go="settings">Pair</button></div>`;
+  const waiting = c.pending + c.files + c.edits_waiting, parts = [];
+  if (c.edits_waiting) parts.push(`${c.edits_waiting} proposed edits waiting`);
+  if (c.pending) parts.push(`${c.pending} ${c.pending === 1 ? 'entry' : 'entries'} waiting`); if (c.files) parts.push(`${c.files} receipt${c.files === 1 ? '' : 's'} waiting`);
+  if (c.failed + c.files_failed) parts.push(`${c.failed + c.files_failed} failed`); if (c.attention) parts.push(`${c.attention} need review`);
+  const needsReview = c.failed + c.files_failed + c.attention;
+  const cls = st.syncing ? 'busy' : st.last_error || needsReview ? 'bad' : 'ok';
+  const title = st.syncing ? (st.progress || 'Syncing…') : needsReview ? 'Needs attention' :
+    st.last_error ? (waiting ? 'Saved locally · waiting for connection' : 'Computer unavailable') :
+    waiting ? 'Waiting to sync' : st.last_sync ? 'Synced to Windows' : 'Ready to sync';
+  const sub = st.syncing ? '' : (st.last_error ? esc(st.last_error) + ' · ' : '') + 'Last sync ' + esc(ago(st.last_sync)) + (parts.length ? ' · ' + esc(parts.join(', ')) : '');
+  return `<div class="sync"><span class="dot ${cls}"></span><div class="t"><b>${esc(title)}</b><span>${sub}</span></div><button class="btn sm" id="syncBtn" ${st.syncing ? 'disabled' : ''}>Sync now</button></div>`
+    + (st.epoch_notice ? `<div class="notice">${esc(st.epoch_notice)} <button class="btn sm" id="epochOk">OK</button></div>` : '');
+}
+async function refreshBar() { const el = $('#syncBar'); if (!el) return; el.innerHTML = await barHtml(); bindBar(); }
+function bindBar() {
+  $('#syncBtn')?.addEventListener('click', () => syncNow(true));
+  $('#epochOk')?.addEventListener('click', async () => { await store.setMeta('epoch_notice', ''); refreshBar(); });
+  $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+}
+const statusChip = r => r.status === 'pending' ? `<span class="chip pending">${r.sent ? 'Waiting for Windows confirmation' : 'Saved locally'}</span>` : r.status === 'failed' ? '<span class="chip bad">Failed</span>' : r.status === 'conflict' ? '<span class="chip bad">Conflict</span>'
+  : r.status === 'missing' ? '<span class="chip bad">Not on computer</span>' : r.confirmed ? '' : '<span class="chip ok">Synced</span>';
+
+// ---- registers
+async function Home() {
+  const ls = await store.ledgers();
+  const groups = [['Plot registers', ls.filter(l => l.type === 'plot')], ['General registers', ls.filter(l => l.type !== 'plot')]];
+  $('#app').innerHTML = `<div class="bar"><h1>KharchaBook</h1><button class="icon-btn" id="hSet" aria-label="Settings">${I.gear}</button></div>
+    <div class="page"><div id="syncBar">${await barHtml()}</div>
+    ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<div class="label">${t}</div><div class="card">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
+      <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div>`).join('')
+      : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}</div>`;
+  $('#hSet').onclick = () => go('settings'); $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l })); bindBar();
+}
+
+function createdTime(raw) {
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/.test(raw)) return NaN;
+  return Date.parse(raw.includes(' ') ? raw.replace(' ', 'T') + 'Z' : raw);
+}
+function createdLabel(raw) {
+  const time = createdTime(raw);
+  return Number.isFinite(time) ? new Date(time).toLocaleString('en-PK') : 'Unknown';
+}
+async function Ledger() {
+  const q = route.q || '', v = await store.view(route.id, q);
+  if (!v.ledger) return go('home');
+  const act = await store.meta('active_ledgers', []);
+  if (v.ledger.type === 'plot' && !act.includes(route.id)) { await store.setMeta('active_ledgers', [...act.filter(x => x !== route.id).slice(-7), route.id]); setTimeout(() => syncNow(false), 0); }   // voucher numbers are reserved (on the next sync, started now) only for registers you actually use
+  const t = v.totals, added = route.added || '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const start = new Date(today), end = new Date(today);
+  start.setDate(start.getDate() - ({today:0,yesterday:1,week:6}[added] ?? 0));
+  end.setDate(end.getDate() + (added === 'yesterday' ? 0 : 1));
+  const list = v.items.filter(row => {
+    if (!added) return true;
+    const created = createdTime(row.created_at);
+    return created >= +start && created < +end;
+  }).reverse();
+  const sortTime = row => {
+    const time = createdTime(row.created_at);
+    return Number.isFinite(time) ? time : -Infinity;
+  };
+  if (route.recent) list.sort((a,b) => sortTime(b) - sortTime(a));
+  const filtered = v.filtered || !!added;
+  $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="lBack" aria-label="Back">${I.back}</button><h1>${esc(v.ledger.name)}</h1></div>
+    <div class="page"><div id="syncBar">${await barHtml()}</div>
+    <div class="card"><div class="totals"><div><div class="k">On the computer (confirmed)</div><div class="v num">${money(t.computer)}</div></div>
+      <div><div class="k">Not yet on the computer</div><div class="v num">${t.unsynced_count ? (t.unsynced_net < 0 ? '−' : '+') + ' ' + money(Math.abs(t.unsynced_net)) : '—'}</div></div>
+      ${t.unsynced_count ? `<div class="wide"><div class="k">Expected total after sync (${t.unsynced_count} phone ${t.unsynced_count === 1 ? 'entry' : 'entries'})</div><div class="v num">${money(t.computer + t.unsynced_net)}</div></div>` : ''}
+      ${t.attention ? `<div class="wide"><span class="chip bad">${t.attention} need review</span> <span class="small muted">not included in any total</span></div>` : ''}</div></div>
+    <input class="search" id="lQ" type="search" placeholder="Search description, voucher, category or amount" value="${esc(q)}" aria-label="Search this register">
+    <label class="small muted" for="lOrder">Sort by</label> <select class="input" id="lOrder"><option value="date">Expense date</option><option value="recent" ${route.recent ? 'selected' : ''}>Recently added first</option></select>
+    <label class="small muted" for="lAdded">Entry creation date</label> <select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select>
+    ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
+    <button class="btn" id="lDocs">Supporting Documents</button><div class="card" id="lList">${list.length ? list.slice(0, route.limit || 300).map(rowHtml).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
+    ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</div>
+    <div class="fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>`;
+  $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
+  $('#lDocs').onclick = () => openComputerFiles(v.ledger.id);
+  $('#lReceipt').onclick = async event => {
+    const button = event.currentTarget, ledger = route.id;
+    button.disabled = true;
+    try {
+      const receipt = await takePhoto();
+      if (route.name === 'ledger' && route.id === ledger) go('entry',{ledger,firstReceipt:receipt});
+      else await files.remove(receipt.path);
+    } catch (err) {
+      if (!/cancel/i.test(err.message || '')) toast(err.message || String(err),true);
+    } finally { button.disabled = false; }
+  };
+  $('#lAdded').onchange = e => { route.added = e.target.value; render(); };
+  $('#lClear')?.addEventListener('click', () => { route.q = ''; route.added = ''; render(); });
+  $('#lOrder').onchange = e => { route.recent = e.target.value === 'recent'; render(); };
+  $('#lMore')?.addEventListener('click', () => { route.limit = (route.limit || 300) + 600; render(); });
+  let tm; $('#lQ').oninput = e => { clearTimeout(tm); tm = setTimeout(async () => { route.q = e.target.value; await render(); const i = $('#lQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
+  $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar();
+}
+function rowHtml(r) {
+  const adj = r.direction === 'adjustment', meta = [dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : ''].filter(Boolean).join(' · ');
+  return `<button class="item" data-e="${esc(r.id)}"><div class="m"><b>${esc(r.description)}</b><span>${meta}</span><div>${statusChip(r)}${!r.voucher && r.provisional ? `<span class="chip pending">${r.voucher_new ? 'Voucher ' + esc(r.voucher_new) + ' sending' : 'Voucher number pending'}</span>` : ''}${r.att ? `<span class="chip">${r.att} receipt${r.att === 1 ? '' : 's'}${r.files_open ? ' · sending' : ''}</span>` : ''}${r.origin === 'phone' && r.confirmed ? '<span class="chip acc">From this phone</span>' : ''}</div></div>
+    <div class="e"><b class="num ${adj ? 'adj' : ''}">${adj ? '−' : ''}${money(r.amount)}</b>${adj ? '<span>adjustment</span>' : ''}</div></button>`;
+}
+async function openComputerFiles(ledger, expense){
+  try {
+    const {items,relayed} = await engine.requestFile('files_list',{ledger_id:ledger,expense_id:expense});
+    const s = sheet(`<h2>${expense ? 'Receipts on Windows' : 'Supporting Documents'}</h2><div class="list">${items.map((item,i) =>
+      `<button class="item" data-file-index="${i}">${esc(item.title || item.name)} · ${Math.ceil(item.size/1024)} KB</button>`).join('') || '<p>No files attached.</p>'}</div><p id="pcFileStatus" role="status"></p><button class="btn" data-close>Close</button>`);
+    $$('[data-file-index]',s).forEach(button => button.onclick = async () => {
+      const item=items[Number(button.dataset.fileIndex)], status=$('#pcFileStatus',s);
+      if (previewDownloading){ status.textContent='A file is already downloading.'; return; }
+      previewDownloading = true;
+      $$('[data-file-index]',s).forEach(b => b.disabled=true);
+      try {
+        if (!Number.isSafeInteger(item.size) || item.size<=0 || item.size>25*1024*1024) throw new Error('File exceeds the phone viewing limit.');
+        const bytes=new Uint8Array(item.size);
+        const download = async useRelay => {
+          const chunkSize=useRelay ? 384*1024 : 600000, total=Math.ceil(item.size/chunkSize);
+          for (let index=0;index<total;index++){
+            status.textContent=`Downloading ${index+1} of ${total}…`;
+            const request={ledger_id:ledger,id:item.id,index};
+            const part=useRelay ? await engine.requestFile('file_chunk',request,true) : await engine.call('file_chunk',request);
+            const data=unb64(part.data);
+            if (part.index!==index || part.total!==total || part.size!==item.size || data.length!==Math.min(chunkSize,item.size-index*chunkSize))
+              throw new Error('The downloaded file was incomplete.');
+            bytes.set(data,index*chunkSize);
+          }
+        };
+        if (relayed) await download(true);
+        else {
+          try { await download(false); }
+          catch (err) {
+            if (!(err instanceof SyncUnavailable) || !await engine.relayClient()) throw err;
+            status.textContent='Direct download interrupted. Restarting through the relay…';
+            await download(true);
+          }
+        }
+        if (await sha256Hex(bytes)!==item.sha256) throw new Error('The downloaded file failed verification.');
+        const ext=String(item.name || '').match(/\.[a-z0-9]{1,8}$/i)?.[0] || '.bin';
+        const path='pc-preview/preview'+ext;
+        try { await Filesystem.rmdir({path:'pc-preview',directory:Directory.Cache,recursive:true}); } catch {}
+        await Filesystem.mkdir({path:'pc-preview',directory:Directory.Cache,recursive:true});
+        const step=384*1024;
+        await Filesystem.writeFile({path,directory:Directory.Cache,data:b64(bytes.subarray(0,step))});
+        for(let offset=step;offset<bytes.length;offset+=step)
+          await Filesystem.appendFile({path,directory:Directory.Cache,data:b64(bytes.subarray(offset,offset+step))});
+        const {uri}=await Filesystem.getUri({path,directory:Directory.Cache});
+        await KbUpdate.openPreview({path:uri,mime:item.mime});
+        status.textContent='Verified and opened.';
+      } catch (e) { status.textContent=e.message || String(e); }
+      finally { previewDownloading = false; $$('[data-file-index]',s).forEach(b => b.disabled=false); }
+    });
+  } catch (e) { toast(e.message || String(e),true); }
+}
+async function detail(id, r) {
+  const mine = await store.local(id), fs = mine ? await store.filesFor(id) : [], can = store.canChange(mine), led = await store.ledger(route.id);
+  const queued = r.confirmed ? await store.committedEdit(id) : null;
+  const mayEdit = r.confirmed && mine?.status === 'synced' && Number.isSafeInteger(r.revision) && !queued;
+  const s = sheet(`<h2>${esc(r.description)}</h2><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
+    <dt>Amount</dt><dd class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}${r.direction === 'adjustment' ? ' (adjustment)' : ''}</dd><dt>Category</dt><dd>${esc(r.category || '—')}${r.subcategory ? ' › ' + esc(r.subcategory) : ''}</dd>
+    ${r.qty && (r.qty !== 1 || r.unit || r.rate) ? `<dt>Quantity</dt><dd>${r.qty} ${esc(r.unit || '')}${r.rate != null ? ' @ ' + r.rate : ''}</dd>` : ''}
+    <dt>Status</dt><dd>${r.confirmed ? 'On the computer' + (r.origin === 'phone' ? ' (added from this phone)' : '') : statusChip(r)}${mine && mine.error ? `<div class="small" style="color:var(--danger)">${esc(mine.error)}</div>` : ''}</dd></dl>
+    ${r.confirmed && r.att ? '<button class="btn" id="dPcFiles">View Windows receipts</button>' : ''}
+    ${fs.length ? `<div class="thumbs" style="margin-bottom:12px">${fs.map(f => `<div class="thumb">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF'}<span class="chip ${f.status === 'synced' ? 'ok' : f.status === 'pending' ? 'pending' : 'bad'}" style="position:absolute;bottom:2px;left:2px;margin:0">${f.status === 'synced' ? 'Sent' : f.status === 'pending' ? 'Waiting' : 'Failed'}</span></div>`).join('')}</div>` : ''}
+    ${!r.confirmed && !can && mine && mine.status === 'pending' ? '<p class="small muted" style="margin-bottom:10px">This entry was sent and is waiting for the computer to confirm. It can be changed again after the next sync.</p>' : ''}
+    ${queued ? `<p role="status">${!['conflict','failed'].includes(queued.status)?'Edit saved locally. Waiting for Windows confirmation.':esc(queued.error)}</p>${!['conflict','failed'].includes(queued.status)?'':'<button class="btn" id="dDiscardEdit">Discard proposed edit</button>'}` : ''}
+    ${mayEdit ? '<button class="btn" id="dCommittedEdit">Edit synced entry</button>' : ''}
+    <div class="row-btns">${can ? '<button class="btn" id="dEdit">Edit</button><button class="btn danger" id="dDel">Delete</button>' : ''}
+    ${mine && led.type === 'plot' && !mine.voucher && !mine.voucher_new && !['discarded', 'deleted_pc', 'conflict'].includes(mine.status) ? '<button class="btn" id="dV">Give voucher number</button>' : ''}
+    ${mine && mine.status === 'missing' ? '<button class="btn primary" id="dResend">Send again</button>' : ''}${mine && ['missing', 'conflict'].includes(mine.status) ? '<button class="btn danger" id="dDiscard">Remove from phone</button>' : ''}
+    <button class="btn" data-close style="margin-left:auto">Close</button></div>`);
+  $('#dPcFiles',s)?.addEventListener('click', () => openComputerFiles(led.id,id));
+  $('#dCommittedEdit',s)?.addEventListener('click', () => { closeSheet(); go('entry',{ledger:r.ledger_id,committed:r}); });
+  $('#dDiscardEdit',s)?.addEventListener('click', async () => {
+    if (!await confirmSheet('Discard proposed edit?', 'The Windows entry will stay as it is.', 'Discard', true)) return;
+    await store.discardCommittedEdit(id); await render();
+  });
+  $('#dEdit', s)?.addEventListener('click', () => { closeSheet(); go('entry', { ledger: route.id, edit: id }); });
+  $('#dDel', s)?.addEventListener('click', async () => { if (!await confirmSheet('Delete this entry?', 'It has not reached the computer, so it will be removed completely.', 'Delete', true)) return; for (const p of await store.deleteLocal(id)) await files.remove(p).catch(() => {}); toast('Entry deleted'); render(); });
+  $('#dResend', s)?.addEventListener('click', async () => { await store.resend(id); closeSheet(); toast('It will be sent on the next sync'); render(); syncNow(false); });
+  $('#dDiscard', s)?.addEventListener('click', async () => { if (!await confirmSheet('Remove from this phone?', 'The entry will not be sent to the computer.', 'Remove', true)) return; await store.discard(id); render(); });
+  $('#dV', s)?.addEventListener('click', async () => {
+    const free = await store.freeVouchers(route.id);
+    const v = sheet(`<h2>Voucher number</h2><p class="muted small" style="margin-bottom:10px">Use the number you write on the paper bill. Numbers shown below are reserved for this phone by the computer.</p><input class="input" id="vIn" placeholder="e.g. V125" maxlength="60">
+      <div class="vchips">${free.map(x => `<button data-v="${esc(x)}">${esc(x)}</button>`).join('') || '<span class="small muted">No reserved numbers yet. Sync with the computer to get some.</span>'}</div><div class="err" id="vErr"></div>
+      <div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn primary" id="vOk" style="flex:1">Save</button></div>`);
+    $$('[data-v]', v).forEach(b => b.onclick = () => { $('#vIn', v).value = b.dataset.v; });
+    $('#vOk', v).onclick = async () => { try { await store.assignVoucher(id, $('#vIn', v).value); closeSheet(); render(); syncNow(false); } catch (e) { $('#vErr', v).textContent = e.message; } };
+  });
+}
+
+// ---- add / edit
+async function Entry() {
+  const led = await store.ledger(route.ledger); if (!led) return go('home');
+  const plot = led.type === 'plot', editing = route.committed || (route.edit ? await store.local(route.edit) : null);
+  const cats = await store.categories(led.type), sugg = await store.suggestions(), free = plot ? await store.freeVouchers(led.id) : [];
+  const lastV = plot ? ((await store.db.query(`SELECT voucher FROM local WHERE ledger_id=? AND voucher<>'' ORDER BY created_at DESC, rowid DESC LIMIT 1`, [led.id]))[0]?.voucher || '') : '';
+  // `neutral` MUST be defined before `st`: creating the form state calls blank(), which reads it.
+  // (1.0.0/1.0.1 candidates had these two statements the other way round: "Cannot access 'neutral' before initialization".)
+  const neutral = defaultCategory(cats);
+  const st = route.form || (route.form = { date: editing ? editing.date : today(), voucher: editing ? editing.voucher : (free[0] || ''), lines: [editing ? { ...editing } : blank()], files: route.firstReceipt ? [route.firstReceipt] : [] });
+  function blank() { return { description: '', category: neutral, subcategory: '', qty: '', unit: '', rate: '', amount: '', direction: 'expense', manual: false }; }
+  const lineHtml = (ln, i) => `<div class="line" data-i="${i}">${st.lines.length > 1 ? `<div class="line-head"><span>Line ${i + 1}</span><button class="btn sm danger" data-rm="${i}">Remove</button></div>` : ''}
+    <div class="field"><label for="d${i}">Description</label><input class="input" id="d${i}" data-f="description" list="sugg" maxlength="500" autocomplete="off" value="${esc(ln.description)}"></div>
+    <div class="grid2"><div class="field"><label for="c${i}">Category</label><select class="input" id="c${i}" data-f="category">${[...new Set([...cats.map(c => c.name), ln.category].filter(Boolean))].map(c => `<option ${c === ln.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+      <div class="field"><label for="s${i}">Sub-category</label><select class="input" id="s${i}" data-f="subcategory"><option value="">—</option>${[...new Set([...(cats.find(c => c.name === ln.category)?.subs || []), ln.subcategory].filter(Boolean))].map(c => `<option ${c === ln.subcategory ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div></div>
+    <div class="grid3"><div class="field"><label for="q${i}">Qty</label><input class="input" id="q${i}" data-f="qty" inputmode="decimal" placeholder="1" value="${esc(ln.qty ?? '')}"></div>
+      <div class="field"><label for="u${i}">Unit</label><input class="input" id="u${i}" data-f="unit" maxlength="20" placeholder="bag" autocapitalize="none" value="${esc(ln.unit || '')}"></div>
+      <div class="field"><label for="r${i}">Rate</label><input class="input" id="r${i}" data-f="rate" inputmode="decimal" value="${esc(ln.rate ?? '')}"></div></div>
+    <div class="grid2"><div class="field"><label for="a${i}">Amount (Rs)</label><input class="input" id="a${i}" data-f="amount" inputmode="numeric" value="${esc(ln.amount ?? '')}"></div>
+      <div class="field"><label>Type</label><div class="seg" role="group" aria-label="Entry type"><button type="button" data-dir="expense" aria-pressed="${ln.direction !== 'adjustment'}">Expense</button><button type="button" data-dir="adjustment" aria-pressed="${ln.direction === 'adjustment'}">Adjustment</button></div></div></div></div>`;
+  const total = () => st.lines.reduce((t, l) => t + (Number(l.amount) || 0) * (l.direction === 'adjustment' ? -1 : 1), 0);
+  $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="eBack" aria-label="Back">${I.back}</button><h1>${editing ? 'Edit entry' : 'New entry'} · ${esc(led.name)}</h1></div>
+    <div class="page"><datalist id="sugg">${sugg.slice(0, 300).map(s => `<option value="${esc(s.description)}">`).join('')}</datalist>
+    <div class="grid2"><div class="field"><label for="eDate">Date</label><input class="input" id="eDate" type="date" value="${esc(st.date)}"></div>
+      ${plot ? `<div class="field"><label for="eV">Voucher number</label><input class="input" id="eV" ${route.committed?'readonly':''} maxlength="60" placeholder="No number yet" value="${esc(st.voucher)}"></div>` : '<div></div>'}</div>
+    ${plot && !route.committed ? `<div class="vchips" style="margin:-6px 0 6px">${free.slice(0, 5).map(x => `<button type="button" data-v="${esc(x)}" aria-pressed="${st.voucher === x}">${esc(x)}</button>`).join('')}${lastV && !free.includes(lastV) ? `<button type="button" data-v="${esc(lastV)}" aria-pressed="${st.voucher === lastV}">Same: ${esc(lastV)}</button>` : ''}<button type="button" data-v="" aria-pressed="${!st.voucher}">No number yet</button></div>
+      <p class="hint" id="vHint" style="margin-bottom:12px"></p>` : ''}
+    <div class="card" id="eLines">${st.lines.map(lineHtml).join('')}</div>
+    ${editing ? '' : '<button class="btn block" id="eAddLine" style="margin-bottom:12px">+ Add another line to this voucher</button>'}
+    ${editing ? '' : `<div class="label">Receipts</div><div class="thumbs" id="eThumbs" style="margin-bottom:8px">${st.files.map((f, i) => `<div class="thumb">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF<br>' + esc(f.name.slice(0, 14))}<button data-rf="${i}" aria-label="Remove receipt">×</button></div>`).join('')}</div>
+    <div class="row-btns" style="margin-bottom:12px"><button class="btn" id="eCam">Take photo</button><button class="btn" id="eFile">Choose file</button></div>`}
+    <div class="err" id="eErr" role="alert"></div>
+    <div class="sticky-foot"><button class="btn primary" id="eSave">Save${st.lines.length > 1 ? ` ${st.lines.length} lines` : ''} · <span class="num" id="eTot">${money(total())}</span></button></div></div>`;
+  const hint = () => { const h = $('#vHint'); if (!h) return; const v = st.voucher.trim();
+    h.textContent = !v ? 'Saved without a number and marked “voucher number pending”. Give it a number later; it is never invented for you.' : free.includes(v) ? 'Reserved for this phone by the computer — safe to write on the bill.' : 'Not one of this phone’s reserved numbers. Use it only if the bill already has this number.'; };
+  hint();
+  const leave = async () => { for (const f of st.files) await files.remove(f.path).catch(() => {}); route.form = null; go('ledger', { id: led.id }); };
+  $('#eBack').onclick = async () => { const dirty = st.files.length || st.lines.some(l => l.description || l.amount); if (!editing && dirty && !await confirmSheet('Discard this entry?', 'What you typed will not be saved.', 'Discard', true)) return; leave(); };
+  $('#eDate').onchange = e => { st.date = e.target.value; };
+  if (plot) { $('#eV').oninput = e => { st.voucher = e.target.value; $$('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.voucher))); hint(); }; $$('[data-v]').forEach(b => b.onclick = () => { st.voucher = b.dataset.v; $('#eV').value = st.voucher; $$('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); hint(); }); }
+  $('#eLines').addEventListener('input', e => {
+    const i = Number(e.target.closest('.line').dataset.i), f = e.target.dataset.f, ln = st.lines[i]; if (!f) return; ln[f] = e.target.value;
+    if (f === 'amount') ln.manual = e.target.value !== '';
+    if (f === 'description') { const s = sugg.find(x => x.description === ln.description); if (s) { if (s.category) ln.category = s.category; ln.subcategory = s.subcategory || ''; if (!ln.unit && s.unit) ln.unit = s.unit; if (!ln.rate && s.rate != null) ln.rate = s.rate; render(); setTimeout(() => $(`#q${i}`)?.focus(), 0); return; } }
+    if (f === 'category') { ln.subcategory = ''; render(); return; }
+    if ((f === 'qty' || f === 'rate') && !ln.manual && ln.rate !== '' && Number.isFinite(Number(ln.rate))) { ln.amount = String(Math.round((Number(ln.qty) || 1) * Number(ln.rate))); $(`#a${i}`).value = ln.amount; }
+    $('#eTot').textContent = money(total());
+  });
+  $('#eLines').addEventListener('click', e => { const d = e.target.closest('[data-dir]'), rm = e.target.closest('[data-rm]');
+    if (d) { st.lines[Number(d.closest('.line').dataset.i)].direction = d.dataset.dir; render(); } if (rm) { st.lines.splice(Number(rm.dataset.rm), 1); render(); } });
+  $('#eAddLine')?.addEventListener('click', () => { st.lines.push({ ...blank(), category: st.lines[st.lines.length - 1].category }); render(); setTimeout(() => $(`#d${st.lines.length - 1}`)?.focus(), 0); });
+  // Save is held back while a receipt is still being copied and hashed, so an entry can never be saved without it.
+  const busy = on => { st.busy = Math.max(0, (st.busy || 0) + (on ? 1 : -1)); const b = $('#eSave'); if (b) b.disabled = st.busy > 0; };
+  if (st.busy) $('#eSave').disabled = true;
+  const addFile = async fn => { busy(true); try { st.files.push(await fn()); } catch (e) { if (!/cancel/i.test(e.message || '')) toast(e.message || String(e), true); } finally { busy(false); if (route.name === 'entry') render(); } };
+  $('#eCam')?.addEventListener('click', () => addFile(takePhoto));
+  $('#eFile')?.addEventListener('click', () => { const p = $('#pick'); p.value = ''; p.onchange = async () => { for (const f of p.files) await addFile(async () => files.keep(new Uint8Array(await f.arrayBuffer()), f.name)); }; p.click(); });
+  $$('[data-rf]').forEach(b => b.onclick = async () => { const [f] = st.files.splice(Number(b.dataset.rf), 1); await files.remove(f.path).catch(() => {}); render(); });
+  $('#eSave').onclick = async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      if (route.committed) await store.queueCommittedEdit(route.committed,{...st.lines[0],date:st.date});
+      else if (editing) await store.updateLocal(editing.id, { ...st.lines[0], date: st.date, voucher: plot ? st.voucher : '' });
+      else { const { ids } = await store.saveGroup({ ledger_id: led.id, date: st.date, voucher: plot ? st.voucher : '', provisional: plot && !st.voucher.trim(), lines: st.lines }); for (const f of st.files) await store.addFile(ids[0], f); }
+      route.form = null; toast(route.committed ? 'Edit saved locally for Windows review' : editing ? 'Saved' : 'Saved on this phone'); go('ledger', { id: led.id }); syncNow(false);
+    } catch (e) { $('#eErr').textContent = e.message || String(e); $('#eErr').scrollIntoView({ block: 'center' }); button.disabled = false; }
+  };
+}
+
+// ---- settings, pairing, software updates
+async function Settings() {
+  const st = await engine.state(), c = await store.counts(), updateFeed = await store.meta('github_update_feed', ''), relay = await store.meta('relay_config');
+  $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="sBack" aria-label="Back">${I.back}</button><h1>Settings</h1></div>
+    <div class="page"><div id="syncBar">${await barHtml()}</div>
+    <div class="label">Computer</div><div class="card"><div class="item"><div class="m"><b>${st.paired ? esc(st.pc_name || 'Paired computer') : 'Not paired'}</b><span>${st.paired ? 'Reconnects automatically on the same Wi-Fi.' : 'On the computer open Settings › Phone Access › KharchaBook Android app › Pair.'}</span></div></div>
+      <div class="item"><div class="row-btns"><button class="btn primary" id="sScan">Scan pairing code</button><button class="btn" id="sPin">Use PIN</button></div></div></div>
+    ${RELAY_RELEASE_ENABLED && st.paired ? `<div class="label">Remote sync</div><div class="card"><div class="item"><div class="m"><b>${relay ? 'Relay configured' : 'Direct connection only'}</b><span>Uses the relay when Windows cannot be reached directly.</span></div><button class="btn" id="sRelay">Configure</button></div></div>` : ''}
+    <div class="label">On this phone</div><div class="card"><div class="item"><div class="m"><b>${c.pending} entries and ${c.files} receipts waiting to sync</b><span>${c.failed + c.files_failed} failed · ${c.attention} need review · ${c.provisional} without a voucher number</span></div></div></div>
+    <div class="label">Software updates</div><div class="card"><div class="item"><div class="m"><b>KharchaBook Lite ${esc(info.version)}</b><span id="uState">Updates are checked for a valid KharchaBook signature before Android is asked to install them.</span></div></div>
+      <div class="item"><div class="row-btns"><button class="btn" id="uFile">Choose update file</button><button class="btn" id="uPc" ${st.paired ? '' : 'disabled'}>Check the computer</button></div></div>
+      <div class="item"><div class="row-btns"><button class="btn" id="uOnline" ${updateFeed ? '' : 'disabled'}>Check GitHub</button><button class="btn" id="uFeed">${updateFeed ? 'Change GitHub feed' : 'Set GitHub feed'}</button></div></div></div>
+    <p class="small muted" style="margin:14px 4px">The computer keeps the main books. This phone keeps a copy for offline use and sends new entries and receipts when both are on the same Wi‑Fi. Everything sent is encrypted for your computer only.</p></div>`;
+  $('#sBack').onclick = () => go('home'); bindBar();
+  $('#sRelay')?.addEventListener('click', () => {
+    const form=sheet(`<h2>Remote sync relay</h2><form id="relayForm">
+      <div class="field"><label for="relayUrl">HTTPS relay address</label><input class="input" id="relayUrl" type="url" required value="${esc(relay?.url || '')}"></div>
+      <div class="field"><label for="relayPc">Windows relay ID</label><input class="input" id="relayPc" required value="${esc(relay?.windows || '')}"></div>
+      <div class="field"><label for="relayToken">Phone relay token</label><input class="input" id="relayToken" type="password" autocomplete="new-password" ${relay?'':'required'}></div>
+      <p id="relayError" role="status"></p><button class="btn primary">Save</button>
+      ${relay?'<button type="button" class="btn" id="relayDisable">Disable</button>':''}
+      <button type="button" class="btn" data-close>Cancel</button></form>`);
+    $('#relayForm',form).onsubmit=async event=>{
+      event.preventDefault();
+      try {
+        const url=new URL($('#relayUrl',form).value.trim());
+        if (url.protocol!=='https:' || url.username || url.password || url.search || url.hash) throw new Error('Enter an HTTPS relay address.');
+        const windows=$('#relayPc',form).value.trim(), token=$('#relayToken',form).value.trim();
+        if (relay && (url.href.replace(/\/$/,'')!==relay.url || windows!==relay.windows)) throw new Error('Disable the current relay before changing its address or Windows ID.');
+        if (!/^[a-zA-Z0-9_-]{1,64}$/.test(windows)) throw new Error('Enter the Windows relay ID.');
+        await store.setMeta('relay_config',{url:url.href.replace(/\/$/,''),windows,token:token || relay.token});
+        closeSheet();render();
+      } catch (err) { $('#relayError',form).textContent=err.message; }
+    };
+    $('#relayDisable',form)?.addEventListener('click',async()=>{
+      const [{n}]=await store.db.query("SELECT count(*) n FROM relay_outbox WHERE wire<>''",[]);
+      if(n){$('#relayError',form).textContent='Wait for Windows to confirm outstanding relay requests before disabling.';return;}
+      await store.setMeta('relay_config',null);closeSheet();render();
+    });
+  });
+  const paired = async r => { closeSheet(); toast('Paired with ' + r.name); await render(); syncNow(true); };
+  const pair = async text => { try { await paired(await engine.pair(text)); } catch (e) { toast(e.message || String(e), true); } };
+  const scan = async (alternate = false) => {
+    let text;
+    try { text = await scanQr(alternate); } catch (e) { /* The native scanner can reject on cancel or camera errors. */ }
+    if (text) return pair(text);
+    const s = sheet(`<h2>QR code was not scanned</h2><p class="muted small">Check camera permission and keep all four corners visible. Move the phone slightly farther from the screen if it cannot focus.</p><div class="row-btns" style="margin-top:12px"><button class="btn" data-close>Close</button><button class="btn" id="sTryPin">Use PIN</button>${alternate ? '' : '<button class="btn primary" id="sAltScan">Try alternate scanner</button>'}</div>`);
+    $('#sTryPin', s).onclick = () => openPin();
+    const retry = $('#sAltScan', s);
+    if (retry) retry.onclick = () => { closeSheet(); scan(true); };
+  };
+  $('#sScan').onclick = () => scan();
+  const openPin = () => {
+    const s = sheet(`<h2>Pair with PIN</h2><p class="muted small">On Windows, open Pair Phone and select Use PIN.</p><form><label for="pT">Six-digit PIN</label><input class="input" id="pT" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off"><p id="pMsg" class="small muted" role="status"></p><div class="row-btns"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="pOk">Continue</button></div></form>`);
+    $('form', s).onsubmit = async e => {
+      e.preventDefault();
+      const button = $('#pOk', s), msg = $('#pMsg', s);
+      button.disabled = true; msg.textContent = 'Finding the computer on Wi-Fi…';
+      try {
+        const computers = await discoverPairing();
+        if (!computers.length) throw new Error('No computer showing a PIN was found. Check that both devices are on the same Wi-Fi and that the PIN is still open.');
+        if (computers.length > 1) throw new Error('More than one computer is showing a PIN. Close Pair Phone on the other computers.');
+        const pin = await engine.startPin(computers[0], $('#pT', s).value);
+        if (!s.isConnected) return;
+        const verify = sheet(`<h2>Confirm this phone</h2><p class="muted small">Compare this number with the number on Windows. Approve the phone on Windows only if they match, then tap Connect here.</p><p class="pair-match">${pin.match.slice(0, 4)} ${pin.match.slice(4)}</p><p id="pWait" role="status" class="small muted"></p><div class="row-btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="pConfirm">Connect</button></div>`);
+        const finish = $('#pConfirm', verify);
+        finish.onclick = async () => {
+          finish.disabled = true;
+          try {
+            const r = await pin.finish();
+            if (r) return paired(r);
+            $('#pWait', verify).textContent = 'Waiting for approval on Windows.';
+          } catch (err) { $('#pWait', verify).textContent = err.message; }
+          finally { finish.disabled = false; }
+        };
+      } catch (err) { msg.textContent = err.message; }
+      finally { button.disabled = false; }
+    };
+  };
+  $('#sPin').onclick = openPin;
+  const say = (t, bad) => { const el = $('#uState'); if (el) { el.textContent = t; el.style.color = bad ? 'var(--danger)' : ''; } };
+  $('#uFeed').onclick = () => {
+    const form = sheet(`<h2>GitHub update feed</h2><p class="muted">Enter the software release repository address. Leave blank to disable online checks.</p><input class="input" id="uAddress" type="url" aria-label="GitHub repository address" value="${esc(updateFeed)}"><p id="uAddressError" role="status"></p><div class="row-btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="uSaveFeed">Save</button></div>`);
+    $('#uSaveFeed', form).onclick = async () => {
+      try {
+        const address = $('#uAddress', form).value.trim();
+        await store.setMeta('github_update_feed', address ? githubReleaseFeed(address) : '');
+        closeSheet(); await render();
+      } catch (e) { $('#uAddressError', form).textContent = e.message || String(e); }
+    };
+  };
+  $('#uOnline').onclick = async () => {
+    const button = $('#uOnline'); button.disabled = true;
+    const get = async (name, maxBytes) => unb64((await KbUpdate.getHttpsAsset({url: githubReleaseFeed(updateFeed) + '/' + name, maxBytes})).data);
+    try {
+      say('Checking the signed GitHub release…');
+      const [manifest, signature] = await Promise.all([get(MANIFEST, 1000000), get(SIGNATURE, 10000)]);
+      await offerUpdate(manifest, signature, rel => get(rel.apk, rel.size), say, true);
+    } catch (e) { say(e.message || String(e), true); }
+    finally { button.disabled = false; }
+  };
+  $('#uFile').onclick = () => { const p = $('#pickZip'); p.value = ''; p.onchange = async () => { const f = p.files[0]; if (!f) return; try { say('Reading the update file…'); const z = unzipSync(new Uint8Array(await f.arrayBuffer())); const find = n => { const k = Object.keys(z).find(x => x === n || x.endsWith('/' + n)); return k ? z[k] : null; };
+      await offerUpdate(find(MANIFEST), find(SIGNATURE), async rel => find(rel.apk), say); } catch (e) { say(e.message || String(e), true); } }; p.click(); };
+  $('#uPc').onclick = async () => { try { say('Asking the computer…'); const m = await engine.call('apk_manifest'); if (!m.available) return say('The computer has no Android update files. Put the extracted update folder in its “AndroidUpdates” data folder.');
+      await offerUpdate(unb64(m.manifest), unb64(m.sig), async rel => { const name = rel.apk, first = await engine.call('apk_chunk', { apk: name, index: 0 }), parts = [unb64(first.data)]; for (let i = 1; i < first.total; i++) { say(`Downloading update… ${Math.round(i / first.total * 100)}%`); parts.push(unb64((await engine.call('apk_chunk', { apk: name, index: i })).data)); }
+        const out = new Uint8Array(parts.reduce((t, p) => t + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }, say); } catch (e) { say(e.message || String(e), true); } };
+}
+async function offerUpdate(manifest, sig, getApk, say, online = false) {
+  if (!manifest || !sig) throw new Error('This file is not a KharchaBook Android update package.');
+  const m = await verifyManifest(manifest, sig, TRUSTED_UPDATE_KEYS), self = await KbUpdate.selfInfo();
+  const rel = selectRelease(m, { packageName: self.packageName, versionCode: Number(self.versionCode), lastSequence: await store.meta('update_sequence', 0) });
+  await store.setMeta('update_sequence', Math.max(m.sequence, await store.meta('update_sequence', 0)));
+  if (!rel) return say(`KharchaBook Lite ${info.version} is up to date.`);
+  if (online && !await confirmSheet(
+    `Download KharchaBook Lite ${rel.version}?`,
+    `${(rel.size / (1024 * 1024)).toFixed(1)} MiB. ${rel.notes || ''}`,
+    'Download'
+  )) return say(`Version ${rel.version} is available.`);
+  say(online ? 'Downloading and verifying the update…' : `Version ${rel.version} found. Checking the file…`);
+  const apk = await getApk(rel); if (!apk) throw new Error('The update file named in the signed list is missing from this package.');
+  await checkApk(rel, apk);
+  const path = `update/${rel.apk}`; await Filesystem.mkdir({ path: 'update', directory: Directory.Cache, recursive: true }).catch(() => {});
+  const step = 384 * 1024; await Filesystem.writeFile({ path, directory: Directory.Cache, data: b64(apk.subarray(0, step)) }); for (let i = step; i < apk.length; i += step) await Filesystem.appendFile({ path, directory: Directory.Cache, data: b64(apk.subarray(i, i + step)) });
+  const uri = (await Filesystem.getUri({ path, directory: Directory.Cache })).uri;
+  const facts = checkPackageFacts(rel, await KbUpdate.apkInfo({ path: uri }), self);
+  say(`Version ${rel.version} is verified${facts.certChecked ? ' (signature, file and signing certificate)' : ' (signature and file; Android checks the signing certificate during install)'}.`);
+  const s = sheet(`<h2>Install KharchaBook Lite ${esc(rel.version)}?</h2><p class="muted" style="margin-bottom:8px">${esc(rel.notes || '')}</p><p class="small muted" style="margin-bottom:14px">Your entries, receipts and settings stay on this phone. Android will ask you to confirm the installation.</p><div class="row-btns"><button class="btn" data-close style="flex:1">Not now</button><button class="btn primary" id="uGo" style="flex:1">Install</button></div>`);
+  $('#uGo', s).onclick = async () => { closeSheet(); if (!(await KbUpdate.canInstall()).allowed) { toast('Allow KharchaBook to install updates, then tap Install again.'); await KbUpdate.openInstallPermission(); return; } await KbUpdate.install({ path: uri }); };
+}
+
+// ---- start
+(async () => {
+  try {
+    store = new Store(await openDb()); await store.init(); info = await appInfo();
+    engine = new SyncEngine({ store, http, files, appVersion: info.version, deviceName: 'Android phone', onChange: refreshBar });
+    window.addEventListener('error', e => toast(e.message || 'Something went wrong', true));
+    App.addListener('resume', autoSync); App.addListener('backButton', () => { if ($('#layer').firstChild) return closeSheet(); if (route.name === 'entry') return $('#eBack')?.click(); if (route.name !== 'home') return go(route.name === 'ledger' || route.name === 'settings' ? 'home' : 'home'); App.minimizeApp(); });
+    setInterval(() => { if (!document.hidden) autoSync(); }, 60000);
+    await render(); autoSync();
+  } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">KharchaBook could not open its data on this phone: ${esc(e.message || e)}</div></div>`; }
+})();

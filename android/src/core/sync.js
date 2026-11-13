@@ -1,0 +1,379 @@
+export const RELAY_RELEASE_ENABLED = false;
+import { RelayClient } from './relay.js';
+// Sync engine. The computer is the authority; the phone only adds entries and receipts.
+// http(url, jsonBody, timeoutMs) -> {status, data}  (throws on network failure)
+// files.read(path) -> Uint8Array
+import { seal, unseal, b64, unb64, randomBytes, newId, sha256Hex } from './crypto.js';
+import { nowIso, RETAIN_DAYS } from './store.js';
+
+export const PROTOCOL = 1;
+const CHUNK = 256 * 1024;
+const RESERVE = 5;                       // unused voucher numbers to hold per Plot register the user works in
+export class SyncUnavailable extends Error {}
+export class SyncStop extends Error { constructor(code, msg) { super(msg || code); this.code = code; } }
+const MESSAGES = {
+  not_paired: 'Pair this phone with the computer first.',
+  unreachable: 'The computer was not found on this Wi‑Fi.',
+  revoked: 'This phone was removed on the computer. Pair again to continue.',
+  unknown_device: 'The computer does not recognise this phone. Pair again to continue.',
+  disabled: 'Phone access is turned off on the computer.',
+  protocol: 'This app and the computer need the same KharchaBook version. Update both before syncing.',
+  wrong_computer: 'A different KharchaBook computer answered. Sync was stopped.',
+  bad_reply: 'The reply from the computer could not be verified.',
+};
+
+export function parsePairing(text) {
+  const p = String(text || '').trim().split('|');
+  if (p.length < 4 || p[0] !== 'kbpair1' || !/^[0-9a-f]{8,64}$/.test(p[1]) || !/^[\d.]+:\d+$/.test(p[2])) throw new Error('This is not a KharchaBook pairing code.');
+  let key; try { key = unb64(p[3]); } catch (e) { key = null; }
+  if (!key || key.length !== 32) throw new Error('This is not a KharchaBook pairing code.');
+  return { server_id: p[1], base: 'http://' + p[2], key, name: p[4] || 'Computer' };
+}
+
+export class SyncEngine {
+  constructor({ store, http, files, appVersion = '1.0.0', deviceName = 'Android phone', onChange = () => {} }) {
+    Object.assign(this, { store, http, files, appVersion, deviceName, onChange }); this.busy = null; this.progress = '';
+  }
+  async state() {
+    const m = await this.store.metaAll();
+    return { paired: !!m.device_key, pc_name: m.pc_name || '', base: m.base || '', last_sync: m.last_sync || null, last_error: m.last_error || '', epoch_notice: m.epoch_notice || '', syncing: !!this.busy, progress: this.progress };
+  }
+  // ---- pairing
+  async pair(text) {
+    return this._finishPair(parsePairing(text));
+  }
+  async startPin(base, pin) {
+    if (!/^\d{6}$/.test(pin)) throw new Error('Enter the six digits shown on the computer.');
+    const curve = { name: 'ECDH', namedCurve: 'P-256' };
+    const keys = await crypto.subtle.generateKey(curve, false, ['deriveBits']);
+    const phone = new Uint8Array(await crypto.subtle.exportKey('raw', keys.publicKey));
+    const commit = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', phone)));
+    const request = async data => {
+      let r;
+      try { r = await this.http(base + '/api/sync', { v: 1, ...data }, 5000); }
+      catch (e) { throw new Error('The computer could not be reached. Check Wi-Fi and try again.'); }
+      if (r.status !== 200) throw new Error(r.status === 429 ? 'Too many attempts. Open Pair Phone again on the computer.'
+        : r.status === 409 ? 'Another request is waiting on the computer. Check Pair Phone.'
+        : 'The PIN session has closed. Open Pair Phone again on the computer.');
+      return r.data;
+    };
+    const offer = await request({ pin: 'offer', commit });
+    if (!/^[a-f0-9]{32}$/.test(offer.id) || !/^[a-f0-9]{8,64}$/.test(offer.server_id)) throw new Error(MESSAGES.bad_reply);
+    const pc = unb64(offer.public);
+    const publicKey = await crypto.subtle.importKey('raw', pc, curve, false, []);
+    const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: publicKey }, keys.privateKey, 256);
+    const encoder = new TextEncoder();
+    const prefix = encoder.encode('kb-pin-v1|' + offer.id + offer.server_id);
+    const context = new Uint8Array(prefix.length + phone.length + pc.length);
+    context.set(prefix); context.set(phone, prefix.length); context.set(pc, prefix.length + phone.length);
+    const ikm = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits']);
+    const material = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: encoder.encode(pin), info: context }, ikm, 288);
+    await request({ pin: 'reveal', id: offer.id, public: b64(phone) });
+    return {
+      match: String(new DataView(material).getUint32(32) % 100000000).padStart(8, '0'),
+      finish: () => this._finishPair({ server_id: offer.server_id, base, key: new Uint8Array(material, 0, 32), name: 'Computer', id: offer.id }),
+    };
+  }
+  async _finishPair(p) {
+    const device_id = newId(), key = randomBytes(32);
+    const env = await seal(p.key, { device_id, name: this.deviceName, key: b64(key), protocol: PROTOCOL, app_version: this.appVersion }, 'kbsync1|pair');
+    let r; try { r = await this.http(p.base + '/api/sync', { v: 1, ...(p.id ? { pin: 'finish', id: p.id } : { pair: 1 }), ...env }, 8000); } catch (e) { throw new Error('The computer was not reached. Make sure both are on the same Wi‑Fi and try again.'); }
+    if (r.status !== 200) throw new Error(r.status === 403 ? 'This pairing code has expired or was already used. Show a new one on the computer.' : 'Pairing was refused by the computer.');
+    if (p.id && r.data?.waiting) return null;
+    let reply; try { reply = await unseal(p.key, r.data, 'kbsync1|pairres|' + env.n); } catch (e) { throw new Error(MESSAGES.bad_reply); }
+    if (reply.server_id !== p.server_id) throw new Error(MESSAGES.wrong_computer);
+    if (p.id && reply.pc_name) p.name = reply.pc_name;
+    const old = await this.store.meta('server_id');
+    for (const [k, v] of Object.entries({ device_id, device_key: b64(key), server_id: p.server_id, base: p.base, pc_name: p.name, epoch: reply.epoch, last_error: '', ctr: Date.now() })) await this.store.setMeta(k, v);
+    if (old && old !== p.server_id) await this.store.db.batch([['DELETE FROM rows', []], ['DELETE FROM ledgers', []], ['DELETE FROM vouchers', []]]);   // a different computer: its copy is dropped, phone entries stay
+    this.onChange(); return { name: p.name };
+  }
+  async unpair() { for (const k of ['device_key', 'device_id']) await this.store.db.run('DELETE FROM meta WHERE key=?', [k]); this.onChange(); }
+
+  // ---- sealed request
+  async call(route, body = {}, { base = null, timeout = 30000, m = null } = {}) {
+    m = m || await this.store.metaAll();
+    if (!m.device_key) throw new SyncStop('not_paired');
+    const ctr = this._ctr = Math.max((this._ctr || 0) + 1, Number(m.ctr || 0) + 1, Date.now()); m.ctr = ctr; await this.store.setMeta('ctr', ctr);   // always increasing, even across restarts and clock changes
+    const key = unb64(m.device_key);
+    const env = await seal(key, { ctr, protocol: PROTOCOL, route, body }, 'kbsync1|req|' + m.device_id);
+    let r;
+    try {
+      r = await this.http((base || m.base) + '/api/sync', { v: 1, d: m.device_id, ...env }, timeout);
+    } catch (cause) {
+      throw new SyncUnavailable('The computer could not be reached.', { cause });
+    }
+    if (r.status !== 200) {
+      const code = r.data && r.data.error;
+      if (code === 'revoked' || code === 'unknown_device' || code === 'disabled') throw new SyncStop(code);
+      throw new Error('The computer answered with an error (' + (code || r.status) + ').');
+    }
+    let out; try { out = await unseal(key, r.data, 'kbsync1|res|' + m.device_id + '|' + env.n); } catch (e) { throw new SyncStop('bad_reply'); }
+    if (out.error === 'protocol') throw new SyncStop('protocol');
+    if (out.error) throw new Error(out.message || out.error);
+    return out;
+  }
+  /** Find the paired computer: last address first, then the rest of that subnet. Only the real computer can answer a sealed hello. */
+  async connect() {
+    const m = await this.store.metaAll();
+    if (!m.device_key) throw new SyncStop('not_paired');
+    const check = async (base, timeout) => { const h = await this.call('hello', {}, { base, timeout }); if (h.server_id !== m.server_id) throw new SyncStop('wrong_computer'); return h; };
+    try { return await check(m.base, 5000); } catch (e) { if (e instanceof SyncStop) throw e; }
+    const mm = /^http:\/\/(\d+\.\d+\.\d+)\.(\d+):(\d+)$/.exec(m.base || ''); if (!mm) throw new SyncStop('unreachable');
+    this.progress = 'Looking for the computer…'; this.onChange();
+    const hosts = []; for (let i = 1; i < 255; i++) if (String(i) !== mm[2]) hosts.push(`http://${mm[1]}.${i}:${mm[3]}`);
+    let found = null, stop = null;
+    const worker = async () => { while (hosts.length && !found && !stop) { const base = hosts.shift(); try { const h = await check(base, 1500); found = { base, h }; } catch (e) { if (e instanceof SyncStop && e.code !== 'bad_reply') stop = e; } } };
+    await Promise.all(Array.from({ length: 24 }, worker));
+    if (stop) throw stop;
+    if (!found) throw new SyncStop('unreachable');
+    await this.store.setMeta('base', found.base); return found.h;
+  }
+
+  // ---- one full sync (serialised)
+  sync() { if (!this.busy) this.busy = this._sync().finally(() => { this.busy = null; this.progress = ''; this.onChange(); }); return this.busy; }
+  async relayClient() {
+    if (!RELAY_RELEASE_ENABLED) return null;
+    const m=await this.store.metaAll(), config=m.relay_config;
+    if (!config?.url || !config.token || !config.windows || !m.device_key) return null;
+    const url=new URL(config.url);
+    if (url.protocol!=='https:' || url.username || url.password || url.search || url.hash) throw new Error('Relay address must use HTTPS.');
+    return new RelayClient(this.store,async (path,body)=>{
+      const r=await fetch(config.url.replace(/\/$/,'')+path,{method:'POST',redirect:'error',
+        signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json','X-Relay-Device':m.device_id,Authorization:'Bearer '+config.token},
+        body:JSON.stringify(body)});
+      if (!r.ok) throw Object.assign(new Error('Relay unavailable (HTTP '+r.status+').'),{status:r.status});
+      return r.json();
+    },m.device_id,config.windows,unb64(m.device_key));
+  }
+  async relayResults(client) {
+    const db=this.store.db;
+    for (let i=0;i<40;i++) {
+      if (!await client.claimResult(async result=>{
+        const [voucher] = await db.query('SELECT id,voucher_new FROM local WHERE voucher_op=?',[result.op_id]);
+        if (voucher) {
+          await db.run(result.status === 'ok'
+            ? "UPDATE local SET voucher=?,provisional=0,voucher_op=NULL,voucher_new=NULL,error='' WHERE id=? AND voucher_op=?"
+            : "UPDATE local SET error=?,voucher_op=NULL,voucher_new=NULL WHERE id=? AND voucher_op=?",
+            [result.status === 'ok' ? voucher.voucher_new : result.error || 'Voucher was not accepted',voucher.id,result.op_id]);
+          return;
+        }
+        if (result.receipt) {
+          if (result.status==='partial' && Array.isArray(result.missing) && result.missing.some(index => index < result.index)) {
+            await db.run("UPDATE files SET status='failed',error=? WHERE id=? AND status='pending'",
+              ['Receipt transfer needs review because an earlier chunk is missing.',result.receipt]);
+            return;
+          }
+          if (result.status!=='partial') await db.run("UPDATE files SET status=?,error=?,synced_at=? WHERE id=? AND status='pending'",
+            [result.status==='ok'?'synced':result.status==='conflict'?'conflict':'failed',result.error||'',result.status==='ok'?nowIso():null,result.receipt]);
+          return;
+        }
+        await db.batch([
+          ["UPDATE local SET status=?,error=?,synced_at=? WHERE op_id=? AND status='pending'",
+            [result.status==='ok'?'synced':result.status==='conflict'?'conflict':'failed',result.error||'',result.status==='ok'?nowIso():null,result.op_id]],
+          ["UPDATE committed_edits SET status=?,error=? WHERE op_id=? AND status='pending'",
+            [result.status==='ok'?'accepted':result.status==='conflict'?'conflict':'failed',result.error||'',result.op_id]]
+        ]);
+      })) break;
+    }
+  }
+  async requestFile(kind, body, useRelay=false) {
+    if (!useRelay) {
+      try { return await this.call(kind,body); }
+      catch (err) { if (!(err instanceof SyncUnavailable)) throw err; }
+    }
+    const client=await this.relayClient();
+    if (!client) throw new Error('Windows could not be reached.');
+    const db=this.store.db;
+    const request=JSON.stringify({kind,body});
+    const metaKey='relay_read:'+await sha256Hex(new TextEncoder().encode(request));
+    const op_id=await this.store.meta(metaKey) || newId();
+    await this.store.setMeta(metaKey,op_id);
+    await client.enqueue({op_id,kind,body});
+    for (let attempt=0;attempt<8;attempt++) {
+      await this.relayResults(client);
+      const [row]=await db.query('SELECT result,wire FROM relay_outbox WHERE id=?',[op_id]);
+      if (row?.result && !row.wire) {
+        const result=JSON.parse(row.result);
+        await this.store.setMeta(metaKey,null);
+        await db.run("UPDATE relay_outbox SET wire='',result=NULL WHERE id=?", [op_id]);
+        if (result.status!=='ok') throw new Error(result.error==='not_found'?'This file is unavailable.':result.error);
+        return {...result.data,relayed:true};
+      }
+      await new Promise(resolve=>setTimeout(resolve,1500));
+    }
+    throw new Error('Requested from Windows. Try again when the computer is online.');
+  }
+  async relayFallback() {
+    const client=await this.relayClient();
+    if (!client) return null;
+    const db=this.store.db;
+    await this.relayResults(client);
+    const rows=await db.query("SELECT l.* FROM local l LEFT JOIN relay_outbox o ON o.id=l.op_id WHERE l.status='pending' AND (o.status IS NULL OR o.status='pending') ORDER BY l.created_at,l.rowid LIMIT 40",[]);
+    for (const r of rows) {
+      await db.run('UPDATE local SET sent=1 WHERE id=?',[r.id]);
+      const {id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at}=r;
+      await client.enqueue({op_id:r.op_id,kind:'create',expense:{id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,group:r.grp}});
+    }
+    const edits=await db.query("SELECT e.* FROM committed_edits e LEFT JOIN relay_outbox o ON o.id=e.op_id WHERE e.status='pending' AND (o.status IS NULL OR o.status='pending') ORDER BY e.rowid LIMIT 40",[]);
+    for (const e of edits) {
+      const baseline=JSON.parse(e.baseline);
+      await client.enqueue({op_id:e.op_id,kind:'edit',id:e.id,revision:baseline.revision,epoch:baseline.epoch,baseline,patch:JSON.parse(e.patch)});
+    }
+    const vouchers=await db.query("SELECT l.id,l.voucher_op,l.voucher_new FROM local l LEFT JOIN relay_outbox o ON o.id=l.voucher_op WHERE l.voucher_op IS NOT NULL AND l.status='synced' AND (o.status IS NULL OR o.status='pending') ORDER BY l.rowid LIMIT 40",[]);
+    for (const row of vouchers)
+      await client.enqueue({op_id:row.voucher_op,kind:'assign_voucher',id:row.id,voucher:row.voucher_new});
+    const receipts=await db.query("SELECT f.* FROM files f JOIN local l ON l.id=f.expense_id WHERE f.status='pending' AND l.status='synced' LIMIT 4",[]);
+    for (const file of receipts) {
+      let bytes;
+      try { bytes=await this.files.read(file.path); } catch { bytes=null; }
+      if (!bytes || bytes.length!==file.size || await sha256Hex(bytes)!==file.sha256) {
+        await db.run("UPDATE files SET status='failed',error=? WHERE id=?",['Receipt no longer matches its original fingerprint.',file.id]);
+        continue;
+      }
+      const chunk=384*1024, total=Math.ceil(bytes.length/chunk);
+      for (let index=0;index<total;index++) {
+        const op_id=(await sha256Hex(new TextEncoder().encode('relay-receipt|'+file.id+'|'+index))).slice(0,32);
+        const [existing]=await db.query('SELECT status FROM relay_outbox WHERE id=?',[op_id]);
+        if (existing && existing.status==='committed') continue;
+        if (existing && existing.status!=='pending') break;
+        await client.enqueue({op_id,kind:'receipt_chunk',blob:{att_id:file.id,expense_id:file.expense_id,
+          sha256:file.sha256,size:file.size,name:file.name,index,total,data:b64(bytes.subarray(index*chunk,(index+1)*chunk))}});
+        break;
+      }
+    }
+    const waiting=(await db.query("SELECT count(*) n FROM relay_outbox WHERE status='delivered'",[]))[0].n;
+    return {ok:false,code:'relay',error:waiting?'Delivered to relay. Waiting for Windows confirmation.':'Relay checked. Direct sync is unavailable.'};
+  }
+  async _sync() {
+    const s = this.store, db = s.db, step = t => { this.progress = t; this.onChange(); };
+    let connected=false;
+    try {
+      step('Connecting…');
+      const hello = await this.connect();
+      connected=true;
+      const epoch = await s.meta('epoch');
+      if (epoch != null && hello.epoch !== epoch) await s.setMeta('epoch_notice', 'The computer’s data was restored from a backup. Entries from this phone that are missing there are listed for review.');
+      await s.setMeta('epoch', hello.epoch);
+
+      // 1. entries (oldest first, in small batches). "sent" is recorded before the request so an unanswered entry is never edited.
+      for (;;) {
+        const batch = await db.query(`SELECT * FROM local WHERE status='pending' ORDER BY created_at, rowid LIMIT 40`, []);
+        if (!batch.length) break;
+        step(`Sending entries…`);
+        await db.batch(batch.map(r => ['UPDATE local SET sent=1 WHERE id=?', [r.id]]));
+        const res = await this.call('push', { ops: batch.map(r => ({ op_id: r.op_id, kind: 'create', expense: { id: r.id, ledger_id: r.ledger_id, date: r.date, voucher: r.voucher, description: r.description, category: r.category, subcategory: r.subcategory, qty: r.qty, rate: r.rate, unit: r.unit, amount: r.amount, direction: r.direction, group: r.grp, created_at: r.created_at } })) });
+        await db.batch(res.results.map(x => x.status === 'ok' ? [`UPDATE local SET status='synced', error='', synced_at=? WHERE op_id=?`, [nowIso(), x.op_id]]
+          : x.status === 'conflict' ? [`UPDATE local SET status='conflict', error=? WHERE op_id=?`, [x.error || 'Conflict', x.op_id]]
+          : [`UPDATE local SET status='failed', sent=0, error=? WHERE op_id=?`, [x.error || 'Not accepted', x.op_id]]));
+        if (res.results.length !== batch.length) throw new Error('The computer returned an incomplete answer.');
+      }
+      const edits=await db.query("SELECT * FROM committed_edits WHERE status='pending' ORDER BY rowid LIMIT 40",[]);
+      if (edits.length) {
+        const ops=edits.map(row=>{
+          const baseline=JSON.parse(row.baseline);
+          return {op_id:row.op_id,kind:'edit',id:row.id,revision:baseline.revision,
+            epoch:baseline.epoch,baseline,patch:JSON.parse(row.patch)};
+        });
+        const reply=await this.call('push',{ops});
+        if (reply.results.length!==edits.length || edits.some(r=>!reply.results.some(x=>x.op_id===r.op_id))) throw new Error('Incomplete edit confirmation.');
+        await db.batch(reply.results.map(r=>r.status==='ok'
+          ? ["UPDATE committed_edits SET status='accepted' WHERE op_id=?",[r.op_id]]
+          : ['UPDATE committed_edits SET status=?,error=? WHERE op_id=?',[r.status==='conflict'?'conflict':'failed',r.error||'Edit not accepted',r.op_id]]));
+      }
+      // 2. voucher numbers given later to entries that were saved without one
+      const assign = await db.query(`SELECT * FROM local WHERE voucher_op IS NOT NULL AND status='synced'`, []);
+      if (assign.length) {
+        const res = await this.call('push', { ops: assign.map(r => ({ op_id: r.voucher_op, kind: 'assign_voucher', id: r.id, voucher: r.voucher_new })) });
+        await db.batch(res.results.map(x => { const r = assign.find(a => a.voucher_op === x.op_id);
+          return x.status === 'ok' ? ['UPDATE local SET voucher=?, provisional=0, voucher_op=NULL, voucher_new=NULL WHERE id=?', [r.voucher_new, r.id]]
+            : ['UPDATE local SET voucher_op=NULL, voucher_new=NULL, error=? WHERE id=?', [x.error || 'Voucher number was not accepted', r.id]]; }));
+      }
+      // 3. receipts of entries the computer has confirmed
+      const files = await db.query(`SELECT f.* FROM files f JOIN local l ON l.id=f.expense_id WHERE f.status='pending' AND l.status='synced' ORDER BY f.created_at`, []);
+      for (let i = 0; i < files.length; i++) { step(`Sending receipt ${i + 1} of ${files.length}…`); await this._upload(files[i]); }
+
+      // 4. registers
+      step('Updating registers…');
+      const known = Object.fromEntries((await db.query('SELECT id, hash FROM ledgers', [])).map(l => [l.id, l.hash]));
+      const active = await s.meta('active_ledgers', []), reserve = {};
+      for (const id of active) reserve[id] = RESERVE;
+      let pull = await this.call('pull', { ledgers: known, reserve }, { timeout: 120000 });
+      await this._applyPull(pull);
+      await db.run("DELETE FROM committed_edits WHERE status='accepted' AND EXISTS (SELECT 1 FROM rows WHERE rows.id=committed_edits.id)",[]);
+
+      // 5. were any of this phone's confirmed entries removed or lost on the computer?
+      const lost = await db.query(`SELECT l.id FROM local l WHERE l.status='synced' AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=l.id)`, []);
+      if (lost.length) {
+        pull = await this.call('pull', { ledgers: Object.fromEntries(pull.ledgers.map(l => [l.id, l.hash])), check: lost.map(r => r.id) });
+        const st = [];
+        for (const [id, what] of Object.entries(pull.gone || {})) {
+          if (what === 'deleted') st.push([`UPDATE local SET status='deleted_pc', error='Deleted on the computer' WHERE id=?`, [id]]);
+          else if (what === 'unknown') st.push([`UPDATE local SET status='missing', error='This entry is no longer on the computer (its data may have been restored from a backup).' WHERE id=?`, [id]]);
+        }
+        if (st.length) await db.batch(st);
+      }
+      // A direct sync can finish a relay operation before the relay response arrives.
+      // Drain outstanding acknowledgements without making LAN sync depend on the relay.
+      try {
+        const [{n}]=await db.query("SELECT count(*) n FROM relay_outbox WHERE wire<>''",[]);
+        if (n) {
+          const relay=await this.relayClient();
+          if (relay) await this.relayResults(relay);
+        }
+      } catch { /* Preserve the outbox for a later retry. */ }
+      await this._retention();
+      await s.setMeta('last_sync', nowIso()); await s.setMeta('last_error', '');
+      return { ok: true };
+    } catch (e) {
+      if (!connected && !(e instanceof SyncStop)) {
+        try {
+          const relay=await this.relayFallback();
+          if (relay) { await s.setMeta('last_error',relay.error); return relay; }
+        } catch (err) { await s.setMeta('last_error',err.message); return {ok:false,code:'relay_error',error:err.message}; }
+      }
+      const msg = e instanceof SyncStop ? (MESSAGES[e.code] || e.message) : (e && e.message) || String(e);
+      await s.setMeta('last_error', msg);
+      return { ok: false, code: e instanceof SyncStop ? e.code : 'error', error: msg };
+    }
+  }
+  async _applyPull(p) {
+    const st = [], ids = p.ledgers.map(l => l.id);
+    p.ledgers.forEach((l, i) => st.push(['INSERT INTO ledgers(id,name,type,address,opening,hash,count,expenses,total,pos) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,type=excluded.type,address=excluded.address,opening=excluded.opening,hash=excluded.hash,count=excluded.count,expenses=excluded.expenses,total=excluded.total,pos=excluded.pos', [l.id, l.name, l.type, l.address || '', l.opening, l.hash, l.count, l.expenses, l.total, i]]));
+    for (const old of await this.store.db.query('SELECT id FROM ledgers', [])) if (!ids.includes(old.id)) { st.push(['DELETE FROM rows WHERE ledger_id=?', [old.id]]); st.push(['DELETE FROM ledgers WHERE id=?', [old.id]]); st.push(['DELETE FROM vouchers WHERE ledger_id=?', [old.id]]); }
+    for (const [lid, rows] of Object.entries(p.changed || {})) {
+      st.push(['DELETE FROM rows WHERE ledger_id=?', [lid]]);
+      rows.forEach((r, i) => st.push(['INSERT OR REPLACE INTO rows(id,ledger_id,seq,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,updated_at,att,revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [r.id, lid, i, r.date, r.voucher || '', r.description, r.category || '', r.subcategory || '', r.qty, r.rate, r.unit || '', r.amount, r.direction, r.created_at, r.updated_at, r.att || 0, r.revision ?? null]]));
+    }
+    st.push(['DELETE FROM vouchers', []]);
+    for (const [lid, list] of Object.entries(p.vouchers || {})) for (const v of list) st.push(['INSERT OR IGNORE INTO vouchers(ledger_id,voucher) VALUES (?,?)', [lid, v]]);
+    st.push(['DELETE FROM cats', []]);
+    for (const scope of ['plot', 'general']) (p.categories?.[scope] || []).forEach((c, i) => st.push(['INSERT INTO cats(scope,pos,name,subs) VALUES (?,?,?,?)', [scope, i, c.name, JSON.stringify(c.subs || [])]]));
+    st.push(['DELETE FROM sugg', []]);
+    for (const g of p.suggestions || []) st.push(['INSERT OR REPLACE INTO sugg(description,category,subcategory,rate,unit) VALUES (?,?,?,?,?)', [g.description, g.category, g.subcategory, g.rate, g.unit]]);
+    await this.store.db.batch(st);                                  // one transaction: a register is never half replaced
+    await this.store.setMeta('fixed_categories', !!p.fixed_categories);
+  }
+  async _upload(f) {
+    const db = this.store.db; let bytes;
+    try { bytes = await this.files.read(f.path); } catch (e) { await db.run(`UPDATE files SET status='failed', error='The receipt file could not be read on this phone.' WHERE id=?`, [f.id]); return; }
+    if (bytes.length !== f.size || await sha256Hex(bytes) !== f.sha256) { await db.run(`UPDATE files SET status='failed', error='The receipt file on this phone has changed and was not sent.' WHERE id=?`, [f.id]); return; }
+    const total = Math.max(1, Math.ceil(bytes.length / CHUNK)); let last = null;
+    for (let i = 0; i < total; i++) last = await this.call('blob', { att_id: f.id, expense_id: f.expense_id, sha256: f.sha256, size: f.size, name: f.name, index: i, total, data: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) }, { timeout: 60000 });
+    if (last.status === 'partial') for (const i of last.missing) last = await this.call('blob', { att_id: f.id, expense_id: f.expense_id, sha256: f.sha256, size: f.size, name: f.name, index: i, total, data: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) }, { timeout: 60000 });
+    if (last.status === 'ok' && last.sha256 === f.sha256) await db.run(`UPDATE files SET status='synced', error='', synced_at=? WHERE id=?`, [nowIso(), f.id]);
+    else if (last.status === 'conflict') await db.run(`UPDATE files SET status='conflict', error=? WHERE id=?`, [last.error || 'Not accepted by the computer', f.id]);
+    else if (last.reason !== 'hash_mismatch') await db.run(`UPDATE files SET status='failed', error=? WHERE id=?`, [last.error || 'Not accepted by the computer', f.id]);
+    // hash_mismatch: stays pending and is sent again on the next sync
+  }
+  /** Old confirmed phone entries (and their receipt copies) are removed only when the computer copy contains them. */
+  async _retention() {
+    const cut = new Date(Date.now() - RETAIN_DAYS * 86400000).toISOString().slice(0, 19), db = this.store.db;
+    const old = await db.query(`SELECT l.id FROM local l WHERE l.status='synced' AND l.synced_at<? AND EXISTS(SELECT 1 FROM rows r WHERE r.id=l.id) AND NOT EXISTS(SELECT 1 FROM files f WHERE f.expense_id=l.id AND f.status<>'synced')`, [cut]);
+    for (const r of old) {
+      for (const f of await db.query('SELECT path FROM files WHERE expense_id=?', [r.id])) await this.files.remove?.(f.path).catch(() => {});
+      await db.batch([['DELETE FROM files WHERE expense_id=?', [r.id]], ['DELETE FROM local WHERE id=?', [r.id]]]);
+    }
+    await db.run(`DELETE FROM local WHERE status IN ('discarded','deleted_pc') AND created_at<?`, [cut]);
+  }
+}

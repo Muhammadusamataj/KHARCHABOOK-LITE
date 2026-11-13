@@ -1,0 +1,88 @@
+## 2026-11-12 pairing usability development
+
+- Pair Phone keeps the existing one-time 256-bit QR registration. The QR is a black-and-white PNG with a four-module quiet zone. This prevents the global icon SVG rules from thickening and rounding its modules. Android passes the correct scanner instructions, reports unsuccessful scans and offers its alternate scanner engine.
+- Optional PIN lasts up to two minutes, caps offers at five and uses P-256 ECDH, an ephemeral-key commitment, HKDF, and a match number visible only to the two users. A LAN client cannot approve a phone. The desktop must approve the matching number before the phone can register its normal encrypted sync key. Existing sync and revocation are unchanged.
+- Discovery uses Wi-Fi broadcast, with an HTTP fallback on ports 8765–8767 on the local Wi-Fi subnet. Windows only advertises when an unused PIN is open. The first physical PIN attempt could reach the server over HTTP but found no broadcast response. The HTTP fallback compiled and the pairing handshake passed the browser tests. The owner reported that PIN works and asked to skip the independent physical PIN retest. No matching registration was captured in the disposable PIN server.
+- QR remains unconfirmed on the vivo. The owner reported that the code was not clearly visible and asked that it not be marked as passed. The separate debug package and disposable data were used. The production app was not replaced.
+- Android tests passed: 15 screen checks, 15 core sync checks, and six updater checks. Windows Edge verified the resized QR, PIN display and cancellation in the actual Settings screen. The Windows suite had 143 passes and five legacy fixture skips before the PNG change. The two focused Windows pairing checks and 15 Android screen checks passed after the PNG change. Edge verified the complete PNG was visible at 1366x768, 1024x600 and 800x500. No release was staged or published for this change.
+
+## 2026-11-12 signed release candidate
+
+- Windows 2.6.0 sequence 9 and Android 1.0.2 (code 102) sequence 3 were signed with the existing release identities. The candidate is staged locally for owner review.
+- Windows Sandbox passed the actual 2.5.2 to 2.6.0 Settings check, download, install and restart using disposable data. The safety backup verified. Vouchers, dates, transaction identities, balances, receipts, supporting documents and settings survived. The HTTPS check and installer download also passed.
+- Windows backend final run: 146 executed, 141 passed, five skipped for missing original v1/v2.1 fixtures, zero failed. The 27 sync cases passed. Ten Edge regression invocations passed on the same application source.
+- Android final tests: 15 integration, six updater and 13 screen checks passed. Both previous APKs contain the Entry initialization defect. The corrected bundle initializes the default category before the blank entry is built.
+- Physical vivo: the signed local ZIP verified in Settings and upgraded 1.0.1 to 1.0.2 in place. Original install time and pairing survived. Both Plot and General entry screens and categories worked. A new Rs 123 sample General entry and PDF remained queued after an offline force-stop and reopened successfully. Resuming after Wi-Fi restoration synced both exactly once. Stored PDF bytes and SHA-256 matched the original.
+- The pre-upgrade queue was empty and the disposable database had no receipts. Preservation of existing receipts and pending operations across upgrade was therefore not demonstrated. The QR scanner launched, with no new pairing performed. A full reboot was requested through ADB, but post-boot app verification depends on USB reconnection and owner unlock. Physical IP-change recovery was not repeated.
+
+Earlier session evidence follows.
+
+KHARCHABOOK LITE - ANDROID COMPANION + WINDOWS SYNC: HANDOFF (Claude, 2026-11-12)
+=====================================================================================
+
+STATUS: development candidate. NOT released, NOT installed anywhere, NOT tested on a physical phone.
+
+WHERE THINGS ARE
+  C:\Users\abc\KharchaBook_Dev\windows    Windows 2.6.0 candidate. Git clone, branch feature/android-sync.
+                                           226a589 = verified 2.5.2 working tree (baseline); later commits = sync work.
+  C:\Users\abc\KharchaBook_Dev\android    Android app 1.0.0 (com.kharchabook.lite). Own Git repository.
+  C:\Users\abc\KharchaBook_Dev\release-candidate   Candidate files (see its README).
+  C:\Users\abc\KharchaBook_Keys\android   PRIVATE: Android release keystore + Android update-signing key. Back up. Never ship.
+  Untouched: original Windows checkout (22 uncommitted 2.5.2 files), the 2.5.2 safety copy, live app and live data,
+             the Windows update key on I:\ (not read or used in this work), the stable published update folder.
+
+VERIFIED ON WINDOWS (automated, disposable data)
+  Windows full regression on 2.6.0: 146 tests, 141 passed, 5 legacy-fixture skips, 0 failures.
+  tests/test_sync.py: 27 passed.
+  Android core against the real server code (android/test/run.mjs): 15 passed.
+  Android update checks (test/update.mjs): 6 passed. Python signer -> JS verifier interop (test/staged.mjs): passed.
+  Real Wi-Fi listener pair + sync (test/lan.mjs): passed against source and against the packaged 2.6.0 exe.
+  Desktop pairing sheet and all phone screens exercised in a desktop browser by DOM checks (no screenshots, so
+  visual appearance is NOT verified). The phone screens ran with a browser stand-in for the Android plugins.
+  Release APK builds and is signed (apksigner verify OK). Windows installer builds; packaged exe reports 2.6.0.
+
+VERIFIED ON THE OWNER'S PHONE (vivo V2427, Android 16, USB; debug-signed build of the same code; disposable
+packaged 2.6.0 server with sample data; driven through the real screens with android/tools/device.mjs)
+  - Installs and opens; on-device SQLite works including large atomic batches.
+  - Paired over real Wi-Fi with a typed one-time code; registers synced; reserved numbers V4-V8 offered.
+  - PC server stopped: 20 entries entered through the real form (one 3-line voucher on V4 with an adjustment,
+    7 without a number, 10 in a General register). Totals on the phone correct (+67,121 and +5,500).
+  - Force-stop and reopen: all 20 still pending. Server restarted: synced; PC had exactly 13 + 10 entries, distinct
+    ids, totals 519,621 and 5,500 equal to an independent sum, 20 phone-source history rows, V4 on three lines.
+  - Camera: 3072x4096 JPEG, 4,094,802 bytes; SHA-256 identical in the phone's private storage and on the PC
+    (d310d2ce...5303c); attached to the right entry (V5).
+  - Ledger screen checked by screenshot in dark mode.
+  The test build and its sample data were then removed from the phone. One defect found and fixed afterwards
+  (default category was the first in the list, e.g. "Salary"); the rebuilt release APK was NOT re-run on the phone.
+
+STILL NOT VERIFIED ON A PHONE
+  1. The release-signed APK itself (only the debug-signed build of the same code ran).
+  2. QR pairing with the real scanner (needs a person to point the camera); file picker; PDF receipt from the phone.
+  3. Persistence after a full phone reboot (force-stop was tested).
+  4. Software Updates: choose ZIP -> verify -> Android install prompt -> data kept (needs a 1.0.1 test build and a
+     person to confirm Android's prompt). Update download from the PC.
+  5. Automatic sync on resume and automatic rediscovery after a real PC address change, from the phone.
+  6. Light mode, keyboard behaviour, back button, remaining screens visually.
+  Do not start the Android emulator (owner instruction; the PC cannot run it).
+
+NOT DONE - WINDOWS RELEASE GATES
+  a. Sign the 2.6.0 update manifest (sequence 9, min-version 2.5.1, schema 5). Requires the owner's approval to use
+     the existing Ed25519 key at I:\kharchabook-release-signing-key.pem with packaging/release_tool.py.
+  b. Windows Sandbox Settings update test 2.5.1/2.5.2 -> 2.6.0 on disposable data (Codex's update-lab scripts are in
+     the original checkout's .venv\update-lab-252 and the safety copy's evidence_logs).
+  c. Edge browser suites for the desktop UI were not rerun on 2.6.0.
+  d. 2.5.2 itself was never released; 2.6.0 contains all of 2.5.2.
+
+KNOWN ISSUES / DECISIONS FOR THE OWNER
+  - Pre-existing flaky test (about 1 run in 10, also on untouched 2.5.2): test_csrf_and_dns_rebinding_blocked.
+  - Reserved voucher numbers leave gaps if a phone never uses them; removing the phone in Settings releases them.
+    A paired phone holds up to 5 numbers per Plot register it has opened.
+  - Existing desktop behaviour drops zero padding in the next-voucher suggestion (P-0041 -> P-42); unchanged.
+  - Phone category choice is limited to the PC's list (new categories are added on the PC).
+  - LAN traffic is encrypted (AES-256-GCM) but has no forward secrecy; the device key sits in app-private storage.
+  - The APK is about 44 MB because it carries native libraries for four CPU types.
+  - Receipts on the phone cannot be viewed for entries that came from the PC (only counts are shown).
+
+HOW TO RESUME
+  Read windows\AGENTS.md, windows\sync.py (docstring), windows\docs\QUALITY_TRACKER.md (2.6.0 section),
+  android\AGENTS.md and android\README.md. Run the test commands in android\README.md before changing anything.

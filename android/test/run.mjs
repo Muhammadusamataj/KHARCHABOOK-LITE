@@ -1,0 +1,238 @@
+// Integration tests: the real phone data layer and sync engine (src/core) against the real
+// KharchaBook Lite server code, on Windows, with disposable data. The only substitutes are the
+// SQLite driver (node:sqlite instead of the Android plugin) and the HTTP client.
+// usage: node test/run.mjs <python.exe> <windows source folder>
+import { spawn } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
+import { createInterface } from 'node:readline';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { Store, signed } from '../src/core/store.js';
+import { SyncEngine } from '../src/core/sync.js';
+import { sha256Hex } from '../src/core/crypto.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const [py, win] = process.argv.slice(2);
+const work = mkdtempSync(join(tmpdir(), 'kb-phone-'));
+const proc = spawn(py, ['-B', join(here, 'server.py'), win], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', NO_PROXY: 'localhost,127.0.0.1' } });
+const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
+const next = async () => JSON.parse((await lines.next()).value);
+const { port } = await next();
+const PC = `http://127.0.0.1:${port}`;
+const pc = async (method, path, body, raw) => {
+  const r = await fetch(PC + path, { method, headers: { 'X-KB': '1', 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...(raw ? { 'X-Filename': raw.name } : {}) }, body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body) });
+  const ct = r.headers.get('content-type') || ''; return { status: r.status, data: ct.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
+};
+const pairText = async () => { proc.stdin.write('pair\n'); return (await next()).text; };
+
+// ---- the simulated phone
+function sqliteAdapter(file) {
+  const d = new DatabaseSync(file); const fix = p => p.map(v => v === undefined ? null : typeof v === 'boolean' ? Number(v) : v);
+  return { raw: d, async query(sql, p = []) { return d.prepare(sql).all(...fix(p)); }, async run(sql, p = []) { d.prepare(sql).run(...fix(p)); },
+    async batch(list) { d.exec('BEGIN'); try { for (const [sql, p] of list) d.prepare(sql).run(...fix(p)); d.exec('COMMIT'); } catch (e) { d.exec('ROLLBACK'); throw e; } }, close() { d.close(); } };
+}
+const net = { up: true, address: '10.0.0.5', dropReplies: 0, failAfter: Infinity, calls: 0, seen: [] };   // the "Wi-Fi"
+async function http(url, body, timeout) {
+  const u = new URL(url); net.calls++; net.seen.push(JSON.stringify(body));
+  if (!net.up || u.hostname !== net.address) throw new Error('network unreachable');
+  if (net.calls > net.failAfter) throw new Error('connection lost');
+  const r = await fetch(PC + u.pathname, { method: 'POST', headers: { 'X-KB': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout || 30000) });
+  const data = await r.json();
+  if (net.dropReplies > 0) { net.dropReplies--; throw new Error('reply lost'); }
+  return { status: r.status, data };
+}
+const files = { async read(p) { return new Uint8Array(readFileSync(p)); }, async remove() {} };
+let dbFile = join(work, 'phone.sqlite'), db, store, engine;
+async function openPhone() { db = sqliteAdapter(dbFile); store = new Store(db); await store.init(); engine = new SyncEngine({ store, http, files, deviceName: 'Test phone' }); }
+async function restartPhone() { db.close(); await openPhone(); }     // same as force-stop + reopen: only what is on disk survives
+const sync = async () => { net.calls = 0; return engine.sync(); };
+const pcLedger = async id => (await pc('GET', '/api/ledger/' + id)).data;
+const tests = []; const test = (name, fn) => tests.push([name, fn]);
+const jpeg = () => { const r = spawnSyncPy("import sys;sys.path.insert(0,sys.argv[1]+'/tests');from test_v23 import jpeg,pdf;import base64,json;print(json.dumps({'j':base64.b64encode(jpeg()).decode(),'p':base64.b64encode(pdf()).decode()}))"); return r; };
+import { spawnSync } from 'node:child_process';
+function spawnSyncPy(code) { const r = spawnSync(py, ['-B', '-c', code, win], { encoding: 'utf8' }); const o = JSON.parse(r.stdout); return { jpg: Buffer.from(o.j, 'base64'), pdf: Buffer.from(o.p, 'base64') }; }
+
+let plot, home, sample;
+test('pair with one-time code; used code is refused', async () => {
+  await openPhone(); sample = jpeg();
+  plot = (await pc('POST', '/api/ledgers', { name: 'Plot 883', type: 'plot', opening: 100000 })).data.id;
+  home = (await pc('POST', '/api/ledgers', { name: 'Home', type: 'general', opening: 0 })).data.id;
+  for (const [i, v] of [['Bricks', 'V1'], ['Steel', 'V2'], ['Sand', 'V3']].entries()) await pc('POST', '/api/expenses', { ledger_id: plot, date: '2026-11-01', description: v[0], amount: 1000 * (i + 1), voucher: v[1] });
+  assert.equal((await engine.sync()).code, 'not_paired');
+  const text = await pairText(); await engine.pair(text);
+  await assert.rejects(new SyncEngine({ store: new Store(sqliteAdapter(':memory:')), http, files }).pair(text), /expired or was already used/);
+  const r = await sync(); assert.equal(r.ok, true, r.error);
+  const v = await store.view(plot); assert.equal(v.items.length, 3); assert.equal(v.totals.computer, 106000);
+});
+test('nothing on the wire is readable', async () => {
+  await store.saveGroup({ ledger_id: home, date: '2026-11-02', lines: [{ description: 'SECRET-MARKER groceries', amount: 4321 }] });
+  net.seen = []; assert.equal((await sync()).ok, true);
+  const wire = net.seen.join(''); assert.ok(wire.length > 500); assert.ok(!wire.includes('SECRET-MARKER') && !wire.includes('4321') && !wire.includes('Home'));
+});
+test('works with the computer offline; view and totals stay available', async () => {
+  net.up = false;
+  const r = await sync(); assert.equal(r.ok, false); assert.equal(r.code, 'unreachable');
+  const v = await store.view(plot, 'steel'); assert.deepEqual(v.items.map(x => x.description), ['Steel']);
+  assert.equal((await store.view(plot, '2000')).items.length, 1); assert.equal((await store.view(plot, 'bricks, sand')).items.length, 2);
+  assert.equal((await store.ledgers()).find(l => l.id === plot).total, 106000);
+});
+let offlineIds = [];
+test('20 offline entries (Plot + General, multi-line voucher, adjustment) are held across a restart', async () => {
+  await store.setMeta('active_ledgers', [plot]);
+  const before = (await store.view(plot)).totals;
+  for (let i = 0; i < 7; i++) offlineIds.push(...(await store.saveGroup({ ledger_id: plot, date: '2026-11-05', voucher: '', provisional: true, lines: [{ description: `Site item ${i}`, amount: 500 + i, qty: 2, rate: (500 + i) / 2, unit: 'bag', category: 'Material' }] })).ids);
+  offlineIds.push(...(await store.saveGroup({ ledger_id: plot, date: '2026-11-06', voucher: 'V50', lines: [{ description: 'Cement', amount: 62500, qty: 50, rate: 1250, unit: 'bag' }, { description: 'Cartage', amount: 1500 }, { description: 'Return of bags', amount: 400, direction: 'adjustment' }] })).ids);
+  for (let i = 0; i < 10; i++) offlineIds.push(...(await store.saveGroup({ ledger_id: home, date: '2026-11-07', lines: [{ description: `Home item ${i}`, amount: 100 * (i + 1) }] })).ids);
+  assert.equal(offlineIds.length, 20);
+  await restartPhone();
+  const v = await store.view(plot); assert.equal(v.totals.unsynced_count, 10); assert.equal(v.totals.computer, before.computer, 'computer total is unchanged by phone entries');
+  assert.equal(v.totals.unsynced_net, [0, 1, 2, 3, 4, 5, 6].reduce((t, i) => t + 500 + i, 0) + 62500 + 1500 - 400);
+  assert.ok(v.items.filter(x => !x.confirmed).every(x => x.status === 'pending'));
+  await assert.rejects(store.saveGroup({ ledger_id: plot, date: '2026-11-06', lines: [{ description: '', amount: 5 }] }), /description/);
+  await assert.rejects(store.saveGroup({ ledger_id: plot, date: '2026-11-06', lines: [{ description: 'x', amount: 5, unit: '12kg' }] }), /Unit/);
+});
+test('interrupted sync and lost replies never duplicate or lose entries', async () => {
+  net.up = true; net.failAfter = 1;                         // hello succeeds, the push dies on the wire
+  let r = await sync(); assert.equal(r.ok, false);
+  net.failAfter = Infinity; net.dropReplies = 0;
+  assert.equal((await pcLedger(home)).items.length, 1, 'nothing was written by the failed attempt');
+  const sent = await db.query(`SELECT count(*) n FROM local WHERE sent=1 AND status='pending'`); assert.equal(sent[0].n, 20);
+  await assert.rejects(store.updateLocal(offlineIds[0], { amount: 1 }), /already with the computer/);
+  // now the computer applies the batch but the phone never hears back
+  const realHttp = net; let first = true;
+  engine.http = async (u, b, t) => { const out = await http(u, b, t); if (first && net.calls === 2) { first = false; throw new Error('reply lost'); } return out; };
+  r = await sync(); assert.equal(r.ok, false);
+  assert.equal((await pcLedger(home)).items.length + (await pcLedger(plot)).items.length, 1 + 3 + 20, 'the computer has them');
+  assert.equal((await db.query(`SELECT count(*) n FROM local WHERE status='pending'`))[0].n, 20, 'the phone still thinks they are pending');
+  engine.http = http; await restartPhone();
+  for (let i = 0; i < 3; i++) { r = await sync(); assert.equal(r.ok, true, r.error); }
+  const all = [...(await pcLedger(home)).items, ...(await pcLedger(plot)).items];
+  assert.equal(all.length, 24); assert.equal(new Set(all.map(x => x.id)).size, 24);
+  assert.deepEqual(offlineIds.filter(id => !all.some(x => x.id === id)), []);
+});
+test('totals agree with an independent sum and nothing is double counted', async () => {
+  for (const id of [plot, home]) {
+    const server = await pcLedger(id), v = await store.view(id), led = (await store.ledgers()).find(l => l.id === id);
+    const independent = server.ledger.opening + server.items.reduce((t, x) => t + (x.direction === 'adjustment' ? -x.amount : x.amount), 0);
+    assert.equal(server.total, independent); assert.equal(v.totals.computer, independent); assert.equal(led.combined, independent);
+    assert.equal(v.totals.unsynced_count, 0); assert.equal(v.items.length, server.items.length);
+    assert.deepEqual(v.items.map(x => [x.id, x.date, x.voucher, x.description, x.amount, x.direction, x.qty, x.rate, x.unit]), server.items.map(x => [x.id, x.date, x.voucher, x.description, x.amount, x.direction, x.qty, x.rate, x.unit || '']));
+  }
+  const multi = (await pcLedger(plot)).items.filter(x => x.voucher === 'V50'); assert.equal(multi.length, 3); assert.deepEqual(multi.map(x => x.direction).sort(), ['adjustment', 'expense', 'expense']);
+});
+test('reserved voucher numbers: no collision with the desktop, provisional entries get a real number once', async () => {
+  const free = await store.freeVouchers(plot); assert.deepEqual(free, ['V51', 'V52', 'V53', 'V54', 'V55']);
+  assert.equal((await pc('GET', '/api/meta?ledger=' + plot)).data.next_voucher, 'V56', 'desktop skips numbers held by the phone');
+  await pc('POST', '/api/expenses', { ledger_id: plot, date: '2026-11-08', description: 'Desktop bill', amount: 10, voucher: 'V56' });
+  const prov = (await store.view(plot)).items.find(x => x.description === 'Site item 0'); assert.equal(prov.voucher, '');
+  const mine = await store.local(prov.id); assert.equal(mine.provisional, 1);
+  await store.assignVoucher(prov.id, free[0]);
+  assert.deepEqual(await store.freeVouchers(plot), ['V52', 'V53', 'V54', 'V55'], 'a number in use is no longer offered');
+  await store.saveGroup({ ledger_id: plot, date: '2026-11-08', voucher: 'V52', lines: [{ description: 'Used reserved', amount: 77 }] });
+  assert.equal((await sync()).ok, true);
+  const rows = (await pcLedger(plot)).items; const vs = rows.map(x => x.voucher).filter(Boolean);
+  assert.equal(rows.find(x => x.id === prov.id).voucher, 'V51');
+  assert.equal(vs.filter(v => v === 'V51').length, 1); assert.equal(vs.filter(v => v === 'V52').length, 1); assert.equal(vs.filter(v => v === 'V56').length, 1);
+  assert.deepEqual(await store.freeVouchers(plot), ['V53', 'V54', 'V55', 'V57', 'V58']);
+  assert.deepEqual(rows.filter(x => ['Bricks', 'Steel', 'Sand'].includes(x.description)).map(x => x.voucher), ['V1', 'V2', 'V3'], 'existing numbers untouched');
+  await assert.rejects(store.assignVoucher(prov.id, 'V99'), /already has a voucher/);
+});
+test('receipts (JPG and PDF) arrive byte-identical and attach to the right entry', async () => {
+  const { ids } = await store.saveGroup({ ledger_id: plot, date: '2026-11-09', voucher: 'V53', lines: [{ description: 'With bills', amount: 900 }] });
+  const big = Buffer.concat([sample.jpg, Buffer.alloc(0)]); const added = [];
+  for (const [name, mime, data] of [['cam.jpg', 'image/jpeg', big], ['invoice.pdf', 'application/pdf', sample.pdf]]) {
+    const p = join(work, name); writeFileSync(p, data); added.push([await store.addFile(ids[0], { path: p, name, mime, sha256: await sha256Hex(data), size: data.length }), data]);
+  }
+  assert.equal((await sync()).ok, true);
+  for (const [id, data] of added) assert.equal(Buffer.compare(Buffer.from((await pc('GET', '/api/attachment/' + id)).data), data), 0);
+  assert.equal((await pc('GET', `/api/expense/${ids[0]}/attachments`)).data.items.length, 2);
+  assert.deepEqual((await store.filesFor(ids[0])).map(f => f.status), ['synced', 'synced']);
+  assert.equal((await sync()).ok, true); assert.equal((await pc('GET', `/api/expense/${ids[0]}/attachments`)).data.items.length, 2, 'no repeat upload');
+  // a receipt whose bytes changed on the phone is never sent
+  const { ids: i2 } = await store.saveGroup({ ledger_id: plot, date: '2026-11-09', lines: [{ description: 'Damaged photo', amount: 5 }] });
+  const p = join(work, 'bad.jpg'); writeFileSync(p, big); await store.addFile(i2[0], { path: p, name: 'bad.jpg', mime: 'image/jpeg', sha256: await sha256Hex(big), size: big.length }); writeFileSync(p, Buffer.concat([big.subarray(0, big.length - 1), Buffer.from([0])]));
+  assert.equal((await sync()).ok, true); assert.equal((await store.filesFor(i2[0]))[0].status, 'failed');
+  assert.equal((await pc('GET', `/api/expense/${i2[0]}/attachments`)).data.items.length, 0);
+});
+test('computer address change is followed automatically; a wrong computer is not trusted', async () => {
+  net.address = '10.0.0.77';
+  const r = await sync(); assert.equal(r.ok, true, r.error); assert.equal(await store.meta('base'), `http://10.0.0.77:${port}`);
+  assert.ok(net.calls > 20, 'the subnet was searched');
+});
+test('desktop edit, delete, undo, bulk delete and import-style inserts all reach the phone', async () => {
+  const same = async () => { assert.equal((await sync()).ok, true); const s = await pcLedger(plot), v = await store.view(plot); assert.deepEqual(v.items.filter(x => x.confirmed).map(x => [x.id, x.amount, x.voucher, x.description]), s.items.map(x => [x.id, x.amount, x.voucher, x.description])); assert.equal(v.totals.computer, s.total); return s; };
+  let s = await same(); const bricks = s.items.find(x => x.description === 'Bricks');
+  await pc('PUT', '/api/expense/' + bricks.id, { ledger_id: plot, date: bricks.date, description: 'Bricks first class', amount: 1500, voucher: 'V1' }); await same();
+  await pc('DELETE', '/api/expense/' + bricks.id); s = await same(); assert.ok(!s.items.some(x => x.id === bricks.id));
+  const del = (await pc('GET', '/api/deleted')).data; const hid = (del.items || del)[0].history_id ?? (del.items || del)[0].id;
+  await pc('POST', `/api/history/${hid}/restore`); s = await same(); assert.ok(s.items.some(x => x.id === bricks.id), 'undo restored it');
+  const two = s.items.slice(0, 2).map(x => x.id); const pv = (await pc('POST', '/api/expenses/delete-preview', { ledger_id: plot, ids: two })).data;
+  const bd = await pc('POST', '/api/expenses/delete-selected', { token: pv.token, confirmation: 'delete-selected', count: pv.count }); assert.equal(bd.status, 200, JSON.stringify(bd.data));
+  s = await same(); assert.ok(!s.items.some(x => two.includes(x.id)), 'bulk delete reached the phone');
+  await pc('POST', '/api/expenses/batch', { ledger_id: plot, date: '2026-11-10', voucher: 'V60', lines: [{ description: 'Imported A', amount: 11 }, { description: 'Imported B', amount: 22 }] }); await same();
+});
+test('entry deleted on the computer is shown as deleted, not silently resent', async () => {
+  const { ids } = await store.saveGroup({ ledger_id: home, date: '2026-11-11', lines: [{ description: 'Will be deleted on PC', amount: 55 }] });
+  assert.equal((await sync()).ok, true); await pc('DELETE', '/api/expense/' + ids[0]); assert.equal((await sync()).ok, true);
+  assert.equal((await store.local(ids[0])).status, 'deleted_pc'); assert.ok(!(await store.view(home)).items.some(x => x.id === ids[0]));
+  assert.equal((await sync()).ok, true); assert.ok(!(await pcLedger(home)).items.some(x => x.id === ids[0]));
+});
+test('restore to an older backup: missing entries are listed for review; resend creates each exactly once', async () => {
+  const bk = (await pc('POST', '/api/backup/save', {})).data;
+  const { ids } = await store.saveGroup({ ledger_id: home, date: '2026-11-12', lines: [{ description: 'After backup A', amount: 70 }, { description: 'After backup B', amount: 80 }] });
+  assert.equal((await sync()).ok, true); const before = (await pcLedger(home)).items.length;
+  const ins = (await pc('POST', '/api/restore/inspect-path', { path: bk.path })).data; assert.equal((await pc('POST', '/api/restore/apply', { token: ins.token, mode: 'replace' })).status, 200);
+  assert.equal((await pcLedger(home)).items.length, before - 2);
+  assert.equal((await sync()).ok, true);
+  assert.deepEqual((await Promise.all(ids.map(id => store.local(id)))).map(r => r.status), ['missing', 'missing']);
+  assert.ok((await store.meta('epoch_notice')).includes('restored'));
+  const v = await store.view(home); assert.equal(v.totals.attention, 2); assert.equal(v.totals.unsynced_net, 0, 'entries needing review are not added to totals');
+  assert.equal((await pcLedger(home)).items.length, before - 2, 'nothing was replayed automatically');
+  await store.resend(ids[0]); await store.discard(ids[1]);
+  for (let i = 0; i < 2; i++) assert.equal((await sync()).ok, true);
+  const rows = (await pcLedger(home)).items; assert.equal(rows.filter(x => x.id === ids[0]).length, 1); assert.equal(rows.filter(x => x.id === ids[1]).length, 0); assert.equal(rows.length, before - 1);
+});
+test('unsynced entries can be edited and deleted; confirmed ones cannot', async () => {
+  const { ids } = await store.saveGroup({ ledger_id: home, date: '2026-11-13', lines: [{ description: 'Typo', amount: 10 }, { description: 'Remove me', amount: 20 }] });
+  await store.updateLocal(ids[0], { description: 'Fixed', amount: 15 }); await store.deleteLocal(ids[1]);
+  assert.equal((await sync()).ok, true);
+  const rows = (await pcLedger(home)).items; assert.equal(rows.find(x => x.id === ids[0]).amount, 15); assert.ok(!rows.some(x => x.id === ids[1]));
+  await assert.rejects(store.updateLocal(ids[0], { amount: 1 }), /only be changed there/); await assert.rejects(store.deleteLocal(ids[0]), /only be deleted there/);
+});
+test('a removed phone cannot sync and its queued entries stay safely on the phone', async () => {
+  const id = await store.meta('device_id');
+  await store.saveGroup({ ledger_id: home, date: '2026-11-14', lines: [{ description: 'Queued while revoked', amount: 999 }] });
+  const n = (await pcLedger(home)).items.length;
+  assert.equal((await pc('POST', '/api/lan/sync/revoke', { id })).status, 200);
+  const r = await sync(); assert.equal(r.ok, false); assert.equal(r.code, 'revoked');
+  assert.equal((await pcLedger(home)).items.length, n);
+  assert.equal((await db.query(`SELECT count(*) n FROM local WHERE status='pending'`))[0].n, 1, 'still queued on the phone');
+  assert.equal((await pc('GET', '/api/meta?ledger=' + plot)).data.reserved_vouchers.length, 0, 'held voucher numbers were released');
+  // pairing again (same phone data) delivers the queued entry exactly once
+  net.address = '10.0.0.5'; await engine.pair(await pairText());
+  assert.equal((await sync()).ok, true); assert.equal((await pcLedger(home)).items.filter(x => x.description === 'Queued while revoked').length, 1);
+});
+test('realistic size: 3,000-entry register and 150 queued entries', async () => {
+  const lines = Array.from({ length: 500 }, (_, i) => ({ description: `Bulk ${i}`, amount: i + 1 }));
+  const big = (await pc('POST', '/api/ledgers', { name: 'Big plot', type: 'plot', opening: 0 })).data.id;
+  for (let k = 0; k < 6; k++) assert.equal((await pc('POST', '/api/expenses/batch', { ledger_id: big, date: `2026-0${k + 1}-15`, voucher: `V${k + 1}`, lines })).status, 200);
+  let t = Date.now(); assert.equal((await sync()).ok, true); const pull = Date.now() - t;
+  const v = await store.view(big); assert.equal(v.items.length, 3000); assert.equal(v.totals.computer, 6 * (500 * 501 / 2));
+  for (let i = 0; i < 150; i++) await store.saveGroup({ ledger_id: big, date: '2026-11-15', lines: [{ description: `Queued ${i}`, amount: 3 }] });
+  t = Date.now(); assert.equal((await sync()).ok, true); const push = Date.now() - t;
+  assert.equal((await pcLedger(big)).items.length, 3150); assert.equal((await store.view(big)).totals.unsynced_count, 0);
+  console.log(`      3,000-entry pull ${pull} ms; 150-entry push + refresh ${push} ms`);
+});
+
+let failed = 0;
+for (const [name, fn] of tests) {
+  try { await fn(); console.log('PASS  ' + name); }
+  catch (e) { failed++; console.log('FAIL  ' + name + '\n      ' + String(e && e.stack || e).split('\n').slice(0, 5).join('\n      ')); break; }
+}
+console.log(failed ? '\nSTOPPED AT FIRST FAILURE' : `\nALL ${tests.length} PASSED`);
+try { db.close(); } catch (e) {}
+proc.stdin.write('quit\n'); proc.stdin.end();
+setTimeout(() => { try { proc.kill(); } catch (e) {} try { rmSync(work, { recursive: true, force: true }); } catch (e) {} process.exit(failed ? 1 : 0); }, 500);

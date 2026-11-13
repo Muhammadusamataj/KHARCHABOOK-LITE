@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { SyncEngine, SyncUnavailable, SyncStop } from '../src/core/sync.js';
+const saved = {};
+const store = { async setMeta(key, value) { saved[key] = value; } };
+const engine = new SyncEngine({store});
+let fallbackCalls=0;
+engine.relayFallback=async()=>{
+  fallbackCalls++;
+  return {ok:false,code:'relay',error:'Delivered to relay. Waiting for Windows confirmation.'};
+};
+engine.connect=async()=>{throw new SyncUnavailable('Offline');};
+assert.equal((await engine._sync()).code,'relay');
+assert.equal(fallbackCalls,1);
+engine.connect=async()=>{throw new SyncStop('revoked');};
+assert.equal((await engine._sync()).code,'revoked');
+assert.equal(fallbackCalls,1);
+engine.call=async()=>{throw new Error('not_found');};
+engine.relayClient=async()=>{throw new Error('Fallback must not run for a Windows refusal');};
+await assert.rejects(engine.requestFile('file_chunk',{}),/^Error: not_found$/);
+engine.call=async()=>({items:[{id:'direct'}]});
+assert.deepEqual(await engine.requestFile('files_list',{}),{items:[{id:'direct'}]});
+console.log('PASS direct reads are preferred, transport failures can fall back, and Windows refusals are preserved');
