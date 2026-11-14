@@ -63,12 +63,25 @@ const statusChip = r => r.status === 'pending' ? `<span class="chip pending">${r
 async function Home() {
   const ls = await store.ledgers();
   const groups = [['Plot registers', ls.filter(l => l.type === 'plot')], ['General registers', ls.filter(l => l.type !== 'plot')]];
+  const recent = (await Promise.all(ls.map(async ledger => ({ ledger, view: await store.view(ledger.id) }))))
+    .flatMap(({ ledger, view }) => view.items
+      .filter(row => Number.isFinite(createdTime(row.created_at)))
+      .map(row => ({ ...row, home_ledger_name: ledger.name })))
+    .sort((a, b) => createdTime(b.created_at) - createdTime(a.created_at))
+    .slice(0, 5);
+  const hasEntries = ls.some(l => Number(l.count) > 0 || Number(l.pending_count) > 0);
   $('#app').innerHTML = `<div class="bar"><h1>KharchaBook</h1><button class="icon-btn" id="hSet" aria-label="Settings">${I.gear}</button></div>
     <div class="page"><div id="syncBar">${await barHtml()}</div>
     ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<div class="label">${t}</div><div class="card">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
       <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div>`).join('')
-      : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}</div>`;
-  $('#hSet').onclick = () => go('settings'); $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l })); bindBar();
+      : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}
+    ${recent.length ? `<div class="label">Recently added</div><div class="card" id="hRecentList">${recent.map(row => rowHtml(row)).join('')}</div><p class="small muted">Latest entries with a recorded creation time. Entries with unknown creation times remain in their registers.</p>` : hasEntries ? `<div class="label">Recently added</div><div class="empty">Entry creation times are not available for these older entries. Open a register to see them.</div>` : ''}</div>`;
+  $('#hSet').onclick = () => go('settings'); $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l }));
+  $$('#hRecentList [data-e]').forEach(b => b.onclick = () => {
+    const row = recent.find(item => item.id === b.dataset.e);
+    if (row) { route = { name: 'home', id: row.ledger_id }; detail(row.id, row); }
+  });
+  bindBar();
 }
 
 function createdTime(raw) {
@@ -136,7 +149,7 @@ async function Ledger() {
   $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar();
 }
 function rowHtml(r) {
-  const adj = r.direction === 'adjustment', meta = [dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : ''].filter(Boolean).join(' · ');
+  const adj = r.direction === 'adjustment', meta = [r.home_ledger_name ? esc(r.home_ledger_name) : '', dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : ''].filter(Boolean).join(' · ');
   return `<button class="item" data-e="${esc(r.id)}"><div class="m"><b>${esc(r.description)}</b><span>${meta}</span><div>${statusChip(r)}${!r.voucher && r.provisional ? `<span class="chip pending">${r.voucher_new ? 'Voucher ' + esc(r.voucher_new) + ' sending' : 'Voucher number pending'}</span>` : ''}${r.att ? `<span class="chip">${r.att} receipt${r.att === 1 ? '' : 's'}${r.files_open ? ' · sending' : ''}</span>` : ''}${r.origin === 'phone' && r.confirmed ? '<span class="chip acc">From this phone</span>' : ''}</div></div>
     <div class="e"><b class="num ${adj ? 'adj' : ''}">${adj ? '−' : ''}${money(r.amount)}</b>${adj ? '<span>adjustment</span>' : ''}</div></button>`;
 }

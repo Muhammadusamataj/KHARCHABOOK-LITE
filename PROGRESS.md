@@ -1,5 +1,11 @@
 # KharchaBook development progress
 
+## Android Home — Recently added entries — 2026-11-15
+
+Home now shows up to five entries ordered by their recorded entry-creation timestamps, with the register name and existing amount/status display. Selecting one opens the existing detail sheet. Entries with unknown creation timestamps are not presented as recent; they remain available in their registers. This is a read-only view and does not alter ledger ordering, records, balances, or sync state.
+
+Verification: source syntax checks and Android web bundle passed. The focused synthetic Android browser screen test passed **15/15**, including Home ordering, correct detail navigation and before/after equality for IDs, vouchers, creation timestamps and amounts. Two unrelated PIN-confirmation test cases were omitted in this run because the disposable Windows test endpoint returned no QR payload for those cases. The test used browser substitutes for native plugins; no physical phone or emulator was used. No APK was built or installed.
+
 ## Quiet Precision Android register refinement — 2026-11-15
 
 Grouped the always-visible **Sort by** and **Entry creation date** controls into a compact register toolbar. Labels and selectors align in two clear rows, reducing vertical clutter while keeping every choice immediately visible. Search, sorting and date-filter handlers are unchanged. Rebuilt the local Android web bundle from source; no APK was built.

@@ -73,6 +73,19 @@ await t('settings: computer has no update files -> clear message, no error', asy
 await t('registers: grouped Plot / General with computer totals', async () => {
   await page.click('#sBack'); await settle(); const s = await text(); assert.match(s, /PLOT REGISTERS[\s\S]*Sample Plot 883[\s\S]*3 entries on computer[\s\S]*Rs 452,500/); assert.match(s, /GENERAL REGISTERS[\s\S]*Sample Home/);
 });
+await t('home: recent entries open the correct read-only detail without changing ledger records', async () => {
+  const before = await pc('GET', '/api/ledger/' + plot), known = before.items.filter(r => typeof r.created_at === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/.test(r.created_at));
+  assert.ok(known.length > 0, 'synthetic Windows entries have creation timestamps');
+  assert.equal(await page.locator('#hRecentList [data-e]').count(), Math.min(known.length, 5));
+  assert.match(await text('#hRecentList'), /Sample Plot 883/);
+  const firstId = await page.locator('#hRecentList [data-e]').first().getAttribute('data-e'), expected = known.sort((a,b) => Date.parse(String(b.created_at).replace(' ','T') + (String(b.created_at).includes('Z') ? '' : 'Z')) - Date.parse(String(a.created_at).replace(' ','T') + (String(a.created_at).includes('Z') ? '' : 'Z'))).find(r => r.id === firstId);
+  assert.ok(expected, 'first recent row matches the newest known creation timestamp');
+  await page.click('#hRecentList [data-e] >> nth=0'); await page.waitForSelector('#layer .sheet');
+  assert.equal(await page.locator('#layer h2').innerText(), expected.description);
+  await page.click('#layer [data-close]');
+  const after = await pc('GET', '/api/ledger/' + plot);
+  assert.deepEqual(after.items.map(({id,voucher,created_at,amount}) => ({id,voucher,created_at,amount})), before.items.map(({id,voucher,created_at,amount}) => ({id,voucher,created_at,amount})));
+});
 await t('register: list, totals, search by word / amount / either-or', async () => {
   await page.click('[data-l] >> nth=0'); await page.waitForSelector('#lAdd'); await upToDate(); assert.match(await text(), /On the computer \(confirmed\)\s*Rs 452,500/);
   if (process.env.KB_UI_CAPTURE) {
