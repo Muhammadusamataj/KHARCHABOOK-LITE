@@ -17,3 +17,5 @@ Windows 2.6.8 (signed sequence 19): custom install startup verified in Windows S
 ## Quiet Precision (in development)
 
 - Refine desktop and Android styling while retaining existing controls and handlers.
+
+- Record additional packaged report, backup/restore and responsive layout acceptance, and consolidate the parity matrix.
