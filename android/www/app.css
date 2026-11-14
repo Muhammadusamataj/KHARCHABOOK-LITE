@@ -58,7 +58,7 @@ h1,h2,h3,p{margin:0}
 .totals .k{font-size:12px;color:var(--text-2)} .totals .v{font-size:17px;font-weight:650} .totals .wide{grid-column:1/-1}
 .search{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);margin-bottom:12px}
 
-.fab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));min-height:54px;padding:0 20px;border:0;border-radius:27px;background:var(--accent);color:var(--on-accent);font-weight:650;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:6}
+.fab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:6}.fab .btn{min-height:54px;border-radius:27px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .fab:active{filter:brightness(.92)}
 
 .field{margin-bottom:12px} .field label{display:block;font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:4px}

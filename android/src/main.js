@@ -1,5 +1,6 @@
+import { purchaseGross, reviewAmount } from './core/rate_basis.js';
 // KharchaBook Lite for Android — screens. All data comes from the phone's own database (src/core/store.js).
-import { Store, today, signed, defaultCategory } from './core/store.js';
+import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
 import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED } from './core/sync.js';
 import { verifyManifest, selectRelease, checkApk, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
@@ -16,11 +17,11 @@ const I = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00-1.2-2.9H3a2 2 0 110-4h.1a1.7 1.7 0 001.2-2.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 002.9-1.2V3a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 001.2 2.9h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>',
   sync: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0014.5 4.5L20 16m0 4v-4h-4"/></svg>',
 };
-let store, engine, info = { version: '0', build: 0 }, route = { name: 'home' }, lastAuto = 0, previewDownloading = false;
+let store, engine, info = { version: '0', build: 0 }, route = { name: 'home' }, lastAuto = 0, previewDownloading = false, previewObjectUrl = null;
 
 function toast(text, bad) { const t = $('#toast'); t.innerHTML = `<div class="${bad ? 'bad' : ''}">${esc(text)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => { t.innerHTML = ''; }, bad ? 5000 : 2600); }
-function sheet(html) { const l = $('#layer'); l.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; l.onclick = e => { if (e.target === l || e.target.closest('[data-close]')) closeSheet(); }; return l.firstChild; }
-function closeSheet() { $('#layer').innerHTML = ''; }
+function sheet(html) { if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } const l = $('#layer'); l.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; l.onclick = e => { if (e.target === l || e.target.closest('[data-close]')) closeSheet(); }; return l.firstChild; }
+function closeSheet() { if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); $('#cfYes', s).onclick = () => { closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
 const go = (name, p = {}) => { route = { name, ...p }; render(); window.scrollTo(0, 0); };
 async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
@@ -137,11 +138,32 @@ function rowHtml(r) {
   return `<button class="item" data-e="${esc(r.id)}"><div class="m"><b>${esc(r.description)}</b><span>${meta}</span><div>${statusChip(r)}${!r.voucher && r.provisional ? `<span class="chip pending">${r.voucher_new ? 'Voucher ' + esc(r.voucher_new) + ' sending' : 'Voucher number pending'}</span>` : ''}${r.att ? `<span class="chip">${r.att} receipt${r.att === 1 ? '' : 's'}${r.files_open ? ' · sending' : ''}</span>` : ''}${r.origin === 'phone' && r.confirmed ? '<span class="chip acc">From this phone</span>' : ''}</div></div>
     <div class="e"><b class="num ${adj ? 'adj' : ''}">${adj ? '−' : ''}${money(r.amount)}</b>${adj ? '<span>adjustment</span>' : ''}</div></button>`;
 }
+async function showReceiptPreview(item, bytes, target) {
+  if (bytes.length!==item.size || await sha256Hex(bytes)!==item.sha256) throw new Error('The receipt failed its integrity check.');
+  if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl=null; }
+  if (['image/jpeg','image/png','image/webp'].includes(item.mime)) {
+    previewObjectUrl=URL.createObjectURL(new Blob([bytes],{type:item.mime}));
+    const img=document.createElement('img'); img.src=previewObjectUrl; img.alt=item.name || 'Receipt';
+    img.style.cssText='display:block;max-width:100%;height:auto;margin:12px auto;border-radius:8px';
+    target.replaceChildren(img); return;
+  }
+  const ext=String(item.name || '').match(/\.[a-z0-9]{1,8}$/i)?.[0] || '.bin';
+  const path='pc-preview/preview'+ext;
+  try { await Filesystem.rmdir({path:'pc-preview',directory:Directory.Cache,recursive:true}); } catch {}
+  await Filesystem.mkdir({path:'pc-preview',directory:Directory.Cache,recursive:true});
+  const step=384*1024;
+  await Filesystem.writeFile({path,directory:Directory.Cache,data:b64(bytes.subarray(0,step))});
+  for(let offset=step;offset<bytes.length;offset+=step)
+    await Filesystem.appendFile({path,directory:Directory.Cache,data:b64(bytes.subarray(offset,offset+step))});
+  const {uri}=await Filesystem.getUri({path,directory:Directory.Cache});
+  await KbUpdate.openPreview({path:uri,mime:item.mime});
+  target.textContent='Verified and opened.';
+}
 async function openComputerFiles(ledger, expense){
   try {
     const {items,relayed} = await engine.requestFile('files_list',{ledger_id:ledger,expense_id:expense});
     const s = sheet(`<h2>${expense ? 'Receipts on Windows' : 'Supporting Documents'}</h2><div class="list">${items.map((item,i) =>
-      `<button class="item" data-file-index="${i}">${esc(item.title || item.name)} · ${Math.ceil(item.size/1024)} KB</button>`).join('') || '<p>No files attached.</p>'}</div><p id="pcFileStatus" role="status"></p><button class="btn" data-close>Close</button>`);
+      `<button class="item" data-file-index="${i}">${esc(item.title || item.name)} · ${Math.ceil(item.size/1024)} KB</button>`).join('') || '<p>No files attached.</p>'}</div><p id="pcFileStatus" role="status"></p><div id="pcPreview"></div><button class="btn" data-close>Close</button>`);
     $$('[data-file-index]',s).forEach(button => button.onclick = async () => {
       const item=items[Number(button.dataset.fileIndex)], status=$('#pcFileStatus',s);
       if (previewDownloading){ status.textContent='A file is already downloading.'; return; }
@@ -171,41 +193,56 @@ async function openComputerFiles(ledger, expense){
             await download(true);
           }
         }
-        if (await sha256Hex(bytes)!==item.sha256) throw new Error('The downloaded file failed verification.');
-        const ext=String(item.name || '').match(/\.[a-z0-9]{1,8}$/i)?.[0] || '.bin';
-        const path='pc-preview/preview'+ext;
-        try { await Filesystem.rmdir({path:'pc-preview',directory:Directory.Cache,recursive:true}); } catch {}
-        await Filesystem.mkdir({path:'pc-preview',directory:Directory.Cache,recursive:true});
-        const step=384*1024;
-        await Filesystem.writeFile({path,directory:Directory.Cache,data:b64(bytes.subarray(0,step))});
-        for(let offset=step;offset<bytes.length;offset+=step)
-          await Filesystem.appendFile({path,directory:Directory.Cache,data:b64(bytes.subarray(offset,offset+step))});
-        const {uri}=await Filesystem.getUri({path,directory:Directory.Cache});
-        await KbUpdate.openPreview({path:uri,mime:item.mime});
-        status.textContent='Verified and opened.';
+        await showReceiptPreview(item,bytes,$('#pcPreview',s));
+        status.textContent=item.mime.startsWith('image/') ? 'Verified receipt' : 'Verified and opened.';
       } catch (e) { status.textContent=e.message || String(e); }
       finally { previewDownloading = false; $$('[data-file-index]',s).forEach(b => b.disabled=false); }
     });
   } catch (e) { toast(e.message || String(e),true); }
 }
 async function detail(id, r) {
-  const mine = await store.local(id), fs = mine ? await store.filesFor(id) : [], can = store.canChange(mine), led = await store.ledger(route.id);
+  const mine = await store.local(id), fs = await store.filesFor(id), can = store.canChange(mine), led = await store.ledger(route.id);
   const queued = r.confirmed ? await store.committedEdit(id) : null;
   const mayEdit = r.confirmed && mine?.status === 'synced' && Number.isSafeInteger(r.revision) && !queued;
   const s = sheet(`<h2>${esc(r.description)}</h2><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
     <dt>Amount</dt><dd class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}${r.direction === 'adjustment' ? ' (adjustment)' : ''}</dd><dt>Category</dt><dd>${esc(r.category || '—')}${r.subcategory ? ' › ' + esc(r.subcategory) : ''}</dd>
-    ${r.qty && (r.qty !== 1 || r.unit || r.rate) ? `<dt>Quantity</dt><dd>${r.qty} ${esc(r.unit || '')}${r.rate != null ? ' @ ' + r.rate : ''}</dd>` : ''}
+    ${r.qty && (r.qty !== 1 || r.unit || r.rate) ? `<dt>Quantity</dt><dd>${r.qty} ${esc(r.unit || '')}${r.rate != null ? ' @ ' + r.rate + ' per ' + (r.rate_basis ?? 1) : ''}</dd>` : ''}
     <dt>Status</dt><dd>${r.confirmed ? 'On the computer' + (r.origin === 'phone' ? ' (added from this phone)' : '') : statusChip(r)}${mine && mine.error ? `<div class="small" style="color:var(--danger)">${esc(mine.error)}</div>` : ''}</dd></dl>
-    ${r.confirmed && r.att ? '<button class="btn" id="dPcFiles">View Windows receipts</button>' : ''}
-    ${fs.length ? `<div class="thumbs" style="margin-bottom:12px">${fs.map(f => `<div class="thumb">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF'}<span class="chip ${f.status === 'synced' ? 'ok' : f.status === 'pending' ? 'pending' : 'bad'}" style="position:absolute;bottom:2px;left:2px;margin:0">${f.status === 'synced' ? 'Sent' : f.status === 'pending' ? 'Waiting' : 'Failed'}</span></div>`).join('')}</div>` : ''}
+    ${r.confirmed ? '<button class="btn" id="dPcFiles">View Windows receipts</button>' : ''}
+    ${fs.length ? `<div class="thumbs" style="margin-bottom:12px">${fs.map((f,i) => `<button type="button" class="thumb" data-local-receipt="${i}" aria-label="View ${esc(f.name)}">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF'}<span class="chip ${f.status === 'synced' ? 'ok' : f.status === 'pending' ? 'pending' : 'bad'}" style="position:absolute;bottom:2px;left:2px;margin:0">${f.status === 'synced' ? 'Sent' : f.status === 'pending' ? 'Waiting' : 'Failed'}</span></button>`).join('')}</div>` : ''}
     ${!r.confirmed && !can && mine && mine.status === 'pending' ? '<p class="small muted" style="margin-bottom:10px">This entry was sent and is waiting for the computer to confirm. It can be changed again after the next sync.</p>' : ''}
+    <div id="dReceiptPreview"></div><p id="dReceiptStatus" class="small muted" role="status"></p>
+    <div class="row-btns"><button type="button" class="btn" id="dAddPhoto">Take photo</button><button type="button" class="btn" id="dAddFile">Add receipt file</button></div>
     ${queued ? `<p role="status">${!['conflict','failed'].includes(queued.status)?'Edit saved locally. Waiting for Windows confirmation.':esc(queued.error)}</p>${!['conflict','failed'].includes(queued.status)?'':'<button class="btn" id="dDiscardEdit">Discard proposed edit</button>'}` : ''}
-    ${mayEdit ? '<button class="btn" id="dCommittedEdit">Edit synced entry</button>' : ''}
+    ${mayEdit ? '<button class="btn" id="dCommittedEdit">Edit</button>' : ''}
     <div class="row-btns">${can ? '<button class="btn" id="dEdit">Edit</button><button class="btn danger" id="dDel">Delete</button>' : ''}
     ${mine && led.type === 'plot' && !mine.voucher && !mine.voucher_new && !['discarded', 'deleted_pc', 'conflict'].includes(mine.status) ? '<button class="btn" id="dV">Give voucher number</button>' : ''}
     ${mine && mine.status === 'missing' ? '<button class="btn primary" id="dResend">Send again</button>' : ''}${mine && ['missing', 'conflict'].includes(mine.status) ? '<button class="btn danger" id="dDiscard">Remove from phone</button>' : ''}
     <button class="btn" data-close style="margin-left:auto">Close</button></div>`);
   $('#dPcFiles',s)?.addEventListener('click', () => openComputerFiles(led.id,id));
+  $$('[data-local-receipt]',s).forEach(button => button.onclick=async()=>{
+    const f=fs[Number(button.dataset.localReceipt)], status=$('#dReceiptStatus',s);
+    try { status.textContent='Opening receipt…'; await showReceiptPreview(f,await files.read(f.path),$('#dReceiptPreview',s)); status.textContent='Verified receipt'; }
+    catch(err){ status.textContent=err.message || String(err); }
+  });
+  let attaching=false;
+  const attachReceipts=async makeFiles=>{
+    if(attaching)return; attaching=true;
+    const status=$('#dReceiptStatus',s); status.textContent='Saving receipt…';
+    try {
+      const additions=await makeFiles(); if(!additions.length){status.textContent='';return;}
+      await store.addFiles(id,additions);
+      closeSheet(); await render(); toast('Receipt saved on phone and queued for Windows'); syncNow(false);
+    } catch(err){ status.textContent=/cancel/i.test(err.message||'') ? '' : (err.message || String(err)); }
+    finally { attaching=false; }
+  };
+  $('#dAddPhoto',s).onclick=()=>attachReceipts(async()=>[await takePhoto()]);
+  $('#dAddFile',s).onclick=()=>{
+    const picker=$('#pick');picker.value='';picker.onchange=()=>attachReceipts(async()=>{
+      const result=[];for(const f of picker.files) result.push(await files.keep(new Uint8Array(await f.arrayBuffer()),f.name));return result;
+    });picker.click();
+  };
+
   $('#dCommittedEdit',s)?.addEventListener('click', () => { closeSheet(); go('entry',{ledger:r.ledger_id,committed:r}); });
   $('#dDiscardEdit',s)?.addEventListener('click', async () => {
     if (!await confirmSheet('Discard proposed edit?', 'The Windows entry will stay as it is.', 'Discard', true)) return;
@@ -234,15 +271,16 @@ async function Entry() {
   // `neutral` MUST be defined before `st`: creating the form state calls blank(), which reads it.
   // (1.0.0/1.0.1 candidates had these two statements the other way round: "Cannot access 'neutral' before initialization".)
   const neutral = defaultCategory(cats);
-  const st = route.form || (route.form = { date: editing ? editing.date : today(), voucher: editing ? editing.voucher : (free[0] || ''), lines: [editing ? { ...editing } : blank()], files: route.firstReceipt ? [route.firstReceipt] : [] });
+  const st = route.form || (route.form = { date: editing ? editing.date : today(), voucher: editing ? editing.voucher : (free[0] || ''), lines: [editing ? { ...editing, manual:true } : blank()], files: route.firstReceipt ? [route.firstReceipt] : [] });
   function blank() { return { description: '', category: neutral, subcategory: '', qty: '', unit: '', rate: '', amount: '', direction: 'expense', manual: false }; }
+  st.acceptedAmounts ??= new Set();
   const lineHtml = (ln, i) => `<div class="line" data-i="${i}">${st.lines.length > 1 ? `<div class="line-head"><span>Line ${i + 1}</span><button class="btn sm danger" data-rm="${i}">Remove</button></div>` : ''}
     <div class="field"><label for="d${i}">Description</label><input class="input" id="d${i}" data-f="description" list="sugg" maxlength="500" autocomplete="off" value="${esc(ln.description)}"></div>
     <div class="grid2"><div class="field"><label for="c${i}">Category</label><select class="input" id="c${i}" data-f="category">${[...new Set([...cats.map(c => c.name), ln.category].filter(Boolean))].map(c => `<option ${c === ln.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
       <div class="field"><label for="s${i}">Sub-category</label><select class="input" id="s${i}" data-f="subcategory"><option value="">—</option>${[...new Set([...(cats.find(c => c.name === ln.category)?.subs || []), ln.subcategory].filter(Boolean))].map(c => `<option ${c === ln.subcategory ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div></div>
     <div class="grid3"><div class="field"><label for="q${i}">Qty</label><input class="input" id="q${i}" data-f="qty" inputmode="decimal" placeholder="1" value="${esc(ln.qty ?? '')}"></div>
       <div class="field"><label for="u${i}">Unit</label><input class="input" id="u${i}" data-f="unit" maxlength="20" placeholder="bag" autocapitalize="none" value="${esc(ln.unit || '')}"></div>
-      <div class="field"><label for="r${i}">Rate</label><input class="input" id="r${i}" data-f="rate" inputmode="decimal" value="${esc(ln.rate ?? '')}"></div></div>
+      <div class="field"><label for="r${i}">Rate</label><input class="input" id="r${i}" data-f="rate" inputmode="decimal" value="${esc(ln.rate ?? '')}"></div></div><div class="field"><label for="basis${i}">Rate basis (items per quoted rate)</label><input class="input" id="basis${i}" data-f="rate_basis" list="rateBasisOptions" placeholder="Per 1 item" inputmode="numeric" value="${esc(ln.rate_basis ?? '')}"></div>
     <div class="grid2"><div class="field"><label for="a${i}">Amount (Rs)</label><input class="input" id="a${i}" data-f="amount" inputmode="numeric" value="${esc(ln.amount ?? '')}"></div>
       <div class="field"><label>Type</label><div class="seg" role="group" aria-label="Entry type"><button type="button" data-dir="expense" aria-pressed="${ln.direction !== 'adjustment'}">Expense</button><button type="button" data-dir="adjustment" aria-pressed="${ln.direction === 'adjustment'}">Adjustment</button></div></div></div></div>`;
   const total = () => st.lines.reduce((t, l) => t + (Number(l.amount) || 0) * (l.direction === 'adjustment' ? -1 : 1), 0);
@@ -254,7 +292,7 @@ async function Entry() {
       <p class="hint" id="vHint" style="margin-bottom:12px"></p>` : ''}
     <div class="card" id="eLines">${st.lines.map(lineHtml).join('')}</div>
     ${editing ? '' : '<button class="btn block" id="eAddLine" style="margin-bottom:12px">+ Add another line to this voucher</button>'}
-    ${editing ? '' : `<div class="label">Receipts</div><div class="thumbs" id="eThumbs" style="margin-bottom:8px">${st.files.map((f, i) => `<div class="thumb">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF<br>' + esc(f.name.slice(0, 14))}<button data-rf="${i}" aria-label="Remove receipt">×</button></div>`).join('')}</div>
+    ${`<div class="label">${editing ? 'Add receipts' : 'Receipts'}</div><div class="thumbs" id="eThumbs" style="margin-bottom:8px">${st.files.map((f, i) => `<div class="thumb">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF<br>' + esc(f.name.slice(0, 14))}<button data-rf="${i}" aria-label="Remove receipt">×</button></div>`).join('')}</div>
     <div class="row-btns" style="margin-bottom:12px"><button class="btn" id="eCam">Take photo</button><button class="btn" id="eFile">Choose file</button></div>`}
     <div class="err" id="eErr" role="alert"></div>
     <div class="sticky-foot"><button class="btn primary" id="eSave">Save${st.lines.length > 1 ? ` ${st.lines.length} lines` : ''} · <span class="num" id="eTot">${money(total())}</span></button></div></div>`;
@@ -262,7 +300,7 @@ async function Entry() {
     h.textContent = !v ? 'Saved without a number and marked “voucher number pending”. Give it a number later; it is never invented for you.' : free.includes(v) ? 'Reserved for this phone by the computer — safe to write on the bill.' : 'Not one of this phone’s reserved numbers. Use it only if the bill already has this number.'; };
   hint();
   const leave = async () => { for (const f of st.files) await files.remove(f.path).catch(() => {}); route.form = null; go('ledger', { id: led.id }); };
-  $('#eBack').onclick = async () => { const dirty = st.files.length || st.lines.some(l => l.description || l.amount); if (!editing && dirty && !await confirmSheet('Discard this entry?', 'What you typed will not be saved.', 'Discard', true)) return; leave(); };
+  $('#eBack').onclick = async () => { const dirty = st.files.length || st.lines.some(l => l.description || l.amount); if (dirty && (!editing || st.files.length) && !await confirmSheet('Discard unsaved changes?', 'New receipts and changes in this form will not be saved.', 'Discard', true)) return; leave(); };
   $('#eDate').onchange = e => { st.date = e.target.value; };
   if (plot) { $('#eV').oninput = e => { st.voucher = e.target.value; $$('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.voucher))); hint(); }; $$('[data-v]').forEach(b => b.onclick = () => { st.voucher = b.dataset.v; $('#eV').value = st.voucher; $$('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); hint(); }); }
   $('#eLines').addEventListener('input', e => {
@@ -270,7 +308,8 @@ async function Entry() {
     if (f === 'amount') ln.manual = e.target.value !== '';
     if (f === 'description') { const s = sugg.find(x => x.description === ln.description); if (s) { if (s.category) ln.category = s.category; ln.subcategory = s.subcategory || ''; if (!ln.unit && s.unit) ln.unit = s.unit; if (!ln.rate && s.rate != null) ln.rate = s.rate; render(); setTimeout(() => $(`#q${i}`)?.focus(), 0); return; } }
     if (f === 'category') { ln.subcategory = ''; render(); return; }
-    if ((f === 'qty' || f === 'rate') && !ln.manual && ln.rate !== '' && Number.isFinite(Number(ln.rate))) { ln.amount = String(Math.round((Number(ln.qty) || 1) * Number(ln.rate))); $(`#a${i}`).value = ln.amount; }
+    if(f==='rate_basis' || ((f==='qty'||f==='rate') && editing && ln.rate_basis!=null && ln.rate_basis!==''))ln.manual=false;
+    if (['qty','rate','rate_basis'].includes(f) && !ln.manual && ln.rate !== '' && ln.rate != null) { try {ln.amount=String(purchaseGross(Number(ln.qty)||1,ln.rate,ln.rate_basis)); $(`#a${i}`).value=ln.amount; $('#eErr').textContent='';}catch(err){ln.amount='';$(`#a${i}`).value='';$('#eErr').textContent=err.message;} }
     $('#eTot').textContent = money(total());
   });
   $('#eLines').addEventListener('click', e => { const d = e.target.closest('[data-dir]'), rm = e.target.closest('[data-rm]');
@@ -287,9 +326,10 @@ async function Entry() {
     const button = event.currentTarget;
     button.disabled = true;
     try {
-      if (route.committed) await store.queueCommittedEdit(route.committed,{...st.lines[0],date:st.date});
-      else if (editing) await store.updateLocal(editing.id, { ...st.lines[0], date: st.date, voucher: plot ? st.voucher : '' });
-      else { const { ids } = await store.saveGroup({ ledger_id: led.id, date: st.date, voucher: plot ? st.voucher : '', provisional: plot && !st.voucher.trim(), lines: st.lines }); for (const f of st.files) await store.addFile(ids[0], f); }
+      for(const [i,line] of st.lines.entries()){const x=cleanLine(line,i+1); if(x.rate_basis!==null && (!editing || ['qty','rate','rate_basis','amount'].some(k=>editing[k]!==x[k])) && x.amount!==purchaseGross(x.qty,x.rate,x.rate_basis))throw Error('Amount must match quantity × rate ÷ rate basis. Clear the basis to record a manual amount.'); if((!editing || ['qty','rate','rate_basis','amount'].some(k=>(editing[k]??null)!==(x[k]??null))) && !reviewAmount(x.qty,x.rate,x.rate_basis,x.amount,st.acceptedAmounts,money)){button.disabled=false;return;}}
+      if (route.committed) await store.queueCommittedEdit(route.committed,{...st.lines[0],date:st.date},st.files);
+      else if (editing) await store.updateLocal(editing.id, { ...st.lines[0], date: st.date, voucher: plot ? st.voucher : '' },st.files);
+      else await store.saveGroup({ ledger_id: led.id, date: st.date, voucher: plot ? st.voucher : '', provisional: plot && !st.voucher.trim(), lines: st.lines, files:st.files });
       route.form = null; toast(route.committed ? 'Edit saved locally for Windows review' : editing ? 'Saved' : 'Saved on this phone'); go('ledger', { id: led.id }); syncNow(false);
     } catch (e) { $('#eErr').textContent = e.message || String(e); $('#eErr').scrollIntoView({ block: 'center' }); button.disabled = false; }
   };

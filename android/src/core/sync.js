@@ -253,7 +253,11 @@ export class SyncEngine {
       const hello = await this.connect();
       connected=true;
       const epoch = await s.meta('epoch');
-      if (epoch != null && hello.epoch !== epoch) await s.setMeta('epoch_notice', 'The computer’s data was restored from a backup. Entries from this phone that are missing there are listed for review.');
+      if (epoch != null && hello.epoch !== epoch) {
+        await s.setMeta('epoch_notice', 'The computer’s data was restored from a backup. Entries from this phone that are missing there are listed for review.');
+        // An attachment to a Windows-origin row must not be replayed against a restored ledger.
+        await db.run(`UPDATE files SET status='conflict',error='Windows data was restored; review this receipt before sending.' WHERE status='pending' AND NOT EXISTS(SELECT 1 FROM local l WHERE l.id=files.expense_id)`, []);
+      }
       await s.setMeta('epoch', hello.epoch);
 
       // 1. entries (oldest first, in small batches). "sent" is recorded before the request so an unanswered entry is never edited.
@@ -261,14 +265,16 @@ export class SyncEngine {
         const batch = await db.query(`SELECT * FROM local WHERE status='pending' ORDER BY created_at, rowid LIMIT 40`, []);
         if (!batch.length) break;
         step(`Sending entries…`);
+        if(!hello.rate_basis && batch.some(r=>r.rate_basis!=null))throw new SyncStop('rate_basis','Update Windows to sync entries with a rate basis. Entries remain on this phone.');
         await db.batch(batch.map(r => ['UPDATE local SET sent=1 WHERE id=?', [r.id]]));
-        const res = await this.call('push', { ops: batch.map(r => ({ op_id: r.op_id, kind: 'create', expense: { id: r.id, ledger_id: r.ledger_id, date: r.date, voucher: r.voucher, description: r.description, category: r.category, subcategory: r.subcategory, qty: r.qty, rate: r.rate, unit: r.unit, amount: r.amount, direction: r.direction, group: r.grp, created_at: r.created_at } })) });
+        const res = await this.call('push', { ops: batch.map(r => ({ op_id: r.op_id, kind: 'create', expense: { id: r.id, ledger_id: r.ledger_id, date: r.date, voucher: r.voucher, description: r.description, category: r.category, subcategory: r.subcategory, qty: r.qty, rate: r.rate, rate_basis: r.rate_basis, unit: r.unit, amount: r.amount, direction: r.direction, group: r.grp, created_at: r.created_at } })) });
         await db.batch(res.results.map(x => x.status === 'ok' ? [`UPDATE local SET status='synced', error='', synced_at=? WHERE op_id=?`, [nowIso(), x.op_id]]
           : x.status === 'conflict' ? [`UPDATE local SET status='conflict', error=? WHERE op_id=?`, [x.error || 'Conflict', x.op_id]]
           : [`UPDATE local SET status='failed', sent=0, error=? WHERE op_id=?`, [x.error || 'Not accepted', x.op_id]]));
         if (res.results.length !== batch.length) throw new Error('The computer returned an incomplete answer.');
       }
       const edits=await db.query("SELECT * FROM committed_edits WHERE status='pending' ORDER BY rowid LIMIT 40",[]);
+      if(!hello.rate_basis && edits.some(e=>Object.hasOwn(JSON.parse(e.patch),'rate_basis')))throw new SyncStop('rate_basis','Update Windows to sync edits with a rate basis. Edits remain on this phone.');
       if (edits.length) {
         const ops=edits.map(row=>{
           const baseline=JSON.parse(row.baseline);
@@ -290,7 +296,7 @@ export class SyncEngine {
             : ['UPDATE local SET voucher_op=NULL, voucher_new=NULL, error=? WHERE id=?', [x.error || 'Voucher number was not accepted', r.id]]; }));
       }
       // 3. receipts of entries the computer has confirmed
-      const files = await db.query(`SELECT f.* FROM files f JOIN local l ON l.id=f.expense_id WHERE f.status='pending' AND l.status='synced' ORDER BY f.created_at`, []);
+      const files = await db.query(`SELECT f.* FROM files f LEFT JOIN local l ON l.id=f.expense_id WHERE f.status='pending' AND (l.status='synced' OR (l.id IS NULL AND EXISTS(SELECT 1 FROM rows r WHERE r.id=f.expense_id))) ORDER BY f.created_at`, []);
       for (let i = 0; i < files.length; i++) { step(`Sending receipt ${i + 1} of ${files.length}…`); await this._upload(files[i]); }
 
       // 4. registers
@@ -298,14 +304,14 @@ export class SyncEngine {
       const known = Object.fromEntries((await db.query('SELECT id, hash FROM ledgers', [])).map(l => [l.id, l.hash]));
       const active = await s.meta('active_ledgers', []), reserve = {};
       for (const id of active) reserve[id] = RESERVE;
-      let pull = await this.call('pull', { ledgers: known, reserve }, { timeout: 120000 });
+      let pull = await this.call('pull', { ledgers: known, reserve, rate_basis:true }, { timeout: 120000 });
       await this._applyPull(pull);
       await db.run("DELETE FROM committed_edits WHERE status='accepted' AND EXISTS (SELECT 1 FROM rows WHERE rows.id=committed_edits.id)",[]);
 
       // 5. were any of this phone's confirmed entries removed or lost on the computer?
       const lost = await db.query(`SELECT l.id FROM local l WHERE l.status='synced' AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=l.id)`, []);
       if (lost.length) {
-        pull = await this.call('pull', { ledgers: Object.fromEntries(pull.ledgers.map(l => [l.id, l.hash])), check: lost.map(r => r.id) });
+        pull = await this.call('pull', { rate_basis:true, ledgers: Object.fromEntries(pull.ledgers.map(l => [l.id, l.hash])), check: lost.map(r => r.id) });
         const st = [];
         for (const [id, what] of Object.entries(pull.gone || {})) {
           if (what === 'deleted') st.push([`UPDATE local SET status='deleted_pc', error='Deleted on the computer' WHERE id=?`, [id]]);
@@ -343,7 +349,7 @@ export class SyncEngine {
     for (const old of await this.store.db.query('SELECT id FROM ledgers', [])) if (!ids.includes(old.id)) { st.push(['DELETE FROM rows WHERE ledger_id=?', [old.id]]); st.push(['DELETE FROM ledgers WHERE id=?', [old.id]]); st.push(['DELETE FROM vouchers WHERE ledger_id=?', [old.id]]); }
     for (const [lid, rows] of Object.entries(p.changed || {})) {
       st.push(['DELETE FROM rows WHERE ledger_id=?', [lid]]);
-      rows.forEach((r, i) => st.push(['INSERT OR REPLACE INTO rows(id,ledger_id,seq,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,updated_at,att,revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [r.id, lid, i, r.date, r.voucher || '', r.description, r.category || '', r.subcategory || '', r.qty, r.rate, r.unit || '', r.amount, r.direction, r.created_at, r.updated_at, r.att || 0, r.revision ?? null]]));
+      rows.forEach((r, i) => st.push(['INSERT OR REPLACE INTO rows(id,ledger_id,seq,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,updated_at,att,revision,rate_basis) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [r.id, lid, i, r.date, r.voucher || '', r.description, r.category || '', r.subcategory || '', r.qty, r.rate, r.unit || '', r.amount, r.direction, r.created_at, r.updated_at, r.att || 0, r.revision ?? null, r.rate_basis ?? null]]));
     }
     st.push(['DELETE FROM vouchers', []]);
     for (const [lid, list] of Object.entries(p.vouchers || {})) for (const v of list) st.push(['INSERT OR IGNORE INTO vouchers(ledger_id,voucher) VALUES (?,?)', [lid, v]]);

@@ -202,6 +202,44 @@ test('unsynced entries can be edited and deleted; confirmed ones cannot', async 
   const rows = (await pcLedger(home)).items; assert.equal(rows.find(x => x.id === ids[0]).amount, 15); assert.ok(!rows.some(x => x.id === ids[1]));
   await assert.rejects(store.updateLocal(ids[0], { amount: 1 }), /only be changed there/); await assert.rejects(store.deleteLocal(ids[0]), /only be deleted there/);
 });
+test('receipts added later to Windows entries survive offline and sync exactly once', async () => {
+  const created=(await pc('POST','/api/expenses',{ledger_id:plot,date:'2026-11-13',voucher:'V91',description:'PC receipt target',amount:456})).data.id;
+  assert.equal((await sync()).ok,true);
+  const before=await pcLedger(plot), file=join(work,'later-pc-receipt.pdf');writeFileSync(file,sample.pdf);
+  const f={path:file,name:'later-pc-receipt.pdf',mime:'application/pdf',size:sample.pdf.length,sha256:await sha256Hex(sample.pdf)};
+  net.up=false;const aid=await store.addFile(created,f);await restartPhone();
+  assert.equal((await store.filesFor(created))[0].status,'pending');assert.equal((await sync()).ok,false);
+  net.up=true;assert.equal((await sync()).ok,true);assert.equal((await sync()).ok,true);
+  const after=await pcLedger(plot);assert.equal(after.total,before.total);
+  assert.equal(after.items.filter(x=>x.id===created).length,1);
+  assert.equal(after.items.find(x=>x.id===created).voucher,'V91');
+  assert.equal(Buffer.compare(Buffer.from((await pc('GET','/api/attachment/'+aid)).data),sample.pdf),0);
+  assert.equal((await store.filesFor(created))[0].status,'synced');
+});
+test('receipt insertion with a new or edited entry is atomic', async () => {
+  const before=(await db.query('SELECT count(*) n FROM local'))[0].n;
+  await assert.rejects(store.saveGroup({ledger_id:plot,date:'2026-11-13',lines:[{description:'Bad attachment transaction',amount:1}],files:[{path:null,name:'bad',mime:'image/png',sha256:'a'.repeat(64),size:1}]}));
+  assert.equal((await db.query('SELECT count(*) n FROM local'))[0].n,before);
+  const fpath=join(work,'edit-receipt.pdf');writeFileSync(fpath,sample.pdf);
+  const f={path:fpath,name:'edit-receipt.pdf',mime:'application/pdf',size:sample.pdf.length,sha256:await sha256Hex(sample.pdf)};
+  const {ids}=await store.saveGroup({ledger_id:home,date:'2026-11-13',lines:[{description:'Pending edit with receipt',amount:11}]});
+  await store.updateLocal(ids[0],{description:'Pending edit saved',amount:12},[f]);
+  assert.equal((await store.filesFor(ids[0])).length,1);assert.equal((await sync()).ok,true);
+  const row=(await pcLedger(home)).items.find(x=>x.id===ids[0]);assert.equal(row.amount,12);assert.equal(row.att,1);
+});
+test('receipt queued for Windows entry is held for review after Windows restore', async () => {
+  const created=(await pc('POST','/api/expenses',{ledger_id:home,date:'2026-11-13',description:'Restore receipt target',amount:71})).data.id;
+  assert.equal((await sync()).ok,true);
+  const bk=(await pc('POST','/api/backup/save',{})).data;
+  const fpath=join(work,'restore-receipt.pdf');writeFileSync(fpath,sample.pdf);
+  const id=await store.addFile(created,{path:fpath,name:'restore.pdf',mime:'application/pdf',size:sample.pdf.length,sha256:await sha256Hex(sample.pdf)});
+  const ins=(await pc('POST','/api/restore/inspect-path',{path:bk.path})).data;
+  assert.equal((await pc('POST','/api/restore/apply',{token:ins.token,mode:'replace'})).status,200);
+  assert.equal((await sync()).ok,true);
+  const f=(await store.filesFor(created)).find(x=>x.id===id);assert.equal(f.status,'conflict');
+  assert.equal((await pc('GET','/api/attachment/'+id)).status,404);
+  assert.equal(Buffer.compare(readFileSync(fpath),sample.pdf),0);
+});
 test('a removed phone cannot sync and its queued entries stay safely on the phone', async () => {
   const id = await store.meta('device_id');
   await store.saveGroup({ ledger_id: home, date: '2026-11-14', lines: [{ description: 'Queued while revoked', amount: 999 }] });
@@ -227,12 +265,84 @@ test('realistic size: 3,000-entry register and 150 queued entries', async () => 
   console.log(`      3,000-entry pull ${pull} ms; 150-entry push + refresh ${push} ms`);
 });
 
+import { readBasis, purchaseGross, reviewAmount } from '../src/core/rate_basis.js';
+import vm from 'node:vm';
+
+test('rate basis, rounding, and confirmation agree across both apps', async () => {
+  const context = {window: {}};
+  globalThis.window = {};
+  vm.runInNewContext(readFileSync(join(win, 'static', 'rate_basis.js'), 'utf8'), context);
+  for (const [basis, gross, review, scope] of [
+    [readBasis, purchaseGross, reviewAmount, globalThis],
+    [context.window.KBRateBasis.readBasis, context.window.KBRateBasis.purchaseGross,
+      context.window.KBRateBasis.reviewAmount, context],
+  ]) {
+    assert.equal(gross(7000, 23000, 1000), 161000);
+    assert.equal(gross(7000, 23000, 1), 161000000);
+    assert.equal(gross(3, 0.25, 1), 1);
+    assert.equal(gross(2, 10, 8), 3);
+    assert.equal(basis(''), null);
+    assert.throws(() => basis('0'), /whole quantity/);
+    assert.throws(() => basis('1.5'), /whole quantity/);
+    let calls = 0;
+    scope.window.confirm = message => { assert.match(message, /rate basis/); return ++calls > 1; };
+    const unchanged = new Set();
+    assert.equal(review(7000, 23000, 1000, 161000, unchanged, String), true);
+    assert.equal(review(7000, 23000, 1, 161000000, unchanged, String), false);
+    assert.equal(review(7000, 23000, 1, 161000000, unchanged, String), true);
+    assert.equal(review(7000, 23000, 1, 161000000, unchanged, String), true);
+    assert.equal(calls, 2);
+  }
+});
+
+test('Android offline multiline, restart, older PC safeguard, sync and edit', async () => {
+  const register = (await pc('POST', '/api/ledgers', { name:'Rate basis test', type:'plot' })).data.id;
+  await openPhone();
+  await engine.pair(await pairText());
+  assert.equal((await sync()).ok, true);
+  net.up = false;
+  const date = '2026-11-14';
+  const {ids: [id, feeId]} = await store.saveGroup({ledger_id:register,date,voucher:'V42',lines:[
+    {description:'Bricks', qty:7000, rate:23000, rate_basis:1000, amount:161000},
+    {description:'Cartage', amount:500},
+  ]});
+  await restartPhone();
+  assert.equal((await store.local(id)).rate_basis,1000);
+  assert.equal((await pcLedger(register)).items.length,0);
+  net.up = true;
+  const call = engine.call.bind(engine);
+  engine.call = async (route,...args) => {
+    const report = await call(route,...args);
+    if(route==='hello') delete report.rate_basis;
+    return report;
+  };
+  assert.equal((await sync()).code,'rate_basis');
+  assert.equal((await store.local(id)).status,'pending');
+  assert.equal((await pcLedger(register)).items.length,0);
+  engine.call = call;
+  const result = await sync();
+  assert.equal(result.ok,true,result.error);
+  const view = await store.view(register);
+  const original = view.items.find(r=>r.id===id);
+  assert.deepEqual([original.amount,original.rate_basis,original.voucher],[161000,1000,'V42']);
+  assert.equal(view.items.find(r=>r.id===feeId).voucher,'V42');
+  await store.queueCommittedEdit(original,{date,qty:6000,amount:138000});
+  assert.equal((await sync()).ok,true);
+  assert.equal((await sync()).ok,true);
+  const rows=(await pcLedger(register)).items;
+  assert.equal(rows.length,2);
+  const edited=rows.find(r=>r.id===id);
+  assert.deepEqual([edited.amount,edited.rate_basis,edited.voucher,edited.created_at],
+    [138000,1000,'V42',original.created_at]);
+});
+
+const selected = process.argv.includes("--kb22") ? tests.slice(-2) : tests;
 let failed = 0;
-for (const [name, fn] of tests) {
+for (const [name, fn] of selected) {
   try { await fn(); console.log('PASS  ' + name); }
   catch (e) { failed++; console.log('FAIL  ' + name + '\n      ' + String(e && e.stack || e).split('\n').slice(0, 5).join('\n      ')); break; }
 }
-console.log(failed ? '\nSTOPPED AT FIRST FAILURE' : `\nALL ${tests.length} PASSED`);
+console.log(failed ? '\nSTOPPED AT FIRST FAILURE' : `\nALL ${selected.length} PASSED`);
 try { db.close(); } catch (e) {}
 proc.stdin.write('quit\n'); proc.stdin.end();
 setTimeout(() => { try { proc.kill(); } catch (e) {} try { rmSync(work, { recursive: true, force: true }); } catch (e) {} process.exit(failed ? 1 : 0); }, 500);

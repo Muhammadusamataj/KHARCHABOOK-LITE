@@ -1,3 +1,4 @@
+import { readBasis } from './rate_basis.js';
 // Phone-side data layer. `db` is an adapter: query(sql, params) -> rows, run(sql, params), batch([[sql, params], ...]) atomic.
 // Two kinds of records are kept strictly apart:
 //   rows   = the last copy of each register received from the computer (read-only, replaced on sync)
@@ -30,6 +31,10 @@ export class Store {
   constructor(db) { this.db = db; }
   async init() {
     for (const s of SCHEMA) await this.db.run(s, []);
+    for(const table of ['rows','local']){
+      const fields=await this.db.query('PRAGMA table_info('+table+')',[]);
+      if(!fields.some(field=>field.name==='rate_basis'))await this.db.run('ALTER TABLE '+table+' ADD COLUMN rate_basis INTEGER',[]);
+    }
     const columns=await this.db.query('PRAGMA table_info(rows)',[]);
     if (!columns.some(column=>column.name==='revision')) await this.db.run('ALTER TABLE rows ADD COLUMN revision INTEGER',[]);
   }
@@ -69,32 +74,33 @@ export class Store {
 
   // ---- phone entries
   /** Save one voucher (one or more lines). Returns the new ids. */
-  async saveGroup({ ledger_id, date, voucher = '', provisional = false, lines }) {
+  async saveGroup({ ledger_id, date, voucher = '', provisional = false, lines, files = [] }) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) throw new Error('Please enter a valid date.');
     if (!lines.length) throw new Error('Add at least one line.');
     const grp = newId(), at = nowIso(), stmts = [], ids = [];
     voucher = String(voucher || '').trim().slice(0, 60);
     lines.forEach((ln, i) => {
       const x = cleanLine(ln, i + 1), id = newId(); ids.push(id);
-      stmts.push([`INSERT INTO local(id,ledger_id,grp,date,voucher,provisional,description,category,subcategory,qty,rate,unit,amount,direction,created_at,status,op_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)`,
-        [id, ledger_id, grp, date, voucher, voucher ? 0 : (provisional ? 1 : 0), x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, at, newId()]]);
+      stmts.push([`INSERT INTO local(id,ledger_id,grp,date,voucher,provisional,description,category,subcategory,qty,rate,unit,amount,direction,created_at,rate_basis,status,op_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)`,
+        [id, ledger_id, grp, date, voucher, voucher ? 0 : (provisional ? 1 : 0), x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, at, x.rate_basis, newId()]]);
     });
+    stmts.push(...this.fileStatements(ids[0], files));
     await this.db.batch(stmts);
     return { ids, grp };
   }
   async local(id) { return (await this.db.query('SELECT * FROM local WHERE id=?', [id]))[0] || null; }
   /** Editing and deleting are only allowed while the computer cannot have the entry. */
   canChange(r) { return !!r && (r.status === 'pending' || r.status === 'failed') && !r.sent; }
-  async updateLocal(id, patch) {
+  async updateLocal(id, patch, files = []) {
     const r = await this.local(id); if (!this.canChange(r)) throw new Error('This entry is already with the computer and can only be changed there.');
     const x = cleanLine({ ...r, ...patch }, 1), date = patch.date || r.date, voucher = String(patch.voucher ?? r.voucher).trim().slice(0, 60);
-    await this.db.run(`UPDATE local SET date=?,voucher=?,provisional=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,status='pending',error='' WHERE id=?`,
-      [date, voucher, voucher ? 0 : r.provisional, x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, id]);
+    await this.db.batch([[`UPDATE local SET date=?,voucher=?,provisional=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,rate_basis=?,status='pending',error='' WHERE id=?`,
+      [date, voucher, voucher ? 0 : r.provisional, x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, x.rate_basis, id]], ...this.fileStatements(id, files)]);
   }
   async committedEdit(id) {
     return (await this.db.query('SELECT * FROM committed_edits WHERE id=?',[id]))[0] || null;
   }
-  async queueCommittedEdit(baseline, patch) {
+  async queueCommittedEdit(baseline, patch, files = []) {
     const own=await this.local(baseline.id);
     if (own?.status !== 'synced') throw new Error('This entry cannot be edited from this phone.');
     const clean=cleanLine({...baseline,...patch},1);
@@ -105,8 +111,8 @@ export class Store {
     if (!Number.isSafeInteger(baseline.revision)) throw new Error('Sync with Windows before editing this entry.');
     expected.revision=baseline.revision;
     expected.epoch=await this.meta('epoch');
-    await this.db.run('INSERT INTO committed_edits(id,op_id,ledger_id,baseline,patch) VALUES(?,?,?,?,?)',
-      [baseline.id,newId(),baseline.ledger_id,JSON.stringify(expected),JSON.stringify({...clean,date})]);
+    await this.db.batch([['INSERT INTO committed_edits(id,op_id,ledger_id,baseline,patch) VALUES(?,?,?,?,?)',
+      [baseline.id,newId(),baseline.ledger_id,JSON.stringify(expected),JSON.stringify({...clean,...(clean.rate_basis==null && baseline.rate_basis==null ? {rate_basis:undefined} : {}),date})]], ...this.fileStatements(baseline.id, files)]);
   }
   async discardCommittedEdit(id) {
     await this.db.run("DELETE FROM committed_edits WHERE id=? AND status IN ('conflict','failed')",[id]);
@@ -127,7 +133,21 @@ export class Store {
     if (this.canChange(r)) await this.db.run('UPDATE local SET voucher=?, provisional=0 WHERE id=?', [voucher, id]);
     else await this.db.run('UPDATE local SET voucher_new=?, voucher_op=? WHERE id=?', [voucher, newId(), id]);
   }
-  async addFile(expense_id, f) { const id = newId(); await this.db.run('INSERT INTO files(id,expense_id,path,name,mime,sha256,size,created_at) VALUES (?,?,?,?,?,?,?,?)', [id, expense_id, f.path, f.name, f.mime, f.sha256, f.size, nowIso()]); return id; }
+  fileStatements(expense_id, files) {
+    return files.map(f => {
+      const id = newId();
+      return ['INSERT INTO files(id,expense_id,path,name,mime,sha256,size,created_at) VALUES (?,?,?,?,?,?,?,?)',
+        [id,expense_id,f.path,f.name,f.mime,f.sha256,f.size,nowIso()]];
+    });
+  }
+  async addFiles(expense_id, files) {
+    const known = await this.db.query('SELECT id FROM rows WHERE id=? UNION SELECT id FROM local WHERE id=? AND status NOT IN (\'discarded\',\'deleted_pc\')', [expense_id,expense_id]);
+    if (!known.length) throw new Error('This entry is no longer available on this phone.');
+    const stmts=this.fileStatements(expense_id,files);
+    if (stmts.length) await this.db.batch(stmts);
+    return stmts.map(s=>s[1][0]);
+  }
+  async addFile(expense_id, f) { return (await this.addFiles(expense_id,[f]))[0]; }
   async filesFor(expense_id) { return this.db.query('SELECT * FROM files WHERE expense_id=? ORDER BY created_at', [expense_id]); }
   async removeFile(id) { const f = (await this.db.query('SELECT * FROM files WHERE id=?', [id]))[0]; if (!f) return null; if (f.status === 'synced') throw new Error('This receipt is already on the computer.'); await this.db.run('DELETE FROM files WHERE id=?', [id]); return f.path; }
 
@@ -167,7 +187,9 @@ export function cleanLine(ln, n) {
   const unit = String(ln.unit || '').replace(/\s+/g, ' ').trim();
   if (unit.length > 20 || (unit && !/^[^\d\W][\w .\-/²³]*$/u.test(unit))) throw new Error(where + 'Unit should be a word such as bag, ton, cft or trolley.');
   const direction = ln.direction === 'adjustment' ? 'adjustment' : 'expense';
-  return { description, amount, qty, rate, unit, direction, category: String(ln.category || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Other', subcategory: String(ln.subcategory || '').replace(/\s+/g, ' ').trim().slice(0, 80) };
+  const rate_basis=readBasis(ln.rate_basis);
+  if(rate_basis!==null && rate===null)throw new Error(where+'Enter the quoted rate.');
+  return { description, amount, qty, rate, unit, direction, rate_basis, category: String(ln.category || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Other', subcategory: String(ln.subcategory || '').replace(/\s+/g, ' ').trim().slice(0, 80) };
 }
 
 /** Same search rules as the computer: all words must appear; a comma means either; a plain number finds that exact amount. */

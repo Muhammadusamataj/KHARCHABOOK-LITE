@@ -49,3 +49,27 @@ local.properties
 *.xls
 *.csv
 *.tsv
+
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.sqlite-*
+*.db
+*.kbackup
+*.apk
+*.exe
+*.jks
+*.keystore
+*.pem
+*.p12
+keystore.properties
+local.properties
+.env
+.env.*
+node_modules/
+build/
+dist/
+.gradle/
+Attachments/
+Backups/
+Safety Copies/

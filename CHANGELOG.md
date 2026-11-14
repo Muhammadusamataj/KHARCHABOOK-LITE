@@ -1,0 +1,7 @@
+# Changelog
+
+## Windows 2.6.6 and Android 1.0.7
+
+- Add optional rate basis per 1, 10, 100, 1,000 or a custom quantity, and require confirmation for unusually large totals.
+- Preserve rate basis across supported sync, Windows Excel round-trips and backup restore.
+- For earlier Windows changes, see [Windows changelog](windows/CHANGELOG.md).

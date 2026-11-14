@@ -8,8 +8,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Override for a new release: gradlew assembleRelease -PkbVersionCode=101 -PkbVersionName=1.0.1
-        versionCode((project.findProperty('kbVersionCode') ?: '103') as Integer)
-        versionName(project.findProperty('kbVersionName') ?: '1.0.3')
+        versionCode((project.findProperty('kbVersionCode') ?: '107') as Integer)
+        versionName(project.findProperty('kbVersionName') ?: '1.0.7')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
