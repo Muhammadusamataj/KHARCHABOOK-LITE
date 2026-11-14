@@ -1533,11 +1533,12 @@ def window_args(placement,mons):
 
 def window_mode():
  supported=os.name=='nt' and FROZEN
- can_startup=supported and not os.environ.get('KHARCHABOOK_HOME') and Path(sys.executable).parent==Path(os.environ.get('LOCALAPPDATA',''))/'Programs'/'KharchaBook Lite'
+ can_startup=False
  startup=False
- if can_startup:
+ if supported and not os.environ.get('KHARCHABOOK_HOME'):
   import windows_tray
-  startup=windows_tray.starts_with_windows(sys.executable)
+  can_startup=windows_tray.is_installed_executable(sys.executable,os.environ.get('LOCALAPPDATA'))
+  if can_startup:startup=windows_tray.starts_with_windows(sys.executable)
  return {'supported':supported,'can_startup':can_startup,'startup':startup,'close_to_tray':supported and load_settings().get('close_to_tray') is True}
 
 def desktop_loop(url,server_thread,start_in_tray=False):

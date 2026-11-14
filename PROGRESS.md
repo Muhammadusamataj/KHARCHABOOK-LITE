@@ -15,3 +15,5 @@ Windows 2.6.6 sequence 17 stable and Android 1.0.7 sequence 8 testing prerelease
 ## Released Windows 2.6.7 and Android 1.0.8
 Windows stable sequence 18 and Android testing prerelease build 108 sequence 9 are published in KHARCHABOOK-LITE-UPDATES. The populated Windows 2.6.4 signed Settings upgrade passed. Packaged Windows single-device authorization and disposable Android client offline, conflict, and direct-sync tests passed. Android release certificate continuity and signed ZIP verification passed. No disposable Android device was attached, so signed APK in-place preservation and on-device Edit UI remain pending.
 Anonymous Windows signed feed discovery and installer digest verified. Android APK and ZIP public downloads verified. Windows full offline ZIP remains local because its historical setup binaries contain private examples. No live installs.
+
+Windows startup fix (development): Start with Windows now recognizes Setup-registered custom install paths. Four focused checks passed. Packaged upgrade and Windows sign-in verification pending.

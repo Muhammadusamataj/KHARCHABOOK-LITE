@@ -5,6 +5,25 @@ RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
 RUN_VALUE = 'KharchaBookLite'
 
 
+def is_installed_executable(executable, local_app_data):
+    """Accept the default installation and custom paths registered by Setup."""
+    from pathlib import Path
+    import winreg
+
+    exe = Path(executable).resolve()
+    if exe.name.casefold() != 'kharchabook.exe':
+        return False
+    if local_app_data and exe.parent == (Path(local_app_data)/'Programs'/'KharchaBook Lite').resolve():
+        return True
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r'Software\Microsoft\Windows\CurrentVersion\Uninstall\KharchaBookLite') as key:
+            location, value_type = winreg.QueryValueEx(key, 'InstallLocation')
+        return value_type == winreg.REG_SZ and bool(location) and exe.parent == Path(location).resolve()
+    except (OSError, ValueError):
+        return False
+
+
 def startup_command(executable):
     return subprocess.list2cmdline([str(executable), '--tray'])
 

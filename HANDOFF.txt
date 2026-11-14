@@ -20,3 +20,5 @@ Windows Settings signed upgrade from 2.6.4 passed in a disposable Windows Sandbo
 Build instructions are in BUILD_INSTRUCTIONS.txt. Use the existing private development branch for tested logical changes. Commit code with PROGRESS.md, CHANGELOG.md and HANDOFF.txt updates. Never include private data, credentials, signing keys, or test databases. Keep software releases separate from source commits.
 
 The repository remains private. Do not embed GitHub credentials in applications. Android currently supports signed update ZIPs and the paired Windows computer. See PROGRESS.md for evidence and the remaining release gates.
+
+Windows startup fix (development): Start with Windows now recognizes Setup-registered custom install paths. Four focused checks passed. Packaged upgrade and Windows sign-in verification pending.

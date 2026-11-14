@@ -9,3 +9,5 @@
 - Add optional rate basis per 1, 10, 100, 1,000 or a custom quantity, and require confirmation for unusually large totals.
 - Preserve rate basis across supported sync, Windows Excel round-trips and backup restore.
 - For earlier Windows changes, see [Windows changelog](windows/CHANGELOG.md).
+
+Windows startup fix (development): Start with Windows now recognizes Setup-registered custom install paths. Four focused checks passed. Packaged upgrade and Windows sign-in verification pending.
