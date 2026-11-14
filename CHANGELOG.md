@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Android register usability
+
+- Add amount-highest-first sorting to Android registers. Sorting composes with search and entry-creation-date filters and does not change financial totals.
+
 ## Windows 2.6.7 stable and Android 1.0.8 testing prerelease
 
 - Allow explicitly authorized paired phones to queue and edit confirmed Windows register entries through direct encrypted sync.

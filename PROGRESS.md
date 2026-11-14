@@ -58,3 +58,10 @@ Gate C remains UNVERIFIED. Desktop access failed at initialization with OS error
 ## Desktop access diagnosis — 2026-11-15
 
 Targeted recovery confirmed the desktop runtime still fails before plain JavaScript execution after a kernel reset. The exact missing internal path remains unknown. Active Windows console session and installed Node were verified. The packaged disposable Windows 2.6.8 app independently started and passed its health check, then its isolated process was closed. Native picker and actual 125%/150% DPI remain UNVERIFIED. No application defect was demonstrated. Windows-only NO-GO and all matrix counts remain unchanged. Detailed environment and package evidence is in windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md.
+
+
+## Android register amount sorting
+
+Added **Amount (highest first)** to the Android register Sort by control. Existing Expense Date and Recently Added First options remain, and sorting composes with the existing text/exact-amount search and Today/Yesterday/Last 7 Days entry-creation filters. Equal amounts keep newer known entry-creation times first. This changes presentation order only.
+
+Focused UI test added to `android/test/screens.mjs` using the existing synthetic Plot fixture. JavaScript syntax checks passed. The full focused screen test could not start because the checkout lacks the `esbuild` dependency required by `android/test/preview.mjs`. No package was installed. Android native interaction remains unverified.

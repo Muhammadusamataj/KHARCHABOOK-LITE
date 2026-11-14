@@ -77,6 +77,13 @@ await t('register: list, totals, search by word / amount / either-or', async () 
   await page.click('[data-l] >> nth=0'); await page.waitForSelector('#lAdd'); await upToDate(); assert.match(await text(), /On the computer \(confirmed\)\s*Rs 452,500/);
   for (const [q, want] of [['steel', 1], ['62500', 1], ['bricks, steel', 2], ['zzz', 0]]) { await page.fill('#lQ', q); await page.waitForTimeout(500); assert.equal(await page.locator('#lList [data-e]').count(), want, q); }
   await page.fill('#lQ', ''); await page.waitForTimeout(500);
+  await page.selectOption('#lOrder', 'amount');
+  let descriptions = await page.locator('#lList [data-e] .m b').allTextContents();
+  assert.deepEqual(descriptions.slice(0, 3), ['Steel', 'Cement 50 bags', 'Bricks']);
+  await page.fill('#lQ', 'bricks, steel'); await page.waitForTimeout(500);
+  descriptions = await page.locator('#lList [data-e] .m b').allTextContents();
+  assert.deepEqual(descriptions, ['Steel', 'Bricks']);
+  await page.fill('#lQ', ''); await page.selectOption('#lOrder', 'date');
 });
 await t('NEW ENTRY OPENS (regression for "Cannot access \'neutral\' before initialization")', async () => {
   await page.click('#lAdd');

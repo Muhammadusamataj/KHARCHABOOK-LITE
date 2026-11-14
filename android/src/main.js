@@ -98,7 +98,9 @@ async function Ledger() {
     const time = createdTime(row.created_at);
     return Number.isFinite(time) ? time : -Infinity;
   };
-  if (route.recent) list.sort((a,b) => sortTime(b) - sortTime(a));
+  const order = route.order || (route.recent ? 'recent' : 'date');
+  if (order === 'recent') list.sort((a,b) => sortTime(b) - sortTime(a));
+  if (order === 'amount') list.sort((a,b) => Number(b.amount) - Number(a.amount) || sortTime(b) - sortTime(a));
   const filtered = v.filtered || !!added;
   $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="lBack" aria-label="Back">${I.back}</button><h1>${esc(v.ledger.name)}</h1></div>
     <div class="page"><div id="syncBar">${await barHtml()}</div>
@@ -107,7 +109,7 @@ async function Ledger() {
       ${t.unsynced_count ? `<div class="wide"><div class="k">Expected total after sync (${t.unsynced_count} phone ${t.unsynced_count === 1 ? 'entry' : 'entries'})</div><div class="v num">${money(t.computer + t.unsynced_net)}</div></div>` : ''}
       ${t.attention ? `<div class="wide"><span class="chip bad">${t.attention} need review</span> <span class="small muted">not included in any total</span></div>` : ''}</div></div>
     <input class="search" id="lQ" type="search" placeholder="Search description, voucher, category or amount" value="${esc(q)}" aria-label="Search this register">
-    <label class="small muted" for="lOrder">Sort by</label> <select class="input" id="lOrder"><option value="date">Expense date</option><option value="recent" ${route.recent ? 'selected' : ''}>Recently added first</option></select>
+    <label class="small muted" for="lOrder">Sort by</label> <select class="input" id="lOrder"><option value="date" ${order === 'date' ? 'selected' : ''}>Expense date</option><option value="recent" ${order === 'recent' ? 'selected' : ''}>Recently added first</option><option value="amount" ${order === 'amount' ? 'selected' : ''}>Amount (highest first)</option></select>
     <label class="small muted" for="lAdded">Entry creation date</label> <select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select>
     ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
     <button class="btn" id="lDocs">Supporting Documents</button><div class="card" id="lList">${list.length ? list.slice(0, route.limit || 300).map(rowHtml).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
@@ -128,7 +130,7 @@ async function Ledger() {
   };
   $('#lAdded').onchange = e => { route.added = e.target.value; render(); };
   $('#lClear')?.addEventListener('click', () => { route.q = ''; route.added = ''; render(); });
-  $('#lOrder').onchange = e => { route.recent = e.target.value === 'recent'; render(); };
+  $('#lOrder').onchange = e => { route.order = e.target.value; route.recent = route.order === 'recent'; render(); };
   $('#lMore')?.addEventListener('click', () => { route.limit = (route.limit || 300) + 600; render(); });
   let tm; $('#lQ').oninput = e => { clearTimeout(tm); tm = setTimeout(async () => { route.q = e.target.value; await render(); const i = $('#lQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
   $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar();
