@@ -4,6 +4,7 @@
 
 - Add amount-highest-first sorting to Android registers. Sorting composes with search and entry-creation-date filters and does not change financial totals.
 
+
 ## Windows 2.6.7 stable and Android 1.0.8 testing prerelease
 
 - Allow explicitly authorized paired phones to queue and edit confirmed Windows register entries through direct encrypted sync.
@@ -21,6 +22,7 @@ Windows 2.6.8 (signed sequence 19): custom install startup verified in Windows S
 ## Quiet Precision (in development)
 
 - Refine desktop and Android styling while retaining existing controls and handlers.
+- Android register: group the existing sort and entry-creation-date selectors in a compact, phone-width toolbar; local web bundle built from source, no APK built; focused browser screen suite passed 16/16 on synthetic data, with native phone verification pending. See the before/after captures linked from `PROGRESS.md`.
 
 - Record additional packaged report, backup/restore and responsive layout acceptance, and consolidate the parity matrix.
 

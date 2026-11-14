@@ -92,6 +92,28 @@ await t('register: list, totals, search by word / amount / either-or', async () 
   assert.equal(afterSort.reduce((sum,r) => sum + (r.direction === 'adjustment' ? -r.amount : r.amount),0),beforeTotal);
   await page.fill('#lQ', ''); await page.waitForTimeout(500); await page.selectOption('#lAdded',''); await page.selectOption('#lOrder', 'date');
 });
+await t('register: compact sort and creation-date controls remain reachable on narrow screens', async () => {
+  for (const width of [360, 392, 412]) {
+    await page.setViewportSize({ width, height: 850 }); await settle();
+    const layout = await page.evaluate(() => {
+      const group = document.querySelector('.register-controls'), rect = el => { const r=el.getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width}; };
+      return {scrollWidth:document.documentElement.scrollWidth, clientWidth:document.documentElement.clientWidth,
+        group:rect(group), controls:[...group.querySelectorAll('.register-control')].map(el=>({label:rect(el.querySelector('span')),select:rect(el.querySelector('select'))}))};
+    });
+    assert.equal(layout.controls.length, 2, 'both controls remain present');
+    assert.ok(layout.scrollWidth <= layout.clientWidth + 1, `${width}px register has no horizontal overflow`);
+    for (const row of layout.controls) {
+      assert.ok(row.label.left >= 0 && row.select.right <= width, `${width}px label and selector stay onscreen`);
+      assert.ok(row.select.width >= 140, `${width}px selector remains usable`);
+    }
+  }
+  await page.setViewportSize({ width: 392, height: 850 });
+  await page.selectOption('#lOrder','recent'); await page.selectOption('#lAdded','week'); await settle();
+  assert.equal(await page.locator('#lList [data-e]').count(),3,'Last 7 days still filters register entries');
+  assert.match(await text(),/3 matching · net Rs 352,500/);
+  await page.selectOption('#lOrder','date'); await page.selectOption('#lAdded',''); await settle();
+  assert.equal(await page.locator('#lList [data-e]').count(),3,'All entries restores the full register');
+});
 await t('NEW ENTRY OPENS (regression for "Cannot access \'neutral\' before initialization")', async () => {
   await page.click('#lAdd');
   await page.waitForSelector('#eSave, #app .notice.bad', { timeout: 4000 });
