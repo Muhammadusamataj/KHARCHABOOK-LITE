@@ -21,3 +21,9 @@ Windows startup fix (development): Start with Windows now recognizes Setup-regis
 Windows 2.6.8 (signed sequence 19): custom install startup verified in Windows Sandbox. Signed 2.6.7 upgrade preserved the disposable database and attachment hashes. Enabled Start with Windows from General and verified tray launch with --tray. Android remains 1.0.8.
 
 Hosted Android checks: the existing Android 1.0.8 saved repository URL uses /releases/latest/download. Keep the exact Android signed manifest, signature and advertised APK on every new latest Windows release of the shared public updates repository. Verified the public downloads and Android trusted signature, code selection and APK SHA-256. Device install was not performed.
+
+## Quiet Precision development acceptance
+The UX branch includes current development history. The attached prototype and PR design specification guided platform CSS changes. Figma was rate-limited. The source inventory captured 1,208 template and handler references before changes. The count is not a functional pass count.
+Unsigned packaged Windows Edge checks passed 18 targeted assertions at 1280×720, 1366×768 and 1440×900 across light and dark themes. Overview, exact amount search, register, entry preview, edit form, reachable Save, Cancel and General settings were exercised. Original ledger rows and totals matched. Packaged project suite passed supplier, filters, overall budget, contractor, receipt review, document list and milestone workflows.
+Android shares the revised surfaces and Inter font, with source-level browser checks using simulated Android plugins. Full control-by-control acceptance, Windows scaling, native Android keyboard and device workflows remain open. Never ship this as fully verified. No production install or signing.
+[Parity matrix](UI_FEATURE_PARITY_MATRIX.md) · [before and after evidence](windows/docs/quiet-precision-evidence)

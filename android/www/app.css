@@ -86,3 +86,47 @@ h1,h2,h3,p{margin:0}
 .empty{text-align:center;color:var(--text-2);padding:36px 16px}
 .empty b{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
 .pair-match{font-size:1.65rem;font-variant-numeric:tabular-nums;font-weight:700;letter-spacing:.1em}
+
+/* Quiet Precision surfaces and touch layout. */
+@font-face {
+  font-family: Inter;
+  src: url("fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --r: 15px;
+  --shadow: 0 1px 4px rgba(20, 43, 48, .06);
+}
+@media (prefers-color-scheme: light) {
+  :root { --bg: #f7f8fa; --surface-2: #fafbfd; --line: #dfe5e6; }
+}
+@media (prefers-color-scheme: dark) {
+  :root { --shadow: none; }
+}
+.bar h1 { letter-spacing: -.025em; }
+.sync, .card { border: 1px solid var(--line); }
+.item, .totals > div { padding: 13px; }
+.totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.totals .v { font-size: clamp(15px, 4.6vw, 20px); letter-spacing: -.02em; overflow-wrap: anywhere; white-space: normal; }
+.grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.btn:focus-visible, .icon-btn:focus-visible, .item:focus-visible,
+.input:focus-visible, .search:focus-visible, .seg button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.sheet { max-height: min(88vh, 88dvh); overscroll-behavior: contain; }
+.line-head, .sticky-foot { flex-wrap: wrap; }
+.sticky-foot > .btn { min-width: min(100%, 115px); }
+.row-btns > .btn { max-width: 100%; }
+@media (max-width: 360px) {
+  .page { padding-inline: 12px; }
+  .item { gap: 7px; }
+  .item .e { flex: 0 1 auto; min-width: 0; }
+  .item .e .num { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-height: 480px) {
+  .sticky-foot { position: static; }
+}
+

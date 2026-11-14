@@ -131,3 +131,31 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep ledger columns intact and contain their scrolling within the table. */
+.view, .grid > *, .report-layout > *, .tbl-wrap { min-width: 0; }
+.tbl-wrap { max-width: 100%; }
+.toolbar .range, .quick, .sheet-foot { flex-wrap: wrap; }
+.quick .qk-d { min-width: min(140px, 100%); }
+.toolbar .search { background: var(--surface-2); }
+.hero .metric-big { letter-spacing: -.045em; }
+.hero .hero-row { gap: 18px; }
+.card-head h2 { letter-spacing: -.02em; }
+.sheet-body { overflow-y: visible; }
+.sheet-foot { padding-block: 12px; }
+.sheet-foot .btn { flex-shrink: 0; max-width: 100%; white-space: normal; }
+.settings-row .main { flex-basis: 14rem; }
+.settings-row .s { overflow-wrap: anywhere; word-break: normal; }
+.report-side .input { max-width: 100%; }
+:root.compact .tbl td { padding-block: 6px; }
+
+@media (max-height: 740px) {
+  .sheet-head { padding-top: 12px; }
+  .sheet-body { padding-top: 10px; }
+}
+@media (max-width: 760px) {
+  .toolbar .range { width: 100%; }
+  .toolbar .range .input { max-width: 100%; }
+  .settings-row .main { flex-basis: min(100%, 14rem); }
+}
+
