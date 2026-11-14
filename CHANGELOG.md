@@ -1,6 +1,6 @@
 # Changelog
 
-## Windows 2.6.7 and Android 1.0.8 (development)
+## Windows 2.6.7 stable and Android 1.0.8 testing prerelease
 
 - Allow explicitly authorized paired phones to queue and edit confirmed Windows register entries through direct encrypted sync.
 
