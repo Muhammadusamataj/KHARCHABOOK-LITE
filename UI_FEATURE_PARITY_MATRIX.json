@@ -5709,7 +5709,8 @@
       "visibility": "Conditional template or handler; see cited source",
       "status": "NOT TESTED",
       "evidence": [
-        "Native picker UNVERIFIED. Desktop tools failed to initialize (OS error 3). Prior packaged settings checks simulated the picker response."
+        "Native picker UNVERIFIED. Desktop tools failed to initialize (OS error 3). Prior packaged settings checks simulated the picker response.",
+        "2026-11-15 targeted recovery: kernel reset and plain JavaScript both failed before executing with OS error 3. Active console session and standalone packaged 2.6.8 health verified. Native picker remains UNVERIFIED. Exact missing runtime path is unknown."
       ],
       "regression": null,
       "references": [

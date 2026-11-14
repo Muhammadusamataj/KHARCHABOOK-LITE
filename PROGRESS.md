@@ -54,3 +54,7 @@ Matrix updated: 609 unique static controls, 126 PASS, 2 covered by equivalent, 0
 ## Native Windows acceptance follow-up — 2026-11-15
 
 Gate C remains UNVERIFIED. Desktop access failed at initialization with OS error 3 before the native folder dialog could be exercised. Actual 125% and 150% scaling were also unverified. Windows-only NO-GO remains pending the picker check. See [risk acceptance evidence](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md). Matrix counts are unchanged.
+
+## Desktop access diagnosis — 2026-11-15
+
+Targeted recovery confirmed the desktop runtime still fails before plain JavaScript execution after a kernel reset. The exact missing internal path remains unknown. Active Windows console session and installed Node were verified. The packaged disposable Windows 2.6.8 app independently started and passed its health check, then its isolated process was closed. Native picker and actual 125%/150% DPI remain UNVERIFIED. No application defect was demonstrated. Windows-only NO-GO and all matrix counts remain unchanged. Detailed environment and package evidence is in windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md.

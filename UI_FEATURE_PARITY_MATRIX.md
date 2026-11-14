@@ -284,7 +284,7 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | viewSettings | data-v=${v} | [windows/static/features.js:47](windows/static/features.js#L47) | NOT TESTED | NOT TESTED | — |
 | viewSettings | data-v=${x} | [windows/static/features.js:49](windows/static/features.js#L49) | NOT TESTED | NOT TESTED | — |
 | destCard | Back up to ${esc(d.label)} | [windows/static/features.js:98](windows/static/features.js#L98) | NOT TESTED | NOT TESTED | — |
-| destCard | ${d.folder ? 'Change Folder…' : 'Choose Folder…'} | [windows/static/features.js:101](windows/static/features.js#L101) | NOT TESTED | NOT TESTED | Native picker UNVERIFIED. Desktop tools failed to initialize (OS error 3). Prior packaged settings checks simulated the picker response. |
+| destCard | ${d.folder ? 'Change Folder…' : 'Choose Folder…'} | [windows/static/features.js:101](windows/static/features.js#L101) | NOT TESTED | NOT TESTED | Native picker UNVERIFIED. Desktop tools failed to initialize (OS error 3). Prior packaged settings checks simulated the picker response. 2026-11-15 targeted recovery: kernel reset and plain JavaScript both failed before executing with OS error 3. Active console session and standalone packaged 2.6.8 health verified. Native picker remains UNVERIFIED. Exact missing runtime path is unknown. |
 | destCard | Open | [windows/static/features.js:101](windows/static/features.js#L101) | NOT TESTED | NOT TESTED | — |
 | destCard | data-dcloud=${esc(c.path)} | [windows/static/features.js:102](windows/static/features.js#L102) | NOT TESTED | NOT TESTED | — |
 | destCard | Backups to keep | [windows/static/features.js:104](windows/static/features.js#L104) | NOT TESTED | NOT TESTED | — |
