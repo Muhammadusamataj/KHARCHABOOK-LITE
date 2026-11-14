@@ -5708,7 +5708,9 @@
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
       "status": "NOT TESTED",
-      "evidence": [],
+      "evidence": [
+        "Native picker UNVERIFIED. Desktop tools failed to initialize (OS error 3). Prior packaged settings checks simulated the picker response."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:101:31"

@@ -50,3 +50,7 @@ Windows NO-GO remains: redesigned device grant/revoke and denied UI after revoca
 Packaged PR #2 disposable acceptance: Phone Access grant/revoke and denied edit **PASS** using an encrypted simulated paired client; signed update feed save/check/download/ready/cancel, invalid feed, and current-version response **PASS**; receipt removal and Recently Deleted restoration with attachment SHA-256 and ledger identity checks **PASS**. Backup destination persistence/validation and encrypted backup/password/restore checks passed inside the app, but actual native Windows folder picker selection/cancel remains **UNVERIFIED**, so Gate C is not closed. Windows-only recommendation remains **NO-GO pending that native dialog check**.
 
 Matrix updated: 609 unique static controls, 126 PASS, 2 covered by equivalent, 0 confirmed FAIL, 481 NOT TESTED. Do not interpret the 17 added control rows or these four workflow results as full parity. Android native/device checks and actual Windows DPI checks remain unverified. Evidence and limitations: [Quiet Precision risk acceptance](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md). No application behavior changed; PR remains draft.
+
+## Native Windows acceptance follow-up — 2026-11-15
+
+Gate C remains UNVERIFIED. Desktop access failed at initialization with OS error 3 before the native folder dialog could be exercised. Actual 125% and 150% scaling were also unverified. Windows-only NO-GO remains pending the picker check. See [risk acceptance evidence](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md). Matrix counts are unchanged.

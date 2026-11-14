@@ -61,3 +61,9 @@ No application regression was demonstrated. The harness had a stale-render timin
 - Windows display scaling was not tested on actual Windows DPI settings; prior Edge zoom/layout evidence is not a native scaling result. This remains unverified but separate from these four gates.
 - Android native camera, keyboard, picker, installation prompt, hardware Back, QR scan, and on-device edit remain unverified; no Android device was used in this acceptance.
 - **Windows-only recommendation: NO-GO for final acceptance until the actual native folder picker is exercised for selection and cancellation.** Other three Windows gates passed in the packaged application. PR #2 remains draft.
+
+## Native Windows follow-up — 2026-11-15
+
+Reviewed PR #2 comment 6883024519 at baseline 6c812ba. The existing disposable packaged Windows executable was present. Both desktop automation entry points failed before returning any window with “failed to write kernel assets: The system cannot find the path specified. (os error 3)”. No picker selection, cancel, second destination, screenshot, or actual Windows 125% or 150% scaling evidence was obtained. The existing packaged Settings and encrypted restore evidence remains applicable, including the simulated picker boundary.
+
+Windows-only recommendation remains **NO-GO for release candidate preparation** pending real picker selection, persistence, cancellation, and selection of a second disposable destination. Actual Windows DPI and Android native verification remain separate. No static control status changed.
