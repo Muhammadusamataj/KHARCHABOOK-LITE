@@ -1,10 +1,10 @@
 ## Latest checkpoint — Android Home recent entries — 2026-11-15
 
-On branch `codex/android-home-recent-entries`, Android Home shows up to five read-only entries sorted by reliable `created_at`, with the register name and existing detail action. Entries without a valid creation timestamp are never guessed into the list; when no timestamped entries exist, Home explains that older entries remain inside their registers. No accounting, database, or sync behavior changed.
+Draft PR #4 on `codex/android-home-recent-entries` adds a five-entry Home list, ordered by recorded creation time. A single read-only SQLite query returns summaries. Existing detail actions use the selected entry's register. Legacy entries without a creation timestamp remain accessible in their registers.
 
-Checks: `node --check src/main.js`, `node --check test/screens.mjs`, and `npm run bundle` passed. Focused synthetic browser screen run passed **15/15**, including the Home recent list, correct detail opening, unchanged IDs/vouchers/timestamps/amounts, and existing entry, register, sync, and narrow-layout workflows. Two unrelated PIN confirmation cases were excluded because the disposable Windows test endpoint returned a null QR payload; do not report those cases as newly verified. No native device, APK, release signing, or production data was used. The focused run and earlier amount-sort run use browser substitutes for Android plugins.
+The Android web bundle and all **18 browser screen checks** passed with disposable ledgers and browser substitutes for native plugins. Both PIN cases ran with the pinned Windows dependency `segno==1.6.6`. Use a short Windows TEMP path for synthetic receipt tests.
 
-Next: review and run the pending tests, commit/push this isolated Home improvement, and open a draft PR targeting `ux/quiet-precision-2026-11`. PR #2 and PR #3 remain open drafts; no release action is authorized.
+PRs #2, #3 and #4 remain drafts. Native Android checks, Windows Gate C and actual Windows display scaling remain unverified. See `PROGRESS.md` and the Quiet Precision risk acceptance record before considering a release.
 
 ## Latest checkpoint — Quiet Precision Android register refinement — 2026-11-15
 

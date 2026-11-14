@@ -63,23 +63,28 @@ const statusChip = r => r.status === 'pending' ? `<span class="chip pending">${r
 async function Home() {
   const ls = await store.ledgers();
   const groups = [['Plot registers', ls.filter(l => l.type === 'plot')], ['General registers', ls.filter(l => l.type !== 'plot')]];
-  const recent = (await Promise.all(ls.map(async ledger => ({ ledger, view: await store.view(ledger.id) }))))
-    .flatMap(({ ledger, view }) => view.items
-      .filter(row => Number.isFinite(createdTime(row.created_at)))
-      .map(row => ({ ...row, home_ledger_name: ledger.name })))
-    .sort((a, b) => createdTime(b.created_at) - createdTime(a.created_at))
-    .slice(0, 5);
-  const hasEntries = ls.some(l => Number(l.count) > 0 || Number(l.pending_count) > 0);
+  const recent = await store.recentEntries();
+  const syncBar = await barHtml();
+  if (route.name !== 'home') return;
+  const hasEntries = ls.some(l => l.count || l.pending_count || l.attention);
   $('#app').innerHTML = `<div class="bar"><h1>KharchaBook</h1><button class="icon-btn" id="hSet" aria-label="Settings">${I.gear}</button></div>
-    <div class="page"><div id="syncBar">${await barHtml()}</div>
+    <div class="page"><div id="syncBar">${syncBar}</div>
     ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<div class="label">${t}</div><div class="card">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
       <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div>`).join('')
       : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}
-    ${recent.length ? `<div class="label">Recently added</div><div class="card" id="hRecentList">${recent.map(row => rowHtml(row)).join('')}</div><p class="small muted">Latest entries with a recorded creation time. Entries with unknown creation times remain in their registers.</p>` : hasEntries ? `<div class="label">Recently added</div><div class="empty">Entry creation times are not available for these older entries. Open a register to see them.</div>` : ''}</div>`;
+    ${recent.length ? `<div class="label">Recently added</div><div class="card" id="hRecentList">${recent.map(row => rowHtml(row, row.register_name)).join('')}</div>` : hasEntries ? `<div class="label">Recently added</div><div class="empty">No entries have a recorded creation time. Open a register to see them.</div>` : ''}</div>`;
   $('#hSet').onclick = () => go('settings'); $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l }));
-  $$('#hRecentList [data-e]').forEach(b => b.onclick = () => {
-    const row = recent.find(item => item.id === b.dataset.e);
-    if (row) { route = { name: 'home', id: row.ledger_id }; detail(row.id, row); }
+  $$('#hRecentList [data-e]').forEach(button => button.onclick = async () => {
+    const summary = recent.find(row => row.id === button.dataset.e);
+    button.disabled = true;
+    try {
+      const view = await store.view(summary.ledger_id);
+      if (!button.isConnected) return;
+      const row = view.items.find(item => item.id === summary.id);
+      if (row && view.ledger) await detail(row.id, row, view.ledger);
+      else { toast('This entry is no longer available.', true); render(); }
+    } catch (error) { toast(error.message || String(error), true); }
+    finally { button.disabled = false; }
   });
   bindBar();
 }
@@ -125,7 +130,7 @@ async function Ledger() {
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
     </div>
     ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
-    <button class="btn" id="lDocs">Supporting Documents</button><div class="card" id="lList">${list.length ? list.slice(0, route.limit || 300).map(rowHtml).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
+    <button class="btn" id="lDocs">Supporting Documents</button><div class="card" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
     ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</div>
     <div class="fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>`;
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
@@ -148,8 +153,8 @@ async function Ledger() {
   let tm; $('#lQ').oninput = e => { clearTimeout(tm); tm = setTimeout(async () => { route.q = e.target.value; await render(); const i = $('#lQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
   $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar();
 }
-function rowHtml(r) {
-  const adj = r.direction === 'adjustment', meta = [r.home_ledger_name ? esc(r.home_ledger_name) : '', dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : ''].filter(Boolean).join(' · ');
+function rowHtml(r, registerName = '') {
+  const adj = r.direction === 'adjustment', meta = [esc(registerName), dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : ''].filter(Boolean).join(' · ');
   return `<button class="item" data-e="${esc(r.id)}"><div class="m"><b>${esc(r.description)}</b><span>${meta}</span><div>${statusChip(r)}${!r.voucher && r.provisional ? `<span class="chip pending">${r.voucher_new ? 'Voucher ' + esc(r.voucher_new) + ' sending' : 'Voucher number pending'}</span>` : ''}${r.att ? `<span class="chip">${r.att} receipt${r.att === 1 ? '' : 's'}${r.files_open ? ' · sending' : ''}</span>` : ''}${r.origin === 'phone' && r.confirmed ? '<span class="chip acc">From this phone</span>' : ''}</div></div>
     <div class="e"><b class="num ${adj ? 'adj' : ''}">${adj ? '−' : ''}${money(r.amount)}</b>${adj ? '<span>adjustment</span>' : ''}</div></button>`;
 }
@@ -215,8 +220,10 @@ async function openComputerFiles(ledger, expense){
     });
   } catch (e) { toast(e.message || String(e),true); }
 }
-async function detail(id, r) {
-  const mine = await store.local(id), fs = await store.filesFor(id), can = store.canChange(mine), led = await store.ledger(route.id);
+async function detail(id, r, led) {
+  led ??= await store.ledger(r.ledger_id);
+  if (!led) return;
+  const mine = await store.local(id), fs = await store.filesFor(id), can = store.canChange(mine);
   const queued = r.confirmed ? await store.committedEdit(id) : null;
   const mayEdit = r.confirmed && !queued && await store.canEditCommitted(r, mine);
   const s = sheet(`<h2>${esc(r.description)}</h2><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
@@ -267,12 +274,12 @@ async function detail(id, r) {
     if (!await confirmSheet('Discard proposed edit?', 'The Windows entry will stay as it is.', 'Discard', true)) return;
     await store.discardCommittedEdit(id); await render();
   });
-  $('#dEdit', s)?.addEventListener('click', () => { closeSheet(); go('entry', { ledger: route.id, edit: id }); });
+  $('#dEdit', s)?.addEventListener('click', () => { closeSheet(); go('entry', { ledger: led.id, edit: id }); });
   $('#dDel', s)?.addEventListener('click', async () => { if (!await confirmSheet('Delete this entry?', 'It has not reached the computer, so it will be removed completely.', 'Delete', true)) return; for (const p of await store.deleteLocal(id)) await files.remove(p).catch(() => {}); toast('Entry deleted'); render(); });
   $('#dResend', s)?.addEventListener('click', async () => { await store.resend(id); closeSheet(); toast('It will be sent on the next sync'); render(); syncNow(false); });
   $('#dDiscard', s)?.addEventListener('click', async () => { if (!await confirmSheet('Remove from this phone?', 'The entry will not be sent to the computer.', 'Remove', true)) return; await store.discard(id); render(); });
   $('#dV', s)?.addEventListener('click', async () => {
-    const free = await store.freeVouchers(route.id);
+    const free = await store.freeVouchers(led.id);
     const v = sheet(`<h2>Voucher number</h2><p class="muted small" style="margin-bottom:10px">Use the number you write on the paper bill. Numbers shown below are reserved for this phone by the computer.</p><input class="input" id="vIn" placeholder="e.g. V125" maxlength="60">
       <div class="vchips">${free.map(x => `<button data-v="${esc(x)}">${esc(x)}</button>`).join('') || '<span class="small muted">No reserved numbers yet. Sync with the computer to get some.</span>'}</div><div class="err" id="vErr"></div>
       <div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn primary" id="vOk" style="flex:1">Save</button></div>`);

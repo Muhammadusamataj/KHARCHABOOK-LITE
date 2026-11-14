@@ -16,6 +16,12 @@ await new Promise(r => prev.stdout.once('data', r));
 const plot = (await pc('POST', '/api/ledgers', { name: 'Sample Plot 883', type: 'plot', opening: 100000 })).id;
 const home = (await pc('POST', '/api/ledgers', { name: 'Sample Home', type: 'general', opening: 0 })).id;
 for (const [d, a, v] of [['Bricks', 45000, 'V1'], ['Steel', 245000, 'V2'], ['Cement 50 bags', 62500, 'V3']]) await pc('POST', '/api/expenses', { ledger_id: plot, date: '2026-11-10', description: d, amount: a, voucher: v, category: 'Material', rate: d.startsWith('Cement') ? 1250 : null, unit: d.startsWith('Cement') ? 'bag' : '' });
+const plotRows = (await pc('GET', '/api/ledger/' + plot)).items;
+const recentOrder = ['Steel', 'Bricks', 'Cement 50 bags'].map(name => plotRows.find(row => row.description === name));
+srv.stdin.write('creation-times ' + JSON.stringify(recentOrder.map((row, index) => [
+  new Date(Date.now() - index * 1000).toISOString().slice(0, 19).replace('T', ' '), row.id,
+])) + '\n');
+assert.equal((await next()).ok, true);
 
 const browser = await chromium.launch({ channel: 'msedge' }), page = await browser.newPage({ viewport: { width: 392, height: 850 } });
 const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
@@ -74,14 +80,12 @@ await t('registers: grouped Plot / General with computer totals', async () => {
   await page.click('#sBack'); await settle(); const s = await text(); assert.match(s, /PLOT REGISTERS[\s\S]*Sample Plot 883[\s\S]*3 entries on computer[\s\S]*Rs 452,500/); assert.match(s, /GENERAL REGISTERS[\s\S]*Sample Home/);
 });
 await t('home: recent entries open the correct read-only detail without changing ledger records', async () => {
-  const before = await pc('GET', '/api/ledger/' + plot), known = before.items.filter(r => typeof r.created_at === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/.test(r.created_at));
-  assert.ok(known.length > 0, 'synthetic Windows entries have creation timestamps');
-  assert.equal(await page.locator('#hRecentList [data-e]').count(), Math.min(known.length, 5));
+  const before = await pc('GET', '/api/ledger/' + plot);
+  const recentIds = await page.locator('#hRecentList [data-e]').evaluateAll(rows => rows.map(row => row.dataset.e));
+  assert.deepEqual(recentIds, recentOrder.map(row => row.id));
   assert.match(await text('#hRecentList'), /Sample Plot 883/);
-  const firstId = await page.locator('#hRecentList [data-e]').first().getAttribute('data-e'), expected = known.sort((a,b) => Date.parse(String(b.created_at).replace(' ','T') + (String(b.created_at).includes('Z') ? '' : 'Z')) - Date.parse(String(a.created_at).replace(' ','T') + (String(a.created_at).includes('Z') ? '' : 'Z'))).find(r => r.id === firstId);
-  assert.ok(expected, 'first recent row matches the newest known creation timestamp');
   await page.click('#hRecentList [data-e] >> nth=0'); await page.waitForSelector('#layer .sheet');
-  assert.equal(await page.locator('#layer h2').innerText(), expected.description);
+  assert.equal(await page.locator('#layer h2').innerText(), recentOrder[0].description);
   await page.click('#layer [data-close]');
   const after = await pc('GET', '/api/ledger/' + plot);
   assert.deepEqual(after.items.map(({id,voucher,created_at,amount}) => ({id,voucher,created_at,amount})), before.items.map(({id,voucher,created_at,amount}) => ({id,voucher,created_at,amount})));
@@ -152,7 +156,10 @@ await t('entry detail sheet for a confirmed entry is read-only', async () => {
 await t('computer offline: save without a number, edit, give a voucher number, delete; nothing is lost', async () => {
   await offline(true); await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.click('[data-v=""]'); await page.fill('#d0', 'Offline typo'); await page.fill('#a0', '10'); await page.click('#eSave'); await page.waitForSelector('#lAdd'); await settle();
   let s = await text(); assert.match(s, /Voucher number pending/); assert.match(s, /Saved locally|Waiting for Windows confirmation/); assert.match(s, /Expected total after sync \(1 phone entry\)\s*Rs 516,110/);
-  await page.click('#lList [data-e] >> nth=0'); await page.click('#dEdit'); await page.waitForSelector('#eSave'); assert.match(await text(), /Edit entry/); assert.equal(await page.inputValue('#d0'), 'Offline typo');
+  await page.click('#lBack'); await page.waitForSelector('#hRecentList');
+  const pending = page.locator('#hRecentList [data-e]').filter({ hasText: 'Offline typo' });
+  await pending.click(); await page.click('#dEdit'); await page.waitForSelector('#eSave');
+  assert.match(await text(), /Edit entry · Sample Plot 883/); assert.equal(await page.inputValue('#d0'), 'Offline typo');
   await page.fill('#d0', 'Offline fixed'); await page.fill('#a0', '25'); await page.click('#eSave'); await page.waitForSelector('#lAdd'); await settle(); assert.match(await text(), /Offline fixed[\s\S]*Rs 25/);
   await page.click('#lList [data-e] >> nth=0'); await page.click('#dV'); await page.click('#layer [data-v] >> nth=0'); const v = await page.inputValue('#vIn'); await page.click('#vOk'); await settle(); assert.ok((await text()).includes(v));
   await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.fill('#d0', 'Delete me'); await page.fill('#a0', '5'); await page.click('#eSave'); await page.waitForSelector('#lAdd'); await settle();
@@ -169,9 +176,34 @@ await t('General register: no voucher field, new entry opens and saves', async (
 await t('discard prompt and back navigation', async () => {
   await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.fill('#d0', 'abandon'); await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
   await page.click('#lBack'); await settle(); assert.match(await text(), /PLOT REGISTERS/); assert.equal((await pc('GET', '/api/ledger/' + home)).items.length, 1);
+  const recent = page.locator('#hRecentList [data-e]');
+  assert.equal(await recent.count(), 5);
+  const groceries = recent.filter({ hasText: 'Groceries' });
+  assert.equal(await groceries.count(), 1, 'synced local entry is shown only once');
+  assert.match(await groceries.innerText(), /Sample Home/);
+  await groceries.click(); await page.waitForSelector('#layer h2');
+  assert.equal(await text('#layer h2'), 'Groceries');
+  assert.equal(await page.locator('#layer dt').filter({hasText: 'Voucher'}).count(), 0);
+  await page.click('#layer [data-close]');
 });
 await t('no horizontal overflow on any main screen at phone width', async () => {
   for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
+});
+await t('home: a legacy entry with unknown creation time stays accessible in its register', async () => {
+  await page.click('#eBack'); await page.waitForSelector('#lBack');
+  await page.click('#lBack'); await page.waitForSelector('#hRecentList');
+  await pc('POST', '/api/expenses', { ledger_id: home, date: '2024-01-05', description: 'Legacy unknown', amount: 88 });
+  const legacy = (await pc('GET', '/api/ledger/' + home)).items.find(row => row.description === 'Legacy unknown');
+  srv.stdin.write('creation-times ' + JSON.stringify([[null, legacy.id]]) + '\n');
+  assert.equal((await next()).ok, true);
+  await page.click('#syncBtn');
+  const homeRegister = page.locator('[data-l]').filter({ hasText: 'Sample Home' });
+  await homeRegister.getByText('2 entries on computer').waitFor();
+  assert.equal(await page.locator(`#hRecentList [data-e="${legacy.id}"]`).count(), 0);
+  await homeRegister.click();
+  await page.locator(`#lList [data-e="${legacy.id}"]`).click();
+  await page.waitForSelector('#layer h2');
+  assert.match(await text('#layer'), /Created at\s+Unknown/);
 });
 console.log(failed ? '\nSTOPPED AT FIRST FAILURE' + (errors.length ? '\n  script errors: ' + errors.join(' | ') : '') : `\nALL ${n} PASSED`);
 await browser.close(); srv.stdin.write('quit\n'); srv.stdin.end(); prev.kill(); setTimeout(() => { try { srv.kill(); } catch (e) {} process.exit(failed ? 1 : 0); }, 400);

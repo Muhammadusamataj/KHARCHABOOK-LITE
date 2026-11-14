@@ -2,9 +2,11 @@
 
 ## Android Home — Recently added entries — 2026-11-15
 
-Home now shows up to five entries ordered by their recorded entry-creation timestamps, with the register name and existing amount/status display. Selecting one opens the existing detail sheet. Entries with unknown creation timestamps are not presented as recent; they remain available in their registers. This is a read-only view and does not alter ledger ordering, records, balances, or sync state.
+Home shows up to five entries ordered by recorded creation time, with the register name, amount and status. One SQLite query returns the summaries. Selecting a summary opens the existing detail and actions for its register. Legacy entries with unknown creation times remain accessible in the register.
 
-Verification: source syntax checks and Android web bundle passed. The focused synthetic Android browser screen test passed **15/15**, including Home ordering, correct detail navigation and before/after equality for IDs, vouchers, creation timestamps and amounts. Two unrelated PIN-confirmation test cases were omitted in this run because the disposable Windows test endpoint returned no QR payload for those cases. The test used browser substitutes for native plugins; no physical phone or emulator was used. No APK was built or installed.
+The Android web bundle and all **18 browser screen checks** passed using synthetic ledgers. Coverage includes creation order, the five-entry limit, register routing, pending edits, a synced entry appearing once, legacy unknown timestamps, and unchanged IDs, vouchers, timestamps and amounts when viewing entries. Both PIN cases also passed using the existing Windows QR dependency. Native Android remains unverified. Windows Gate C and actual display scaling remain deferred and unverified.
+
+A disposable overlay of draft PR #3 at `4357dcc` and PR #4 also passed all **18 browser checks**, including descending amount order, search with the creation-date filter, and unchanged ledger totals. The two changes remain in separate draft PRs.
 
 ## Quiet Precision Android register refinement — 2026-11-15
 
