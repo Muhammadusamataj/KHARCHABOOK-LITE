@@ -1,6 +1,6 @@
 # UI feature parity matrix
 
-**609 static template controls** · **109 PASS** · **2 covered by equivalent** · **0 FAIL** · **498 NOT TESTED**.
+**609 static template controls** · **126 PASS** · **2 covered by equivalent** · **0 FAIL** · **481 NOT TESTED**.
 
 See [risk-based workflow evidence](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md). Each JSON control has risk classifications. Equivalent routes receive separate evidence and do not increase direct PASS counts.
 Repeated rows share a template. Dynamic choices, shortcuts, conditional branches and status messages remain linked in the JSON reference inventory. An unchanged template alone earns no functional pass. Native Android and Windows display scaling have separate acceptance gates.
@@ -228,11 +228,11 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | removeOne | &lt;input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" multiple hidden data-pick | [windows/static/attach.js:82](windows/static/attach.js#L82) | NOT TESTED | NOT TESTED | — |
 | removeOne | &lt;span&gt;Compress photos &lt;span class="muted"&gt;— smaller files, receipt stays readable | [windows/static/attach.js:84](windows/static/attach.js#L84) | NOT TESTED | NOT TESTED | — |
 | removeOne | Keep | [windows/static/attach.js:99](windows/static/attach.js#L99) | NOT TESTED | NOT TESTED | — |
-| removeOne | data-rm-yes=${esc(a.id)} | [windows/static/attach.js:99](windows/static/attach.js#L99) | NOT TESTED | NOT TESTED | — |
-| removeOne | data-view=${key} | [windows/static/attach.js:101](windows/static/attach.js#L101) | NOT TESTED | NOT TESTED | — |
+| removeOne | data-rm-yes=${esc(a.id)} | [windows/static/attach.js:99](windows/static/attach.js#L99) | PASS | PASS | Packaged Windows 2.6.8 gate D: confirmed receipt removal in the viewer; item appeared in Recently Deleted for UI recovery. |
+| removeOne | data-view=${key} | [windows/static/attach.js:101](windows/static/attach.js#L101) | PASS | PASS | Packaged Windows 2.6.8 gate D: opened the restored synthetic receipt preview in the redesigned receipt viewer. |
 | removeOne | data-drop=${i} | [windows/static/attach.js:103](windows/static/attach.js#L103) | NOT TESTED | NOT TESTED | — |
-| removeOne | data-dl=${i} | [windows/static/attach.js:104](windows/static/attach.js#L104) | NOT TESTED | NOT TESTED | — |
-| removeOne | data-rm=${i} | [windows/static/attach.js:104](windows/static/attach.js#L104) | NOT TESTED | NOT TESTED | — |
+| removeOne | data-dl=${i} | [windows/static/attach.js:104](windows/static/attach.js#L104) | PASS | PASS | Packaged Windows 2.6.8 gate D: downloaded restored receipt through the redesigned viewer; downloaded SHA-256 matched original. |
+| removeOne | data-rm=${i} | [windows/static/attach.js:104](windows/static/attach.js#L104) | PASS | PASS | Packaged Windows 2.6.8 gate D: receipt viewer Remove action led to the confirmation; receipt was then recoverable in Recently Deleted. |
 | reload | ${ico.expand}&lt;span&gt;${zoom ? 'Fit' : 'Original'} | [windows/static/attach.js:170](windows/static/attach.js#L170) | NOT TESTED | NOT TESTED | — |
 | reload | href=${esc(src)} | [windows/static/attach.js:170](windows/static/attach.js#L170) | NOT TESTED | NOT TESTED | — |
 | reload | ${ico.dl}&lt;span&gt;Download | [windows/static/attach.js:171](windows/static/attach.js#L171) | NOT TESTED | NOT TESTED | — |
@@ -289,11 +289,11 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | destCard | data-dcloud=${esc(c.path)} | [windows/static/features.js:102](windows/static/features.js#L102) | NOT TESTED | NOT TESTED | — |
 | destCard | Backups to keep | [windows/static/features.js:104](windows/static/features.js#L104) | NOT TESTED | NOT TESTED | — |
 | destCard | value=${n} | [windows/static/features.js:104](windows/static/features.js#L104) | NOT TESTED | NOT TESTED | — |
-| destCard | Password-protect | [windows/static/features.js:105](windows/static/features.js#L105) | NOT TESTED | NOT TESTED | — |
+| destCard | Password-protect | [windows/static/features.js:105](windows/static/features.js#L105) | PASS | PASS | Packaged Windows 2.6.8 gate C: enabled password protection and generated an encrypted disposable backup; wrong password refused and correct password unlocked restore. |
 | destCard | #bkNow | [windows/static/features.js:121](windows/static/features.js#L121) | PASS | PASS | Packaged disposable Settings acceptance: create and verify backup, Merge, confirmation-gated Replace, Done and byte-for-byte attachment comparisons. |
 | destCard | data-v=${k} | [windows/static/features.js:128](windows/static/features.js#L128) | NOT TESTED | NOT TESTED | — |
 | destCard | #bkExit | [windows/static/features.js:129](windows/static/features.js#L129) | NOT TESTED | NOT TESTED | — |
-| destCard | #bkPw | [windows/static/features.js:132](windows/static/features.js#L132) | NOT TESTED | NOT TESTED | — |
+| destCard | #bkPw | [windows/static/features.js:132](windows/static/features.js#L132) | PASS | PASS | Packaged Windows 2.6.8 gate C: opened password settings, set a synthetic password and verified persistence; backup password protection was toggled and encrypted backup generated. |
 | destCard | #bkPwOff | [windows/static/features.js:132](windows/static/features.js#L132) | NOT TESTED | NOT TESTED | — |
 | destCard | #bkTransfer | [windows/static/features.js:134](windows/static/features.js#L134) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
 | destCard | #bkFile | [windows/static/features.js:135](windows/static/features.js#L135) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
@@ -301,8 +301,8 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | destCard | data-restore-path=${esc(x.path)} | [windows/static/features.js:139](windows/static/features.js#L139) | PASS | PASS | Packaged disposable Settings acceptance: create and verify backup, Merge, confirmation-gated Replace, Done and byte-for-byte attachment comparisons. |
 | askPassword | &lt;div class="sheet-head"&gt;&lt;h2 id="pwT"&gt;Backup Password | [windows/static/features.js:186](windows/static/features.js#L186) | NOT TESTED | NOT TESTED | — |
 | askPassword | Close | [windows/static/features.js:186](windows/static/features.js#L186) | NOT TESTED | NOT TESTED | — |
-| askPassword | #pw1 | [windows/static/features.js:188](windows/static/features.js#L188) | NOT TESTED | NOT TESTED | — |
-| askPassword | #pw2 | [windows/static/features.js:189](windows/static/features.js#L189) | NOT TESTED | NOT TESTED | — |
+| askPassword | #pw1 | [windows/static/features.js:188](windows/static/features.js#L188) | PASS | PASS | Packaged Windows 2.6.8 gate C: mismatched password fields rejected; matching synthetic password saved and persisted. |
+| askPassword | #pw2 | [windows/static/features.js:189](windows/static/features.js#L189) | PASS | PASS | Packaged Windows 2.6.8 gate C: mismatched password fields rejected; matching synthetic password saved and persisted. |
 | askPassword | Cancel | [windows/static/features.js:190](windows/static/features.js#L190) | NOT TESTED | NOT TESTED | — |
 | askPassword | Save Password | [windows/static/features.js:190](windows/static/features.js#L190) | NOT TESTED | NOT TESTED | — |
 | saveTransfer | &lt;div class="sheet-head"&gt;&lt;h2 id="trT"&gt;Save Transfer File | [windows/static/features.js:198](windows/static/features.js#L198) | NOT TESTED | NOT TESTED | — |
@@ -314,7 +314,7 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | unlockBackup | &lt;div class="sheet-head"&gt;&lt;h2 id="ulT"&gt;Password Needed | [windows/static/features.js:222](windows/static/features.js#L222) | NOT TESTED | NOT TESTED | — |
 | unlockBackup | Close | [windows/static/features.js:222](windows/static/features.js#L222) | NOT TESTED | NOT TESTED | — |
 | unlockBackup | #ulPw | [windows/static/features.js:224](windows/static/features.js#L224) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
-| unlockBackup | Cancel | [windows/static/features.js:225](windows/static/features.js#L225) | NOT TESTED | NOT TESTED | — |
+| unlockBackup | Cancel | [windows/static/features.js:225](windows/static/features.js#L225) | PASS | PASS | Packaged Windows 2.6.8 gate C: cancelled password unlock and verified restore was not applied; wrong password also stayed blocked. |
 | unlockBackup | #ulGo | [windows/static/features.js:225](windows/static/features.js#L225) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
 | openRestoreSheet | &lt;summary&gt;${plural(c.conflict, 'entry was', 'entries were')} changed on both computers — choose which to keep | [windows/static/features.js:243](windows/static/features.js#L243) | NOT TESTED | NOT TESTED | — |
 | openRestoreSheet | ${plural(c.conflict, 'entry was', 'entries were')} changed on both computers — choose which to keep | [windows/static/features.js:243](windows/static/features.js#L243) | NOT TESTED | NOT TESTED | — |
@@ -343,9 +343,9 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | showRestoreDone | &lt;summary&gt;Phone can’t connect? | [windows/static/features.js:325](windows/static/features.js#L325) | NOT TESTED | NOT TESTED | — |
 | showRestoreDone | Phone can’t connect? | [windows/static/features.js:325](windows/static/features.js#L325) | NOT TESTED | NOT TESTED | — |
 | showRestoreDone | data-revoke=${esc(x.id)} | [windows/static/features.js:331](windows/static/features.js#L331) | NOT TESTED | NOT TESTED | — |
-| showRestoreDone | data-syedit=${esc(d.id)} data-allowed=${!d.edit_register_entries} | [windows/static/features.js:333](windows/static/features.js#L333) | NOT TESTED | NOT TESTED | — |
-| showRestoreDone | data-syrevoke=${esc(d.id)} | [windows/static/features.js:333](windows/static/features.js#L333) | NOT TESTED | NOT TESTED | — |
-| showRestoreDone | #syPair | [windows/static/features.js:333](windows/static/features.js#L333) | NOT TESTED | NOT TESTED | — |
+| showRestoreDone | data-syedit=${esc(d.id)} data-allowed=${!d.edit_register_entries} | [windows/static/features.js:333](windows/static/features.js#L333) | PASS | PASS | Packaged Windows 2.6.8 gate A: paired disposable client was granted permission in Settings, authorized KB-22 edit accepted, permission revoked in UI, and a subsequent unauthorized edit rejected without changing totals. |
+| showRestoreDone | data-syrevoke=${esc(d.id)} | [windows/static/features.js:333](windows/static/features.js#L333) | PASS | PASS | Packaged Windows 2.6.8 gate A: revoke action used from Settings; client permission state changed to false and subsequent edit was denied. |
+| showRestoreDone | #syPair | [windows/static/features.js:333](windows/static/features.js#L333) | PASS | PASS | Packaged Windows 2.6.8 gate A: Pair Phone UI opened and its pairing data was used by an encrypted disposable-client simulation; no physical phone or camera scan was used. |
 | showRestoreDone | &lt;div class="sheet-head"&gt;&lt;h2 id="pcT"&gt;Change Passcode | [windows/static/features.js:343](windows/static/features.js#L343) | NOT TESTED | NOT TESTED | — |
 | showRestoreDone | Close | [windows/static/features.js:343](windows/static/features.js#L343) | NOT TESTED | NOT TESTED | — |
 | showRestoreDone | #pcNew | [windows/static/features.js:344](windows/static/features.js#L344) | NOT TESTED | NOT TESTED | — |
@@ -395,17 +395,17 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | nameSheet | #nmUpd | [windows/static/features.js:538](windows/static/features.js#L538) | NOT TESTED | NOT TESTED | — |
 | nameSheet | Cancel | [windows/static/features.js:539](windows/static/features.js#L539) | NOT TESTED | NOT TESTED | — |
 | nameSheet | Save | [windows/static/features.js:539](windows/static/features.js#L539) | NOT TESTED | NOT TESTED | — |
-| nameSheet | #upDl | [windows/static/features.js:552](windows/static/features.js#L552) | NOT TESTED | NOT TESTED | — |
-| nameSheet | #upInstall | [windows/static/features.js:554](windows/static/features.js#L554) | NOT TESTED | NOT TESTED | — |
+| nameSheet | #upDl | [windows/static/features.js:552](windows/static/features.js#L552) | PASS | PASS | Packaged Windows 2.6.7-labeled disposable candidate: downloaded signed publisher installer; size and SHA-256 matched signed release metadata. |
+| nameSheet | #upInstall | [windows/static/features.js:554](windows/static/features.js#L554) | PASS | PASS | Packaged Windows 2.6.7-labeled disposable candidate: opened install confirmation from the ready state, chose Not Now, verified no install request and no installer execution. |
 | nameSheet | #upCheck2 | [windows/static/features.js:555](windows/static/features.js#L555) | NOT TESTED | NOT TESTED | — |
 | nameSheet | data-v=stable | [windows/static/features.js:561](windows/static/features.js#L561) | NOT TESTED | NOT TESTED | — |
 | nameSheet | data-v=beta | [windows/static/features.js:561](windows/static/features.js#L561) | NOT TESTED | NOT TESTED | — |
 | nameSheet | #upFolder | [windows/static/features.js:562](windows/static/features.js#L562) | NOT TESTED | NOT TESTED | — |
 | nameSheet | #upUrl | [windows/static/features.js:562](windows/static/features.js#L562) | NOT TESTED | PASS | e2e_quiet_precision_risk: opened feed editing, pressed Escape and verified Check remained disabled. Feed save is pending. |
 | nameSheet | #upAuto | [windows/static/features.js:563](windows/static/features.js#L563) | NOT TESTED | PASS | e2e_quiet_precision_risk: turned automatic update checks off and verified after reload. |
-| nameSheet | #upCheck | [windows/static/features.js:564](windows/static/features.js#L564) | NOT TESTED | NOT TESTED | — |
+| nameSheet | #upCheck | [windows/static/features.js:564](windows/static/features.js#L564) | PASS | PASS | Packaged Windows 2.6.7-labeled disposable candidate: saved HTTPS release feed; Check showed authentic signed Windows 2.6.8. Invalid/inaccessible feed showed an error. Actual 2.6.8 package returned up-to-date. |
 | nameSheet | #abRollback | [windows/static/features.js:566](windows/static/features.js#L566) | NOT TESTED | NOT TESTED | — |
-| nameSheet | Not Now | [windows/static/features.js:584](windows/static/features.js#L584) | NOT TESTED | NOT TESTED | — |
+| nameSheet | Not Now | [windows/static/features.js:584](windows/static/features.js#L584) | PASS | PASS | Packaged Windows 2.6.7-labeled disposable candidate: cancelled the ready-to-install confirmation; app stayed open and no installer was launched. |
 | nameSheet | #inGo | [windows/static/features.js:584](windows/static/features.js#L584) | NOT TESTED | NOT TESTED | — |
 | nameSheet | #rbGo | [windows/static/features.js:593](windows/static/features.js#L593) | NOT TESTED | NOT TESTED | — |
 | removeSamples | Close | [windows/static/features.js:601](windows/static/features.js#L601) | NOT TESTED | NOT TESTED | — |
@@ -423,7 +423,7 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | viewHistory | data-go=deleted | [windows/static/features.js:649](windows/static/features.js#L649) | NOT TESTED | NOT TESTED | — |
 | historyList | data-hist=${h.id} data-kind=${h.action} data-batch=${esc(h.batch)} data-entity=${h.entity} | [windows/static/features.js:660](windows/static/features.js#L660) | NOT TESTED | NOT TESTED | — |
 | viewDeleted | data-go=history | [windows/static/features.js:680](windows/static/features.js#L680) | NOT TESTED | NOT TESTED | — |
-| viewDeleted | data-hist=${x.id} data-kind=delete | [windows/static/features.js:684](windows/static/features.js#L684) | NOT TESTED | NOT TESTED | — |
+| viewDeleted | data-hist=${x.id} data-kind=delete | [windows/static/features.js:684](windows/static/features.js#L684) | PASS | PASS | Packaged Windows 2.6.8 gate D: restored the deleted receipt through Recently Deleted; original attachment ID, expense association, voucher, timestamp, totals and SHA-256 matched. |
 | openVoucher | #vcForm | [windows/static/features.js:699](windows/static/features.js#L699) | NOT TESTED | NOT TESTED | — |
 | openVoucher | #vcLedger | [windows/static/features.js:700](windows/static/features.js#L700) | NOT TESTED | NOT TESTED | — |
 | openVoucher | value=${esc(l.id)} | [windows/static/features.js:700](windows/static/features.js#L700) | NOT TESTED | NOT TESTED | — |

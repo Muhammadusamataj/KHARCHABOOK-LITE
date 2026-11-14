@@ -1,7 +1,7 @@
 {
   "counts": {
-    "NOT TESTED": 498,
-    "PASS": 109,
+    "NOT TESTED": 481,
+    "PASS": 126,
     "COVERED BY EQUIVALENT": 2
   },
   "controls": [
@@ -4551,8 +4551,10 @@
       "template": "if (!pend && st.confirm === a.id) return `<div class=\"att-tile confirm\" role=\"listitem\"><div class=\"att-q\">Remove “${esc(name)}”?<small>You can restore it from Recently Deleted.</small></div><div class=\"att-qa\"><button type=\"button\" class=\"btn sm\" data-keep>Keep</button><button type=\"button\" class=\"btn sm danger\" data-rm-yes=\"${esc(a.id)}\">Remove</button></div></div>`;",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate D: confirmed receipt removal in the viewer; item appeared in Recently Deleted for UI recovery."
+      ],
       "regression": null,
       "references": [
         "windows/static/attach.js:99:276"
@@ -4571,8 +4573,10 @@
       "template": "<button type=\"button\" class=\"att-thumb\" data-view=\"${key}\" aria-label=\"View ${esc(name)}\">${img ? `<img alt=\"\" loading=\"lazy\" src=\"${pend ? a.url : thumbUrl(a)}\">` : `<span class=\"att-pdf\">${ico.pdf}</span>`}${pend ? '<span class=\"att-new\">New</span>' : ''}</button>",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate D: opened the restored synthetic receipt preview in the redesigned receipt viewer."
+      ],
       "regression": null,
       "references": [
         "windows/static/attach.js:101:7"
@@ -4613,8 +4617,10 @@
       "template": ": `<button type=\"button\" class=\"icon-btn sm\" data-dl=\"${i}\" aria-label=\"Download ${esc(name)}\" title=\"Download\">${ico.dl}</button><button type=\"button\" class=\"icon-btn sm\" data-rm=\"${i}\" aria-label=\"Remove ${esc(name)}\" title=\"Remove\">${ico.trash}</button>`}</div></div>`;",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate D: downloaded restored receipt through the redesigned viewer; downloaded SHA-256 matched original."
+      ],
       "regression": null,
       "references": [
         "windows/static/attach.js:104:12"
@@ -4633,8 +4639,10 @@
       "template": ": `<button type=\"button\" class=\"icon-btn sm\" data-dl=\"${i}\" aria-label=\"Download ${esc(name)}\" title=\"Download\">${ico.dl}</button><button type=\"button\" class=\"icon-btn sm\" data-rm=\"${i}\" aria-label=\"Remove ${esc(name)}\" title=\"Remove\">${ico.trash}</button>`}</div></div>`;",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate D: receipt viewer Remove action led to the confirmation; receipt was then recoverable in Recently Deleted."
+      ],
       "regression": null,
       "references": [
         "windows/static/attach.js:104:139"
@@ -5800,8 +5808,10 @@
       "template": "<label class=\"check sm\"><input type=\"checkbox\" data-denc ${d.encrypt ? 'checked' : ''}> Password-protect</label></div>",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate C: enabled password protection and generated an encrypted disposable backup; wrong password refused and correct password unlocked restore."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:105:31"
@@ -5888,8 +5898,10 @@
         "windows/static/features.js:169 $('#bkPw').onclick = () => askPassword(false);"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate C: opened password settings, set a synthetic password and verified persistence; backup password protection was toggled and encrypted backup generated."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:132:32"
@@ -6063,8 +6075,10 @@
         "windows/static/features.js:192 $('form', sh).onsubmit = async e => { e.preventDefault(); const a = $('#pw1', sh).value, b = $('#pw2', sh).value;"
       ],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate C: mismatched password fields rejected; matching synthetic password saved and persisted."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:188:81"
@@ -6084,8 +6098,10 @@
         "windows/static/features.js:192 $('form', sh).onsubmit = async e => { e.preventDefault(); const a = $('#pw1', sh).value, b = $('#pw2', sh).value;"
       ],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate C: mismatched password fields rejected; matching synthetic password saved and persisted."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:189:64"
@@ -6332,8 +6348,10 @@
       "template": "<div class=\"sheet-foot\"><span class=\"spacer\"></span><button type=\"button\" class=\"btn\" data-close>Cancel</button><button class=\"btn primary\" id=\"ulGo\">Open</button></div></form>`);",
       "handler_api": [],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate C: cancelled password unlock and verified restore was not applied; wrong password also stayed blocked."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:225:57"
@@ -6972,8 +6990,10 @@
       "template": "${group('KharchaBook Android app', (s.sync_devices || []).filter(d => !d.revoked_at).map(d => srow(esc(d.name), `Paired ${esc(ago(d.created))} · last sync ${esc(ago(d.last_seen))}`, `<button class=\"btn sm\" data-syedit=\"${esc(d.id)}\" data-allowed=\"${!d.edit_register_entries}\">${d.edit_register_entries ? \"Disable register edits\" : \"Allow register edits\"}</button> <button class=\"btn sm\" data-syrevoke=\"${esc(d.id)}\">Remove</button>`)).join('') + srow('Pair a phone', s.running ? 'Shows a one-time QR code to scan in the Android app.' : 'Turn on phone access first.', `<button class=\"btn sm\" id=\"syPair\" ${s.running ? '' : 'disabled'}>Pair Phone</button>`),",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate A: paired disposable client was granted permission in Settings, authorized KB-22 edit accepted, permission revoked in UI, and a subsequent unauthorized edit rejected without changing totals."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:333:190"
@@ -6993,8 +7013,10 @@
       "template": "${group('KharchaBook Android app', (s.sync_devices || []).filter(d => !d.revoked_at).map(d => srow(esc(d.name), `Paired ${esc(ago(d.created))} · last sync ${esc(ago(d.last_seen))}`, `<button class=\"btn sm\" data-syedit=\"${esc(d.id)}\" data-allowed=\"${!d.edit_register_entries}\">${d.edit_register_entries ? \"Disable register edits\" : \"Allow register edits\"}</button> <button class=\"btn sm\" data-syrevoke=\"${esc(d.id)}\">Remove</button>`)).join('') + srow('Pair a phone', s.running ? 'Shows a one-time QR code to scan in the Android app.' : 'Turn on phone access first.', `<button class=\"btn sm\" id=\"syPair\" ${s.running ? '' : 'disabled'}>Pair Phone</button>`),",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate A: revoke action used from Settings; client permission state changed to false and subsequent edit was denied."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:333:371"
@@ -7016,8 +7038,10 @@
         "windows/static/features.js:354 $('#syPair')?.addEventListener('click', async () => {"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate A: Pair Phone UI opened and its pairing data was used by an encrypted disposable-client simulation; no physical phone or camera scan was used."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:333:575"
@@ -8069,8 +8093,10 @@
         "windows/static/features.js:578 $('#upDl')?.addEventListener('click', async () => { await api('updates/download', {method:'POST'}); render();"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.7-labeled disposable candidate: downloaded signed publisher installer; size and SHA-256 matched signed release metadata."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:552:347"
@@ -8091,8 +8117,10 @@
         "windows/static/features.js:580 $('#upInstall')?.addEventListener('click', () => {"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.7-labeled disposable candidate: opened install confirmation from the ready state, chose Not Now, verified no install request and no installer execution."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:554:246"
@@ -8244,8 +8272,10 @@
         "windows/static/features.js:572 $('#upCheck')?.addEventListener('click', check); $('#upCheck2')?.addEventListener('click', check);"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.7-labeled disposable candidate: saved HTTPS release feed; Check showed authentic signed Windows 2.6.8. Invalid/inaccessible feed showed an error. Actual 2.6.8 package returned up-to-date."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:564:62"
@@ -8285,8 +8315,10 @@
       "template": "<div class=\"sheet-foot\"><span class=\"spacer\"></span><button class=\"btn\" data-close>Not Now</button><button class=\"btn primary\" id=\"inGo\">Install &amp; Restart</button></div></div>`);",
       "handler_api": [],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.7-labeled disposable candidate: cancelled the ready-to-install confirmation; app stayed open and no installer was launched."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:584:61"
@@ -8666,8 +8698,10 @@
       "template": "<button class=\"btn sm\" data-hist=\"${x.id}\" data-kind=\"delete\" ${x.ledger_missing ? 'disabled' : ''}>Restore</button></div>`).join('')}</div>` : emptyState(I.trash, 'Nothing deleted', 'When you delete an entry or register, it waits here so you can bring it back.')}</section>`;",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged Windows 2.6.8 gate D: restored the deleted receipt through Recently Deleted; original attachment ID, expense association, voucher, timestamp, totals and SHA-256 matched."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:684:9"
