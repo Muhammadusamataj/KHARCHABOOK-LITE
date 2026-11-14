@@ -1,0 +1,18 @@
+[
+  {"file":"windows/static/features.js","control":"#brName","status":"PASS","evidence":"e2e_quiet_precision_risk: saved header name and checked it after reload."},
+  {"file":"windows/static/features.js","control":"#brSig","status":"PASS","evidence":"e2e_quiet_precision_risk: disabled signature lines and verified persistence."},
+  {"file":"windows/static/features.js","control":"#brForm","status":"PASS","evidence":"e2e_quiet_precision_risk: Save returned success and persisted branding."},
+  {"file":"windows/static/features.js","control":"#ctAdd","status":"PASS","evidence":"e2e_quiet_precision_risk: created an unused General category."},
+  {"file":"windows/static/features.js","control":"#ctName","status":"PASS","evidence":"e2e_quiet_precision_risk: entered a category name and verified the resulting row."},
+  {"file":"windows/static/features.js","control":"#upAuto","status":"PASS","evidence":"e2e_quiet_precision_risk: turned automatic update checks off and verified after reload."},
+  {"file":"windows/static/features.js","control":"#upUrl","status":"PASS","evidence":"e2e_quiet_precision_risk: opened feed editing, pressed Escape and verified Check remained disabled. Feed save is pending."},
+  {"file":"windows/static/features.js","control":"#phPass","status":"PASS","evidence":"e2e_quiet_precision_risk: rejected short passcode on Enter and accepted valid disposable passcode."},
+  {"file":"windows/static/features.js","control":"#phOn","status":"PASS","evidence":"e2e_quiet_precision_risk: enabled phone access via Settings and observed enabled view."},
+  {"file":"windows/static/features.js","control":"#phOff","status":"PASS","evidence":"e2e_quiet_precision_risk: disabled access and verified pairing entry point absent."},
+  {"file":"windows/static/project_file.js","control":"data-pf-select=${esc(d.id)}","status":"PASS","evidence":"Final e2e_project_file: selected a document and checked its inclusion and excluded document count in the handover PDF."},
+  {"file":"windows/static/project_file.js","control":"data-pf-view=${esc(d.id)}","status":"PASS","evidence":"Final e2e_project_file: opened original document viewer on desktop and authenticated LAN browser."},
+  {"file":"windows/static/project_file.js","control":"data-pf-edit=${esc(d.id)}","status":"PASS","evidence":"Final e2e_project_file: edited a document link and verified the saved voucher association."},
+  {"file":"windows/static/project_file.js","control":"data-pf-remove=${esc(d.id)}","status":"PASS","evidence":"Final e2e_project_file: first click preserved both records; confirmed removal cleared the association while retaining shared bytes."},
+  {"file":"windows/static/features.js","line":634,"control":"data-restore-path=${esc(x.path)}","status":"COVERED BY EQUIVALENT","evidence":"Same startRestore({path}) dialog exercised by packaged e2e_quiet_precision_remaining in Backup Settings (Merge and Replace). Recovery screen route itself was not opened."},
+  {"file":"windows/static/features.js","line":483,"control":"data-restore-path=${esc(u.pre_update_backups[0].path)}","status":"COVERED BY EQUIVALENT","evidence":"Same path-based restore dialog exercised by packaged e2e_quiet_precision_remaining in Backup Settings. Actual pre-update recovery button not clicked."}
+]

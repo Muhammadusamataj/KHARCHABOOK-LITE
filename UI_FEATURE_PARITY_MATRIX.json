@@ -1,7 +1,8 @@
 {
   "counts": {
-    "NOT TESTED": 528,
-    "PASS": 81
+    "NOT TESTED": 513,
+    "PASS": 94,
+    "COVERED BY EQUIVALENT": 2
   },
   "controls": [
     {
@@ -18,6 +19,9 @@
       "regression": null,
       "references": [
         "windows/static/analysis.js:106:43"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -34,6 +38,10 @@
       "regression": null,
       "references": [
         "windows/static/analysis.js:121:20"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -50,6 +58,11 @@
       "regression": null,
       "references": [
         "windows/static/analysis.js:122:12"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -68,6 +81,10 @@
       "regression": null,
       "references": [
         "windows/static/analysis.js:122:182"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -84,6 +101,11 @@
       "regression": null,
       "references": [
         "windows/static/analysis.js:122:326"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -100,6 +122,11 @@
       "regression": null,
       "references": [
         "windows/static/analysis.js:122:450"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -116,6 +143,10 @@
       "regression": null,
       "references": [
         "windows/static/analysis.js:123:5"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -133,6 +164,9 @@
       "references": [
         "windows/static/analysis.js:240:170",
         "windows/static/analysis.js:248:57"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -151,6 +185,10 @@
       "regression": null,
       "references": [
         "windows/static/analysis.js:248:133"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -167,6 +205,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:167:56"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -183,6 +225,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:169:6"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -199,6 +245,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:170:6"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -215,6 +265,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:171:6"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -231,6 +284,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:172:6"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -248,6 +305,10 @@
       "references": [
         "windows/static/app.js:173:6",
         "windows/static/app.js:179:200"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -264,6 +325,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:178:13"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -280,6 +346,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:179:28"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -296,6 +367,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:184:55"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -312,6 +387,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:211:192"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -328,6 +407,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:231:26"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -344,6 +426,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:231:115"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -360,6 +445,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:256:59"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -376,6 +464,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:261:30"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -392,6 +483,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:261:167"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -408,6 +502,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:309:11"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -424,6 +521,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:310:62"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -440,6 +541,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:310:137"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -456,6 +561,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:311:66"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -472,6 +581,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:313:59"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -488,6 +600,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:314:58"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -504,6 +619,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:317:26"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -520,6 +638,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:317:113"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -536,6 +657,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:353:31"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -552,6 +676,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:353:164"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -568,6 +695,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:353:257"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -585,6 +715,9 @@
       "references": [
         "windows/static/app.js:356:26",
         "windows/static/app.js:357:35"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -601,6 +734,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:370:10"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -617,6 +754,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:372:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -633,6 +773,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:373:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -649,6 +792,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:374:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -665,6 +811,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:375:17"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -681,6 +831,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:376:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -697,6 +850,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:377:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -724,7 +880,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:385:38"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "viewLedger",
@@ -749,6 +906,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:386:26"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -774,6 +934,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:386:149"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -799,6 +962,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:387:7"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -816,6 +983,10 @@
       "references": [
         "windows/static/app.js:387:128",
         "windows/static/app.js:389:124"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -837,6 +1008,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:388:7"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -853,6 +1027,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:388:68"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -869,6 +1047,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:388:133"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -885,6 +1067,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:388:215"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -903,6 +1089,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:389:7"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -921,6 +1111,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:390:7"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -941,6 +1135,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:391:7"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -957,6 +1154,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:394:5"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -973,6 +1173,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:396:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -989,6 +1192,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:397:17"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1008,6 +1215,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:398:29"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1028,6 +1238,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:399:26"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1048,6 +1261,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:400:17"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1068,6 +1285,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:400:212"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1088,6 +1309,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:401:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1104,6 +1328,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:402:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1120,6 +1347,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:579:69"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1136,6 +1367,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:585:82"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1152,6 +1387,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:590:43"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1168,6 +1406,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:590:116"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1184,6 +1425,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:590:228"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1200,6 +1444,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:592:254"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1216,6 +1463,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:597:184"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1232,6 +1483,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:607:5"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1248,6 +1503,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:608:276"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1264,6 +1523,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:630:41"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1280,6 +1543,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:631:8"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1296,6 +1563,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:812:3"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1314,6 +1584,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:814:80"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1332,6 +1607,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:815:128"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1348,6 +1627,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:815:194"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1364,6 +1647,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:816:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1384,6 +1670,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:818:71"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1408,6 +1697,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:819:81"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1429,7 +1722,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:820:84"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openExpense",
@@ -1446,6 +1740,9 @@
       "references": [
         "windows/static/app.js:820:126",
         "windows/static/app.js:834:140"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1462,6 +1759,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:820:163"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1478,6 +1778,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:820:202"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1500,7 +1803,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:821:80"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openExpense",
@@ -1520,6 +1824,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:822:71"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1538,6 +1845,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:823:74"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1557,6 +1867,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:824:75"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1579,6 +1892,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:825:71"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1601,6 +1917,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:826:74"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1625,6 +1944,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:827:82"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -1641,6 +1963,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:827:248"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1657,6 +1983,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:827:266"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1673,6 +2003,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:827:285"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1689,6 +2023,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:827:305"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1705,6 +2043,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:830:9"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1721,6 +2062,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:830:111"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1739,6 +2083,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:831:65"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1757,6 +2106,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:832:169"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1773,6 +2126,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:833:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1789,6 +2145,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:833:27"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1808,6 +2167,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:834:98"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1824,6 +2187,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:834:222"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1840,6 +2207,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:835:299"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1859,6 +2229,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:839:17"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1877,6 +2252,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:839:100"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1893,6 +2273,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:841:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1911,6 +2294,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:842:22"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1929,6 +2316,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:843:7"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -1945,6 +2335,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:895:73"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1961,6 +2354,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:972:25"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1977,6 +2373,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:975:60"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -1993,6 +2393,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:975:69"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2009,6 +2413,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:980:31"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2025,6 +2432,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:980:126"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2041,6 +2451,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1030:3"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2057,6 +2470,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1031:93"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2073,6 +2490,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1033:96"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2089,6 +2510,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1033:175"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2105,6 +2530,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1034:58"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2121,6 +2549,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1035:69"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2137,6 +2568,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1036:67"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2153,6 +2587,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1038:57"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2169,6 +2607,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1038:117"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2185,6 +2627,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1099:207"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2203,6 +2648,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1109:64"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2219,6 +2668,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1109:122"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2239,6 +2692,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1110:62"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -2255,6 +2711,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1110:140"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2275,7 +2735,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1112:60"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "viewReport",
@@ -2295,7 +2756,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1113:56"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "viewReport",
@@ -2315,6 +2777,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1114:90"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -2331,6 +2796,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1114:126"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2347,6 +2816,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1114:201"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2363,6 +2836,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1114:293"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2379,6 +2856,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1114:396"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2395,6 +2876,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1116:147"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2411,6 +2895,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1116:249"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2429,6 +2916,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1118:30"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2447,6 +2938,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1119:85"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2465,6 +2960,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1120:30"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2481,6 +2980,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1121:33"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2497,6 +3000,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1122:130"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2518,7 +3024,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1125:9"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "viewReport",
@@ -2538,7 +3045,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1126:73"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "viewReport",
@@ -2558,7 +3066,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1126:130"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "viewReport",
@@ -2577,6 +3086,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1127:9"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2593,6 +3106,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1216:5"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2609,6 +3126,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1217:5"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2626,6 +3147,9 @@
       "references": [
         "windows/static/app.js:1230:82",
         "windows/static/app.js:1244:31"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2644,6 +3168,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1231:31"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2662,6 +3189,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1232:74"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2680,7 +3210,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1233:75"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openContractorAgreements",
@@ -2698,7 +3229,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1234:90"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openContractorAgreements",
@@ -2714,6 +3246,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1235:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2730,6 +3265,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1235:27"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2746,6 +3284,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1235:307"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2766,7 +3307,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1236:87"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openContractorAgreements",
@@ -2784,6 +3326,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1237:81"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2800,6 +3345,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1237:131"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2816,6 +3364,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1237:161"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2832,6 +3383,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1237:200"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2850,6 +3404,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1238:88"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2866,6 +3423,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1240:102"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2882,6 +3442,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1241:102"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2900,7 +3463,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1242:123"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openContractorAgreements",
@@ -2916,6 +3480,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1243:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2932,6 +3499,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1250:144"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2948,6 +3519,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1250:250"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2964,6 +3539,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1250:286"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2980,6 +3559,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1250:372"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -2996,6 +3579,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1268:40"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3012,6 +3598,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1268:106"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3029,6 +3618,9 @@
       "references": [
         "windows/static/app.js:1314:71",
         "windows/static/app.js:1321:31"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3049,6 +3641,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1315:31"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3071,7 +3666,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1315:160"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openPlotBudget",
@@ -3087,6 +3683,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1315:257"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3103,6 +3702,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1315:393"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3119,6 +3721,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1315:402"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3137,6 +3742,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1316:34"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3153,6 +3761,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1317:87"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3169,6 +3780,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1318:74"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3185,6 +3799,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1319:90"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3201,6 +3818,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1320:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3217,6 +3837,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1328:18"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3233,6 +3856,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1329:60"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3250,6 +3876,9 @@
       "references": [
         "windows/static/app.js:1359:75",
         "windows/static/app.js:1362:31"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3268,7 +3897,8 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1361:47"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openNeedsAttention",
@@ -3284,6 +3914,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1366:23"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3300,6 +3933,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1366:96"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3316,6 +3952,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1452:195"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3333,6 +3973,10 @@
       "references": [
         "windows/static/app.js:1467:182",
         "windows/static/app.js:1467:1505"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3353,6 +3997,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1467:944"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3370,6 +4018,10 @@
       "references": [
         "windows/static/app.js:1481:29",
         "windows/static/app.js:1505:1209"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3386,6 +4038,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1481:137"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3402,6 +4058,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1481:247"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3419,6 +4079,10 @@
       "references": [
         "windows/static/app.js:1481:341",
         "windows/static/app.js:1505:1323"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3435,6 +4099,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1500:85"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3451,6 +4118,9 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1500:168"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3467,6 +4137,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:30"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3483,6 +4158,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:159"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3499,6 +4179,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:255"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3515,6 +4200,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:367"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3531,6 +4221,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:475"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3547,6 +4242,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:546"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3563,6 +4263,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:618"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3581,6 +4286,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:723"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -3597,6 +4306,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:793"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3613,6 +4327,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:915"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3629,6 +4348,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:983"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3645,6 +4369,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:1071"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3661,6 +4390,11 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1505:1143"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3677,6 +4411,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1520:164"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3693,6 +4431,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1522:57"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3711,6 +4453,10 @@
       "regression": null,
       "references": [
         "windows/static/app.js:1522:103"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3727,6 +4473,11 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:81:81"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3743,6 +4494,11 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:82:128"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3759,6 +4515,11 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:84:55"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3775,6 +4536,10 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:99:216"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3791,6 +4556,10 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:99:276"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3807,6 +4576,11 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:101:7"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3823,6 +4597,11 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:103:39"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3839,6 +4618,10 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:104:12"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3855,6 +4638,10 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:104:139"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3871,6 +4658,10 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:170:20"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3888,6 +4679,10 @@
       "references": [
         "windows/static/attach.js:170:192",
         "windows/static/attach.js:178:117"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3904,6 +4699,10 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:171:22"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3920,6 +4719,10 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:172:117"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3936,6 +4739,10 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:173:11"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3952,6 +4759,9 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:174:11"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3968,6 +4778,10 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:176:31"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -3984,6 +4798,10 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:176:122"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4000,6 +4818,11 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:181:183"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4016,6 +4839,11 @@
       "regression": null,
       "references": [
         "windows/static/attach.js:181:240"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4033,6 +4861,9 @@
       "references": [
         "windows/static/construction_schedule.js:9:157",
         "windows/static/construction_schedule.js:30:34"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4053,7 +4884,8 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:10:49"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "construction_schedule",
@@ -4073,6 +4905,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:12:4"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4093,7 +4929,8 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:13:61"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "construction_schedule",
@@ -4113,6 +4950,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:14:75"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -4129,6 +4969,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:14:115"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4145,6 +4989,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:14:152"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4161,6 +5009,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:14:191"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4177,6 +5029,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:14:236"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4195,6 +5051,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:14:310"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -4213,6 +5072,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:14:390"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -4229,6 +5091,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:14:556"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4245,6 +5111,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:14:697"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4261,6 +5131,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:14:796"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4279,6 +5153,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:15:68"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4297,6 +5174,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:16:70"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4315,6 +5195,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:17:63"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4334,6 +5217,9 @@
         "windows/static/construction_schedule.js:17:123",
         "windows/static/construction_schedule.js:17:151",
         "windows/static/construction_schedule.js:17:177"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4352,6 +5238,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:18:61"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4370,6 +5259,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:19:61"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4386,6 +5278,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:20:5"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4404,6 +5299,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:20:73"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4424,6 +5322,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:21:86"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -4444,6 +5345,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:22:5"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4462,7 +5367,8 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:23:65"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "construction_schedule",
@@ -4478,6 +5384,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:24:76"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4496,7 +5405,8 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:25:78"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "construction_schedule",
@@ -4514,7 +5424,8 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:26:79"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "construction_schedule",
@@ -4530,6 +5441,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:27:70"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4550,7 +5464,8 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:28:73"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "construction_schedule",
@@ -4568,7 +5483,8 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:29:6"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "construction_schedule",
@@ -4586,6 +5502,9 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:29:93"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4602,6 +5521,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:43:346"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4618,6 +5541,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:43:439"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4634,6 +5561,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:48:304"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4650,6 +5581,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:48:418"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4666,6 +5601,10 @@
       "regression": null,
       "references": [
         "windows/static/construction_schedule.js:48:502"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4684,6 +5623,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:28:128"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -4700,6 +5642,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:47:131"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4716,6 +5661,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:49:108"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4732,6 +5680,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:98:7"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4748,6 +5700,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:101:31"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4764,6 +5720,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:101:139"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4780,6 +5740,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:102:76"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4796,6 +5759,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:104:36"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4812,6 +5780,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:104:177"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4828,6 +5801,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:105:31"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4848,6 +5825,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:121:44"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -4864,6 +5845,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:128:227"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4882,6 +5866,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:129:92"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4900,6 +5889,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:132:32"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4919,6 +5913,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:132:141"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4937,6 +5936,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:134:196"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4955,6 +5958,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:135:196"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -4973,6 +5980,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:139:33"
+      ],
+      "categories": [
+        "critical/security-sensitive"
       ]
     },
     {
@@ -4991,6 +6001,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:139:192"
+      ],
+      "categories": [
+        "critical/security-sensitive"
       ]
     },
     {
@@ -5007,6 +6020,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:186:25"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5023,6 +6040,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:186:156"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5041,6 +6062,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:188:81"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5059,6 +6083,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:189:64"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5075,6 +6102,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:190:57"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5091,6 +6121,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:190:117"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5107,6 +6140,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:198:25"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5123,6 +6160,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:198:159"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5143,6 +6184,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:200:26"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5162,6 +6207,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:201:90"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5178,6 +6228,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:202:57"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5194,6 +6248,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:202:117"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5210,6 +6268,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:222:25"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5226,6 +6288,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:222:156"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5242,6 +6308,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:224:58"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5258,6 +6328,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:225:57"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5276,6 +6350,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:225:117"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5292,6 +6370,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:243:64"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5308,6 +6391,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:243:96"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5324,6 +6412,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:245:35"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5340,6 +6432,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:246:14"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5356,6 +6452,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:250:206"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5374,6 +6475,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:259:34"
+      ],
+      "categories": [
+        "critical/security-sensitive"
       ]
     },
     {
@@ -5392,6 +6496,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:262:34"
+      ],
+      "categories": [
+        "critical/security-sensitive"
       ]
     },
     {
@@ -5408,6 +6515,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:266:47"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5424,6 +6536,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:267:50"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5440,6 +6557,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:268:232"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5456,6 +6578,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:268:317"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5472,6 +6599,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:274:61"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5490,6 +6622,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:276:66"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -5506,6 +6642,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:279:57"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5527,6 +6668,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:279:103"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -5547,6 +6692,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:304:59"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5567,6 +6717,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:304:139"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -5585,6 +6739,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:312:136"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5600,11 +6759,16 @@
         "windows/static/features.js:339 $('#phPass')?.addEventListener('keydown', e => { if (e.key === 'Enter') $('#phOn').click(); });"
       ],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "e2e_quiet_precision_risk: rejected short passcode on Enter and accepted valid disposable passcode."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:317:31"
+      ],
+      "categories": [
+        "critical/security-sensitive"
       ]
     },
     {
@@ -5620,11 +6784,16 @@
         "windows/static/features.js:339 $('#phPass')?.addEventListener('keydown', e => { if (e.key === 'Enter') $('#phOn').click(); });"
       ],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "e2e_quiet_precision_risk: enabled phone access via Settings and observed enabled view."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:317:161"
+      ],
+      "categories": [
+        "critical/security-sensitive"
       ]
     },
     {
@@ -5645,6 +6814,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:323:30"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5663,6 +6837,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:323:123"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5677,11 +6856,17 @@
         "windows/static/features.js:340 $('#phOff')?.addEventListener('click', async () => { await api('lan/disable', {method:'POST'}); toast({text:'Phone access is off. All phones were signed out.'}); render(); });"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "e2e_quiet_precision_risk: disabled access and verified pairing entry point absent."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:323:186"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -5700,6 +6885,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:324:241"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5716,6 +6906,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:325:10"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5732,6 +6926,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:325:48"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5748,6 +6946,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:331:188"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5764,6 +6966,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:333:190"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5780,6 +6987,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:333:371"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5798,6 +7010,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:333:575"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5814,6 +7031,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:343:29"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5831,6 +7052,10 @@
       "references": [
         "windows/static/features.js:343:160",
         "windows/static/features.js:362:125"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5851,6 +7076,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:344:91"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5867,6 +7096,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:345:61"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5883,6 +7116,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:345:121"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5901,6 +7138,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:360:156"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5919,6 +7161,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:360:220"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5935,6 +7182,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:362:33"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -5948,12 +7199,15 @@
         "windows/static/features.js:431 $('#brForm').onsubmit = async e => { e.preventDefault();"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "e2e_quiet_precision_risk: Save returned success and persisted branding."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:415:13"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "poll",
@@ -5966,12 +7220,15 @@
         "windows/static/features.js:432 try { await api('branding/set', {method:'POST', body: JSON.stringify({name: $('#brName').value, details: $('#brDetails').value, prepared_by: $('#brPrep').value, approved_by: $('#brAppr').value, footer: $('#brFoot').value, header: $('#brHead').value, signatures: $('#brSig').getAttribute('aria-checked') === 'true'})}); toast({text:'Branding saved'}); }"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "e2e_quiet_precision_risk: saved header name and checked it after reload."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:417:87"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "poll",
@@ -5989,6 +7246,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:418:83"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6007,6 +7267,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:419:77"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6025,6 +7288,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:420:77"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6043,6 +7309,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:421:118"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6061,6 +7330,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:422:88"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6080,6 +7352,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:424:242"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6099,6 +7376,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:424:327"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6113,11 +7395,16 @@
         "windows/static/features.js:432 try { await api('branding/set', {method:'POST', body: JSON.stringify({name: $('#brName').value, details: $('#brDetails').value, prepared_by: $('#brPrep').value, approved_by: $('#brAppr').value, footer: $('#brFoot').value, header: $('#brHead').value, signatures: $('#brSig').getAttribute('aria-checked') === 'true'})}); toast({text:'Branding saved'}); }"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "e2e_quiet_precision_risk: disabled signature lines and verified persistence."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:425:72"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -6134,6 +7421,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:426:33"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6150,6 +7440,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:426:112"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6168,6 +7461,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:445:106"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6184,6 +7480,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:446:72"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6200,6 +7500,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:447:121"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6216,6 +7520,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:448:81"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6234,6 +7541,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:449:126"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6253,6 +7564,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:449:296"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6272,6 +7587,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:450:110"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6290,6 +7609,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:452:74"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6308,6 +7630,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:467:330"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6324,6 +7650,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:482:154"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6335,11 +7666,17 @@
       "template": "(u.pre_update_backups?.length ? srow('Data from before the last update', esc(dt(u.pre_update_backups[0].modified)), `<button class=\"btn sm\" data-restore-path=\"${esc(u.pre_update_backups[0].path)}\">Restore…</button>`) : '')))",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "COVERED BY EQUIVALENT",
+      "evidence": [
+        "Same path-based restore dialog exercised by packaged e2e_quiet_precision_remaining in Backup Settings. Actual pre-update recovery button not clicked."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:483:126"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "equivalent tested workflow"
       ]
     },
     {
@@ -6356,6 +7693,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:498:98"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6372,6 +7713,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:498:274"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6388,6 +7733,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:499:7"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6404,6 +7753,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:501:17"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6420,6 +7773,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:502:7"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6436,6 +7793,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:503:47"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6452,6 +7814,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:505:83"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6468,6 +7833,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:505:184"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6481,12 +7849,15 @@
         "windows/static/features.js:517 $('#ctAdd').onsubmit = async e => { e.preventDefault(); const n = $('#ctName').value.trim(); if (!n) return $('#ctName').focus();"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "e2e_quiet_precision_risk: created an unused General category."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:507:7"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "poll",
@@ -6501,12 +7872,15 @@
         "windows/static/features.js:518 try { await api('categories/manage/add', {method:'POST', body: JSON.stringify({scope: C.scope, name: n})}); toast({text: `“${n}” added`}); reload(); setTimeout(() => $('#ctName')?.focus(), 50); } catch(err){ toast({text: err.message, err: true}); } };"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "e2e_quiet_precision_risk: entered a category name and verified the resulting row."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:507:45"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "poll",
@@ -6522,6 +7896,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:507:187"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6540,6 +7917,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:510:8"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6556,6 +7937,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:536:25"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6574,6 +7958,9 @@
         "windows/static/features.js:536:154",
         "windows/static/features.js:582:174",
         "windows/static/features.js:591:165"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6590,6 +7977,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:537:78"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6608,6 +7998,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:538:36"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6625,6 +8019,9 @@
       "references": [
         "windows/static/features.js:539:57",
         "windows/static/features.js:593:61"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6641,6 +8038,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:539:117"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6659,6 +8059,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:552:347"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6677,6 +8081,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:554:246"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6696,6 +8105,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:555:184"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6712,6 +8125,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:561:162"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6728,6 +8144,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:561:256"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6746,6 +8165,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:562:147"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6759,11 +8182,16 @@
         "windows/static/features.js:577 $('#upUrl').onclick = () => nameSheet('GitHub repository or HTTPS update address', u.config.url || 'https://', async v => { await api('updates/config', {method:'PUT', body: JSON.stringify({source: 'https', url: v})}); render(); });"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "e2e_quiet_precision_risk: opened feed editing, pressed Escape and verified Check remained disabled. Feed save is pending."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:562:282"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -6777,11 +8205,16 @@
         "windows/static/features.js:574 $('#upAuto').onclick = e => cfg({auto_check: e.currentTarget.getAttribute('aria-checked') !== 'true'});"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "e2e_quiet_precision_risk: turned automatic update checks off and verified after reload."
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:563:110"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -6801,6 +8234,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:564:62"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6819,6 +8256,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:566:166"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6835,6 +8275,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:584:61"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6854,6 +8298,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:584:108"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6873,6 +8321,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:593:107"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6889,6 +8340,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:601:159"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6905,6 +8360,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:603:57"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6924,6 +8383,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:603:103"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6940,6 +8403,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:617:7"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6956,6 +8423,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:618:7"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6974,6 +8445,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:619:167"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -6990,6 +8465,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:621:5"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7006,6 +8485,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:627:231"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7023,6 +8507,11 @@
       "references": [
         "windows/static/features.js:627:304",
         "windows/static/features.js:628:165"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7034,13 +8523,19 @@
       "template": "<div class=\"card\" style=\"width:min(640px,100%);text-align:left\">${b.backups.length ? b.backups.slice(0, 8).map(x => srow(esc(dt(x.modified)), `${x.kind === 'safety' ? 'Safety copy' : 'Backup'}${x.entries != null ? ' · ' + plural(x.entries, 'entry', 'entries') : ''}`, `<button class=\"btn sm primary\" data-restore-path=\"${esc(x.path)}\">Restore</button>`)).join('') : srow('No backups found here', 'Choose a backup file instead.')}",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "PASS",
+      "status": "COVERED BY EQUIVALENT",
       "evidence": [
-        "Packaged disposable Settings acceptance: create and verify backup, Merge, confirmation-gated Replace, Done and byte-for-byte attachment comparisons."
+        "Packaged disposable Settings acceptance: create and verify backup, Merge, confirmation-gated Replace, Done and byte-for-byte attachment comparisons.",
+        "Same startRestore({path}) dialog exercised by packaged e2e_quiet_precision_remaining in Backup Settings (Merge and Replace). Recovery screen route itself was not opened."
       ],
       "regression": null,
       "references": [
         "windows/static/features.js:634:274"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "equivalent tested workflow"
       ]
     },
     {
@@ -7060,6 +8555,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:635:90"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7076,6 +8575,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:648:46"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7092,6 +8595,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:649:26"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7108,6 +8615,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:660:16"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7124,6 +8636,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:680:26"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7140,6 +8656,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:684:9"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7156,6 +8677,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:699:3"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7175,6 +8699,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:700:229"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7191,6 +8719,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:700:295"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7207,6 +8739,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:701:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7223,6 +8758,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:703:84"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7243,6 +8781,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:704:68"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7259,6 +8800,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:705:284"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7275,6 +8819,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:705:302"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7291,6 +8838,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:705:321"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7307,6 +8857,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:705:341"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7328,7 +8881,8 @@
       "regression": null,
       "references": [
         "windows/static/features.js:706:7"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openVoucher",
@@ -7344,6 +8898,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:710:7"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7362,7 +8919,8 @@
       "regression": null,
       "references": [
         "windows/static/features.js:710:67"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openVoucher",
@@ -7378,6 +8936,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:717:38"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7394,6 +8956,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:717:177"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7410,6 +8976,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:717:275"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7426,6 +8996,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:717:473"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7442,6 +9016,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:717:576"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7458,6 +9036,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:717:674"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7474,6 +9056,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:719:46"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7490,6 +9075,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:782:231"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7510,7 +9098,8 @@
       "regression": null,
       "references": [
         "windows/static/features.js:784:39"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "openImport",
@@ -7526,6 +9115,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:786:69"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7544,6 +9136,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:791:137"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7565,6 +9160,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:810:77"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7581,6 +9180,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:810:113"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7597,6 +9200,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:810:179"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7613,6 +9220,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:811:93"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7634,6 +9244,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:812:74"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7650,6 +9264,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:812:108"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7666,6 +9284,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:812:180"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7686,6 +9308,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:813:70"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7705,6 +9331,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:814:67"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7721,6 +9351,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:814:138"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7744,6 +9378,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:815:78"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7760,6 +9397,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:815:117"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7776,6 +9416,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:815:169"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7792,6 +9435,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:815:220"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7813,6 +9459,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:816:50"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7829,6 +9478,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:819:5"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7845,6 +9498,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:819:30"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7861,6 +9518,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:819:185"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7877,6 +9538,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:819:226"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7893,6 +9558,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:819:275"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7909,6 +9578,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:820:113"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7927,6 +9600,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:821:61"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7947,6 +9623,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:822:5"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7968,6 +9648,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:823:50"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -7984,6 +9667,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:826:102"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8004,6 +9691,9 @@
       "regression": null,
       "references": [
         "windows/static/features.js:826:148"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -8020,6 +9710,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:830:85"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8036,6 +9730,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:830:676"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8052,6 +9750,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:830:685"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8068,6 +9770,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:875:282"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8090,6 +9797,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:875:1034"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -8106,6 +9817,11 @@
       "regression": null,
       "references": [
         "windows/static/features.js:875:1264"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8128,6 +9844,10 @@
       "regression": null,
       "references": [
         "windows/static/features.js:875:1324"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -8144,6 +9864,9 @@
       "regression": null,
       "references": [
         "windows/static/index.html:23:53"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8169,6 +9892,9 @@
       "regression": null,
       "references": [
         "windows/static/login.html:25:3"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8194,6 +9920,9 @@
       "regression": null,
       "references": [
         "windows/static/login.html:26:55"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8219,6 +9948,9 @@
       "regression": null,
       "references": [
         "windows/static/login.html:27:65"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8244,6 +9976,9 @@
       "regression": null,
       "references": [
         "windows/static/login.html:29:5"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8261,6 +9996,10 @@
       "references": [
         "windows/static/project_file.js:7:333",
         "windows/static/project_file.js:19:254"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8281,7 +10020,8 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:8:112"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "project_file",
@@ -8297,6 +10037,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:9:5"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8315,7 +10058,8 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:9:27"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "project_file",
@@ -8335,6 +10079,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:11:26"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -8354,6 +10101,10 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:11:394"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8370,6 +10121,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:12:5"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8386,6 +10140,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:12:26"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8404,7 +10161,8 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:12:219"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "project_file",
@@ -8422,7 +10180,8 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:12:377"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "project_file",
@@ -8438,6 +10197,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:12:461"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8456,7 +10218,8 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:12:613"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "project_file",
@@ -8477,7 +10240,8 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:13:81"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "project_file",
@@ -8493,6 +10257,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:13:115"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8509,6 +10276,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:13:179"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8530,7 +10300,8 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:14:89"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "project_file",
@@ -8546,6 +10317,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:14:125"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8562,6 +10336,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:14:185"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8582,6 +10359,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:15:116"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -8601,6 +10381,10 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:15:265"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8620,6 +10404,10 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:15:338"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8641,6 +10429,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:16:147"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -8662,6 +10453,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:17:26"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -8681,6 +10475,10 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:17:112"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8699,6 +10497,10 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:19:333"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8719,6 +10521,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:19:405"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -8735,6 +10540,10 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:27:225"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8746,11 +10555,17 @@
       "template": "T('pfDocRows').innerHTML=docs.map(d=>`<tr><td data-label=\"Include in Final Handover\"><input type=\"checkbox\" data-pf-select=\"${esc(d.id)}\" ${selected(d.id)?'checked':''} aria-label=\"Include ${esc(d.title)} in Final Handover\"></td><td data-label=\"Title / original filename\"><b>${esc(d.title)}</b><br>${esc(d.attachment.name)}<div class=\"${d.file_state==='available'?'faint':'warnline'}\">${esc(d.file_state)} · added ${esc(d.created_at.slice(0,10))}</div></td><td data-label=\"Type / paper reference\">${esc(d.kind_label)}<br>${esc(d.paper_ref||'No paper reference')}</td><td data-label=\"Related expense\">${d.linked_expense?`${esc(d.linked_expense.voucher||'No voucher')} · ${esc(d.linked_expense.description)}`:d.expense_id?'Related entry no longer in this project; document retained':'No expense link'}</td><td data-label=\"Actions\"><div class=\"actions\">${d.attachment.mime.startsWith('application/vnd.openxmlformats-') ? '' : `<button type=\"button\" class=\"btn sm\" data-pf-view=\"${esc(d.id)}\">View</button>`}<button type=\"button\" class=\"btn sm\" data-pf-edit=\"${esc(d.id)}\">Edit details</button><button type=\"button\" class=\"btn sm danger\" data-pf-remove=\"${esc(d.id)}\">Remove</button></div><a href=\"/api/attachment/${encodeURIComponent(d.attachment.id)}?download=1\" download>Download original</a></td></tr>`).join('')||'<tr><td colspan=\"5\">No supporting documents match.</td></tr>';",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Final e2e_project_file: selected a document and checked its inclusion and excluded document count in the handover PDF."
+      ],
       "regression": null,
       "references": [
         "windows/static/project_file.js:28:89"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -8762,11 +10577,17 @@
       "template": "T('pfDocRows').innerHTML=docs.map(d=>`<tr><td data-label=\"Include in Final Handover\"><input type=\"checkbox\" data-pf-select=\"${esc(d.id)}\" ${selected(d.id)?'checked':''} aria-label=\"Include ${esc(d.title)} in Final Handover\"></td><td data-label=\"Title / original filename\"><b>${esc(d.title)}</b><br>${esc(d.attachment.name)}<div class=\"${d.file_state==='available'?'faint':'warnline'}\">${esc(d.file_state)} · added ${esc(d.created_at.slice(0,10))}</div></td><td data-label=\"Type / paper reference\">${esc(d.kind_label)}<br>${esc(d.paper_ref||'No paper reference')}</td><td data-label=\"Related expense\">${d.linked_expense?`${esc(d.linked_expense.voucher||'No voucher')} · ${esc(d.linked_expense.description)}`:d.expense_id?'Related entry no longer in this project; document retained':'No expense link'}</td><td data-label=\"Actions\"><div class=\"actions\">${d.attachment.mime.startsWith('application/vnd.openxmlformats-') ? '' : `<button type=\"button\" class=\"btn sm\" data-pf-view=\"${esc(d.id)}\">View</button>`}<button type=\"button\" class=\"btn sm\" data-pf-edit=\"${esc(d.id)}\">Edit details</button><button type=\"button\" class=\"btn sm danger\" data-pf-remove=\"${esc(d.id)}\">Remove</button></div><a href=\"/api/attachment/${encodeURIComponent(d.attachment.id)}?download=1\" download>Download original</a></td></tr>`).join('')||'<tr><td colspan=\"5\">No supporting documents match.</td></tr>';",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Final e2e_project_file: opened original document viewer on desktop and authenticated LAN browser."
+      ],
       "regression": null,
       "references": [
         "windows/static/project_file.js:28:928"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -8778,11 +10599,17 @@
       "template": "T('pfDocRows').innerHTML=docs.map(d=>`<tr><td data-label=\"Include in Final Handover\"><input type=\"checkbox\" data-pf-select=\"${esc(d.id)}\" ${selected(d.id)?'checked':''} aria-label=\"Include ${esc(d.title)} in Final Handover\"></td><td data-label=\"Title / original filename\"><b>${esc(d.title)}</b><br>${esc(d.attachment.name)}<div class=\"${d.file_state==='available'?'faint':'warnline'}\">${esc(d.file_state)} · added ${esc(d.created_at.slice(0,10))}</div></td><td data-label=\"Type / paper reference\">${esc(d.kind_label)}<br>${esc(d.paper_ref||'No paper reference')}</td><td data-label=\"Related expense\">${d.linked_expense?`${esc(d.linked_expense.voucher||'No voucher')} · ${esc(d.linked_expense.description)}`:d.expense_id?'Related entry no longer in this project; document retained':'No expense link'}</td><td data-label=\"Actions\"><div class=\"actions\">${d.attachment.mime.startsWith('application/vnd.openxmlformats-') ? '' : `<button type=\"button\" class=\"btn sm\" data-pf-view=\"${esc(d.id)}\">View</button>`}<button type=\"button\" class=\"btn sm\" data-pf-edit=\"${esc(d.id)}\">Edit details</button><button type=\"button\" class=\"btn sm danger\" data-pf-remove=\"${esc(d.id)}\">Remove</button></div><a href=\"/api/attachment/${encodeURIComponent(d.attachment.id)}?download=1\" download>Download original</a></td></tr>`).join('')||'<tr><td colspan=\"5\">No supporting documents match.</td></tr>';",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Final e2e_project_file: edited a document link and verified the saved voucher association."
+      ],
       "regression": null,
       "references": [
         "windows/static/project_file.js:28:1008"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -8794,11 +10621,17 @@
       "template": "T('pfDocRows').innerHTML=docs.map(d=>`<tr><td data-label=\"Include in Final Handover\"><input type=\"checkbox\" data-pf-select=\"${esc(d.id)}\" ${selected(d.id)?'checked':''} aria-label=\"Include ${esc(d.title)} in Final Handover\"></td><td data-label=\"Title / original filename\"><b>${esc(d.title)}</b><br>${esc(d.attachment.name)}<div class=\"${d.file_state==='available'?'faint':'warnline'}\">${esc(d.file_state)} · added ${esc(d.created_at.slice(0,10))}</div></td><td data-label=\"Type / paper reference\">${esc(d.kind_label)}<br>${esc(d.paper_ref||'No paper reference')}</td><td data-label=\"Related expense\">${d.linked_expense?`${esc(d.linked_expense.voucher||'No voucher')} · ${esc(d.linked_expense.description)}`:d.expense_id?'Related entry no longer in this project; document retained':'No expense link'}</td><td data-label=\"Actions\"><div class=\"actions\">${d.attachment.mime.startsWith('application/vnd.openxmlformats-') ? '' : `<button type=\"button\" class=\"btn sm\" data-pf-view=\"${esc(d.id)}\">View</button>`}<button type=\"button\" class=\"btn sm\" data-pf-edit=\"${esc(d.id)}\">Edit details</button><button type=\"button\" class=\"btn sm danger\" data-pf-remove=\"${esc(d.id)}\">Remove</button></div><a href=\"/api/attachment/${encodeURIComponent(d.attachment.id)}?download=1\" download>Download original</a></td></tr>`).join('')||'<tr><td colspan=\"5\">No supporting documents match.</td></tr>';",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Final e2e_project_file: first click preserved both records; confirmed removal cleared the association while retaining shared bytes."
+      ],
       "regression": null,
       "references": [
         "windows/static/project_file.js:28:1094"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -8815,6 +10648,11 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:28:1189"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8831,6 +10669,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:29:61"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8847,6 +10688,9 @@
       "regression": null,
       "references": [
         "windows/static/project_file.js:29:136"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8863,6 +10707,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:25:200"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8885,6 +10733,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:25:261"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -8903,6 +10754,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:27:236"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8919,6 +10773,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:39:184"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8939,6 +10796,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:50:121"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -8957,6 +10817,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:51:71"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -8978,7 +10842,8 @@
       "regression": null,
       "references": [
         "android/src/main.js:66:63"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "Home",
@@ -8994,6 +10859,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:68:135"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9015,7 +10884,8 @@
       "regression": null,
       "references": [
         "android/src/main.js:103:43"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "Ledger",
@@ -9031,6 +10901,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:109:5"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9049,6 +10922,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:110:61"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9065,6 +10942,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:110:95"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9081,6 +10962,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:110:137"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9099,6 +10984,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:111:73"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9115,6 +11004,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:111:233"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9133,6 +11026,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:112:232"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9151,6 +11048,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:113:5"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9169,6 +11070,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:114:45"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9187,6 +11092,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:115:22"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9208,7 +11116,8 @@
       "regression": null,
       "references": [
         "android/src/main.js:115:77"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "rowHtml",
@@ -9224,6 +11133,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:138:11"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9240,6 +11153,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:166:8"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9256,6 +11172,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:166:240"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9274,6 +11193,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:211:22"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9290,6 +11213,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:212:86"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9308,6 +11235,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:215:27"
+      ],
+      "categories": [
+        "native Android evidence required",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9326,6 +11257,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:215:95"
+      ],
+      "categories": [
+        "native Android evidence required",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9345,6 +11280,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:216:251"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9363,6 +11302,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:217:18"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9383,6 +11326,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:218:36"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -9405,6 +11352,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:218:80"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -9425,6 +11376,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:219:142"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional"
       ]
     },
     {
@@ -9444,6 +11399,11 @@
       "regression": null,
       "references": [
         "android/src/main.js:220:44"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9463,6 +11423,11 @@
       "regression": null,
       "references": [
         "android/src/main.js:220:170"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9479,6 +11444,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:221:5"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9500,7 +11468,8 @@
       "regression": null,
       "references": [
         "android/src/main.js:261:207"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "detail",
@@ -9516,6 +11485,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:262:44"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9532,6 +11504,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:263:29"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9552,7 +11527,8 @@
       "regression": null,
       "references": [
         "android/src/main.js:263:90"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "blank",
@@ -9568,6 +11544,11 @@
       "regression": null,
       "references": [
         "android/src/main.js:281:138"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9584,6 +11565,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:282:62"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9600,6 +11584,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:283:78"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9617,6 +11605,10 @@
       "references": [
         "android/src/main.js:283:211",
         "android/src/main.js:284:262"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9633,6 +11625,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:284:65"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9649,6 +11645,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:284:119"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9665,6 +11665,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:285:73"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9681,6 +11685,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:286:57"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9697,6 +11704,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:287:57"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9713,6 +11724,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:287:249"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9729,6 +11744,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:288:81"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9745,6 +11764,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:289:99"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9761,6 +11783,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:289:204"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9782,6 +11807,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:291:43"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -9798,6 +11826,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:292:74"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9816,6 +11847,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:293:74"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9834,6 +11868,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:294:74"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9850,6 +11888,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:295:110"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9866,6 +11908,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:295:252"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9882,6 +11928,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:295:371"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9902,6 +11952,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:298:23"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -9918,6 +11971,11 @@
       "regression": null,
       "references": [
         "android/src/main.js:299:295"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9936,6 +11994,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:300:54"
+      ],
+      "categories": [
+        "native Android evidence required",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9955,6 +12017,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:300:103"
+      ],
+      "categories": [
+        "native Android evidence required",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -9975,6 +12041,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:302:30"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -9993,6 +12062,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:345:43"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10013,6 +12085,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:348:47"
+      ],
+      "categories": [
+        "native Android evidence required"
       ]
     },
     {
@@ -10033,6 +12108,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:348:112"
+      ],
+      "categories": [
+        "native Android evidence required"
       ]
     },
     {
@@ -10051,6 +12129,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:349:269"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10070,6 +12152,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:352:47"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10090,6 +12176,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:352:105"
+      ],
+      "categories": [
+        "conditional"
       ]
     },
     {
@@ -10108,6 +12197,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:353:47"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10126,6 +12219,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:353:133"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10144,6 +12241,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:357:49"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10160,6 +12260,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:358:75"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10176,6 +12279,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:359:71"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10192,6 +12298,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:360:75"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10208,6 +12318,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:361:44"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10226,6 +12339,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:362:16"
+      ],
+      "categories": [
+        "conditional",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10245,6 +12362,9 @@
         "android/src/main.js:395:344",
         "android/src/main.js:406:350",
         "android/src/main.js:424:331"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10261,6 +12381,11 @@
       "regression": null,
       "references": [
         "android/src/main.js:388:253"
+      ],
+      "categories": [
+        "conditional",
+        "native Android evidence required",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10279,6 +12404,11 @@
       "regression": null,
       "references": [
         "android/src/main.js:388:298"
+      ],
+      "categories": [
+        "conditional",
+        "native Android evidence required",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10297,6 +12427,10 @@
       "regression": null,
       "references": [
         "android/src/main.js:388:367"
+      ],
+      "categories": [
+        "conditional",
+        "native Android evidence required"
       ]
     },
     {
@@ -10313,6 +12447,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:395:118"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10333,7 +12470,8 @@
       "regression": null,
       "references": [
         "android/src/main.js:395:161"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "Settings",
@@ -10353,7 +12491,8 @@
       "regression": null,
       "references": [
         "android/src/main.js:395:404"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "Settings",
@@ -10373,7 +12512,8 @@
       "regression": null,
       "references": [
         "android/src/main.js:406:396"
-      ]
+      ],
+      "categories": []
     },
     {
       "screen": "Settings",
@@ -10391,6 +12531,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:424:157"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10410,6 +12553,9 @@
       "regression": null,
       "references": [
         "android/src/main.js:424:377"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10426,6 +12572,11 @@
       "regression": null,
       "references": [
         "android/src/main.js:468:325"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "native Android evidence required",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10445,6 +12596,11 @@
       "regression": null,
       "references": [
         "android/src/main.js:468:387"
+      ],
+      "categories": [
+        "critical/security-sensitive",
+        "native Android evidence required",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10470,6 +12626,11 @@
       "regression": null,
       "references": [
         "android/www/index.html:14:1"
+      ],
+      "categories": [
+        "conditional",
+        "native Android evidence required",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10489,6 +12650,11 @@
       "regression": null,
       "references": [
         "android/www/index.html:15:1"
+      ],
+      "categories": [
+        "conditional",
+        "native Android evidence required",
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10505,6 +12671,9 @@
       "regression": null,
       "references": [
         "android/www/index.html:17:33"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10521,6 +12690,9 @@
       "regression": null,
       "references": [
         "android/www/index.html:17:51"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10537,6 +12709,9 @@
       "regression": null,
       "references": [
         "android/www/index.html:17:70"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     },
     {
@@ -10553,6 +12728,9 @@
       "regression": null,
       "references": [
         "android/www/index.html:17:90"
+      ],
+      "categories": [
+        "unique action or state needs verification"
       ]
     }
   ],
