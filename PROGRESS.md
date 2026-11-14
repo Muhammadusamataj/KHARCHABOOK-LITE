@@ -10,3 +10,4 @@ Release status: development candidate. Windows 2.6.6 sequence 17 and Android 1.0
 
 ## Published baseline
 Windows 2.6.6 sequence 17 stable and Android 1.0.7 sequence 8 testing prerelease are on the public binary release repository. Physical Android upgrade verification remains outstanding. See the previous KB22 development note for earlier test commands and the KB01–KB21 audit for historical evidence.
+Unsigned Windows Setup and Android release APK (package com.kharchabook.lite, build 108) compiled successfully in disposable staging. Windows packaged startup passed. Signed in-place verification remains pending.
