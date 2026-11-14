@@ -17,6 +17,7 @@ Windows 2.6.8 (signed sequence 19): custom install startup verified in Windows S
 ## Quiet Precision (in development)
 
 - Refine desktop and Android styling while retaining existing controls and handlers.
+- Android register: group the existing sort and entry-creation-date selectors in a compact, phone-width toolbar; rebuild the local web bundle from source. Browser screen checks passed 16/16 on synthetic data; no APK was built and native phone verification remains pending. See the before/after captures linked from `PROGRESS.md`.
 
 - Record additional packaged report, backup/restore and responsive layout acceptance, and consolidate the parity matrix.
 

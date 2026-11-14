@@ -1,5 +1,13 @@
 # KharchaBook development progress
 
+## Quiet Precision Android register refinement — 2026-11-15
+
+Grouped the always-visible **Sort by** and **Entry creation date** controls into a compact register toolbar. Labels and selectors align in two clear rows, reducing vertical clutter while keeping every choice immediately visible. Search, sorting and date-filter handlers are unchanged. Rebuilt the local Android web bundle from source; no APK was built.
+
+Verification: `npm ci` from the locked Android dependencies, `npm run bundle`, JavaScript syntax checks, and the focused browser screen suite **16/16 passed**. At 360, 392 and 412 px widths, both controls stayed visible with no horizontal overflow. On synthetic entries, Recently Added First + Last 7 Days showed all three rows; clearing the filter restored the same rows and Rs 352,500 filtered ledger total. Browser plugin substitutes were used; native Android display and interactions remain unverified.
+
+Synthetic before/after screen captures: [before](docs/ux-evidence/quiet-precision/android-register-before.png) · [after](docs/ux-evidence/quiet-precision/android-register-after.png). No accounting, database, sync, voucher, receipt, or update logic changed. Windows Gate C and actual Windows DPI remain deferred and unverified. PR #2 remains draft.
+
 ## Windows-origin expense editing — Windows 2.6.7 / Android 1.0.8 (108)
 
 Implemented and tested against disposable data. In Windows Settings → Phone Access, choose **Allow register edits** for the specific paired phone and sync the phone once. Android can then queue edits for confirmed register entries offline. Windows still checks permissions, the backup epoch and the ledger revision before posting. The confirmed total stays in place while an edit is pending. Older servers leave the edit queued. Windows-origin edits use direct sync.
