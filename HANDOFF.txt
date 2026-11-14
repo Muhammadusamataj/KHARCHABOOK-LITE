@@ -56,4 +56,4 @@ Windows NO-GO remains: redesigned device grant/revoke and denied UI after revoca
 
 On branch `codex/android-register-amount-sort`, added a descending Amount option to the Android register while preserving Expense Date and Recently Added First. Search and creation-date filters still apply before sorting. Ties use known creation time. No database, sync, totals, voucher or accounting code changed.
 
-A focused assertion now checks descending order and sorted search results in `android/test/screens.mjs`. `node --check` passed for the app and test files. The screen test is pending because the existing environment lacks `esbuild`, which `android/test/preview.mjs` imports. Do not treat that UI test as passed.
+The focused Android browser screen test passed 15/15 after `npm ci` from the existing lockfile. The new case verifies descending amount order, amount-sorted text/OR search, Last 7 Days filtering, and unchanged ledger IDs, vouchers, creation timestamps, amounts and signed totals. The test uses browser substitutes for Android plugins. Native Android interaction remains unverified.
