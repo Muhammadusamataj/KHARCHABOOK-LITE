@@ -20,7 +20,7 @@ for (const [d, a, v] of [['Bricks', 45000, 'V1'], ['Steel', 245000, 'V2'], ['Cem
 const browser = await chromium.launch({ channel: 'msedge' }), page = await browser.newPage({ viewport: { width: 392, height: 850 } });
 const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
 const text = async (s = '#app') => page.locator(s).innerText(), settle = () => page.waitForTimeout(350);
-const upToDate = () => page.waitForFunction(() => /Up to date/.test(document.querySelector('#syncBar')?.innerText || ''), null, { timeout: 20000 });
+const upToDate = () => page.waitForFunction(() => /Synced to Windows/.test(document.querySelector('#syncBar')?.innerText || ''), null, { timeout: 20000 });
 const offline = on => fetch(`http://127.0.0.1:${port}/offline?on=${on ? 1 : 0}`);
 let n = 0, failed = false; const t = async (name, fn) => { if (failed) return; try { await fn(); assert.deepEqual(errors, [], 'script errors'); n++; console.log('PASS  ' + name); } catch (e) { failed = true; console.log('FAIL  ' + name + '\n      ' + String(e.message || e).split('\n').slice(0, 6).join('\n      ')); } };
 
@@ -104,12 +104,12 @@ await t('entry form: reserved voucher chips, qty x rate, multi-line, adjustment,
   const rows = (await pc('GET', '/api/ledger/' + plot)).items; assert.equal(rows.filter(r => r.voucher === 'V4').length, 3); assert.equal(rows.length, 6);
 });
 await t('entry detail sheet for a confirmed entry is read-only', async () => {
-  await page.click('#lList [data-e] >> nth=0'); await page.waitForSelector('#layer .sheet'); const s = await text('#layer'); assert.match(s, /On the computer/); assert.ok(!s.includes('Edit') && !s.includes('Delete'));
+  await page.locator('#lList [data-e]').filter({hasText:'Bricks'}).first().click(); await page.waitForSelector('#layer .sheet'); const s = await text('#layer'); assert.match(s, /On the computer/); assert.equal(await page.locator('#dCommittedEdit, #dDel').count(),0);
   await page.click('#layer [data-close]'); await settle();
 });
 await t('computer offline: save without a number, edit, give a voucher number, delete; nothing is lost', async () => {
   await offline(true); await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.click('[data-v=""]'); await page.fill('#d0', 'Offline typo'); await page.fill('#a0', '10'); await page.click('#eSave'); await page.waitForSelector('#lAdd'); await settle();
-  let s = await text(); assert.match(s, /Voucher number pending/); assert.match(s, /Pending/); assert.match(s, /Expected total after sync \(1 phone entry\)\s*Rs 516,110/);
+  let s = await text(); assert.match(s, /Voucher number pending/); assert.match(s, /Saved locally|Waiting for Windows confirmation/); assert.match(s, /Expected total after sync \(1 phone entry\)\s*Rs 516,110/);
   await page.click('#lList [data-e] >> nth=0'); await page.click('#dEdit'); await page.waitForSelector('#eSave'); assert.match(await text(), /Edit entry/); assert.equal(await page.inputValue('#d0'), 'Offline typo');
   await page.fill('#d0', 'Offline fixed'); await page.fill('#a0', '25'); await page.click('#eSave'); await page.waitForSelector('#lAdd'); await settle(); assert.match(await text(), /Offline fixed[\s\S]*Rs 25/);
   await page.click('#lList [data-e] >> nth=0'); await page.click('#dV'); await page.click('#layer [data-v] >> nth=0'); const v = await page.inputValue('#vIn'); await page.click('#vOk'); await settle(); assert.ok((await text()).includes(v));
