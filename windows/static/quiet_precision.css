@@ -1,0 +1,133 @@
+/* KharchaBook Lite — Quiet Precision, visual-only refinement.
+ * Existing HTML/CSS/JS architecture; no accounting, storage, sync, or update logic.
+ * Review branch only; requires packaged 1280x720 + dark-mode testing before merge.
+ */
+:root:not([data-theme="dark"]) {
+  --bg: #f7f8fa;
+  --surface: #fff;
+  --surface-2: #fafbfd;
+  --sidebar: rgba(239,242,243,.94);
+  --line: rgba(28,45,49,.085);
+  --line-2: rgba(28,45,49,.14);
+  --shadow-1: 0 1px 4px rgba(22,43,48,.035);
+  --shadow-2: 0 5px 17px rgba(22,43,48,.075);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --shadow-1: 0 0 0 .5px rgba(255,255,255,.07);
+    --shadow-2: 0 5px 17px rgba(0,0,0,.2);
+  }
+}
+:root[data-theme="dark"] {
+  --shadow-1: 0 0 0 .5px rgba(255,255,255,.07);
+  --shadow-2: 0 5px 17px rgba(0,0,0,.2);
+}
+body { letter-spacing: -.008em; }
+.sidebar { padding: 20px 12px 12px; }
+.brand { padding-bottom: 22px; }
+.side-nav { gap: 4px; }
+.side-item, .side-reg {
+  border-radius: 10px;
+  min-height: 35px;
+}
+.side-item { padding: 9px 11px; font-size: 13px; }
+.side-item.active, .side-reg.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.side-item.active { box-shadow: inset 2px 0 0 var(--accent); }
+.side-reg { padding: 9px 10px; }
+.side-item:focus-visible, .side-reg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.view { padding: 26px 34px 72px; }
+.page-head { margin-bottom: 21px; gap: 12px; align-items: center; }
+h1.title { letter-spacing: -.035em; font-weight: 680; }
+.subtitle { max-width: 78ch; }
+.actions { gap: 7px; }
+.btn {
+  min-height: 36px;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 10px;
+  transition: background-color .15s ease, box-shadow .15s ease, transform .10s ease;
+}
+.btn:active { transform: scale(.985); }
+.btn.primary { box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.btn.plain { box-shadow: none; }
+.card {
+  border-radius: 16px;
+  box-shadow: var(--shadow-1);
+}
+.card-head { gap: 14px; }
+.metric-big, .metric, .total, .money, .num { font-variant-numeric: tabular-nums; }
+.input, select.input {
+  min-height: 36px;
+  height: auto;
+  padding-block: 8px;
+  border-radius: 10px;
+}
+.search .input { min-height: 37px; }
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block: 11px;
+}
+.toolbar .search {
+  flex: 1 1 330px;
+  min-width: min(300px, 100%);
+  max-width: none;
+}
+.toolbar .search .input { width: 100%; }
+.toolbar .range { min-width: 0; }
+.tbl th {
+  padding: 12px 13px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.tbl td { padding: 12px 13px; }
+.tbl tbody tr { transition: background-color .12s ease; }
+.tbl tbody tr:hover { background: var(--accent-soft); }
+.tbl tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.quick {
+  gap: 8px;
+  padding-block: 11px;
+}
+.quick .input { min-width: 0; }
+.form-grid { row-gap: 14px; column-gap: 14px; }
+.field label { font-weight: 580; }
+.sheet { max-height: calc(100vh - 32px); border-radius: 18px; }
+.sheet-body { overflow-y: auto; }
+.sheet-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.settings-row { gap: 12px; }
+.settings-row .main { min-width: 0; }
+.card:has(.amount-preview) .amount-preview { font-variant-numeric: tabular-nums; }
+@media (max-width: 1280px) {
+  .view { padding: 23px 23px 64px; }
+  .toolbar .search { flex-basis: 275px; min-width: min(255px,100%); }
+  .page-head .actions { justify-content: flex-start; }
+  .sheet { max-height: calc(100vh - 22px); }
+}
+@media (max-width: 760px) {
+  .view { padding: 20px 15px 74px; }
+  .toolbar .search { flex: 1 1 100%; }
+  .toolbar .range { flex-wrap: wrap; }
+  .sheet { max-height: calc(100vh - 10px); border-radius: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
