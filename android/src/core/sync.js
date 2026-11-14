@@ -218,6 +218,7 @@ export class SyncEngine {
     const edits=await db.query("SELECT e.* FROM committed_edits e LEFT JOIN relay_outbox o ON o.id=e.op_id WHERE e.status='pending' AND (o.status IS NULL OR o.status='pending') ORDER BY e.rowid LIMIT 40",[]);
     for (const e of edits) {
       const baseline=JSON.parse(e.baseline);
+      if (baseline.registerEdit) continue;
       await client.enqueue({op_id:e.op_id,kind:'edit',id:e.id,revision:baseline.revision,epoch:baseline.epoch,baseline,patch:JSON.parse(e.patch)});
     }
     const vouchers=await db.query("SELECT l.id,l.voucher_op,l.voucher_new FROM local l LEFT JOIN relay_outbox o ON o.id=l.voucher_op WHERE l.voucher_op IS NOT NULL AND l.status='synced' AND (o.status IS NULL OR o.status='pending') ORDER BY l.rowid LIMIT 40",[]);
@@ -252,6 +253,7 @@ export class SyncEngine {
       step('Connecting…');
       const hello = await this.connect();
       connected=true;
+      await s.setMeta('register_edits', hello.register_edits === true);
       const epoch = await s.meta('epoch');
       if (epoch != null && hello.epoch !== epoch) {
         await s.setMeta('epoch_notice', 'The computer’s data was restored from a backup. Entries from this phone that are missing there are listed for review.');
@@ -273,12 +275,24 @@ export class SyncEngine {
           : [`UPDATE local SET status='failed', sent=0, error=? WHERE op_id=?`, [x.error || 'Not accepted', x.op_id]]));
         if (res.results.length !== batch.length) throw new Error('The computer returned an incomplete answer.');
       }
-      const edits=await db.query("SELECT * FROM committed_edits WHERE status='pending' ORDER BY rowid LIMIT 40",[]);
+      const pendingEdits=await db.query("SELECT * FROM committed_edits WHERE status='pending' ORDER BY rowid",[]);
+      const edits=[];
+      for (const edit of pendingEdits) {
+        const baseline=JSON.parse(edit.baseline);
+        if (baseline.registerEdit && baseline.epoch!==hello.epoch) {
+          await db.run("UPDATE committed_edits SET status='conflict',error=? WHERE op_id=?",
+            ['Windows restored a backup. Review the latest entry before editing again.',edit.op_id]);
+        } else if (baseline.registerEdit && hello.register_edits!==true) {
+          await db.run("UPDATE committed_edits SET error=? WHERE op_id=? AND error<>?",
+            ['Edit saved on phone. Update Windows and allow register edits for this phone.',edit.op_id,
+             'Edit saved on phone. Update Windows and allow register edits for this phone.']);
+        } else if (edits.length<40) edits.push(edit);
+      }
       if(!hello.rate_basis && edits.some(e=>Object.hasOwn(JSON.parse(e.patch),'rate_basis')))throw new SyncStop('rate_basis','Update Windows to sync edits with a rate basis. Edits remain on this phone.');
       if (edits.length) {
         const ops=edits.map(row=>{
           const baseline=JSON.parse(row.baseline);
-          return {op_id:row.op_id,kind:'edit',id:row.id,revision:baseline.revision,
+          return {op_id:row.op_id,kind:baseline.registerEdit?'edit_register':'edit',id:row.id,revision:baseline.revision,
             epoch:baseline.epoch,baseline,patch:JSON.parse(row.patch)};
         });
         const reply=await this.call('push',{ops});

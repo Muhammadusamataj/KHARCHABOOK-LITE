@@ -100,9 +100,17 @@ export class Store {
   async committedEdit(id) {
     return (await this.db.query('SELECT * FROM committed_edits WHERE id=?',[id]))[0] || null;
   }
+  async canEditCommitted(baseline, own) {
+    return Number.isSafeInteger(baseline.revision) &&
+      (own?.status === 'synced' || await this.meta('register_edits', false) === true);
+  }
   async queueCommittedEdit(baseline, patch, files = []) {
     const own=await this.local(baseline.id);
-    if (own?.status !== 'synced') throw new Error('This entry cannot be edited from this phone.');
+    const [cached]=await this.db.query('SELECT ledger_id,revision FROM rows WHERE id=?',[baseline.id]);
+    if (!cached || cached.ledger_id!==baseline.ledger_id || cached.revision!==baseline.revision ||
+        !await this.canEditCommitted(baseline,own)) throw new Error('Sync with Windows or check this phone’s register editing permission.');
+    const epoch=await this.meta('epoch');
+    if (baseline.editEpoch!==undefined && baseline.editEpoch!==epoch) throw new Error('Windows restored a backup. Reopen the current entry before editing.');
     const clean=cleanLine({...baseline,...patch},1);
     const date=patch.date;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))) throw new Error('Enter a valid expense date.');
@@ -110,7 +118,8 @@ export class Store {
     const expected=Object.fromEntries(fields.map(k=>[k,baseline[k]??null]));
     if (!Number.isSafeInteger(baseline.revision)) throw new Error('Sync with Windows before editing this entry.');
     expected.revision=baseline.revision;
-    expected.epoch=await this.meta('epoch');
+    expected.epoch=epoch;
+    expected.registerEdit=own?.status!=='synced';
     await this.db.batch([['INSERT INTO committed_edits(id,op_id,ledger_id,baseline,patch) VALUES(?,?,?,?,?)',
       [baseline.id,newId(),baseline.ledger_id,JSON.stringify(expected),JSON.stringify({...clean,...(clean.rate_basis==null && baseline.rate_basis==null ? {rate_basis:undefined} : {}),date})]], ...this.fileStatements(baseline.id, files)]);
   }

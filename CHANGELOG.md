@@ -1,5 +1,9 @@
 # Changelog
 
+## Windows 2.6.7 and Android 1.0.8 (development)
+
+- Allow explicitly authorized paired phones to queue and edit confirmed Windows register entries through direct encrypted sync.
+
 ## Windows 2.6.6 and Android 1.0.7
 
 - Add optional rate basis per 1, 10, 100, 1,000 or a custom quantity, and require confirmation for unusually large totals.

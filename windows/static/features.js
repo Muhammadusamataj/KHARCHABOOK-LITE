@@ -330,7 +330,7 @@ SECTION.phone = {
           <li>This is local-network access only. It doesn’t sync to the cloud and doesn’t work over the internet.</li></ol></details>`)}
       ${group('Signed-in devices', s.sessions.length ? s.sessions.slice().reverse().map(x => srow(esc(x.device), `Signed in ${esc(ago(x.created))} · last used ${esc(ago(x.last_seen))}`, `<button class="btn sm" data-revoke="${esc(x.id)}">Sign Out</button>`)).join('') : srow('No devices yet', 'Phones appear here after they sign in.'),
         `Phones can add, edit and export entries. Backups, restore, categories and settings can only be changed on this computer. Phones are signed out after ${s.session_days?.idle || 30} days without use (or ${s.session_days?.max || 90} days after sign-in).`)}
-      ${group('KharchaBook Android app', (s.sync_devices || []).filter(d => !d.revoked_at).map(d => srow(esc(d.name), `Paired ${esc(ago(d.created))} · last sync ${esc(ago(d.last_seen))}`, `<button class="btn sm" data-syrevoke="${esc(d.id)}">Remove</button>`)).join('') + srow('Pair a phone', s.running ? 'Shows a one-time QR code to scan in the Android app.' : 'Turn on phone access first.', `<button class="btn sm" id="syPair" ${s.running ? '' : 'disabled'}>Pair Phone</button>`),
+      ${group('KharchaBook Android app', (s.sync_devices || []).filter(d => !d.revoked_at).map(d => srow(esc(d.name), `Paired ${esc(ago(d.created))} · last sync ${esc(ago(d.last_seen))}`, `<button class="btn sm" data-syedit="${esc(d.id)}" data-allowed="${!d.edit_register_entries}">${d.edit_register_entries ? "Disable register edits" : "Allow register edits"}</button> <button class="btn sm" data-syrevoke="${esc(d.id)}">Remove</button>`)).join('') + srow('Pair a phone', s.running ? 'Shows a one-time QR code to scan in the Android app.' : 'Turn on phone access first.', `<button class="btn sm" id="syPair" ${s.running ? '' : 'disabled'}>Pair Phone</button>`),
         'The Android app keeps a copy of your registers for offline use and can add new entries and receipts. Everything it sends is encrypted for this computer only. It cannot edit or delete existing entries.')}`;
   },
   bind(){
@@ -396,6 +396,12 @@ SECTION.phone = {
       $('#syReject', sh).onclick = () => decide(false);
       $('#syApprove', sh).onclick = () => decide(true);
       poll();
+    });
+    $$('[data-syedit]').forEach(b => b.onclick = async () => {
+      const allowed = b.dataset.allowed === 'true';
+      if (allowed && !confirm('Allow this phone to edit confirmed entries in your Windows registers?')) return;
+      await api('lan/sync/register-edit', {method:'POST', body:JSON.stringify({id:b.dataset.syedit,allowed})});
+      render();
     });
     $$('[data-syrevoke]').forEach(b => b.onclick = async () => { if (!confirm('Remove this phone? It will no longer be able to sync. Voucher numbers it was holding are released.')) return; await api('lan/sync/revoke', {method:'POST', body: JSON.stringify({id: b.dataset.syrevoke})}); toast({text:'Phone removed'}); render(); });
     $$('[data-revoke]').forEach(b => b.onclick = async () => { await api('lan/revoke', {method:'POST', body: JSON.stringify({id: b.dataset.revoke})}); toast({text:'Device signed out'}); render(); });

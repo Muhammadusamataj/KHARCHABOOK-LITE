@@ -336,7 +336,48 @@ test('Android offline multiline, restart, older PC safeguard, sync and edit', as
     [138000,1000,'V42',original.created_at]);
 });
 
-const selected = process.argv.includes("--kb22") ? tests.slice(-2) : tests;
+test('Windows register permission, offline edit restart, old server and Windows conflict', async () => {
+  await openPhone();
+  const lid=(await pc('POST','/api/ledgers',{name:'Historical',type:'plot'})).data.id;
+  const exp=(await pc('POST','/api/expenses',{ledger_id:lid,date:'2026-10-05',voucher:'V8',
+    description:'Material',qty:7000,rate:23000,rate_basis:1000,amount:161000})).data;
+  await engine.pair(await pairText());
+  assert.equal((await sync()).ok,true);
+  let row=(await store.view(lid)).items[0];
+  assert.equal(await store.canEditCommitted(row),false);
+  assert.equal((await pc('POST','/api/lan/sync/register-edit',{id:await store.meta('device_id'),allowed:true})).status,200);
+  assert.equal((await sync()).ok,true);
+  row=(await store.view(lid)).items[0];
+  assert.equal(await store.canEditCommitted(row),true);
+  net.up=false;
+  await store.queueCommittedEdit(row,{date:row.date,qty:6000,amount:138000});
+  await restartPhone();
+  assert.equal((await store.view(lid)).totals.computer,161000);
+  const op=(await store.committedEdit(exp.id)).op_id;
+  const call=engine.call.bind(engine);
+  net.up=true;
+  engine.call=async(route,...args)=>{
+    const result=await call(route,...args);
+    if(route==='hello')delete result.register_edits;
+    return result;
+  };
+  assert.equal((await sync()).ok,true);
+  assert.equal((await store.committedEdit(exp.id)).op_id,op);
+  assert.match((await store.committedEdit(exp.id)).error,/allow register edits/i);
+  engine.call=call;
+  assert.equal((await sync()).ok,true);
+  assert.equal(await store.committedEdit(exp.id),null);
+  const current=(await store.view(lid)).items[0];
+  assert.deepEqual([current.amount,current.voucher,current.created_at,current.rate_basis],[138000,'V8',row.created_at,1000]);
+  await store.queueCommittedEdit(current,{date:row.date,description:'Phone edit'});
+  const existing=(await pcLedger(lid)).items[0];
+  assert.equal((await pc('PUT','/api/expense/'+exp.id,{...existing,description:'Windows newer edit'})).status,200);
+  assert.equal((await sync()).ok,true);
+  assert.equal((await store.committedEdit(exp.id)).status,'conflict');
+  assert.equal((await pcLedger(lid)).items[0].description,'Windows newer edit');
+});
+
+const selected = process.argv.includes('--register-edits') ? tests.slice(-3) : process.argv.includes('--kb22') ? tests.slice(-3,-1) : tests;
 let failed = 0;
 for (const [name, fn] of selected) {
   try { await fn(); console.log('PASS  ' + name); }

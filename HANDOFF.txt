@@ -1,3 +1,12 @@
+## Windows-origin expense editing — Windows 2.6.7 / Android 1.0.8 (108)
+
+Implemented and tested against disposable data. In Windows Settings → Phone Access, choose **Allow register edits** for the specific paired phone and sync the phone once. Android can then queue edits for confirmed register entries offline. Windows still checks permissions, the backup epoch and the ledger revision before posting. The confirmed total stays in place while an edit is pending. Older servers leave the edit queued. Windows-origin edits use direct sync.
+
+Focused checks cover permissions, old-server behavior, offline restart, Windows conflict, backup-epoch mismatch, retries, phone-origin edits, original vouchers and timestamps, receipt hashes and KB-22 amounts.
+
+Release status: development candidate. Windows 2.6.6 sequence 17 and Android 1.0.7 sequence 8 remain the published versions. Signed disposable upgrades and physical Android verification are still required before publication.
+
+
 Windows 2.6.6 / Android 1.0.7 (107) — coordinated release checkpoint
 
 Windows sequence 17 and Android sequence 8 have been issued. Preserve the exact signed payloads. Never sign different content with either sequence.

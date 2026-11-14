@@ -1,14 +1,12 @@
 # KharchaBook development progress
 
-| Platform | Source | Packaged and signed | Verification | Published and installed |
-|---|---|---|---|---|
-| Windows | 2.6.6, KB-01–KB-22 | Setup and signed update sequence 17 | Disposable Settings upgrade from 2.6.4 passed. Database path, vouchers, timestamps, balances, receipts, supporting documents and verified backups survived. | GitHub publication pending. Live baseline reported as 2.6.4. |
-| Android | 1.0.7, code 107, KB-22 rate basis | Release APK and signed update sequence 8 | APK certificate matches 1.0.6. Built-in update verification and tampered-manifest rejection passed. Disposable source-level migration and sync passed. | GitHub publication and signed APK in-place upgrade pending. Live baseline reported as 1.0.6. |
+## Windows-origin expense editing — Windows 2.6.7 / Android 1.0.8 (108)
 
-The owner previously confirmed Windows amount search, Android QR pairing and Android entry editing on the existing installations. Those confirmations do not establish installation or device verification of these candidates.
+Implemented and tested against disposable data. In Windows Settings → Phone Access, choose **Allow register edits** for the specific paired phone and sync the phone once. Android can then queue edits for confirmed register entries offline. Windows still checks permissions, the backup epoch and the ledger revision before posting. The confirmed total stays in place while an edit is pending. Older servers leave the edit queued. Windows-origin edits use direct sync.
 
-- [KB-01–KB-21 audit](windows/docs/KB01_KB21_AUDIT_2026-11-13.md)
-- [KB-22 behavior and focused test commands](windows/docs/KB22_DEVELOPMENT.md)
-- [Current resume instructions](HANDOFF.txt)
+Focused checks cover permissions, old-server behavior, offline restart, Windows conflict, backup-epoch mismatch, retries, phone-origin edits, original vouchers and timestamps, receipt hashes and KB-22 amounts.
 
-GitHub is private. Authenticated manual downloads can be supported after publication. The existing Android updater reads an update ZIP or checks the paired computer. The Windows HTTPS updater requires a reachable signed manifest. A credential-free hosted feed for both applications remains outstanding.
+Release status: development candidate. Windows 2.6.6 sequence 17 and Android 1.0.7 sequence 8 remain the published versions. Signed disposable upgrades and physical Android verification are still required before publication.
+
+## Published baseline
+Windows 2.6.6 sequence 17 stable and Android 1.0.7 sequence 8 testing prerelease are on the public binary release repository. Physical Android upgrade verification remains outstanding. See the previous KB22 development note for earlier test commands and the KB01–KB21 audit for historical evidence.

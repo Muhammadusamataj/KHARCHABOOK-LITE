@@ -160,17 +160,23 @@ class Engine:
    if d['id']==did:return d
   return None
  def public_devices(self):
-  return [{k:d.get(k) for k in('id','name','created','last_seen','revoked_at','app_version')} for d in self.devices()]
+  return [{k:d.get(k) for k in('id','name','created','last_seen','revoked_at','app_version','edit_register_entries')} for d in self.devices()]
  def _patch(self,did,**kv):
   def f(s):
    for d in (s.get('sync') or {}).get('devices') or []:
     if d['id']==did:d.update(kv)
   self.update(f)
+ def set_register_edit_permission(self,did,allowed):
+  with self.lock:
+   dev=self.device(did)
+   if not dev or dev.get('revoked_at') or not dev.get('key'):raise store.Invalid('Select an active paired phone.')
+   self._patch(did,edit_register_entries=allowed)
  def revoke(self,did):
-  if not self.device(did):return False
-  self._patch(did,revoked_at=store.now(),key='')
-  with self.connect() as c:release_device(c,did)
-  return True
+  with self.lock:
+   if not self.device(did):return False
+   self._patch(did,revoked_at=store.now(),key='',edit_register_entries=False)
+   with self.connect() as c:release_device(c,did)
+   return True
  # ---- pairing (PC side)
  def pair_start(self):
   with self.lock:
@@ -305,7 +311,7 @@ class Engine:
    self.fails[ip]=(n,time.time()+min(600,15*2**(n-10)) if n>=10 else 0)
  # ---- routes
  def _route(self,dev,route,b):
-  if route=='hello':return self._hello()
+  if route=='hello':return {**self._hello(),'register_edits':bool(dev.get('edit_register_entries'))}
   if route=='pull':return self._pull(dev,b)
   if route=='push':return self._push(dev,b)
   if route=='blob':return self._blob(dev,b)
@@ -398,8 +404,12 @@ class Engine:
  def _push(self,dev,b):
   ops=b.get('ops') or []
   if len(ops)>MAX_OPS:raise SyncError('too_many')
-  return {'results':[self._apply(dev,op) for op in ops]}
- def _apply(self,dev,op):
+  with self.lock:
+   current=self.device(dev['id'])
+   if not current or current.get('revoked_at') or current.get('key')!=dev.get('key'):
+    raise SyncError('revoked',403)
+   return {'results':[self._apply(current,op,direct=True) for op in ops]}
+ def _apply(self,dev,op,direct=False):
   oid=str(op.get('op_id') or '');kind=str(op.get('kind') or '')
   if not re.fullmatch(r'[0-9a-f]{32}',oid):return {'op_id':oid,'status':'failed','error':'Bad operation id.'}
   c=self.connect()
@@ -412,7 +422,7 @@ class Engine:
     r=json.loads(done[0]);r['replayed']=True;return r
    try:
     if kind=='create':res=self._create(c,dev,op.get('expense') or {})
-    elif kind=='edit':res=self._edit(c,dev,op)
+    elif kind=='edit' or (direct and kind=='edit_register'):res=self._edit(c,dev,op)
     elif kind=='assign_voucher':res=self._assign(c,dev,op)
     else:res={'status':'failed','error':'Unknown operation.'}
    except store.Invalid as e:res={'status':'failed','error':str(e)}
@@ -451,7 +461,8 @@ class Engine:
  def _edit(self,c,dev,op):
   eid=str(op.get('id') or '')
   owner=c.execute("SELECT 1 FROM sync_ops WHERE entity_id=? AND device_id=? AND kind='create' AND json_extract(result,'$.status')='ok' AND coalesce(json_extract(result,'$.already'),0)=0",(eid,dev['id'])).fetchone()
-  if not owner:raise store.Invalid('Only the phone that originally recorded this entry can edit it.')
+  if not owner and not (op.get('kind')=='edit_register' and dev.get('edit_register_entries') is True):
+   raise store.Invalid('Allow register editing for this phone in Windows Phone Access first.')
   current=store.get_expense(c,eid)
   fields=('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at')
   if op.get('epoch')!=self.epoch():
@@ -467,7 +478,18 @@ class Engine:
    raise store.Invalid('An edit cannot change the voucher, register or creation time.')
   if current.get('rate_basis') is not None and 'rate_basis' not in patch:
    raise store.Invalid('Update the phone app before editing an entry with a rate basis.')
-  store.update_expense(c,eid,{**current,**patch},self._source(dev))
+  candidate={**current,**patch}
+  if op.get('kind')=='edit_register' and any(candidate[k]!=current.get(k) for k in ('qty','rate','rate_basis','amount')):
+   basis=store.clean_rate_basis(candidate['rate_basis'])
+   if basis is not None:
+    from fractions import Fraction
+    normalized=store.clean_expense(candidate)
+    if normalized['rate'] is None:raise store.Invalid('Enter the quoted rate.')
+    gross=Fraction(str(normalized['qty']))*Fraction(str(normalized['rate']))/basis
+    expected=int(gross+Fraction(1,2))
+    actual=(current.get('discount') or {}).get('gross',normalized['amount'])
+    if actual!=expected:raise store.Invalid('Amount must match quantity × quoted rate ÷ rate basis.')
+  store.update_expense(c,eid,candidate,self._source(dev))
   return {'status':'ok','id':eid}
 
  def _assign(self,c,dev,op):

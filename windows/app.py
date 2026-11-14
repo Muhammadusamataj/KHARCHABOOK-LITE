@@ -15,7 +15,7 @@ import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.6.6'
+VERSION='2.6.7'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -1017,6 +1017,12 @@ class Handler(BaseHTTPRequestHandler):
    except sync.SyncError as e:return self.error(str(e),e.http)
    return self.send(200,{'ok':True})
   if p=='/api/lan/sync/cancel':SYNC.pair_cancel(self.body().get('id'));return self.send(200,{'ok':True})
+  if p=='/api/lan/sync/register-edit':
+   if self.remote:return self.send(403,{'error':'Change phone permissions on Windows.'})
+   d=self.body()
+   if type(d.get('allowed')) is not bool:raise store.Invalid('Choose Allow or Disable.')
+   SYNC.set_register_edit_permission(str(d.get('id') or ''),d['allowed'])
+   return self.send(200,self.lan_state())
   if p=='/api/lan/sync/revoke':
    SYNC.revoke(str(self.body().get('id') or ''));return self.send(200,self.lan_state())
   if p=='/api/lan/revoke':
