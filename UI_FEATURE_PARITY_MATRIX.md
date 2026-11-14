@@ -1,6 +1,6 @@
 # UI feature parity matrix
 
-**609 static template controls** · **94 PASS** · **2 covered by equivalent** · **0 FAIL** · **513 NOT TESTED**.
+**609 static template controls** · **109 PASS** · **2 covered by equivalent** · **0 FAIL** · **498 NOT TESTED**.
 
 See [risk-based workflow evidence](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md). Each JSON control has risk classifications. Equivalent routes receive separate evidence and do not increase direct PASS counts.
 Repeated rows share a template. Dynamic choices, shortcuts, conditional branches and status messages remain linked in the JSON reference inventory. An unchanged template alone earns no functional pass. Native Android and Windows display scaling have separate acceptance gates.
@@ -236,13 +236,13 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | reload | ${ico.expand}&lt;span&gt;${zoom ? 'Fit' : 'Original'} | [windows/static/attach.js:170](windows/static/attach.js#L170) | NOT TESTED | NOT TESTED | — |
 | reload | href=${esc(src)} | [windows/static/attach.js:170](windows/static/attach.js#L170) | NOT TESTED | NOT TESTED | — |
 | reload | ${ico.dl}&lt;span&gt;Download | [windows/static/attach.js:171](windows/static/attach.js#L171) | NOT TESTED | NOT TESTED | — |
-| reload | &lt;input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" hidden data-replace | [windows/static/attach.js:172](windows/static/attach.js#L172) | NOT TESTED | NOT TESTED | — |
-| reload | ${ico.trash}&lt;span&gt;Remove | [windows/static/attach.js:173](windows/static/attach.js#L173) | NOT TESTED | NOT TESTED | — |
+| reload | &lt;input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" hidden data-replace | [windows/static/attach.js:172](windows/static/attach.js#L172) | NOT TESTED | PASS | Packaged release-critical UI: Receipt viewer invalid replacement, successful replacement, Keep and confirmed removal |
+| reload | ${ico.trash}&lt;span&gt;Remove | [windows/static/attach.js:173](windows/static/attach.js#L173) | NOT TESTED | PASS | Packaged release-critical UI: Receipt viewer invalid replacement, successful replacement, Keep and confirmed removal |
 | reload | Close | [windows/static/attach.js:174](windows/static/attach.js#L174) | NOT TESTED | NOT TESTED | — |
 | reload | Previous | [windows/static/attach.js:176](windows/static/attach.js#L176) | NOT TESTED | NOT TESTED | — |
 | reload | Next | [windows/static/attach.js:176](windows/static/attach.js#L176) | NOT TESTED | NOT TESTED | — |
-| reload | Keep | [windows/static/attach.js:181](windows/static/attach.js#L181) | NOT TESTED | NOT TESTED | — |
-| reload | Remove | [windows/static/attach.js:181](windows/static/attach.js#L181) | NOT TESTED | NOT TESTED | — |
+| reload | Keep | [windows/static/attach.js:181](windows/static/attach.js#L181) | NOT TESTED | PASS | Packaged release-critical UI: Receipt viewer invalid replacement, successful replacement, Keep and confirmed removal |
+| reload | Remove | [windows/static/attach.js:181](windows/static/attach.js#L181) | NOT TESTED | PASS | Packaged release-critical UI: Receipt viewer invalid replacement, successful replacement, Keep and confirmed removal |
 | construction_schedule | Close | [windows/static/construction_schedule.js:9](windows/static/construction_schedule.js#L9) | NOT TESTED | NOT TESTED | — |
 | construction_schedule | #scNew | [windows/static/construction_schedule.js:10](windows/static/construction_schedule.js#L10) | PASS | PASS | Packaged e2e_kb21 project suite, prior accepted run. |
 | construction_schedule | #scMilestone | [windows/static/construction_schedule.js:12](windows/static/construction_schedule.js#L12) | NOT TESTED | NOT TESTED | — |
@@ -295,8 +295,8 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | destCard | #bkExit | [windows/static/features.js:129](windows/static/features.js#L129) | NOT TESTED | NOT TESTED | — |
 | destCard | #bkPw | [windows/static/features.js:132](windows/static/features.js#L132) | NOT TESTED | NOT TESTED | — |
 | destCard | #bkPwOff | [windows/static/features.js:132](windows/static/features.js#L132) | NOT TESTED | NOT TESTED | — |
-| destCard | #bkTransfer | [windows/static/features.js:134](windows/static/features.js#L134) | NOT TESTED | NOT TESTED | — |
-| destCard | #bkFile | [windows/static/features.js:135](windows/static/features.js#L135) | NOT TESTED | NOT TESTED | — |
+| destCard | #bkTransfer | [windows/static/features.js:134](windows/static/features.js#L134) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
+| destCard | #bkFile | [windows/static/features.js:135](windows/static/features.js#L135) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
 | destCard | data-verify-path=${esc(x.path)} | [windows/static/features.js:139](windows/static/features.js#L139) | PASS | PASS | Packaged disposable Settings acceptance: create and verify backup, Merge, confirmation-gated Replace, Done and byte-for-byte attachment comparisons. |
 | destCard | data-restore-path=${esc(x.path)} | [windows/static/features.js:139](windows/static/features.js#L139) | PASS | PASS | Packaged disposable Settings acceptance: create and verify backup, Merge, confirmation-gated Replace, Done and byte-for-byte attachment comparisons. |
 | askPassword | &lt;div class="sheet-head"&gt;&lt;h2 id="pwT"&gt;Backup Password | [windows/static/features.js:186](windows/static/features.js#L186) | NOT TESTED | NOT TESTED | — |
@@ -307,15 +307,15 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | askPassword | Save Password | [windows/static/features.js:190](windows/static/features.js#L190) | NOT TESTED | NOT TESTED | — |
 | saveTransfer | &lt;div class="sheet-head"&gt;&lt;h2 id="trT"&gt;Save Transfer File | [windows/static/features.js:198](windows/static/features.js#L198) | NOT TESTED | NOT TESTED | — |
 | saveTransfer | Close | [windows/static/features.js:198](windows/static/features.js#L198) | NOT TESTED | NOT TESTED | — |
-| saveTransfer | #trProt | [windows/static/features.js:200](windows/static/features.js#L200) | NOT TESTED | NOT TESTED | — |
-| saveTransfer | #trPw | [windows/static/features.js:201](windows/static/features.js#L201) | NOT TESTED | NOT TESTED | — |
+| saveTransfer | #trProt | [windows/static/features.js:200](windows/static/features.js#L200) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
+| saveTransfer | #trPw | [windows/static/features.js:201](windows/static/features.js#L201) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
 | saveTransfer | Cancel | [windows/static/features.js:202](windows/static/features.js#L202) | NOT TESTED | NOT TESTED | — |
 | saveTransfer | ${I.down} Save to Downloads | [windows/static/features.js:202](windows/static/features.js#L202) | NOT TESTED | NOT TESTED | — |
 | unlockBackup | &lt;div class="sheet-head"&gt;&lt;h2 id="ulT"&gt;Password Needed | [windows/static/features.js:222](windows/static/features.js#L222) | NOT TESTED | NOT TESTED | — |
 | unlockBackup | Close | [windows/static/features.js:222](windows/static/features.js#L222) | NOT TESTED | NOT TESTED | — |
-| unlockBackup | #ulPw | [windows/static/features.js:224](windows/static/features.js#L224) | NOT TESTED | NOT TESTED | — |
+| unlockBackup | #ulPw | [windows/static/features.js:224](windows/static/features.js#L224) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
 | unlockBackup | Cancel | [windows/static/features.js:225](windows/static/features.js#L225) | NOT TESTED | NOT TESTED | — |
-| unlockBackup | #ulGo | [windows/static/features.js:225](windows/static/features.js#L225) | NOT TESTED | NOT TESTED | — |
+| unlockBackup | #ulGo | [windows/static/features.js:225](windows/static/features.js#L225) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
 | openRestoreSheet | &lt;summary&gt;${plural(c.conflict, 'entry was', 'entries were')} changed on both computers — choose which to keep | [windows/static/features.js:243](windows/static/features.js#L243) | NOT TESTED | NOT TESTED | — |
 | openRestoreSheet | ${plural(c.conflict, 'entry was', 'entries were')} changed on both computers — choose which to keep | [windows/static/features.js:243](windows/static/features.js#L243) | NOT TESTED | NOT TESTED | — |
 | openRestoreSheet | name=cf-${esc(x.id)} value=keep | [windows/static/features.js:245](windows/static/features.js#L245) | NOT TESTED | NOT TESTED | — |
@@ -331,7 +331,7 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | openRestoreSheet | #rsConfirm | [windows/static/features.js:276](windows/static/features.js#L276) | PASS | PASS | Packaged disposable Settings acceptance: create and verify backup, Merge, confirmation-gated Replace, Done and byte-for-byte attachment comparisons. |
 | openRestoreSheet | Cancel | [windows/static/features.js:279](windows/static/features.js#L279) | NOT TESTED | NOT TESTED | — |
 | openRestoreSheet | #rsGo | [windows/static/features.js:279](windows/static/features.js#L279) | PASS | PASS | Packaged disposable Settings acceptance: create and verify backup, Merge, confirmation-gated Replace, Done and byte-for-byte attachment comparisons. |
-| showRestoreDone | #rdUndo | [windows/static/features.js:304](windows/static/features.js#L304) | NOT TESTED | NOT TESTED | — |
+| showRestoreDone | #rdUndo | [windows/static/features.js:304](windows/static/features.js#L304) | NOT TESTED | PASS | Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo |
 | showRestoreDone | #rdDone | [windows/static/features.js:304](windows/static/features.js#L304) | PASS | PASS | Packaged disposable Settings acceptance: create and verify backup, Merge, confirmation-gated Replace, Done and byte-for-byte attachment comparisons. |
 | showRestoreDone | #phOut | [windows/static/features.js:312](windows/static/features.js#L312) | NOT TESTED | NOT TESTED | — |
 | showRestoreDone | #phPass | [windows/static/features.js:317](windows/static/features.js#L317) | NOT TESTED | PASS | e2e_quiet_precision_risk: rejected short passcode on Enter and accepted valid disposable passcode. |
@@ -361,8 +361,8 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | poll | #brAppr | [windows/static/features.js:420](windows/static/features.js#L420) | NOT TESTED | NOT TESTED | — |
 | poll | #brHead | [windows/static/features.js:421](windows/static/features.js#L421) | NOT TESTED | NOT TESTED | — |
 | poll | #brFoot | [windows/static/features.js:422](windows/static/features.js#L422) | NOT TESTED | NOT TESTED | — |
-| poll | #brLogo | [windows/static/features.js:424](windows/static/features.js#L424) | NOT TESTED | NOT TESTED | — |
-| poll | #brNoLogo | [windows/static/features.js:424](windows/static/features.js#L424) | NOT TESTED | NOT TESTED | — |
+| poll | #brLogo | [windows/static/features.js:424](windows/static/features.js#L424) | NOT TESTED | PASS | Packaged release-critical UI: Report logo upload, reload and removal |
+| poll | #brNoLogo | [windows/static/features.js:424](windows/static/features.js#L424) | NOT TESTED | PASS | Packaged release-critical UI: Report logo upload, reload and removal |
 | poll | #brSig | [windows/static/features.js:425](windows/static/features.js#L425) | NOT TESTED | PASS | e2e_quiet_precision_risk: disabled signature lines and verified persistence. |
 | poll | data-go=report | [windows/static/features.js:426](windows/static/features.js#L426) | NOT TESTED | NOT TESTED | — |
 | poll | Save | [windows/static/features.js:426](windows/static/features.js#L426) | NOT TESTED | NOT TESTED | — |
@@ -377,9 +377,9 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | poll | #dtAttForget | [windows/static/features.js:467](windows/static/features.js#L467) | NOT TESTED | NOT TESTED | — |
 | poll | data-go-sec=updates | [windows/static/features.js:482](windows/static/features.js#L482) | NOT TESTED | NOT TESTED | — |
 | poll | data-restore-path=${esc(u.pre_update_backups[0].path)} | [windows/static/features.js:483](windows/static/features.js#L483) | NOT TESTED | COVERED BY EQUIVALENT | Same path-based restore dialog exercised by packaged e2e_quiet_precision_remaining in Backup Settings. Actual pre-update recovery button not clicked. |
-| poll | Move ${esc(c.name)} up | [windows/static/features.js:498](windows/static/features.js#L498) | NOT TESTED | NOT TESTED | — |
+| poll | Move ${esc(c.name)} up | [windows/static/features.js:498](windows/static/features.js#L498) | NOT TESTED | PASS | Packaged release-critical UI: Category rename cancel/save and move up |
 | poll | Move ${esc(c.name)} down | [windows/static/features.js:498](windows/static/features.js#L498) | NOT TESTED | NOT TESTED | — |
-| poll | ${esc(c.name)}${c.active ? '' : ' &lt;span class="tag xs"&gt;Off | [windows/static/features.js:499](windows/static/features.js#L499) | NOT TESTED | NOT TESTED | — |
+| poll | ${esc(c.name)}${c.active ? '' : ' &lt;span class="tag xs"&gt;Off | [windows/static/features.js:499](windows/static/features.js#L499) | NOT TESTED | PASS | Packaged release-critical UI: Category rename cancel/save and move up |
 | poll | ${I.plus} Sub | [windows/static/features.js:501](windows/static/features.js#L501) | NOT TESTED | NOT TESTED | — |
 | poll | ${esc(c.name)} available for new entries | [windows/static/features.js:502](windows/static/features.js#L502) | NOT TESTED | NOT TESTED | — |
 | poll | Remove ${esc(c.name)} | [windows/static/features.js:503](windows/static/features.js#L503) | NOT TESTED | NOT TESTED | — |

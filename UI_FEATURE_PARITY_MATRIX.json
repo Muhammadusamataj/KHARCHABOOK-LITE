@@ -1,7 +1,7 @@
 {
   "counts": {
-    "NOT TESTED": 513,
-    "PASS": 94,
+    "NOT TESTED": 498,
+    "PASS": 109,
     "COVERED BY EQUIVALENT": 2
   },
   "controls": [
@@ -4714,15 +4714,16 @@
       "template": "${readOnly ? '' : `<label class=\"vw-btn\" title=\"Replace with another file\">${ico.swap}<span>Replace</span><input type=\"file\" accept=\"image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf\" hidden data-replace></label>",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Receipt viewer invalid replacement, successful replacement, Keep and confirmed removal"
+      ],
       "regression": null,
       "references": [
         "windows/static/attach.js:172:117"
       ],
       "categories": [
-        "conditional",
-        "unique action or state needs verification"
+        "conditional"
       ]
     },
     {
@@ -4734,15 +4735,16 @@
       "template": "<button type=\"button\" class=\"vw-btn danger\" data-rm title=\"Remove\">${ico.trash}<span>Remove</span></button>`}` : ''}",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Receipt viewer invalid replacement, successful replacement, Keep and confirmed removal"
+      ],
       "regression": null,
       "references": [
         "windows/static/attach.js:173:11"
       ],
       "categories": [
-        "critical/security-sensitive",
-        "unique action or state needs verification"
+        "critical/security-sensitive"
       ]
     },
     {
@@ -4813,16 +4815,17 @@
       "template": "${confirm ? `<div class=\"vw-confirm\" role=\"alertdialog\" aria-label=\"Remove receipt\"><div><b>Remove this receipt?</b><span>You can restore it from Recently Deleted.</span></div><button type=\"button\" class=\"btn\" data-keep>Keep</button><button type=\"button\" class=\"btn danger\" data-rm-yes>Remove</button></div>` : ''}`;",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Receipt viewer invalid replacement, successful replacement, Keep and confirmed removal"
+      ],
       "regression": null,
       "references": [
         "windows/static/attach.js:181:183"
       ],
       "categories": [
         "critical/security-sensitive",
-        "conditional",
-        "unique action or state needs verification"
+        "conditional"
       ]
     },
     {
@@ -4834,16 +4837,17 @@
       "template": "${confirm ? `<div class=\"vw-confirm\" role=\"alertdialog\" aria-label=\"Remove receipt\"><div><b>Remove this receipt?</b><span>You can restore it from Recently Deleted.</span></div><button type=\"button\" class=\"btn\" data-keep>Keep</button><button type=\"button\" class=\"btn danger\" data-rm-yes>Remove</button></div>` : ''}`;",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Receipt viewer invalid replacement, successful replacement, Keep and confirmed removal"
+      ],
       "regression": null,
       "references": [
         "windows/static/attach.js:181:240"
       ],
       "categories": [
         "critical/security-sensitive",
-        "conditional",
-        "unique action or state needs verification"
+        "conditional"
       ]
     },
     {
@@ -5931,15 +5935,16 @@
         "windows/static/features.js:171 $('#bkTransfer').onclick = () => saveTransfer();"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:134:196"
       ],
       "categories": [
-        "critical/security-sensitive",
-        "unique action or state needs verification"
+        "critical/security-sensitive"
       ]
     },
     {
@@ -5953,15 +5958,16 @@
         "windows/static/features.js:172 $('#bkFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) startRestore({file: f}); };"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:135:196"
       ],
       "categories": [
-        "critical/security-sensitive",
-        "unique action or state needs verification"
+        "critical/security-sensitive"
       ]
     },
     {
@@ -6179,15 +6185,16 @@
         "windows/static/features.js:205 if ($('#trProt', sh).checked && pw.length < 6){ toast({text:'Use a password of at least 6 characters', err: true}); return; }"
       ],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:200:26"
       ],
       "categories": [
-        "critical/security-sensitive",
-        "unique action or state needs verification"
+        "critical/security-sensitive"
       ]
     },
     {
@@ -6202,16 +6209,17 @@
         "windows/static/features.js:204 $('form', sh).onsubmit = async e => { e.preventDefault(); const pw = $('#trProt', sh).checked ? $('#trPw', sh).value : '';"
       ],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:201:90"
       ],
       "categories": [
         "critical/security-sensitive",
-        "conditional",
-        "unique action or state needs verification"
+        "conditional"
       ]
     },
     {
@@ -6303,15 +6311,16 @@
       "template": "<div class=\"field\"><label for=\"ulPw\">Password</label><input class=\"input\" type=\"password\" id=\"ulPw\" autocomplete=\"off\"><div class=\"hint\" id=\"ulErr\">${esc(res.error || '')}</div></div></div>",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:224:58"
       ],
       "categories": [
-        "critical/security-sensitive",
-        "unique action or state needs verification"
+        "critical/security-sensitive"
       ]
     },
     {
@@ -6345,15 +6354,16 @@
         "windows/static/features.js:227 $('form', sh).onsubmit = async e => { e.preventDefault(); $('#ulGo', sh).disabled = true;"
       ],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:225:117"
       ],
       "categories": [
-        "critical/security-sensitive",
-        "unique action or state needs verification"
+        "critical/security-sensitive"
       ]
     },
     {
@@ -6687,16 +6697,17 @@
         "windows/static/features.js:306 $('#rdUndo', sheet)?.addEventListener('click', async () => { try { await api('restore/undo', {method:'POST', body: JSON.stringify({path: r.safety})}); closeSheet(); toast({text:'Your previous data is back'}); K.boot(); } catch(e){ toast({text: e.message, err: true}); } });"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Encrypted transfer and restore with wrong password, Cancel, Merge and Undo"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:304:59"
       ],
       "categories": [
         "critical/security-sensitive",
-        "conditional",
-        "unique action or state needs verification"
+        "conditional"
       ]
     },
     {
@@ -7347,16 +7358,17 @@
         "windows/static/features.js:434 $('#brLogo').onchange = e => { const f = e.target.files[0]; if (!f) return; if (f.size > 4e6){ toast({text:'Please choose an image under 4 MB', err: true}); return; }"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Report logo upload, reload and removal"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:424:242"
       ],
       "categories": [
         "critical/security-sensitive",
-        "conditional",
-        "unique action or state needs verification"
+        "conditional"
       ]
     },
     {
@@ -7371,16 +7383,17 @@
         "windows/static/features.js:436 $('#brNoLogo')?.addEventListener('click', async () => { await api('branding/set', {method:'POST', body: JSON.stringify({remove_logo: true})}); toast({text:'Logo removed'}); render(); });"
       ],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Report logo upload, reload and removal"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:424:327"
       ],
       "categories": [
         "critical/security-sensitive",
-        "conditional",
-        "unique action or state needs verification"
+        "conditional"
       ]
     },
     {
@@ -7688,15 +7701,16 @@
       "template": "${sub ? '<span class=\"cat-sub-mark\" aria-hidden=\"true\">↳</span>' : `<span class=\"cat-move\"><button class=\"icon-btn sm\" data-up ${i === 0 ? 'disabled' : ''} aria-label=\"Move ${esc(c.name)} up\" title=\"Move up\">${I.chevD.replace('M6 8l4 4 4-4','M6 12l4-4 4 4')}</button><button class=\"icon-btn sm\" data-down ${i === n - 1 ? 'disabled' : ''} aria-label=\"Move ${esc(c.name)} down\" title=\"Move down\">${I.chevD}</button></span>`}",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Category rename cancel/save and move up"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:498:98"
       ],
       "categories": [
-        "conditional",
-        "unique action or state needs verification"
+        "conditional"
       ]
     },
     {
@@ -7728,15 +7742,16 @@
       "template": "<button class=\"cat-name\" data-rename title=\"Rename\">${esc(c.name)}${c.active ? '' : ' <span class=\"tag xs\">Off</span>'}</button>",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": [
+        "Packaged release-critical UI: Category rename cancel/save and move up"
+      ],
       "regression": null,
       "references": [
         "windows/static/features.js:499:7"
       ],
       "categories": [
-        "conditional",
-        "unique action or state needs verification"
+        "conditional"
       ]
     },
     {
