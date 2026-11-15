@@ -63,11 +63,27 @@ const statusChip = r => r.status === 'pending' ? `<span class="chip pending">${r
 async function Home() {
   const ls = await store.ledgers();
   const groups = [['Plot registers', ls.filter(l => l.type === 'plot')], ['General registers', ls.filter(l => l.type !== 'plot')]];
-  $('#app').innerHTML = `<div class="bar"><h1>KharchaBook</h1><button class="icon-btn" id="hSet" aria-label="Settings">${I.gear}</button></div>
-    <div class="page"><div id="syncBar">${await barHtml()}</div>
-    ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<div class="label">${t}</div><div class="card">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
-      <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div>`).join('')
-      : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}</div>`;
+  const primary = ls[0] || null;
+  const pending = ls.reduce((sum,l) => sum + Number(l.pending_count || 0),0);
+  $('#app').innerHTML = `<div class="bar qp-mobile-topbar">
+    <div class="qp-mobile-brand"><span class="qp-mobile-logo" aria-hidden="true">K</span><div><h1>KharchaBook</h1><span>PRIVATE · OFFLINE FIRST</span></div></div>
+    <button class="icon-btn" id="hSet" aria-label="Settings">${I.gear}</button>
+  </div>
+  <div class="page qp-mobile-home">
+    <div class="qp-mobile-welcome"><span class="qp-mobile-kicker">YOUR FINANCIAL COMPANION</span><h2>Your books.<br>One clear view.</h2><p>Review your registers and pending entries, even without a connection.</p></div>
+    <div id="syncBar">${await barHtml()}</div>
+    ${primary ? `<section class="qp-mobile-feature" aria-label="Register summary">
+      <div class="qp-mobile-feature-top"><span class="qp-mobile-feature-label">FIRST REGISTER</span><span class="qp-mobile-feature-status">Saved on this phone</span></div>
+      <h3>${esc(primary.name)}</h3><div class="qp-mobile-feature-total num">${money(primary.total)}</div>
+      <p>${primary.count} ${primary.count === 1 ? 'entry' : 'entries'} on computer${primary.pending_count ? ` · ${primary.pending_count} pending sync` : ''}</p>
+      <button class="qp-mobile-feature-action" data-l="${esc(primary.id)}">Open register <span aria-hidden="true">→</span></button>
+    </section>` : ''}
+    ${pending ? `<div class="qp-mobile-pending"><strong>${pending} ${pending === 1 ? 'entry' : 'entries'} awaiting sync</strong><span>Saved locally; amounts will be confirmed after syncing with Windows.</span></div>` : ''}
+    <div class="qp-mobile-section-title"><div><span class="qp-mobile-kicker">YOUR REGISTERS</span><h3>All registers</h3></div><span class="qp-mobile-count">${ls.length}</span></div>
+    ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<section class="qp-mobile-group"><div class="qp-mobile-group-label">${t}</div><div class="card qp-mobile-registers">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
+      <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div></section>`).join('')
+      : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}
+  </div>`;
   $('#hSet').onclick = () => go('settings'); $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l })); bindBar();
 }
 
