@@ -161,10 +161,10 @@ function go(view, id, replace){
 }
 window.addEventListener('popstate', () => { flushDeletes(); render(); });
 
-const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['report','Reports',I.doc,'3']];
+const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['attention','Needs Attention',I.alert,''],['report','Reports',I.doc,'3']];
 function paintNav(){
   const r = route(); const cur = r.view === 'ledger' ? 'registers' : r.view;
-  $('#sideNav').innerHTML = NAV.map(([k,t,ic,key]) => `<button class="side-item ${cur === k ? 'active' : ''}" data-go="${k}" ${cur === k ? 'aria-current="page"' : ''}>${ic}<span>${t}</span><span class="kbd">${key}</span></button>`).join('');
+  $('#sideNav').innerHTML = NAV.map(([k,t,ic,key]) => `<button class="side-item ${cur === k ? 'active' : ''}" data-go="${k}" ${cur === k ? 'aria-current="page"' : ''}>${ic}<span>${t}</span>${key ? `<span class="kbd">${key}</span>` : ''} </button>`).join('');
   $('#tabBar').innerHTML = [
     `<button class="tab ${cur==='dashboard'?'active':''}" data-go="dashboard">${I.overview}<span>Overview</span></button>`,
     `<button class="tab ${cur==='registers'?'active':''}" data-go="registers">${I.book}<span>Registers</span></button>`,
@@ -189,7 +189,7 @@ async function render(){
   const r = route();
   paintNav(); paintSide();
   closeMenu();
-  const views = {dashboard: viewDashboard, registers: viewRegisters, ledger: viewLedger, report: viewReport, ...K.views};
+  const views = {dashboard: viewDashboard, registers: viewRegisters, attention: viewAttention, ledger: viewLedger, report: viewReport, ...K.views};
   if (K.info.safe_mode){ const el = $('#view'); el.innerHTML = await K.recovery(); K.bindRecovery(); return; }
   if (r.view === 'new'){ history.replaceState({}, '', r.id ? `?view=ledger&id=${encodeURIComponent(r.id)}` : location.pathname); await render(); openExpense({ledgerId: r.id}); return; }
   const fn = views[r.view] || viewDashboard;
@@ -226,36 +226,50 @@ async function viewDashboard(){
   const maxL = Math.max(1, ...d.ledgers.map(l => Math.max(0, l.expenses)));
   const ledgersSorted = [...d.ledgers].sort((a, b) => b.expenses - a.expenses);
   return `
-  <div class="page-head">
-    <div><div class="eyebrow">${dateLine}</div><h1 class="title">Overview</h1></div>
-    <div class="actions"><button class="btn hide-m" data-action="export-menu">${I.down} Export ${I.chevD}</button><button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button></div>
-  </div>
-  ${K.sampleBanner(d.samples)}
-  <div class="grid dash-top">
-    <section class="card hero" aria-label="Spending">
-      <div class="hero-row">
-        <div>
-          <div class="metric-label">Total spent · all registers</div>
-          <div class="metric-big money">${moneyParts(t.expenses)}</div>
-          <div class="metric-sub">
-            ${Number.isFinite(t.today_expenses) ? `<span title="Net expenses dated today">Today <b class="money">${money(t.today_expenses)}</b></span>` : ''}
-            <span>This month <b class="money">${money(t.this_month)}</b> ${delta}</span>
-            <span>${nf.format(t.entries)} entries</span>
-          </div>
-        </div>
-        <div class="mini-stats">
-          <div><div class="metric-label">Projects</div><div class="v money">${money(t.project)}</div></div>
-          <div><div class="metric-label">General</div><div class="v money">${money(t.general)}</div></div>
-        </div>
+<div class="qp-home" data-qp-dashboard="2">
+    <div class="page-head qp-home-heading">
+      <div class="qp-home-intro">
+        <div class="qp-home-date">${dateLine}</div>
+        <h1 class="title">Overview</h1>
       </div>
-      <div><div class="metric-label" style="margin-bottom:8px">Monthly spending · last 12 months</div><div class="chart" id="chart">${barChart(d.monthly)}<div class="tip" id="tip"></div></div></div>
+      <div class="actions qp-home-actions">
+        <button class="btn hide-m" data-action="export-menu">${I.down} Export ${I.chevD}</button>
+        <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
+      </div>
+    </div>
+    ${K.sampleBanner(d.samples)}
+    <section class="card hero qp-balance-hero" aria-label="Spending overview">
+      <div class="qp-hero-main">
+        <div>
+          <div class="qp-hero-label">Total spent across all registers</div>
+          <div class="metric-big money qp-hero-value">${moneyParts(t.expenses)}</div>
+          <div class="qp-hero-caption">${nf.format(t.entries)} ${t.entries === 1 ? 'entry' : 'entries'} across ${nf.format(d.ledgers.length)} ${d.ledgers.length === 1 ? 'register' : 'registers'}</div>
+        </div>
+        <div class="qp-hero-mark" aria-hidden="true">${I.wallet}</div>
+      </div>
+      <div class="qp-hero-stat-grid" aria-label="Spending breakdown">
+        ${Number.isFinite(t.today_expenses) ? `<div class="qp-hero-stat" title="Net expenses dated today"><span>Today</span><strong class="money">${money(t.today_expenses)}</strong></div>` : ''}
+        <div class="qp-hero-stat"><span>This month</span><strong class="money">${money(t.this_month)}</strong>${delta ? `<div class="qp-hero-stat-note">${delta}</div>` : ''}</div>
+        <div class="qp-hero-stat"><span>Project spending</span><strong class="money">${money(t.project)}</strong></div>
+        <div class="qp-hero-stat"><span>General spending</span><strong class="money">${money(t.general)}</strong></div>
+      </div>
     </section>
-    <section class="card" aria-label="Quick add">
-      <div class="card-head"><h2>Quick Add</h2><span class="meta">Press Enter to save</span></div>
-      ${quickAddForm()}
-    </section>
-  </div>
-  <div class="grid dash-mid">
+    <div class="qp-workspace-grid">
+      <section class="card qp-chart-panel" aria-label="Monthly spending">
+        <div class="qp-section-head">
+          <h2>Monthly spending</h2>
+          <span class="qp-section-context">Last 12 months</span>
+        </div>
+        <div class="qp-chart-wrap"><div class="chart" id="chart">${barChart(d.monthly)}<div class="tip" id="tip"></div></div></div>
+        <div class="qp-panel-footer"><span class="qp-chart-legend"><i aria-hidden="true"></i> Current month</span><button class="btn plain sm" data-go="report">Open reports ${I.chevR}</button></div>
+      </section>
+      <section class="card qp-quick-panel" aria-label="Quick add">
+        <div class="qp-section-head"><h2>Quick Add</h2><span class="qp-section-context">Enter to save</span></div>
+        ${quickAddForm()}
+      </section>
+    </div>
+
+  <div class="grid dash-mid qp-lower-grid">
     <section class="card">
       <div class="card-head"><h2>Spending by Register</h2><button class="btn plain sm" data-go="registers">See All</button></div>
       <div class="list">${ledgersSorted.map(l => `
@@ -277,6 +291,12 @@ async function viewDashboard(){
           <div class="main"><div class="t">${esc(x.description)}</div><div class="s">${esc(x.ledger_name)} · ${fdateShort(x.date)}</div></div>
           <div class="end"><div class="t money ${x.direction==='adjustment'?'adj':''}">${x.direction==='adjustment'?'−':''}${money(x.amount)}</div><div class="s">${esc(x.category)}</div></div>
         </div>`).join('')}</div>` : emptyState(I.wallet, 'No expenses yet', 'Use Quick Add to record your first expense.')}
+    </section>
+  </div>
+    <section class="qp-home-review" aria-label="Review entries requiring attention">
+      <div class="qp-home-review-icon" aria-hidden="true">${I.alert}</div>
+      <div><strong>Needs Attention</strong><p>Review missing receipts, vouchers and sync conflicts.</p></div>
+      <button class="btn" data-go="attention">Review now ${I.chevR}</button>
     </section>
   </div>`;
 }
@@ -349,6 +369,28 @@ function bindQuickAdd(){
   [desc, amt].forEach(x => x.addEventListener('input', () => x.classList.remove('invalid')));
 }
 
+/* ---------- Needs Attention overview (uses existing per-register review) ---------- */
+async function viewAttention(){
+  await loadLedgers();
+  return `<div class="qp-attention-page">
+    <div class="page-head qp-attention-heading">
+      <div><h1 class="title">Needs Attention</h1>
+        <p class="subtitle">Choose a register to review receipts, vouchers and sync conflicts.</p></div>
+      <button class="btn" data-go="dashboard">${I.chevL} Overview</button>
+    </div>
+    <div class="qp-attention-registers">
+      ${S.ledgers.length ? S.ledgers.map(l => `<article class="card qp-attention-register">
+        <div class="qp-attention-ledger-type">${l.type === 'plot' ? 'PROJECT REGISTER' : 'GENERAL REGISTER'}</div>
+        <h2>${esc(l.name)}</h2><p>${nf.format(l.count || 0)} ${l.count === 1 ? 'entry' : 'entries'} recorded</p>
+        <button class="btn primary" data-attention-ledger="${esc(l.id)}">${I.alert} Review checks ${I.chevR}</button>
+      </article>`).join('') : `<div class="card"><div class="empty"><h3>No registers yet</h3><p>Create a register first, then review entries here.</p></div></div>`}
+    </div>
+  </div>`;
+}
+viewAttention.after = () => {
+  $$('[data-attention-ledger]').forEach(b => b.onclick = () => openNeedsAttention(b.dataset.attentionLedger));
+};
+
 /* ---------- Registers ---------- */
 async function viewRegisters(){
   await loadLedgers();
@@ -373,9 +415,10 @@ async function viewLedger(r){
   const l = d.ledger, plot = l.type === 'plot';
   const f = S.filters;
   return `
-  <div class="page-head">
-    <div><button class="crumb" data-go="registers">${I.chevL}Registers</button><h1 class="title">${esc(l.name)}</h1>${l.address ? `<div class="subtitle">${esc(l.address)}</div>` : ''}</div>
-    <div class="actions">
+  <div class="qp-register-page" data-qp-register="2">
+  <div class="page-head qp-register-heading">
+    <div class="qp-register-identity"><button class="crumb" data-go="registers">${I.chevL} All registers</button><h1 class="title">${esc(l.name)}</h1>${l.address ? `<div class="subtitle">${esc(l.address)}</div>` : ''}</div>
+    <div class="actions qp-register-actions">
       <button class="btn hide-m" data-xlsx="${esc(l.id)}" title="Export Excel (E)">${I.table} Excel</button>
       <button class="btn hide-m" data-pdf="${esc(l.id)}" title="Export PDF (P)">${I.pdf} PDF</button>
       <button class="btn" data-action="supporting-documents">${I.clip} Supporting Documents</button>
@@ -385,10 +428,12 @@ async function viewLedger(r){
     </div>
   </div>
   ${l.is_sample ? K.sampleBanner([{id: l.id, name: l.name, kind: l.is_sample}]) : ''}
-  <div class="card strip" id="strip"></div>
-  ${plot ? '<div class="card strip" id="plotCost" aria-label="Plot acquisition cost"></div>' : ''}
-  <section class="card">
-    <div class="toolbar">
+  <div class="qp-register-stat-group"><div class="card strip qp-register-strip" id="strip"></div>
+  ${plot ? '<div class="card strip qp-register-plot-cost" id="plotCost" aria-label="Plot acquisition cost"></div>' : ''}
+  </div>
+  <section class="card qp-entries-workspace">
+    <div class="qp-entries-heading"><h2>Entries</h2></div>
+    <div class="toolbar qp-register-filters">
       <div class="search">${I.search}<input class="input" id="q" type="search" placeholder="Search description, date, voucher or amount" value="${esc(f.q || '')}" aria-label="Search entries" title="Search the whole register. Several words: all must match (gera material). Comma: either one (gera, gaira). A number finds that exact amount. For a numeric voucher, use voucher:123."><span class="kbd">/</span></div>
       <div class="range"><input class="input" type="date" id="from" value="${esc(f.from || '')}" aria-label="From date"><span class="faint">–</span><input class="input" type="date" id="to" value="${esc(f.to || '')}" aria-label="To date"></div>
       <select class="input" id="added" aria-label="Entry creation date">${Object.entries(ADDED_LABELS).map(([value,label]) => `<option value="${value}" ${(f.added || '') === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
@@ -398,7 +443,7 @@ async function viewLedger(r){
       <button class="btn plain sm" id="clearF" ${f.q || f.from || f.to || f.added || f.direction ? '' : 'hidden'}>Clear all</button>
       <span class="spacer"></span><span class="faint" id="count" style="font-size:12.5px"></span>
     </div>
-    <form class="quick" id="quick" autocomplete="off" novalidate aria-label="Quick entry">
+    <form class="quick qp-register-quick" id="quick" autocomplete="off" novalidate aria-label="Quick entry">
       <span class="quick-label">${I.plus}<span>Quick entry</span><span class="kbd">Q</span></span>
       <input class="input" type="date" id="qkDate" value="${esc(defaultDate())}" aria-label="Date">
       ${plot ? `<input class="input qk-v" id="qkVch" placeholder="Voucher" maxlength="60" aria-label="Voucher">` : ''}
@@ -412,7 +457,8 @@ async function viewLedger(r){
       <thead><tr><th>Date</th>${plot ? '<th>Voucher</th>' : ''}<th>Description</th><th>Category</th>${plot ? '<th class="r">Qty</th>' : ''}<th class="r">Amount</th><th class="r">Balance</th><th class="acts"><span class="sr">Actions</span></th></tr></thead>
       <tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
     <div class="cards-list" id="mlist"></div>
-  </section>`;
+  </section>
+  </div>`;
 }
 viewLedger.after = () => {
   if (!S.led) return;
@@ -862,23 +908,24 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   if (draft) lid = draft.ledger_id;
   const v = item ? {...item, category: catLabel(item.category, item.subcategory)} : draft ? {date: draft.date || defaultDate(), voucher: draft.voucher || '', description: draft.description || '', category: draft.category || '', qty: parseQty(draft.qty).qty || 1, unit: parseQty(draft.qty).unit, rate: draft.rate || '', amount: draft.amount || '', direction: draft.direction || 'expense', plot_acquisition: draft.plot_acquisition, supplier: draft.supplier, rate_basis: draft.rate_basis} : {date: defaultDate(), voucher: '', description: '', category: '', qty: 1, rate: '', amount: '', direction: 'expense', ...(prefill || {})};
   const html = `
-  <form class="sheet" id="exForm" novalidate autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="exTitle">
-    <div class="sheet-head"><div><h2 id="exTitle">${edit ? 'Edit Expense' : 'New Expense'}</h2>
+  <form class="sheet qp-expense-sheet" id="exForm" novalidate autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="exTitle">
+    <div class="sheet-head qp-expense-sheet-head"><div><h2 id="exTitle">${edit ? 'Edit Expense' : 'New Expense'}</h2>
       ${draft ? `<div class="draft-note" id="exDraft">Unsaved entry restored · <button type="button" class="link" id="exDraftX">Discard</button></div>` : ''}
       <div class="muted" style="font-size:13px;margin-top:3px">in <span class="reg-pick"><span id="exLedName"></span>${I.chevD}<select id="exLedger" aria-label="Register">${S.ledgers.map(l => `<option value="${esc(l.id)}" ${l.id === lid ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></span></div></div>
       <button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
-    <div class="sheet-body"><div class="form-grid">
+    <div class="sheet-body"><div class="form-grid qp-expense-fields">
       <div class="field ac c6"><label for="exDesc">Description</label><input class="input" id="exDesc" name="description" maxlength="500" placeholder="e.g. Cement 50 bags, School fee" value="${esc(v.description)}" required><div class="ac-list" role="listbox"></div></div>
-      <div class="field c3 m-full"><label for="exAmt">Gross amount (PKR)</label><input class="input big money" id="exAmt" name="amount" inputmode="decimal" placeholder="0" value="${v.amount === '' ? '' : esc(v.discount?.gross ?? v.amount)}"><div class="amount-preview" id="exPrev"></div></div>
+      <div class="field c3 m-full qp-amount-field"><label for="exAmt">Gross amount (PKR)</label><input class="input big money" id="exAmt" name="amount" inputmode="decimal" placeholder="0" value="${v.amount === '' ? '' : esc(v.discount?.gross ?? v.amount)}"><div class="amount-preview" id="exPrev"></div></div>
       <div class="field c3"><label for="exDiscountMode">Discount (optional)</label><select class="input" id="exDiscountMode"><option value="">No discount</option><option value="fixed">Fixed Rs</option><option value="percent">Percentage %</option></select></div>
       <div class="field c3"><label for="exDiscountValue">Discount value</label><input class="input" id="exDiscountValue" inputmode="decimal" placeholder="0"><div class="hint" id="exDiscountPreview"></div></div>
       <div class="field c3 m-full"><label for="exCat">Category</label><input class="input" id="exCat" name="category" placeholder="Miscellaneous" value="${esc(v.category)}" style="height:48px"><div class="hint" id="exCatHint"></div></div>
-      <div class="field c2" id="exDateF"><label for="exDate">Date</label><input class="input" type="date" id="exDate" name="date" value="${esc(v.date)}" required></div>
+      <div class="c6" id="exAtt"></div>
+      <div class="qp-form-section-label c6">ENTRY REFERENCE <span>Date, voucher and quantity</span></div><div class="field c2" id="exDateF"><label for="exDate">Date</label><input class="input" type="date" id="exDate" name="date" value="${esc(v.date)}" required></div>
       <div class="field c2" id="exVchF"><label for="exVch">Voucher</label><input class="input" id="exVch" name="voucher" maxlength="60" placeholder="Optional" value="${esc(v.voucher)}"></div>
       <div class="field c1" id="exQtyF"><label for="exQty">Qty</label><input class="input" id="exQty" name="qty" value="${esc(draft ? draft.qty : qtyUnitFmt(v.qty, v.unit))}" title="Quantity with an optional unit, e.g. 50 bags" aria-label="Quantity with an optional unit"></div>
       <div class="field c1" id="exRateF"><label for="exRate">Rate</label><input class="input money" id="exRate" name="rate" inputmode="decimal" placeholder="—" value="${v.rate !== null && v.rate !== undefined ? esc(v.rate) : ''}" title="Qty × Rate fills the amount"></div>
       <div class="field c2" id="exBasisF"><label for="exBasis">Rate basis</label><input class="input" id="exBasis" list="exBasisOptions" inputmode="numeric" placeholder="Per 1 item" value="${esc(v.rate_basis ?? '')}"><datalist id="exBasisOptions"><option value="1"><option value="10"><option value="100"><option value="1000"></datalist><small>Items covered by the quoted rate</small></div>
-      <div class="c6 chips" id="exChips"></div>
+      <div class="c6 chips" id="exChips"></div><div class="qp-form-section-label c6">OPTIONS <span>Entry type, supplier and supporting files</span></div>
       <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
         <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
       <div class="c6" id="exPlotCostField"><label class="check"><input type="checkbox" id="exPlotCost" ${v.plot_acquisition ? 'checked' : ''}> Include in Plot Cost</label><div class="hint">For acquisition costs such as registry, stamp duty and transfer fees.</div></div>
@@ -886,9 +933,8 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       <details class="c6" id="exSupplierDetails"><summary>Supplier and purchase details (optional)</summary><div class="form-grid">
       <div class="field c6"><label for="exSupplierPick">Use a supplier from this register</label><select id="exSupplierPick" class="input"><option value="">Choose an existing supplier</option></select><div class="hint" id="exSupplierStatus" role="status"></div></div>
       ${[['name','Supplier or shop'],['contact','Contact person'],['mobile','Mobile number'],['whatsapp','WhatsApp number'],['market','Market or location'],['address','Full address'],['notes','Purchase notes']].map(([key,label])=>`<div class="field c3"><label for="supplier_${key}">${label}</label><input class="input" id="supplier_${key}" value="${esc(v.supplier?.[key]||'')}"></div>`).join('')}</div></details>
-      <div class="c6" id="exAtt"></div>
     </div></div>
-    <div class="sheet-foot">
+    <div class="sheet-foot qp-expense-sheet-foot">
       ${edit ? `<button type="button" class="btn danger" id="exDel">${I.trash} Delete</button>` : `<button type="button" class="btn plain sm" id="exVoucherLink" title="Several items under one voucher (V)">${I.layers} Several items?</button>`}
       <span class="spacer"></span>
       <button type="button" class="btn" data-close>Cancel</button>
@@ -1255,14 +1301,16 @@ async function viewReport(r){
   const d = await api('ledger/' + encodeURIComponent(id));
   S.rep.data = d;
   return `
-  <div class="page-head"><div><div class="eyebrow">Statements</div><h1 class="title">Reports</h1><div class="subtitle">Print-ready PDF statements and Excel in your original format.</div></div></div>
-  <div class="report-layout">
-    <section class="card report-side">
+  <div class="page-head qp-report-heading"><div><div class="qp-report-overline">FINANCIAL DOCUMENTS / EXPORTS</div><h1 class="title">Reports<span class="qp-title-accent">.</span></h1><div class="subtitle">Build a clear statement while preserving your original Excel and PDF formats.</div></div></div>
+  <div class="qp-report-workspace"><div class="report-layout qp-report-layout">
+    <section class="card report-side qp-report-side"><div class="qp-report-panel-heading"><div class="qp-section-kicker">REPORT BUILDER</div><h2>Prepare a statement</h2><p>Choose what to include, then preview or download.</p></div>
+      <div class="qp-report-control-group"><div class="qp-report-control-heading"><span>01</span> SOURCE & PERIOD</div>
       <div class="field"><label for="rpLedger">Register</label><select class="input" id="rpLedger">${S.ledgers.map(l => `<option value="${esc(l.id)}" ${l.id === id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div>
       <div class="field"><label for="rpPeriod">Period</label><select class="input" id="rpPeriod">${periodOptions(d.items).map(([k, t]) => `<option value="${k}" ${S.rep.period === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="form-grid" id="rpCustom" style="grid-template-columns:1fr 1fr;${S.rep.period === 'custom' ? '' : 'display:none'}">
         <div class="field"><label for="rpFrom">From</label><input class="input" type="date" id="rpFrom" value="${esc(S.rep.from || '')}"></div>
         <div class="field"><label for="rpTo">To</label><input class="input" type="date" id="rpTo" value="${esc(S.rep.to || '')}"></div></div>
+      </div><div class="qp-report-control-group"><div class="qp-report-control-heading"><span>02</span> FORMAT & CONTENT</div>
       ${K.info.remote ? '' : `<div class="field"><label for="rpOutput">PDF output</label><select class="input" id="rpOutput"><option value="" ${!S.rep.book ? 'selected' : ''}>Financial report</option><option value="bills" ${S.rep.book === 'bills' ? 'selected' : ''}>Print Bills (PDF)</option><option value="combined" ${S.rep.book === 'combined' ? 'selected' : ''}>Project Report + Bills</option><option value="handover" ${S.rep.book === 'handover' ? 'selected' : ''}>Final Project Handover</option></select></div>`}
       <p class="faint" id="rpBillHelp" ${S.rep.book ? '' : 'hidden'}>Bills follow voucher order. Every attachment reference is retained. The PDF index shows included, missing and unreadable counts; check warnings before printing.</p>
       <div class="field" id="rpReportType"><span class="lbl">Report</span><div class="seg full" id="rpMode" role="group" aria-label="Report type"><button type="button" data-v="full" aria-pressed="${S.rep.mode !== 'summary'}">Full statement</button><button type="button" data-v="summary" aria-pressed="${S.rep.mode === 'summary'}">One-page summary</button></div></div>
@@ -1272,16 +1320,17 @@ async function viewReport(r){
         <label class="check"><input type="checkbox" id="rpRcpt" ${S.rep.receipts ? 'checked' : ''}> Mark entries that have receipts</label>
         ${K.info.remote ? '' : `<button class="btn plain sm" data-go="settings" data-sec-link="branding" style="align-self:flex-start;padding:0">Business name, logo &amp; signatures…</button>`}</div>
       <div class="field" id="rpNoteField"><label for="rpNotes">Notes on this report <span class="faint">(optional)</span></label><textarea class="input" id="rpNotes" rows="2" maxlength="600" placeholder="e.g. Figures checked against site vouchers.">${esc(S.rep.notes || '')}</textarea></div>
+      </div><div class="qp-report-control-group qp-report-export-group"><div class="qp-report-control-heading"><span>03</span> PREVIEW & DOWNLOAD</div>
       <div class="report-figs" id="rpFigs"></div>
       <div style="display:flex;flex-direction:column;gap:8px">
         <button class="btn primary lg" id="rpPdf">${I.pdf} Download PDF</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="rpXlsx">${I.table} Excel</button><button class="btn" id="rpOpen">${I.open} Open &amp; Print</button></div>
         <button class="btn" id="rpShare" hidden>${I.upload} Share PDF…</button>
       </div>
-      <div class="faint" style="font-size:12px;line-height:1.5">Excel keeps your original simple register layout. The PDF is a formatted statement with category summary and running balance.</div>
+      <div class="faint qp-report-footnote">Excel keeps your original simple register layout. The PDF is a formatted statement with category summary and running balance.</div></div>
     </section>
-    <section class="card preview" id="rpPreview">${MOCK ? `<div class="loading">${emptyState(I.doc, 'Statement preview', 'The live PDF preview appears here in the desktop app.')}</div>` : `<div class="loading"><span class="spinner"></span></div><iframe id="rpFrame" title="PDF preview"></iframe>`}</section>
-  </div>`;
+    <section class="card preview qp-report-preview" id="rpPreview" aria-label="PDF statement preview">${MOCK ? `<div class="loading">${emptyState(I.doc, 'Statement preview', 'The live PDF preview appears here in the desktop app.')}</div>` : `<div class="loading"><span class="spinner"></span></div><iframe id="rpFrame" title="PDF preview"></iframe>`}</section>
+  </div></div>`;
 }
 viewReport.after = () => {
   if (!S.rep?.data) return;
@@ -1378,22 +1427,22 @@ async function openContractorAgreements(lid){
   try {
     const endpoint = 'plot-commitments?' + new URLSearchParams({ledger:lid});
     let data = await api(endpoint), selected = null;
-    const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="contractorTitle">
-      <div class="sheet-head"><h2 id="contractorTitle">Contractor Agreements</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
-      <div class="sheet-body"><form id="contractorForm" class="form-grid">
-      <div class="field c6"><label for="contractorPick">Agreement</label><select class="input" id="contractorPick"></select><p id="contractorSummary" class="muted"></p></div>
+    const sheet = openSheet(`<div class="sheet qp-contractor-sheet" role="dialog" aria-modal="true" aria-labelledby="contractorTitle">
+      <div class="sheet-head qp-contractor-header"><div><div class="qp-contractor-kicker">PROJECT WORKSPACE / AGREEMENTS</div><h2 id="contractorTitle">Contractor Agreements</h2></div><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+      <div class="sheet-body qp-contractor-body"><div class="qp-contractor-intro"><div class="qp-contractor-kicker">AGREEMENTS & PAYMENTS</div><h3>Keep quotes separate from expenses.</h3><p>Choose an agreement, record its terms and link payments already in your register. Your ledger totals are not changed by agreements.</p></div><form id="contractorForm" class="form-grid qp-contractor-form"><div class="qp-contractor-step c6"><span>01</span><div><strong>Agreement details</strong><p>Contractor, scope and contract value</p></div></div>
+      <div class="field c6"><label for="contractorPick">Agreement</label><select class="input" id="contractorPick"></select><div id="contractorSummary" class="qp-contractor-metrics" aria-live="polite"></div></div>
       <div class="field c3"><label for="contractorName">Contractor</label><input class="input" id="contractorName" maxlength="120" required></div>
       <div class="field c3"><label for="contractorPhase">Work / scope or category</label><input class="input" id="contractorPhase" maxlength="120" required></div>
-      <details class="c6"><summary>Contractor contact details (optional)</summary><div class="form-grid">${[['person','Contact person'],['mobile','Mobile number'],['whatsapp','WhatsApp number'],['address','Address']].map(([key,label])=>`<div class="field c3"><label for="contractor_${key}">${label}</label><input class="input" id="contractor_${key}"></div>`).join('')}</div></details>
-      <div class="field c2"><label for="contractorAgreed">Gross agreement (Rs)</label><input class="input" id="contractorAgreed" type="number" min="0" step="1" required></div>
+      <details class="c6 qp-contractor-contact"><summary>Contractor contact details (optional)</summary><div class="form-grid">${[['person','Contact person'],['mobile','Mobile number'],['whatsapp','WhatsApp number'],['address','Address']].map(([key,label])=>`<div class="field c3"><label for="contractor_${key}">${label}</label><input class="input" id="contractor_${key}"></div>`).join('')}</div></details>
+      <div class="qp-contractor-step c6"><span>02</span><div><strong>Commercial terms</strong><p>Gross quote, discounts and certified work</p></div></div><div class="field c2 qp-contractor-amount"><label for="contractorAgreed">Gross agreement (Rs)</label><input class="input" id="contractorAgreed" type="number" min="0" step="1" required></div>
       <div class="field c2"><label for="contractorDiscountMode">Discount</label><select class="input" id="contractorDiscountMode"><option value="">None</option><option value="fixed">Fixed Rs</option><option value="percent">Percentage %</option></select></div>
       <div class="field c2"><label for="contractorDiscountValue">Discount value</label><input class="input" id="contractorDiscountValue" inputmode="decimal"><div class="hint" id="contractorDiscountPreview"></div></div>
       <div class="field c6 hint">Agreement amounts are quotes, not cash expenses. Link recorded payments below.</div>
       <div class="field c2"><label for="contractorCertified">Certified work amount (optional)</label><input class="input" id="contractorCertified" type="number" min="0" step="1"></div>
       <div class="field c2"><label for="contractorAdjustment">Agreement adjustment (optional)</label><input class="input" id="contractorAdjustment" type="number" step="1"></div>
-      <div class="field c6"><label for="contractorSearch">Find existing payments by voucher, description or amount</label><input class="input" id="contractorSearch" type="search"><div id="contractorPayments" class="list"></div></div>
-      <button type="submit" class="btn primary c6">Save agreement</button></form></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
+      <div class="qp-contractor-step c6"><span>03</span><div><strong>Linked payments & advances</strong><p>Choose existing payments without creating any new expense</p></div></div><div class="field c6 qp-contractor-payments"><label for="contractorSearch">Find existing payments by voucher, description or amount</label><input class="input" id="contractorSearch" type="search"><div id="contractorPayments" class="list"></div></div>
+      <button type="submit" class="btn primary c6 qp-contractor-save">Save agreement</button></form></div>
+      <div class="sheet-foot qp-contractor-footer"><button type="button" class="btn" data-close>Close</button></div></div>`);
     const F = id => $('#' + id, sheet);
     let payments = {};
     function paintPayments(){
@@ -1413,7 +1462,12 @@ async function openContractorAgreements(lid){
       agreementPreview();
       F('contractorCertified').value = selected?.certified ?? '';
       F('contractorAdjustment').value = selected?.adjustment ?? 0;
-      F('contractorSummary').textContent = selected ? `Cash paid ${money(selected.paid)} · Includes advances ${money(selected.advance)} · Remaining agreement ${money(selected.outstanding)} · Certified payable ${selected.due==null?'Unknown':money(selected.due)}${selected.missing.length?' · Some linked payments are unavailable':''}` : '';
+      F('contractorSummary').innerHTML = selected ? `<div class="qp-contractor-summary-grid">
+        <div><span>Cash paid</span><strong class="money">${money(selected.paid)}</strong></div>
+        <div><span>Includes advances</span><strong class="money">${money(selected.advance)}</strong></div>
+        <div><span>Agreement remaining</span><strong class="money">${money(selected.outstanding)}</strong></div>
+        <div><span>Certified payable</span><strong class="money">${selected.due==null?'Unknown':money(selected.due)}</strong></div>
+      </div>${selected.missing.length?'<p class="qp-contractor-summary-warning">Some linked payments are unavailable. Check the original register before relying on totals.</p>':''}` : '<span class="qp-contractor-summary-empty">Choose an agreement to view its payment status, or create a new one below.</span>';
       paintPayments();
     }
     function paintPicker(id=''){
@@ -1462,20 +1516,38 @@ async function openPlotBudget(lid){
   try {
     const endpoint = 'plot-budget?' + new URLSearchParams({ledger:lid});
     let data = await api(endpoint);
-    const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="budgetTitle">
-      <div class="sheet-head"><h2 id="budgetTitle">Project Budget</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
-      <div class="sheet-body"><form id="projectBudgetForm" class="form-grid"><div class="field c3"><label for="projectBudget">Total project budget (Rs)</label><input class="input" id="projectBudget" type="number" min="0" max="1000000000000" step="1"></div><button type="submit" class="btn primary c3">Save project budget</button></form><div id="projectBudgetSummary" aria-live="polite"></div><details><summary>Advanced: category budgets and commitments</summary><p class="muted">Forecast uses the larger of estimated remaining cost or outstanding commitments.</p>
+    const sheet = openSheet(`<div class="sheet qp-project-budget" role="dialog" aria-modal="true" aria-labelledby="budgetTitle">
+      <div class="sheet-head qp-budget-header"><div><div class="qp-budget-overline">PROJECT WORKSPACE / BUDGET</div><h2 id="budgetTitle">Project Budget</h2></div><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+      <div class="sheet-body qp-budget-body"><div class="qp-budget-intro"><span class="qp-budget-intro-label">FINANCIAL PLAN</span><h3>One target. A clear view of actual spending.</h3><p>Plot acquisition and construction are shown separately, without counting either twice.</p></div><form id="projectBudgetForm" class="form-grid qp-budget-target-form"><div class="field c3"><label for="projectBudget">Total project budget (Rs)</label><input class="input" id="projectBudget" type="number" min="0" max="1000000000000" step="1"></div><button type="submit" class="btn primary c3">Save project budget</button></form><div id="projectBudgetSummary" class="qp-budget-summary" aria-live="polite"></div><details class="qp-budget-advanced"><summary>Advanced: category budgets and commitments</summary><p class="muted">Forecast uses the larger of estimated remaining cost or outstanding commitments.</p>
       <div id="budgetRows"></div><form id="budgetForm" class="form-grid">
       <div class="field c6"><label for="budgetPhase">Phase or expense category</label><input class="input" id="budgetPhase" list="budgetPhases" maxlength="120" required><datalist id="budgetPhases"></datalist></div>
       <div class="field c3"><label for="budgetAmount">Budget (Rs)</label><input class="input" id="budgetAmount" type="number" min="0" max="1000000000000" step="1"></div>
       <div class="field c3"><label for="budgetRemaining">Estimated remaining (Rs)</label><input class="input" id="budgetRemaining" type="number" min="0" max="1000000000000" step="1"></div>
       <button type="submit" class="btn primary c6">Save assumptions</button></form></details></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
+      <div class="sheet-foot qp-budget-footer"><button type="button" class="btn" data-close>Close</button></div></div>`);
     const F = id => $('#' + id, sheet);
     const value = amount => amount == null ? '—' : money(amount);
     const renderBudget = () => {
       F('projectBudget').value=data.target ?? '';
-      F('projectBudgetSummary').innerHTML=`<p><b>Actual Total Project Cost: ${value(data.actual)}</b> · Budget remaining: ${value(data.remaining)} · Budget used: ${data.used_percent == null ? '—' : data.used_percent.toFixed(1)+'%'}</p><p>Plot Purchase Price: ${value(data.purchase_price)} · Acquisition Fees: ${value(data.acquisition_fees)} · Total Plot Acquisition Cost: ${value(data.plot_cost)} · Construction &amp; Other Expenses: ${value(data.construction_cost)}</p>`;
+      const percent = data.used_percent == null ? '—' : data.used_percent.toFixed(1)+'%';
+      const progressWidth = data.used_percent == null ? 0 : Math.max(0,Math.min(100,data.used_percent));
+      F('projectBudgetSummary').innerHTML = `
+        <div class="qp-budget-kpis">
+          <div class="qp-budget-kpi primary"><span>Actual total project cost</span><strong class="money">${value(data.actual)}</strong><small>All project spending</small></div>
+          <div class="qp-budget-kpi"><span>Budget target</span><strong class="money">${value(data.target)}</strong><small>Set using the field above</small></div>
+          <div class="qp-budget-kpi"><span>Budget remaining</span><strong class="money">${value(data.remaining)}</strong><small>Against the overall target</small></div>
+        </div>
+        <div class="qp-budget-utilization" aria-label="Budget used: ${percent}">
+          <div class="qp-budget-utilization-head"><span>Budget used</span><strong>${percent}</strong></div>
+          <div class="qp-budget-track"><i style="width:${progressWidth}%"></i></div>
+        </div>
+        <div class="qp-budget-breakdown">
+          <div><span>Plot purchase price</span><strong class="money">${value(data.purchase_price)}</strong></div>
+          <div><span>Acquisition fees</span><strong class="money">${value(data.acquisition_fees)}</strong></div>
+          <div><span>Total plot acquisition</span><strong class="money">${value(data.plot_cost)}</strong></div>
+          <div><span>Construction &amp; other expenses</span><strong class="money">${value(data.construction_cost)}</strong></div>
+        </div>`;
+
       F('budgetRows').innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Phase</th><th>Budget</th><th>Actual</th><th>Outstanding commitments</th><th>Estimated remaining</th><th>Forecast</th></tr></thead><tbody>${data.items.map((row,index) =>
         `<tr><td><button type="button" class="link" data-budget-index="${index}">${esc(row.phase)}</button></td><td>${value(row.budget)}</td><td>${value(row.actual)}</td><td>${value(row.committed)}</td><td>${value(row.remaining)}</td><td>${value(row.forecast)}</td></tr>`).join('')}</tbody></table></div>`;
       F('budgetPhases').innerHTML = data.items.map(row => `<option value="${esc(row.phase)}"></option>`).join('');
@@ -1516,6 +1588,18 @@ async function openNeedsAttention(lid){
     const groups = {'Missing Receipts':['No receipt attached','Receipt file missing or damaged'], 'Possible Duplicates':['Possible duplicate expense','Same receipt file linked to another entry'], 'Sync Conflicts':['Android sync conflict'], 'Receipt Not Required':['Receipt not required']};
     const kind = $('#attentionKind', sheet), rows = $('#attentionRows', sheet);
     kind.innerHTML = '<option value="">All checks</option>' + Object.keys(groups).map(name => `<option>${esc(name)}</option>`).join('');
+    const openReviewedEntry = async (id, focusAtt = false) => {
+      try {
+        const {items} = await api('ledger/' + encodeURIComponent(lid));
+        if (!sheet.isConnected) return;
+        const entry = items.find(item => item.id === id);
+        if (!entry) { toast({text:'This entry is no longer in the register.',err:true}); return; }
+        closeSheet(true);
+        await openExpense({ledgerId:lid,item:entry,focusAtt});
+      } catch (err) {
+        if (sheet.isConnected) toast({text:err.message,err:true});
+      }
+    };
     const paint = () => {
       const found = all.filter(row => kind.value ? row.flags.some(flag => groups[kind.value]?.includes(flag)) : !row.flags.includes('Receipt not required'));
       rows.replaceChildren();
@@ -1530,14 +1614,12 @@ async function openNeedsAttention(lid){
         button.append(title, detail);
         button.onclick = () => {
           if (row.title){ closeSheet(true); K.openProjectFile(lid, {supporting:true}); return; }
-          const entry = itemById(row.id);
-          if (entry && S.led?.id === lid){ closeSheet(true); openExpense({item:entry}); }
-          else toast({text:'Open the register again to refresh this entry.',err:true});
+          openReviewedEntry(row.id);
         };
         fragment.append(button);
         if (row.flags.includes('No receipt attached')){
           const add=document.createElement('button');add.type='button';add.className='btn sm';add.textContent='Add receipt';
-          add.onclick=()=>{const entry=itemById(row.id);if(entry && S.led?.id===lid){closeSheet(true);openExpense({item:entry,focusAtt:true});}else toast({text:'Open the register again to refresh this entry.',err:true});};fragment.append(add);
+          add.onclick=()=>openReviewedEntry(row.id,true);fragment.append(add);
         }
         if (row.flags.includes('No receipt attached') || row.flags.includes('Receipt not required')){
           const optional=row.flags.includes('Receipt not required'), action=document.createElement('button');
@@ -1613,13 +1695,71 @@ function toast(o){
 }
 
 async function openEntryPreview(item){
- try{
-  const [receipts,history]=await Promise.all([api('expense/'+encodeURIComponent(item.id)+'/attachments'),api('expense/'+encodeURIComponent(item.id)+'/history')]);
-  const details=item.supplier||{},fields=[['Supplier',details.name],['Contact',details.contact],['Mobile',details.mobile],['WhatsApp',details.whatsapp],['Market / location',details.market],['Address',details.address],['Purchase notes',details.notes]];
-  const sheet=openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="entryPreviewTitle"><div class="sheet-head"><h2 id="entryPreviewTitle">Entry Preview</h2><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div><div class="sheet-body"><h3>${esc(item.description)}</h3><p>${esc(fdate(item.date))} · ${esc(item.voucher||'No voucher')} · ${esc(item.category)}</p><p>Type: ${item.direction==='adjustment'?'Adjustment (subtract)':'Expense'} · Quantity: ${esc(qtyUnitFmt(item.qty,item.unit))} · Rate: ${item.rate==null?'—':esc(item.rate)+' per '+esc(item.rate_basis??1)} · Plot cost: ${item.plot_acquisition?'Included':'Not included'}</p><p>Gross ${money(item.discount?.gross??item.amount)} · Discount ${money(item.discount?.discount??0)} · Net payable ${money(item.amount)}</p>${fields.filter(([,v])=>v).map(([k,v])=>`<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('')}<p>Receipts: ${receipts.items.length} <button class="btn sm" id="entryPreviewReceipts" ${receipts.items.length?'':'disabled'}>View receipts</button></p><h3>History</h3>${history.items.length?history.items.map(e=>`<p>${esc(entryTimestampLabel(e.at))} · ${esc(e.summary)} · ${esc(e.source||'Unknown')}${e.changes?.length?'<br>'+e.changes.map(c=>esc(c.field)+': '+esc(typeof c.before==='object'?JSON.stringify(c.before):c.before??'—')+' → '+esc(typeof c.after==='object'?JSON.stringify(c.after):c.after??'—')).join('<br>'):''}</p>`).join(''):'<p>No history recorded.</p>'}</div><div class="sheet-foot"><button class="btn" data-close>Close</button></div></div>`);
-  $('#entryPreviewReceipts',sheet).onclick=()=>K.viewAttachments(receipts.items,0,{readOnly:true});
- }catch(err){toast({text:err.message,err:true});}
+  try {
+    const [receipts,history]=await Promise.all([
+      api('expense/'+encodeURIComponent(item.id)+'/attachments'),
+      api('expense/'+encodeURIComponent(item.id)+'/history')
+    ]);
+    const details=item.supplier||{};
+    const fields=[['Supplier',details.name],['Contact',details.contact],['Mobile',details.mobile],
+      ['WhatsApp',details.whatsapp],['Market / location',details.market],['Address',details.address],
+      ['Purchase notes',details.notes]];
+    const detailRow=(label,value)=>`<div class="qp-preview-kv"><dt>${esc(label)}</dt><dd>${esc(value==null||value===''?'—':value)}</dd></div>`;
+    const historyRows=history.items.length ? history.items.map(e=>`
+      <li class="qp-preview-history-item">
+        <span class="qp-preview-history-dot" aria-hidden="true"></span>
+        <div><strong>${esc(e.summary)}</strong><span>${esc(entryTimestampLabel(e.at))} · ${esc(e.source||'Unknown')}</span>
+          ${e.changes?.length ? `<div class="qp-preview-changes">${e.changes.map(c=>`
+            <p>${esc(c.field)}: ${esc(typeof c.before==='object'?JSON.stringify(c.before):c.before??'—')} → ${esc(typeof c.after==='object'?JSON.stringify(c.after):c.after??'—')}</p>`).join('')}</div>` : ''}
+        </div>
+      </li>`).join('') : '<li class="qp-preview-history-empty">No history recorded.</li>';
+    const sheet=openSheet(`
+      <div class="sheet qp-entry-preview" role="dialog" aria-modal="true" aria-labelledby="entryPreviewTitle">
+        <div class="sheet-head qp-preview-topbar">
+          <div><div class="qp-preview-overline">READ-ONLY / ENTRY INSPECTOR</div><h2 id="entryPreviewTitle">Entry Preview</h2></div>
+          <button class="icon-btn" data-close aria-label="Close">${I.x}</button>
+        </div>
+        <div class="sheet-body qp-preview-body">
+          <section class="qp-preview-intro">
+            <span class="qp-preview-tag">${item.direction==='adjustment'?'ADJUSTMENT':'EXPENSE ENTRY'}</span>
+            <h3>${esc(item.description)}</h3>
+            <p>${esc(fdate(item.date))} · ${esc(item.voucher||'No voucher')} · ${esc(item.category||'Uncategorized')}</p>
+          </section>
+          <section class="qp-preview-amount" aria-label="Recorded financial amount">
+            <span class="qp-preview-label">NET PAYABLE</span><div class="qp-preview-big money">${money(item.amount)}</div>
+            <div class="qp-preview-amount-breakdown">
+              <div><span>Gross</span><strong class="money">${money(item.discount?.gross??item.amount)}</strong></div>
+              <div><span>Discount</span><strong class="money">${money(item.discount?.discount??0)}</strong></div>
+              <div><span>Net payable</span><strong class="money">${money(item.amount)}</strong></div>
+            </div>
+          </section>
+          <section class="qp-preview-section">
+            <h4>Purchase information</h4>
+            <dl class="qp-preview-details">
+              ${detailRow('Type',item.direction==='adjustment'?'Adjustment (subtract)':'Expense')}
+              ${detailRow('Quantity',qtyUnitFmt(item.qty,item.unit))}
+              ${detailRow('Rate',item.rate==null?'—':item.rate+' per '+(item.rate_basis??1))}
+              ${detailRow('Plot cost',item.plot_acquisition?'Included':'Not included')}
+              ${item.created_at?detailRow('Originally created',entryTimestampLabel(item.created_at)):''}
+              ${item.updated_at?detailRow('Last updated',entryTimestampLabel(item.updated_at)):''}
+              ${fields.filter(([,v])=>v).map(([k,v])=>detailRow(k,v)).join('')}
+            </dl>
+          </section>
+          <section class="qp-preview-section qp-preview-receipts">
+            <div class="qp-preview-section-head"><div><h4>Receipts & documents</h4><p>${receipts.items.length} attached ${receipts.items.length===1?'receipt':'receipts'}</p></div>
+              <button class="btn sm" id="entryPreviewReceipts" ${receipts.items.length?'':'disabled'}>View receipts</button></div>
+          </section>
+          <section class="qp-preview-section">
+            <h4>Change history</h4>
+            <ol class="qp-preview-history">${historyRows}</ol>
+          </section>
+        </div>
+        <div class="sheet-foot qp-preview-foot"><span class="qp-preview-readonly">Read-only preview · no changes made</span><button class="btn" data-close>Close</button></div>
+      </div>`);
+    $('#entryPreviewReceipts',sheet).onclick=()=>K.viewAttachments(receipts.items,0,{readOnly:true});
+  } catch(err) { toast({text:err.message,err:true}); }
 }
+
 /* ---------- Global events ---------- */
 document.addEventListener('click', async e => {
   const t = e.target;

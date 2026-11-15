@@ -78,8 +78,8 @@ K.attachSection = function(host, {expenseId} = {}){
   const st = {items: [], pending: [], compress: multi, confirm: null, busy: false};
   host.innerHTML = `<div class="att" aria-label="Bills and receipts">
     <div class="att-head"><span class="lbl">Bills &amp; Receipts <span class="att-count" hidden></span></span><span class="spacer"></span>
-      ${multi ? `<label class="btn sm att-btn">${ico.cam}<span>Take Photo</span><input type="file" accept="image/*" capture="environment" hidden data-pick></label>` : ''}
-      <label class="btn sm att-btn">${multi ? ico.file : ico.clip}<span>${multi ? 'Choose File' : 'Add Bill or Receipt'}</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" multiple hidden data-pick></label></div>
+      ${multi ? `<button type="button" class="btn sm att-btn" data-open-picker="camera">${ico.cam}<span>Take Photo</span></button><input type="file" accept="image/*" capture="environment" hidden data-pick="camera">` : ''}
+      <button type="button" class="btn sm att-btn" data-open-picker="files">${multi ? ico.file : ico.clip}<span>${multi ? 'Choose File' : 'Add Bill or Receipt'}</span></button><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" multiple hidden data-pick="files"></div>
     <div class="att-grid" role="list"></div>
     <div class="att-foot" hidden><label class="check"><input type="checkbox" data-compress ${multi ? 'checked' : ''}> <span>Compress photos <span class="muted">— smaller files, receipt stays readable</span></span></label><span class="muted att-note"></span></div>
     <div class="att-drop" hidden>Drop bills or receipts here</div></div>`;
@@ -111,9 +111,10 @@ K.attachSection = function(host, {expenseId} = {}){
     }
     draw();
   };
-  host.addEventListener('change', e => { if (e.target.matches('[data-pick]')){ add([...e.target.files]); e.target.value = ''; } if (e.target.matches('[data-compress]')) st.compress = e.target.checked; });
-  host.addEventListener('click', e => {
+  host.onchange = e => { if (e.target.matches('[data-pick]')){ add([...e.target.files]); e.target.value = ''; } if (e.target.matches('[data-compress]')) st.compress = e.target.checked; };
+  host.onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.openPicker){ $(`[data-pick="${t.dataset.openPicker}"]`, host).click(); return; }
     if (t.dataset.view){ const all = [...st.items, ...st.pending.map(p => ({id: null, name: p.file.name, size: p.file.size, mime: p.file.type || (/\.pdf$/i.test(p.file.name) ? 'application/pdf' : 'image/jpeg'), local: p.url || URL.createObjectURL(p.file)}))];
       const idx = t.dataset.view[0] === 'a' ? +t.dataset.view.slice(1) : st.items.length + +t.dataset.view.slice(1);
       K.viewAttachments(all, idx, {onChange: reload}); }
@@ -122,11 +123,11 @@ K.attachSection = function(host, {expenseId} = {}){
     if (t.dataset.rm != null){ st.confirm = st.items[+t.dataset.rm].id; draw(); $('[data-keep]', grid)?.focus(); }
     if (t.hasAttribute('data-keep')){ st.confirm = null; draw(); }
     if (t.dataset.rmYes){ const a = st.items.find(x => x.id === t.dataset.rmYes); st.confirm = null; removeOne(a, reload); }
-  });
+  };
   // drag & drop onto the sheet section (desktop)
-  host.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')){ e.preventDefault(); e.stopPropagation(); host.classList.add('drag'); } });
-  host.addEventListener('dragleave', e => { if (!host.contains(e.relatedTarget)) host.classList.remove('drag'); });
-  host.addEventListener('drop', e => { if (e.dataTransfer.files.length){ e.preventDefault(); e.stopPropagation(); host.classList.remove('drag'); add([...e.dataTransfer.files]); } });
+  host.ondragover = e => { if ([...e.dataTransfer.types].includes('Files')){ e.preventDefault(); e.stopPropagation(); host.classList.add('drag'); } };
+  host.ondragleave = e => { if (!host.contains(e.relatedTarget)) host.classList.remove('drag'); };
+  host.ondrop = e => { if (e.dataTransfer.files.length){ e.preventDefault(); e.stopPropagation(); host.classList.remove('drag'); add([...e.dataTransfer.files]); } };
   async function reload(){ if (!expenseId) return draw(); try { st.items = await list(expenseId); } catch(e){} draw(); }
   reload();
   return {

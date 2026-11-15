@@ -1,3 +1,9 @@
+## Windows Quiet Precision integration candidate
+
+Continue from `codex/windows-quiet-precision-integration`; the published baseline remains Windows 2.6.9 sequence 20. The redesign from drafts #6 and #7 was applied selectively to the published source. The affected UI workflows and evidence are in `PROGRESS.md` and `docs/ux-evidence/windows-quiet-precision-integration/README.md`. The review uses disposable data. Keep new release numbers, signing and installation separate from these preview builds.
+
+Unsigned packaged candidate: `J:/KharchaBook_Archive/Disposable_Test_Work/Windows-Quiet-Precision-Integration/unsigned-packaged-ecbd62ac/dist/KharchaBook/KharchaBook.exe`. It passed the focused packaged workflows and restart preservation with review fixture `packaged-check-031ce428`. The candidate retained the 2.6.9 display version for testing. No new signed version or sequence is assigned.
+
 ## Windows 2.6.9 stable — published
 
 Windows 2.6.9 sequence 20 was published as [Latest stable](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.9) on 2026-11-15 from frozen source commit `dc055a40f93f6348203d0e6d63bb8bef43438d51`. Preserve the existing signed payload and its issuance record. All five focused workflows in `windows/tests/e2e_daily_expense_windows.cjs` passed against both source and the exact packaged candidate.

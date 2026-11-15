@@ -23,10 +23,33 @@ async function viewSettings(r){
   const allowed = REMOTE() ? ['general','phone','about'] : SECTIONS.map(s => s[0]);
   if (!allowed.includes(sec)) sec = 'general';
   const body = await SECTION[sec].html();
-  return `<div class="page-head"><div><div class="eyebrow">Preferences</div><h1 class="title">Settings</h1></div></div>
-  <div class="settings-layout">
-    <nav class="settings-nav" aria-label="Settings sections">${SECTIONS.filter(s => allowed.includes(s[0])).map(([k,t,ic]) => `<button class="side-item ${k===sec?'active':''}" data-sec="${k}" ${k===sec?'aria-current="page"':''}>${ic}<span>${t}</span></button>`).join('')}</nav>
-    <div class="settings-body" id="secBody" data-current="${sec}">${body}</div>
+  const title = SECTIONS.find(s => s[0] === sec)?.[1] || 'General';
+  const descriptions = {
+    general: 'Appearance and everyday entry preferences.',
+    categories: 'Keep expense categories clear and consistent.',
+    backup: 'Protect your books and manage recovery options.',
+    phone: 'Manage companion access and trusted connections.',
+    branding: 'Control how your reports are presented.',
+    data: 'Review the history of your financial records.',
+    updates: 'Check signed software updates and their status.',
+    about: 'Details about this KharchaBook installation.'
+  };
+  return `<div class="qp-settings-page">
+    <div class="page-head qp-settings-heading">
+      <div><div class="qp-settings-overline">YOUR WORKSPACE / PREFERENCES</div><h1 class="title">Settings<span class="qp-title-accent">.</span></h1>
+        <div class="subtitle">Personalize your experience without changing your financial records.</div></div>
+    </div>
+    <div class="settings-layout qp-settings-layout">
+      <nav class="settings-nav qp-settings-nav" aria-label="Settings sections">
+        <div class="qp-settings-nav-label">PREFERENCES</div>
+        ${SECTIONS.filter(s => allowed.includes(s[0])).map(([k,t,ic]) => `<button class="side-item ${k===sec?'active':''}" data-sec="${k}" ${k===sec?'aria-current="page"':''}>${ic}<span>${t}</span></button>`).join('')}
+      </nav>
+      <section class="qp-settings-main" aria-label="${esc(title)} settings">
+        <div class="qp-settings-section-heading"><div><div class="qp-settings-eyebrow">SETTINGS / ${esc(title.toUpperCase())}</div>
+          <h2>${esc(title)}</h2><p>${esc(descriptions[sec] || '')}</p></div></div>
+        <div class="settings-body" id="secBody" data-current="${sec}">${body}</div>
+      </section>
+    </div>
   </div>`;
 }
 viewSettings.after = () => {

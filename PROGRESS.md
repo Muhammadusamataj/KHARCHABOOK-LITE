@@ -1,5 +1,15 @@
 # KharchaBook development progress
 
+## Windows Quiet Precision integration — 2026-11-15
+
+The Windows review branch applies the UI from drafts #6 and #7 to the published 2.6.9 source, preserving today's net spending, register balances, supplier lookup, voucher response protection, Save & New and shared Undo. The existing Dashboard, Register, Add/Edit, Entry Preview, Reports, Settings, Budget, Contractors, Schedule and Project File are styled together. Needs Attention now opens the correct entry and focuses Add Receipt from its own screen. The receipt controls in Add/Edit are keyboard buttons near amount and category.
+
+The source app passed the focused Windows daily-entry workflows and 18 viewport/financial assertions. Filtered Excel and PDF used identical dates and kept the ledger unchanged. All eight Settings sections, Back Up Now, Verify, Merge and Replace passed with original ledger and entry IDs, vouchers, timestamps, totals, and both attachment hashes. Project-tool checks exercised contractor advance linking, budget values, a month-only milestone and a progress photo, and independent document upload without an expense or byte changes.
+
+[Matched 1280 × 800 light/dark evidence for 11 screens](docs/ux-evidence/windows-quiet-precision-integration/README.md) records the real local Windows application served from source. The candidate checks Settings text contrast in both system themes. A broader native DPI and signed upgrade check for the new candidate remains open.
+
+The unsigned packaged Windows EXE also passed the six focused daily workflows and a restart on a new isolated database. It retained the database path, original IDs, amounts, vouchers, creation timestamps and exact receipt SHA-256. The packaged web assets matched the reviewed files. Executable SHA-256 is `7ff5856c8d696344d6f556f3c7a834246d3dc90251ef7e9ee2d77ac0b6d5a490`. An initial packaged test timed out while waiting for the file chooser. The same binary passed after sending Enter through the focused button locator. No production update was issued.
+
 ## Windows expense entry supplier picker
 
 Source work on `codex/windows-expense-supplier-picker`. Add/Edit Expense now loads supplier choices from the selected register when the optional section opens. It groups identical supplier details, keeps distinct contacts and locations available, and leaves typed fields alone when changing registers. The form can still accept manual supplier details if the history is unavailable.

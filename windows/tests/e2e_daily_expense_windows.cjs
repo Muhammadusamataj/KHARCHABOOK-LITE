@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+const { readFileSync } = require('node:fs');
 const { chromium } = require(process.env.QP_PLAYWRIGHT);
 const base = 'http://127.0.0.1:19053';
 const date = process.env.KB_FIXTURE_DATE;
@@ -39,7 +41,7 @@ const options = field => field.locator('option').allTextContents();
     page.on('pageerror', error => errors.push(error.message));
     page.setDefaultTimeout(8000);
     await page.goto(base);
-    assert.match(await page.locator('.hero .metric-sub').innerText(), /Today Rs 1,150/);
+    assert.match((await page.locator('.hero').innerText()).replace(/\s+/g, ' '), /Today Rs 1,150/);
     assert.match(await page.locator(`[data-ledger="${a}"]`).filter({hasText:'Balance'}).innerText(), /Balance Rs 5,950/);
     console.log('PASS today and register balance preserve signed adjustments and opening amounts');
 
@@ -59,6 +61,12 @@ const options = field => field.locator('option').allTextContents();
     await page.fill('#exVch','V99');
     await page.fill('#supplier_name','New Fixture Shop');
     await page.locator('#exDir [data-v="adjustment"]').click();
+    if (process.env.QP_RECEIPT) {
+      const attach = page.getByRole('button', {name:'Add Bill or Receipt',exact:true});
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), attach.press('Enter')]);
+      await chooser.setFiles(process.env.QP_RECEIPT);
+      await page.locator('#exAtt .att-tile.pending').waitFor();
+    }
     const saved = page.waitForResponse(r => r.url().endsWith('/api/expenses') && r.request().method()==='POST');
     await page.locator('#exAgain').click();
     assert.ok((await saved).ok());
@@ -70,6 +78,16 @@ const options = field => field.locator('option').allTextContents();
     const posted = (await data('ledger/' + b)).items.find(row => row.description==='Daily adjustment entry');
     assert.equal(posted.direction,'adjustment');
     assert.equal(posted.supplier.name,'New Fixture Shop');
+    if (process.env.QP_RECEIPT) {
+      const attachments = (await data('expense/' + posted.id + '/attachments')).items;
+      assert.equal(attachments.length, 1);
+      const receipt = await fetch(base + '/api/attachment/' + attachments[0].id, {headers:{'X-KB':'1'}});
+      assert.ok(receipt.ok);
+      const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+      assert.equal(sha(Buffer.from(await receipt.arrayBuffer())), sha(readFileSync(process.env.QP_RECEIPT)));
+      assert.equal(await page.locator('#exAtt .att-tile.pending').count(), 0);
+      console.log('PASS keyboard file chooser and exact attachment bytes after Save & New');
+    }
     await pick.locator('option', {hasText:'New Fixture Shop'}).waitFor({state:'attached'});
     console.log('PASS selected-register suppliers, deliberate reuse, manual details and Save & New reset');
     await page.locator('#exForm .sheet-foot [data-close]').click();
