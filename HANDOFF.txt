@@ -1,6 +1,6 @@
 ## Latest checkpoint — Windows native backup folder picker
 
-Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Windows-only GO for release-candidate preparation. Actual 125%/150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. Evidence and local screenshot hashes are in windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md.
+Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Actual 125% display scaling passed on the packaged app and native picker. Windows-only GO for release-candidate preparation. Actual 150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. See windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md for evidence and local screenshots.
 
 ## Quiet Precision Android register refinement — 2026-11-15
 

@@ -2,7 +2,9 @@
 
 ## Windows native backup folder picker acceptance
 
-Gate C passed in the packaged Windows 2.6.8 app using its actual native dialog and a disposable database. Folder A saved and persisted, Cancel left Folder A unchanged, and Folder B saved and persisted. The parity matrix now records 127 direct passes, 2 equivalent controls, 0 failures and 480 not individually verified. All four Windows release-critical gates pass. Windows-only GO for release-candidate preparation with actual Windows scaling and native Android verification still open. [Evidence and screenshot hashes](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md#actual-windows-folder-picker-acceptance).
+Gate C passed in the packaged Windows 2.6.8 app using its actual native dialog and a disposable database. Folder A saved and persisted, Cancel left Folder A unchanged, and Folder B saved and persisted. The parity matrix now records 127 direct passes, 2 equivalent controls, 0 failures and 480 not individually verified. All four Windows release-critical gates pass. Windows-only GO for release-candidate preparation. [Picker evidence and screenshot hashes](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md#actual-windows-folder-picker-acceptance).
+
+Actual 125% Windows display scaling passed for Dashboard, Register, Add/Edit Expense, Backup Settings and the native folder picker. Save and Cancel were visible and unobstructed, and the synthetic ledger stayed identical. Actual 150% and native Android verification remain open. [125% evidence](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md#actual-windows-125-display-scaling).
 
 ## Quiet Precision Android register refinement — 2026-11-15
 
