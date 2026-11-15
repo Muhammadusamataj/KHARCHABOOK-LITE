@@ -1516,13 +1516,71 @@ function toast(o){
 }
 
 async function openEntryPreview(item){
- try{
-  const [receipts,history]=await Promise.all([api('expense/'+encodeURIComponent(item.id)+'/attachments'),api('expense/'+encodeURIComponent(item.id)+'/history')]);
-  const details=item.supplier||{},fields=[['Supplier',details.name],['Contact',details.contact],['Mobile',details.mobile],['WhatsApp',details.whatsapp],['Market / location',details.market],['Address',details.address],['Purchase notes',details.notes]];
-  const sheet=openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="entryPreviewTitle"><div class="sheet-head"><h2 id="entryPreviewTitle">Entry Preview</h2><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div><div class="sheet-body"><h3>${esc(item.description)}</h3><p>${esc(fdate(item.date))} · ${esc(item.voucher||'No voucher')} · ${esc(item.category)}</p><p>Type: ${item.direction==='adjustment'?'Adjustment (subtract)':'Expense'} · Quantity: ${esc(qtyUnitFmt(item.qty,item.unit))} · Rate: ${item.rate==null?'—':esc(item.rate)+' per '+esc(item.rate_basis??1)} · Plot cost: ${item.plot_acquisition?'Included':'Not included'}</p><p>Gross ${money(item.discount?.gross??item.amount)} · Discount ${money(item.discount?.discount??0)} · Net payable ${money(item.amount)}</p>${fields.filter(([,v])=>v).map(([k,v])=>`<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('')}<p>Receipts: ${receipts.items.length} <button class="btn sm" id="entryPreviewReceipts" ${receipts.items.length?'':'disabled'}>View receipts</button></p><h3>History</h3>${history.items.length?history.items.map(e=>`<p>${esc(entryTimestampLabel(e.at))} · ${esc(e.summary)} · ${esc(e.source||'Unknown')}${e.changes?.length?'<br>'+e.changes.map(c=>esc(c.field)+': '+esc(typeof c.before==='object'?JSON.stringify(c.before):c.before??'—')+' → '+esc(typeof c.after==='object'?JSON.stringify(c.after):c.after??'—')).join('<br>'):''}</p>`).join(''):'<p>No history recorded.</p>'}</div><div class="sheet-foot"><button class="btn" data-close>Close</button></div></div>`);
-  $('#entryPreviewReceipts',sheet).onclick=()=>K.viewAttachments(receipts.items,0,{readOnly:true});
- }catch(err){toast({text:err.message,err:true});}
+  try {
+    const [receipts,history]=await Promise.all([
+      api('expense/'+encodeURIComponent(item.id)+'/attachments'),
+      api('expense/'+encodeURIComponent(item.id)+'/history')
+    ]);
+    const details=item.supplier||{};
+    const fields=[['Supplier',details.name],['Contact',details.contact],['Mobile',details.mobile],
+      ['WhatsApp',details.whatsapp],['Market / location',details.market],['Address',details.address],
+      ['Purchase notes',details.notes]];
+    const detailRow=(label,value)=>`<div class="qp-preview-kv"><dt>${esc(label)}</dt><dd>${esc(value==null||value===''?'—':value)}</dd></div>`;
+    const historyRows=history.items.length ? history.items.map(e=>`
+      <li class="qp-preview-history-item">
+        <span class="qp-preview-history-dot" aria-hidden="true"></span>
+        <div><strong>${esc(e.summary)}</strong><span>${esc(entryTimestampLabel(e.at))} · ${esc(e.source||'Unknown')}</span>
+          ${e.changes?.length ? `<div class="qp-preview-changes">${e.changes.map(c=>`
+            <p>${esc(c.field)}: ${esc(typeof c.before==='object'?JSON.stringify(c.before):c.before??'—')} → ${esc(typeof c.after==='object'?JSON.stringify(c.after):c.after??'—')}</p>`).join('')}</div>` : ''}
+        </div>
+      </li>`).join('') : '<li class="qp-preview-history-empty">No history recorded.</li>';
+    const sheet=openSheet(`
+      <div class="sheet qp-entry-preview" role="dialog" aria-modal="true" aria-labelledby="entryPreviewTitle">
+        <div class="sheet-head qp-preview-topbar">
+          <div><div class="qp-preview-overline">READ-ONLY / ENTRY INSPECTOR</div><h2 id="entryPreviewTitle">Entry Preview</h2></div>
+          <button class="icon-btn" data-close aria-label="Close">${I.x}</button>
+        </div>
+        <div class="sheet-body qp-preview-body">
+          <section class="qp-preview-intro">
+            <span class="qp-preview-tag">${item.direction==='adjustment'?'ADJUSTMENT':'EXPENSE ENTRY'}</span>
+            <h3>${esc(item.description)}</h3>
+            <p>${esc(fdate(item.date))} · ${esc(item.voucher||'No voucher')} · ${esc(item.category||'Uncategorized')}</p>
+          </section>
+          <section class="qp-preview-amount" aria-label="Recorded financial amount">
+            <span class="qp-preview-label">NET PAYABLE</span><div class="qp-preview-big money">${money(item.amount)}</div>
+            <div class="qp-preview-amount-breakdown">
+              <div><span>Gross</span><strong class="money">${money(item.discount?.gross??item.amount)}</strong></div>
+              <div><span>Discount</span><strong class="money">${money(item.discount?.discount??0)}</strong></div>
+              <div><span>Net payable</span><strong class="money">${money(item.amount)}</strong></div>
+            </div>
+          </section>
+          <section class="qp-preview-section">
+            <h4>Purchase information</h4>
+            <dl class="qp-preview-details">
+              ${detailRow('Type',item.direction==='adjustment'?'Adjustment (subtract)':'Expense')}
+              ${detailRow('Quantity',qtyUnitFmt(item.qty,item.unit))}
+              ${detailRow('Rate',item.rate==null?'—':item.rate+' per '+(item.rate_basis??1))}
+              ${detailRow('Plot cost',item.plot_acquisition?'Included':'Not included')}
+              ${item.created_at?detailRow('Originally created',entryTimestampLabel(item.created_at)):''}
+              ${item.updated_at?detailRow('Last updated',entryTimestampLabel(item.updated_at)):''}
+              ${fields.filter(([,v])=>v).map(([k,v])=>detailRow(k,v)).join('')}
+            </dl>
+          </section>
+          <section class="qp-preview-section qp-preview-receipts">
+            <div class="qp-preview-section-head"><div><h4>Receipts & documents</h4><p>${receipts.items.length} attached ${receipts.items.length===1?'receipt':'receipts'}</p></div>
+              <button class="btn sm" id="entryPreviewReceipts" ${receipts.items.length?'':'disabled'}>View receipts</button></div>
+          </section>
+          <section class="qp-preview-section">
+            <h4>Change history</h4>
+            <ol class="qp-preview-history">${historyRows}</ol>
+          </section>
+        </div>
+        <div class="sheet-foot qp-preview-foot"><span class="qp-preview-readonly">Read-only preview · no changes made</span><button class="btn" data-close>Close</button></div>
+      </div>`);
+    $('#entryPreviewReceipts',sheet).onclick=()=>K.viewAttachments(receipts.items,0,{readOnly:true});
+  } catch(err) { toast({text:err.message,err:true}); }
 }
+
 /* ---------- Global events ---------- */
 document.addEventListener('click', async e => {
   const t = e.target;
