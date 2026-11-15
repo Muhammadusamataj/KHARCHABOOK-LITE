@@ -8,6 +8,8 @@ Save & New now clears supplier fields and resets Adjustment to Expense for the n
 
 Voucher metadata and Quick Entry save responses are scoped to the register and form that requested them. Switching registers removes the previous automatic voucher and hides its suggestion buttons while the current register loads. A voucher typed or explicitly selected by the user stays available for review.
 
+Single-entry deletion now uses the existing Undo window whether it starts in the register or the Edit Expense form. A failed delete request restores the row if it is still in its visible register. The existing Recently Deleted history still handles recovery once the deletion is committed.
+
 This is a local development change. Testing is deferred at the owner's request.
 
 ## Windows native backup folder picker acceptance

@@ -681,17 +681,52 @@ function inlineEdit(td){
   inp.addEventListener('blur', () => setTimeout(() => finish(true), 0));
 }
 
-/* delete with undo (deletion is committed after the toast expires) */
-function deleteItem(id){
-  const idx = S.items.findIndex(x => x.id === id); if (idx < 0) return;
-  const item = S.items[idx]; const ledgerId = S.led.id;
-  S.items.splice(idx, 1); paintTable(); paintStrip();
-  const commit = async () => { if (!S.pending.has(id)) return; S.pending.delete(id); try { await api('expense/' + encodeURIComponent(id), {method:'DELETE', keepalive: true}); invalidate(ledgerId); loadLedgers().catch(() => {}); } catch(e){ toast({text: e.message, err:true}); } };
+/* Keep the existing Undo window before committing a single expense deletion. */
+function deleteItem(id, item = itemById(id)){
+  const ledgerId = item?.ledger_id;
+  if (!item || !ledgerId || S.pending.has(id)) return;
+  const origin = location.href;
+  const registerIsVisible = () => {
+    const current = route();
+    return current.view === 'ledger' && current.id === ledgerId && S.led?.id === ledgerId && !!$('#tbody');
+  };
+  const removeVisibleRow = () => {
+    if (!registerIsVisible()) return -1;
+    const index = S.items.findIndex(entry => entry.id === id);
+    if (index >= 0){ S.items.splice(index, 1); paintTable(); paintStrip(); }
+    return index;
+  };
+  const index = removeVisibleRow();
+  const restoreVisibleRow = () => {
+    if (index < 0 || !registerIsVisible() || itemById(id)) return;
+    S.items.splice(Math.min(index, S.items.length), 0, item);
+    paintTable(); paintStrip();
+    $(`tr[data-id="${CSS.escape(id)}"]`)?.classList.add('flash');
+  };
+  let committing = false;
+  const commit = async () => {
+    if (!S.pending.has(id) || committing) return;
+    committing = true;
+    try {
+      await api('expense/' + encodeURIComponent(id), {method:'DELETE', keepalive: true});
+    } catch(error){
+      restoreVisibleRow();
+      toast({text: error.message, err:true});
+      return;
+    } finally { S.pending.delete(id); }
+    invalidate(ledgerId);
+    if (registerIsVisible()) removeVisibleRow();
+    else if (location.href === origin && !sheetOpen()) render();
+    loadLedgers().catch(() => {});
+    refreshStatus();
+  };
   const timer = setTimeout(commit, 5200);
   S.pending.set(id, {commit, timer});
-  toast({text:'Entry deleted', sub: item.description, action: 'Undo', duration: 5000, onAction(){
-    clearTimeout(timer); S.pending.delete(id);
-    if (S.led && S.led.id === ledgerId){ S.items.splice(Math.min(idx, S.items.length), 0, item); paintTable(); paintStrip(); $(`tr[data-id="${CSS.escape(id)}"]`)?.classList.add('flash'); }
+  toast({text: index < 0 ? 'Entry will move to Recently Deleted' : 'Entry removed from register', sub: item.description, action: 'Undo', duration: 5000, onAction(){
+    if (!S.pending.has(id) || committing) return;
+    clearTimeout(timer);
+    S.pending.delete(id);
+    restoreVisibleRow();
   }});
 }
 function flushDeletes(){ for (const [id, p] of S.pending){ clearTimeout(p.timer); p.commit(); } }
@@ -1069,7 +1104,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       if (e.target === F('exDiscountValue')){ F('exCat').focus(); return; }
       const order = ['exDesc','exAmt','exCat','exDate','exVch','exQty','exRate','exBasis'].map(F).filter(x => x && x.offsetParent !== null); const n = order[order.indexOf(e.target) + 1]; if (n) n.focus(); else submit(false); }
   });
-  F('exDel') && (F('exDel').onclick = () => { closeSheet(); if (route().view === 'ledger' && S.led?.id === item.ledger_id) deleteItem(item.id); else api('expense/' + item.id, {method:'DELETE'}).then(() => { toast({text:'Entry deleted'}); render(); }); });
+  F('exDel') && (F('exDel').onclick = () => { closeSheet(); deleteItem(item.id, item); });
   if (focusAtt){ F('exAtt').scrollIntoView({block: 'nearest'}); $('.att-btn', F('exAtt'))?.focus(); }
   else (edit ? F('exAmt') : F('exDesc')).focus({preventScroll: true});
 }
