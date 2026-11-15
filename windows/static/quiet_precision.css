@@ -735,3 +735,49 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
  .qp-contractor-form .qp-contractor-payments .settings-row select{flex:1 1 100%}
  .qp-contractor-footer{padding:12px 16px}
 }
+
+
+/* Project File / Supporting Documents: bills and independent documents stay distinct. */
+.qp-projectfile-sheet{width:min(1080px,calc(100vw - 24px));max-width:1080px;border-radius:19px;overflow:hidden}
+.qp-projectfile-header{padding:20px 25px 17px;background:var(--surface);border-bottom:1px solid var(--line)}
+.qp-projectfile-header h2{font-size:24px;font-weight:720;letter-spacing:-.043em}
+.qp-projectfile-header p{font-size:12px;line-height:1.5;margin-top:6px}
+.qp-projectfile-kicker{display:block;color:var(--accent-text);font-size:10px;letter-spacing:.13em;font-weight:760;margin-bottom:8px}
+.qp-projectfile-body{display:grid;gap:18px;padding:21px 25px 24px;min-width:0}
+.qp-projectfile-intro{border:1px solid var(--line);background:var(--surface-2);border-radius:15px;padding:19px 21px}
+.qp-projectfile-intro h3{font-size:20px;font-weight:720;letter-spacing:-.032em;margin:0 0 7px}
+.qp-projectfile-intro p{font-size:12px;color:var(--text-2);line-height:1.55;max-width:72ch;margin:0}
+.qp-projectfile-search{margin:0}
+.qp-projectfile-search label{font-size:11px;font-weight:690;margin-bottom:7px}
+.qp-projectfile-search #pfSearch{min-height:45px;border-radius:11px}
+.qp-projectfile-bills,.qp-projectfile-documents,.qp-projectfile-add{border:1px solid var(--line);border-radius:15px;background:var(--surface);min-width:0;overflow:hidden}
+.qp-projectfile-bills>summary{padding:17px 19px;font-size:14px;font-weight:720;background:var(--surface-2);border-bottom:1px solid var(--line)}
+.qp-projectfile-bills .tbl-wrap,.qp-projectfile-documents .tbl-wrap{overflow-x:auto;max-width:100%}
+.qp-projectfile-bills .tbl,.qp-projectfile-documents .tbl{font-size:12px}
+.qp-projectfile-bills .tbl th,.qp-projectfile-documents .tbl th{padding:11px 13px;font-size:10px;letter-spacing:.04em;background:var(--surface-2)}
+.qp-projectfile-bills .tbl td,.qp-projectfile-documents .tbl td{padding:13px;vertical-align:top;overflow-wrap:anywhere}
+.qp-projectfile-documents{padding-bottom:17px}
+.qp-projectfile-section-title{padding:18px 19px 8px}
+.qp-projectfile-section-title>span{display:block;color:var(--accent-text);font-size:10px;letter-spacing:.13em;font-weight:750;margin-bottom:7px}
+.qp-projectfile-section-title h3{font-size:17px;font-weight:720;letter-spacing:-.03em;margin:0}
+.qp-projectfile-documents>p,.qp-projectfile-documents>.check{margin:9px 19px 14px;display:block;font-size:11.5px;line-height:1.55;color:var(--text-2)}
+.qp-projectfile-documents>.check{padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2)}
+.qp-projectfile-documents>.check input{margin-right:6px}
+.qp-projectfile-more{margin:13px 19px 0}
+.qp-projectfile-add{padding:0}
+.qp-projectfile-add>summary{padding:17px 19px;font-size:13px;font-weight:720;background:var(--surface-2);border-bottom:1px solid var(--line)}
+.qp-projectfile-add>.form-grid{padding:16px 19px;gap:13px}
+.qp-projectfile-add>.actions,.qp-projectfile-add>p{margin:5px 19px 17px}
+.qp-projectfile-add .input{min-height:41px}
+.qp-projectfile-footer{padding:13px 23px;border-top:1px solid var(--line);gap:10px}
+.qp-projectfile-footer #pfSelection{font-size:11px}
+@media(max-width:740px){
+ .qp-projectfile-sheet{width:calc(100vw - 12px)}
+ .qp-projectfile-header{padding:17px}
+ .qp-projectfile-body{padding:16px;gap:14px}
+ .qp-projectfile-intro{padding:16px}
+ .qp-projectfile-section-title{padding:15px}
+ .qp-projectfile-documents>p,.qp-projectfile-documents>.check{margin-inline:15px}
+ .qp-projectfile-footer{padding:12px 16px;flex-wrap:wrap}
+ .qp-projectfile-footer #pfSelection{width:100%}
+}
