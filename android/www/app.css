@@ -325,3 +325,33 @@ h1,h2,h3,p{margin:0}
   .qp-detail { padding-inline:14px; }
   .qp-detail-information .kv { grid-template-columns:minmax(90px,1fr) minmax(0,1.2fr); }
 }
+
+
+/* Quiet Precision Android Settings — actionable connection, local, and trusted-update panels. */
+.qp-settings-topbar { min-height:65px; }
+.qp-settings-topbar h1 { font-size:18px; font-weight:720; letter-spacing:-.03em; }
+.qp-mobile-settings { display:grid; gap:15px; padding-top:18px; padding-bottom:108px; }
+.qp-mobile-settings-intro { padding:2px 2px 4px; }
+.qp-settings-kicker { display:block; font-size:10px; font-weight:760; letter-spacing:.13em; color:var(--accent-text); margin-bottom:8px; }
+.qp-mobile-settings-intro h2 { font-size:clamp(25px,7vw,31px); font-weight:740; line-height:1.14; letter-spacing:-.045em; }
+.qp-mobile-settings-intro p { margin-top:8px; font-size:12px; color:var(--text-2); line-height:1.55; max-width:40ch; }
+.qp-mobile-settings #syncBar { margin-bottom:0; }
+.qp-settings-section { display:grid; gap:9px; min-width:0; }
+.qp-settings-section-head { padding:4px 3px 0; }
+.qp-settings-section-head span { font-size:10px; color:var(--accent-text); letter-spacing:.12em; font-weight:760; }
+.qp-settings-section-head h3 { font-size:18px; letter-spacing:-.027em; font-weight:700; margin:5px 0 0; }
+.qp-settings-card { border:1px solid var(--line); border-radius:16px; overflow:hidden; box-shadow:var(--shadow); }
+.qp-settings-card .item { min-height:65px; padding:15px 14px; }
+.qp-settings-card .item .m { min-width:0; }
+.qp-settings-card .item .m b { font-size:13.5px; font-weight:670; }
+.qp-settings-card .item .m span { margin-top:5px; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.qp-settings-card .row-btns { display:flex; gap:8px; flex-wrap:wrap; }
+.qp-settings-card .row-btns .btn { flex:1 1 126px; min-height:43px; font-size:12px; }
+.qp-settings-card #uState { display:block; line-height:1.5; }
+.qp-settings-card #uOnline:not([disabled]) { color:var(--accent-text); background:var(--accent-soft); }
+.qp-settings-disclosure { font-size:11.5px!important; line-height:1.65; margin:5px 4px 0!important; }
+@media(max-width:360px) {
+  .qp-mobile-settings { padding-inline:11px; }
+  .qp-settings-card .item { padding-inline:11px; }
+  .qp-settings-card .row-btns .btn { flex-basis:120px; }
+}
