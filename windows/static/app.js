@@ -388,9 +388,10 @@ async function viewLedger(r){
   const l = d.ledger, plot = l.type === 'plot';
   const f = S.filters;
   return `
-  <div class="page-head">
-    <div><button class="crumb" data-go="registers">${I.chevL}Registers</button><h1 class="title">${esc(l.name)}</h1>${l.address ? `<div class="subtitle">${esc(l.address)}</div>` : ''}</div>
-    <div class="actions">
+  <div class="qp-register-page" data-qp-register="2">
+  <div class="page-head qp-register-heading">
+    <div class="qp-register-identity"><div class="qp-register-kicker">${plot ? 'PROJECT LEDGER' : 'GENERAL LEDGER'}</div><button class="crumb" data-go="registers">${I.chevL} All registers</button><h1 class="title">${esc(l.name)}<span class="qp-title-accent">.</span></h1>${l.address ? `<div class="subtitle">${esc(l.address)}</div>` : ''}</div>
+    <div class="actions qp-register-actions">
       <button class="btn hide-m" data-xlsx="${esc(l.id)}" title="Export Excel (E)">${I.table} Excel</button>
       <button class="btn hide-m" data-pdf="${esc(l.id)}" title="Export PDF (P)">${I.pdf} PDF</button>
       <button class="btn" data-action="supporting-documents">${I.clip} Supporting Documents</button>
@@ -400,10 +401,12 @@ async function viewLedger(r){
     </div>
   </div>
   ${l.is_sample ? K.sampleBanner([{id: l.id, name: l.name, kind: l.is_sample}]) : ''}
-  <div class="card strip" id="strip"></div>
-  ${plot ? '<div class="card strip" id="plotCost" aria-label="Plot acquisition cost"></div>' : ''}
-  <section class="card">
-    <div class="toolbar">
+  <div class="qp-register-stat-group"><div class="card strip qp-register-strip" id="strip"></div>
+  ${plot ? '<div class="card strip qp-register-plot-cost" id="plotCost" aria-label="Plot acquisition cost"></div>' : ''}
+  </div>
+  <section class="card qp-entries-workspace">
+    <div class="qp-entries-heading"><div><span class="qp-section-kicker">REGISTER ACTIVITY</span><h2>Entries & transactions</h2><p>Search, filter and add entries in this register.</p></div><span class="qp-entries-context">${plot ? 'Project expenses' : 'General expenses'}</span></div>
+    <div class="toolbar qp-register-filters">
       <div class="search">${I.search}<input class="input" id="q" type="search" placeholder="Search description, date, voucher or amount" value="${esc(f.q || '')}" aria-label="Search entries" title="Search the whole register. Several words: all must match (gera material). Comma: either one (gera, gaira). A number finds that exact amount. For a numeric voucher, use voucher:123."><span class="kbd">/</span></div>
       <div class="range"><input class="input" type="date" id="from" value="${esc(f.from || '')}" aria-label="From date"><span class="faint">–</span><input class="input" type="date" id="to" value="${esc(f.to || '')}" aria-label="To date"></div>
       <select class="input" id="added" aria-label="Entry creation date">${Object.entries(ADDED_LABELS).map(([value,label]) => `<option value="${value}" ${(f.added || '') === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
@@ -413,7 +416,7 @@ async function viewLedger(r){
       <button class="btn plain sm" id="clearF" ${f.q || f.from || f.to || f.added || f.direction ? '' : 'hidden'}>Clear all</button>
       <span class="spacer"></span><span class="faint" id="count" style="font-size:12.5px"></span>
     </div>
-    <form class="quick" id="quick" autocomplete="off" novalidate aria-label="Quick entry">
+    <form class="quick qp-register-quick" id="quick" autocomplete="off" novalidate aria-label="Quick entry">
       <span class="quick-label">${I.plus}<span>Quick entry</span><span class="kbd">Q</span></span>
       <input class="input" type="date" id="qkDate" value="${esc(defaultDate())}" aria-label="Date">
       ${plot ? `<input class="input qk-v" id="qkVch" placeholder="Voucher" maxlength="60" aria-label="Voucher">` : ''}
@@ -427,7 +430,8 @@ async function viewLedger(r){
       <thead><tr><th>Date</th>${plot ? '<th>Voucher</th>' : ''}<th>Description</th><th>Category</th>${plot ? '<th class="r">Qty</th>' : ''}<th class="r">Amount</th><th class="r">Balance</th><th class="acts"><span class="sr">Actions</span></th></tr></thead>
       <tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
     <div class="cards-list" id="mlist"></div>
-  </section>`;
+  </section>
+  </div>`;
 }
 viewLedger.after = () => {
   if (!S.led) return;
