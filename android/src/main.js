@@ -225,21 +225,26 @@ async function detail(id, r) {
   const mine = await store.local(id), fs = await store.filesFor(id), can = store.canChange(mine), led = await store.ledger(route.id);
   const queued = r.confirmed ? await store.committedEdit(id) : null;
   const mayEdit = r.confirmed && !queued && await store.canEditCommitted(r, mine);
-  const s = sheet(`<h2>${esc(r.description)}</h2><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
+  const s = sheet(`<div class="qp-detail"><header class="qp-detail-heading"><div class="qp-detail-kicker">ENTRY / READ-ONLY PREVIEW</div><h2>${esc(r.description)}</h2></header>
+    <div class="qp-detail-amount"><span>RECORDED AMOUNT</span><strong class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}</strong><p>${r.confirmed ? 'Confirmed on the computer' : 'Saved on this phone · awaiting confirmation'}</p></div>
+    <section class="qp-detail-information"><h3>Entry information</h3><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
     <dt>Amount</dt><dd class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}${r.direction === 'adjustment' ? ' (adjustment)' : ''}</dd><dt>Category</dt><dd>${esc(r.category || '—')}${r.subcategory ? ' › ' + esc(r.subcategory) : ''}</dd>
     ${r.qty && (r.qty !== 1 || r.unit || r.rate) ? `<dt>Quantity</dt><dd>${r.qty} ${esc(r.unit || '')}${r.rate != null ? ' @ ' + r.rate + ' per ' + (r.rate_basis ?? 1) : ''}</dd>` : ''}
-    <dt>Status</dt><dd>${r.confirmed ? 'On the computer' + (r.origin === 'phone' ? ' (added from this phone)' : '') : statusChip(r)}${mine && mine.error ? `<div class="small" style="color:var(--danger)">${esc(mine.error)}</div>` : ''}</dd></dl>
+    <dt>Status</dt><dd>${r.confirmed ? 'On the computer' + (r.origin === 'phone' ? ' (added from this phone)' : '') : statusChip(r)}${mine && mine.error ? `<div class="small" style="color:var(--danger)">${esc(mine.error)}</div>` : ''}</dd></dl></section>
+    <section class="qp-detail-files"><h3>Receipts & documents</h3>
     ${r.confirmed ? '<button class="btn" id="dPcFiles">View Windows receipts</button>' : ''}
     ${fs.length ? `<div class="thumbs" style="margin-bottom:12px">${fs.map((f,i) => `<button type="button" class="thumb" data-local-receipt="${i}" aria-label="View ${esc(f.name)}">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF'}<span class="chip ${f.status === 'synced' ? 'ok' : f.status === 'pending' ? 'pending' : 'bad'}" style="position:absolute;bottom:2px;left:2px;margin:0">${f.status === 'synced' ? 'Sent' : f.status === 'pending' ? 'Waiting' : 'Failed'}</span></button>`).join('')}</div>` : ''}
     ${!r.confirmed && !can && mine && mine.status === 'pending' ? '<p class="small muted" style="margin-bottom:10px">This entry was sent and is waiting for the computer to confirm. It can be changed again after the next sync.</p>' : ''}
     <div id="dReceiptPreview"></div><p id="dReceiptStatus" class="small muted" role="status"></p>
     <div class="row-btns"><button type="button" class="btn" id="dAddPhoto">Take photo</button><button type="button" class="btn" id="dAddFile">Add receipt file</button></div>
+    </section>
+    <div class="qp-detail-actions">
     ${queued ? `<p role="status">${!['conflict','failed'].includes(queued.status)?(queued.error ? esc(queued.error) : 'Edit saved locally. Waiting for Windows confirmation.'):esc(queued.error)}</p>${!['conflict','failed'].includes(queued.status)?'':'<button class="btn" id="dDiscardEdit">Discard proposed edit</button>'}` : ''}
     ${mayEdit ? '<button class="btn" id="dCommittedEdit">Edit</button>' : ''}
     <div class="row-btns">${can ? '<button class="btn" id="dEdit">Edit</button><button class="btn danger" id="dDel">Delete</button>' : ''}
     ${mine && led.type === 'plot' && !mine.voucher && !mine.voucher_new && !['discarded', 'deleted_pc', 'conflict'].includes(mine.status) ? '<button class="btn" id="dV">Give voucher number</button>' : ''}
     ${mine && mine.status === 'missing' ? '<button class="btn primary" id="dResend">Send again</button>' : ''}${mine && ['missing', 'conflict'].includes(mine.status) ? '<button class="btn danger" id="dDiscard">Remove from phone</button>' : ''}
-    <button class="btn" data-close style="margin-left:auto">Close</button></div>`);
+    <button class="btn" data-close style="margin-left:auto">Close</button></div></div>`);
   $('#dPcFiles',s)?.addEventListener('click', () => openComputerFiles(led.id,id));
   $$('[data-local-receipt]',s).forEach(button => button.onclick=async()=>{
     const f=fs[Number(button.dataset.localReceipt)], status=$('#dReceiptStatus',s);
