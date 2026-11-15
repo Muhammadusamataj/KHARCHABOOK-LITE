@@ -1,20 +1,5 @@
 name: Quiet Precision visual proof (disposable data)
 on:
-  push:
-    branches:
-      - chatgpt/quiet-precision-expense-form-20261115
-    paths:
-      - 'windows/static/**'
-      - 'windows/tests/qp_visual_capture.cjs'
-      - '.github/workflows/quiet-precision-visual-proof.yml'
-  pull_request:
-    types: [opened, synchronize]
-    branches:
-      - chatgpt/quiet-precision-dashboard-20261115
-    paths:
-      - 'windows/static/**'
-      - 'windows/tests/qp_visual_capture.cjs'
-      - '.github/workflows/quiet-precision-visual-proof.yml'
   workflow_dispatch:
 
 permissions:
