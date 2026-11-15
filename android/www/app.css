@@ -216,3 +216,38 @@ h1,h2,h3,p{margin:0}
 @media (prefers-reduced-motion:reduce) {
   .qp-mobile-feature-action { transition:none; }
 }
+
+
+/* Quiet Precision Android Register: hierarchy without sacrificing sorting or offline state. */
+.qp-ledger-topbar { min-height:65px; padding-inline:13px 17px; }
+.qp-ledger-topbar h1 { font-size:18px; font-weight:730; letter-spacing:-.035em; }
+.qp-ledger-page { padding-top:18px; padding-bottom:116px; }
+.qp-ledger-context { margin:0 2px 9px; font-size:10px; font-weight:770; letter-spacing:.12em; color:var(--accent-text); }
+.qp-ledger-page #syncBar { margin-bottom:13px; }
+.qp-ledger-balance { border-radius:17px; border:1px solid var(--line); box-shadow:var(--shadow); margin-bottom:20px; overflow:hidden; }
+.qp-ledger-balance .totals { padding:3px 4px; }
+.qp-ledger-balance .totals>div { padding:16px 12px; }
+.qp-ledger-balance .totals .k { font-size:11px; line-height:1.45; color:var(--text-2); }
+.qp-ledger-balance .totals .v { font-size:clamp(19px,5.5vw,25px); letter-spacing:-.035em; font-weight:710; margin-top:5px; }
+.qp-ledger-balance .totals .wide .v { font-size:22px; }
+.qp-ledger-transactions { display:grid; gap:12px; }
+.qp-ledger-heading { display:flex; justify-content:space-between; align-items:flex-end; margin:2px 2px 0; gap:12px; }
+.qp-ledger-eyebrow { font-size:10px; font-weight:770; letter-spacing:.13em; color:var(--accent-text); margin-bottom:5px; }
+.qp-ledger-heading h2 { font-size:23px; letter-spacing:-.04em; font-weight:730; }
+.qp-ledger-count { font-size:11px; color:var(--text-2); background:var(--fill); padding:6px 9px; border-radius:100px; white-space:nowrap; }
+.qp-ledger-transactions #lQ { background:var(--surface); border:1px solid var(--line-2); min-height:47px; border-radius:13px; }
+.qp-ledger-controls { margin:0; padding:10px 11px; border:1px solid var(--line); border-radius:15px; background:var(--surface); gap:9px; }
+.qp-ledger-controls .register-control { gap:7px; font-size:12px; }
+.qp-ledger-controls .register-control .input { min-height:41px; background:var(--surface-2); }
+.qp-ledger-actions { display:flex; justify-content:flex-end; align-items:center; }
+.qp-ledger-actions #lDocs { font-size:12px; min-height:38px; padding-inline:13px; border:1px solid var(--line); background:var(--surface); }
+.qp-ledger-list { border-radius:15px; overflow:hidden; border:1px solid var(--line); }
+.qp-ledger-list .item { padding:15px 14px; min-height:69px; }
+.qp-ledger-list .item .m { min-width:0; }
+.qp-ledger-list .item .e { max-width:46%; text-align:right; }
+.qp-ledger-list .item .e .num { font-size:13.5px; }
+@media (max-width:360px) {
+  .qp-ledger-page { padding-inline:11px; }
+  .qp-ledger-balance .totals>div { padding-inline:9px; }
+  .qp-ledger-controls .register-control { grid-template-columns:minmax(98px,.8fr) minmax(0,1.2fr); }
+}
