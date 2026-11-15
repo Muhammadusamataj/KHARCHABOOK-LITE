@@ -464,3 +464,44 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .qp-settings-main .settings-row { padding:14px; }
   .qp-settings-nav .side-item svg { width:15px; height:15px; }
 }
+
+
+/* Quiet Precision: actionable per-register review, no fabricated issue counts. */
+.qp-home .qp-home-review {
+  display:flex; flex-wrap:wrap; align-items:center; gap:15px; padding:19px 21px;
+  background:var(--surface); border:1px solid var(--line); border-radius:17px; box-shadow:var(--shadow-1);
+}
+.qp-home-review-icon,.qp-attention-symbol {
+  flex:none; display:grid; place-items:center; color:var(--accent-text);
+  background:var(--accent-soft); border-radius:12px; width:43px; height:43px;
+}
+.qp-home-review-icon svg,.qp-attention-symbol svg { width:20px; height:20px; }
+.qp-home .qp-home-review>div:nth-child(2) { flex:1 1 200px; min-width:0; }
+.qp-home .qp-home-review strong { font-size:13.5px; font-weight:680; }
+.qp-home .qp-home-review p { color:var(--text-2); font-size:12px; margin:5px 0 0; }
+.qp-home .qp-home-review .btn { border:1px solid var(--line); background:var(--surface-2); min-height:39px; }
+
+.qp-attention-page { display:grid; gap:20px; min-width:0; }
+.qp-attention-heading { align-items:center; margin-bottom:2px; }
+.qp-attention-page .qp-section-kicker { color:var(--accent-text); font-size:10px; letter-spacing:.14em; font-weight:740; margin-bottom:9px; }
+.qp-attention-page .title { font-size:clamp(30px,3.2vw,39px); letter-spacing:-.05em; }
+.qp-attention-page .qp-title-accent { color:var(--accent); }
+.qp-attention-page .subtitle { max-width:62ch; line-height:1.55; }
+.qp-attention-intro {
+  display:flex; align-items:center; gap:15px; padding:20px;
+  background:var(--surface-2); border:1px solid var(--line); border-radius:16px;
+}
+.qp-attention-intro strong { font-size:14px; font-weight:690; }
+.qp-attention-intro p { color:var(--text-2); font-size:12px; line-height:1.5; margin:5px 0 0; }
+.qp-attention-registers { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:15px; }
+.qp-attention-register { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:22px; border-radius:16px; }
+.qp-attention-ledger-type { font-size:10px; letter-spacing:.13em; font-weight:740; color:var(--accent-text); }
+.qp-attention-register h2 { font-size:19px; letter-spacing:-.032em; overflow-wrap:anywhere; margin:0; }
+.qp-attention-register p { color:var(--text-2); font-size:12px; margin:0 0 auto; }
+.qp-attention-register button { margin-top:9px; }
+@media(max-width:640px) {
+  .qp-home .qp-home-review { padding:16px; }
+  .qp-home .qp-home-review .btn { width:100%; }
+  .qp-attention-intro { align-items:flex-start; padding:16px; }
+  .qp-attention-registers { grid-template-columns:1fr; }
+}
