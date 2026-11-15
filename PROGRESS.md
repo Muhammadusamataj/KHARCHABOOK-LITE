@@ -6,6 +6,8 @@ Gate C passed in the packaged Windows 2.6.8 app using its actual native dialog a
 
 Actual 125% Windows display scaling passed for Dashboard, Register, Add/Edit Expense, Backup Settings and the native folder picker. Save and Cancel were visible and unobstructed, and the synthetic ledger stayed identical. Actual 150% and native Android verification remain open. [125% evidence](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md#actual-windows-125-display-scaling).
 
+The packaged Project Tools delete confirmation and Recently Deleted register restore passed on synthetic data. Close and Cancel made no delete request. Confirm and Restore preserved both entries, the balance, original IDs, vouchers, timestamps and both attachment hashes. Latest parity counts are 130 PASS, 2 equivalent, 0 FAIL and 477 not individually verified. [Register recovery evidence](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md#project-tools-register-deletion-and-recovery).
+
 ## Android register search
 
 Standalone search amounts match the amount field exactly. Formatted amounts such as `Rs. 25,000.00` work inside searches with comma or pipe alternatives. Search accepts expense dates in ISO and day/month/year formats and exact voucher queries such as `voucher:V90`.
