@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Android register search
+
+- Match numeric queries against the exact amount, including formatted rupee amounts within combined searches. Support expense date searches and exact voucher searches such as `voucher:V90`.
+
 ## Unreleased — Android register usability
 
 - Add amount-highest-first sorting to Android registers. Sorting composes with search and entry-creation-date filters and does not change financial totals.

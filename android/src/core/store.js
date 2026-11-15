@@ -201,16 +201,38 @@ export function cleanLine(ln, n) {
   return { description, amount, qty, rate, unit, direction, rate_basis, category: String(ln.category || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Other', subcategory: String(ln.subcategory || '').replace(/\s+/g, ' ').trim().slice(0, 80) };
 }
 
-/** Same search rules as the computer: all words must appear; a comma means either; a plain number finds that exact amount. */
+// Keep amount and voucher matching in step with Windows register search and exports.
+const AMOUNT_QUERY = String.raw`(?:rs\.?\s*)?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?`;
+const AMOUNT_ALTERNATIVE = new RegExp(String.raw`\s*(${AMOUNT_QUERY}(?=\s*(?:[,|]|$))|[^,|]+)`, 'g');
+const EXACT_AMOUNT = new RegExp('^' + AMOUNT_QUERY + '$');
+
+function amountKey(raw) {
+  const [mantissa, exponent = '0'] = String(raw).split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const digits = (whole + fraction).replace(/^0+/, '');
+  const significant = digits.replace(/0+$/, '');
+  return significant ? significant + ':' + (+exponent - fraction.length + digits.length - significant.length) : '0';
+}
+
 export function matcher(q) {
   q = String(q || '').replace(/\s+/g, ' ').trim().toLowerCase();
-  const whole = q.replace(/^rs\.?\s*/, '');
-  const alts = /^(\d{1,3}(,\d{3})+|\d+)$/.test(whole) ? [q] : q.split(/[,|]/).map(a => a.trim()).filter(Boolean);
+  const alts = Array.from(q.matchAll(AMOUNT_ALTERNATIVE), match => match[1].trim()).filter(Boolean);
   if (!alts.length) return () => true;
   const tests = alts.map(a => {
-    const num = a.replace(/^rs\.?\s*/, '').replace(/,/g, '');
-    if (/^\d{1,13}$/.test(num)) return (x, t) => Number(x.amount) === Number(num) || t.includes(a);
+    if (EXACT_AMOUNT.test(a)) {
+      const key = amountKey(a.replace(/^rs\.?\s*/, '').replace(/,/g, ''));
+      return x => x.amount != null && amountKey(x.amount) === key;
+    }
+    if (a.startsWith('voucher:')) {
+      const voucher = a.slice(8).trim();
+      return x => String(x.voucher || '').trim().toLowerCase() === voucher;
+    }
     const words = a.split(' '); return (x, t) => words.every(w => t.includes(w));
   });
-  return x => { const t = [x.description, x.voucher, x.category, x.subcategory].map(v => v || '').join(' ').toLowerCase(); return tests.some(f => f(x, t)); };
+  return x => {
+    const date = x.date || '';
+    const text = [x.description, x.voucher, x.category, x.subcategory, date, date.split('-').reverse().join('/')]
+      .join(' ').toLowerCase();
+    return tests.some(test => test(x, text));
+  };
 }

@@ -1,5 +1,11 @@
 # KharchaBook development progress
 
+## Android register search
+
+Standalone search amounts match the amount field exactly. Formatted amounts such as `Rs. 25,000.00` work inside searches with comma or pipe alternatives. Search accepts expense dates in ISO and day/month/year formats and exact voucher queries such as `voucher:V90`.
+
+The Android bundle and **17/17 disposable browser checks** passed on top of the amount sorting draft. The search test covered numeric false positives in descriptions, nearby amounts, formatted alternatives, exact vouchers, dates, sorting, creation-date filtering and an unchanged Windows ledger snapshot. Native Android, Windows Gate C and actual Windows display scaling remain unverified.
+
 ## Quiet Precision Android register refinement — 2026-11-15
 
 Grouped the always-visible **Sort by** and **Entry creation date** controls into a compact register toolbar. Labels and selectors align in two clear rows, reducing vertical clutter while keeping every choice immediately visible. Search, sorting and date-filter handlers are unchanged. Rebuilt the local Android web bundle from source; no APK was built.

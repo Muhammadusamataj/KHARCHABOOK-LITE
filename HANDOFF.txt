@@ -1,3 +1,7 @@
+## Android register search checkpoint
+
+Draft search branch `codex/android-register-search-parity` builds on draft PR #3. It aligns Android register amount, expense date and exact voucher searches with the Windows search behavior for the fields Android has locally. `npm run bundle` and all 17 browser screen checks passed with synthetic data and browser substitutes for native plugins. The existing Quiet Precision and Recently Added drafts remain separate. See `PROGRESS.md` for coverage and remaining native checks.
+
 ## Latest checkpoint — Quiet Precision Android register refinement — 2026-11-15
 
 Current UX branch: `ux/quiet-precision-2026-11`; this work began at PR #2 head `af96a0f0415445b1c4f3eeacc800bc79eada2a54` and is reconciled through UX commit `933c8efce88485b8d0054196115b41e603d9f846`. The real Android register now presents its existing sort and entry-creation-date selectors together in a compact, always-visible toolbar. No handlers or accounting/sync behavior changed. The local web bundle was rebuilt from source for verification; no APK was built.

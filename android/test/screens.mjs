@@ -167,5 +167,38 @@ await t('discard prompt and back navigation', async () => {
 await t('no horizontal overflow on any main screen at phone width', async () => {
   for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
 });
+await t('register search: exact amounts, formatted OR alternatives, dates and exact vouchers', async () => {
+  const fixtures = [
+    { description: 'Exact amount fixture', amount: 25000, voucher: 'V90', date: '2026-01-20' },
+    { description: 'Reference 25000', amount: 2500, voucher: 'V900', date: '2026-01-21' },
+    { description: 'Larger amount fixture', amount: 250000, voucher: 'V901', date: '2026-01-21' },
+  ];
+  for (const row of fixtures) assert.ok((await pc('POST', '/api/expenses', { ...row, ledger_id: plot })).id);
+  const before = await pc('GET', '/api/ledger/' + plot);
+  await page.click('#eBack');
+  await page.waitForSelector('#lQ');
+  await page.click('#syncBtn');
+  await page.waitForFunction(() => document.querySelector('#lList')?.textContent.includes('Exact amount fixture'));
+  await page.selectOption('#lOrder', 'amount');
+  await page.selectOption('#lAdded', 'week');
+  for (const [query, expected] of [
+    ['25000', ['Exact amount fixture']],
+    ['Rs. 25,000.00', ['Exact amount fixture']],
+    ['25000.01', []],
+    ['Reference 25000', ['Reference 25000']],
+    ['25,000, larger amount fixture', ['Larger amount fixture', 'Exact amount fixture']],
+    ['voucher:V90', ['Exact amount fixture']],
+    ['voucher:V900', ['Reference 25000']],
+    ['20/01/2026', ['Exact amount fixture']],
+    ['2026-01-21', ['Larger amount fixture', 'Reference 25000']],
+  ]) {
+    await page.fill('#lQ', query);
+    await page.waitForFunction(results => {
+      const names = [...document.querySelectorAll('#lList [data-e] .m b')].map(el => el.textContent);
+      return JSON.stringify(names) === JSON.stringify(results);
+    }, expected, { timeout: 4000 }).catch(error => { throw new Error(`Search "${query}": ${error.message}`); });
+  }
+  assert.deepEqual(await pc('GET', '/api/ledger/' + plot), before);
+});
 console.log(failed ? '\nSTOPPED AT FIRST FAILURE' + (errors.length ? '\n  script errors: ' + errors.join(' | ') : '') : `\nALL ${n} PASSED`);
 await browser.close(); srv.stdin.write('quit\n'); srv.stdin.end(); prev.kill(); setTimeout(() => { try { srv.kill(); } catch (e) {} process.exit(failed ? 1 : 0); }, 400);
