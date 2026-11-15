@@ -1287,7 +1287,7 @@ async function openContractorAgreements(lid){
     const sheet = openSheet(`<div class="sheet qp-contractor-sheet" role="dialog" aria-modal="true" aria-labelledby="contractorTitle">
       <div class="sheet-head qp-contractor-header"><div><div class="qp-contractor-kicker">PROJECT WORKSPACE / AGREEMENTS</div><h2 id="contractorTitle">Contractor Agreements</h2></div><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
       <div class="sheet-body qp-contractor-body"><div class="qp-contractor-intro"><div class="qp-contractor-kicker">AGREEMENTS & PAYMENTS</div><h3>Keep quotes separate from expenses.</h3><p>Choose an agreement, record its terms and link payments already in your register. Your ledger totals are not changed by agreements.</p></div><form id="contractorForm" class="form-grid qp-contractor-form"><div class="qp-contractor-step c6"><span>01</span><div><strong>Agreement details</strong><p>Contractor, scope and contract value</p></div></div>
-      <div class="field c6"><label for="contractorPick">Agreement</label><select class="input" id="contractorPick"></select><p id="contractorSummary" class="muted"></p></div>
+      <div class="field c6"><label for="contractorPick">Agreement</label><select class="input" id="contractorPick"></select><div id="contractorSummary" class="qp-contractor-metrics" aria-live="polite"></div></div>
       <div class="field c3"><label for="contractorName">Contractor</label><input class="input" id="contractorName" maxlength="120" required></div>
       <div class="field c3"><label for="contractorPhase">Work / scope or category</label><input class="input" id="contractorPhase" maxlength="120" required></div>
       <details class="c6 qp-contractor-contact"><summary>Contractor contact details (optional)</summary><div class="form-grid">${[['person','Contact person'],['mobile','Mobile number'],['whatsapp','WhatsApp number'],['address','Address']].map(([key,label])=>`<div class="field c3"><label for="contractor_${key}">${label}</label><input class="input" id="contractor_${key}"></div>`).join('')}</div></details>
@@ -1319,7 +1319,12 @@ async function openContractorAgreements(lid){
       agreementPreview();
       F('contractorCertified').value = selected?.certified ?? '';
       F('contractorAdjustment').value = selected?.adjustment ?? 0;
-      F('contractorSummary').textContent = selected ? `Cash paid ${money(selected.paid)} · Includes advances ${money(selected.advance)} · Remaining agreement ${money(selected.outstanding)} · Certified payable ${selected.due==null?'Unknown':money(selected.due)}${selected.missing.length?' · Some linked payments are unavailable':''}` : '';
+      F('contractorSummary').innerHTML = selected ? `<div class="qp-contractor-summary-grid">
+        <div><span>Cash paid</span><strong class="money">${money(selected.paid)}</strong></div>
+        <div><span>Includes advances</span><strong class="money">${money(selected.advance)}</strong></div>
+        <div><span>Agreement remaining</span><strong class="money">${money(selected.outstanding)}</strong></div>
+        <div><span>Certified payable</span><strong class="money">${selected.due==null?'Unknown':money(selected.due)}</strong></div>
+      </div>${selected.missing.length?'<p class="qp-contractor-summary-warning">Some linked payments are unavailable. Check the original register before relying on totals.</p>':''}` : '<span class="qp-contractor-summary-empty">Choose an agreement to view its payment status, or create a new one below.</span>';
       paintPayments();
     }
     function paintPicker(id=''){
