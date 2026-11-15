@@ -12,7 +12,7 @@ Single-entry deletion now uses the existing Undo window whether it starts in the
 
 The Windows Dashboard shows net expenses dated today using the same signed amounts as the monthly figures. Register balances appear next to net spending where they differ. This is read-only and adds no database migration.
 
-This is a local development change. Testing is deferred at the owner's request.
+Windows 2.6.9 candidate source passed five focused disposable browser workflows covering today's total and balance, register-specific suppliers and Save & New, delayed voucher suggestions, Undo and failed-delete recovery, and Quick Entry completion after switching registers. Packaged and signed upgrade verification are tracked separately.
 
 ## Windows native backup folder picker acceptance
 

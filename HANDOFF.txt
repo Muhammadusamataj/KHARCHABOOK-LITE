@@ -1,3 +1,7 @@
+## Windows 2.6.9 candidate
+
+The owner approved focused Windows release testing and signing. The 2.6.9 source passes the five focused workflows in `windows/tests/e2e_daily_expense_windows.cjs` with disposable data. Windows 2.6.8 sequence 19 is the latest existing Windows release in public and local issuance evidence checked so far. Verify issuance again before signing. Keep final files, public releases and live installations separate from the private verification process.
+
 ## Latest checkpoint — Windows native backup folder picker
 
 Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Actual 125% display scaling passed on the packaged app and native picker. Windows-only GO for release-candidate preparation. Actual 150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. See windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md for evidence and local screenshots.
