@@ -1,3 +1,7 @@
+## Latest checkpoint — Windows native backup folder picker
+
+Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Windows-only GO for release-candidate preparation. Actual 125%/150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. Evidence and local screenshot hashes are in windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md.
+
 ## Android register search checkpoint
 
 Draft search branch `codex/android-register-search-parity` builds on draft PR #3. It aligns Android register amount, expense date and exact voucher searches with the Windows search behavior for the fields Android has locally. `npm run bundle` and all 17 browser screen checks passed with synthetic data and browser substitutes for native plugins. The existing Quiet Precision and Recently Added drafts remain separate. See `PROGRESS.md` for coverage and remaining native checks.

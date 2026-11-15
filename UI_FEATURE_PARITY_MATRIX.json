@@ -1,7 +1,7 @@
 {
   "counts": {
-    "NOT TESTED": 481,
-    "PASS": 126,
+    "NOT TESTED": 480,
+    "PASS": 127,
     "COVERED BY EQUIVALENT": 2
   },
   "controls": [
@@ -5705,12 +5705,15 @@
       "original": "windows/static/features.js:101",
       "redesigned": "windows/static/features.js:101",
       "template": "<div class=\"dest-actions\"><button class=\"btn sm\" data-dfolder>${d.folder ? 'Change Folder…' : 'Choose Folder…'}</button>${d.folder ? `<button class=\"btn sm\" data-dopen>Open</button>` : ''}",
-      "handler_api": [],
-      "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
+      "handler_api": [
+        "POST /api/pick-folder opens the real Windows folder browser",
+        "PUT /api/backup/config saves the selected path when the picker returns one"
+      ],
+      "visibility": "Each backup destination card exposes Change Folder when it has a path and Choose Folder when it does not",
+      "status": "PASS",
       "evidence": [
-        "Native picker UNVERIFIED. Desktop tools failed to initialize (OS error 3). Prior packaged settings checks simulated the picker response.",
-        "2026-11-15 targeted recovery: kernel reset and plain JavaScript both failed before executing with OS error 3. Active console session and standalone packaged 2.6.8 health verified. Native picker remains UNVERIFIED. Exact missing runtime path is unknown."
+        "Packaged Windows 2.6.8, local backup card: native Change Folder opened Browse For Folder. UI Automation selected Folder A and Folder B and invoked Cancel. The page showed and persisted both selections across reloads, and Cancel preserved Folder A.",
+        "See windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md, Actual Windows folder picker acceptance. Other destination variants and native scaling are outside this result."
       ],
       "regression": null,
       "references": [
