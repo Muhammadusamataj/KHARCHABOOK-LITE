@@ -1,4 +1,8 @@
-## Latest checkpoint — Quiet Precision Android register refinement — 2026-11-15
+## Latest checkpoint — Windows native backup folder picker
+
+Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Windows-only GO for release-candidate preparation. Actual 125%/150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. Evidence and local screenshot hashes are in windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md.
+
+## Quiet Precision Android register refinement — 2026-11-15
 
 Current UX branch: `ux/quiet-precision-2026-11`, starting from PR #2 head `af96a0f0415445b1c4f3eeacc800bc79eada2a54`. The real Android register now presents its existing sort and entry-creation-date selectors together in a compact, always-visible toolbar. No handlers or accounting/sync behavior changed. The local web bundle was rebuilt from source for verification; no APK was built.
 
