@@ -226,32 +226,53 @@ async function viewDashboard(){
   const maxL = Math.max(1, ...d.ledgers.map(l => Math.max(0, l.expenses)));
   const ledgersSorted = [...d.ledgers].sort((a, b) => b.expenses - a.expenses);
   return `
-  <div class="page-head">
-    <div><div class="eyebrow">${dateLine}</div><h1 class="title">Overview</h1></div>
-    <div class="actions"><button class="btn hide-m" data-action="export-menu">${I.down} Export ${I.chevD}</button><button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button></div>
-  </div>
-  ${K.sampleBanner(d.samples)}
-  <div class="grid dash-top">
-    <section class="card hero" aria-label="Spending">
-      <div class="hero-row">
-        <div>
-          <div class="metric-label">Total spent · all registers</div>
-          <div class="metric-big money">${moneyParts(t.expenses)}</div>
-          <div class="metric-sub"><span>This month <b class="money">${money(t.this_month)}</b> ${delta}</span><span>${nf.format(t.entries)} entries</span></div>
-        </div>
-        <div class="mini-stats">
-          <div><div class="metric-label">Projects</div><div class="v money">${money(t.project)}</div></div>
-          <div><div class="metric-label">General</div><div class="v money">${money(t.general)}</div></div>
-        </div>
+<div class="qp-home" data-qp-dashboard="2">
+    <div class="page-head qp-home-heading">
+      <div class="qp-home-intro">
+        <div class="qp-overline">KHARCHABOOK <span aria-hidden="true">/</span> FINANCIAL WORKSPACE</div>
+        <div class="qp-home-date">${dateLine}</div>
+        <h1 class="title">Overview<span class="qp-title-accent">.</span></h1>
+        <p class="subtitle">Every register. Every rupee. One clear view.</p>
       </div>
-      <div><div class="metric-label" style="margin-bottom:8px">Monthly spending · last 12 months</div><div class="chart" id="chart">${barChart(d.monthly)}<div class="tip" id="tip"></div></div></div>
+      <div class="actions qp-home-actions">
+        <button class="btn hide-m" data-action="export-menu">${I.down} Export ${I.chevD}</button>
+        <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
+      </div>
+    </div>
+    ${K.sampleBanner(d.samples)}
+    <section class="card hero qp-balance-hero" aria-label="Spending overview">
+      <div class="qp-hero-overline"><span class="qp-status-dot" aria-hidden="true"></span><span>All registers</span><span class="qp-hero-overline-end">FINANCIAL SNAPSHOT</span></div>
+      <div class="qp-hero-main">
+        <div>
+          <div class="qp-hero-label">Total recorded spending</div>
+          <div class="metric-big money qp-hero-value">${moneyParts(t.expenses)}</div>
+          <div class="qp-hero-caption">Across ${nf.format(d.ledgers.length)} ${d.ledgers.length === 1 ? 'register' : 'registers'}, based on confirmed entries</div>
+        </div>
+        <div class="qp-hero-mark" aria-hidden="true">${I.wallet}</div>
+      </div>
+      <div class="qp-hero-stat-grid" aria-label="Spending breakdown">
+        <div class="qp-hero-stat"><span>This month</span><strong class="money">${money(t.this_month)}</strong><div class="qp-hero-stat-note">${delta || 'Current month'}</div></div>
+        <div class="qp-hero-stat"><span>Project spending</span><strong class="money">${money(t.project)}</strong><div class="qp-hero-stat-note">Plot & project registers</div></div>
+        <div class="qp-hero-stat"><span>General spending</span><strong class="money">${money(t.general)}</strong><div class="qp-hero-stat-note">General registers</div></div>
+        <div class="qp-hero-stat"><span>Recorded entries</span><strong class="money">${nf.format(t.entries)}</strong><div class="qp-hero-stat-note">Across all registers</div></div>
+      </div>
     </section>
-    <section class="card" aria-label="Quick add">
-      <div class="card-head"><h2>Quick Add</h2><span class="meta">Press Enter to save</span></div>
-      ${quickAddForm()}
-    </section>
-  </div>
-  <div class="grid dash-mid">
+    <div class="qp-workspace-grid">
+      <section class="card qp-chart-panel" aria-label="Monthly spending">
+        <div class="qp-section-head">
+          <div><div class="qp-section-kicker">SPENDING TREND</div><h2>Monthly spending</h2></div>
+          <span class="qp-section-context">Last 12 months</span>
+        </div>
+        <div class="qp-chart-wrap"><div class="chart" id="chart">${barChart(d.monthly)}<div class="tip" id="tip"></div></div></div>
+        <div class="qp-panel-footer"><span class="qp-chart-legend"><i aria-hidden="true"></i> Current month</span><button class="btn plain sm" data-go="report">Open reports ${I.chevR}</button></div>
+      </section>
+      <section class="card qp-quick-panel" aria-label="Quick add">
+        <div class="qp-section-head"><div><div class="qp-section-kicker">QUICK ACTION</div><h2>New expense</h2></div><span class="qp-section-context">Enter to save</span></div>
+        ${quickAddForm()}
+      </section>
+    </div>
+
+  <div class="grid dash-mid qp-lower-grid">
     <section class="card">
       <div class="card-head"><h2>Spending by Register</h2><button class="btn plain sm" data-go="registers">See All</button></div>
       <div class="list">${ledgersSorted.map(l => `
@@ -271,6 +292,7 @@ async function viewDashboard(){
           <div class="end"><div class="t money ${x.direction==='adjustment'?'adj':''}">${x.direction==='adjustment'?'−':''}${money(x.amount)}</div><div class="s">${esc(x.category)}</div></div>
         </div>`).join('')}</div>` : emptyState(I.wallet, 'No expenses yet', 'Use Quick Add to record your first expense.')}
     </section>
+  </div>
   </div>`;
 }
 viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); };
