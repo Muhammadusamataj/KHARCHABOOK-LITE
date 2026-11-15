@@ -1368,20 +1368,38 @@ async function openPlotBudget(lid){
   try {
     const endpoint = 'plot-budget?' + new URLSearchParams({ledger:lid});
     let data = await api(endpoint);
-    const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="budgetTitle">
-      <div class="sheet-head"><h2 id="budgetTitle">Project Budget</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
-      <div class="sheet-body"><form id="projectBudgetForm" class="form-grid"><div class="field c3"><label for="projectBudget">Total project budget (Rs)</label><input class="input" id="projectBudget" type="number" min="0" max="1000000000000" step="1"></div><button type="submit" class="btn primary c3">Save project budget</button></form><div id="projectBudgetSummary" aria-live="polite"></div><details><summary>Advanced: category budgets and commitments</summary><p class="muted">Forecast uses the larger of estimated remaining cost or outstanding commitments.</p>
+    const sheet = openSheet(`<div class="sheet qp-project-budget" role="dialog" aria-modal="true" aria-labelledby="budgetTitle">
+      <div class="sheet-head qp-budget-header"><div><div class="qp-budget-overline">PROJECT WORKSPACE / BUDGET</div><h2 id="budgetTitle">Project Budget</h2></div><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+      <div class="sheet-body qp-budget-body"><div class="qp-budget-intro"><span class="qp-budget-intro-label">FINANCIAL PLAN</span><h3>One target. A clear view of actual spending.</h3><p>Plot acquisition and construction are shown separately, without counting either twice.</p></div><form id="projectBudgetForm" class="form-grid qp-budget-target-form"><div class="field c3"><label for="projectBudget">Total project budget (Rs)</label><input class="input" id="projectBudget" type="number" min="0" max="1000000000000" step="1"></div><button type="submit" class="btn primary c3">Save project budget</button></form><div id="projectBudgetSummary" class="qp-budget-summary" aria-live="polite"></div><details class="qp-budget-advanced"><summary>Advanced: category budgets and commitments</summary><p class="muted">Forecast uses the larger of estimated remaining cost or outstanding commitments.</p>
       <div id="budgetRows"></div><form id="budgetForm" class="form-grid">
       <div class="field c6"><label for="budgetPhase">Phase or expense category</label><input class="input" id="budgetPhase" list="budgetPhases" maxlength="120" required><datalist id="budgetPhases"></datalist></div>
       <div class="field c3"><label for="budgetAmount">Budget (Rs)</label><input class="input" id="budgetAmount" type="number" min="0" max="1000000000000" step="1"></div>
       <div class="field c3"><label for="budgetRemaining">Estimated remaining (Rs)</label><input class="input" id="budgetRemaining" type="number" min="0" max="1000000000000" step="1"></div>
       <button type="submit" class="btn primary c6">Save assumptions</button></form></details></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
+      <div class="sheet-foot qp-budget-footer"><button type="button" class="btn" data-close>Close</button></div></div>`);
     const F = id => $('#' + id, sheet);
     const value = amount => amount == null ? '—' : money(amount);
     const renderBudget = () => {
       F('projectBudget').value=data.target ?? '';
-      F('projectBudgetSummary').innerHTML=`<p><b>Actual Total Project Cost: ${value(data.actual)}</b> · Budget remaining: ${value(data.remaining)} · Budget used: ${data.used_percent == null ? '—' : data.used_percent.toFixed(1)+'%'}</p><p>Plot Purchase Price: ${value(data.purchase_price)} · Acquisition Fees: ${value(data.acquisition_fees)} · Total Plot Acquisition Cost: ${value(data.plot_cost)} · Construction &amp; Other Expenses: ${value(data.construction_cost)}</p>`;
+      const percent = data.used_percent == null ? '—' : data.used_percent.toFixed(1)+'%';
+      const progressWidth = data.used_percent == null ? 0 : Math.max(0,Math.min(100,data.used_percent));
+      F('projectBudgetSummary').innerHTML = `
+        <div class="qp-budget-kpis">
+          <div class="qp-budget-kpi primary"><span>Actual total project cost</span><strong class="money">${value(data.actual)}</strong><small>All project spending</small></div>
+          <div class="qp-budget-kpi"><span>Budget target</span><strong class="money">${value(data.target)}</strong><small>Set using the field above</small></div>
+          <div class="qp-budget-kpi"><span>Budget remaining</span><strong class="money">${value(data.remaining)}</strong><small>Against the overall target</small></div>
+        </div>
+        <div class="qp-budget-utilization" aria-label="Budget used: ${percent}">
+          <div class="qp-budget-utilization-head"><span>Budget used</span><strong>${percent}</strong></div>
+          <div class="qp-budget-track"><i style="width:${progressWidth}%"></i></div>
+        </div>
+        <div class="qp-budget-breakdown">
+          <div><span>Plot purchase price</span><strong class="money">${value(data.purchase_price)}</strong></div>
+          <div><span>Acquisition fees</span><strong class="money">${value(data.acquisition_fees)}</strong></div>
+          <div><span>Total plot acquisition</span><strong class="money">${value(data.plot_cost)}</strong></div>
+          <div><span>Construction &amp; other expenses</span><strong class="money">${value(data.construction_cost)}</strong></div>
+        </div>`;
+
       F('budgetRows').innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Phase</th><th>Budget</th><th>Actual</th><th>Outstanding commitments</th><th>Estimated remaining</th><th>Forecast</th></tr></thead><tbody>${data.items.map((row,index) =>
         `<tr><td><button type="button" class="link" data-budget-index="${index}">${esc(row.phase)}</button></td><td>${value(row.budget)}</td><td>${value(row.actual)}</td><td>${value(row.committed)}</td><td>${value(row.remaining)}</td><td>${value(row.forecast)}</td></tr>`).join('')}</tbody></table></div>`;
       F('budgetPhases').innerHTML = data.items.map(row => `<option value="${esc(row.phase)}"></option>`).join('');
