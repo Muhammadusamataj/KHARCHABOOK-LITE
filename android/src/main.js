@@ -60,6 +60,28 @@ const statusChip = r => r.status === 'pending' ? `<span class="chip pending">${r
   : r.status === 'missing' ? '<span class="chip bad">Not on computer</span>' : r.confirmed ? '' : '<span class="chip ok">Synced</span>';
 
 // ---- registers
+/* Quiet Precision: persistent mobile navigation using existing routes only. */
+function mobileTabs(active, addLedger){
+  const items=[
+    ['home','⌂','Home'],['registers','▤','Registers'],['add','+','Add'],['settings','⚙','Settings']
+  ];
+  return `<nav class="qp-mobile-tabs" aria-label="Main navigation">${items.map(([name,icon,label])=>`
+    <button type="button" data-qp-nav="${name}" ${name==='add' ? `data-add-ledger="${esc(addLedger||'')}" ${addLedger?'':'disabled'}` : ''}
+      ${active===name?'aria-current="page"':''} aria-label="${label}" class="${name==='add'?'qp-mobile-tab-add':''}">
+      <span class="qp-tab-icon" aria-hidden="true">${icon}</span><span>${label}</span>
+    </button>`).join('')}</nav>`;
+}
+function bindMobileTabs(){
+  $('[data-qp-nav]').forEach(button => button.onclick=()=>{
+    switch(button.dataset.qpNav){
+      case 'home': go('home'); break;
+      case 'registers': go('home',{focusRegisters:true}); break;
+      case 'add': if(button.dataset.addLedger) go('entry',{ledger:button.dataset.addLedger}); break;
+      case 'settings': go('settings'); break;
+    }
+  });
+}
+
 async function Home() {
   const ls = await store.ledgers();
   const groups = [['Plot registers', ls.filter(l => l.type === 'plot')], ['General registers', ls.filter(l => l.type !== 'plot')]];
@@ -79,12 +101,13 @@ async function Home() {
       <button class="qp-mobile-feature-action" data-l="${esc(primary.id)}">Open register <span aria-hidden="true">→</span></button>
     </section>` : ''}
     ${pending ? `<div class="qp-mobile-pending"><strong>${pending} ${pending === 1 ? 'entry' : 'entries'} awaiting sync</strong><span>Saved locally; amounts will be confirmed after syncing with Windows.</span></div>` : ''}
-    <div class="qp-mobile-section-title"><div><span class="qp-mobile-kicker">YOUR REGISTERS</span><h3>All registers</h3></div><span class="qp-mobile-count">${ls.length}</span></div>
+    <div class="qp-mobile-section-title" id="qpHomeRegisters"><div><span class="qp-mobile-kicker">YOUR REGISTERS</span><h3>All registers</h3></div><span class="qp-mobile-count">${ls.length}</span></div>
     ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<section class="qp-mobile-group"><div class="qp-mobile-group-label">${t}</div><div class="card qp-mobile-registers">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
       <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div></section>`).join('')
       : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}
-  </div>`;
-  $('#hSet').onclick = () => go('settings'); $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l })); bindBar();
+  </div>${mobileTabs(route.focusRegisters?'registers':'home',primary?.id)}`;
+  $('#hSet').onclick = () => go('settings'); $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l })); bindBar(); bindMobileTabs();
+  if(route.focusRegisters) $('#qpHomeRegisters')?.scrollIntoView({block:'start'});
 }
 
 function createdTime(raw) {
@@ -133,7 +156,7 @@ async function Ledger() {
     ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
     <div class="qp-ledger-actions"><button class="btn" id="lDocs">Supporting Documents</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(rowHtml).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
     ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</section></div>
-    <div class="fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>`;
+    <div class="fab qp-register-fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>${mobileTabs('registers',route.id)}`;
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
   $('#lDocs').onclick = () => openComputerFiles(v.ledger.id);
   $('#lReceipt').onclick = async event => {
@@ -152,7 +175,7 @@ async function Ledger() {
   $('#lOrder').onchange = e => { route.order = e.target.value; route.recent = route.order === 'recent'; render(); };
   $('#lMore')?.addEventListener('click', () => { route.limit = (route.limit || 300) + 600; render(); });
   let tm; $('#lQ').oninput = e => { clearTimeout(tm); tm = setTimeout(async () => { route.q = e.target.value; await render(); const i = $('#lQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
-  $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar();
+  $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar(); bindMobileTabs();
 }
 function rowHtml(r) {
   const adj = r.direction === 'adjustment', meta = [dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : ''].filter(Boolean).join(' · ');
@@ -369,6 +392,7 @@ async function Entry() {
 // ---- settings, pairing, software updates
 async function Settings() {
   const st = await engine.state(), c = await store.counts(), updateFeed = await store.meta('github_update_feed', ''), relay = await store.meta('relay_config');
+  const addLedger=(await store.ledgers())[0]?.id||'';
   $('#app').innerHTML = `<div class="bar qp-settings-topbar"><button class="icon-btn" id="sBack" aria-label="Back">${I.back}</button><h1>Settings</h1></div>
     <div class="page qp-mobile-settings"><div class="qp-mobile-settings-intro"><span class="qp-settings-kicker">CONNECTIONS / PREFERENCES</span><h2>Settings & connections</h2><p>Manage your paired computer, local work and trusted software updates.</p></div><div id="syncBar">${await barHtml()}</div>
     <section class="qp-settings-section"><div class="qp-settings-section-head"><span>01 / CONNECTION</span><h3>Computer</h3></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>${st.paired ? esc(st.pc_name || 'Paired computer') : 'Not paired'}</b><span>${st.paired ? 'Reconnects automatically on the same Wi-Fi.' : 'On the computer open Settings › Phone Access › KharchaBook Android app › Pair.'}</span></div></div>
@@ -378,8 +402,8 @@ async function Settings() {
     <section class="qp-settings-section"><div class="qp-settings-section-head"><span>03 / TRUSTED UPDATES</span><h3>Software updates</h3></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>KharchaBook Lite ${esc(info.version)}</b><span id="uState">Updates are checked for a valid KharchaBook signature before Android is asked to install them.</span></div></div>
       <div class="item"><div class="row-btns"><button class="btn" id="uFile">Choose update file</button><button class="btn" id="uPc" ${st.paired ? '' : 'disabled'}>Check the computer</button></div></div>
       <div class="item"><div class="row-btns"><button class="btn" id="uOnline" ${updateFeed ? '' : 'disabled'}>Check GitHub</button><button class="btn" id="uFeed">${updateFeed ? 'Change GitHub feed' : 'Set GitHub feed'}</button></div></div></div></section>
-    <p class="small muted qp-settings-disclosure" style="margin:14px 4px">The computer keeps the main books. This phone keeps a copy for offline use and sends new entries and receipts when both are on the same Wi‑Fi. Everything sent is encrypted for your computer only.</p></div>`;
-  $('#sBack').onclick = () => go('home'); bindBar();
+    <p class="small muted qp-settings-disclosure" style="margin:14px 4px">The computer keeps the main books. This phone keeps a copy for offline use and sends new entries and receipts when both are on the same Wi‑Fi. Everything sent is encrypted for your computer only.</p></div>${mobileTabs('settings',addLedger)}`;
+  $('#sBack').onclick = () => go('home'); bindBar(); bindMobileTabs();
   $('#sRelay')?.addEventListener('click', () => {
     const form=sheet(`<h2>Remote sync relay</h2><form id="relayForm">
       <div class="field"><label for="relayUrl">HTTPS relay address</label><input class="input" id="relayUrl" type="url" required value="${esc(relay?.url || '')}"></div>
