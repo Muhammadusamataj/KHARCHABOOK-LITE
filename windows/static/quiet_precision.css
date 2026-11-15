@@ -603,3 +603,55 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .qp-report-panel-heading { padding:19px 17px; }
   .qp-report-preview { min-height:400px; height:530px; }
 }
+
+
+/* Quiet Precision Project Budget: clear project target, actuals and cost breakdown. */
+.qp-project-budget { width:min(800px,calc(100vw - 24px)); max-width:800px; border-radius:19px; overflow:hidden; }
+.qp-project-budget .qp-budget-header { padding:19px 24px 17px; background:var(--surface); border-bottom:1px solid var(--line); }
+.qp-project-budget .qp-budget-overline { color:var(--accent-text); font-size:10px; letter-spacing:.13em; font-weight:750; margin-bottom:7px; }
+.qp-project-budget #budgetTitle { font-size:24px; font-weight:720; letter-spacing:-.045em; }
+.qp-project-budget .qp-budget-body { padding:20px 24px 24px; display:grid; gap:19px; }
+.qp-project-budget .qp-budget-intro { padding:20px 21px; background:var(--surface-2); border:1px solid var(--line); border-radius:14px; }
+.qp-project-budget .qp-budget-intro-label { display:block; color:var(--accent-text); font-size:10px; font-weight:760; letter-spacing:.13em; margin-bottom:9px; }
+.qp-project-budget .qp-budget-intro h3 { font-size:18px; font-weight:710; letter-spacing:-.029em; margin:0 0 6px; }
+.qp-project-budget .qp-budget-intro p { font-size:12px; color:var(--text-2); line-height:1.55; max-width:65ch; }
+.qp-project-budget .qp-budget-target-form { background:var(--surface); padding:14px; border:1px solid var(--line); border-radius:12px; align-items:end; }
+.qp-project-budget .qp-budget-target-form .field { margin-bottom:0; }
+.qp-project-budget .qp-budget-target-form label { font-size:11.5px; font-weight:690; }
+.qp-project-budget .qp-budget-target-form .input { min-height:43px; font-size:18px; font-variant-numeric:tabular-nums; font-weight:670; }
+.qp-project-budget .qp-budget-target-form .btn { min-height:43px; }
+.qp-project-budget .qp-budget-summary { display:grid; gap:16px; }
+.qp-project-budget .qp-budget-kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.qp-project-budget .qp-budget-kpi { min-width:0; display:grid; gap:8px; padding:17px; border:1px solid var(--line); background:var(--surface); border-radius:12px; }
+.qp-project-budget .qp-budget-kpi.primary { border-color:var(--accent); background:var(--accent-soft); }
+.qp-project-budget .qp-budget-kpi span { color:var(--text-2); font-size:11px; }
+.qp-project-budget .qp-budget-kpi strong { font-size:clamp(17px,2vw,22px); letter-spacing:-.035em; font-weight:720; overflow-wrap:anywhere; }
+.qp-project-budget .qp-budget-kpi small { color:var(--text-3); font-size:10px; line-height:1.4; }
+.qp-project-budget .qp-budget-utilization { background:var(--surface-2); border:1px solid var(--line); border-radius:12px; padding:15px 17px; }
+.qp-project-budget .qp-budget-utilization-head { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12px; }
+.qp-project-budget .qp-budget-utilization-head span { color:var(--text-2); }
+.qp-project-budget .qp-budget-utilization-head strong { font-size:17px; font-weight:720; }
+.qp-project-budget .qp-budget-track { height:8px; margin-top:12px; background:var(--fill); border-radius:100px; overflow:hidden; }
+.qp-project-budget .qp-budget-track i { display:block; height:100%; background:var(--accent); border-radius:100px; }
+.qp-project-budget .qp-budget-breakdown { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+.qp-project-budget .qp-budget-breakdown>div { min-width:0; padding:14px 16px; border-bottom:1px solid var(--line); }
+.qp-project-budget .qp-budget-breakdown>div:nth-child(odd) { border-right:1px solid var(--line); }
+.qp-project-budget .qp-budget-breakdown>div:nth-last-child(-n+2) { border-bottom:0; }
+.qp-project-budget .qp-budget-breakdown span { display:block; color:var(--text-2); font-size:11px; margin-bottom:6px; }
+.qp-project-budget .qp-budget-breakdown strong { display:block; font-size:15px; font-weight:690; overflow-wrap:anywhere; }
+.qp-project-budget .qp-budget-advanced { padding:15px 17px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+.qp-project-budget .qp-budget-advanced summary { font-size:13px; font-weight:670; }
+.qp-project-budget .qp-budget-advanced>p { margin:10px 0; font-size:11.5px; line-height:1.5; }
+.qp-project-budget .qp-budget-advanced .tbl-wrap { max-width:100%; overflow-x:auto; margin-top:13px; }
+.qp-project-budget .qp-budget-advanced .tbl th,.qp-project-budget .qp-budget-advanced .tbl td { padding:10px; white-space:nowrap; }
+.qp-project-budget .qp-budget-footer { padding:13px 24px; border-top:1px solid var(--line); }
+@media(max-width:650px) {
+  .qp-project-budget { width:calc(100vw - 12px); }
+  .qp-project-budget .qp-budget-header { padding:17px; }
+  .qp-project-budget .qp-budget-body { padding:16px; }
+  .qp-project-budget .qp-budget-kpis { grid-template-columns:1fr; }
+  .qp-project-budget .qp-budget-kpi { gap:4px; }
+  .qp-project-budget .qp-budget-breakdown { grid-template-columns:1fr; }
+  .qp-project-budget .qp-budget-breakdown>div { border-right:0!important; border-bottom:1px solid var(--line)!important; }
+  .qp-project-budget .qp-budget-breakdown>div:last-child { border-bottom:0!important; }
+}
