@@ -251,3 +251,45 @@ h1,h2,h3,p{margin:0}
   .qp-ledger-balance .totals>div { padding-inline:9px; }
   .qp-ledger-controls .register-control { grid-template-columns:minmax(98px,.8fr) minmax(0,1.2fr); }
 }
+
+
+/* Quiet Precision mobile entry workspace: essentials, reference, proof, safe sticky save. */
+.qp-entry-topbar { min-height:65px; padding-inline:13px 16px; }
+.qp-entry-topbar h1 { font-size:15.5px; font-weight:700; letter-spacing:-.026em; }
+.qp-entry-page { display:grid; gap:15px; padding-top:19px; padding-bottom:calc(95px + env(safe-area-inset-bottom)); }
+.qp-entry-intro { padding:3px 2px 4px; }
+.qp-entry-kicker { color:var(--accent-text); font-size:10px; font-weight:750; letter-spacing:.13em; margin-bottom:9px; }
+.qp-entry-intro h2 { font-size:clamp(26px,7.5vw,33px); font-weight:740; letter-spacing:-.045em; line-height:1.14; }
+.qp-entry-intro p { font-size:12px; line-height:1.5; margin-top:7px; color:var(--text-2); }
+.qp-entry-section { min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:17px; padding:18px 16px; }
+.qp-entry-section-header { padding-bottom:13px; margin-bottom:15px; border-bottom:1px solid var(--line); }
+.qp-entry-section-header>span { display:block; font-size:10px; font-weight:760; letter-spacing:.12em; color:var(--accent-text); }
+.qp-entry-section-header p { font-size:12px; color:var(--text-2); margin-top:5px; line-height:1.45; }
+.qp-entry-section .field { min-width:0; }
+.qp-entry-section .field label { font-size:11.5px; font-weight:650; }
+.qp-entry-section .input { min-height:45px; }
+.qp-entry-reference .vchips { margin-top:4px!important; }
+.qp-entry-reference .hint { line-height:1.4; }
+.qp-entry-line-workspace { padding-inline:0; overflow:hidden; }
+.qp-entry-line-workspace .qp-entry-section-header { margin-inline:16px; }
+.qp-entry-line-workspace .qp-entry-lines { background:transparent; border:0; box-shadow:none; border-radius:0; }
+.qp-entry-line { padding:3px 16px 15px; border-color:var(--line); }
+.qp-entry-line .grid2,.qp-entry-line .grid3 { gap:9px; }
+.qp-entry-amount-row { padding:11px 10px 0; margin-inline:-10px; border-top:1px solid var(--line); background:var(--surface-2); border-radius:11px; }
+.qp-entry-amount-row [data-f="amount"] { border-color:var(--accent); background:var(--surface); font-size:19px; font-weight:730; font-variant-numeric:tabular-nums; }
+.qp-entry-line-workspace #eAddLine { margin:0 16px!important; width:calc(100% - 32px); background:var(--accent-soft); color:var(--accent-text); border:1px dashed var(--accent); }
+.qp-entry-receipts .label { margin:0 0 10px; font-size:12px; font-weight:650; }
+.qp-entry-receipts .thumbs { margin:0 0 13px!important; }
+.qp-entry-receipts .row-btns { margin:0!important; gap:8px; }
+.qp-entry-receipts .row-btns .btn { min-height:43px; border:1px solid var(--line); }
+.qp-entry-savebar { z-index:4; margin-top:0; padding-top:12px; border-top:1px solid var(--line); background:var(--bg); }
+.qp-entry-savebar .btn.primary { min-height:51px; border-radius:13px; font-size:14px; font-weight:720; box-shadow:0 5px 14px rgba(0,0,0,.08); }
+.qp-entry-savebar #eTot { font-size:15px; font-weight:750; }
+@media(max-width:370px) {
+  .qp-entry-page { padding-inline:11px; }
+  .qp-entry-section { padding:14px 12px; }
+  .qp-entry-line-workspace { padding-inline:0; }
+  .qp-entry-line { padding-inline:12px; }
+  .qp-entry-line-workspace .qp-entry-section-header { margin-inline:12px; }
+  .qp-entry-line-workspace #eAddLine { margin-inline:12px!important; width:calc(100% - 24px); }
+}
