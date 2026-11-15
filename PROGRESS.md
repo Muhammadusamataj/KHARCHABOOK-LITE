@@ -6,6 +6,8 @@ Source work on `codex/windows-expense-supplier-picker`. Add/Edit Expense now loa
 
 Save & New now clears supplier fields and resets Adjustment to Expense for the next entry. Newly saved supplier details remain available through the picker for deliberate reuse. The Next field Enter preference advances through supplier inputs and then focuses Save instead of returning to Description.
 
+Voucher metadata and Quick Entry save responses are scoped to the register and form that requested them. Switching registers removes the previous automatic voucher and hides its suggestion buttons while the current register loads. A voucher typed or explicitly selected by the user stays available for review.
+
 This is a local development change. Testing is deferred at the owner's request.
 
 ## Windows native backup folder picker acceptance

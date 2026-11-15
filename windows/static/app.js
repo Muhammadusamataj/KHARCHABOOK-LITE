@@ -427,10 +427,18 @@ viewLedger.after = () => {
 };
 function bindQuick(){
   const f = $('#quick'); if (!f) return;
-  const L = S.led, plot = L.type === 'plot', q = id => $('#' + id);
+  const L = S.led, plot = L.type === 'plot', q = id => $('#' + id, f);
+  const isCurrentQuickEntry = () => {
+    const current = route();
+    return f.isConnected && current.view === 'ledger' && current.id === L.id;
+  };
   const reviewedQuickAmounts=new Set();
-  let catTouched = false, amtTouched = false;
-  getMeta(L.id).then(m => { if (plot && q('qkVch') && !q('qkVch').value && m.last && m.last.voucher && m.last.date === q('qkDate').value) q('qkVch').value = m.last.voucher; }).catch(() => {});
+  let catTouched = false, amtTouched = false, voucherTouched = false;
+  q('qkVch')?.addEventListener('input', () => { voucherTouched = true; });
+  getMeta(L.id).then(m => {
+    if (!plot || voucherTouched || !isCurrentQuickEntry()) return;
+    if (!q('qkVch').value && m.last?.voucher && m.last.date === q('qkDate').value) q('qkVch').value = m.last.voucher;
+  }).catch(() => {});
   const picker = attachCatPicker(q('qkCat'), () => L.id, () => { catTouched = true; (plot ? q('qkQty') : q('qkAmt')).focus(); });
   attachAC(q('qkDesc'), qq => suggestionsFor(L.id, qq), it => {
     if (!catTouched) q('qkCat').value = it.category || '';
@@ -470,10 +478,14 @@ function bindQuick(){
       const r = await saveWithDuplicateReview('expenses', 'POST', body);
       if (!r) return;
       setLastDate(body.date); invalidate(L.id);
-      const d = await api('ledger/' + encodeURIComponent(L.id)); S.items = d.items; S.led = d.ledger;
-      paintStrip(); paintTable(); loadLedgers().catch(() => {});
-      const tr = $(`tr[data-id="${CSS.escape(r.id)}"]`); if (tr){ tr.classList.add('flash'); tr.scrollIntoView({block:'nearest'}); }
       toast({text: 'Added', sub: `${description} · ${money(amount)}`, action: 'Undo', onAction: async () => { await api('expense/' + r.id, {method:'DELETE'}); invalidate(L.id); render(); }});
+      loadLedgers().catch(() => {});
+      if (!isCurrentQuickEntry()) return;
+      const d = await api('ledger/' + encodeURIComponent(L.id));
+      if (!isCurrentQuickEntry()) return;
+      S.items = d.items; S.led = d.ledger;
+      paintStrip(); paintTable();
+      const tr = $(`tr[data-id="${CSS.escape(r.id)}"]`); if (tr){ tr.classList.add('flash'); tr.scrollIntoView({block:'nearest'}); }
       q('qkDesc').value = ''; q('qkAmt').value = ''; q('qkAmt').placeholder = 'Amount'; q('qkCat').value = ''; q('qkCat').placeholder = 'Category';
       if (plot){ q('qkQty').value = ''; q('qkRate').value = ''; q('qkRate').placeholder = 'Rate'; }
       catTouched = false; amtTouched = false;
@@ -935,25 +947,41 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     store.set('draft', d.description || d.amount ? d : null);
   };
   let dir = v.direction || 'expense', catTouched = !!v.category;
+  let automaticVoucher = null, voucherTouched = false, ledgerRequest = 0;
   const setDirection = value => {
     dir = value;
     $$('button[data-v]', F('exDir')).forEach(button => button.setAttribute('aria-pressed', button.dataset.v === dir));
   };
-  F('exDraftX') && (F('exDraftX').onclick = () => { store.set('draft', null); F('exDraft').remove(); ['exDesc','exAmt','exCat','exVch','exRate','exBasis'].forEach(id => F(id).value = ''); F('exQty').value = '1'; clearSupplierFields(); setDirection('expense'); F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); F('exDate').value = defaultDate(); F('exDesc').focus(); });
+  F('exDraftX') && (F('exDraftX').onclick = () => { store.set('draft', null); F('exDraft').remove(); ['exDesc','exAmt','exCat','exVch','exRate','exBasis'].forEach(id => F(id).value = ''); automaticVoucher = null; voucherTouched = true; F('exQty').value = '1'; clearSupplierFields(); setDirection('expense'); F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); F('exDate').value = defaultDate(); F('exDesc').focus(); });
+  const voucher = F('exVch');
+  voucher.addEventListener('input', () => { automaticVoucher = null; voucherTouched = true; });
   const setLedger = async () => {
-    lid = F('exLedger').value; const L = findLedger(lid); const plot = L.type === 'plot';
+    const selectedLedger = F('exLedger').value;
+    const request = ++ledgerRequest;
+    const chipsList = F('exChips');
+    if (selectedLedger !== lid){
+      if (automaticVoucher && voucher.value === automaticVoucher.value) voucher.value = '';
+      automaticVoucher = null;
+      chipsList.replaceChildren();
+      chipsList.style.display = 'none';
+    }
+    lid = selectedLedger; const L = findLedger(lid); const plot = L.type === 'plot';
     F('exLedName').textContent = L.name;
     F('exQtyF').style.display = plot ? '' : 'none'; F('exRateF').style.display = plot ? '' : 'none'; F('exBasisF').style.display = plot ? '' : 'none';
     F('exDateF').className = 'field ' + (plot ? 'c2' : 'c3');
     F('exVchF').className = 'field ' + (plot ? 'c2' : 'c3');
     F('exPlotCostField').hidden = !plot;
     try {
-      const m = await getMeta(lid);
+      const m = await getMeta(selectedLedger);
+      if (!sheet.isConnected || request !== ledgerRequest) return;
       const chips = [];
       if (!edit && plot){ if (m.vouchers[0]) chips.push([m.vouchers[0], 'Same voucher']); chips.push([m.next_voucher, 'Next voucher']); }
-      F('exChips').innerHTML = chips.length ? chips.map(([vv, lab]) => `<button type="button" class="chip" data-vch="${esc(vv)}">${esc(lab)} · ${esc(vv)}</button>`).join('') : '';
-      F('exChips').style.display = chips.length ? '' : 'none';
-      if (!edit && plot && !F('exVch').value && m.last && m.last.voucher && m.last.date === F('exDate').value) F('exVch').value = m.last.voucher;
+      chipsList.innerHTML = chips.length ? chips.map(([vv, lab]) => `<button type="button" class="chip" data-vch="${esc(vv)}">${esc(lab)} · ${esc(vv)}</button>`).join('') : '';
+      chipsList.style.display = chips.length ? '' : 'none';
+      if (!edit && plot && !voucherTouched && !voucher.value && m.last?.voucher && m.last.date === F('exDate').value){
+        voucher.value = m.last.voucher;
+        automaticVoucher = {value: voucher.value};
+      }
     } catch(e){}
   };
   F('exLedger').onchange = () => {
@@ -963,7 +991,14 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     loadSupplierPicker();
   };
   setLedger();
-  F('exChips').addEventListener('click', e => { const c = e.target.closest('[data-vch]'); if (c){ F('exVch').value = c.dataset.vch; F('exVch').focus(); } });
+  F('exChips').addEventListener('click', e => {
+    const chip = e.target.closest('[data-vch]');
+    if (!chip) return;
+    automaticVoucher = null;
+    voucherTouched = true;
+    voucher.value = chip.dataset.vch;
+    voucher.focus();
+  });
   F('exDir').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setDirection(b.dataset.v); });
   F('exCat').addEventListener('input', () => { catTouched = true; F('exCatHint').textContent = ''; });
   const picker = attachCatPicker(F('exCat'), () => lid, () => { catTouched = true; F('exCatHint').textContent = ''; F('exDate').focus(); });
