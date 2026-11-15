@@ -72,7 +72,7 @@ function mobileTabs(active, addLedger){
     </button>`).join('')}</nav>`;
 }
 function bindMobileTabs(){
-  $('[data-qp-nav]').forEach(button => button.onclick=()=>{
+  document.querySelectorAll('[data-qp-nav]').forEach(button => button.onclick=()=>{
     switch(button.dataset.qpNav){
       case 'home': go('home'); break;
       case 'registers': go('home',{focusRegisters:true}); break;
