@@ -10,6 +10,8 @@ Voucher metadata and Quick Entry save responses are scoped to the register and f
 
 Single-entry deletion now uses the existing Undo window whether it starts in the register or the Edit Expense form. A failed delete request restores the row if it is still in its visible register. The existing Recently Deleted history still handles recovery once the deletion is committed.
 
+The Windows Dashboard shows net expenses dated today using the same signed amounts as the monthly figures. Register balances appear next to net spending where they differ. This is read-only and adds no database migration.
+
 This is a local development change. Testing is deferred at the owner's request.
 
 ## Windows native backup folder picker acceptance

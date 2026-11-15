@@ -237,7 +237,11 @@ async function viewDashboard(){
         <div>
           <div class="metric-label">Total spent · all registers</div>
           <div class="metric-big money">${moneyParts(t.expenses)}</div>
-          <div class="metric-sub"><span>This month <b class="money">${money(t.this_month)}</b> ${delta}</span><span>${nf.format(t.entries)} entries</span></div>
+          <div class="metric-sub">
+            ${Number.isFinite(t.today_expenses) ? `<span title="Net expenses dated today">Today <b class="money">${money(t.today_expenses)}</b></span>` : ''}
+            <span>This month <b class="money">${money(t.this_month)}</b> ${delta}</span>
+            <span>${nf.format(t.entries)} entries</span>
+          </div>
         </div>
         <div class="mini-stats">
           <div><div class="metric-label">Projects</div><div class="v money">${money(t.project)}</div></div>
@@ -259,7 +263,10 @@ async function viewDashboard(){
           <div class="avatar ${l.type}">${l.type === 'plot' ? I.plot : I.house}</div>
           <div class="main"><div class="t">${esc(l.name)}</div><div class="share ${l.type==='plot'?'':'gray'}"><i style="width:${Math.max(1.5, Math.max(0,l.expenses) / maxL * 100)}%"></i></div></div>
           <div class="quiet"><button class="icon-btn sm" title="Export Excel" aria-label="Export ${esc(l.name)} to Excel" data-xlsx="${esc(l.id)}">${I.table}</button><button class="icon-btn sm" title="Export PDF" aria-label="Export ${esc(l.name)} to PDF" data-pdf="${esc(l.id)}">${I.pdf}</button></div>
-          <div class="end"><div class="t money">${money(l.expenses)}</div><div class="s">${l.count} ${l.count === 1 ? 'entry' : 'entries'}</div></div>
+          <div class="end"><div class="t money">${money(l.expenses)}</div>
+            ${Number.isFinite(l.total) && l.total !== l.expenses ? `<div class="s" title="Opening amount plus net spending">Balance <span class="money">${money(l.total)}</span></div>` : ''}
+            <div class="s">${l.count} ${l.count === 1 ? 'entry' : 'entries'}</div>
+          </div>
         </div>`).join('')}</div>
     </section>
     <section class="card">

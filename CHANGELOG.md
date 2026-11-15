@@ -7,6 +7,10 @@
 - Keep voucher suggestions and Quick Entry refreshes scoped to the register that requested them. Changing registers clears an automatically filled voucher while preserving manually entered values.
 - Give Edit Expense the same Undo window as the register delete action. Restore an optimistically removed row when the delete request fails.
 
+## Unreleased — Windows dashboard
+
+- Show today's net spending alongside this month and all-time spending. Show a register balance separately when it differs from net spending.
+
 ## Windows 2.6.7 stable and Android 1.0.8 testing prerelease
 
 - Allow explicitly authorized paired phones to queue and edit confirmed Windows register entries through direct encrypted sync.

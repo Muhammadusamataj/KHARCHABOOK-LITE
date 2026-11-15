@@ -192,7 +192,13 @@ def dashboard(c):
   months.append(f'{y:04d}-{m:02d}');m-=1
   if m==0:y,m=y-1,12
  months.reverse()
- bym={r['m']:r['t'] for r in c.execute(f"SELECT substr(date,1,7) m,sum({store.NET}) t FROM expenses WHERE date>=? GROUP BY m",(months[0]+'-01',))}
+ bym={}
+ today_total=0
+ for row in c.execute(f"""SELECT substr(date,1,7) m, sum({store.NET}) t,
+                         sum(CASE WHEN date=? THEN ({store.NET}) ELSE 0 END) today_total
+                         FROM expenses WHERE date>=? GROUP BY m""",(today.isoformat(),months[0]+'-01')):
+  bym[row['m']]=row['t']
+  if row['m']==month:today_total=row['today_total']
  recent=[dict(r) for r in c.execute('SELECT e.*,l.name ledger_name,l.type ledger_type,l.is_sample FROM expenses e JOIN ledgers l ON l.id=e.ledger_id ORDER BY e.date DESC,e.created_at DESC,e.rowid DESC LIMIT 8')]
  real=[l for l in ledgers if not l.get('is_sample')]
  return {'ledgers':ledgers,'recent':recent,'monthly':[{'month':k,'total':bym.get(k,0)} for k in months],
@@ -200,7 +206,7 @@ def dashboard(c):
          'totals':{'expenses':sum(l['expenses'] for l in ledgers),'entries':sum(l['count'] for l in ledgers),
                    'project':sum(l['expenses'] for l in ledgers if l['type']=='plot'),
                    'general':sum(l['expenses'] for l in ledgers if l['type']=='general'),
-                   'this_month':bym.get(month,0),'last_month':bym.get(prev,0)}}
+                   'today_expenses':today_total,'this_month':bym.get(month,0),'last_month':bym.get(prev,0)}}
 
 def next_voucher(vs):
  best=None
