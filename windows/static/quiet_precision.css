@@ -328,3 +328,77 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .qp-register-page .qp-entries-workspace { border-radius:15px; }
   .qp-register-page .qp-entries-context { display:none; }
 }
+
+
+/* Expense workspace: intentionally structured modal, without changing existing form logic. */
+.qp-expense-sheet {
+  width:min(760px,calc(100vw - 28px)); max-width:760px;
+  border-radius:22px; overflow:hidden;
+}
+.qp-expense-sheet .qp-expense-sheet-head {
+  padding:20px 27px 17px; display:flex; align-items:start; justify-content:space-between;
+  gap:14px; background:var(--surface); border-bottom:1px solid var(--line);
+}
+.qp-expense-sheet .qp-form-kicker {
+  color:var(--accent-text); font-weight:750; font-size:9px; letter-spacing:.14em; margin-bottom:9px;
+}
+.qp-expense-sheet .qp-form-kicker span { padding-inline:5px; opacity:.45; }
+.qp-expense-sheet #exTitle { font-size:25px; line-height:1.15; letter-spacing:-.045em; font-weight:720; }
+.qp-expense-sheet .sheet-body { padding:0 27px 14px; overflow-y:auto; min-height:0; }
+.qp-expense-sheet .qp-form-intro {
+  display:flex; align-items:center; justify-content:space-between; gap:18px;
+  margin:18px 0 25px; padding:22px 22px 20px; border-radius:16px;
+  color:#e5fbf5; background:linear-gradient(110deg,#07545a,#0a7971); overflow:hidden;
+}
+.qp-expense-sheet .qp-form-pill {
+  display:inline-block; background:rgba(255,255,255,.16); padding:5px 8px; border-radius:6px;
+  font-size:9px; font-weight:770; letter-spacing:.13em; margin-bottom:9px;
+}
+.qp-expense-sheet .qp-form-intro h3 {
+  font-size:21px; letter-spacing:-.032em; font-weight:680; margin:0 0 5px;
+}
+.qp-expense-sheet .qp-form-intro p { color:rgba(255,255,255,.76); font-size:11.5px; line-height:1.5; max-width:45ch; margin:0; }
+.qp-expense-sheet .qp-form-intro-icon {
+  display:grid; place-items:center; width:56px; height:56px; border-radius:16px;
+  border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.09); flex:none;
+}
+.qp-expense-sheet .qp-form-intro-icon svg { width:27px; height:27px; stroke-width:1.3; }
+.qp-expense-sheet .qp-expense-fields { row-gap:18px; column-gap:15px; }
+.qp-expense-sheet .qp-form-section-label {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0 -5px;
+  padding:0 0 10px; border-bottom:1px solid var(--line);
+  color:var(--accent-text); font-size:10px; font-weight:770; letter-spacing:.12em;
+}
+.qp-expense-sheet .qp-form-section-label span {
+  font-size:11px; font-weight:450; letter-spacing:0; color:var(--text-3);
+}
+.qp-expense-sheet .field > label,.qp-expense-sheet .lbl { font-size:11px; font-weight:680; }
+.qp-expense-sheet .input { min-height:42px; }
+.qp-expense-sheet .qp-amount-field .input.big {
+  border:1px solid var(--accent); background:var(--accent-soft);
+  font-size:27px; font-weight:710; letter-spacing:-.037em; min-height:51px;
+}
+.qp-expense-sheet .qp-amount-field .amount-preview { font-size:11px; font-weight:600; }
+.qp-expense-sheet .qp-expense-sheet-foot {
+  padding:15px 27px; background:var(--surface);
+  border-top:1px solid var(--line); box-shadow:0 -8px 20px rgba(0,0,0,.025);
+}
+.qp-expense-sheet .qp-expense-sheet-foot .btn.primary { min-width:117px; min-height:41px; }
+.qp-expense-sheet .qp-expense-sheet-foot .btn.danger { margin-right:auto; }
+.qp-expense-sheet details.c6 {
+  background:var(--surface-2); border:1px solid var(--line); border-radius:12px; padding:13px 15px;
+}
+.qp-expense-sheet details.c6 summary { font-weight:650; color:var(--text); }
+@media (max-width:760px) {
+  .qp-expense-sheet { max-width:calc(100vw - 12px); }
+  .qp-expense-sheet .qp-expense-sheet-head { padding:16px 17px; }
+  .qp-expense-sheet .sheet-body { padding-inline:17px; }
+  .qp-expense-sheet .qp-form-intro { padding:17px; margin:13px 0 20px; }
+  .qp-expense-sheet .qp-form-intro-icon { display:none; }
+  .qp-expense-sheet .qp-expense-sheet-foot { padding:12px 15px; }
+}
+@media (max-width:460px) {
+  .qp-expense-sheet .qp-form-section-label span { width:100%; }
+  .qp-expense-sheet .qp-expense-sheet-foot .btn { flex:1 1 auto; }
+  .qp-expense-sheet .qp-expense-sheet-foot .btn.primary { flex-grow:2; }
+}
