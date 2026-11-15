@@ -260,3 +260,71 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 @media (prefers-reduced-motion:reduce) {
   .qp-home .qp-balance-hero, .qp-home .qp-chart-wrap { transition:none; }
 }
+
+
+/* Register v2: identity header, clear filter/entry workspace, and readable ledger table. */
+.qp-register-page { display:grid; gap:19px; min-width:0; }
+.qp-register-page .qp-register-heading {
+  display:flex; align-items:center; flex-wrap:wrap; gap:20px; margin:0; position:relative;
+  padding:24px 26px; border:1px solid var(--line); background:var(--surface);
+  border-radius:19px; box-shadow:var(--shadow-1); overflow:hidden;
+}
+.qp-register-page .qp-register-heading::before {
+  content:""; position:absolute; top:0; left:0; bottom:0; width:4px; background:var(--accent);
+}
+.qp-register-page .qp-register-kicker { color:var(--accent-text); font-size:10px; letter-spacing:.16em; font-weight:760; margin:0 0 8px; }
+.qp-register-page .qp-register-identity { min-width:200px; flex:1 1 360px; }
+.qp-register-page .qp-register-heading .crumb { margin:0 0 4px -4px; color:var(--text-2); font-size:11.5px; }
+.qp-register-page .qp-register-heading .title { font-size:clamp(25px,2.7vw,36px); font-weight:720; letter-spacing:-.052em; overflow-wrap:anywhere; }
+.qp-register-page .qp-title-accent { color:var(--accent); }
+.qp-register-page .qp-register-heading .subtitle { font-size:12px; margin-top:6px; }
+.qp-register-page .qp-register-actions { justify-content:flex-end; gap:6px; flex:0 1 auto; }
+.qp-register-page .qp-register-actions .btn.primary { min-height:42px; padding-inline:18px; }
+.qp-register-page .qp-register-actions .btn:not(.primary) { background:var(--surface-2); border:1px solid var(--line); }
+.qp-register-page .qp-register-actions .btn:not(.primary):hover { background:var(--accent-soft); }
+.qp-register-page .qp-register-stat-group { display:grid; gap:10px; min-width:0; }
+.qp-register-page .qp-register-strip,
+.qp-register-page .qp-register-plot-cost { border-radius:16px; box-shadow:var(--shadow-1); }
+.qp-register-page .qp-register-strip { border-top:3px solid var(--accent); }
+.qp-register-page .qp-entries-workspace { border-radius:19px; overflow:hidden; }
+.qp-register-page .qp-entries-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:22px 23px 19px; }
+.qp-register-page .qp-section-kicker { color:var(--accent-text); display:block; font-weight:740; letter-spacing:.14em; font-size:10px; margin-bottom:5px; }
+.qp-register-page .qp-entries-heading h2 { font-size:19px; font-weight:690; letter-spacing:-.035em; margin:0; }
+.qp-register-page .qp-entries-heading p { font-size:12px; color:var(--text-2); margin:5px 0 0; }
+.qp-register-page .qp-entries-context { display:inline-flex; align-items:center; gap:7px; background:var(--accent-soft); color:var(--accent-text); font-weight:640; font-size:11px; padding:7px 11px; border-radius:100px; }
+.qp-register-page .qp-entries-context::before { content:""; width:5px; height:5px; border-radius:50%; background:var(--accent); }
+.qp-register-page .qp-register-filters {
+  margin:0; padding:14px 22px; background:var(--surface-2); border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line); gap:9px;
+}
+.qp-register-page .qp-register-filters .search { flex:1 1 340px; max-width:none; }
+.qp-register-page .qp-register-filters .search .input { background:var(--surface); border:1px solid var(--line-2); }
+.qp-register-page .qp-register-filters .input { min-height:38px; }
+.qp-register-page .qp-register-quick { padding:14px 22px; border-bottom:1px solid var(--line); background:color-mix(in srgb,var(--accent-soft) 22%,var(--surface)); gap:8px; }
+.qp-register-page .qp-register-quick .quick-label { font-weight:680; color:var(--accent-text); }
+.qp-register-page .qp-register-quick .btn.primary { min-height:38px; }
+.qp-register-page .qp-entries-workspace .tbl-wrap { max-width:100%; }
+.qp-register-page .qp-entries-workspace .tbl th { background:var(--surface-2); font-size:10.5px; font-weight:700; letter-spacing:.055em; text-transform:uppercase; padding:14px; }
+.qp-register-page .qp-entries-workspace .tbl td { padding:14px; }
+.qp-register-page .qp-entries-workspace .tbl tbody tr:hover { background:var(--accent-soft); }
+.qp-register-page .qp-entries-workspace .cards-list { padding:6px 0; }
+
+@media (max-width:1170px) {
+  .qp-register-page .qp-register-heading { align-items:flex-start; }
+  .qp-register-page .qp-register-actions { justify-content:flex-start; }
+}
+@media (max-width:860px) {
+  .qp-register-page .qp-register-heading { padding:21px 18px; }
+  .qp-register-page .qp-register-actions { width:100%; }
+  .qp-register-page .qp-register-actions .btn.primary { flex:1; }
+  .qp-register-page .qp-entries-heading { padding-inline:17px; }
+  .qp-register-page .qp-register-filters { padding:12px 16px; }
+  .qp-register-page .qp-register-quick { padding:13px 16px; }
+}
+@media (max-width:560px) {
+  .qp-register-page { gap:12px; }
+  .qp-register-page .qp-register-heading { border-radius:15px; }
+  .qp-register-page .qp-register-heading .title { font-size:27px; }
+  .qp-register-page .qp-entries-workspace { border-radius:15px; }
+  .qp-register-page .qp-entries-context { display:none; }
+}
