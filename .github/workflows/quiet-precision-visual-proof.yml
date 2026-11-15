@@ -1,0 +1,115 @@
+name: Quiet Precision visual proof (disposable data)
+on:
+  push:
+    branches:
+      - chatgpt/quiet-precision-expense-form-20261115
+    paths:
+      - 'windows/static/**'
+      - 'windows/tests/qp_visual_capture.cjs'
+      - '.github/workflows/quiet-precision-visual-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  screenshots:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - name: Checkout redesigned app
+        uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: true
+
+      - name: Checkout original Quiet Precision baseline
+        uses: actions/checkout@v4
+        with:
+          ref: ux/quiet-precision-2026-11
+          path: baseline
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install UI runtime dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check -r candidate/windows/requirements.txt
+          npm install --prefix "$env:RUNNER_TEMP/qp-playwright" --no-save playwright@1.56.1
+
+      - name: Capture matching before and after from real served Windows app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = Join-Path $PWD 'candidate/docs/ux-evidence/quiet-precision/real-app'
+          New-Item -ItemType Directory -Force -Path $output | Out-Null
+          $env:QP_PLAYWRIGHT = Join-Path $env:RUNNER_TEMP 'qp-playwright/node_modules/playwright'
+          $env:QP_IMAGES = $output
+          $python = (Get-Command python).Source
+          $configs = @(
+            @{ dir='baseline'; phase='before'; port=18765 },
+            @{ dir='candidate'; phase='after'; port=18766 }
+          )
+          foreach ($cfg in $configs) {
+            $phase = $cfg.phase
+            $env:KHARCHABOOK_HOME = Join-Path $env:RUNNER_TEMP ('qp_' + $phase + '_data')
+            $env:KHARCHABOOK_PORT = [string]$cfg.port
+            New-Item -ItemType Directory -Force -Path $env:KHARCHABOOK_HOME | Out-Null
+            $log = Join-Path $env:RUNNER_TEMP ('qp_' + $phase + '.log')
+            $err = Join-Path $env:RUNNER_TEMP ('qp_' + $phase + '.err')
+            $server = Start-Process -FilePath $python -ArgumentList '-u',"$($cfg.dir)/windows/app.py",'--server' -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
+            try {
+              $env:QP_URL = "http://127.0.0.1:$($cfg.port)"
+              $env:QP_PHASE = $phase
+              $ready = $false
+              for ($i=0; $i -lt 45; $i++) {
+                try {
+                  $response = Invoke-WebRequest -Uri $env:QP_URL -TimeoutSec 2 -UseBasicParsing
+                  if ($response.StatusCode -eq 200) { $ready = $true; break }
+                } catch {}
+                Start-Sleep -Seconds 1
+              }
+              if (-not $ready) {
+                Get-Content $log -ErrorAction SilentlyContinue
+                Get-Content $err -ErrorAction SilentlyContinue
+                throw "Could not start $phase disposable server"
+              }
+              node candidate/windows/tests/qp_visual_capture.cjs
+              if ($LASTEXITCODE -ne 0) { throw "$phase screenshot capture failed" }
+            } finally {
+              Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+            }
+          }
+
+      - name: Upload real screenshots as downloadable evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quiet-precision-windows-real-app-before-after
+          path: candidate/docs/ux-evidence/quiet-precision/real-app/*.png
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit screenshots to this draft branch for visual review
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cd candidate
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/ux-evidence/quiet-precision/real-app/*.png
+          if ((git diff --cached --name-only).Count -eq 0) {
+            Write-Output "No changed screenshots"
+            exit 0
+          }
+          git commit -m "Attach genuine before-after Windows app screenshots (synthetic data)"
+          git push origin HEAD:chatgpt/quiet-precision-expense-form-20261115
