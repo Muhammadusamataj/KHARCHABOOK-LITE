@@ -1,12 +1,12 @@
 ## Latest checkpoint — Windows native backup folder picker
 
-Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Windows-only GO for release-candidate preparation. Actual 125%/150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. Evidence and local screenshot hashes are in windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md.
+Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Actual 125% display scaling passed on the packaged app and native picker. Windows-only GO for release-candidate preparation. Actual 150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. See windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md for evidence and local screenshots.
 
 ## Android register search checkpoint
 
 Draft search branch `codex/android-register-search-parity` builds on draft PR #3. It aligns Android register amount, expense date and exact voucher searches with the Windows search behavior for the fields Android has locally. `npm run bundle` and all 17 browser screen checks passed with synthetic data and browser substitutes for native plugins. The existing Quiet Precision and Recently Added drafts remain separate. See `PROGRESS.md` for coverage and remaining native checks.
 
-Latest Android source verification: fixed a reproducible search focus error when leaving a register during typing. The search draft passed 18/18 and the integrated candidate passed 20/20 browser checks. The owner approved the separate `com.kharchabook.lite.quietprecisiontest` package. Its initial install succeeded on the vivo. Resume native QR pairing and register workflows with that test app in the foreground. Windows Gate C passed in the Windows checkpoint. PRs remain draft.
+Latest Android source verification: fixed a reproducible search focus error when leaving a register during typing. The search draft passed 18/18 and the integrated candidate passed 20/20 browser checks. The owner approved the separate `com.kharchabook.lite.quietprecisiontest` package. The updated APK was installed on the vivo and matched the built SHA-256. Resume native QR pairing and register workflows with that test app in the foreground. Windows Gate C passed in the Windows checkpoint. PRs remain draft.
 
 ## Latest checkpoint — Quiet Precision Android register refinement — 2026-11-15
 
