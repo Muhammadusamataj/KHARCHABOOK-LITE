@@ -1,7 +1,7 @@
 {
   "counts": {
-    "NOT TESTED": 480,
-    "PASS": 127,
+    "NOT TESTED": 477,
+    "PASS": 130,
     "COVERED BY EQUIVALENT": 2
   },
   "controls": [
@@ -4406,8 +4406,8 @@
       "template": "const sh = openSheet(`<div class=\"sheet\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"drT\"><div class=\"sheet-head\"><h2 id=\"drT\">Delete “${esc(L.name)}”?</h2><button class=\"icon-btn\" data-close aria-label=\"Close\">${I.x}</button></div>",
       "handler_api": [],
       "visibility": "Conditional template or handler; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": ["Packaged Windows Project Tools register deletion: Close dismissed confirmation and did not send DELETE."],
       "regression": null,
       "references": [
         "windows/static/app.js:1520:164"
@@ -4426,8 +4426,8 @@
       "template": "<div class=\"sheet-foot\"><span class=\"spacer\"></span><button class=\"btn\" data-close>Cancel</button><button class=\"btn primary danger-fill\" id=\"drGo\">Delete Register</button></div></div>`);",
       "handler_api": [],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": ["Packaged Windows Project Tools register deletion: Cancel dismissed confirmation, sent no DELETE and preserved the full disposable ledger."],
       "regression": null,
       "references": [
         "windows/static/app.js:1522:57"
@@ -4448,8 +4448,8 @@
         "windows/static/app.js:1523 $('#drGo', sh).onclick = async () => { try { await api('ledger/' + encodeURIComponent(L.id), {method:'DELETE'}); closeSheet(); await loadLedgers(); refreshStatus();"
       ],
       "visibility": "When the containing view is active; see cited source",
-      "status": "NOT TESTED",
-      "evidence": [],
+      "status": "PASS",
+      "evidence": ["Packaged Windows Project Tools register deletion: Confirm sent one DELETE and the disposable register appeared in Recently Deleted. Restore preserved the original ledger and attachment associations and hashes."],
       "regression": null,
       "references": [
         "windows/static/app.js:1522:103"
@@ -8706,7 +8706,8 @@
       "visibility": "Conditional template or handler; see cited source",
       "status": "PASS",
       "evidence": [
-        "Packaged Windows 2.6.8 gate D: restored the deleted receipt through Recently Deleted; original attachment ID, expense association, voucher, timestamp, totals and SHA-256 matched."
+        "Packaged Windows 2.6.8 gate D: restored the deleted receipt through Recently Deleted; original attachment ID, expense association, voucher, timestamp, totals and SHA-256 matched.",
+        "Packaged Project Tools follow-up: restored a whole register with both original entry IDs, vouchers, timestamps, Rs 193,900 balance, receipt and supporting-document IDs and SHA-256."
       ],
       "regression": null,
       "references": [
