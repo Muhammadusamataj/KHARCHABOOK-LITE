@@ -6,7 +6,7 @@ Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 ap
 
 Draft search branch `codex/android-register-search-parity` builds on draft PR #3. It aligns Android register amount, expense date and exact voucher searches with the Windows search behavior for the fields Android has locally. `npm run bundle` and all 17 browser screen checks passed with synthetic data and browser substitutes for native plugins. The existing Quiet Precision and Recently Added drafts remain separate. See `PROGRESS.md` for coverage and remaining native checks.
 
-Combined disposable browser acceptance passed 19/19 across the four UI drafts. Resume native Windows Gate C at the packaged test window using fresh disposable data, then verify Folder A, persistence, Cancel and Folder B. The latest desktop window opened, but app access approval timed out. For native Android acceptance, use a dedicated test handset or obtain explicit authorization for a separate test app on the vivo. Keep PRs draft and keep native checks unverified until there is direct evidence.
+Latest Android source verification: fixed a reproducible search focus error when leaving a register during typing. The search draft passed 18/18 and the integrated candidate passed 20/20 browser checks. The owner approved the separate `com.kharchabook.lite.quietprecisiontest` package. Its initial install succeeded on the vivo. Resume native QR pairing and register workflows with that test app in the foreground. Windows Gate C passed in the Windows checkpoint. PRs remain draft.
 
 ## Latest checkpoint — Quiet Precision Android register refinement — 2026-11-15
 

@@ -80,11 +80,14 @@ function createdLabel(raw) {
   return Number.isFinite(time) ? new Date(time).toLocaleString('en-PK') : 'Unknown';
 }
 async function Ledger() {
-  const q = route.q || '', v = await store.view(route.id, q);
+  const registerRoute = route;
+  const q = registerRoute.q || '', v = await store.view(registerRoute.id, q);
+  if (route !== registerRoute) return;
   if (!v.ledger) return go('home');
   const act = await store.meta('active_ledgers', []);
-  if (v.ledger.type === 'plot' && !act.includes(route.id)) { await store.setMeta('active_ledgers', [...act.filter(x => x !== route.id).slice(-7), route.id]); setTimeout(() => syncNow(false), 0); }   // voucher numbers are reserved (on the next sync, started now) only for registers you actually use
-  const t = v.totals, added = route.added || '';
+  if (route !== registerRoute) return;
+  if (v.ledger.type === 'plot' && !act.includes(registerRoute.id)) { await store.setMeta('active_ledgers', [...act.filter(x => x !== registerRoute.id).slice(-7), registerRoute.id]); setTimeout(() => syncNow(false), 0); }   // voucher numbers are reserved (on the next sync, started now) only for registers you actually use
+  const t = v.totals, added = registerRoute.added || '';
   const today = new Date(); today.setHours(0,0,0,0);
   const start = new Date(today), end = new Date(today);
   start.setDate(start.getDate() - ({today:0,yesterday:1,week:6}[added] ?? 0));
@@ -98,12 +101,14 @@ async function Ledger() {
     const time = createdTime(row.created_at);
     return Number.isFinite(time) ? time : -Infinity;
   };
-  const order = route.order || (route.recent ? 'recent' : 'date');
+  const order = registerRoute.order || (registerRoute.recent ? 'recent' : 'date');
   if (order === 'recent') list.sort((a,b) => sortTime(b) - sortTime(a));
   if (order === 'amount') list.sort((a,b) => Number(b.amount) - Number(a.amount) || sortTime(b) - sortTime(a));
   const filtered = v.filtered || !!added;
+  const syncBar = await barHtml();
+  if (route !== registerRoute || q !== (registerRoute.q || '')) return;
   $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="lBack" aria-label="Back">${I.back}</button><h1>${esc(v.ledger.name)}</h1></div>
-    <div class="page"><div id="syncBar">${await barHtml()}</div>
+    <div class="page"><div id="syncBar">${syncBar}</div>
     <div class="card"><div class="totals"><div><div class="k">On the computer (confirmed)</div><div class="v num">${money(t.computer)}</div></div>
       <div><div class="k">Not yet on the computer</div><div class="v num">${t.unsynced_count ? (t.unsynced_net < 0 ? '−' : '+') + ' ' + money(Math.abs(t.unsynced_net)) : '—'}</div></div>
       ${t.unsynced_count ? `<div class="wide"><div class="k">Expected total after sync (${t.unsynced_count} phone ${t.unsynced_count === 1 ? 'entry' : 'entries'})</div><div class="v num">${money(t.computer + t.unsynced_net)}</div></div>` : ''}
@@ -134,7 +139,24 @@ async function Ledger() {
   $('#lClear')?.addEventListener('click', () => { route.q = ''; route.added = ''; render(); });
   $('#lOrder').onchange = e => { route.order = e.target.value; route.recent = route.order === 'recent'; render(); };
   $('#lMore')?.addEventListener('click', () => { route.limit = (route.limit || 300) + 600; render(); });
-  let tm; $('#lQ').oninput = e => { clearTimeout(tm); tm = setTimeout(async () => { route.q = e.target.value; await render(); const i = $('#lQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
+  const search = $('#lQ');
+  let searchTimer;
+  search.oninput = () => {
+    clearTimeout(searchTimer);
+    registerRoute.q = search.value;
+    searchTimer = setTimeout(async () => {
+      if (route !== registerRoute || !search.isConnected) return;
+      const wasFocused = document.activeElement === search;
+      const { selectionStart, selectionEnd } = search;
+      await render();
+      if (route !== registerRoute || !wasFocused) return;
+      const nextSearch = $('#lQ');
+      if (nextSearch && nextSearch !== search && document.activeElement === document.body) {
+        nextSearch.focus();
+        nextSearch.setSelectionRange(selectionStart, selectionEnd);
+      }
+    }, 250);
+  };
   $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar();
 }
 function rowHtml(r) {

@@ -8,11 +8,12 @@ Gate C passed in the packaged Windows 2.6.8 app using its actual native dialog a
 
 Standalone search amounts match the amount field exactly. Formatted amounts such as `Rs. 25,000.00` work inside searches with comma or pipe alternatives. Search accepts expense dates in ISO and day/month/year formats and exact voucher queries such as `voucher:V90`.
 
-The Android bundle and **17/17 disposable browser checks** passed on top of the amount sorting draft. The search test covered numeric false positives in descriptions, nearby amounts, formatted alternatives, exact vouchers, dates, sorting, creation-date filtering and an unchanged Windows ledger snapshot. Native Android, Windows Gate C and actual Windows display scaling remain unverified.
+The Android bundle and the initial **17/17 disposable browser checks** passed on top of the amount sorting draft. The search test covered numeric false positives in descriptions, nearby amounts, formatted alternatives, exact vouchers, dates, sorting, creation-date filtering and an unchanged Windows ledger snapshot. Native Android and actual Windows display scaling remain unverified.
+
+Search navigation follow-up: the new regression test reproduced a null focus error after leaving a register with a search refresh pending. Delayed refreshes are now scoped to their register, and focus restoration checks the current screen. The search draft passed **18/18** browser checks. The combined Quiet Precision, amount sorting, Recently Added and search candidate passed **20/20** with synthetic data. Native Android interaction is still tracked separately.
 
 The Android UI also passed **19/19 browser checks** in a disposable integration of the Quiet Precision (`933c8ef`), Amount Sorting (`4357dcc`), Recently Added (`96509ca`) and Search (`8754306`) draft code. The run included Home navigation, offline edit, unknown creation timestamps, exact search with sorting and date filters, and an unchanged ledger snapshot after searching. Browser substitutes handled native Android plugins. The draft PRs remain separate.
 
-The verified packaged Windows 2.6.8 candidate opened a disposable desktop window on port 19045. Access approval timed out before any picker interaction. The disposable process and listener were closed. Native folder selection, cancellation, persistence and display scaling remain unverified.
 
 ## Quiet Precision Android register refinement — 2026-11-15
 

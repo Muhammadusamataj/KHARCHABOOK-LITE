@@ -3,6 +3,7 @@
 ## Unreleased — Android register search
 
 - Match numeric queries against the exact amount, including formatted rupee amounts within combined searches. Support expense date searches and exact voucher searches such as `voucher:V90`.
+- Keep delayed search refreshes inside the active register so Back during typing no longer causes a focus error.
 
 ## Unreleased — Android register usability
 

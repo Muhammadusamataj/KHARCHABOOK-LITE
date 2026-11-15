@@ -200,5 +200,19 @@ await t('register search: exact amounts, formatted OR alternatives, dates and ex
   }
   assert.deepEqual(await pc('GET', '/api/ledger/' + plot), before);
 });
+await t('register search: leaving during typing keeps the next screen intact', async () => {
+  await page.evaluate(() => {
+    const search = document.querySelector('#lQ');
+    search.value = 'unapplied register search';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#lBack').click();
+  });
+  await page.waitForSelector('#hSet');
+  await settle();
+  assert.ok(await page.locator('#hSet').isVisible());
+  await page.locator('[data-l]').filter({ hasText: 'Sample Home' }).click();
+  await page.waitForSelector('#lQ');
+  assert.equal(await page.inputValue('#lQ'), '');
+});
 console.log(failed ? '\nSTOPPED AT FIRST FAILURE' + (errors.length ? '\n  script errors: ' + errors.join(' | ') : '') : `\nALL ${n} PASSED`);
 await browser.close(); srv.stdin.write('quit\n'); srv.stdin.end(); prev.kill(); setTimeout(() => { try { srv.kill(); } catch (e) {} process.exit(failed ? 1 : 0); }, 400);
