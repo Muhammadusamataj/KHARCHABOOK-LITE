@@ -39,7 +39,7 @@ async function main(){
     const entry = await api('expenses', {ledger_id:project.id,date,description,amount,category,voucher,qty:1,direction:'expense'});
     first ||= entry;
   }
-  const browser = await chromium.launch({channel:'msedge',headless:true});
+  const browser = await chromium.launch(process.env.QP_BROWSER_CHANNEL === 'chromium' ? {headless:true} : {channel:'msedge',headless:true});
   const page = await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1,colorScheme:'light'});
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
