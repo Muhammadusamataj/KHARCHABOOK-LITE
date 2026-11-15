@@ -19,9 +19,19 @@ Executable SHA-256 `bff195c970e1ea7fad38943613199d5c4ce4ed1d30325d5499254cd3dbe4
 | `qp-native-picker-cancel.png` | `e39a031a76f59cba655d99fe27830006f20daecf15dfd5157276c6647d619c4d` |
 | `qp-native-picker-Folder-B.png` | `909bfd8f1c657e9b0862cacede9c10ffc741c9c6ed044ad4aede68239387a27` |
 
-The disposable server was stopped, and its listener closed. Native invalid or unwritable selection and actual Windows 125%/150% scaling were not exercised. The earlier in-app invalid-path and encryption evidence still applies. Only the local backup folder control gained a PASS. Current matrix: 609 static controls, 127 PASS, 2 equivalent, 0 FAIL, 480 NOT TESTED.
+The disposable server was stopped, and its listener closed. Native invalid or unwritable selection was not exercised. The earlier in-app invalid-path and encryption evidence still applies. Only the local backup folder control gained a PASS. Current matrix: 609 static controls, 127 PASS, 2 equivalent, 0 FAIL, 480 NOT TESTED.
 
-**Windows-only GO for release-candidate preparation.** The four Windows release-critical gates have direct UI evidence. Actual Windows scaling remains unverified. Native Android acceptance and full static parity verification remain open. PR #2 remains draft and any release requires separate approval. This checkpoint supersedes the folder-picker NO-GO in the historical records below.
+**Windows-only GO for release-candidate preparation.** The four Windows release-critical gates have direct UI evidence. Native Android acceptance and full static parity verification remain open. PR #2 remains draft and any release requires separate approval. This checkpoint supersedes the folder-picker NO-GO in the historical records below.
+
+## Actual Windows 125% display scaling
+
+**125% PASS.** Windows reported 120 system DPI before testing. Headed Edge on the interactive desktop reported `devicePixelRatio=1.25` with an actual 1528 × 732 CSS-pixel viewport. The browser used its real viewport and current Windows scaling. The packaged Windows 2.6.8 server used a fresh synthetic data root, and the host's display settings stayed unchanged.
+
+- Dashboard, Register, Add Expense, Edit Expense and Backup Settings had no horizontal overflow. Add and Edit each showed Save and Cancel fully inside the viewport, and point checks confirmed neither action was obstructed. Both forms closed through Cancel. Register exact amount search returned the synthetic expense with the original rate basis. Ledger items and total matched before and after.
+- A separate run at the same display setting opened the native backup picker. OK and Cancel were visible within the dialog boundaries. Invoking native Cancel returned null and kept the selected destination. The legacy WinForms picker reported 96 application DPI while the Windows desktop ran at 120 system DPI.
+- Raw evidence and screenshots are kept under the disposable `native-dpi-125-b3b6b897` and `native-dpi-125-8a44b54b` directories. The disposable listeners closed.
+
+**150% remains UNVERIFIED.** The active host setting was 125%. This run made no change to the shared desktop. The earlier 150% browser zoom check remains separate. The 125% work covered the existing workflows at actual scale and did not change any static-control status.
 
 Baseline is PR #2 at 3930526 on Windows 2.6.8 / Android 1.0.8. This checkpoint changes evidence and tests only. The matrix preserves original and redesigned source locations, and tags each template for critical actions, conditional states, native evidence or equivalent coverage. Template totals are separate from workflow totals.
 

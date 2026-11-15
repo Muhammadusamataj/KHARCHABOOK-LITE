@@ -1,6 +1,6 @@
 ## Latest checkpoint — Windows native backup folder picker
 
-Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Windows-only GO for release-candidate preparation. Actual 125%/150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. Evidence and local screenshot hashes are in windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md.
+Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Actual 125% display scaling passed on the packaged app and native picker. Windows-only GO for release-candidate preparation. Actual 150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. See windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md for evidence and local screenshots.
 
 ## Latest checkpoint — Android Home recent entries — 2026-11-15
 
@@ -8,7 +8,7 @@ Draft PR #4 on `codex/android-home-recent-entries` adds a five-entry Home list, 
 
 The Android web bundle and all **18 browser screen checks** passed with disposable ledgers and browser substitutes for native plugins. Both PIN cases ran with the pinned Windows dependency `segno==1.6.6`. Use a short Windows TEMP path for synthetic receipt tests.
 
-PRs #2, #3 and #4 remain drafts. Native Android checks, Windows Gate C and actual Windows display scaling remain unverified. See `PROGRESS.md` and the Quiet Precision risk acceptance record before considering a release.
+PRs #2, #3 and #4 remain drafts. Native Android and actual Windows 150% scaling remain unverified. See `PROGRESS.md` and the Quiet Precision risk acceptance record before considering a release.
 
 ## Latest checkpoint — Quiet Precision Android register refinement — 2026-11-15
 
