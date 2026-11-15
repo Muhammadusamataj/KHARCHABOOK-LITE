@@ -118,20 +118,21 @@ async function Ledger() {
   if (order === 'recent') list.sort((a,b) => sortTime(b) - sortTime(a));
   if (order === 'amount') list.sort((a,b) => Number(b.amount) - Number(a.amount) || sortTime(b) - sortTime(a));
   const filtered = v.filtered || !!added;
-  $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="lBack" aria-label="Back">${I.back}</button><h1>${esc(v.ledger.name)}</h1></div>
-    <div class="page"><div id="syncBar">${await barHtml()}</div>
-    <div class="card"><div class="totals"><div><div class="k">On the computer (confirmed)</div><div class="v num">${money(t.computer)}</div></div>
+  $('#app').innerHTML = `<div class="bar qp-ledger-topbar"><button class="icon-btn" id="lBack" aria-label="Back">${I.back}</button><h1>${esc(v.ledger.name)}</h1></div>
+    <div class="page qp-ledger-page"><div class="qp-ledger-context">EXPENSE REGISTER · ${v.ledger.type === 'plot' ? 'PROJECT' : 'GENERAL'}</div><div id="syncBar">${await barHtml()}</div>
+    <div class="card qp-ledger-balance"><div class="totals"><div><div class="k">On the computer (confirmed)</div><div class="v num">${money(t.computer)}</div></div>
       <div><div class="k">Not yet on the computer</div><div class="v num">${t.unsynced_count ? (t.unsynced_net < 0 ? '−' : '+') + ' ' + money(Math.abs(t.unsynced_net)) : '—'}</div></div>
       ${t.unsynced_count ? `<div class="wide"><div class="k">Expected total after sync (${t.unsynced_count} phone ${t.unsynced_count === 1 ? 'entry' : 'entries'})</div><div class="v num">${money(t.computer + t.unsynced_net)}</div></div>` : ''}
       ${t.attention ? `<div class="wide"><span class="chip bad">${t.attention} need review</span> <span class="small muted">not included in any total</span></div>` : ''}</div></div>
+    <section class="qp-ledger-transactions"><div class="qp-ledger-heading"><div><div class="qp-ledger-eyebrow">REGISTER ACTIVITY</div><h2>Entries</h2></div><span class="qp-ledger-count">${v.items.length} total</span></div>
     <input class="search" id="lQ" type="search" placeholder="Search description, voucher, category or amount" value="${esc(q)}" aria-label="Search this register">
-    <div class="register-controls" role="group" aria-label="Sort and filter register">
+    <div class="register-controls qp-ledger-controls" role="group" aria-label="Sort and filter register">
       <label class="register-control" for="lOrder"><span>Sort by</span><select class="input" id="lOrder"><option value="date" ${order === 'date' ? 'selected' : ''}>Expense date</option><option value="recent" ${order === 'recent' ? 'selected' : ''}>Recently added first</option><option value="amount" ${order === 'amount' ? 'selected' : ''}>Amount (highest first)</option></select></label>
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
     </div>
     ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
-    <button class="btn" id="lDocs">Supporting Documents</button><div class="card" id="lList">${list.length ? list.slice(0, route.limit || 300).map(rowHtml).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
-    ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</div>
+    <div class="qp-ledger-actions"><button class="btn" id="lDocs">Supporting Documents</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(rowHtml).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
+    ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</section></div>
     <div class="fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>`;
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
   $('#lDocs').onclick = () => openComputerFiles(v.ledger.id);
