@@ -161,10 +161,10 @@ function go(view, id, replace){
 }
 window.addEventListener('popstate', () => { flushDeletes(); render(); });
 
-const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['report','Reports',I.doc,'3']];
+const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['attention','Needs Attention',I.alert,''],['report','Reports',I.doc,'3']];
 function paintNav(){
   const r = route(); const cur = r.view === 'ledger' ? 'registers' : r.view;
-  $('#sideNav').innerHTML = NAV.map(([k,t,ic,key]) => `<button class="side-item ${cur === k ? 'active' : ''}" data-go="${k}" ${cur === k ? 'aria-current="page"' : ''}>${ic}<span>${t}</span><span class="kbd">${key}</span></button>`).join('');
+  $('#sideNav').innerHTML = NAV.map(([k,t,ic,key]) => `<button class="side-item ${cur === k ? 'active' : ''}" data-go="${k}" ${cur === k ? 'aria-current="page"' : ''}>${ic}<span>${t}</span>${key ? `<span class="kbd">${key}</span>` : ''} </button>`).join('');
   $('#tabBar').innerHTML = [
     `<button class="tab ${cur==='dashboard'?'active':''}" data-go="dashboard">${I.overview}<span>Overview</span></button>`,
     `<button class="tab ${cur==='registers'?'active':''}" data-go="registers">${I.book}<span>Registers</span></button>`,
@@ -189,7 +189,7 @@ async function render(){
   const r = route();
   paintNav(); paintSide();
   closeMenu();
-  const views = {dashboard: viewDashboard, registers: viewRegisters, ledger: viewLedger, report: viewReport, ...K.views};
+  const views = {dashboard: viewDashboard, registers: viewRegisters, attention: viewAttention, ledger: viewLedger, report: viewReport, ...K.views};
   if (K.info.safe_mode){ const el = $('#view'); el.innerHTML = await K.recovery(); K.bindRecovery(); return; }
   if (r.view === 'new'){ history.replaceState({}, '', r.id ? `?view=ledger&id=${encodeURIComponent(r.id)}` : location.pathname); await render(); openExpense({ledgerId: r.id}); return; }
   const fn = views[r.view] || viewDashboard;
@@ -293,6 +293,11 @@ async function viewDashboard(){
         </div>`).join('')}</div>` : emptyState(I.wallet, 'No expenses yet', 'Use Quick Add to record your first expense.')}
     </section>
   </div>
+    <section class="qp-home-review" aria-label="Review entries requiring attention">
+      <div class="qp-home-review-icon" aria-hidden="true">${I.alert}</div>
+      <div><strong>Keep every entry in good order</strong><p>Review missing receipts, vouchers and sync checks when needed.</p></div>
+      <button class="btn" data-go="attention">Review now ${I.chevR}</button>
+    </section>
   </div>`;
 }
 viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); };
@@ -363,6 +368,30 @@ function bindQuickAdd(){
   };
   [desc, amt].forEach(x => x.addEventListener('input', () => x.classList.remove('invalid')));
 }
+
+/* ---------- Needs Attention overview (uses existing per-register review) ---------- */
+async function viewAttention(){
+  await loadLedgers();
+  return `<div class="qp-attention-page">
+    <div class="page-head qp-attention-heading">
+      <div><div class="qp-section-kicker">REVIEW WORKSPACE</div><h1 class="title">Needs Attention<span class="qp-title-accent">.</span></h1>
+        <p class="subtitle">Review receipts, vouchers and sync checks for each register. Nothing is changed automatically.</p></div>
+      <button class="btn" data-go="dashboard">${I.chevL} Overview</button>
+    </div>
+    <div class="qp-attention-intro"><span class="qp-attention-symbol" aria-hidden="true">${I.shield}</span>
+      <div><strong>Review, then decide</strong><p>Open a register to see its current checks. Receipt decisions remain reversible.</p></div></div>
+    <div class="qp-attention-registers">
+      ${S.ledgers.length ? S.ledgers.map(l => `<article class="card qp-attention-register">
+        <div class="qp-attention-ledger-type">${l.type === 'plot' ? 'PROJECT REGISTER' : 'GENERAL REGISTER'}</div>
+        <h2>${esc(l.name)}</h2><p>${nf.format(l.count || 0)} ${l.count === 1 ? 'entry' : 'entries'} recorded</p>
+        <button class="btn primary" data-attention-ledger="${esc(l.id)}">${I.alert} Review checks ${I.chevR}</button>
+      </article>`).join('') : `<div class="card"><div class="empty"><h3>No registers yet</h3><p>Create a register first, then review entries here.</p></div></div>`}
+    </div>
+  </div>`;
+}
+viewAttention.after = () => {
+  $('[data-attention-ledger]').forEach(b => b.onclick = () => openNeedsAttention(b.dataset.attentionLedger));
+};
 
 /* ---------- Registers ---------- */
 async function viewRegisters(){
