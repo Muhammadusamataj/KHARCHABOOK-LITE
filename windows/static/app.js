@@ -807,7 +807,6 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   if (draft && (!draft.at || Date.now() - draft.at > 7 * 86400e3 || !findLedger(draft.ledger_id))){ store.set('draft', null); draft = null; }
   if (draft) lid = draft.ledger_id;
   const v = item ? {...item, category: catLabel(item.category, item.subcategory)} : draft ? {date: draft.date || defaultDate(), voucher: draft.voucher || '', description: draft.description || '', category: draft.category || '', qty: parseQty(draft.qty).qty || 1, unit: parseQty(draft.qty).unit, rate: draft.rate || '', amount: draft.amount || '', direction: draft.direction || 'expense', plot_acquisition: draft.plot_acquisition, supplier: draft.supplier, rate_basis: draft.rate_basis} : {date: defaultDate(), voucher: '', description: '', category: '', qty: 1, rate: '', amount: '', direction: 'expense', ...(prefill || {})};
-  const knownSuppliers = S.items.filter(x=>x.ledger_id===lid && x.supplier?.name).map(x=>x.supplier);
   const html = `
   <form class="sheet" id="exForm" novalidate autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="exTitle">
     <div class="sheet-head"><div><h2 id="exTitle">${edit ? 'Edit Expense' : 'New Expense'}</h2>
@@ -830,8 +829,8 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
         <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
       <div class="c6" id="exPlotCostField"><label class="check"><input type="checkbox" id="exPlotCost" ${v.plot_acquisition ? 'checked' : ''}> Include in Plot Cost</label><div class="hint">For acquisition costs such as registry, stamp duty and transfer fees.</div></div>
       ${edit ? `<div class="c6 hint" id="exTimestamps">Created at · ${esc(entryTimestampLabel(v.created_at))}<br>Updated at · ${esc(entryTimestampLabel(v.updated_at))} <button type="button" class="btn plain sm" id="exHistory">View History</button><div id="exHistoryItems" hidden></div></div>` : ''}
-      <details class="c6"><summary>Supplier and purchase details (optional)</summary><div class="form-grid">
-      <div class="field c6"><label for="exSupplierPick">Use a supplier from this register</label><select id="exSupplierPick" class="input"><option value="">Choose an existing supplier</option>${knownSuppliers.map((x,i)=>`<option value="${i}">${esc(x.name)}${x.market?' · '+esc(x.market):''}</option>`).join('')}</select></div>
+      <details class="c6" id="exSupplierDetails"><summary>Supplier and purchase details (optional)</summary><div class="form-grid">
+      <div class="field c6"><label for="exSupplierPick">Use a supplier from this register</label><select id="exSupplierPick" class="input"><option value="">Choose an existing supplier</option></select><div class="hint" id="exSupplierStatus" role="status"></div></div>
       ${[['name','Supplier or shop'],['contact','Contact person'],['mobile','Mobile number'],['whatsapp','WhatsApp number'],['market','Market or location'],['address','Full address'],['notes','Purchase notes']].map(([key,label])=>`<div class="field c3"><label for="supplier_${key}">${label}</label><input class="input" id="supplier_${key}" value="${esc(v.supplier?.[key]||'')}"></div>`).join('')}</div></details>
       <div class="c6" id="exAtt"></div>
     </div></div>
@@ -859,7 +858,58 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     finally { button.disabled = false; }
   };
   const supplierKeys=['name','contact','mobile','whatsapp','market','address','notes'];
-  F('exSupplierPick').onchange=()=>{const index=F('exSupplierPick').value;if(index==='')return;const supplier=knownSuppliers[Number(index)];if(supplier)for(const key of supplierKeys)F('supplier_'+key).value=supplier[key]||'';};
+  const supplierDetails = F('exSupplierDetails');
+  const supplierPick = F('exSupplierPick');
+  const supplierStatus = F('exSupplierStatus');
+  const suppliersByLedger = new Map();
+  let knownSuppliers = [], pickerRequest = null;
+  function resetSupplierPicker(){
+    pickerRequest = null;
+    knownSuppliers = [];
+    supplierPick.replaceChildren(new Option('Choose an existing supplier', ''));
+    supplierPick.disabled = false;
+    supplierStatus.textContent = '';
+  }
+  async function loadSupplierPicker(){
+    if (!supplierDetails.open || pickerRequest?.ledger === lid) return;
+    const selectedLedger = lid;
+    const request = {ledger: selectedLedger};
+    pickerRequest = request;
+    supplierPick.disabled = true;
+    supplierStatus.textContent = 'Loading suppliers…';
+    try {
+      if (!suppliersByLedger.has(selectedLedger)){
+        const {items} = await api('ledger/' + encodeURIComponent(selectedLedger));
+        const distinct = new Map();
+        for (const entry of items){
+          const supplier = entry.supplier;
+          if (!supplier?.name?.trim()) continue;
+          const identity = JSON.stringify(supplierKeys.map(key => String(supplier[key] ?? '').trim().toLowerCase()));
+          if (!distinct.has(identity)) distinct.set(identity, supplier);
+        }
+        suppliersByLedger.set(selectedLedger, [...distinct.values()]);
+      }
+      if (!sheet.isConnected || pickerRequest !== request) return;
+      knownSuppliers = suppliersByLedger.get(selectedLedger);
+      knownSuppliers.forEach((supplier, index) => {
+        const label = [supplier.name, supplier.market || supplier.address, supplier.contact || supplier.mobile]
+          .filter(Boolean).join(' · ');
+        supplierPick.add(new Option(label, String(index)));
+      });
+      supplierStatus.textContent = knownSuppliers.length ? '' : 'No saved suppliers in this register yet.';
+    } catch {
+      if (!sheet.isConnected || pickerRequest !== request) return;
+      pickerRequest = null;
+      supplierStatus.textContent = 'Could not load suppliers. You can still enter the details below.';
+    }
+    supplierPick.disabled = false;
+  }
+  supplierDetails.addEventListener('toggle', loadSupplierPicker);
+  supplierPick.onchange = () => {
+    if (supplierPick.value === '' || pickerRequest?.ledger !== lid) return;
+    const supplier = knownSuppliers[Number(supplierPick.value)];
+    if (supplier) for (const key of supplierKeys) F('supplier_' + key).value = supplier[key] || '';
+  };
   F('exDiscountMode').value = v.discount?.mode || draft?.discount?.mode || '';
   F('exDiscountValue').value = v.discount?.value || draft?.discount?.value || '';
   const discountPreview = () => {
@@ -897,7 +947,12 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       if (!edit && plot && !F('exVch').value && m.last && m.last.voucher && m.last.date === F('exDate').value) F('exVch').value = m.last.voucher;
     } catch(e){}
   };
-  F('exLedger').onchange = () => { rememberLedger(F('exLedger').value); setLedger(); };
+  F('exLedger').onchange = () => {
+    rememberLedger(F('exLedger').value);
+    resetSupplierPicker();
+    setLedger();
+    loadSupplierPicker();
+  };
   setLedger();
   F('exChips').addEventListener('click', e => { const c = e.target.closest('[data-vch]'); if (c){ F('exVch').value = c.dataset.vch; F('exVch').focus(); } });
   F('exDir').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dir = b.dataset.v; $$('button', F('exDir')).forEach(x => x.setAttribute('aria-pressed', x === b)); });

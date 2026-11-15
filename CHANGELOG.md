@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Windows expense entry
+
+- Load saved supplier details for the selected register when the optional supplier section opens. Collapse identical choices and refresh the list when the register changes.
+
 ## Windows 2.6.7 stable and Android 1.0.8 testing prerelease
 
 - Allow explicitly authorized paired phones to queue and edit confirmed Windows register entries through direct encrypted sync.
