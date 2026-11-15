@@ -293,3 +293,35 @@ h1,h2,h3,p{margin:0}
   .qp-entry-line-workspace .qp-entry-section-header { margin-inline:12px; }
   .qp-entry-line-workspace #eAddLine { margin-inline:12px!important; width:calc(100% - 24px); }
 }
+
+
+/* Android read-only Entry Detail: confirmed vs phone-local amount kept explicit. */
+#layer .sheet:has(.qp-detail) { padding:0; border-radius:21px 21px 0 0; background:var(--surface); }
+.qp-detail { padding:0 18px calc(19px + env(safe-area-inset-bottom)); }
+.qp-detail-heading { padding:24px 2px 18px; }
+.qp-detail-kicker { font-size:10px; font-weight:760; letter-spacing:.13em; color:var(--accent-text); margin-bottom:9px; }
+.qp-detail-heading h2 { font-size:24px!important; font-weight:740; line-height:1.18; letter-spacing:-.04em; margin:0!important; overflow-wrap:anywhere; }
+.qp-detail-amount {
+  border:1px solid var(--line); border-radius:16px; background:var(--surface-2);
+  padding:18px 17px; margin-bottom:20px;
+}
+.qp-detail-amount>span { display:block; font-size:10px; font-weight:760; letter-spacing:.12em; color:var(--text-2); }
+.qp-detail-amount>strong { display:block; font-size:clamp(26px,8vw,35px); font-weight:760; letter-spacing:-.049em; margin-top:8px; line-height:1.15; white-space:normal; overflow-wrap:anywhere; }
+.qp-detail-amount>p { font-size:12px; color:var(--accent-text); margin-top:9px; line-height:1.5; }
+.qp-detail-information,.qp-detail-files { padding-bottom:16px; border-bottom:1px solid var(--line); margin-bottom:18px; }
+.qp-detail-information h3,.qp-detail-files h3 { font-size:13px; font-weight:710; letter-spacing:-.015em; margin:0 0 13px; }
+.qp-detail-information .kv { grid-template-columns:minmax(102px,.9fr) minmax(0,1.4fr); column-gap:9px; row-gap:13px; font-size:13px; }
+.qp-detail-information .kv dt { color:var(--text-2); font-size:12px; }
+.qp-detail-information .kv dd { min-width:0; overflow-wrap:anywhere; }
+.qp-detail-files .thumbs { margin-top:13px; }
+.qp-detail-files .row-btns { gap:8px; margin-top:11px; flex-wrap:wrap; }
+.qp-detail-files .row-btns .btn { flex:1 1 135px; min-height:41px; border:1px solid var(--line); }
+.qp-detail-files #dPcFiles { width:100%; min-height:42px; border:1px solid var(--line); }
+.qp-detail-actions { display:grid; gap:11px; }
+.qp-detail-actions>.row-btns { flex-wrap:wrap; gap:8px; }
+.qp-detail-actions .btn { min-height:41px; }
+.qp-detail-actions .btn.primary { background:var(--accent); color:var(--on-accent); }
+@media(max-width:370px) {
+  .qp-detail { padding-inline:14px; }
+  .qp-detail-information .kv { grid-template-columns:minmax(90px,1fr) minmax(0,1.2fr); }
+}
