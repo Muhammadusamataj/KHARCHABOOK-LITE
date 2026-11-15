@@ -655,3 +655,42 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .qp-project-budget .qp-budget-breakdown>div { border-right:0!important; border-bottom:1px solid var(--line)!important; }
   .qp-project-budget .qp-budget-breakdown>div:last-child { border-bottom:0!important; }
 }
+
+
+/* Quiet Precision Construction Schedule: milestones and chronological site diary. */
+.qp-construction-sheet { width:min(1040px,calc(100vw - 24px)); max-width:1040px; border-radius:19px; overflow:hidden; }
+.qp-construction-head { padding:19px 24px 17px; background:var(--surface); border-bottom:1px solid var(--line); }
+.qp-construction-head .qp-schedule-overline { color:var(--accent-text); font-size:10px; letter-spacing:.135em; font-weight:760; margin-bottom:7px; }
+.qp-construction-head #scheduleTitle { font-size:24px; font-weight:720; letter-spacing:-.041em; }
+.qp-construction-head p { margin-top:6px; font-size:12px; }
+.qp-construction-body { padding:22px 24px; }
+.qp-construction-intro { padding:21px 23px; border:1px solid var(--line); background:var(--surface-2); border-radius:15px; margin-bottom:20px; }
+.qp-construction-intro .qp-schedule-overline { color:var(--accent-text); font-size:10px; font-weight:760; letter-spacing:.13em; }
+.qp-construction-intro h3 { font-size:21px; font-weight:730; letter-spacing:-.034em; margin:8px 0 6px; }
+.qp-construction-intro p { color:var(--text-2); font-size:12px; line-height:1.5; max-width:65ch; }
+.qp-construction-milestones,.qp-construction-diary { border:1px solid var(--line); background:var(--surface); border-radius:15px; overflow:hidden; margin-bottom:17px; }
+.qp-construction-section-head { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; padding:16px 18px; border-bottom:1px solid var(--line); }
+.qp-construction-section-head span { color:var(--accent-text); font-size:10px; letter-spacing:.13em; font-weight:760; }
+.qp-construction-section-head h3 { font-size:18px; letter-spacing:-.03em; font-weight:690; margin:5px 0 0; }
+.qp-construction-section-head .btn { min-height:41px; }
+.qp-construction-milestones #scList { padding:6px 13px 10px; }
+.qp-construction-milestones #scList .row { border-radius:9px; padding-block:14px; }
+.qp-construction-milestones #scList .row:hover { background:var(--accent-soft); }
+.qp-construction-sheet .qp-schedule-editor { margin:0 0 17px; padding:19px; background:var(--surface-2); border:1px solid var(--line); border-radius:14px; gap:13px; }
+.qp-construction-sheet .qp-schedule-editor h3 { font-size:15px; letter-spacing:-.02em; font-weight:690; margin-bottom:2px; }
+.qp-construction-sheet .qp-schedule-editor .input { min-height:41px; }
+.qp-construction-sheet .qp-schedule-editor textarea { min-height:84px; }
+.qp-construction-diary #scEntries { padding:15px 18px; }
+.qp-construction-diary #scAddProgress { margin:0 18px 18px; min-height:38px; }
+.qp-construction-diary #scProgress { margin:0 18px 18px; }
+.qp-construction-foot { padding:13px 24px; border-top:1px solid var(--line); }
+@media(max-width:720px) {
+  .qp-construction-sheet { width:calc(100vw - 12px); }
+  .qp-construction-head { padding:17px; }
+  .qp-construction-body { padding:16px; }
+  .qp-construction-intro { padding:17px; }
+  .qp-construction-section-head { padding:14px; }
+  .qp-construction-sheet .qp-schedule-editor { padding:13px; }
+  .qp-construction-diary #scEntries { padding:12px; }
+  .qp-construction-foot { padding:13px 17px; }
+}
