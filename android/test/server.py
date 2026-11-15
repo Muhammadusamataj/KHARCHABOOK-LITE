@@ -19,5 +19,10 @@ for line in sys.stdin:
  cmd=line.strip()
  if cmd=='pair':
   k=app.SYNC.pair_start();print(json.dumps({'text':'|'.join(['kbpair1',k['server_id'],f"{sys.argv[2] if len(sys.argv)>2 else '10.0.0.5'}:{srv.server_address[1]}",k['key'],'Test PC'])}),flush=True)
+ elif cmd.startswith('creation-times '):
+  updates=json.loads(cmd.removeprefix('creation-times '))
+  with app.store.connect(app.DB) as connection:
+   connection.executemany('UPDATE expenses SET created_at=? WHERE id=?',updates)
+  print(json.dumps({'ok':True}),flush=True)
  elif cmd=='quit':break
 srv.shutdown()

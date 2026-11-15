@@ -51,6 +51,30 @@ export class Store {
     return out.map(l => ({ ...l, pending_count: pm[l.id]?.n || 0, pending_net: pm[l.id]?.net || 0, attention: am[l.id] || 0, combined: l.total + (pm[l.id]?.net || 0) }));
   }
   async ledger(id) { return (await this.ledgers()).find(l => l.id === id) || null; }
+  async recentEntries() {
+    return this.db.query(`
+      WITH entries AS (
+        SELECT r.id, r.ledger_id, r.description, r.date, r.voucher, r.amount, r.direction,
+               r.created_at, 'synced' AS status, 1 AS confirmed, 0 AS sent
+        FROM rows r
+        UNION ALL
+        SELECT l.id, l.ledger_id, l.description, l.date, l.voucher, l.amount, l.direction,
+               l.created_at, l.status, 0, l.sent
+        FROM local l
+        WHERE l.status NOT IN ('discarded','deleted_pc')
+          AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=l.id)
+      ), dated AS (
+        SELECT e.*, ledgers.name AS register_name,
+               CASE WHEN substr(e.created_at,11,1)='T' AND length(e.created_at)=19
+                    THEN julianday(e.created_at,'utc')
+                    ELSE julianday(e.created_at) END AS creation_time
+        FROM entries e JOIN ledgers ON ledgers.id=e.ledger_id
+        WHERE e.created_at GLOB '????-??-??[ T]??:??:??*'
+      )
+      SELECT * FROM dated WHERE creation_time IS NOT NULL
+      ORDER BY creation_time DESC, id LIMIT 5
+    `, []);
+  }
   /** One list for the register screen: computer rows plus phone entries the computer copy does not contain yet. Never double counts. */
   async view(lid, q = '') {
     const pc = await this.db.query('SELECT * FROM rows WHERE ledger_id=? ORDER BY seq', [lid]);

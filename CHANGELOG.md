@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Android Quiet Precision
+
+- Refine Home, Registers, Add/Edit Expense, Entry Detail and Settings with the same layout and colors. Keep Photo first, Supporting Documents, receipt, pairing and signed update actions.
+- Put description and amount first with a pinned Save and Cancel bar. From Home or Settings, choose the target register before adding when multiple registers exist.
+- Show the five most recently created entries on Home, opening each entry in its original register context. Keep amount sorting, creation-date filters and exact register search in the same interface.
+
 ## Unreleased — Android register search
 
 - Match numeric queries against the exact amount, including formatted rupee amounts within combined searches. Support expense date searches and exact voucher searches such as `voucher:V90`.

@@ -1,5 +1,11 @@
 # KharchaBook development progress
 
+## Android Quiet Precision integration — 2026-11-15
+
+The Android integration branch combines the draft Home, Register, Add/Edit, Detail and Settings layouts with amount sorting, exact amount/date/voucher search and Recently Added. A Home or Settings Add action asks which register to use when multiple registers exist. Description and amount are at the top of Add/Edit, with Save and Cancel always reachable in the browser at the checked phone dimensions. Register actions, supporting documents, receipt capture/picker, QR/PIN, Settings and signed-update controls still use the existing flows. Recently Added reads recorded timestamps without writing to the ledger.
+
+The combined browser run passed 20 checks against a disposable Windows server. It covered pairing status and QR/PIN with browser substitutes, navigation and register selection/cancel, sort and exact search with unchanged ledger snapshots, rate calculation, multi-line vouchers, receipt attachment, offline entry/edit, and Save/Cancel. [Matching light/dark before-and-after evidence](docs/ux-evidence/android-quiet-precision-integration/README.md). Physical Android camera, keyboard, file picker, hardware Back, historical Windows-entry editing and in-place APK upgrade remain pending.
+
 ## Windows native backup folder picker acceptance
 
 Gate C passed in the packaged Windows 2.6.8 app using its actual native dialog and a disposable database. Folder A saved and persisted, Cancel left Folder A unchanged, and Folder B saved and persisted. The parity matrix now records 127 direct passes, 2 equivalent controls, 0 failures and 480 not individually verified. All four Windows release-critical gates pass. Windows-only GO for release-candidate preparation. [Picker evidence and screenshot hashes](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md#actual-windows-folder-picker-acceptance).

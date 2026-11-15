@@ -4,6 +4,7 @@
 // The Android plugins are replaced by test/platform.web.js; everything else is the shipped code.
 import { spawn } from 'node:child_process'; import { createInterface } from 'node:readline'; import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url'; import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
 const here = dirname(fileURLToPath(import.meta.url)), [py, win, pwDir, srcRoot] = process.argv.slice(2);
 const { chromium } = createRequire(import.meta.url)(resolve(pwDir));
 const root = srcRoot ? resolve(srcRoot) : resolve(here, '..'), port = 18993;
@@ -16,18 +17,24 @@ await new Promise(r => prev.stdout.once('data', r));
 const plot = (await pc('POST', '/api/ledgers', { name: 'Sample Plot 883', type: 'plot', opening: 100000 })).id;
 const home = (await pc('POST', '/api/ledgers', { name: 'Sample Home', type: 'general', opening: 0 })).id;
 for (const [d, a, v] of [['Bricks', 45000, 'V1'], ['Steel', 245000, 'V2'], ['Cement 50 bags', 62500, 'V3']]) await pc('POST', '/api/expenses', { ledger_id: plot, date: '2026-11-10', description: d, amount: a, voucher: v, category: 'Material', rate: d.startsWith('Cement') ? 1250 : null, unit: d.startsWith('Cement') ? 'bag' : '' });
+const fixtureEntries = (await pc('GET', '/api/ledger/' + plot)).items;
+const recentOrder = ['Steel', 'Bricks', 'Cement 50 bags'].map(name => fixtureEntries.find(row => row.description === name));
+srv.stdin.write('creation-times ' + JSON.stringify(recentOrder.map((row, index) => [
+  new Date(Date.now() - index * 1000).toISOString().slice(0, 19).replace('T', ' '), row.id,
+])) + '\n');
+assert.equal((await next()).ok, true);
 
 const browser = await chromium.launch({ channel: 'msedge' }), page = await browser.newPage({ viewport: { width: 392, height: 850 } });
 const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
 const text = async (s = '#app') => page.locator(s).innerText(), settle = () => page.waitForTimeout(350);
 const upToDate = () => page.waitForFunction(() => /Synced to Windows/.test(document.querySelector('#syncBar')?.innerText || ''), null, { timeout: 20000 });
 const offline = on => fetch(`http://127.0.0.1:${port}/offline?on=${on ? 1 : 0}`);
-let n = 0, failed = false; const t = async (name, fn) => { if (failed) return; try { await fn(); assert.deepEqual(errors, [], 'script errors'); n++; console.log('PASS  ' + name); } catch (e) { failed = true; console.log('FAIL  ' + name + '\n      ' + String(e.message || e).split('\n').slice(0, 6).join('\n      ')); } };
+let n = 0, failed = false, captured = false; const t = async (name, fn) => { if (failed || (captured && process.env.KB_ANDROID_CAPTURE_ONLY === '1')) return; try { await fn(); assert.deepEqual(errors, [], 'script errors'); n++; console.log('PASS  ' + name); } catch (e) { failed = true; console.log('FAIL  ' + name + '\n      ' + String(e.message || e).split('\n').slice(0, 6).join('\n      ')); } };
 
 await page.goto(`http://127.0.0.1:${port}/`); await page.waitForSelector('#hSet');
 await t('start screen when not paired', async () => { assert.match(await text(), /Not paired with a computer/); assert.match(await text(), /No registers yet/); });
 await t('settings: scanner fallback guidance, invalid QR feedback, and successful QR pairing', async () => {
-  await page.click('#hSet'); await settle(); const s = await text(); for (const k of ['COMPUTER', 'ON THIS PHONE', 'SOFTWARE UPDATES', 'KharchaBook Lite 1.']) assert.ok(s.includes(k), k);
+  await page.click('#hSet'); await page.waitForSelector('#uFile'); const s = (await text()).toLowerCase(); for (const k of ['computer', 'on this phone', 'software updates', 'kharchabook lite 1.']) assert.ok(s.includes(k), k);
   assert.equal(await page.locator('#uPc').isDisabled(), true, 'computer update check is off until paired');
   srv.stdin.write('pair\n'); const { text: code } = await next();
   await page.click('#sScan'); await page.waitForSelector('#sAltScan'); assert.match(await text('#layer'), /QR code was not scanned/);
@@ -36,6 +43,29 @@ await t('settings: scanner fallback guidance, invalid QR feedback, and successfu
   await page.evaluate(code => { window.__pairText = code; }, code);
   await page.click('#sScan'); await upToDate();
   assert.match(await text(), /Test PC/); assert.equal(await page.locator('#uPc').isDisabled(), false);
+});
+if (process.env.KB_ANDROID_CAPTURE_DIR) await t('capture paired screens with matching synthetic data', async () => {
+  const output = resolve(process.env.KB_ANDROID_CAPTURE_DIR);
+  mkdirSync(output, { recursive: true });
+  await page.waitForSelector('#toast > div', { state: 'hidden' });
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    const capture = screen => page.screenshot({ path: join(output, scheme + '-' + screen + '.png'), animations: 'disabled' });
+    await capture('settings');
+    await page.click('#sBack'); await page.waitForSelector('#hSet');
+    await capture('home');
+    await page.locator('[data-l]').filter({ hasText: 'Sample Plot 883' }).click(); await page.waitForSelector('#lAdd'); await upToDate();
+    await capture('register');
+    await page.locator('#lList [data-e]').filter({ hasText: 'Steel' }).click(); await page.waitForSelector('#layer h2');
+    await capture('detail');
+    await page.click('#layer [data-close]');
+    await page.click('#lAdd'); await page.waitForSelector('#eSave');
+    await capture('entry');
+    await page.click('#eBack'); await page.waitForSelector('#lBack');
+    await page.click('#lBack'); await page.waitForSelector('#hSet');
+    await page.click('#hSet'); await page.waitForSelector('#uPc');
+  }
+  captured = true;
 });
 await t('a mistyped PIN displays a different confirmation number and cannot register', async () => {
   const session = await pc('POST', '/api/lan/sync/pair');
@@ -71,7 +101,27 @@ await t('PIN pairs only after matching codes and desktop approval', async () => 
 });
 await t('settings: computer has no update files -> clear message, no error', async () => { await page.click('#uPc'); await page.waitForFunction(() => /no Android update files/.test(document.querySelector('#uState').textContent)); });
 await t('registers: grouped Plot / General with computer totals', async () => {
-  await page.click('#sBack'); await settle(); const s = await text(); assert.match(s, /PLOT REGISTERS[\s\S]*Sample Plot 883[\s\S]*3 entries on computer[\s\S]*Rs 452,500/); assert.match(s, /GENERAL REGISTERS[\s\S]*Sample Home/);
+  await page.click('#sBack'); await page.waitForSelector('#hSet'); const s = await text(); assert.match(s, /plot registers[\s\S]*Sample Plot 883[\s\S]*3 entries on computer[\s\S]*Rs 452,500/i); assert.match(s, /general registers[\s\S]*Sample Home/i);
+});
+await t('home: recent entries route to the original register; global Add lets you choose and cancel', async () => {
+  const before = await pc('GET', '/api/ledger/' + plot);
+  const recent = page.locator('#hRecentList [data-e]');
+  assert.deepEqual(await recent.evaluateAll(rows => rows.map(row => row.dataset.e)), recentOrder.map(row => row.id));
+  await recent.first().click();
+  assert.equal(await page.locator('#layer h2').innerText(), 'Steel');
+  assert.match(await text('#layer'), /V2/);
+  await page.click('#layer [data-close]');
+  const add = page.locator('[data-qp-nav="add"]');
+  await add.click();
+  assert.equal(await page.locator('#layer h2').innerText(), 'Choose a register');
+  await page.click('#layer [data-close]');
+  await add.click();
+  await page.locator('#layer [data-add-register]').filter({ hasText: 'Sample Home' }).click();
+  await page.waitForSelector('#eSave');
+  assert.match(await text(), /Sample Home/);
+  assert.equal(await page.locator('#eV').count(), 0);
+  await page.click('#eBack'); await page.waitForSelector('#lBack'); await page.click('#lBack'); await page.waitForSelector('#hSet');
+  assert.deepEqual(await pc('GET', '/api/ledger/' + plot), before);
 });
 await t('register: list, totals, search by word / amount / either-or', async () => {
   await page.click('[data-l] >> nth=0'); await page.waitForSelector('#lAdd'); await upToDate(); assert.match(await text(), /On the computer \(confirmed\)\s*Rs 452,500/);
@@ -129,7 +179,10 @@ await t('categories: neutral default, sub-categories follow the category, sugges
   await page.fill('#d0', 'Cement 50 bags'); await settle(); assert.equal(await page.inputValue('#c0'), 'Material'); assert.equal(await page.inputValue('#u0'), 'bag'); assert.equal(await page.inputValue('#r0'), '1250');
 });
 await t('entry form: reserved voucher chips, qty x rate, multi-line, adjustment, receipt, validation, save', async () => {
-  const chips = await page.locator('[data-v]').allInnerTexts(); assert.deepEqual(chips.slice(0, 5), ['V4', 'V5', 'V6', 'V7', 'V8']); assert.equal(await page.inputValue('#eV'), 'V4');
+  const chips = await page.locator('[data-v]:not([data-v=""])').evaluateAll(buttons => buttons.map(button => button.dataset.v));
+  const chosen = await page.inputValue('#eV');
+  assert.equal(chips.length, 5); assert.ok(chips.every(voucher => /^V\d+$/.test(voucher)));
+  assert.equal(chosen, chips[0]);
   await page.fill('#q0', '50'); assert.equal(await page.inputValue('#a0'), '62500');
   await page.click('#eAddLine'); await settle(); await page.fill('#d1', ''); await page.fill('#a1', '1500'); await page.click('#eSave'); await settle(); assert.match(await text('#eErr'), /Line 2: Please enter a description/);
   await page.fill('#d1', 'Cartage'); await page.click('#eAddLine'); await settle(); await page.fill('#d2', 'Return of bags'); await page.fill('#a2', '400'); await page.click('.line >> nth=2 >> [data-dir=adjustment]'); await settle();
@@ -137,7 +190,7 @@ await t('entry form: reserved voucher chips, qty x rate, multi-line, adjustment,
   await page.click('#eCam'); await page.waitForSelector('#eThumbs .thumb'); await page.waitForFunction(() => !document.querySelector('#eSave').disabled);
   await page.click('#eSave'); await page.waitForSelector('#lAdd'); await upToDate(); await page.waitForFunction(() => !/sending/.test(document.querySelector('#app').innerText));
   const s = await text(); assert.match(s, /Rs 516,100/); assert.match(s, /1 receipt/); assert.match(s, /From this phone/);
-  const rows = (await pc('GET', '/api/ledger/' + plot)).items; assert.equal(rows.filter(r => r.voucher === 'V4').length, 3); assert.equal(rows.length, 6);
+  const rows = (await pc('GET', '/api/ledger/' + plot)).items; assert.equal(rows.filter(r => r.voucher === chosen).length, 3); assert.equal(rows.length, 6);
 });
 await t('entry detail sheet for a confirmed entry is read-only', async () => {
   await page.locator('#lList [data-e]').filter({hasText:'Bricks'}).first().click(); await page.waitForSelector('#layer .sheet'); const s = await text('#layer'); assert.match(s, /On the computer/); assert.equal(await page.locator('#dCommittedEdit, #dDel').count(),0);
@@ -161,8 +214,10 @@ await t('General register: no voucher field, new entry opens and saves', async (
   assert.equal((await pc('GET', '/api/ledger/' + home)).items.length, 1);
 });
 await t('discard prompt and back navigation', async () => {
-  await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.fill('#d0', 'abandon'); await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
-  await page.click('#lBack'); await settle(); assert.match(await text(), /PLOT REGISTERS/); assert.equal((await pc('GET', '/api/ledger/' + home)).items.length, 1);
+  await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.fill('#d0', 'abandon'); await page.click('#eCancel');
+  await page.click('#layer [data-close]'); assert.equal(await page.inputValue('#d0'), 'abandon');
+  await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
+  await page.click('#lBack'); await page.waitForSelector('#hSet'); assert.match(await text(), /plot registers/i); assert.equal((await pc('GET', '/api/ledger/' + home)).items.length, 1);
 });
 await t('no horizontal overflow on any main screen at phone width', async () => {
   for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }

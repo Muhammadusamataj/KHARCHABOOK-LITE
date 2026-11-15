@@ -60,15 +60,83 @@ const statusChip = r => r.status === 'pending' ? `<span class="chip pending">${r
   : r.status === 'missing' ? '<span class="chip bad">Not on computer</span>' : r.confirmed ? '' : '<span class="chip ok">Synced</span>';
 
 // ---- registers
+/* Quiet Precision: persistent mobile navigation using existing routes only. */
+function mobileTabs(active, addLedger, chooseRegister = false){
+  const items=[
+    ['home','⌂','Home'],['registers','▤','Registers'],['add','+','Add'],['settings','⚙','Settings']
+  ];
+  return `<nav class="qp-mobile-tabs" aria-label="Main navigation">${items.map(([name,icon,label])=>`
+    <button type="button" data-qp-nav="${name}" ${name==='add' ? `data-add-ledger="${esc(addLedger||'')}" ${addLedger || chooseRegister ? '' : 'disabled'}` : ''}
+      ${active===name?'aria-current="page"':''} aria-label="${label}" class="${name==='add'?'qp-mobile-tab-add':''}">
+      <span class="qp-tab-icon" aria-hidden="true">${icon}</span><span>${label}</span>
+    </button>`).join('')}</nav>`;
+}
+function bindMobileTabs(registers = []){
+  document.querySelectorAll('[data-qp-nav]').forEach(button => button.onclick=()=>{
+    switch(button.dataset.qpNav){
+      case 'home': go('home'); break;
+      case 'registers': go('home',{focusRegisters:true}); break;
+      case 'add':
+        if (button.dataset.addLedger) go('entry', { ledger: button.dataset.addLedger });
+        else if (registers.length) {
+          const chooser = sheet(`<h2>Choose a register</h2><div class="card">${registers.map(l => `<button class="item" data-add-register="${esc(l.id)}"><span class="m"><b>${esc(l.name)}</b><span>${l.type === 'plot' ? 'Plot register' : 'General register'}</span></span></button>`).join('')}</div><button class="btn" data-close>Cancel</button>`);
+          $$('[data-add-register]', chooser).forEach(choice => choice.onclick = () => {
+            closeSheet(); go('entry', { ledger: choice.dataset.addRegister });
+          });
+          $('[data-add-register]', chooser)?.focus();
+        }
+        break;
+      case 'settings': go('settings'); break;
+    }
+  });
+}
+
 async function Home() {
+  const homeRoute = route;
   const ls = await store.ledgers();
   const groups = [['Plot registers', ls.filter(l => l.type === 'plot')], ['General registers', ls.filter(l => l.type !== 'plot')]];
-  $('#app').innerHTML = `<div class="bar"><h1>KharchaBook</h1><button class="icon-btn" id="hSet" aria-label="Settings">${I.gear}</button></div>
-    <div class="page"><div id="syncBar">${await barHtml()}</div>
-    ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<div class="label">${t}</div><div class="card">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
-      <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div>`).join('')
-      : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}</div>`;
-  $('#hSet').onclick = () => go('settings'); $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l })); bindBar();
+  const primary = ls[0] || null;
+  const pending = ls.reduce((sum,l) => sum + Number(l.pending_count || 0),0);
+  const recent = await store.recentEntries();
+  const syncBar = await barHtml();
+  if (route !== homeRoute) return;
+  const hasEntries = ls.some(l => l.count || l.pending_count || l.attention);
+  $('#app').innerHTML = `<div class="bar qp-mobile-topbar">
+    <div class="qp-mobile-brand"><span class="qp-mobile-logo" aria-hidden="true">K</span><h1>KharchaBook</h1></div>
+    <button class="icon-btn" id="hSet" aria-label="Settings">${I.gear}</button>
+  </div>
+  <div class="page qp-mobile-home">
+    <div id="syncBar">${syncBar}</div>
+    ${primary ? `<section class="qp-mobile-feature" aria-label="Register summary">
+      <div class="qp-mobile-feature-top"><span class="qp-mobile-feature-label">Confirmed balance</span></div>
+      <h3>${esc(primary.name)}</h3><div class="qp-mobile-feature-total num">${money(primary.total)}</div>
+      <p>${primary.count} ${primary.count === 1 ? 'entry' : 'entries'} on computer${primary.pending_count ? ` · ${primary.pending_count} pending sync` : ''}</p>
+      <button class="qp-mobile-feature-action" id="hOpenPrimary">Open register <span aria-hidden="true">→</span></button>
+    </section>` : ''}
+    ${pending ? `<div class="qp-mobile-pending"><strong>${pending} ${pending === 1 ? 'entry' : 'entries'} awaiting sync</strong><span>Saved locally; amounts will be confirmed after syncing with Windows.</span></div>` : ''}
+    <div class="qp-mobile-section-title" id="qpHomeRegisters"><div><span class="qp-mobile-kicker">YOUR REGISTERS</span><h3>All registers</h3></div><span class="qp-mobile-count">${ls.length}</span></div>
+    ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<section class="qp-mobile-group"><div class="qp-mobile-group-label">${t}</div><div class="card qp-mobile-registers">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
+      <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div></section>`).join('')
+      : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}
+    ${recent.length ? `<div class="label">Recently added</div><div class="card" id="hRecentList">${recent.map(row => rowHtml(row, row.register_name)).join('')}</div>` : hasEntries ? '<div class="label">Recently added</div><div class="empty">No entries have a recorded creation time. Open a register to see them.</div>' : ''}
+  </div>${mobileTabs(homeRoute.focusRegisters ? 'registers' : 'home', ls.length === 1 ? primary.id : '', ls.length > 1)}`;
+  $('#hSet').onclick = () => go('settings');
+  $('#hOpenPrimary')?.addEventListener('click', () => go('ledger', { id: primary.id }));
+  $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l }));
+  $$('#hRecentList [data-e]').forEach(button => button.onclick = async () => {
+    const summary = recent.find(row => row.id === button.dataset.e);
+    button.disabled = true;
+    try {
+      const view = await store.view(summary.ledger_id);
+      if (!button.isConnected || route !== homeRoute) return;
+      const row = view.items.find(item => item.id === summary.id);
+      if (row && view.ledger) await detail(row.id, row, view.ledger);
+      else { toast('This entry is no longer available.', true); render(); }
+    } catch (error) { toast(error.message || String(error), true); }
+    finally { button.disabled = false; }
+  });
+  bindBar(); bindMobileTabs(ls);
+  if(route.focusRegisters) $('#qpHomeRegisters')?.scrollIntoView({block:'start'});
 }
 
 function createdTime(raw) {
@@ -107,21 +175,22 @@ async function Ledger() {
   const filtered = v.filtered || !!added;
   const syncBar = await barHtml();
   if (route !== registerRoute || q !== (registerRoute.q || '')) return;
-  $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="lBack" aria-label="Back">${I.back}</button><h1>${esc(v.ledger.name)}</h1></div>
-    <div class="page"><div id="syncBar">${syncBar}</div>
-    <div class="card"><div class="totals"><div><div class="k">On the computer (confirmed)</div><div class="v num">${money(t.computer)}</div></div>
+  $('#app').innerHTML = `<div class="bar qp-ledger-topbar"><button class="icon-btn" id="lBack" aria-label="Back">${I.back}</button><h1>${esc(v.ledger.name)}</h1></div>
+    <div class="page qp-ledger-page"><div class="qp-ledger-context">EXPENSE REGISTER · ${v.ledger.type === 'plot' ? 'PROJECT' : 'GENERAL'}</div><div id="syncBar">${syncBar}</div>
+    <div class="card qp-ledger-balance"><div class="totals"><div><div class="k">On the computer (confirmed)</div><div class="v num">${money(t.computer)}</div></div>
       <div><div class="k">Not yet on the computer</div><div class="v num">${t.unsynced_count ? (t.unsynced_net < 0 ? '−' : '+') + ' ' + money(Math.abs(t.unsynced_net)) : '—'}</div></div>
       ${t.unsynced_count ? `<div class="wide"><div class="k">Expected total after sync (${t.unsynced_count} phone ${t.unsynced_count === 1 ? 'entry' : 'entries'})</div><div class="v num">${money(t.computer + t.unsynced_net)}</div></div>` : ''}
       ${t.attention ? `<div class="wide"><span class="chip bad">${t.attention} need review</span> <span class="small muted">not included in any total</span></div>` : ''}</div></div>
+    <section class="qp-ledger-transactions"><div class="qp-ledger-heading"><div><div class="qp-ledger-eyebrow">REGISTER ACTIVITY</div><h2>Entries</h2></div><span class="qp-ledger-count">${v.items.length} total</span></div>
     <input class="search" id="lQ" type="search" placeholder="Search description, date, voucher or amount" value="${esc(q)}" aria-label="Search this register">
-    <div class="register-controls" role="group" aria-label="Sort and filter register">
+    <div class="register-controls qp-ledger-controls" role="group" aria-label="Sort and filter register">
       <label class="register-control" for="lOrder"><span>Sort by</span><select class="input" id="lOrder"><option value="date" ${order === 'date' ? 'selected' : ''}>Expense date</option><option value="recent" ${order === 'recent' ? 'selected' : ''}>Recently added first</option><option value="amount" ${order === 'amount' ? 'selected' : ''}>Amount (highest first)</option></select></label>
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
     </div>
     ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
-    <button class="btn" id="lDocs">Supporting Documents</button><div class="card" id="lList">${list.length ? list.slice(0, route.limit || 300).map(rowHtml).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
-    ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</div>
-    <div class="fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>`;
+    <div class="qp-ledger-actions"><button class="btn" id="lDocs">Supporting Documents</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
+    ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</section></div>
+    <div class="fab qp-register-fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>${mobileTabs('registers',route.id)}`;
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
   $('#lDocs').onclick = () => openComputerFiles(v.ledger.id);
   $('#lReceipt').onclick = async event => {
@@ -157,10 +226,10 @@ async function Ledger() {
       }
     }, 250);
   };
-  $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar();
+  $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar(); bindMobileTabs();
 }
-function rowHtml(r) {
-  const adj = r.direction === 'adjustment', meta = [dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : ''].filter(Boolean).join(' · ');
+function rowHtml(r, registerName = '') {
+  const adj = r.direction === 'adjustment', meta = [esc(registerName), dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : ''].filter(Boolean).join(' · ');
   return `<button class="item" data-e="${esc(r.id)}"><div class="m"><b>${esc(r.description)}</b><span>${meta}</span><div>${statusChip(r)}${!r.voucher && r.provisional ? `<span class="chip pending">${r.voucher_new ? 'Voucher ' + esc(r.voucher_new) + ' sending' : 'Voucher number pending'}</span>` : ''}${r.att ? `<span class="chip">${r.att} receipt${r.att === 1 ? '' : 's'}${r.files_open ? ' · sending' : ''}</span>` : ''}${r.origin === 'phone' && r.confirmed ? '<span class="chip acc">From this phone</span>' : ''}</div></div>
     <div class="e"><b class="num ${adj ? 'adj' : ''}">${adj ? '−' : ''}${money(r.amount)}</b>${adj ? '<span>adjustment</span>' : ''}</div></button>`;
 }
@@ -226,25 +295,34 @@ async function openComputerFiles(ledger, expense){
     });
   } catch (e) { toast(e.message || String(e),true); }
 }
-async function detail(id, r) {
-  const mine = await store.local(id), fs = await store.filesFor(id), can = store.canChange(mine), led = await store.ledger(route.id);
+async function detail(id, r, led) {
+  const detailRoute = route;
+  led ??= await store.ledger(r.ledger_id);
+  if (!led) return;
+  const mine = await store.local(id), fs = await store.filesFor(id), can = store.canChange(mine);
   const queued = r.confirmed ? await store.committedEdit(id) : null;
   const mayEdit = r.confirmed && !queued && await store.canEditCommitted(r, mine);
-  const s = sheet(`<h2>${esc(r.description)}</h2><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
+  if (route !== detailRoute) return;
+  const s = sheet(`<div class="qp-detail"><header class="qp-detail-heading"><div class="qp-detail-kicker">ENTRY / READ-ONLY PREVIEW</div><h2>${esc(r.description)}</h2></header>
+    <div class="qp-detail-amount"><span>RECORDED AMOUNT</span><strong class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}</strong><p>${r.confirmed ? 'Confirmed on the computer' : statusChip(r)}</p></div>
+    <section class="qp-detail-information"><h3>Entry information</h3><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
     <dt>Amount</dt><dd class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}${r.direction === 'adjustment' ? ' (adjustment)' : ''}</dd><dt>Category</dt><dd>${esc(r.category || '—')}${r.subcategory ? ' › ' + esc(r.subcategory) : ''}</dd>
     ${r.qty && (r.qty !== 1 || r.unit || r.rate) ? `<dt>Quantity</dt><dd>${r.qty} ${esc(r.unit || '')}${r.rate != null ? ' @ ' + r.rate + ' per ' + (r.rate_basis ?? 1) : ''}</dd>` : ''}
-    <dt>Status</dt><dd>${r.confirmed ? 'On the computer' + (r.origin === 'phone' ? ' (added from this phone)' : '') : statusChip(r)}${mine && mine.error ? `<div class="small" style="color:var(--danger)">${esc(mine.error)}</div>` : ''}</dd></dl>
+    <dt>Status</dt><dd>${r.confirmed ? 'On the computer' + (r.origin === 'phone' ? ' (added from this phone)' : '') : statusChip(r)}${mine && mine.error ? `<div class="small" style="color:var(--danger)">${esc(mine.error)}</div>` : ''}</dd></dl></section>
+    <section class="qp-detail-files"><h3>Receipts & documents</h3>
     ${r.confirmed ? '<button class="btn" id="dPcFiles">View Windows receipts</button>' : ''}
     ${fs.length ? `<div class="thumbs" style="margin-bottom:12px">${fs.map((f,i) => `<button type="button" class="thumb" data-local-receipt="${i}" aria-label="View ${esc(f.name)}">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF'}<span class="chip ${f.status === 'synced' ? 'ok' : f.status === 'pending' ? 'pending' : 'bad'}" style="position:absolute;bottom:2px;left:2px;margin:0">${f.status === 'synced' ? 'Sent' : f.status === 'pending' ? 'Waiting' : 'Failed'}</span></button>`).join('')}</div>` : ''}
     ${!r.confirmed && !can && mine && mine.status === 'pending' ? '<p class="small muted" style="margin-bottom:10px">This entry was sent and is waiting for the computer to confirm. It can be changed again after the next sync.</p>' : ''}
     <div id="dReceiptPreview"></div><p id="dReceiptStatus" class="small muted" role="status"></p>
     <div class="row-btns"><button type="button" class="btn" id="dAddPhoto">Take photo</button><button type="button" class="btn" id="dAddFile">Add receipt file</button></div>
+    </section>
+    <div class="qp-detail-actions">
     ${queued ? `<p role="status">${!['conflict','failed'].includes(queued.status)?(queued.error ? esc(queued.error) : 'Edit saved locally. Waiting for Windows confirmation.'):esc(queued.error)}</p>${!['conflict','failed'].includes(queued.status)?'':'<button class="btn" id="dDiscardEdit">Discard proposed edit</button>'}` : ''}
     ${mayEdit ? '<button class="btn" id="dCommittedEdit">Edit</button>' : ''}
     <div class="row-btns">${can ? '<button class="btn" id="dEdit">Edit</button><button class="btn danger" id="dDel">Delete</button>' : ''}
     ${mine && led.type === 'plot' && !mine.voucher && !mine.voucher_new && !['discarded', 'deleted_pc', 'conflict'].includes(mine.status) ? '<button class="btn" id="dV">Give voucher number</button>' : ''}
     ${mine && mine.status === 'missing' ? '<button class="btn primary" id="dResend">Send again</button>' : ''}${mine && ['missing', 'conflict'].includes(mine.status) ? '<button class="btn danger" id="dDiscard">Remove from phone</button>' : ''}
-    <button class="btn" data-close style="margin-left:auto">Close</button></div>`);
+    <button class="btn" data-close style="margin-left:auto">Close</button></div></div>`);
   $('#dPcFiles',s)?.addEventListener('click', () => openComputerFiles(led.id,id));
   $$('[data-local-receipt]',s).forEach(button => button.onclick=async()=>{
     const f=fs[Number(button.dataset.localReceipt)], status=$('#dReceiptStatus',s);
@@ -278,12 +356,12 @@ async function detail(id, r) {
     if (!await confirmSheet('Discard proposed edit?', 'The Windows entry will stay as it is.', 'Discard', true)) return;
     await store.discardCommittedEdit(id); await render();
   });
-  $('#dEdit', s)?.addEventListener('click', () => { closeSheet(); go('entry', { ledger: route.id, edit: id }); });
+  $('#dEdit', s)?.addEventListener('click', () => { closeSheet(); go('entry', { ledger: led.id, edit: id }); });
   $('#dDel', s)?.addEventListener('click', async () => { if (!await confirmSheet('Delete this entry?', 'It has not reached the computer, so it will be removed completely.', 'Delete', true)) return; for (const p of await store.deleteLocal(id)) await files.remove(p).catch(() => {}); toast('Entry deleted'); render(); });
   $('#dResend', s)?.addEventListener('click', async () => { await store.resend(id); closeSheet(); toast('It will be sent on the next sync'); render(); syncNow(false); });
   $('#dDiscard', s)?.addEventListener('click', async () => { if (!await confirmSheet('Remove from this phone?', 'The entry will not be sent to the computer.', 'Remove', true)) return; await store.discard(id); render(); });
   $('#dV', s)?.addEventListener('click', async () => {
-    const free = await store.freeVouchers(route.id);
+    const free = await store.freeVouchers(led.id);
     const v = sheet(`<h2>Voucher number</h2><p class="muted small" style="margin-bottom:10px">Use the number you write on the paper bill. Numbers shown below are reserved for this phone by the computer.</p><input class="input" id="vIn" placeholder="e.g. V125" maxlength="60">
       <div class="vchips">${free.map(x => `<button data-v="${esc(x)}">${esc(x)}</button>`).join('') || '<span class="small muted">No reserved numbers yet. Sync with the computer to get some.</span>'}</div><div class="err" id="vErr"></div>
       <div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn primary" id="vOk" style="flex:1">Save</button></div>`);
@@ -304,33 +382,35 @@ async function Entry() {
   const st = route.form || (route.form = { date: editing ? editing.date : today(), voucher: editing ? editing.voucher : (free[0] || ''), lines: [editing ? { ...editing, manual:true } : blank()], files: route.firstReceipt ? [route.firstReceipt] : [] });
   function blank() { return { description: '', category: neutral, subcategory: '', qty: '', unit: '', rate: '', amount: '', direction: 'expense', manual: false }; }
   st.acceptedAmounts ??= new Set();
-  const lineHtml = (ln, i) => `<div class="line" data-i="${i}">${st.lines.length > 1 ? `<div class="line-head"><span>Line ${i + 1}</span><button class="btn sm danger" data-rm="${i}">Remove</button></div>` : ''}
+  const lineHtml = (ln, i) => `<div class="line qp-entry-line" data-i="${i}">${st.lines.length > 1 ? `<div class="line-head"><span>Line ${i + 1}</span><button class="btn sm danger" data-rm="${i}">Remove</button></div>` : ''}
     <div class="field"><label for="d${i}">Description</label><input class="input" id="d${i}" data-f="description" list="sugg" maxlength="500" autocomplete="off" value="${esc(ln.description)}"></div>
+    <div class="grid2 qp-entry-amount-row"><div class="field"><label for="a${i}">Amount (Rs)</label><input class="input" id="a${i}" data-f="amount" inputmode="numeric" value="${esc(ln.amount ?? '')}"></div>
+      <div class="field"><label>Type</label><div class="seg" role="group" aria-label="Entry type"><button type="button" data-dir="expense" aria-pressed="${ln.direction !== 'adjustment'}">Expense</button><button type="button" data-dir="adjustment" aria-pressed="${ln.direction === 'adjustment'}">Adjustment</button></div></div></div>
     <div class="grid2"><div class="field"><label for="c${i}">Category</label><select class="input" id="c${i}" data-f="category">${[...new Set([...cats.map(c => c.name), ln.category].filter(Boolean))].map(c => `<option ${c === ln.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
       <div class="field"><label for="s${i}">Sub-category</label><select class="input" id="s${i}" data-f="subcategory"><option value="">—</option>${[...new Set([...(cats.find(c => c.name === ln.category)?.subs || []), ln.subcategory].filter(Boolean))].map(c => `<option ${c === ln.subcategory ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div></div>
     <div class="grid3"><div class="field"><label for="q${i}">Qty</label><input class="input" id="q${i}" data-f="qty" inputmode="decimal" placeholder="1" value="${esc(ln.qty ?? '')}"></div>
       <div class="field"><label for="u${i}">Unit</label><input class="input" id="u${i}" data-f="unit" maxlength="20" placeholder="bag" autocapitalize="none" value="${esc(ln.unit || '')}"></div>
-      <div class="field"><label for="r${i}">Rate</label><input class="input" id="r${i}" data-f="rate" inputmode="decimal" value="${esc(ln.rate ?? '')}"></div></div><div class="field"><label for="basis${i}">Rate basis (items per quoted rate)</label><input class="input" id="basis${i}" data-f="rate_basis" list="rateBasisOptions" placeholder="Per 1 item" inputmode="numeric" value="${esc(ln.rate_basis ?? '')}"></div>
-    <div class="grid2"><div class="field"><label for="a${i}">Amount (Rs)</label><input class="input" id="a${i}" data-f="amount" inputmode="numeric" value="${esc(ln.amount ?? '')}"></div>
-      <div class="field"><label>Type</label><div class="seg" role="group" aria-label="Entry type"><button type="button" data-dir="expense" aria-pressed="${ln.direction !== 'adjustment'}">Expense</button><button type="button" data-dir="adjustment" aria-pressed="${ln.direction === 'adjustment'}">Adjustment</button></div></div></div></div>`;
+      <div class="field"><label for="r${i}">Rate</label><input class="input" id="r${i}" data-f="rate" inputmode="decimal" value="${esc(ln.rate ?? '')}"></div></div><div class="field"><label for="basis${i}">Rate basis (items per quoted rate)</label><input class="input" id="basis${i}" data-f="rate_basis" list="rateBasisOptions" placeholder="Per 1 item" inputmode="numeric" value="${esc(ln.rate_basis ?? '')}"></div></div>`;
   const total = () => st.lines.reduce((t, l) => t + (Number(l.amount) || 0) * (l.direction === 'adjustment' ? -1 : 1), 0);
-  $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="eBack" aria-label="Back">${I.back}</button><h1>${editing ? 'Edit entry' : 'New entry'} · ${esc(led.name)}</h1></div>
-    <div class="page"><datalist id="sugg">${sugg.slice(0, 300).map(s => `<option value="${esc(s.description)}">`).join('')}</datalist>
-    <div class="grid2"><div class="field"><label for="eDate">Date</label><input class="input" id="eDate" type="date" value="${esc(st.date)}"></div>
+  $('#app').innerHTML = `<div class="bar qp-entry-topbar"><button class="icon-btn" id="eBack" aria-label="Back">${I.back}</button><h1>${editing ? 'Edit entry' : 'New entry'} · ${esc(led.name)}</h1></div>
+    <div class="page qp-entry-page"><datalist id="sugg">${sugg.slice(0, 300).map(s => `<option value="${esc(s.description)}">`).join('')}</datalist>
+    <section class="qp-entry-section qp-entry-line-workspace"><div class="qp-entry-section-header"><h2>Expense details</h2></div><div class="card qp-entry-lines" id="eLines">${st.lines.map(lineHtml).join('')}</div>
+    ${editing ? '' : '<button class="btn block" id="eAddLine" style="margin-bottom:12px">+ Add another line to this voucher</button>'}</section>
+    <section class="qp-entry-section qp-entry-reference"><div class="qp-entry-section-header"><h2>${plot ? 'Date and voucher' : 'Expense date'}</h2></div><div class="grid2"><div class="field"><label for="eDate">Date</label><input class="input" id="eDate" type="date" value="${esc(st.date)}"></div>
       ${plot ? `<div class="field"><label for="eV">Voucher number</label><input class="input" id="eV" ${route.committed?'readonly':''} maxlength="60" placeholder="No number yet" value="${esc(st.voucher)}"></div>` : '<div></div>'}</div>
     ${plot && !route.committed ? `<div class="vchips" style="margin:-6px 0 6px">${free.slice(0, 5).map(x => `<button type="button" data-v="${esc(x)}" aria-pressed="${st.voucher === x}">${esc(x)}</button>`).join('')}${lastV && !free.includes(lastV) ? `<button type="button" data-v="${esc(lastV)}" aria-pressed="${st.voucher === lastV}">Same: ${esc(lastV)}</button>` : ''}<button type="button" data-v="" aria-pressed="${!st.voucher}">No number yet</button></div>
       <p class="hint" id="vHint" style="margin-bottom:12px"></p>` : ''}
-    <div class="card" id="eLines">${st.lines.map(lineHtml).join('')}</div>
-    ${editing ? '' : '<button class="btn block" id="eAddLine" style="margin-bottom:12px">+ Add another line to this voucher</button>'}
-    ${`<div class="label">${editing ? 'Add receipts' : 'Receipts'}</div><div class="thumbs" id="eThumbs" style="margin-bottom:8px">${st.files.map((f, i) => `<div class="thumb">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF<br>' + esc(f.name.slice(0, 14))}<button data-rf="${i}" aria-label="Remove receipt">×</button></div>`).join('')}</div>
+    </section><section class="qp-entry-section qp-entry-receipts"><div class="qp-entry-section-header"><h2>Receipts</h2></div>
+    ${`<div class="thumbs" id="eThumbs" style="margin-bottom:8px">${st.files.map((f, i) => `<div class="thumb">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF<br>' + esc(f.name.slice(0, 14))}<button data-rf="${i}" aria-label="Remove receipt">×</button></div>`).join('')}</div>
     <div class="row-btns" style="margin-bottom:12px"><button class="btn" id="eCam">Take photo</button><button class="btn" id="eFile">Choose file</button></div>`}
-    <div class="err" id="eErr" role="alert"></div>
-    <div class="sticky-foot"><button class="btn primary" id="eSave">Save${st.lines.length > 1 ? ` ${st.lines.length} lines` : ''} · <span class="num" id="eTot">${money(total())}</span></button></div></div>`;
+    </section><div class="err" id="eErr" role="alert"></div>
+    <div class="sticky-foot qp-entry-savebar"><button class="btn" id="eCancel">Cancel</button><button class="btn primary" id="eSave">Save${st.lines.length > 1 ? ` ${st.lines.length} lines` : ''} · <span class="num" id="eTot">${money(total())}</span></button></div></div>`;
   const hint = () => { const h = $('#vHint'); if (!h) return; const v = st.voucher.trim();
     h.textContent = !v ? 'Saved without a number and marked “voucher number pending”. Give it a number later; it is never invented for you.' : free.includes(v) ? 'Reserved for this phone by the computer — safe to write on the bill.' : 'Not one of this phone’s reserved numbers. Use it only if the bill already has this number.'; };
   hint();
   const leave = async () => { for (const f of st.files) await files.remove(f.path).catch(() => {}); route.form = null; go('ledger', { id: led.id }); };
   $('#eBack').onclick = async () => { const dirty = st.files.length || st.lines.some(l => l.description || l.amount); if (dirty && (!editing || st.files.length) && !await confirmSheet('Discard unsaved changes?', 'New receipts and changes in this form will not be saved.', 'Discard', true)) return; leave(); };
+  $('#eCancel').onclick = $('#eBack').onclick;
   $('#eDate').onchange = e => { st.date = e.target.value; };
   if (plot) { $('#eV').oninput = e => { st.voucher = e.target.value; $$('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.voucher))); hint(); }; $$('[data-v]').forEach(b => b.onclick = () => { st.voucher = b.dataset.v; $('#eV').value = st.voucher; $$('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); hint(); }); }
   $('#eLines').addEventListener('input', e => {
@@ -367,18 +447,22 @@ async function Entry() {
 
 // ---- settings, pairing, software updates
 async function Settings() {
+  const settingsRoute = route;
   const st = await engine.state(), c = await store.counts(), updateFeed = await store.meta('github_update_feed', ''), relay = await store.meta('relay_config');
-  $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="sBack" aria-label="Back">${I.back}</button><h1>Settings</h1></div>
-    <div class="page"><div id="syncBar">${await barHtml()}</div>
-    <div class="label">Computer</div><div class="card"><div class="item"><div class="m"><b>${st.paired ? esc(st.pc_name || 'Paired computer') : 'Not paired'}</b><span>${st.paired ? 'Reconnects automatically on the same Wi-Fi.' : 'On the computer open Settings › Phone Access › KharchaBook Android app › Pair.'}</span></div></div>
-      <div class="item"><div class="row-btns"><button class="btn primary" id="sScan">Scan pairing code</button><button class="btn" id="sPin">Use PIN</button></div></div></div>
+  const registers = await store.ledgers();
+  const syncBar = await barHtml();
+  if (route !== settingsRoute) return;
+  $('#app').innerHTML = `<div class="bar qp-settings-topbar"><button class="icon-btn" id="sBack" aria-label="Back">${I.back}</button><h1>Settings</h1></div>
+    <div class="page qp-mobile-settings"><div id="syncBar">${syncBar}</div>
+    <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Computer</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>${st.paired ? esc(st.pc_name || 'Paired computer') : 'Not paired'}</b><span>${st.paired ? 'Reconnects automatically on the same Wi-Fi.' : 'On the computer open Settings › Phone Access › KharchaBook Android app › Pair.'}</span></div></div>
+      <div class="item"><div class="row-btns"><button class="btn primary" id="sScan">Scan pairing code</button><button class="btn" id="sPin">Use PIN</button></div></div></div></section>
     ${RELAY_RELEASE_ENABLED && st.paired ? `<div class="label">Remote sync</div><div class="card"><div class="item"><div class="m"><b>${relay ? 'Relay configured' : 'Direct connection only'}</b><span>Uses the relay when Windows cannot be reached directly.</span></div><button class="btn" id="sRelay">Configure</button></div></div>` : ''}
-    <div class="label">On this phone</div><div class="card"><div class="item"><div class="m"><b>${c.pending} entries and ${c.files} receipts waiting to sync</b><span>${c.failed + c.files_failed} failed · ${c.attention} need review · ${c.provisional} without a voucher number</span></div></div></div>
-    <div class="label">Software updates</div><div class="card"><div class="item"><div class="m"><b>KharchaBook Lite ${esc(info.version)}</b><span id="uState">Updates are checked for a valid KharchaBook signature before Android is asked to install them.</span></div></div>
+    <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>On this phone</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>${c.pending} entries and ${c.files} receipts waiting to sync</b><span>${c.failed + c.files_failed} failed · ${c.attention} need review · ${c.provisional} without a voucher number</span></div></div></div></section>
+    <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Software updates</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>KharchaBook Lite ${esc(info.version)}</b><span id="uState">Updates are checked for a valid KharchaBook signature before Android is asked to install them.</span></div></div>
       <div class="item"><div class="row-btns"><button class="btn" id="uFile">Choose update file</button><button class="btn" id="uPc" ${st.paired ? '' : 'disabled'}>Check the computer</button></div></div>
-      <div class="item"><div class="row-btns"><button class="btn" id="uOnline" ${updateFeed ? '' : 'disabled'}>Check GitHub</button><button class="btn" id="uFeed">${updateFeed ? 'Change GitHub feed' : 'Set GitHub feed'}</button></div></div></div>
-    <p class="small muted" style="margin:14px 4px">The computer keeps the main books. This phone keeps a copy for offline use and sends new entries and receipts when both are on the same Wi‑Fi. Everything sent is encrypted for your computer only.</p></div>`;
-  $('#sBack').onclick = () => go('home'); bindBar();
+      <div class="item"><div class="row-btns"><button class="btn" id="uOnline" ${updateFeed ? '' : 'disabled'}>Check GitHub</button><button class="btn" id="uFeed">${updateFeed ? 'Change GitHub feed' : 'Set GitHub feed'}</button></div></div></div></section>
+    <p class="small muted qp-settings-disclosure" style="margin:14px 4px">The computer keeps the main books. This phone keeps a copy for offline use and sends new entries and receipts when both are on the same Wi‑Fi. Everything sent is encrypted for your computer only.</p></div>${mobileTabs('settings', registers.length === 1 ? registers[0].id : '', registers.length > 1)}`;
+  $('#sBack').onclick = () => go('home'); bindBar(); bindMobileTabs(registers);
   $('#sRelay')?.addEventListener('click', () => {
     const form=sheet(`<h2>Remote sync relay</h2><form id="relayForm">
       <div class="field"><label for="relayUrl">HTTPS relay address</label><input class="input" id="relayUrl" type="url" required value="${esc(relay?.url || '')}"></div>
