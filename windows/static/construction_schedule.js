@@ -5,11 +5,11 @@ K.openConstructionSchedule=async function(lid){
  try {
   const endpoint='construction-schedule?'+new URLSearchParams({ledger:lid});
   let state=await api(endpoint), selected=null, editing=null, photoIds=[], uploadedFiles=new Map();
-  const sh=K.openSheet(`<div class="sheet xwide" role="dialog" aria-modal="true" aria-labelledby="scheduleTitle">
-   <div class="sheet-head"><div><h2 id="scheduleTitle">Construction Schedule</h2><p class="muted">Plans and site diary are separate from expenses.</p></div><button type="button" class="icon-btn" data-close aria-label="Close">${K.I.x}</button></div>
-   <div class="sheet-body"><div class="actions"><button type="button" class="btn primary" id="scNew">Add Milestone</button></div>
-   <div id="scList" class="list"></div>
-   <form id="scMilestone" class="form-grid" hidden><h3 class="c6">Milestone details</h3>
+  const sh=K.openSheet(`<div class="sheet xwide qp-construction-sheet" role="dialog" aria-modal="true" aria-labelledby="scheduleTitle">
+   <div class="sheet-head qp-construction-head"><div><div class="qp-schedule-overline">PROJECT WORKSPACE / PROGRESS</div><h2 id="scheduleTitle">Construction Schedule</h2><p class="muted">Plans and site diary are separate from expenses.</p></div><button type="button" class="icon-btn" data-close aria-label="Close">${K.I.x}</button></div>
+   <div class="sheet-body qp-construction-body"><div class="qp-construction-intro"><div class="qp-schedule-overline">SITE OPERATIONS</div><h3>Milestones & site progress</h3><p>Plan work, record progress and keep photos separate from the financial ledger.</p></div><section class="qp-construction-milestones"><div class="qp-construction-section-head"><div><span>01 / SCHEDULE</span><h3>Project milestones</h3></div><div class="actions"><button type="button" class="btn primary" id="scNew">Add Milestone</button></div></div>
+   <div id="scList" class="list"></div></section>
+   <form id="scMilestone" class="form-grid qp-schedule-editor" hidden><h3 class="c6">Milestone details</h3>
     <div class="field c3"><label for="scTitle">Title</label><input id="scTitle" class="input" maxlength="150" required></div>
     <div class="field c3"><label for="scTargetKind">Planned target</label><select id="scTargetKind" class="input"><option value="none">Not set</option><option value="date">Full date</option><option value="month">Month and year</option><option value="unknown">Day and month (year unconfirmed)</option></select><input id="scTarget" type="date" class="input" aria-label="Planned date" hidden><input id="scTargetMonth" type="month" class="input" aria-label="Planned month and year" hidden><span id="scUnknownTarget" hidden><label for="scTargetDay">Day</label><input id="scTargetDay" type="number" class="input" min="1" max="31" aria-label="Day of month"><label for="scTargetMonthNumber">Month</label><select id="scTargetMonthNumber" class="input" aria-label="Month">${Array.from({length:12},(_,i)=>`<option value="${String(i+1).padStart(2,'0')}">${new Date(2000,i,1).toLocaleString('en',{month:'long'})}</option>`).join('')}</select></span></div>
     <div class="field c2"><label for="scStart">Actual start</label><input id="scStart" class="input" type="date"></div>
@@ -18,8 +18,8 @@ K.openConstructionSchedule=async function(lid){
     <div class="field c2"><label for="scOrder">Order</label><input id="scOrder" class="input" type="number" step="1" value="0"></div>
     <div class="field c6"><label for="scNotes">Notes</label><textarea id="scNotes" class="input" maxlength="4000"></textarea></div>
     <button type="submit" class="btn primary c3">Save milestone</button><button type="button" class="btn c3" id="scCancelMilestone">Cancel</button></form>
-   <section id="scDiary" hidden><h3 id="scDiaryTitle"></h3><div id="scEntries"></div><button class="btn" type="button" id="scAddProgress">Add Progress</button>
-    <form id="scProgress" class="form-grid" hidden><h3 class="c6" id="scProgressTitle">Progress entry</h3>
+   <section id="scDiary" class="qp-construction-diary" hidden><div class="qp-construction-section-head"><div><span>02 / SITE DIARY</span><h3 id="scDiaryTitle"></h3></div></div><div id="scEntries"></div><button class="btn" type="button" id="scAddProgress">Add Progress</button>
+    <form id="scProgress" class="form-grid qp-schedule-editor" hidden><h3 class="c6" id="scProgressTitle">Progress entry</h3>
      <div class="field c3"><label for="scDate">Work date</label><input id="scDate" class="input" type="date" required></div>
      <div class="field c3"><label for="scTime">Work time (optional)</label><input id="scTime" class="input" type="time"></div>
      <div class="field c3"><label for="scPercent">Physical progress %</label><input id="scPercent" class="input" type="number" min="0" max="100" step="1" required></div>
@@ -27,7 +27,7 @@ K.openConstructionSchedule=async function(lid){
      <div class="field c6"><label for="scProgressNotes">Notes</label><textarea id="scProgressNotes" class="input" maxlength="4000"></textarea></div>
      <div class="field c6"><label for="scPhotos">Add site photos</label><input id="scPhotos" class="input" type="file" multiple accept="image/jpeg,image/png,image/webp"><span id="scPhotosState" class="hint"></span></div>
      <button type="submit" class="btn primary c3" id="scSaveProgress">Save progress</button><button type="button" class="btn c3" id="scCancelProgress">Cancel</button></form></section>
-   </div><div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
+   </div><div class="sheet-foot qp-construction-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
   const F=id=>$('#'+id,sh);
   const sorted=items=>items.map((row,index)=>({row,index})).sort((a,b)=>b.row.date.localeCompare(a.row.date)||(b.row.time||'').localeCompare(a.row.time||'')||b.row.created_at.localeCompare(a.row.created_at)||b.index-a.index).map(x=>x.row);
   const targetLabel=value=>!value?'No target':value.startsWith('--')?`${value.slice(8,10) || value.slice(5,7)}/${value.slice(2,4)} (year unconfirmed)`:value.length===7?`${value.slice(5,7)}/${value.slice(0,4)} (month)`:value.split('-').reverse().join('/');
