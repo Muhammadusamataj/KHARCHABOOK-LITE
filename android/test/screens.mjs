@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process'; import { createInterface } from 'node:readline'; import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url'; import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 const here = dirname(fileURLToPath(import.meta.url)), [py, win, pwDir, srcRoot] = process.argv.slice(2);
 const { chromium } = createRequire(import.meta.url)(resolve(pwDir));
 const root = srcRoot ? resolve(srcRoot) : resolve(here, '..'), port = 18993;
@@ -29,7 +30,9 @@ const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('c
 const text = async (s = '#app') => page.locator(s).innerText(), settle = () => page.waitForTimeout(350);
 const upToDate = () => page.waitForFunction(() => /Synced to Windows/.test(document.querySelector('#syncBar')?.innerText || ''), null, { timeout: 20000 });
 const offline = on => fetch(`http://127.0.0.1:${port}/offline?on=${on ? 1 : 0}`);
-let n = 0, failed = false, captured = false; const t = async (name, fn) => { if (failed || (captured && process.env.KB_ANDROID_CAPTURE_ONLY === '1')) return; try { await fn(); assert.deepEqual(errors, [], 'script errors'); n++; console.log('PASS  ' + name); } catch (e) { failed = true; console.log('FAIL  ' + name + '\n      ' + String(e.message || e).split('\n').slice(0, 6).join('\n      ')); } };
+let n = 0, failed = false, captured = false, photoChecked = false;
+const photoOnly = process.env.KB_ANDROID_PHOTO_ONLY === '1';
+const t = async (name, fn) => { if (failed || photoChecked || (captured && process.env.KB_ANDROID_CAPTURE_ONLY === '1')) return; try { await fn(); assert.deepEqual(errors, [], 'script errors'); n++; console.log('PASS  ' + name); } catch (e) { failed = true; console.log('FAIL  ' + name + '\n      ' + String(e.message || e).split('\n').slice(0, 6).join('\n      ')); } };
 
 await page.goto(`http://127.0.0.1:${port}/`); await page.waitForSelector('#hSet');
 await t('start screen when not paired', async () => { assert.match(await text(), /Not paired with a computer/); assert.match(await text(), /No registers yet/); });
@@ -43,6 +46,48 @@ await t('settings: scanner fallback guidance, invalid QR feedback, and successfu
   await page.evaluate(code => { window.__pairText = code; }, code);
   await page.click('#sScan'); await upToDate();
   assert.match(await text(), /Test PC/); assert.equal(await page.locator('#uPc').isDisabled(), false);
+});
+if (photoOnly) await t('Photo first ignores a late capture, queues offline and syncs the same original bytes once', async () => {
+  const openPlot = async () => {
+    await page.locator('[data-l]').filter({ hasText: 'Sample Plot 883' }).click();
+    await page.waitForSelector('#lReceipt');
+  };
+  const before = await pc('GET', '/api/ledger/' + plot);
+  await page.click('#sBack'); await page.waitForSelector('#hSet'); await openPlot();
+  await page.evaluate(() => { window.__kbTestPhotoGate = new Promise(resolve => { window.__kbTestPhotoReady = resolve; }); });
+  await page.click('#lReceipt');
+  await page.click('#lBack'); await page.waitForSelector('#hSet'); await openPlot();
+  await page.evaluate(() => { window.__kbTestPhotoReady(); });
+  await settle();
+  assert.equal(await page.locator('#eSave').count(), 0, 'late camera result belongs to the original register visit');
+
+  await offline(true);
+  await page.click('#lReceipt'); await page.waitForSelector('#eThumbs img');
+  const capturedHash = await page.locator('#eThumbs img').evaluate(async image => {
+    const bytes = await (await fetch(image.src)).arrayBuffer();
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  });
+  await page.fill('#d0', 'Photo-first synthetic receipt');
+  await page.fill('#a0', '125');
+  await page.click('#eSave'); await page.waitForSelector('#lReceipt');
+  const pending = page.locator('#lList [data-e]').filter({ hasText: 'Photo-first synthetic receipt' });
+  assert.match(await pending.innerText(), /Saved locally|Waiting for Windows confirmation/);
+  assert.deepEqual(await pc('GET', '/api/ledger/' + plot), before);
+  await offline(false);
+  await page.click('#syncBtn'); await upToDate();
+  const locate = async () => (await pc('GET', '/api/ledger/' + plot)).items.filter(row => row.description === 'Photo-first synthetic receipt');
+  const rows = await locate();
+  assert.equal(rows.length, 1); assert.equal(rows[0].amount, 125);
+  const receipts = (await pc('GET', '/api/expense/' + rows[0].id + '/attachments')).items;
+  assert.equal(receipts.length, 1);
+  const response = await fetch(PC + '/api/attachment/' + receipts[0].id, { headers: { 'X-KB': '1' } });
+  assert.ok(response.ok);
+  assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), capturedHash);
+  await page.click('#syncBtn'); await upToDate();
+  assert.equal((await locate()).length, 1);
+  assert.equal((await pc('GET', '/api/expense/' + rows[0].id + '/attachments')).items.length, 1);
+  photoChecked = true;
 });
 if (process.env.KB_ANDROID_CAPTURE_DIR) await t('capture paired screens with matching synthetic data', async () => {
   const output = resolve(process.env.KB_ANDROID_CAPTURE_DIR);

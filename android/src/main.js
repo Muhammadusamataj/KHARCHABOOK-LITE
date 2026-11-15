@@ -194,11 +194,11 @@ async function Ledger() {
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
   $('#lDocs').onclick = () => openComputerFiles(v.ledger.id);
   $('#lReceipt').onclick = async event => {
-    const button = event.currentTarget, ledger = route.id;
+    const button = event.currentTarget;
     button.disabled = true;
     try {
       const receipt = await takePhoto();
-      if (route.name === 'ledger' && route.id === ledger) go('entry',{ledger,firstReceipt:receipt});
+      if (route === registerRoute) go('entry', { ledger: registerRoute.id, firstReceipt: receipt });
       else await files.remove(receipt.path);
     } catch (err) {
       if (!/cancel/i.test(err.message || '')) toast(err.message || String(err),true);
