@@ -1158,14 +1158,16 @@ async function viewReport(r){
   const d = await api('ledger/' + encodeURIComponent(id));
   S.rep.data = d;
   return `
-  <div class="page-head"><div><div class="eyebrow">Statements</div><h1 class="title">Reports</h1><div class="subtitle">Print-ready PDF statements and Excel in your original format.</div></div></div>
-  <div class="report-layout">
-    <section class="card report-side">
+  <div class="page-head qp-report-heading"><div><div class="qp-report-overline">FINANCIAL DOCUMENTS / EXPORTS</div><h1 class="title">Reports<span class="qp-title-accent">.</span></h1><div class="subtitle">Build a clear statement while preserving your original Excel and PDF formats.</div></div></div>
+  <div class="qp-report-workspace"><div class="report-layout qp-report-layout">
+    <section class="card report-side qp-report-side"><div class="qp-report-panel-heading"><div class="qp-section-kicker">REPORT BUILDER</div><h2>Prepare a statement</h2><p>Choose what to include, then preview or download.</p></div>
+      <div class="qp-report-control-group"><div class="qp-report-control-heading"><span>01</span> SOURCE & PERIOD</div>
       <div class="field"><label for="rpLedger">Register</label><select class="input" id="rpLedger">${S.ledgers.map(l => `<option value="${esc(l.id)}" ${l.id === id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></div>
       <div class="field"><label for="rpPeriod">Period</label><select class="input" id="rpPeriod">${periodOptions(d.items).map(([k, t]) => `<option value="${k}" ${S.rep.period === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="form-grid" id="rpCustom" style="grid-template-columns:1fr 1fr;${S.rep.period === 'custom' ? '' : 'display:none'}">
         <div class="field"><label for="rpFrom">From</label><input class="input" type="date" id="rpFrom" value="${esc(S.rep.from || '')}"></div>
         <div class="field"><label for="rpTo">To</label><input class="input" type="date" id="rpTo" value="${esc(S.rep.to || '')}"></div></div>
+      </div><div class="qp-report-control-group"><div class="qp-report-control-heading"><span>02</span> FORMAT & CONTENT</div>
       ${K.info.remote ? '' : `<div class="field"><label for="rpOutput">PDF output</label><select class="input" id="rpOutput"><option value="" ${!S.rep.book ? 'selected' : ''}>Financial report</option><option value="bills" ${S.rep.book === 'bills' ? 'selected' : ''}>Print Bills (PDF)</option><option value="combined" ${S.rep.book === 'combined' ? 'selected' : ''}>Project Report + Bills</option><option value="handover" ${S.rep.book === 'handover' ? 'selected' : ''}>Final Project Handover</option></select></div>`}
       <p class="faint" id="rpBillHelp" ${S.rep.book ? '' : 'hidden'}>Bills follow voucher order. Every attachment reference is retained. The PDF index shows included, missing and unreadable counts; check warnings before printing.</p>
       <div class="field" id="rpReportType"><span class="lbl">Report</span><div class="seg full" id="rpMode" role="group" aria-label="Report type"><button type="button" data-v="full" aria-pressed="${S.rep.mode !== 'summary'}">Full statement</button><button type="button" data-v="summary" aria-pressed="${S.rep.mode === 'summary'}">One-page summary</button></div></div>
@@ -1175,16 +1177,17 @@ async function viewReport(r){
         <label class="check"><input type="checkbox" id="rpRcpt" ${S.rep.receipts ? 'checked' : ''}> Mark entries that have receipts</label>
         ${K.info.remote ? '' : `<button class="btn plain sm" data-go="settings" data-sec-link="branding" style="align-self:flex-start;padding:0">Business name, logo &amp; signatures…</button>`}</div>
       <div class="field" id="rpNoteField"><label for="rpNotes">Notes on this report <span class="faint">(optional)</span></label><textarea class="input" id="rpNotes" rows="2" maxlength="600" placeholder="e.g. Figures checked against site vouchers.">${esc(S.rep.notes || '')}</textarea></div>
+      </div><div class="qp-report-control-group qp-report-export-group"><div class="qp-report-control-heading"><span>03</span> PREVIEW & DOWNLOAD</div>
       <div class="report-figs" id="rpFigs"></div>
       <div style="display:flex;flex-direction:column;gap:8px">
         <button class="btn primary lg" id="rpPdf">${I.pdf} Download PDF</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="rpXlsx">${I.table} Excel</button><button class="btn" id="rpOpen">${I.open} Open &amp; Print</button></div>
         <button class="btn" id="rpShare" hidden>${I.upload} Share PDF…</button>
       </div>
-      <div class="faint" style="font-size:12px;line-height:1.5">Excel keeps your original simple register layout. The PDF is a formatted statement with category summary and running balance.</div>
+      <div class="faint qp-report-footnote">Excel keeps your original simple register layout. The PDF is a formatted statement with category summary and running balance.</div></div>
     </section>
-    <section class="card preview" id="rpPreview">${MOCK ? `<div class="loading">${emptyState(I.doc, 'Statement preview', 'The live PDF preview appears here in the desktop app.')}</div>` : `<div class="loading"><span class="spinner"></span></div><iframe id="rpFrame" title="PDF preview"></iframe>`}</section>
-  </div>`;
+    <section class="card preview qp-report-preview" id="rpPreview" aria-label="PDF statement preview">${MOCK ? `<div class="loading">${emptyState(I.doc, 'Statement preview', 'The live PDF preview appears here in the desktop app.')}</div>` : `<div class="loading"><span class="spinner"></span></div><iframe id="rpFrame" title="PDF preview"></iframe>`}</section>
+  </div></div>`;
 }
 viewReport.after = () => {
   if (!S.rep?.data) return;
