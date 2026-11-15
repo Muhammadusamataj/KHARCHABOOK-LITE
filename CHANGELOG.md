@@ -1,15 +1,15 @@
 # Changelog
 
-## Unreleased — Windows expense entry
+## Windows 2.6.9 stable — 2026-11-15
 
+- Ship the Quiet Precision Windows layout for the dashboard, registers and expense forms.
 - Load saved supplier details for the selected register when the optional supplier section opens. Collapse identical choices and refresh the list when the register changes.
 - Start Save & New with blank supplier details and the normal Expense type. Keep keyboard focus within supplier fields when Enter is set to Next field.
 - Keep voucher suggestions and Quick Entry refreshes scoped to the register that requested them. Changing registers clears an automatically filled voucher while preserving manually entered values.
 - Give Edit Expense the same Undo window as the register delete action. Restore an optimistically removed row when the delete request fails.
 
-## Unreleased — Windows dashboard
-
 - Show today's net spending alongside this month and all-time spending. Show a register balance separately when it differs from net spending.
+- Publish Windows signed-update sequence 20. Keep Android 1.0.8 build 108 on the shared GitHub feed.
 
 ## Windows 2.6.7 stable and Android 1.0.8 testing prerelease
 

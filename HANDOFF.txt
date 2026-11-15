@@ -1,10 +1,12 @@
-## Windows 2.6.9 signed candidate
+## Windows 2.6.9 stable — published
 
-Windows 2.6.9 sequence 20 is issued in private staging from source commit `dc055a40f93f6348203d0e6d63bb8bef43438d51`. Preserve the existing signed payload and its issuance record. All five focused workflows in `windows/tests/e2e_daily_expense_windows.cjs` passed against both source and the exact packaged candidate.
+Windows 2.6.9 sequence 20 was published as [Latest stable](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.9) on 2026-11-15 from frozen source commit `dc055a40f93f6348203d0e6d63bb8bef43438d51`. Preserve the existing signed payload and its issuance record. All five focused workflows in `windows/tests/e2e_daily_expense_windows.cjs` passed against both source and the exact packaged candidate.
 
 On 2026-11-15, the 2.6.8 → 2.6.9 Settings signed upgrade passed in Windows Sandbox with a populated disposable Plot and General fixture. Settings verified the download before installing. The restarted app used the original SQLite path, matched the expected executable and frontend SHA-256, retained two expense rows with their original IDs, dates, vouchers and creation timestamps, and preserved the Rs 11,050 closing balance. Receipt and Supporting Document associations and file hashes, preferences, backup settings and the manual backup hash matched. The pre-upgrade backup verified with both entries. Settings then reported up to date.
 
-The private staging directory on J: contains the Setup EXE, frozen source ZIP, signed update ZIP, issuance record and `settings-verification/sequence20.*` logs. The complete offline ZIP retains signed history and is for private delivery. Windows 2.6.8 sequence 19 remains the published baseline at this checkpoint. Publication, final-folder replacement and live installation await separate approval. Android was outside this Windows release check.
+The existing repository address still expands to `/releases/latest/download`. The anonymous Windows updater verified the hosted signature, offered 2.6.9 to 2.6.8, downloaded the installer with SHA-256 `8e1e996900189b1e07a6be16f8b5b317b26da0e9018399b2a2e8b12fba309558`, and offered no update to 2.6.9. The tagged Setup URL returned HTTP 200. The existing Android 1.0.8 build 108, sequence 9 manifest, signature and APK were carried over byte for byte and verified through that same public feed.
+
+The private staging directory on J: contains the Setup EXE, frozen source ZIP, signed offline ZIP, issuance record, `settings-verification/sequence20.*` logs and `github-publication/anonymous-hosted-verification.json`. The complete offline ZIP retains signed history and is for private delivery. Final delivery files and live installations were left untouched. No Android build or device test was performed.
 
 ## Latest checkpoint — Windows native backup folder picker
 

@@ -14,7 +14,9 @@ The Windows Dashboard shows net expenses dated today using the same signed amoun
 
 Windows 2.6.9 passed five focused disposable browser workflows against both source and the exact packaged candidate. The checks covered today's total and balance, register-specific suppliers and Save & New, delayed voucher suggestions, Undo and failed-delete recovery, and Quick Entry completion after switching registers.
 
-Windows 2.6.9 sequence 20 was signed and verified in private staging. The populated 2.6.8 → 2.6.9 Settings upgrade passed in Windows Sandbox, including restart, original database path, two unchanged expense rows, Rs 11,050 closing balance, receipt and Supporting Document SHA-256, verified backups and the up-to-date response. Frozen build source is `dc055a40f93f6348203d0e6d63bb8bef43438d51`. Publication and live installation are pending separate approval. Android remains separate.
+Windows 2.6.9 sequence 20 was signed and [published as Latest stable](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.9) on 2026-11-15. The populated 2.6.8 → 2.6.9 Settings upgrade passed in Windows Sandbox, including restart, original database path, two unchanged expense rows, Rs 11,050 closing balance, receipt and Supporting Document SHA-256, verified backups and the up-to-date response. Frozen build source is `dc055a40f93f6348203d0e6d63bb8bef43438d51`.
+
+The public feed passed anonymous Windows discovery, manifest/signature verification, full installer SHA-256 verification and the current-version check. Android 1.0.8 build 108 sequence 9 stayed on the shared feed with matching signed metadata and APK bytes. Live installations and the approved local final folder remain unchanged.
 
 ## Windows native backup folder picker acceptance
 
