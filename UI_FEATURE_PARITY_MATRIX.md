@@ -1,6 +1,6 @@
 # UI feature parity matrix
 
-**609 static template controls** · **127 PASS** · **2 covered by equivalent** · **0 FAIL** · **480 NOT TESTED**.
+**609 static template controls** · **130 PASS** · **2 covered by equivalent** · **0 FAIL** · **477 NOT TESTED**.
 
 See [risk-based workflow evidence](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md). Each JSON control has risk classifications. Equivalent routes receive separate evidence and do not increase direct PASS counts.
 Repeated rows share a template. Dynamic choices, shortcuts, conditional branches and status messages remain linked in the JSON reference inventory. An unchanged template alone earns no functional pass. Native Android and Windows display scaling have separate acceptance gates.
@@ -221,9 +221,9 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | openEntryPreview | data-m=contractors | [windows/static/app.js:1505](windows/static/app.js#L1505) | NOT TESTED | NOT TESTED | — |
 | openEntryPreview | data-m=attention | [windows/static/app.js:1505](windows/static/app.js#L1505) | NOT TESTED | NOT TESTED | — |
 | openEntryPreview | data-m=hist | [windows/static/app.js:1505](windows/static/app.js#L1505) | NOT TESTED | NOT TESTED | — |
-| confirmDeleteRegister | Close | [windows/static/app.js:1520](windows/static/app.js#L1520) | NOT TESTED | NOT TESTED | — |
-| confirmDeleteRegister | Cancel | [windows/static/app.js:1522](windows/static/app.js#L1522) | NOT TESTED | NOT TESTED | — |
-| confirmDeleteRegister | #drGo | [windows/static/app.js:1522](windows/static/app.js#L1522) | NOT TESTED | NOT TESTED | — |
+| confirmDeleteRegister | Close | [windows/static/app.js:1520](windows/static/app.js#L1520) | PASS | Closed the packaged confirmation without sending DELETE. |
+| confirmDeleteRegister | Cancel | [windows/static/app.js:1522](windows/static/app.js#L1522) | PASS | Cancelled the packaged confirmation without sending DELETE. Ledger stayed unchanged. |
+| confirmDeleteRegister | #drGo | [windows/static/app.js:1522](windows/static/app.js#L1522) | PASS | Sent one DELETE and moved the synthetic register to Recently Deleted. Restore preserved the ledger and its files. |
 | removeOne | &lt;input type="file" accept="image/*" capture="environment" hidden data-pick | [windows/static/attach.js:81](windows/static/attach.js#L81) | NOT TESTED | NOT TESTED | — |
 | removeOne | &lt;input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" multiple hidden data-pick | [windows/static/attach.js:82](windows/static/attach.js#L82) | NOT TESTED | NOT TESTED | — |
 | removeOne | &lt;span&gt;Compress photos &lt;span class="muted"&gt;— smaller files, receipt stays readable | [windows/static/attach.js:84](windows/static/attach.js#L84) | NOT TESTED | NOT TESTED | — |
@@ -423,7 +423,7 @@ Repeated rows share a template. Dynamic choices, shortcuts, conditional branches
 | viewHistory | data-go=deleted | [windows/static/features.js:649](windows/static/features.js#L649) | NOT TESTED | NOT TESTED | — |
 | historyList | data-hist=${h.id} data-kind=${h.action} data-batch=${esc(h.batch)} data-entity=${h.entity} | [windows/static/features.js:660](windows/static/features.js#L660) | NOT TESTED | NOT TESTED | — |
 | viewDeleted | data-go=history | [windows/static/features.js:680](windows/static/features.js#L680) | NOT TESTED | NOT TESTED | — |
-| viewDeleted | data-hist=${x.id} data-kind=delete | [windows/static/features.js:684](windows/static/features.js#L684) | PASS | PASS | Packaged Windows 2.6.8 gate D: restored the deleted receipt through Recently Deleted; original attachment ID, expense association, voucher, timestamp, totals and SHA-256 matched. |
+| viewDeleted | data-hist=${x.id} data-kind=delete | [windows/static/features.js:684](windows/static/features.js#L684) | PASS | Packaged Windows 2.6.8 restored a deleted receipt in Gate D. Follow-up also restored a whole register with both entries, receipts and supporting documents intact. |
 | openVoucher | #vcForm | [windows/static/features.js:699](windows/static/features.js#L699) | NOT TESTED | NOT TESTED | — |
 | openVoucher | #vcLedger | [windows/static/features.js:700](windows/static/features.js#L700) | NOT TESTED | NOT TESTED | — |
 | openVoucher | value=${esc(l.id)} | [windows/static/features.js:700](windows/static/features.js#L700) | NOT TESTED | NOT TESTED | — |

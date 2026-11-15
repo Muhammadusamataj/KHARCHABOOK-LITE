@@ -6,6 +6,8 @@ Gate C passed in the packaged Windows 2.6.8 app using its actual native dialog a
 
 Actual 125% Windows display scaling passed for Dashboard, Register, Add/Edit Expense, Backup Settings and the native folder picker. Save and Cancel were visible and unobstructed, and the synthetic ledger stayed identical. Actual 150% and native Android verification remain open. [125% evidence](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md#actual-windows-125-display-scaling).
 
+The packaged Project Tools delete confirmation and Recently Deleted register restore passed on synthetic data. Close and Cancel made no delete request. Confirm and Restore preserved both entries, the balance, original IDs, vouchers, timestamps and both attachment hashes. Latest parity counts are 130 PASS, 2 equivalent, 0 FAIL and 477 not individually verified. [Register recovery evidence](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md#project-tools-register-deletion-and-recovery).
+
 ## Android Home — Recently added entries — 2026-11-15
 
 Home shows up to five entries ordered by recorded creation time, with the register name, amount and status. One SQLite query returns the summaries. Selecting a summary opens the existing detail and actions for its register. Legacy entries with unknown creation times remain accessible in the register.
