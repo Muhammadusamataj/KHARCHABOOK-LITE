@@ -156,3 +156,63 @@ h1,h2,h3,p{margin:0}
   .sticky-foot { position: static; }
 }
 
+
+
+/* Quiet Precision Android Home — task-first, status-aware original design language. */
+.qp-mobile-topbar { padding:12px 16px; min-height:69px; }
+.qp-mobile-brand { display:flex; align-items:center; gap:11px; min-width:0; }
+.qp-mobile-logo {
+  flex:none; display:grid; place-items:center; background:var(--accent); color:var(--on-accent);
+  width:35px; height:35px; border-radius:11px; font-size:19px; font-weight:780; letter-spacing:-.04em;
+}
+.qp-mobile-brand h1 { font-weight:720; font-size:18px; letter-spacing:-.04em; }
+.qp-mobile-brand span:not(.qp-mobile-logo) { display:block; font-size:9px; font-weight:680; letter-spacing:.11em; color:var(--text-3); margin-top:2px; }
+.qp-mobile-home { padding-top:20px; padding-bottom:108px; }
+.qp-mobile-welcome { padding:3px 4px 14px; }
+.qp-mobile-kicker { display:block; font-size:10px; font-weight:760; color:var(--accent-text); letter-spacing:.13em; }
+.qp-mobile-welcome h2 { font-size:clamp(28px,8vw,35px); line-height:1.07; margin:9px 0 11px; letter-spacing:-.052em; font-weight:750; }
+.qp-mobile-welcome p { max-width:37ch; font-size:12.5px; color:var(--text-2); line-height:1.58; }
+.qp-mobile-home #syncBar { margin:2px 0 16px; }
+.qp-mobile-feature {
+  display:block; background:var(--surface); border:1px solid var(--line); border-radius:19px;
+  padding:20px; box-shadow:var(--shadow); margin:1px 0 21px; overflow:hidden;
+}
+.qp-mobile-feature-top { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+.qp-mobile-feature-label { font-size:10px; letter-spacing:.13em; color:var(--text-3); font-weight:740; }
+.qp-mobile-feature-status { font-size:10px; color:var(--accent-text); background:var(--accent-soft); padding:6px 8px; border-radius:30px; font-weight:630; }
+.qp-mobile-feature h3 { font-size:15px; font-weight:650; margin:14px 0 4px; letter-spacing:-.015em; color:var(--text-2); }
+.qp-mobile-feature-total { font-size:clamp(30px,9vw,41px); font-weight:760; letter-spacing:-.05em; line-height:1.2; overflow-wrap:anywhere; white-space:normal; }
+.qp-mobile-feature p { margin:9px 0 16px; font-size:12px; color:var(--text-2); }
+.qp-mobile-feature-action {
+  display:flex; justify-content:space-between; align-items:center; width:100%;
+  border:0; border-radius:12px; padding:12px 14px; min-height:45px;
+  color:var(--on-accent); background:var(--accent); font-weight:670; font-size:13px;
+}
+.qp-mobile-feature-action span { font-size:20px; line-height:1; }
+.qp-mobile-feature-action:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.qp-mobile-pending {
+  display:grid; gap:4px; padding:14px 15px; background:var(--warn-soft);
+  border-radius:13px; border:1px solid var(--line); margin-bottom:20px;
+}
+.qp-mobile-pending strong { font-size:13px; color:var(--text); }
+.qp-mobile-pending span { font-size:11px; line-height:1.5; color:var(--text-2); }
+.qp-mobile-section-title { display:flex; align-items:end; justify-content:space-between; padding:3px 4px 9px; }
+.qp-mobile-section-title h3 { font-size:19px; margin-top:6px; letter-spacing:-.035em; }
+.qp-mobile-count { font-size:12px; font-weight:740; color:var(--text-2); background:var(--fill); border-radius:100px; padding:6px 10px; }
+.qp-mobile-group { margin-bottom:18px; }
+.qp-mobile-group-label { color:var(--text-2); font-size:11px; font-weight:680; margin:0 4px 7px; }
+.qp-mobile-registers { overflow:hidden; border-radius:15px; }
+.qp-mobile-registers .item { min-height:72px; padding:15px 13px; }
+.qp-mobile-registers .item .m { min-width:0; }
+.qp-mobile-registers .item .m>b { font-size:14px; letter-spacing:-.01em; }
+.qp-mobile-registers .item .e { max-width:47%; text-align:right; }
+.qp-mobile-registers .item .e>b { font-weight:690; }
+@media (max-width:360px) {
+  .qp-mobile-home { padding-inline:11px; }
+  .qp-mobile-feature { padding:16px; }
+  .qp-mobile-feature-total { font-size:29px; }
+  .qp-mobile-registers .item { gap:8px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .qp-mobile-feature-action { transition:none; }
+}
