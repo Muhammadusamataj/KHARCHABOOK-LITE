@@ -3,6 +3,7 @@
 ## Unreleased — Windows expense entry
 
 - Load saved supplier details for the selected register when the optional supplier section opens. Collapse identical choices and refresh the list when the register changes.
+- Start Save & New with blank supplier details and the normal Expense type. Keep keyboard focus within supplier fields when Enter is set to Next field.
 
 ## Windows 2.6.7 stable and Android 1.0.8 testing prerelease
 

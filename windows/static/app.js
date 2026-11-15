@@ -863,6 +863,10 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   const supplierStatus = F('exSupplierStatus');
   const suppliersByLedger = new Map();
   let knownSuppliers = [], pickerRequest = null;
+  function clearSupplierFields(){
+    for (const key of supplierKeys) F('supplier_' + key).value = '';
+    supplierPick.value = '';
+  }
   function resetSupplierPicker(){
     pickerRequest = null;
     knownSuppliers = [];
@@ -880,6 +884,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     try {
       if (!suppliersByLedger.has(selectedLedger)){
         const {items} = await api('ledger/' + encodeURIComponent(selectedLedger));
+        if (!sheet.isConnected || pickerRequest !== request) return;
         const distinct = new Map();
         for (const entry of items){
           const supplier = entry.supplier;
@@ -929,8 +934,12 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     const d = {ledger_id: lid, description: F('exDesc').value.trim(), amount: F('exAmt').value.trim(), category: F('exCat').value.trim(), date: F('exDate').value, voucher: F('exVch').value.trim(), qty: F('exQty').value, rate: F('exRate').value, rate_basis: F('exBasis').value, direction: dir, plot_acquisition: F('exPlotCost').checked, discount: {mode:F('exDiscountMode').value,value:F('exDiscountValue').value}, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), at: Date.now()};
     store.set('draft', d.description || d.amount ? d : null);
   };
-  F('exDraftX') && (F('exDraftX').onclick = () => { store.set('draft', null); F('exDraft').remove(); ['exDesc','exAmt','exCat','exVch','exRate','exBasis'].forEach(id => F(id).value = ''); F('exQty').value = '1'; for(const key of supplierKeys)F('supplier_'+key).value='';F('exSupplierPick').value=''; F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); F('exDate').value = defaultDate(); F('exDesc').focus(); });
   let dir = v.direction || 'expense', catTouched = !!v.category;
+  const setDirection = value => {
+    dir = value;
+    $$('button[data-v]', F('exDir')).forEach(button => button.setAttribute('aria-pressed', button.dataset.v === dir));
+  };
+  F('exDraftX') && (F('exDraftX').onclick = () => { store.set('draft', null); F('exDraft').remove(); ['exDesc','exAmt','exCat','exVch','exRate','exBasis'].forEach(id => F(id).value = ''); F('exQty').value = '1'; clearSupplierFields(); setDirection('expense'); F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); F('exDate').value = defaultDate(); F('exDesc').focus(); });
   const setLedger = async () => {
     lid = F('exLedger').value; const L = findLedger(lid); const plot = L.type === 'plot';
     F('exLedName').textContent = L.name;
@@ -955,7 +964,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   };
   setLedger();
   F('exChips').addEventListener('click', e => { const c = e.target.closest('[data-vch]'); if (c){ F('exVch').value = c.dataset.vch; F('exVch').focus(); } });
-  F('exDir').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dir = b.dataset.v; $$('button', F('exDir')).forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  F('exDir').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setDirection(b.dataset.v); });
   F('exCat').addEventListener('input', () => { catTouched = true; F('exCatHint').textContent = ''; });
   const picker = attachCatPicker(F('exCat'), () => lid, () => { catTouched = true; F('exCatHint').textContent = ''; F('exDate').focus(); });
   const acceptedAmounts = new Set();
@@ -1004,14 +1013,25 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     saved = true; if (!edit) store.set('draft', null); setLastDate(body.date); rememberLedger(lid);
     if (again){
       F('exDesc').value = ''; F('exAmt').value = ''; F('exAmt').placeholder = '0'; F('exCat').value = ''; F('exCat').placeholder = 'Miscellaneous'; F('exCatHint').textContent = ''; F('exQty').value = '1'; F('exRate').value = ''; F('exBasis').value=''; acceptedAmounts.clear(); catTouched = false; amtTouched = false; amtPrev();
+      setDirection('expense');
+      clearSupplierFields();
+      suppliersByLedger.delete(body.ledger_id);
+      resetSupplierPicker();
       F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); F('exDesc').focus(); invalidate(lid); setLedger(); att = K.attachSection ? K.attachSection(F('exAtt'), {}) : null; saved = false; F('exDraft')?.remove();
+      loadSupplierPicker();
     } else closeSheet();
   };
   sheet.querySelector('form').addEventListener('submit', e => { e.preventDefault(); submit(false); });
   F('exAgain') && (F('exAgain').onclick = () => submit(true));
   sheet.querySelector('form').addEventListener('keydown', e => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); submit(!edit); return; }
-    if (e.key === 'Enter' && enterNext() && e.target.matches('input:not(#exAmt)')){ e.preventDefault();
+    if (e.key !== 'Enter' || e.isComposing) return;
+    if (e.ctrlKey || e.metaKey){ e.preventDefault(); submit(!edit); return; }
+    if (enterNext() && e.target.matches('input:not(#exAmt)')){
+      e.preventDefault();
+      const supplierInputs = supplierKeys.map(key => F('supplier_' + key));
+      const supplierIndex = supplierInputs.indexOf(e.target);
+      if (supplierIndex >= 0){ (supplierInputs[supplierIndex + 1] || F('exSave')).focus(); return; }
+      if (e.target === F('exDiscountValue')){ F('exCat').focus(); return; }
       const order = ['exDesc','exAmt','exCat','exDate','exVch','exQty','exRate','exBasis'].map(F).filter(x => x && x.offsetParent !== null); const n = order[order.indexOf(e.target) + 1]; if (n) n.focus(); else submit(false); }
   });
   F('exDel') && (F('exDel').onclick = () => { closeSheet(); if (route().view === 'ledger' && S.led?.id === item.ledger_id) deleteItem(item.id); else api('expense/' + item.id, {method:'DELETE'}).then(() => { toast({text:'Entry deleted'}); render(); }); });

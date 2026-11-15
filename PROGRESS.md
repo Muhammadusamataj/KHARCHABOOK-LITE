@@ -4,6 +4,8 @@
 
 Source work on `codex/windows-expense-supplier-picker`. Add/Edit Expense now loads supplier choices from the selected register when the optional section opens. It groups identical supplier details, keeps distinct contacts and locations available, and leaves typed fields alone when changing registers. The form can still accept manual supplier details if the history is unavailable.
 
+Save & New now clears supplier fields and resets Adjustment to Expense for the next entry. Newly saved supplier details remain available through the picker for deliberate reuse. The Next field Enter preference advances through supplier inputs and then focuses Save instead of returning to Description.
+
 This is a local development change. Testing is deferred at the owner's request.
 
 ## Windows native backup folder picker acceptance
