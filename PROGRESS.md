@@ -12,7 +12,9 @@ Single-entry deletion now uses the existing Undo window whether it starts in the
 
 The Windows Dashboard shows net expenses dated today using the same signed amounts as the monthly figures. Register balances appear next to net spending where they differ. This is read-only and adds no database migration.
 
-Windows 2.6.9 candidate source passed five focused disposable browser workflows covering today's total and balance, register-specific suppliers and Save & New, delayed voucher suggestions, Undo and failed-delete recovery, and Quick Entry completion after switching registers. Packaged and signed upgrade verification are tracked separately.
+Windows 2.6.9 passed five focused disposable browser workflows against both source and the exact packaged candidate. The checks covered today's total and balance, register-specific suppliers and Save & New, delayed voucher suggestions, Undo and failed-delete recovery, and Quick Entry completion after switching registers.
+
+Windows 2.6.9 sequence 20 was signed and verified in private staging. The populated 2.6.8 → 2.6.9 Settings upgrade passed in Windows Sandbox, including restart, original database path, two unchanged expense rows, Rs 11,050 closing balance, receipt and Supporting Document SHA-256, verified backups and the up-to-date response. Frozen build source is `dc055a40f93f6348203d0e6d63bb8bef43438d51`. Publication and live installation are pending separate approval. Android remains separate.
 
 ## Windows native backup folder picker acceptance
 

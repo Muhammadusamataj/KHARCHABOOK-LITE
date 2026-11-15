@@ -1,6 +1,10 @@
-## Windows 2.6.9 candidate
+## Windows 2.6.9 signed candidate
 
-The owner approved focused Windows release testing and signing. The 2.6.9 source passes the five focused workflows in `windows/tests/e2e_daily_expense_windows.cjs` with disposable data. Windows 2.6.8 sequence 19 is the latest existing Windows release in public and local issuance evidence checked so far. Verify issuance again before signing. Keep final files, public releases and live installations separate from the private verification process.
+Windows 2.6.9 sequence 20 is issued in private staging from source commit `dc055a40f93f6348203d0e6d63bb8bef43438d51`. Preserve the existing signed payload and its issuance record. All five focused workflows in `windows/tests/e2e_daily_expense_windows.cjs` passed against both source and the exact packaged candidate.
+
+On 2026-11-15, the 2.6.8 → 2.6.9 Settings signed upgrade passed in Windows Sandbox with a populated disposable Plot and General fixture. Settings verified the download before installing. The restarted app used the original SQLite path, matched the expected executable and frontend SHA-256, retained two expense rows with their original IDs, dates, vouchers and creation timestamps, and preserved the Rs 11,050 closing balance. Receipt and Supporting Document associations and file hashes, preferences, backup settings and the manual backup hash matched. The pre-upgrade backup verified with both entries. Settings then reported up to date.
+
+The private staging directory on J: contains the Setup EXE, frozen source ZIP, signed update ZIP, issuance record and `settings-verification/sequence20.*` logs. The complete offline ZIP retains signed history and is for private delivery. Windows 2.6.8 sequence 19 remains the published baseline at this checkpoint. Publication, final-folder replacement and live installation await separate approval. Android was outside this Windows release check.
 
 ## Latest checkpoint — Windows native backup folder picker
 
