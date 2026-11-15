@@ -7,6 +7,14 @@ on:
       - 'windows/static/**'
       - 'windows/tests/qp_visual_capture.cjs'
       - '.github/workflows/quiet-precision-visual-proof.yml'
+  pull_request:
+    types: [opened, synchronize]
+    branches:
+      - chatgpt/quiet-precision-dashboard-20261115
+    paths:
+      - 'windows/static/**'
+      - 'windows/tests/qp_visual_capture.cjs'
+      - '.github/workflows/quiet-precision-visual-proof.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,6 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: candidate
+          ref: ${{ github.head_ref || github.ref_name }}
           persist-credentials: true
 
       - name: Checkout original Quiet Precision baseline
