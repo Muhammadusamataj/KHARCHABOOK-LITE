@@ -694,3 +694,44 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .qp-construction-diary #scEntries { padding:12px; }
   .qp-construction-foot { padding:13px 17px; }
 }
+
+
+/* Contractor agreements: visual hierarchy only; contract quotes never post ledger expenses. */
+.qp-contractor-sheet{width:min(820px,calc(100vw - 24px));max-width:820px;border-radius:19px;overflow:hidden}
+.qp-contractor-header{padding:20px 24px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+.qp-contractor-kicker{font-size:10px;font-weight:760;letter-spacing:.13em;color:var(--accent-text);margin-bottom:8px}
+.qp-contractor-header h2{font-size:24px;font-weight:720;letter-spacing:-.04em}
+.qp-contractor-body{padding:21px 24px 24px}
+.qp-contractor-intro{background:var(--surface-2);border:1px solid var(--line);border-radius:15px;padding:21px 22px;margin-bottom:21px}
+.qp-contractor-intro h3{font-size:19px;letter-spacing:-.03em;font-weight:710;margin:0 0 7px}
+.qp-contractor-intro p{font-size:12px;color:var(--text-2);line-height:1.6;max-width:70ch;margin:0}
+.qp-contractor-form{gap:16px 14px}
+.qp-contractor-step{display:flex;gap:12px;align-items:center;margin:12px 0 0;padding:13px 0;border-top:1px solid var(--line)}
+.qp-contractor-step:first-child{margin-top:0;border:0;padding-top:0}
+.qp-contractor-step>span{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent-text);font-size:11px;font-weight:740}
+.qp-contractor-step strong{font-size:14px;font-weight:700}
+.qp-contractor-step p{color:var(--text-2);font-size:11px;margin:4px 0 0}
+.qp-contractor-form>.field{margin:0}
+.qp-contractor-form>.field label{font-size:11px;font-weight:680}
+.qp-contractor-form .input{min-height:42px}
+.qp-contractor-form .qp-contractor-amount .input{font-size:21px;font-weight:710;letter-spacing:-.025em;border-color:var(--accent);background:var(--accent-soft)}
+.qp-contractor-form #contractorSummary{font-size:12px;line-height:1.7;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);margin:10px 0 0}
+.qp-contractor-form .qp-contractor-contact{padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.qp-contractor-form .qp-contractor-contact summary{font-size:12px;font-weight:680}
+.qp-contractor-form .qp-contractor-contact .form-grid{margin-top:13px;gap:12px}
+.qp-contractor-form #contractorDiscountPreview{font-size:11px;color:var(--accent-text);font-weight:620}
+.qp-contractor-form .qp-contractor-payments .list{max-height:245px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:var(--surface)}
+.qp-contractor-form .qp-contractor-payments .settings-row{padding:11px;gap:12px;align-items:center}
+.qp-contractor-form .qp-contractor-payments .settings-row .main{overflow-wrap:anywhere;min-width:0}
+.qp-contractor-form .qp-contractor-payments .settings-row select{flex:0 0 130px}
+.qp-contractor-form .qp-contractor-save{min-height:44px;margin-top:4px}
+.qp-contractor-footer{padding:13px 24px;border-top:1px solid var(--line)}
+@media(max-width:640px){
+ .qp-contractor-sheet{width:calc(100vw - 12px)}
+ .qp-contractor-header{padding:16px}
+ .qp-contractor-body{padding:16px}
+ .qp-contractor-intro{padding:17px}
+ .qp-contractor-form .qp-contractor-payments .settings-row{flex-wrap:wrap}
+ .qp-contractor-form .qp-contractor-payments .settings-row select{flex:1 1 100%}
+ .qp-contractor-footer{padding:12px 16px}
+}
