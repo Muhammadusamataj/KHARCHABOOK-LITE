@@ -1284,22 +1284,22 @@ async function openContractorAgreements(lid){
   try {
     const endpoint = 'plot-commitments?' + new URLSearchParams({ledger:lid});
     let data = await api(endpoint), selected = null;
-    const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="contractorTitle">
-      <div class="sheet-head"><h2 id="contractorTitle">Contractor Agreements</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
-      <div class="sheet-body"><form id="contractorForm" class="form-grid">
+    const sheet = openSheet(`<div class="sheet qp-contractor-sheet" role="dialog" aria-modal="true" aria-labelledby="contractorTitle">
+      <div class="sheet-head qp-contractor-header"><div><div class="qp-contractor-kicker">PROJECT WORKSPACE / AGREEMENTS</div><h2 id="contractorTitle">Contractor Agreements</h2></div><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+      <div class="sheet-body qp-contractor-body"><div class="qp-contractor-intro"><div class="qp-contractor-kicker">AGREEMENTS & PAYMENTS</div><h3>Keep quotes separate from expenses.</h3><p>Choose an agreement, record its terms and link payments already in your register. Your ledger totals are not changed by agreements.</p></div><form id="contractorForm" class="form-grid qp-contractor-form"><div class="qp-contractor-step c6"><span>01</span><div><strong>Agreement details</strong><p>Contractor, scope and contract value</p></div></div>
       <div class="field c6"><label for="contractorPick">Agreement</label><select class="input" id="contractorPick"></select><p id="contractorSummary" class="muted"></p></div>
       <div class="field c3"><label for="contractorName">Contractor</label><input class="input" id="contractorName" maxlength="120" required></div>
       <div class="field c3"><label for="contractorPhase">Work / scope or category</label><input class="input" id="contractorPhase" maxlength="120" required></div>
-      <details class="c6"><summary>Contractor contact details (optional)</summary><div class="form-grid">${[['person','Contact person'],['mobile','Mobile number'],['whatsapp','WhatsApp number'],['address','Address']].map(([key,label])=>`<div class="field c3"><label for="contractor_${key}">${label}</label><input class="input" id="contractor_${key}"></div>`).join('')}</div></details>
-      <div class="field c2"><label for="contractorAgreed">Gross agreement (Rs)</label><input class="input" id="contractorAgreed" type="number" min="0" step="1" required></div>
+      <details class="c6 qp-contractor-contact"><summary>Contractor contact details (optional)</summary><div class="form-grid">${[['person','Contact person'],['mobile','Mobile number'],['whatsapp','WhatsApp number'],['address','Address']].map(([key,label])=>`<div class="field c3"><label for="contractor_${key}">${label}</label><input class="input" id="contractor_${key}"></div>`).join('')}</div></details>
+      <div class="qp-contractor-step c6"><span>02</span><div><strong>Commercial terms</strong><p>Gross quote, discounts and certified work</p></div></div><div class="field c2 qp-contractor-amount"><label for="contractorAgreed">Gross agreement (Rs)</label><input class="input" id="contractorAgreed" type="number" min="0" step="1" required></div>
       <div class="field c2"><label for="contractorDiscountMode">Discount</label><select class="input" id="contractorDiscountMode"><option value="">None</option><option value="fixed">Fixed Rs</option><option value="percent">Percentage %</option></select></div>
       <div class="field c2"><label for="contractorDiscountValue">Discount value</label><input class="input" id="contractorDiscountValue" inputmode="decimal"><div class="hint" id="contractorDiscountPreview"></div></div>
       <div class="field c6 hint">Agreement amounts are quotes, not cash expenses. Link recorded payments below.</div>
       <div class="field c2"><label for="contractorCertified">Certified work amount (optional)</label><input class="input" id="contractorCertified" type="number" min="0" step="1"></div>
       <div class="field c2"><label for="contractorAdjustment">Agreement adjustment (optional)</label><input class="input" id="contractorAdjustment" type="number" step="1"></div>
-      <div class="field c6"><label for="contractorSearch">Find existing payments by voucher, description or amount</label><input class="input" id="contractorSearch" type="search"><div id="contractorPayments" class="list"></div></div>
-      <button type="submit" class="btn primary c6">Save agreement</button></form></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
+      <div class="qp-contractor-step c6"><span>03</span><div><strong>Linked payments & advances</strong><p>Choose existing payments without creating any new expense</p></div></div><div class="field c6 qp-contractor-payments"><label for="contractorSearch">Find existing payments by voucher, description or amount</label><input class="input" id="contractorSearch" type="search"><div id="contractorPayments" class="list"></div></div>
+      <button type="submit" class="btn primary c6 qp-contractor-save">Save agreement</button></form></div>
+      <div class="sheet-foot qp-contractor-footer"><button type="button" class="btn" data-close>Close</button></div></div>`);
     const F = id => $('#' + id, sheet);
     let payments = {};
     function paintPayments(){
