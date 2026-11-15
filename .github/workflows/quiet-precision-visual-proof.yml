@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   screenshots:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
       - name: Checkout redesigned app
@@ -49,55 +49,42 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install UI runtime dependencies
-        shell: pwsh
+      - name: Install focused screenshot dependencies
+        shell: bash
         run: |
+          set -euo pipefail
           python -m pip install --disable-pip-version-check -r candidate/windows/requirements.txt
-          npm install --prefix "$env:RUNNER_TEMP/qp-playwright" --no-save playwright@1.56.1
+          npm install --prefix "$RUNNER_TEMP/qp-playwright" --no-save playwright@1.56.1
+          "$RUNNER_TEMP/qp-playwright/node_modules/.bin/playwright" install --with-deps chromium
 
-      - name: Capture matching before and after from real served Windows app
-        shell: pwsh
+      - name: Render actual baseline and redesigned app
+        shell: bash
         run: |
-          $ErrorActionPreference = 'Stop'
-          $output = Join-Path $PWD 'candidate/docs/ux-evidence/quiet-precision/real-app'
-          New-Item -ItemType Directory -Force -Path $output | Out-Null
-          $env:QP_PLAYWRIGHT = Join-Path $env:RUNNER_TEMP 'qp-playwright/node_modules/playwright'
-          $env:QP_IMAGES = $output
-          $python = (Get-Command python).Source
-          $configs = @(
-            @{ dir='baseline'; phase='before'; port=18765 },
-            @{ dir='candidate'; phase='after'; port=18766 }
-          )
-          foreach ($cfg in $configs) {
-            $phase = $cfg.phase
-            $env:KHARCHABOOK_HOME = Join-Path $env:RUNNER_TEMP ('qp_' + $phase + '_data')
-            $env:KHARCHABOOK_PORT = [string]$cfg.port
-            New-Item -ItemType Directory -Force -Path $env:KHARCHABOOK_HOME | Out-Null
-            $log = Join-Path $env:RUNNER_TEMP ('qp_' + $phase + '.log')
-            $err = Join-Path $env:RUNNER_TEMP ('qp_' + $phase + '.err')
-            $server = Start-Process -FilePath $python -ArgumentList '-u',"$($cfg.dir)/windows/app.py",'--server' -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
-            try {
-              $env:QP_URL = "http://127.0.0.1:$($cfg.port)"
-              $env:QP_PHASE = $phase
-              $ready = $false
-              for ($i=0; $i -lt 45; $i++) {
-                try {
-                  $response = Invoke-WebRequest -Uri $env:QP_URL -TimeoutSec 2 -UseBasicParsing
-                  if ($response.StatusCode -eq 200) { $ready = $true; break }
-                } catch {}
-                Start-Sleep -Seconds 1
-              }
-              if (-not $ready) {
-                Get-Content $log -ErrorAction SilentlyContinue
-                Get-Content $err -ErrorAction SilentlyContinue
-                throw "Could not start $phase disposable server"
-              }
-              node candidate/windows/tests/qp_visual_capture.cjs
-              if ($LASTEXITCODE -ne 0) { throw "$phase screenshot capture failed" }
-            } finally {
-              Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
-            }
-          }
+          set -euo pipefail
+          export QP_BROWSER_CHANNEL=chromium
+          export QP_PLAYWRIGHT="$RUNNER_TEMP/qp-playwright/node_modules/playwright"
+          export QP_IMAGES="$GITHUB_WORKSPACE/candidate/docs/ux-evidence/quiet-precision/real-app"
+          mkdir -p "$QP_IMAGES"
+          for phase in before after; do
+            if [ "$phase" = before ]; then root=baseline; port=18765; else root=candidate; port=18766; fi
+            export KHARCHABOOK_HOME="$RUNNER_TEMP/qp_data/$phase"
+            export KHARCHABOOK_PORT="$port"
+            mkdir -p "$KHARCHABOOK_HOME"
+            python -u "$root/windows/app.py" --server >"$RUNNER_TEMP/qp_$phase.log" 2>&1 &
+            server_pid=$!
+            trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+            export QP_PHASE="$phase"
+            export QP_URL="http://127.0.0.1:$port"
+            ready=0
+            for i in {1..45}; do
+              if curl --silent --fail --max-time 2 "$QP_URL/" >/dev/null; then ready=1; break; fi
+              sleep 1
+            done
+            if [ "$ready" -ne 1 ]; then cat "$RUNNER_TEMP/qp_$phase.log"; exit 1; fi
+            node candidate/windows/tests/qp_visual_capture.cjs
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+          done
 
       - name: Upload real screenshots as downloadable evidence
         if: always()
@@ -108,17 +95,23 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Commit screenshots to this draft branch for visual review
-        shell: pwsh
+      - name: Upload disposable server logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quiet-precision-capture-diagnostics
+          path: ${{ runner.temp }}/qp_*.log
+          if-no-files-found: ignore
+          retention-days: 5
+
+      - name: Commit genuine screenshots to review branch
+        shell: bash
         run: |
-          $ErrorActionPreference = 'Stop'
+          set -euo pipefail
           cd candidate
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/ux-evidence/quiet-precision/real-app/*.png
-          if ((git diff --cached --name-only).Count -eq 0) {
-            Write-Output "No changed screenshots"
-            exit 0
-          }
-          git commit -m "Attach genuine before-after Windows app screenshots (synthetic data)"
+          if git diff --cached --quiet; then echo "No screenshot changes"; exit 0; fi
+          git commit -m "Attach real-app before-after screenshots (disposable data)"
           git push origin HEAD:chatgpt/quiet-precision-expense-form-20261115
