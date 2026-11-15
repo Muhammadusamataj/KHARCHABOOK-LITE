@@ -1,5 +1,28 @@
 # Quiet Precision risk-based acceptance
 
+## Actual Windows folder picker acceptance
+
+**Gate C PASS.** The existing packaged Windows 2.6.8 candidate ran on the interactive Windows desktop with an isolated data root and loopback port 19045. An isolated Edge window displayed its Backup Settings. Clicking **Change Folder** made the genuine `/api/pick-folder` request. Windows UI Automation identified the native **Browse For Folder** dialog by the packaged test server's child process, then used the folder tree, OK and Cancel. The route and picker responses were genuine.
+
+| Case | Result | Observed result |
+|---|---|---|
+| Folder A selection | PASS | Native OK returned the path to synthetic Folder A and Backup Settings displayed it. |
+| Folder A persistence | PASS | Reload displayed the same destination. |
+| Native Cancel | PASS | The dialog returned null and Backup Settings kept Folder A both immediately and after reload. |
+| Folder B selection and persistence | PASS | Native OK returned the path to synthetic Folder B. Backup Settings displayed it after reload and the disposable settings file contained the path. |
+
+Executable SHA-256 `bff195c970e1ea7fad38943613199d5c4ce4ed1d30325d5499254cd3dbe4de79`. The screenshots are kept locally under the existing disposable `manual-native-picker` folder.
+
+| Screenshot | SHA-256 |
+|---|---|
+| `qp-native-picker-Folder-A.png` | `0a2f2029cc220820d212b8ba2c5563c326c8c3feaad379826b506a931cb89eb9` |
+| `qp-native-picker-cancel.png` | `e39a031a76f59cba655d99fe27830006f20daecf15dfd5157276c6647d619c4d` |
+| `qp-native-picker-Folder-B.png` | `909bfd8f1c657e9b0862cacede9c10ffc741c9c6ed044ad4aede68239387a27` |
+
+The disposable server was stopped, and its listener closed. Native invalid or unwritable selection and actual Windows 125%/150% scaling were not exercised. The earlier in-app invalid-path and encryption evidence still applies. Only the local backup folder control gained a PASS. Current matrix: 609 static controls, 127 PASS, 2 equivalent, 0 FAIL, 480 NOT TESTED.
+
+**Windows-only GO for release-candidate preparation.** The four Windows release-critical gates have direct UI evidence. Actual Windows scaling remains unverified. Native Android acceptance and full static parity verification remain open. PR #2 remains draft and any release requires separate approval. This checkpoint supersedes the folder-picker NO-GO in the historical records below.
+
 Baseline is PR #2 at 3930526 on Windows 2.6.8 / Android 1.0.8. This checkpoint changes evidence and tests only. The matrix preserves original and redesigned source locations, and tags each template for critical actions, conditional states, native evidence or equivalent coverage. Template totals are separate from workflow totals.
 
 ## Newly exercised workflows

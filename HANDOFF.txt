@@ -1,3 +1,7 @@
+## Latest checkpoint — Windows native backup folder picker
+
+Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Windows-only GO for release-candidate preparation. Actual 125%/150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. Evidence and local screenshot hashes are in windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md.
+
 ## Latest checkpoint — Android Home recent entries — 2026-11-15
 
 Draft PR #4 on `codex/android-home-recent-entries` adds a five-entry Home list, ordered by recorded creation time. A single read-only SQLite query returns summaries. Existing detail actions use the selected entry's register. Legacy entries without a creation timestamp remain accessible in their registers.
