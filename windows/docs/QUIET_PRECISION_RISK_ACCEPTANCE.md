@@ -1,5 +1,16 @@
 # Quiet Precision risk-based acceptance
 
+## Project Tools register deletion and recovery
+
+**PASS** on packaged Windows 2.6.8 with a synthetic Plot register and an unrelated General register. Project Tools → Delete Register opened the visible confirmation. Its **Close** and **Cancel** controls dismissed it without any DELETE request or record change. **Delete Register** sent one DELETE. Recently Deleted displayed the register with two entries, and clicking **Restore** returned the original register.
+
+The restored register and entries matched the original snapshots, including original IDs, vouchers V8 and V9, creation timestamps, rate basis, discount, adjustment and Rs 193,900 closing balance. The unrelated register matched its original snapshot. The receipt and independent supporting document kept their original attachment IDs and relationships. Their downloaded bytes matched the original SHA-256 hashes:
+
+- Receipt `58e4265fbf875c19b80c18f431ce010d7a1c161e552a1d42dc31e3783061d2f1`
+- Supporting document `7507fe8ae0699dbbab03a1ef7219b3daabfe8e1a004deeccc730b251a2c9bd92`
+
+The local disposable folder `native-register-recovery-7f74ff8d` contains the confirmation screenshot, Recently Deleted screenshot and machine-readable results. The first run stopped before any delete due to an exact accessibility name locator. The passing run selected the visible menu control and checked its rendered label. No application defect was demonstrated. Three confirmation controls gained direct PASS evidence. The updated matrix shows 609 controls, 130 PASS, 2 equivalent, 0 FAIL and 477 NOT TESTED.
+
 ## Actual Windows folder picker acceptance
 
 **Gate C PASS.** The existing packaged Windows 2.6.8 candidate ran on the interactive Windows desktop with an isolated data root and loopback port 19045. An isolated Edge window displayed its Backup Settings. Clicking **Change Folder** made the genuine `/api/pick-folder` request. Windows UI Automation identified the native **Browse For Folder** dialog by the packaged test server's child process, then used the folder tree, OK and Cancel. The route and picker responses were genuine.
