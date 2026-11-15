@@ -2,6 +2,8 @@
 
 Draft search branch `codex/android-register-search-parity` builds on draft PR #3. It aligns Android register amount, expense date and exact voucher searches with the Windows search behavior for the fields Android has locally. `npm run bundle` and all 17 browser screen checks passed with synthetic data and browser substitutes for native plugins. The existing Quiet Precision and Recently Added drafts remain separate. See `PROGRESS.md` for coverage and remaining native checks.
 
+Combined disposable browser acceptance passed 19/19 across the four UI drafts. Resume native Windows Gate C at the packaged test window using fresh disposable data, then verify Folder A, persistence, Cancel and Folder B. The latest desktop window opened, but app access approval timed out. For native Android acceptance, use a dedicated test handset or obtain explicit authorization for a separate test app on the vivo. Keep PRs draft and keep native checks unverified until there is direct evidence.
+
 ## Latest checkpoint — Quiet Precision Android register refinement — 2026-11-15
 
 Current UX branch: `ux/quiet-precision-2026-11`; this work began at PR #2 head `af96a0f0415445b1c4f3eeacc800bc79eada2a54` and is reconciled through UX commit `933c8efce88485b8d0054196115b41e603d9f846`. The real Android register now presents its existing sort and entry-creation-date selectors together in a compact, always-visible toolbar. No handlers or accounting/sync behavior changed. The local web bundle was rebuilt from source for verification; no APK was built.

@@ -6,6 +6,10 @@ Standalone search amounts match the amount field exactly. Formatted amounts such
 
 The Android bundle and **17/17 disposable browser checks** passed on top of the amount sorting draft. The search test covered numeric false positives in descriptions, nearby amounts, formatted alternatives, exact vouchers, dates, sorting, creation-date filtering and an unchanged Windows ledger snapshot. Native Android, Windows Gate C and actual Windows display scaling remain unverified.
 
+The Android UI also passed **19/19 browser checks** in a disposable integration of the Quiet Precision (`933c8ef`), Amount Sorting (`4357dcc`), Recently Added (`96509ca`) and Search (`8754306`) draft code. The run included Home navigation, offline edit, unknown creation timestamps, exact search with sorting and date filters, and an unchanged ledger snapshot after searching. Browser substitutes handled native Android plugins. The draft PRs remain separate.
+
+The verified packaged Windows 2.6.8 candidate opened a disposable desktop window on port 19045. Access approval timed out before any picker interaction. The disposable process and listener were closed. Native folder selection, cancellation, persistence and display scaling remain unverified.
+
 ## Quiet Precision Android register refinement — 2026-11-15
 
 Grouped the always-visible **Sort by** and **Entry creation date** controls into a compact register toolbar. Labels and selectors align in two clear rows, reducing vertical clutter while keeping every choice immediately visible. Search, sorting and date-filter handlers are unchanged. Rebuilt the local Android web bundle from source; no APK was built.
