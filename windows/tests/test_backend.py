@@ -306,11 +306,11 @@ class T(unittest.TestCase):
 
  # ---------------------------------------------------------------- backup / transfer
  def setup_pc(self,e):
-  p=e.post('/api/ledgers',{'name':'Plot No. 883','type':'plot','address':'Top City-1','opening':19100000})[1]['id']
+  p=e.post('/api/ledgers',{'name':'Example plot','type':'plot','address':'12 Example Road','opening':12000000})[1]['id']
   h=e.post('/api/ledgers',{'name':'Home','type':'general'})[1]['id']
-  e.post('/api/expenses/batch',{'ledger_id':p,'date':'2026-11-02','voucher':'V2','lines':[{'description':'GERA 3 DUMPER','amount':132000,'qty':1800,'category':'Material'},{'description':'WATER BOUZER','amount':3400,'category':'Water'}]})
-  add(e,h,'School fee',46500,date='2026-11-10',category='Education')
-  e.put('/api/settings',{'theme':'dark'});e.post('/api/branding/set',{'name':'Taj Associates','prepared_by':'Faheem'})
+  e.post('/api/expenses/batch',{'ledger_id':p,'date':'2026-11-02','voucher':'V2','lines':[{'description':'Gravel delivery','amount':123450,'qty':1600,'category':'Material'},{'description':'Water delivery','amount':2750,'category':'Water'}]})
+  add(e,h,'School fee',41250,date='2026-11-10',category='Education')
+  e.put('/api/settings',{'theme':'dark'});e.post('/api/branding/set',{'name':'Example Builders','prepared_by':'Example Reviewer'})
   return p,h
 
  def test_transfer_to_new_pc_replace_is_exact(self):
@@ -333,13 +333,13 @@ class T(unittest.TestCase):
   f1=a.post('/api/backup/save',{'folder':str(a.home/'x')})[1]['path']
   b=self.env('b');tok=b.upload('/api/restore/inspect',f1)[1]['token'];b.post('/api/restore/apply',{'token':tok,'mode':'replace'})
   # both PCs now diverge
-  items=b.get('/api/ledger/'+p)[1]['items'];water=[i for i in items if i['description']=='WATER BOUZER'][0];gera=items[0]
+  items=b.get('/api/ledger/'+p)[1]['items'];water=[i for i in items if i['description']=='Water delivery'][0];gera=items[0]
   b.put('/api/expense/'+water['id'],{**water,'amount':3600})          # edited on B  -> conflict
   b.delete('/api/expense/'+gera['id'])                                  # deleted on B -> must not come back
   add(b,h,'Electricity bill',8000,date='2026-11-12')                    # new on B
   add(a,h,'Electricity bill',8000,date='2026-11-12')                    # same entry typed on A -> duplicate
   add(a,p,'Steel',250000,date='2026-11-15',voucher='V3')                # new on A
-  a.post('/api/ledgers',{'name':'Plot No. 884','type':'plot'})          # new register on A
+  a.post('/api/ledgers',{'name':'Second example plot','type':'plot'})          # new register on A
   f2=a.post('/api/backup/save',{'folder':str(a.home/'x')})[1]['path']
   ins=b.upload('/api/restore/inspect',f2)[1];c=ins['plan']['counts']
   self.assertEqual(c['new'],1,ins['plan']);self.assertEqual(c['duplicate'],1);self.assertEqual(c['conflict'],1);self.assertEqual(c['deleted_here'],1);self.assertEqual(c['same'],1)
@@ -347,17 +347,17 @@ class T(unittest.TestCase):
   st,r,_=b.post('/api/restore/apply',{'token':ins['token'],'mode':'merge'});self.assertEqual(st,200,r)
   self.assertEqual((r['added'],r['updated'],r['new_registers']),(1,0,1))
   items=b.get('/api/ledger/'+p)[1]['items']
-  self.assertEqual(sorted(i['description'] for i in items),['Steel','WATER BOUZER'])
-  self.assertEqual([i for i in items if i['description']=='WATER BOUZER'][0]['amount'],3600,'kept this PC’s version by default')
+  self.assertEqual(sorted(i['description'] for i in items),['Steel','Water delivery'])
+  self.assertEqual([i for i in items if i['description']=='Water delivery'][0]['amount'],3600,'kept this PC’s version by default')
   self.assertEqual(len([i for i in b.get('/api/ledger/'+h)[1]['items'] if i['description']=='Electricity bill']),1,'duplicate not imported twice')
   # merging the same file again changes nothing
   ins=b.upload('/api/restore/inspect',f2)[1];self.assertEqual(ins['plan']['counts']['new'],0);self.assertEqual(ins['plan']['new_registers'],0)
   # conflict resolution: use theirs
   st,r,_=b.post('/api/restore/apply',{'token':ins['token'],'mode':'merge','conflicts':'theirs'})
-  self.assertEqual([i for i in b.get('/api/ledger/'+p)[1]['items'] if i['description']=='WATER BOUZER'][0]['amount'],3400)
+  self.assertEqual([i for i in b.get('/api/ledger/'+p)[1]['items'] if i['description']=='Water delivery'][0]['amount'],2750)
   # undo restore via safety copy
   st,_,_=b.post('/api/restore/undo',{'path':r['safety']});self.assertEqual(st,200)
-  self.assertEqual([i for i in b.get('/api/ledger/'+p)[1]['items'] if i['description']=='WATER BOUZER'][0]['amount'],3600)
+  self.assertEqual([i for i in b.get('/api/ledger/'+p)[1]['items'] if i['description']=='Water delivery'][0]['amount'],3600)
 
  def test_same_register_name_on_two_pcs_is_merged(self):
   a=self.env('a');la=a.post('/api/ledgers',{'name':'Plot 9','type':'plot'})[1]['id'];add(a,la,'A item',1)
@@ -426,15 +426,15 @@ class T(unittest.TestCase):
    det=ins['detected'];self.assertIn('description',det['mapping'])
    st,pv,_=b.post('/api/import/preview',{'token':ins['token'],'header_row':det['header_row'],'mapping':det['mapping'],'ledger_id':''})
    self.assertEqual(pv['counts']['new'],expect,pv)
-   if typ=='plot':self.assertEqual(pv['opening'],19100000,'"Plot" opening row recognised')
+   if typ=='plot':self.assertEqual(pv['opening'],12000000,'"Plot" opening row recognised')
    st,r,_=b.post('/api/import/apply',{'token':ins['token'],'header_row':det['header_row'],'mapping':det['mapping'],'new_ledger':{'name':det['title'] or typ,'type':typ},'preview_id':pv['preview_id'],'rows':[i['row'] for i in pv['items']]})
    self.assertEqual(st,200,r);self.assertEqual(r['added'],expect)
    # importing the same file into the same register again -> all duplicates
    st,pv2,_=b.post('/api/import/preview',{'token':ins['token'],'header_row':det['header_row'],'mapping':det['mapping'],'ledger_id':r['ledger_id']})
    self.assertEqual(pv2['counts'],{'new':0,'possible':0,'duplicate':expect,'error':0})
   led=[l for l in b.get('/api/dashboard')[1]['ledgers'] if l['type']=='plot'][0]
-  self.assertEqual(led['opening'],19100000);items=b.get('/api/ledger/'+led['id'])[1]['items']
-  self.assertEqual([(i['voucher'],i['qty']) for i in items[:2]],[('V2',1800),('V2',1)])
+  self.assertEqual(led['opening'],12000000);items=b.get('/api/ledger/'+led['id'])[1]['items']
+  self.assertEqual([(i['voucher'],i['qty']) for i in items[:2]],[('V2',1600),('V2',1)])
   st,r,_=b.post(f"/api/batch/{r['batch']}/undo");self.assertEqual(r['removed'],1)
 
  def test_excel_import_messy_sheet(self):

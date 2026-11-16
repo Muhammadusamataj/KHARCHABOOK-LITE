@@ -6,6 +6,12 @@ Built the unsigned Setup from reviewed commit `8e5bce4`, with a staging-only ver
 
 **Disposable Windows Sandbox: PASS.** Installed 2.6.10 Setup over a populated 2.6.9 installation. Verified the same SQLite path, two original transactions, register identities, vouchers, timestamps, Rs 11,050 closing balance in the Plot register, correct General register balance, original receipt and document SHA-256, preferences and backup settings. The prior manual backup was unchanged and verified. The setup-specific pre-upgrade backup verified with both transactions. The initial harness mistakenly expected the direct Setup backup in the signed updater's backup list. The corrected check verified the actual setup backup on disk using the app's backup verifier. No application changes were needed for that correction.
 
+The focused privacy inspection unpacked the exact unsigned installer and byte-compared 113 installed payload files against its frozen build. It inventoried 230 NSIS files and inspected 17 embedded first-party Python modules for known private fixtures, database payloads and signing material. The scan passed. The local 2.6.9 sequence-20 baseline signature and Setup SHA-256 verified, and the updater orders 2.6.10 above 2.6.9.
+
+The signed Settings upgrade fixture is prepared at `next-unsigned-8e5bce4/settings-signed-prepared` on J:. Both scripts passed syntax checks. The offline Windows Sandbox recipe reuses the populated synthetic 2.6.9 baseline and checks real Settings detection, download, install, restart, data integrity, verified backups and up-to-date behavior. It has not been run against a signed 2.6.10 payload.
+
+Replaced a historical transfer/export test fixture and project-context example with synthetic names, amounts and branding. The test changes are outside the Setup payload and do not require rebuilding the reviewed installer. Of six affected disposable tests, five passed and the V1 exact-export comparison skipped because KB_V1_APP was not configured. Existing Git history was preserved.
+
 Settings signed upgrade, full issuance verification and publication remain open. No new sequence was issued. The production installation and approved release files were outside the test.
 
 ## Windows Quiet Precision integration — 2026-11-15

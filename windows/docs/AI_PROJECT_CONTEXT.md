@@ -1,7 +1,7 @@
 # Project context — read once, do not ask owner to repeat
 
 ## Why KharchaBook exists
-The owner maintained construction **Plot No. 883 / project** and **General/Home** expenses in simple Excel registers. The initial need was faster recording, correct running totals, the same simple Excel exports, attractive PDF reports, reliable offline Windows usage, and phone entry from the same Wi-Fi. It is **personal-use software first**; not a public commercial product. The owner is not a developer and wants practical results without management overhead. **Construction Brain** is a different, heavyweight project and must not be merged into this app.
+The owner maintained construction **Plot / project** and **General/Home** expenses in simple Excel registers. The initial need was faster recording, correct running totals, the same simple Excel exports, attractive PDF reports, reliable offline Windows usage, and phone entry from the same Wi-Fi. It is **personal-use software first**; not a public commercial product. The owner is not a developer and wants practical results without management overhead. **Construction Brain** is a different, heavyweight project and must not be merged into this app.
 
 A real Excel user later pointed out that they could select six arbitrary Amount cells and immediately see a total, or search an entire construction ledger for `gera`, `bricks`, `chunnai`, `labour`, etc. to see all transactions and combined spending. Research using multiple AI systems helped uncover concrete gaps; v2.4.0 implemented read-only selection and improved search/exports. Do not resurrect already resolved requirements or claim the app now replaces **every** general Excel workflow. Focus on specific expense-ledger tasks.
 
