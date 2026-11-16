@@ -12,7 +12,9 @@ Photo first now uses the register visit that opened the camera. A capture return
 
 Wi-Fi rediscovery reproduced a timeout on the reachable computer in the disposable Android/Windows integration test. The phone now reserves and persists counters in one write before scanning for the computer, while the normal handshake still uses the existing request path. The focused address-change and restart run passed 2/2. The rate-basis, older-PC and permission/conflict run passed 3/3. The intermediate broad run passed through offline restart, interrupted retries, receipt-byte integrity, restore review, revocation and large-register sync before a handshake interception assertion exposed the need to retain the normal request path. All these runs used Node SQLite and a simulated network.
 
-On Vivo V2427, ADB installed `com.kharchabook.lite.pairingtest` and verified the installed APK hash `729064e3b12fbde07d38388f781450ec15f9f3e4fd1fa4ba3ad75add75883e02`. This debug build includes the Photo first fix. The phone went to sleep before a native pairing completed. The separate packaged Windows fixture is `Vivo Review Plot` on test port 19056. On-device QR, camera, keyboard, restart and signed in-place update are still open.
+On Vivo V2427, ADB installed `com.kharchabook.lite.pairingtest` and verified the installed APK hash `729064e3b12fbde07d38388f781450ec15f9f3e4fd1fa4ba3ad75add75883e02`. This debug build includes the Photo first fix. The phone went to sleep before native pairing completed. The idle test listener was stopped, preserving the disposable `Vivo Review Plot` fixture on J:. On-device QR, camera, keyboard, restart and signed in-place update are still open.
+
+Gradle rebuilt the unsigned APK from the reviewed rediscovery source at `148a53a`. The bundled CSS, HTML and JavaScript match the staged output. SHA-256 `d52a0c372174d331605d848452f504691a7f50eb1c8df84ffe2383d7edf69614`. The prior unsigned preview is archived separately. The signed public Android release remains 1.0.8 build 108.
 
 ## Windows native backup folder picker acceptance
 
