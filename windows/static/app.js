@@ -1694,6 +1694,68 @@ function toast(o){
   return {update(n){ o = {...o, spinner: false, action: null, ...n}; paint(); }, remove};
 }
 
+function openSupplierHistory(ledger, items){
+  const groups = new Map();
+  const normalized = value => String(value || '').trim().replace(/\s+/g,' ').toLowerCase();
+  const phone = value => normalized(value).replace(/[\s().-]/g,'');
+  const groupIdentity = supplier => JSON.stringify([
+    normalized(supplier.name), normalized(supplier.market), normalized(supplier.address),
+    phone(supplier.mobile), phone(supplier.whatsapp)
+  ]);
+  for (const item of items){
+    const supplier = item.supplier;
+    if (!normalized(supplier?.name)) continue;
+    const key = groupIdentity(supplier);
+    if (!groups.has(key)) groups.set(key,{supplier,items:[]});
+    groups.get(key).items.push(item);
+  }
+  const options = [...groups.values()];
+  const label = ({supplier}) => [supplier.name,supplier.market,supplier.address,supplier.mobile,
+    supplier.whatsapp && supplier.whatsapp !== supplier.mobile ? 'WhatsApp '+supplier.whatsapp : ''].filter(Boolean).join(' · ');
+  options.sort((a,b) => label(a).localeCompare(label(b)));
+  const sh = openSheet(`<div class="sheet xwide qp-supplier-history" role="dialog" aria-modal="true" aria-labelledby="supplierHistoryTitle">
+    <div class="sheet-head"><div><h2 id="supplierHistoryTitle">Supplier History</h2><p class="muted">${esc(ledger.name)}</p></div>
+      <button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-body" tabindex="0" role="region" aria-label="Supplier entries">
+      ${options.length ? `<div class="field"><label for="supplierHistorySelect">Supplier</label>
+        <select id="supplierHistorySelect" class="input">${options.map((group,i)=>`<option value="${i}">${esc(label(group))}</option>`).join('')}</select></div>
+        <div id="supplierHistoryRows"></div>` : '<p>No entries with a supplier name in this register.</p>'}
+    </div>
+    <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div>
+  </div>`);
+  if (!options.length){ $('.sheet-head [data-close]',sh).focus(); return; }
+  const select = $('#supplierHistorySelect',sh), panel = $('#supplierHistoryRows',sh);
+  const fmt = value => 'Rs '+nf.format(value);
+  const render = () => {
+    const rows = [...options[Number(select.value)].items].sort((a,b) => b.date.localeCompare(a.date) ||
+      String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    let expenses = 0n, adjustments = 0n;
+    for (const row of rows){
+      if (row.direction === 'adjustment') adjustments += BigInt(row.amount);
+      else expenses += BigInt(row.amount);
+    }
+    panel.innerHTML = `<dl class="qp-supplier-history-totals">
+      <div><dt>Recorded expenses</dt><dd>${fmt(expenses)}</dd></div>
+      <div><dt>Adjustments</dt><dd>${fmt(adjustments)}</dd></div>
+      <div><dt>Net expense</dt><dd>${fmt(expenses-adjustments)}</dd></div>
+    </dl>
+    <div class="tbl-wrap"><table class="tbl" aria-label="Supplier entries">
+      <thead><tr><th scope="col">Date</th><th scope="col">Voucher</th><th scope="col">Description</th><th scope="col">Type</th><th scope="col" class="r">Amount</th></tr></thead>
+      <tbody>${rows.map(row=>`<tr><td>${esc(fdate(row.date))}</td><td>${esc(row.voucher || '—')}</td>
+        <td><button type="button" class="link" data-supplier-entry="${esc(row.id)}">${esc(row.description)}</button></td>
+        <td>${row.direction === 'adjustment' ? 'Adjustment' : 'Expense'}</td><td class="r money">${fmt(BigInt(signed(row)))}<small class="qp-supplier-entry-type">${row.direction === 'adjustment' ? 'Adjustment' : 'Expense'}</small></td></tr>`).join('')}</tbody>
+    </table></div>`;
+  };
+  select.onchange = render;
+  panel.onclick = event => {
+    const button = event.target.closest('[data-supplier-entry]');
+    const row = options[Number(select.value)].items.find(item => item.id === button?.dataset.supplierEntry);
+    if (row) openEntryPreview(row);
+  };
+  render();
+  select.focus({preventScroll:true});
+}
+
 async function openEntryPreview(item){
   try {
     const [receipts,history]=await Promise.all([
@@ -1795,9 +1857,10 @@ document.addEventListener('click', async e => {
     }
     else if (act === 'supporting-documents' && S.led) K.openProjectFile(S.led.id, {supporting:true});
     else if (act === 'ledger-menu' && S.led){
-      const m = openMenu(a, `<button class="mi" data-m="voucher">${I.layers}New Multi-line Voucher<span class="end"><span class="kbd">V</span></span></button><button class="mi" data-m="import">${I.upload}Import from Excel…</button><div class="sep"></div><button class="mi" data-m="x">${I.table}Export Excel<span class="end"><span class="kbd">E</span></span></button><button class="mi" data-m="p">${I.pdf}Export PDF<span class="end"><span class="kbd">P</span></span></button><button class="mi" data-m="project-file">${I.book}Project File</button><button class="mi" data-m="report">${I.doc}Report &amp; Preview</button><button class="mi" data-action="summary">${I.layers}Summary by Category…</button>${K.info.remote ? '' : `<button class="mi" data-m="bills">${I.pdf}Print Bills (PDF)</button>`}<button class="mi" data-m="rcpt">${I.clip}Export Receipts (ZIP)</button><div class="sep"></div>${S.led.type === 'plot' ? `<button class="mi" data-m="budget">${I.table}Project Budget</button><button class="mi" data-m="contractors">${I.layers}Contractor Agreements</button>` : ''}<button class="mi" data-m="attention">${I.alert}Needs Attention</button><button class="mi" data-m="hist">${I.clock}Change History</button><button class="mi" data-m="edit">${I.pencil}Edit Register…</button>${K.info.remote ? '' : `<div class="sep"></div><button class="mi danger" data-m="del">${I.trash}Delete Register…</button>`}`);
+      const m = openMenu(a, `<button class="mi" data-m="voucher">${I.layers}New Multi-line Voucher<span class="end"><span class="kbd">V</span></span></button><button class="mi" data-m="import">${I.upload}Import from Excel…</button><div class="sep"></div><button class="mi" data-m="x">${I.table}Export Excel<span class="end"><span class="kbd">E</span></span></button><button class="mi" data-m="p">${I.pdf}Export PDF<span class="end"><span class="kbd">P</span></span></button><button class="mi" data-m="project-file">${I.book}Project File</button><button class="mi" data-m="report">${I.doc}Report &amp; Preview</button><button class="mi" data-action="summary">${I.layers}Summary by Category…</button>${K.info.remote ? '' : `<button class="mi" data-m="bills">${I.pdf}Print Bills (PDF)</button>`}<button class="mi" data-m="rcpt">${I.clip}Export Receipts (ZIP)</button><div class="sep"></div>${S.led.type === 'plot' ? `<button class="mi" data-m="budget">${I.table}Project Budget</button><button class="mi" data-m="contractors">${I.layers}Contractor Agreements</button>` : ''}<button class="mi" data-m="attention">${I.alert}Needs Attention</button><button class="mi" data-m="supplier-history">${I.clock}Supplier History</button><button class="mi" data-m="hist">${I.clock}Change History</button><button class="mi" data-m="edit">${I.pencil}Edit Register…</button>${K.info.remote ? '' : `<div class="sep"></div><button class="mi danger" data-m="del">${I.trash}Delete Register…</button>`}`);
       m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; closeMenu(); const k = b.dataset.m, L = S.led;
         if (k === 'project-file') K.openProjectFile(L.id);
+        if (k === 'supplier-history') openSupplierHistory(L, S.items);
         if (k === 'edit') openRegister(L); if (k === 'report') go('report', L.id); if (k === 'x') exportXlsx(L.id); if (k === 'p') exportPdf(L.id);
         if (k === 'voucher') K.openVoucher({ledgerId: L.id}); if (k === 'import') K.openImport({ledgerId: L.id}); if (k === 'hist') go('history', L.id); if (k === 'attention') openNeedsAttention(L.id); if (k === 'budget') openPlotBudget(L.id); if (k === 'contractors') openContractorAgreements(L.id);
         if (k === 'del') confirmDeleteRegister(L);

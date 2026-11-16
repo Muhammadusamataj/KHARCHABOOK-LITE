@@ -1,3 +1,7 @@
+## Unreleased
+
+- Windows: Open Supplier History from Project Tools to review original entries, posted expenses and adjustments for a recorded supplier in that register.
+
 ## Windows 2.6.14 — 2026-11-16
 
 - Windows: Fixed mouse and keyboard scrolling in Supporting Documents, Project File, Construction Schedule and Contractor Agreements. Dialog actions stay reachable while long content scrolls, and Project File sections keep their full height.

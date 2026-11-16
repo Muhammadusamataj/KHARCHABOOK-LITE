@@ -1,3 +1,11 @@
+## Windows Supplier History — verified, unreleased
+
+Windows 2.6.14 already reused register supplier contacts in Add/Edit, showed recorded supplier details in Entry Preview, and matched supplier text in register search. No dedicated per-supplier history or total existed. Project Tools → Supplier History now presents a read-only list from the active register, independent of transient search filters. Grouping uses the recorded name, market, address and phone fields. Case, whitespace and phone separators normalize. Ambiguous identities with different details stay separate. Purchase notes and contact person changes do not split groups. The amounts use posted values and subtract adjustments from expense totals. No debt, payment commitment or new supplier master data is inferred.
+
+Microsoft Edge passed four focused workflow checks on synthetic Plot and General data: accurate group memberships, chronological vouchers and totals including discount/adjustment; existing read-only receipt preview; register isolation and empty state; and keyboard, narrow layout and unchanged ledger/receipt SHA-256. Narrow Amount and Type stay visible without horizontal scrolling at 430×600. See `J:/kb-supplier-history-qa/final/supplier-full.log` and [light desktop](docs/ux-evidence/windows-supplier-history/supplier-history-light.png) / [narrow dark](docs/ux-evidence/windows-supplier-history/supplier-history-dark.png).
+
+The three Windows daily-workflow additions are tested on separate branches: Expense Templates #11, Saved Filters #13 and Supplier History. All await review and release acceptance. Stable Windows remains 2.6.14/26, Android 1.0.9/109/10. Template portability, independent bulk sync issue #12, native Android closure and Windows 150% scaling remain open. Keep Unpaid Bills separate pending accounting design.
+
 ## Windows 2.6.14 — signed and published
 
 Frozen source `b9e555af66e78533127c4c9d0f54540da735a0bd`, Windows sequence 26. [GitHub Latest](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.14) publishes Setup SHA-256 `3c7662e40863677a41bb15be94439dd328b4d279643ab6baa8001a47f6a3402f` plus exact unchanged Android 1.0.9 / build 109 / sequence 10 assets.

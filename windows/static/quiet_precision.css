@@ -331,13 +331,13 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 }
 
 /* Keep dialog actions visible while long forms and records scroll. */
-:is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet) {
+:is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet,.qp-supplier-history) {
   display:flex; flex-direction:column;
 }
-:is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet) > :is(.sheet-head,.sheet-foot) {
+:is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet,.qp-supplier-history) > :is(.sheet-head,.sheet-foot) {
   flex:none;
 }
-:is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet) > .sheet-body {
+:is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet,.qp-supplier-history) > .sheet-body {
   min-height:0; overflow:auto;
 }
 
@@ -805,4 +805,20 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 }
 @media(prefers-reduced-motion:reduce){
   .viewer,.viewer.closing { animation:none; }
+}
+
+.qp-supplier-history { overflow:hidden; }
+.qp-supplier-history-totals { display:flex; gap:24px; flex-wrap:wrap; margin:0 0 16px; }
+.qp-supplier-history-totals dt { color:var(--text-2); font-size:12px; }
+.qp-supplier-history-totals dd { margin:5px 0 0; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
+.qp-supplier-history [data-supplier-entry] { text-align:left; overflow-wrap:anywhere; }
+.qp-supplier-entry-type { display:none; }
+@media (max-width:560px) {
+  .qp-supplier-history .tbl { table-layout:fixed; }
+  .qp-supplier-history .tbl :is(th,td) { padding-inline:6px; white-space:normal; overflow-wrap:anywhere; }
+  .qp-supplier-history .tbl th:nth-child(1) { width:20%; }
+  .qp-supplier-history .tbl th:nth-child(2) { width:15%; }
+  .qp-supplier-history .tbl th:last-child { width:28%; }
+  .qp-supplier-history .tbl :is(th,td):nth-child(4) { display:none; }
+  .qp-supplier-entry-type { display:block; color:var(--text-2); }
 }

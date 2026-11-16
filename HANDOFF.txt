@@ -1,3 +1,7 @@
+## Supplier History checkpoint
+
+Private branch `codex/windows-supplier-history` uses the Windows 2.6.14 integration baseline. Project Tools → Supplier History is read-only and scoped to the active register, with normalized recorded supplier groups, expenses and adjustments. See PROGRESS.md and J:/kb-supplier-history-qa/final. No release, schema, backup or production changes. Continue remaining native Android acceptance and template durability review independently.
+
 ## Current release — Windows 2.6.14 and Android 1.0.9
 
 Shared GitHub Latest is https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.14 . Windows sequence 26 is issued. Android build 109 and sequence 10 are unchanged. Signed disposable Settings upgrade and both hosted feed checks passed. Exact Windows source is b9e555af66e78533127c4c9d0f54540da735a0bd. The private five-file set and test evidence are staged under J:/kb2614-candidate. Keep historical Windows signed ZIPs and combined source off the public repository. Owner should update through Windows Settings and check the four repaired dialogs. Keep prior releases and protected archives.
