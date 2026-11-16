@@ -344,7 +344,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
 
 /* toasts */
 .toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
-.toast{pointer-events:auto;display:flex;align-items:center;gap:10px;background:rgba(30,30,32,.92);color:#fff;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:9px 10px 9px 14px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:13.5px;font-weight:500;animation:toastIn .35s var(--ease) both;max-width:min(92vw,520px)}
+.toast{pointer-events:none;display:flex;align-items:center;gap:10px;background:rgba(30,30,32,.92);color:#fff;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:9px 10px 9px 14px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:13.5px;font-weight:500;animation:toastIn .35s var(--ease) both;max-width:min(92vw,520px)}
 :root[data-theme="dark"] .toast{background:rgba(58,58,62,.94)}
 .toast.out{animation:toastOut .2s ease both}
 @keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.96)}}
@@ -352,7 +352,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
 .toast svg{width:17px;height:17px;color:#4cd964}
 .toast.err svg{color:#ff6b61}
 .toast .s{opacity:.65;font-weight:450}
-.toast button{color:#7fe0d6;font-weight:600;padding:4px 8px;border-radius:7px;margin-left:2px}
+.toast button{pointer-events:auto;color:#7fe0d6;font-weight:600;padding:4px 8px;border-radius:7px;margin-left:2px}
 .toast button:hover{background:rgba(255,255,255,.1)}
 .toast .spinner{border-color:#fff;border-right-color:transparent}
 

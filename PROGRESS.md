@@ -1,3 +1,11 @@
+## Windows-first acceptance — 2026-11-16
+
+The exact public Windows 2.6.12 sequence-24 Setup payload passed the duplicate, receipt-viewer, filtered Excel/PDF and Project Tools workflows. Project Tools covered Needs Attention, budgets, contractor advances, construction progress photos and independent supporting documents. The signed 2.6.11 → 2.6.12 Settings upgrade and both hosted feed hashes were already verified.
+
+The packaged daily-entry run reproduced a notification blocking the Cancel click after Save & New. Notification text is now pointer-transparent. The Undo button still handles clicks. The focused retest passed Save & New, receipt byte verification, voucher isolation, deletion Undo and Quick Entry. Backup Verify, Merge and Replace passed on short disposable J: paths, preserving rows, totals, vouchers, timestamps and both attachment hashes. All eight Settings sections and reduced browser viewport checks passed.
+
+Limitations: the first disposable backup run exceeded the Windows legacy path limit in its deeply nested fixture, which caused missing attachment objects and verification errors. The short-path fixture keeps required files under that limit. The network-enabled Sandbox rejected the host network's TLS certificate chain, so the signed Settings upgrade and public HTTPS evidence are recorded separately. Trust checks were retained.
+
 # KharchaBook development progress
 
 ## Windows 2.6.12 candidate — dialog scrolling

@@ -1,3 +1,7 @@
+## Current Windows-first checkpoint
+
+Use the private review checkout at J:/KharchaBook_Dev/GitHub-Review. Keep current review source, staging and tests on J:. The transferred legacy project remains separate. The public baseline is Windows 2.6.12 sequence 24 with the same Android 1.0.8 feed. The 2.6.13 candidate corrects notification pointer handling. See PROGRESS.md for focused test evidence and use short disposable data paths for backup verification.
+
 ## Windows Quiet Precision integration candidate
 
 Continue from `codex/windows-quiet-precision-integration`; the published baseline remains Windows 2.6.9 sequence 20. The redesign from drafts #6 and #7 was applied selectively to the published source. The affected UI workflows and evidence are in `PROGRESS.md` and `docs/ux-evidence/windows-quiet-precision-integration/README.md`. The review uses disposable data. Keep new release numbers, signing and installation separate from these preview builds.

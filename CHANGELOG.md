@@ -1,3 +1,7 @@
+## Windows 2.6.13 candidate
+
+- Keep Save and Cancel clickable while notifications are visible. Undo stays clickable.
+
 ## Windows 2.6.12 candidate
 
 - Fixed clipped details and wheel scrolling in Entry Preview and Add/Edit Expense. The dialog actions stay visible as details scroll.
