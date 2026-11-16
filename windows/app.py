@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -262,7 +262,10 @@ def inspect_backup_file(path,name,password=None):
  plan=None
  if not SAFE_MODE:
   cur=connection();inc=store.connect(dbp)
-  try:plan=backup.plan_merge(cur,inc)
+  try:
+   plan=backup.plan_merge(cur,inc)
+   templates=expense_templates.merge_plan(cur,inc)
+   plan['expense_templates']={k:v for k,v in templates.items() if k!='add'}|{'new':len(templates['add'])}
   finally:cur.close();inc.close()
  info['file']=name
  tok=pend('restore',dir=str(d),db=str(dbp),info=info)
@@ -278,7 +281,7 @@ def inspect_backup_file(path,name,password=None):
 # HTTP
 # ---------------------------------------------------------------------------
 PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
-LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/attachments/','/api/receipts/')
+LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/attachments/','/api/receipts/')
 
 class Handler(BaseHTTPRequestHandler):
  server_version='KharchaBook'
@@ -514,6 +517,9 @@ class Handler(BaseHTTPRequestHandler):
    scope=q.get('scope','plot')
    if scope not in('plot','general'):raise store.Invalid('Unknown register type.')
    with connection() as c:return self.send(200,{'scope':scope,'categories':store.list_categories(c,scope),'fixed':store.get_prefs(c)['entry']['fixed_categories']})
+  if p=='/api/expense-templates':
+   with connection() as c:r=expense_templates.state(expense_templates.read(c))
+   return self.send(200,r)
   if p=='/api/prefs':
    with connection() as c:return self.send(200,store.get_prefs(c))
   if p=='/api/backup':
@@ -1044,6 +1050,17 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body()
    with connection() as c:store.reorder_categories(c,d.get('scope'),d.get('ids') or [])
    return self.send(200,{'ok':True})
+  if p=='/api/expense-templates':
+   data=self.body(384_000)
+   if not isinstance(data,dict):raise store.Invalid('Invalid expense templates request.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    current=expense_templates.state(expense_templates.read(c))
+    if data.get('revision')!=current['revision']:
+     return self.error('Expense templates changed. Reload and try again.',409)
+    items=expense_templates.clean(data.get('items'))
+    if items!=current['items']:store.set_meta(c,expense_templates.KEY,items)
+   return self.send(200,expense_templates.state(items))
   # --- preferences that travel with the data
   if p=='/api/prefs/set':
    with connection() as c:r=store.set_prefs(c,self.body())
@@ -1106,6 +1123,12 @@ class Handler(BaseHTTPRequestHandler):
      cur.execute('BEGIN IMMEDIATE')
      plan=backup.plan_merge(cur,inc)   # re-plan under the write lock
      r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH)
+     if d.get('include_expense_templates') is True:
+      templates=expense_templates.merge_plan(cur,inc)
+      if templates['add']:
+       store.set_meta(cur,expense_templates.KEY,expense_templates.read(cur)+templates['add'])
+      r.update(templates_added=len(templates['add']),templates_conflicts=len(templates['conflicts']),
+               templates_at_limit=templates['at_limit'],templates_unreadable=templates['unreadable'])
      if d.get('apply_settings'):
       for k in('branding','prefs'):
        v=store.get_meta(inc,k,None)

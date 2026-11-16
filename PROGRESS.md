@@ -1,3 +1,23 @@
+## Master Goal checkpoint — Windows templates in verified ledger backups
+
+Published baseline: Windows 2.6.14 (sequence 26) and Android 1.0.9 (build 109, sequence 10). The owner confirmed scrolling in Supporting Documents, Project File, Construction Schedule and Contractor Agreements on installed Windows 2.6.14. Published versions and updater assets are independent of the draft work below.
+
+| Workstream | Current evidence | Remaining acceptance |
+| --- | --- | --- |
+| Windows Expense Templates | PR #11 remains a standalone, verified browser-storage draft. This dependent branch uses existing SQLite metadata for templates. No database schema migration. Three disposable backend integration tests and ten Microsoft Edge cases passed. | Review both drafts and verify a packaged signed upgrade, backup restore and rollback before production. |
+| Windows Saved Filters | Draft PR #13. Seven Edge cases passed, including Save, Load, Rename, Delete, Cancel, restart and filter reset. Vouchers, entries, totals and receipt SHA-256 stayed the same. | Owner review; its saved filters remain browser-profile data. |
+| Windows Supplier History | Draft PR #14. Four Edge cases passed, including exact supplier identity, register isolation and ledger/receipt preservation. | Owner review. |
+| 200-operation sync | Separate issue #12 and draft PR #15. All 16 focused backend checks passed; the disposable 200-operation encrypted case with replay and recovery completed in 1.138 seconds. | Packaged and physical-device acceptance still pending. Issue #12 stays open. |
+| Android acceptance | The published 1.0.9 baseline is distinct from PR #9. Existing native QR and offline-capture proof stays valid. | Finish isolated native receipt/PDF verification including original bytes, conflict/restore review and signed in-place data-preservation evidence. |
+| Windows platform acceptance | Published signed Settings upgrade and owner-confirmed dialog scroll fixes are recorded below. | Actual Windows 150% scaling and timed entry acceptance remain open. |
+| Unpaid bills | Deferred behind core acceptance. | Agree on a separate payable ledger and partial payment/reversal/recovery invariants before enabling. |
+
+In the dependent Templates draft, open **Expense Templates** and use **Import browser templates** from the original profile and app address. Review the confirmation and verify the imported list before changing profiles or removing browser data. The original browser data stays available. Templates exclude voucher, expense date, register and attachment identity and only fill the draft. New templates follow the books through verified backups. Replace restores the backup template list. Merge can add templates only after opt-in and keeps the computer's same-name values. The 20-template cap skips any excess without deleting an existing template. Supplier contact details and notes can be present, so use encrypted backups when transferring them.
+
+The three backend tests exercised encrypted Verify/Merge/Replace, same-name/capacity handling and stale or invalid write rejection. Edge exercised keyboard Save, overwrite and cancellation, Plot/General quantity/discount math, ordinary expense posting, invalid browser storage, reviewed import, Clear All, opt-in Restore UI, fresh-profile restart and light/dark layouts. Accounting identities, vouchers, totals and the original receipt SHA-256 stayed the same across template operations. The one explicit test expense produced the expected Rs 900 net adjustment. [Desktop light](docs/ux-evidence/windows-template-durability/templates-light.png) · [Narrow dark](docs/ux-evidence/windows-template-durability/templates-dark.png). Run logs: J:/kb-template-durability-qa/run-2 and J:/kb-template-durability-qa/backend-reload/results.log.
+
+Private review: [Templates #11](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/11) · [Saved Filters #13](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/13) · [Supplier History #14](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/14) · [Sync fix #15](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/15) · [Sync issue #12](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/issues/12).
+
 ## Windows Expense Templates — verified feature branch, unreleased
 
 Recovered the exact Kilo working patch (+92 lines in `windows/static/app.js`) and four untracked source/test files from `feature/expense-templates`. The original checkout was left in place. Its tracked patch and untracked files are backed up in `J:/kb-templates-recovery`. Kilo's opening-value snapshot and broken Clear All click were corrected in the Windows 2.6.14-based feature branch.

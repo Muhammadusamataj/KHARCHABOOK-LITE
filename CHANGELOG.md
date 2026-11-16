@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Windows: Store Expense Templates in existing backed-up metadata. Import templates from the old browser profile after confirmation. Backup Replace restores the template list; Merge adds templates only when selected and keeps local same-name values.
 - Windows: Add local Expense Templates for repeatedly used expense details. Template actions prefill the form and leave saved expenses, vouchers and receipts untouched.
 
 ## Windows 2.6.14 — 2026-11-16

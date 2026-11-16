@@ -1,3 +1,9 @@
+## Master Goal checkpoint — durable Windows Expense Templates
+
+Use codex/windows-template-durability over the reviewed PR #11 branch. Keep #11 separate. The dependent batch puts templates into existing backed-up SQLite metadata, offers confirmed browser import, and gives Merge an explicit non-overwriting option. No database schema version change. See PROGRESS.md for the verified template tests, Saved Filters PR #13, Supplier History PR #14, separate sync regression issue #12 and draft fix #15.
+
+Use disposable books to check a packaged Windows upgrade and rollback when authorized. Windows 2.6.14 sequence 26 and Android 1.0.9 sequence 10 remain the existing published baseline. Outstanding gates include Windows 150% scaling and timed entry, plus independent native Android receipt/PDF integrity, conflict/restore and signed in-place preservation. Keep user data and the prior release set protected. Do not start payable implementation ahead of the accounting design and core acceptance.
+
 ## Windows Expense Templates checkpoint
 
 Work from the private `codex/windows-expense-templates` branch, based on the 2.6.14 Windows integration branch. The original Kilo working tree is untouched with a verified copy in J:/kb-templates-recovery. Edge acceptance passed using disposable fixtures. Templates are per-profile/origin and are outside ledger backups. Release remains Windows 2.6.14 sequence 26 and Android 1.0.9 sequence 10. See PROGRESS.md for legacy backend test limitations, unreleased status and evidence. Next scope is Saved Filters in a separate Windows feature branch. Keep native Android verification independent and Unpaid Bills behind financial design.

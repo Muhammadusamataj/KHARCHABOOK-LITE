@@ -22,7 +22,7 @@ async function api(route, body, file) {
   assert.ok(res.ok,route+' HTTP '+res.status+(res.ok?'':' '+await res.text()));
   return res.headers.get('content-type')?.includes('json') ? res.json() : Buffer.from(await res.arrayBuffer());
 }
-const store = page => page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
+const store = async () => (await api('expense-templates')).items;
 function confirmNext(page, accept){
   return page.waitForEvent('dialog').then(dialog=>accept?dialog.accept():dialog.dismiss());
 }
@@ -34,6 +34,7 @@ async function openEntry(page, ledger) {
 async function openTemplates(page) {
   const panel=page.locator('#exTemplates');
   if (!await panel.evaluate(el=>el.open)) await panel.locator('summary').click();
+  await page.locator('#exTplSave:enabled').waitFor();
 }
 async function loadFirst(page){
   await openTemplates(page);
@@ -44,7 +45,7 @@ async function loadFirst(page){
 async function run(){
   assert.equal((await api('info')).db,process.env.QP_EXPECT_DB);
   mkdirSync(path.join(root,'backups'),{recursive:true});
-  const profile=path.join(root,'edge');
+  const profile=path.join(root,process.env.QP_TEMPLATE_RESTART_ONLY==='1'?'fresh-edge':'edge');
   const launch=()=>chromium.launchPersistentContext(profile,{channel:'msedge',viewport:{width:1280,height:720},reducedMotion:'reduce'});
   if(process.env.QP_TEMPLATE_RESTART_ONLY==='1'){
     const ctx=await launch();
@@ -57,7 +58,7 @@ async function run(){
       await loadFirst(page);
       assert.equal(await page.inputValue('#exDesc'),'Recovered template draft');
       assert.equal(await page.inputValue('#exAmt'),'1200');
-      console.log('PASS persistent Edge profile across browser and app server restart, same origin');
+      console.log('PASS fresh Edge profile after application restart');
     } finally {await ctx.close();}
     return;
   }
@@ -91,7 +92,8 @@ async function run(){
     for(const [field,value] of Object.entries(supplier))await page.fill('#supplier_'+field,value);
     await page.fill('#exTplName','Bags template');
     await page.locator('#exTplName').press('Enter');
-    const original=(await store(page))[0];
+    await page.getByText('Template saved',{exact:true}).waitFor();
+    const original=(await store())[0];
     assert.equal(original.description,'Synthetic bags');
     assert.equal(original.amount,'1000');
     assert.deepEqual(original.supplier,supplier);
@@ -101,12 +103,14 @@ async function run(){
     await page.fill('#exDesc','Replacement draft');
     await page.fill('#exTplName','bags template');
     await Promise.all([confirmNext(page,false),page.click('#exTplSave')]);
-    assert.deepEqual(await store(page),[original]);
-    await Promise.all([confirmNext(page,true),page.click('#exTplSave')]);
-    assert.equal((await store(page)).length,1);
-    assert.equal((await store(page))[0].description,'Replacement draft');
+    assert.deepEqual(await store(),[original]);
+    await Promise.all([page.waitForResponse(res=>res.url().endsWith('/api/expense-templates') && res.request().method()==='POST' && res.ok()), confirmNext(page,true),page.click('#exTplSave')]);
+    await page.getByText('Template saved',{exact:true}).waitFor();
+    assert.equal((await store()).length,1);
+    assert.equal((await store())[0].description,'Replacement draft');
     await page.fill('#exDesc',original.description);
-    await Promise.all([confirmNext(page,true),page.click('#exTplSave')]);
+    await Promise.all([page.waitForResponse(res=>res.url().endsWith('/api/expense-templates') && res.request().method()==='POST' && res.ok()), confirmNext(page,true),page.click('#exTplSave')]);
+    await page.getByText('Template saved',{exact:true}).waitFor();
     console.log('PASS case-insensitive overwrite, Cancel, then confirmed overwrite');
     await page.fill('#exDesc','Temporary description');
     await page.fill('#exDate','2026-11-08');
@@ -156,36 +160,42 @@ async function run(){
     await page.evaluate(key=>localStorage.setItem(key,'{"malformed":'),storageKey);
     await openEntry(page,plot);
     await openTemplates(page);
-    assert(await page.locator('#exTplLoad').isDisabled());
-    await page.evaluate(({key,original})=>localStorage.setItem(key,JSON.stringify([null,{...original,amount:'abc'},
-      {...original,rate_basis:'0'},original])),{key:storageKey,original});
-    await openEntry(page,plot);
-    await openTemplates(page);
-    assert.equal(await page.locator('#exTplSelect option').count(),2);
-    await Promise.all([confirmNext(page,false),page.click('#exTplClear')]);
-    assert.equal((await store(page)).length,4);
-    await Promise.all([confirmNext(page,true),page.click('#exTplClear')]);
-    assert.deepEqual(await store(page),[]);
-    assert(await page.locator('#exTplLoad').isDisabled());
-    console.log('PASS corrupt payload ignored safely, Clear All cancel and confirm');
+    assert(await page.locator('#exTplImport').isHidden());
+    assert.equal((await store()).length,1);
     await page.evaluate(({key,migratedKey,original})=>{
       localStorage.removeItem(key);
-      localStorage.setItem(migratedKey,JSON.stringify([{...original,name:'Kilo template'}]));
+      localStorage.setItem(migratedKey,JSON.stringify([null,{...original,amount:'abc'},
+        {...original,rate_basis:'0'},{...original,name:'Kilo template'}]));
     },{key:storageKey,migratedKey,original});
     await openEntry(page,plot);
-    await loadFirst(page);
-    assert.equal(await page.inputValue('#exDesc'),'Synthetic bags');
+    await openTemplates(page);
+    assert.equal((await store()).length,1);
+    await Promise.all([confirmNext(page,false),page.click('#exTplImport')]);
+    assert.equal((await store()).length,1);
+    await Promise.all([confirmNext(page,true),page.click('#exTplImport')]);
+    await page.getByText('Imported 1 browser templates.',{exact:true}).waitFor();
+    assert.equal((await store())[1].name,'Kilo template');
+    assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).length,migratedKey),4);
+    await Promise.all([confirmNext(page,false),page.click('#exTplClear')]);
+    assert.equal((await store()).length,2);
+    await Promise.all([confirmNext(page,true),page.click('#exTplClear')]);
+    await page.getByText('Templates cleared',{exact:true}).waitFor();
+    assert.deepEqual(await store(),[]);
+    assert(await page.locator('#exTplLoad').isDisabled());
+    console.log('PASS malformed browser values ignored, explicit legacy import and Clear All with cancellation');
     const slots=Array.from({length:20},(_,i)=>({...original,name:'Slot '+i}));
-    await page.evaluate(({key,slots})=>localStorage.setItem(key,JSON.stringify(slots)),{key:storageKey,slots});
+    const {revision}=await api('expense-templates');
+    await api('expense-templates',{revision,items:slots});
     await openEntry(page,plot);
     await openTemplates(page);
     await page.fill('#exDesc','New expense draft');
     await page.fill('#exTplName','Slot 21');
     await page.click('#exTplSave');
     await page.getByText(/You can keep up to 20 templates/).waitFor();
-    assert.deepEqual(await store(page),slots);
-    console.log('PASS legacy storage key recovery and 20 limit without silent eviction');
-    await page.evaluate(key=>localStorage.setItem(key,'[]'),storageKey);
+    assert.deepEqual(await store(),slots);
+    await Promise.all([confirmNext(page,true),page.click('#exTplClear')]);
+    await page.getByText('Templates cleared',{exact:true}).waitFor();
+    console.log('PASS 20 template limit without silent eviction');
     await openEntry(page,general);
     await openTemplates(page);
     await page.fill('#exDesc','Recovered template draft');
@@ -195,23 +205,37 @@ async function run(){
     await page.fill('#exTplName','Restart template');
     await page.click('#exTplSave');
 
+    await page.getByText('Template saved',{exact:true}).waitFor();
+    const saved=(await store())[0];
     const backup=await api('backup/save',{folder:path.join(root,'backups')});
     assert((await api('backup/verify',{path:backup.path})).ok);
-    const restored=await api('restore/inspect-path',{path:backup.path});
-    await api('restore/apply',{token:restored.token,mode:'merge'});
-    const fresh=await chromium.launch({channel:'msedge'});
-    try {
-      const newProfile=await fresh.newPage();
-      await openEntry(newProfile,general);
-      await openTemplates(newProfile);
-      assert(await newProfile.locator('#exTplLoad').isDisabled());
-    } finally {await fresh.close();}
+    await Promise.all([confirmNext(page,true),page.click('#exTplClear')]);
+    await page.getByText('Templates cleared',{exact:true}).waitFor();
+    assert.deepEqual(await store(),[]);
+    await page.goto(base);
+    await page.evaluate(backupPath=>window.KB.startRestore({path:backupPath}),backup.path);
+    assert(await page.locator('#rsTemplates').isVisible());
+    assert(!await page.locator('#rsTemplates').isChecked());
+    await page.click('#rsGo');
+    await page.getByRole('heading',{name:'Merge complete'}).waitFor();
+    assert.deepEqual(await store(),[]);
+    await page.click('#rdDone');
+    await page.goto(base);
+    await page.evaluate(backupPath=>window.KB.startRestore({path:backupPath}),backup.path);
+    await page.check('#rsTemplates');
+    await page.click('#rsGo');
+    await page.getByRole('heading',{name:'Merge complete'}).waitFor();
+    assert(await page.getByText('Expense templates added',{exact:true}).isVisible());
+    assert.deepEqual(await store(),[saved]);
+    await page.click('#rdDone');
     await openEntry(page,general);
     await loadFirst(page);
     assert.equal(await page.inputValue('#exDesc'),'Recovered template draft');
     assert.match(await page.locator('#exDiscountPreview').innerText(),/Net payable Rs 1,000/);
+    assert.deepEqual((await api('ledger/'+general)).items,initialGeneral.items);
+    assert.deepEqual((await api('ledger/'+plot)).items,posted.items);
     assert.equal(hash(await api('attachment/'+attached.id)),initialReceipt);
-    console.log('PASS verified Merge keeps same-profile templates; the same restored ledger has no templates in a fresh profile');
+    console.log('PASS verified backup and opt-in Merge through the restore dialog; ledger and receipt unchanged');
     for(const [theme,width,height] of [['light',1280,720],['dark',430,600]]){
       await api('prefs/set',{theme});
       await page.setViewportSize({width,height});
@@ -220,6 +244,7 @@ async function run(){
       await summary.focus();
       await page.keyboard.press('Enter');
       assert(await page.locator('#exTemplates').evaluate(el=>el.open));
+      await page.locator('#exTplSave:enabled').waitFor();
       await page.locator('#exTplSelect').focus();
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Tab');
