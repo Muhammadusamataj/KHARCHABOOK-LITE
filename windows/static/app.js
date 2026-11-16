@@ -895,6 +895,52 @@ const defaultDate = () => (K.prefs?.entry?.date_default === 'today' || S.lastDat
 const enterNext = () => K.prefs?.entry?.enter === 'next';
 function rememberLedger(id){ store.set('lastLedger', id); if (!K.info.remote && !MOCK){ K.info.local = {...(K.info.local || {}), last_ledger: id}; api('local-state', {method:'POST', body: JSON.stringify({last_ledger: id})}).catch(() => {}); } }
 
+/* ---------- Expense Templates (local to this Windows browser profile) ---------- */
+const TEMPLATE_STORE_KEY = 'expense_templates';
+const TEMPLATE_LIMIT = 20;
+const supplierKeys = ['name','contact','mobile','whatsapp','market','address','notes'];
+
+function normalizeExpenseTemplate(value){
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const field = (input, limit) => typeof input === 'string' ? input.trim().slice(0,limit) : '';
+  const number = input => typeof input === 'string' || typeof input === 'number' ? String(input).trim() : '';
+  const name = field(value.name,80), description = field(value.description,500);
+  if (!name || !description) return null;
+  const amount = number(value.amount), gross = parseAmount(amount);
+  const rate = number(value.rate), parsedRate = parseRate(rate);
+  const qty = number(value.qty) || '1', parsedQty = parseQty(qty);
+  const rate_basis = number(value.rate_basis);
+  const mode = field(value.discount?.mode,10), discountValue = number(value.discount?.value);
+  if ((amount && (!Number.isSafeInteger(gross) || gross < 0)) ||
+      (rate && (!Number.isFinite(parsedRate) || parsedRate < 0)) || parsedQty.bad ||
+      (value.direction && !['expense','adjustment'].includes(value.direction))) return null;
+  try {
+    if (gross !== null || mode) discountCalculation(gross,mode,discountValue);
+    if (rate_basis && (parsedRate === null || gross !== KBRateBasis.purchaseGross(parsedQty.qty,parsedRate,rate_basis))) return null;
+  } catch { return null; }
+  const supplierLimits=[150,150,60,60,200,500,2000];
+  return {name, description, category:field(value.category,200), amount, qty, rate, rate_basis,
+    discount:{mode,value:mode ? discountValue : ''}, direction:value.direction || 'expense',
+    plot_acquisition:value.plot_acquisition === true,
+    supplier:Object.fromEntries(supplierKeys.map((key,i)=>[key,field(value.supplier?.[key],supplierLimits[i])]))};
+}
+
+function readExpenseTemplates(){
+  // The unfinished local build used the already-prefixed key through store.get().
+  const raw = store.get(TEMPLATE_STORE_KEY,undefined) ?? store.get('kb.expense_templates',[]);
+  return Array.isArray(raw) ? raw.slice(0,TEMPLATE_LIMIT).map(normalizeExpenseTemplate).filter(Boolean) : [];
+}
+
+function writeExpenseTemplates(templates){
+  try {
+    localStorage.setItem('kb.' + TEMPLATE_STORE_KEY,JSON.stringify(templates));
+    return true;
+  } catch {
+    toast({text:'Templates could not be saved in this browser.',err:true});
+    return false;
+  }
+}
+
 async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   if (!S.ledgers.length){ try { await loadLedgers(); } catch(e){} }
   if (!S.ledgers.length){ openRegister(); toast({text:'Create a register first'}); return; }
@@ -914,6 +960,16 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       <div class="muted" style="font-size:13px;margin-top:3px">in <span class="reg-pick"><span id="exLedName"></span>${I.chevD}<select id="exLedger" aria-label="Register">${S.ledgers.map(l => `<option value="${esc(l.id)}" ${l.id === lid ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></span></div></div>
       <button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
     <div class="sheet-body"><div class="form-grid qp-expense-fields">
+      ${!K.info.remote ? `<details class="c6 qp-expense-templates" id="exTemplates">
+        <summary>Expense templates</summary>
+        <div class="form-grid">
+          <div class="field c6"><label for="exTplSelect">Saved template</label><select class="input" id="exTplSelect"></select></div>
+          <div class="actions c6"><button type="button" class="btn sm" id="exTplLoad" disabled>Load Template</button>
+            <button type="button" class="btn plain sm danger" id="exTplClear" disabled>Clear All Templates</button></div>
+          <div class="field c6"><label for="exTplName">Template name</label><input class="input" id="exTplName" maxlength="80"></div>
+          <div class="actions c6"><button type="button" class="btn sm" id="exTplSave">Save as Template</button></div>
+        </div>
+      </details>` : ''}
       <div class="field ac c6"><label for="exDesc">Description</label><input class="input" id="exDesc" name="description" maxlength="500" placeholder="e.g. Cement 50 bags, School fee" value="${esc(v.description)}" required><div class="ac-list" role="listbox"></div></div>
       <div class="field c3 m-full qp-amount-field"><label for="exAmt">Gross amount (PKR)</label><input class="input big money" id="exAmt" name="amount" inputmode="decimal" placeholder="0" value="${v.amount === '' ? '' : esc(v.discount?.gross ?? v.amount)}"><div class="amount-preview" id="exPrev"></div></div>
       <div class="field c3"><label for="exDiscountMode">Discount (optional)</label><select class="input" id="exDiscountMode"><option value="">No discount</option><option value="fixed">Fixed Rs</option><option value="percent">Percentage %</option></select></div>
@@ -957,7 +1013,6 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     } catch (err) { toast({text:err.message,err:true}); }
     finally { button.disabled = false; }
   };
-  const supplierKeys=['name','contact','mobile','whatsapp','market','address','notes'];
   const supplierDetails = F('exSupplierDetails');
   const supplierPick = F('exSupplierPick');
   const supplierStatus = F('exSupplierStatus');
@@ -1105,6 +1160,86 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   const amtPrev = () => { const a = parseAmount(F('exAmt').value); F('exAmt').classList.toggle('invalid', Number.isNaN(a)); F('exPrev').textContent = Number.isNaN(a) ? 'Use numbers and + − × ÷ only' : (a != null && /[+\-*/x×]/.test(F('exAmt').value) ? '= ' + money(a) : a != null && /\.\d*[1-9]/.test(F('exAmt').value) ? 'Saved as ' + money(a) + ' (whole rupees)' : ''); };
   F('exAmt').addEventListener('input', amtPrev); amtPrev();
   ['exDesc','exAmt'].forEach(id => F(id).addEventListener('input', () => F(id).classList.remove('invalid')));
+  if (F('exTemplates')){
+    const name = F('exTplName'), select = F('exTplSelect'), load = F('exTplLoad'), clear = F('exTplClear'), save = F('exTplSave');
+    let templates = readExpenseTemplates();
+    const refreshTemplates = (selected = '') => {
+      select.replaceChildren(new Option(templates.length ? 'Choose a template' : 'No saved templates',''));
+      templates.forEach((template,index)=>select.add(new Option(template.name,String(index))));
+      select.value = selected;
+      select.disabled = clear.disabled = !templates.length;
+      load.disabled = select.value === '';
+    };
+    refreshTemplates();
+    select.onchange = () => { load.disabled = select.value === ''; };
+    save.onclick = () => {
+      if (!name.value.trim()){ name.focus(); return; }
+      const plot = findLedger(lid).type === 'plot';
+      const template = normalizeExpenseTemplate({
+        name:name.value,description:F('exDesc').value,category:F('exCat').value,amount:F('exAmt').value,
+        qty:plot ? F('exQty').value : '1',rate:plot ? F('exRate').value : '',rate_basis:plot ? F('exBasis').value : '',
+        discount:{mode:F('exDiscountMode').value,value:F('exDiscountValue').value},
+        direction:dir,plot_acquisition:plot && F('exPlotCost').checked,
+        supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value]))
+      });
+      if (!template){ toast({text:'Check the description, amount, discount and rate fields before saving a template.',err:true}); return; }
+      const updated = readExpenseTemplates();
+      const existing = updated.findIndex(t=>t.name.toLowerCase() === template.name.toLowerCase());
+      if (existing >= 0 && !confirm('Replace template “' + updated[existing].name + '”?')) return;
+      if (existing < 0 && updated.length >= TEMPLATE_LIMIT){
+        toast({text:'You can keep up to 20 templates. Choose an existing name to replace it.',err:true});
+        return;
+      }
+      if (existing < 0) updated.unshift(template); else updated[existing] = template;
+      if (writeExpenseTemplates(updated)){
+        templates = updated;
+        refreshTemplates(String(Math.max(existing,0)));
+        toast({text:'Template saved'});
+      }
+    };
+    load.onclick = () => {
+      const template = select.value === '' ? null : templates[Number(select.value)];
+      if (!template) return;
+      const plot = findLedger(lid).type === 'plot';
+      F('exDesc').value = template.description;
+      F('exCat').value = template.category;
+      F('exCatHint').textContent = '';
+      catTouched = !!template.category;
+      F('exAmt').value = template.amount;
+      F('exDiscountMode').value = template.discount.mode;
+      F('exDiscountValue').value = template.discount.value;
+      F('exQty').value = plot ? template.qty : '1';
+      F('exRate').value = plot ? template.rate : '';
+      F('exBasis').value = plot ? template.rate_basis : '';
+      F('exPlotCost').checked = plot && template.plot_acquisition;
+      setDirection(template.direction);
+      supplierPick.value = '';
+      for (const key of supplierKeys) F('supplier_'+key).value = template.supplier[key];
+      amtTouched = !!template.amount && !F('exBasis').value;
+      acceptedAmounts.clear();
+      amtPrev();
+      discountPreview();
+      F('exDesc').classList.remove('invalid');
+      name.value = template.name;
+      F('exTemplates').open = false;
+      F('exDesc').focus({preventScroll:true});
+    };
+    clear.onclick = () => {
+      if (confirm('Delete all saved expense templates from this browser?') && writeExpenseTemplates([])){
+        templates = [];
+        name.value = '';
+        refreshTemplates();
+        F('exTemplates').querySelector('summary').focus();
+        toast({text:'Templates cleared'});
+      }
+    };
+    name.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      event.stopPropagation();
+      save.click();
+    });
+  }
   const collect = () => {
     const description = F('exDesc').value.trim(); const gross = parseAmount(F('exAmt').value); const pq = parseQty(F('exQty').value), qty = pq.qty || 1;
     if (!description){ F('exDesc').classList.add('invalid'); F('exDesc').focus(); return null; }

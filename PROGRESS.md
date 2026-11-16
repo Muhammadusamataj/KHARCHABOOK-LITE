@@ -1,3 +1,15 @@
+## Windows Expense Templates — verified feature branch, unreleased
+
+Recovered the exact Kilo working patch (+92 lines in `windows/static/app.js`) and four untracked source/test files from `feature/expense-templates`. The original checkout was left in place. Its tracked patch and untracked files are backed up in `J:/kb-templates-recovery`. Kilo's opening-value snapshot and broken Clear All click were corrected in the Windows 2.6.14-based feature branch.
+
+Templates in the full Expense form prefill common expense values and, for Plot only, quantity/rate-basis/acquisition fields. They never submit the form, store an entry or copy a voucher, date, register identity or attachment. Use the existing Save action to post. They retain the standard duplicate, rounding and rate/discount checks. The limit is 20, with explicit overwrite and Clear All confirmation.
+
+Microsoft Edge passed nine focused cases plus browser/app restart. The same profile and origin retained storage through a disposable 2.6.13 to 2.6.14 feature-source transition. Daily expense regression (six checks) and Entry Preview/General form scrolling also passed. Save/load, overwrite/cancel, restore, and theme/layout evidence is under `J:/kb-templates-qa/run-3`. [Desktop light](docs/ux-evidence/windows-expense-templates/templates-light.png) · [Narrow dark](docs/ux-evidence/windows-expense-templates/templates-dark.png).
+
+Templates are browser-local to the Windows profile and localhost origin. The ledger backup verifies and restores financial data but does not carry templates to a clean browser or another PC. Same-profile Merge retained templates. Changing localhost port/profile or clearing browser data can hide/remove them. No signed upgrade containing the feature exists yet. Run `windows/tests/e2e_expense_templates.cjs` with existing Playwright/Edge and a fresh loopback test server using the standard `QP_DISPOSABLE`, `QP_URL`, `QP_EXPECT_DB`, `QP_PLAYWRIGHT`, and `QP_EVIDENCE_DIR` test environment.
+
+Initial backend discovery: 85 total, 79 passed, 4 skipped because the optional historical app fixture was absent, 2 errors. The amount-search test referenced an untracked legacy helper; it passed when rerun with the exact two archived helper functions on the disposable test path. The 200-operation bulk phone push timed out again in isolation. Template changes contain no Python/backend or sync changes. See `J:/kb-templates-qa/backend*.log`. Android native receipt/PDF completion stays separate.
+
 ## Windows 2.6.14 — signed and published
 
 Frozen source `b9e555af66e78533127c4c9d0f54540da735a0bd`, Windows sequence 26. [GitHub Latest](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.14) publishes Setup SHA-256 `3c7662e40863677a41bb15be94439dd328b4d279643ab6baa8001a47f6a3402f` plus exact unchanged Android 1.0.9 / build 109 / sequence 10 assets.

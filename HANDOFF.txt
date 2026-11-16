@@ -1,3 +1,7 @@
+## Windows Expense Templates checkpoint
+
+Work from the private `codex/windows-expense-templates` branch, based on the 2.6.14 Windows integration branch. The original Kilo working tree is untouched with a verified copy in J:/kb-templates-recovery. Edge acceptance passed using disposable fixtures. Templates are per-profile/origin and are outside ledger backups. Release remains Windows 2.6.14 sequence 26 and Android 1.0.9 sequence 10. See PROGRESS.md for legacy backend test limitations, unreleased status and evidence. Next scope is Saved Filters in a separate Windows feature branch. Keep native Android verification independent and Unpaid Bills behind financial design.
+
 ## Current release — Windows 2.6.14 and Android 1.0.9
 
 Shared GitHub Latest is https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.14 . Windows sequence 26 is issued. Android build 109 and sequence 10 are unchanged. Signed disposable Settings upgrade and both hosted feed checks passed. Exact Windows source is b9e555af66e78533127c4c9d0f54540da735a0bd. The private five-file set and test evidence are staged under J:/kb2614-candidate. Keep historical Windows signed ZIPs and combined source off the public repository. Owner should update through Windows Settings and check the four repaired dialogs. Keep prior releases and protected archives.
