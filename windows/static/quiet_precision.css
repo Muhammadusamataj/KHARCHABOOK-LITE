@@ -352,6 +352,9 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 }
 .qp-expense-sheet #exTitle { font-size:25px; line-height:1.15; letter-spacing:-.045em; font-weight:720; }
 .qp-expense-sheet .sheet-body { padding:0 27px 14px; }
+.qp-expense-templates { border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+.qp-expense-templates > summary { cursor:pointer; font-weight:650; }
+.qp-expense-templates > .form-grid { margin-top:12px; }
 .qp-expense-sheet .qp-expense-fields { row-gap:14px; column-gap:15px; padding-top:16px; }
 .qp-expense-sheet .qp-form-section-label {
   display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0 -5px;
