@@ -12,6 +12,8 @@ Native screenshots and snapshots are retained locally in the disposable fixture.
 
 The unsigned Android 1.0.9 build 109 candidate is staged under the Android integration test root at `next-unsigned-9d570d0`. The APK metadata reports the regular application ID, and all seven packaged web assets matched both the previously reviewed unsigned preview and the debug app run on Vivo. SHA-256 `3945ac94238434f99c75f11d9469d0dbfd2f3027c48928a79fc497a5039d1cc0`. The build version is provisional until the authorized issuance check. No signing sequence was issued.
 
+A focused privacy inspection inventoried all 1,108 entries in the exact unsigned build-109 APK and checked assets and DEX for known private fixtures and signing material. The local 1.0.8 build-108 sequence-9 baseline manifest signature and exact APK SHA-256 verified against the app trust key. Final signed APK verification, authorized issuance records and an isolated same-package signed upgrade remain pending.
+
 ## Android Quiet Precision integration — 2026-11-15
 
 The Android integration branch combines the draft Home, Register, Add/Edit, Detail and Settings layouts with amount sorting, exact amount/date/voucher search and Recently Added. A Home or Settings Add action asks which register to use when multiple registers exist. Description and amount are at the top of Add/Edit, with Save and Cancel always reachable in the browser at the checked phone dimensions. Register actions, supporting documents, receipt capture/picker, QR/PIN, Settings and signed-update controls still use the existing flows. Recently Added reads recorded timestamps without writing to the ledger.
