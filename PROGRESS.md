@@ -12,6 +12,8 @@ The unsigned packaged Windows EXE also passed the six focused daily workflows an
 
 Receipt viewer follow-up passed on the source app and the refreshed unsigned portable package. Enter opened the replacement picker, invalid files were refused, and the bytes sent by the picker matched the stored replacement byte for byte. Keep canceled removal, an injected server refusal left the receipt visible and attached, and a successful removal preserved the ledger rows and totals. [Viewer before and after](docs/ux-evidence/windows-quiet-precision-integration/README.md).
 
+The refreshed package passed the before-save duplicate review. The warning showed voucher V41 and Rs 25,000, Cancel retained the typed draft and existing ledger, and Save anyway posted exactly one deliberate repeat under V41 while retaining the original entry. The disposable closing total was Rs 55,000.
+
 ## Windows expense entry supplier picker
 
 Source work on `codex/windows-expense-supplier-picker`. Add/Edit Expense now loads supplier choices from the selected register when the optional section opens. It groups identical supplier details, keeps distinct contacts and locations available, and leaves typed fields alone when changing registers. The form can still accept manual supplier details if the history is unavailable.
