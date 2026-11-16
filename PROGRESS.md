@@ -10,7 +10,7 @@ The source app passed the focused Windows daily-entry workflows and 18 viewport/
 
 The unsigned packaged Windows EXE also passed the six focused daily workflows and a restart on a new isolated database. It retained the database path, original IDs, amounts, vouchers, creation timestamps and exact receipt SHA-256. The packaged web assets matched the reviewed files. Executable SHA-256 is `7ff5856c8d696344d6f556f3c7a834246d3dc90251ef7e9ee2d77ac0b6d5a490`. An initial packaged test timed out while waiting for the file chooser. The same binary passed after sending Enter through the focused button locator. No production update was issued.
 
-Receipt viewer follow-up passed on the source app. Enter opened the replacement picker, invalid files were refused, and the selected replacement bytes matched the saved original byte for byte. Keep canceled removal, an injected server refusal left the receipt visible and attached, and a successful removal preserved the ledger rows and totals. [Viewer before and after](docs/ux-evidence/windows-quiet-precision-integration/README.md). The previous packaged EXE predates this viewer change.
+Receipt viewer follow-up passed on the source app and the refreshed unsigned portable package. Enter opened the replacement picker, invalid files were refused, and the bytes sent by the picker matched the stored replacement byte for byte. Keep canceled removal, an injected server refusal left the receipt visible and attached, and a successful removal preserved the ledger rows and totals. [Viewer before and after](docs/ux-evidence/windows-quiet-precision-integration/README.md).
 
 ## Windows expense entry supplier picker
 
