@@ -16,4 +16,6 @@ The **before** screenshots are from the published Windows 2.6.9 source branch at
 | Construction Schedule | [Before](before-schedule-light.png) / [After](after-schedule-light.png) | [Before](before-schedule-dark.png) / [After](after-schedule-dark.png) |
 | Project File and receipts | [Before](before-project-file-light.png) / [After](after-project-file-light.png) | [Before](before-project-file-dark.png) / [After](after-project-file-dark.png) |
 
+The receipt viewer has its own always-dark surface. The matching 1280 × 720 captures use the same synthetic 64 × 64 PNG and register fixture. [Viewer before](before-receipt-viewer.png) · [Viewer after](after-receipt-viewer.png).
+
 To reproduce, launch a separate disposable source server and set `QP_DISPOSABLE=1`, `QP_URL` to its loopback address, `QP_PHASE` to `before` or `after`, `QP_IMAGES` to an empty evidence directory, and `QP_PLAYWRIGHT` to the existing Playwright package directory. Run `node windows/tests/qp_visual_capture.cjs`. Use a fresh disposable database for each phase.

@@ -67,7 +67,8 @@ async function removeOne(a, after){
   try { const r = await req('attachment/' + encodeURIComponent(a.id), {method:'DELETE'});
     K.toast({text: 'Receipt removed', sub: a.name, action: r.history_id ? 'Undo' : null, onAction: async () => { try { await req('history/' + r.history_id + '/restore', {method:'POST'}); K.toast({text: 'Receipt restored'}); after && after(); K.refreshAtt && K.refreshAtt(); } catch(e){ K.toast({text: e.message, err: true}); } }});
     after && after(); K.refreshAtt && K.refreshAtt();
-  } catch(e){ K.toast({text: e.message, err: true}); }
+    return true;
+  } catch(e){ K.toast({text: e.message, err: true}); return false; }
 }
 
 /* ---------------- Expense sheet section ---------------- */
@@ -158,7 +159,7 @@ K.attachSection = function(host, {expenseId} = {}){
 K.viewAttachments = function(items, start = 0, {onChange, readOnly = false} = {}){
   if (!items.length) return;
   $('.viewer')?.remove();
-  let i = Math.max(0, Math.min(start, items.length - 1)), zoom = false, confirm = false;
+  let i = Math.max(0, Math.min(start, items.length - 1)), zoom = false, confirm = false, busy = false;
   const v = document.createElement('div'); v.className = 'viewer'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Receipt viewer'); v.tabIndex = -1;
   const ret = document.activeElement;
   const close = () => { document.removeEventListener('keydown', key, true); v.classList.add('closing'); setTimeout(() => v.remove(), 160); ret && document.contains(ret) && ret.focus(); };
@@ -170,7 +171,7 @@ K.viewAttachments = function(items, start = 0, {onChange, readOnly = false} = {}
         <div class="vw-acts">
           ${img ? `<button type="button" class="vw-btn" data-zoom title="${zoom ? 'Fit to screen' : 'View original size'}">${ico.expand}<span>${zoom ? 'Fit' : 'Original'}</span></button>` : `<a class="vw-btn" href="${esc(src)}" target="_blank" rel="noopener" title="Open the PDF">${ico.expand}<span>Open</span></a>`}
           ${saved ? `<button type="button" class="vw-btn" data-dl title="Download the original">${ico.dl}<span>Download</span></button>
-          ${readOnly ? '' : `<label class="vw-btn" title="Replace with another file">${ico.swap}<span>Replace</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" hidden data-replace></label>
+          ${readOnly ? '' : `<button type="button" class="vw-btn" data-replace-picker aria-label="Replace receipt">${ico.swap}<span>Replace</span></button><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" hidden data-replace>
           <button type="button" class="vw-btn danger" data-rm title="Remove">${ico.trash}<span>Remove</span></button>`}` : ''}
           <button type="button" class="vw-btn icon" data-x aria-label="Close" title="Close (Esc)">${ico.x}</button></div></div>
       <div class="vw-stage ${zoom ? 'zoom' : ''}">
@@ -185,30 +186,43 @@ K.viewAttachments = function(items, start = 0, {onChange, readOnly = false} = {}
   const go = d => { i = (i + d + items.length) % items.length; zoom = false; confirm = false; draw(); };
   const key = e => {
     if (!document.contains(v)) return;
+    if (busy && ['Escape','ArrowLeft','ArrowRight'].includes(e.key)){ e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); confirm ? (confirm = false, draw()) : close(); }
     else if (e.key === 'ArrowLeft' && items.length > 1){ e.preventDefault(); e.stopPropagation(); go(-1); }
     else if (e.key === 'ArrowRight' && items.length > 1){ e.preventDefault(); e.stopPropagation(); go(1); }
   };
   document.addEventListener('keydown', key, true);
   v.addEventListener('click', async e => {
-    const t = e.target.closest('[data-x],[data-prev],[data-next],[data-zoom],[data-dl],[data-rm],[data-keep],[data-rm-yes]');
+    if (busy) return;
+    const t = e.target.closest('[data-x],[data-prev],[data-next],[data-zoom],[data-dl],[data-rm],[data-keep],[data-rm-yes],[data-replace-picker]');
     if (!t){ if (e.target === v || e.target.classList.contains('vw-stage')) close(); return; }
     if (t.hasAttribute('data-x')) close();
     else if (t.hasAttribute('data-prev')) go(-1);
     else if (t.hasAttribute('data-next')) go(1);
     else if (t.hasAttribute('data-zoom')){ zoom = !zoom; draw(); }
     else if (t.hasAttribute('data-dl')) saveOne(items[i]);
+    else if (t.hasAttribute('data-replace-picker')) $('[data-replace]', v).click();
     else if (t.hasAttribute('data-rm')){ confirm = true; draw(); }
     else if (t.hasAttribute('data-keep')){ confirm = false; draw(); }
-    else if (t.hasAttribute('data-rm-yes')){ const a = items[i]; await removeOne(a, onChange); items.splice(i, 1); confirm = false; if (!items.length) close(); else { i = Math.min(i, items.length - 1); draw(); } }
+    else if (t.hasAttribute('data-rm-yes')){
+      busy = true;
+      try {
+        if (!await removeOne(items[i], onChange)) return;
+        items.splice(i, 1); confirm = false;
+        if (!items.length) close();
+        else { i = Math.min(i, items.length - 1); draw(); v.focus(); }
+      } finally { busy = false; }
+    }
   });
   v.addEventListener('change', async e => {
-    if (!e.target.matches('[data-replace]')) return;
-    const f = e.target.files[0]; if (!f) return; const bad = check(f); if (bad) return K.toast({text: bad, err: true});
+    if (busy || !e.target.matches('[data-replace]')) return;
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; const bad = check(f); if (bad) return K.toast({text: bad, err: true});
     const old = items[i];
-    try { const g = touch() ? await compress(f) : f; const a = await send('attachment/' + encodeURIComponent(old.id) + '/replace', g, g.name);
-      items[i] = a; K.toast({text: 'Receipt replaced', sub: 'The old file is in Recently Deleted', icon: 'check'}); draw(); onChange && onChange(); K.refreshAtt && K.refreshAtt(); }
+    busy = true;
+    try { const a = await send('attachment/' + encodeURIComponent(old.id) + '/replace', f, f.name);
+      items[i] = a; K.toast({text: 'Receipt replaced', sub: 'The old file is in Recently Deleted', icon: 'check'}); draw(); $('[data-replace-picker]', v)?.focus(); onChange && onChange(); K.refreshAtt && K.refreshAtt(); }
     catch(err){ K.toast({text: err.message, err: true}); }
+    finally { busy = false; }
   });
   document.body.appendChild(v); draw(); v.focus();
 };

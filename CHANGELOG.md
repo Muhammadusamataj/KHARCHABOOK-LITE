@@ -5,6 +5,7 @@
 - Integrate the redesigned Dashboard, Register, Add/Edit, Entry Preview, Reports, Settings, Needs Attention, Budget, Contractor Agreements, Schedule and Project File on the Windows 2.6.9 baseline.
 - Keep the receipt picker near amount and category in Add/Edit. Activate it by keyboard and keep the existing Save, Save & New and Cancel actions.
 - Respect Windows system dark mode for both text and surfaces. Open fresh, register-scoped entries and receipt actions directly from Needs Attention.
+- Give the receipt viewer larger controls and a keyboard-operable Replace button. Preserve replacement bytes and keep the receipt visible if Windows refuses removal.
 
 ## Windows 2.6.9 stable — 2026-11-15
 

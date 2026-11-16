@@ -10,6 +10,8 @@ The source app passed the focused Windows daily-entry workflows and 18 viewport/
 
 The unsigned packaged Windows EXE also passed the six focused daily workflows and a restart on a new isolated database. It retained the database path, original IDs, amounts, vouchers, creation timestamps and exact receipt SHA-256. The packaged web assets matched the reviewed files. Executable SHA-256 is `7ff5856c8d696344d6f556f3c7a834246d3dc90251ef7e9ee2d77ac0b6d5a490`. An initial packaged test timed out while waiting for the file chooser. The same binary passed after sending Enter through the focused button locator. No production update was issued.
 
+Receipt viewer follow-up passed on the source app. Enter opened the replacement picker, invalid files were refused, and the selected replacement bytes matched the saved original byte for byte. Keep canceled removal, an injected server refusal left the receipt visible and attached, and a successful removal preserved the ledger rows and totals. [Viewer before and after](docs/ux-evidence/windows-quiet-precision-integration/README.md). The previous packaged EXE predates this viewer change.
+
 ## Windows expense entry supplier picker
 
 Source work on `codex/windows-expense-supplier-picker`. Add/Edit Expense now loads supplier choices from the selected register when the optional section opens. It groups identical supplier details, keeps distinct contacts and locations available, and leaves typed fields alone when changing registers. The form can still accept manual supplier details if the history is unavailable.
