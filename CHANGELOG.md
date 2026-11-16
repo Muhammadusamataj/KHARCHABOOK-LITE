@@ -1,4 +1,4 @@
-## Windows 2.6.11 candidate
+## Windows 2.6.12 candidate
 
 - Fixed clipped details and wheel scrolling in Entry Preview and Add/Edit Expense. The dialog actions stay visible as details scroll.
 
