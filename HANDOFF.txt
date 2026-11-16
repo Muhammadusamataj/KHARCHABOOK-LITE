@@ -1,6 +1,6 @@
 ## Windows bulk sync checkpoint
 
-Separate branch `codex/windows-bulk-sync` addresses [issue #12](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/issues/12) against the 2.6.14 integration baseline. Sixteen disposable tests passed; see PROGRESS.md and J:/kb-bulk-sync-qa/focused.log. Preserve the protected commit and the per-operation savepoints. Pending production acceptance includes a signed upgrade, device checks and review. Keep this out of the three Windows daily-workflow drafts.
+Separate branch `codex/windows-bulk-sync` addresses [issue #12](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/issues/12) against the 2.6.14 integration baseline. Sixteen disposable tests passed; see PROGRESS.md and J:/kb-bulk-sync-qa/focused.log. Preserve the protected commit and the per-operation savepoints. The unsigned frozen package passed encrypted 200-operation LAN sync, replay, recovery, and revocation using a synthetic client. See J:/kb-bulk-package-qa/proof.json. Signed upgrade, physical Android checks and review remain pending. Keep this out of the three Windows daily-workflow drafts.
 
 ## Current release — Windows 2.6.14 and Android 1.0.9
 
