@@ -6,6 +6,8 @@ Unsigned packaged candidate: `J:/KharchaBook_Archive/Disposable_Test_Work/Window
 
 For the receipt viewer follow-up, use the separate portable folder `J:/KharchaBook_Archive/Disposable_Test_Work/Windows-Quiet-Precision-Integration/unsigned-viewer-fa4a977/KharchaBook`. It reuses the verified executable and contains the two checked frontend files from `fa4a977`. The focused packaged viewer check passed in `receipt-check-4010e418`.
 
+The versioned unsigned Setup 2.6.10 candidate passed an actual Windows Sandbox Setup upgrade from a populated 2.6.9 install. Use the staged files and reconciliation evidence recorded in PROGRESS.md. Preserve the known Setup hash. Confirm signing authorization and issuance before signing, then test the actual Settings signed upgrade separately.
+
 ## Windows 2.6.9 stable — published
 
 Windows 2.6.9 sequence 20 was published as [Latest stable](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.9) on 2026-11-15 from frozen source commit `dc055a40f93f6348203d0e6d63bb8bef43438d51`. Preserve the existing signed payload and its issuance record. All five focused workflows in `windows/tests/e2e_daily_expense_windows.cjs` passed against both source and the exact packaged candidate.

@@ -1,5 +1,13 @@
 # KharchaBook development progress
 
+## Windows unsigned 2.6.10 candidate — 2026-11-16
+
+Built the unsigned Setup from reviewed commit `8e5bce4`, with a staging-only version change in app, executable resource and NSIS metadata. J: holds the build and test output under `Windows-Quiet-Precision-Integration/next-unsigned-8e5bce4`. Setup SHA-256 `a8078cf6e6f381c7970ba6930a854d6d235a3ee6bfada1e5d4c1ce95cafc72f7`.
+
+**Disposable Windows Sandbox: PASS.** Installed 2.6.10 Setup over a populated 2.6.9 installation. Verified the same SQLite path, two original transactions, register identities, vouchers, timestamps, Rs 11,050 closing balance in the Plot register, correct General register balance, original receipt and document SHA-256, preferences and backup settings. The prior manual backup was unchanged and verified. The setup-specific pre-upgrade backup verified with both transactions. The initial harness mistakenly expected the direct Setup backup in the signed updater's backup list. The corrected check verified the actual setup backup on disk using the app's backup verifier. No application changes were needed for that correction.
+
+Settings signed upgrade, full issuance verification and publication remain open. No new sequence was issued. The production installation and approved release files were outside the test.
+
 ## Windows Quiet Precision integration — 2026-11-15
 
 The Windows review branch applies the UI from drafts #6 and #7 to the published 2.6.9 source, preserving today's net spending, register balances, supplier lookup, voucher response protection, Save & New and shared Undo. The existing Dashboard, Register, Add/Edit, Entry Preview, Reports, Settings, Budget, Contractors, Schedule and Project File are styled together. Needs Attention now opens the correct entry and focuses Add Receipt from its own screen. The receipt controls in Add/Edit are keyboard buttons near amount and category.
