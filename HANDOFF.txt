@@ -1,6 +1,6 @@
 ## Current Windows-first checkpoint
 
-Use the private review checkout at J:/KharchaBook_Dev/GitHub-Review. Keep current review source, staging and tests on J:. The transferred legacy project remains separate. Windows 2.6.13 sequence 25 is public Latest with the exact unchanged Android 1.0.8 feed. The notification correction and signed Settings upgrade passed. Use J:/KharchaBook_Dev/release-2.6.13 for the verified release and evidence. See PROGRESS.md for focused test evidence and use short disposable data paths for backup verification.
+Use the private review checkout at J:/KharchaBook_Dev/GitHub-Review. Keep current review source, staging and tests on J:. The transferred legacy project remains separate. The shared Latest release serves the exact Windows 2.6.13 sequence 25 and Android 1.0.9 sequence 10 feeds. The notification correction and signed Settings upgrade passed. Use J:/KharchaBook_Dev/release-2.6.13 for the verified release and evidence. See PROGRESS.md for focused test evidence and use short disposable data paths for backup verification.
 
 ## Windows Quiet Precision integration candidate
 
