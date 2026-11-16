@@ -330,6 +330,12 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .qp-register-page .qp-entries-context { display:none; }
 }
 
+/* Keep the actions visible while long entry details scroll inside the dialog. */
+.qp-expense-sheet,.qp-entry-preview { display:flex; flex-direction:column; }
+.qp-expense-sheet > .sheet-head,.qp-expense-sheet > .sheet-foot,
+.qp-entry-preview > .sheet-head,.qp-entry-preview > .sheet-foot { flex:none; }
+.qp-expense-sheet > .sheet-body,.qp-entry-preview > .sheet-body { min-height:0; overflow:auto; }
+
 /* Expense workspace: intentionally structured modal, without changing existing form logic. */
 .qp-expense-sheet {
   width:min(760px,calc(100vw - 28px)); max-width:760px;
@@ -340,7 +346,7 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   gap:14px; background:var(--surface); border-bottom:1px solid var(--line);
 }
 .qp-expense-sheet #exTitle { font-size:25px; line-height:1.15; letter-spacing:-.045em; font-weight:720; }
-.qp-expense-sheet .sheet-body { padding:0 27px 14px; overflow-y:auto; min-height:0; }
+.qp-expense-sheet .sheet-body { padding:0 27px 14px; }
 .qp-expense-sheet .qp-expense-fields { row-gap:14px; column-gap:15px; padding-top:16px; }
 .qp-expense-sheet .qp-form-section-label {
   display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0 -5px;

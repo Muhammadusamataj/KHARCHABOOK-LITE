@@ -1719,7 +1719,7 @@ async function openEntryPreview(item){
           <div><div class="qp-preview-overline">READ-ONLY / ENTRY INSPECTOR</div><h2 id="entryPreviewTitle">Entry Preview</h2></div>
           <button class="icon-btn" data-close aria-label="Close">${I.x}</button>
         </div>
-        <div class="sheet-body qp-preview-body">
+        <div class="sheet-body qp-preview-body" tabindex="0" role="region" aria-label="Entry details">
           <section class="qp-preview-intro">
             <span class="qp-preview-tag">${item.direction==='adjustment'?'ADJUSTMENT':'EXPENSE ENTRY'}</span>
             <h3>${esc(item.description)}</h3>
@@ -1757,6 +1757,7 @@ async function openEntryPreview(item){
         <div class="sheet-foot qp-preview-foot"><span class="qp-preview-readonly">Read-only preview · no changes made</span><button class="btn" data-close>Close</button></div>
       </div>`);
     $('#entryPreviewReceipts',sheet).onclick=()=>K.viewAttachments(receipts.items,0,{readOnly:true});
+    $('.qp-preview-body',sheet).focus({preventScroll:true});
   } catch(err) { toast({text:err.message,err:true}); }
 }
 

@@ -1,5 +1,11 @@
 # KharchaBook development progress
 
+## Windows 2.6.11 candidate — dialog scrolling
+
+The owner reproduced clipping in Entry Preview and the General Expense form in published 2.6.10. In the exact 2.6.10 package, both dialog bodies returned zero mouse-wheel scroll at 1280×720 and 1024×600. The dialog layout now keeps the heading and actions visible and scrolls the body. Entry Preview can also scroll by keyboard. General Expense retains its gross amount, discount, category, date, voucher, supplier and receipt controls.
+
+The focused regression passed at both sizes in a disposable copy of the packaged app with the corrected assets. Save, Cancel and Close remained reachable. The ledger was unchanged through preview and form cancellation. [Before and after](docs/ux-evidence/windows-dialog-scroll). Full 2.6.11 Setup and signed Settings upgrade verification are separate from this result.
+
 ## Windows unsigned 2.6.10 candidate — 2026-11-16
 
 Built the unsigned Setup from reviewed commit `8e5bce4`, with a staging-only version change in app, executable resource and NSIS metadata. J: holds the build and test output under `Windows-Quiet-Precision-Integration/next-unsigned-8e5bce4`. Setup SHA-256 `a8078cf6e6f381c7970ba6930a854d6d235a3ee6bfada1e5d4c1ce95cafc72f7`.

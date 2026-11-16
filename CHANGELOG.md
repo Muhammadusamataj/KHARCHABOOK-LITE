@@ -1,3 +1,7 @@
+## Windows 2.6.11 candidate
+
+- Fixed clipped details and wheel scrolling in Entry Preview and Add/Edit Expense. The dialog actions stay visible as details scroll.
+
 # Changelog
 
 ## Unreleased — Windows Quiet Precision
