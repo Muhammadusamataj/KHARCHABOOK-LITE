@@ -2,7 +2,7 @@
 
 Use codex/windows-template-durability over the reviewed PR #11 branch. Keep #11 separate. The dependent batch puts templates into existing backed-up SQLite metadata, offers confirmed browser import, and gives Merge an explicit non-overwriting option. No database schema version change. See PROGRESS.md for the verified template tests, Saved Filters PR #13, Supplier History PR #14, separate sync regression issue #12 and draft fix #15.
 
-Use disposable books to check a packaged Windows upgrade and rollback when authorized. Windows 2.6.14 sequence 26 and Android 1.0.9 sequence 10 remain the existing published baseline. Outstanding gates include Windows 150% scaling and timed entry, plus independent native Android receipt/PDF integrity, conflict/restore and signed in-place preservation. Keep user data and the prior release set protected. Do not start payable implementation ahead of the accounting design and core acceptance.
+The frozen unsigned package passed opening the same disposable books as the published package in both directions, including fresh-profile template recovery and encrypted Replace. Signed Settings upgrade and installer rollback remain pending. Windows 2.6.14 sequence 26 and Android 1.0.9 sequence 10 remain the existing published baseline. Outstanding gates include Windows 150% scaling and timed entry, plus independent native Android receipt/PDF integrity, conflict/restore and signed in-place preservation. Keep user data and the prior release set protected. Do not start payable implementation ahead of the accounting design and core acceptance.
 
 ## Windows Expense Templates checkpoint
 
