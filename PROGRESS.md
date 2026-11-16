@@ -1,3 +1,9 @@
+## Android 1.0.9 manual testing release — 2026-11-16
+
+Published [Android 1.0.9 testing](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/android-v1.0.9), build 109 and signed sequence 10. The APK, compact signed ZIP, manifest and detached signature were downloaded anonymously and matched their exact SHA-256 hashes. The compact ZIP carries the exact issued manifest, signature and build 109 APK. The full historical ZIP stays in local staging. Windows 2.6.13 remains Latest with the unchanged public Android 1.0.8 OTA feed.
+
+The owner's Vivo had the exact published build-108 APK and the matching release signing certificate. The owner reported pairing and zero pending entries. The exact compact ZIP was copied to Downloads and its hash verified on the device. The owner chose to install and verify independently. Live production-package upgrade and data preservation remain owner-unconfirmed. Existing native isolated-app results stand.
+
 ## Vivo native edit and file picker — 2026-11-16
 
 The isolated Vivo test package, build 109, ran against packaged Windows 2.6.13 and a disposable J: register. Android hardware Back closed Entry Preview. Windows-origin Edit was absent with permission disabled. Enabling the paired test device's register-edit permission exposed Edit. Saving an authorized amount change from Rs 5,000 to Rs 5,123 posted once, kept the ledger at two entries and changed the total from Rs 15,125 to Rs 15,248. The edit preserved the registered entry ID, original voucher V1, creation timestamp, expense date, receipt association and SHA-256. Windows recorded a phone-origin audit event. Register-edit permission was disabled again after the check.

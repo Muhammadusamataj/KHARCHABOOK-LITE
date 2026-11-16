@@ -1,3 +1,8 @@
+## Android 1.0.9 testing
+
+- Quiet Precision Android layout, Photo first, exact amount search, amount sorting and improved Wi-Fi rediscovery.
+- Signed build 109, sequence 10. Manual prerelease. Owner in-place verification pending.
+
 # Changelog
 
 ## Unreleased — Android Quiet Precision
