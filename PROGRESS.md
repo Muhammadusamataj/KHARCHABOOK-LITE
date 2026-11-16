@@ -1,3 +1,13 @@
+## Windows 2.6.13 stable — signed delivery
+
+[Windows 2.6.13](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.13) is public Latest, signed sequence 25. Frozen build commit `feae9fdfb48537c0c40ea857af6094213d66a1fa`. Setup SHA-256 `96dd719e1e837b9d5bf207e30540bf62b09fbdebec56deb816bbf4a775f3f858`.
+
+The final package passed daily entry, Save & New, Undo, receipt-byte integrity, voucher handling, dialog scrolling, all eight Settings tabs, Back Up Now, Verify, Merge and Replace. On the prior identical report implementation, the Excel and PDF fixtures both reconciled Rs 450,012,498 brought forward plus Rs 144,900 net to Rs 450,157,398. The signed Settings upgrade ran from 2.6.12 to 2.6.13 in Windows Sandbox. It preserved the original test database, vouchers, timestamps, totals, document and receipt bytes, settings and verified backups.
+
+The exact Latest feed was anonymously verified for Windows Setup and unchanged Android 1.0.8, build 108, sequence 9. A packaged Windows 2.6.10 client on the Windows host also verified the public HTTPS discovery and download of 2.6.12. The network-enabled Sandbox encountered a certificate-trust failure, so the actual 2.6.13 installation test used the signed folder and the public HTTPS checks ran separately.
+
+Release artifacts, issuance and evidence are under `J:/KharchaBook_Dev/release-2.6.13`. Keep the signed offline ZIP private because it carries historical releases. 2.6.12 remains available for recovery. The next Android package is a separate gate.
+
 ## Windows-first acceptance — 2026-11-16
 
 The exact public Windows 2.6.12 sequence-24 Setup payload passed the duplicate, receipt-viewer, filtered Excel/PDF and Project Tools workflows. Project Tools covered Needs Attention, budgets, contractor advances, construction progress photos and independent supporting documents. The signed 2.6.11 → 2.6.12 Settings upgrade and both hosted feed hashes were already verified.

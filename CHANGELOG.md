@@ -1,4 +1,4 @@
-## Windows 2.6.13 candidate
+## Windows 2.6.13 stable
 
 - Keep Save and Cancel clickable while notifications are visible. Undo stays clickable.
 
