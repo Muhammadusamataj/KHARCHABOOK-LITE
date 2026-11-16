@@ -1,3 +1,7 @@
+## Saved Filters checkpoint
+
+The `codex/windows-saved-filters` branch is based directly on `codex/windows-quiet-precision-integration` at 9354fd1. It keeps the existing filter semantics and ledger intact. The feature is unreleased, with seven Edge checks and screenshots recorded in PROGRESS.md and J:/kb-saved-filters-qa. Next audit Supplier History against the existing supplier picker and Reports. Keep template backup portability and the separate sync issue #12 out of this branch.
+
 ## Current release — Windows 2.6.14 and Android 1.0.9
 
 Shared GitHub Latest is https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.14 . Windows sequence 26 is issued. Android build 109 and sequence 10 are unchanged. Signed disposable Settings upgrade and both hosted feed checks passed. Exact Windows source is b9e555af66e78533127c4c9d0f54540da735a0bd. The private five-file set and test evidence are staged under J:/kb2614-candidate. Keep historical Windows signed ZIPs and combined source off the public repository. Owner should update through Windows Settings and check the four repaired dialogs. Keep prior releases and protected archives.

@@ -441,6 +441,7 @@ async function viewLedger(r){
       <select class="input" id="entrySort" aria-label="Sort entries">${Object.entries(ENTRY_SORTS).map(([value,label]) => `<option value="${value}" ${(f.sort || 'date') === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
       <button class="btn plain sm" id="clearDates" ${f.from || f.to || f.added ? '' : 'hidden'} title="Show matches from all dates, keeping your search">Clear date filters</button>
       <button class="btn plain sm" id="clearF" ${f.q || f.from || f.to || f.added || f.direction ? '' : 'hidden'}>Clear all</button>
+      ${!K.info.remote ? '<button type="button" class="btn plain sm" id="savedFilters">Saved filters</button>' : ''}
       <span class="spacer"></span><span class="faint" id="count" style="font-size:12.5px"></span>
     </div>
     <form class="quick qp-register-quick" id="quick" autocomplete="off" novalidate aria-label="Quick entry">
@@ -474,10 +475,118 @@ viewLedger.after = () => {
   ['from', 'to', 'added', 'entryType', 'entrySort'].forEach(id => { $('#' + id).onchange = upd; });
   $('#clearDates').onclick = () => { $('#from').value = $('#to').value = $('#added').value = ''; upd(); };
   $('#clearF').onclick = () => { $('#q').value = $('#from').value = $('#to').value = $('#added').value = $('#entryType').value = ''; upd(); };
+  $('#savedFilters')?.addEventListener('click', () => openSavedFilters(S.led.id, S.filters, preset => {
+    for (const [key,id] of Object.entries(REGISTER_FILTER_INPUTS)) $('#' + id).value = preset[key];
+    upd();
+  }));
   bindTable(); bindQuick();
   $('#tbody').addEventListener('click', e => { const v = e.target.closest('[data-vfilter]'); if (v){ $('#q').value = v.dataset.vfilter; upd(); } });
   if (S.highlight){ const tr = $(`tr[data-id="${CSS.escape(S.highlight)}"]`); if (tr){ tr.scrollIntoView({block:'center'}); tr.classList.add('flash'); } S.highlight = null; }
 };
+const REGISTER_FILTER_INPUTS = {q:'q',from:'from',to:'to',added:'added',direction:'entryType',sort:'entrySort'};
+
+function readSavedFilters(ledger){
+  const saved = store.get('saved_filters.' + ledger, []);
+  if (!Array.isArray(saved)) return [];
+  const validDate = value => {
+    if (value === '') return true;
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value + 'T00:00:00Z');
+    return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0,10) === value;
+  };
+  return saved.filter(item => {
+    const f = item?.filters;
+    return typeof item?.name === 'string' && item.name.trim() && item.name.length <= 80 &&
+      f && typeof f.q === 'string' && validDate(f.from) && validDate(f.to) &&
+      Object.hasOwn(ADDED_LABELS,f.added) && ['', 'expense','adjustment'].includes(f.direction) &&
+      Object.hasOwn(ENTRY_SORTS,f.sort);
+  });
+}
+
+function openSavedFilters(ledger, active, apply){
+  let presets = readSavedFilters(ledger);
+  const sheet = openSheet(`<div class="sheet qp-saved-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="savedFilterTitle">
+    <div class="sheet-head"><h2 id="savedFilterTitle">Saved filters</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-body">
+      <div class="field"><label for="savedFilterSelect">Filter for this register</label><select class="input" id="savedFilterSelect"></select></div>
+      <div class="actions">
+        <button type="button" class="btn" id="savedFilterLoad">Load</button>
+        <button type="button" class="btn plain" id="savedFilterDelete">Delete</button>
+      </div>
+      <div class="field"><label for="savedFilterName">Filter name</label><input class="input" id="savedFilterName" maxlength="80" autocomplete="off"></div>
+      <p class="hint" id="savedFilterStatus" role="status"></p>
+    </div>
+    <div class="sheet-foot">
+      <button type="button" class="btn" data-close>Close</button><span class="spacer"></span>
+      <button type="button" class="btn" id="savedFilterRename">Rename</button>
+      <button type="button" class="btn primary" id="savedFilterSave">Save current filters</button>
+    </div>
+  </div>`);
+  const find = id => $('#' + id, sheet);
+  const select = find('savedFilterSelect'), name = find('savedFilterName'), status = find('savedFilterStatus');
+  const load = find('savedFilterLoad'), remove = find('savedFilterDelete'), rename = find('savedFilterRename');
+  const selectedIndex = () => select.value === '' ? -1 : Number(select.value);
+  const selectionChanged = () => {
+    const index = selectedIndex();
+    name.value = index < 0 ? '' : presets[index].name;
+    load.disabled = remove.disabled = rename.disabled = index < 0;
+    status.textContent = '';
+  };
+  const refresh = (index = -1) => {
+    select.replaceChildren(new Option(presets.length ? 'Choose a saved filter' : 'No saved filters yet',''));
+    presets.forEach((preset,i) => select.add(new Option(preset.name,String(i))));
+    select.disabled = !presets.length;
+    select.value = index < 0 ? '' : String(index);
+    selectionChanged();
+  };
+  const write = (next,index,message) => {
+    try { localStorage.setItem('kb.saved_filters.' + ledger, JSON.stringify(next)); }
+    catch { status.textContent = 'Could not save filters in this browser.'; return; }
+    presets = next;
+    refresh(index);
+    status.textContent = message;
+  };
+  const uniqueName = (except = -1) => {
+    const label = name.value.trim();
+    if (!label){ status.textContent = 'Enter a name for the filter.'; name.focus(); return ''; }
+    if (presets.some((p,i) => i !== except && p.name.toLowerCase() === label.toLowerCase())){
+      status.textContent = 'A filter with this name already exists.';
+      name.focus();
+      return '';
+    }
+    return label;
+  };
+  select.onchange = selectionChanged;
+  find('savedFilterSave').onclick = () => {
+    const label = uniqueName();
+    if (!label) return;
+    const filters = Object.fromEntries(Object.keys(REGISTER_FILTER_INPUTS).map(key => [key,active[key] || (key === 'sort' ? 'date' : '')]));
+    write([...presets,{name:label,filters}],presets.length,'Filter saved');
+  };
+  load.onclick = () => {
+    const index = selectedIndex();
+    if (index < 0 || S.led?.id !== ledger) return;
+    apply(presets[index].filters);
+    closeSheet();
+  };
+  rename.onclick = () => {
+    const index = selectedIndex();
+    if (index < 0) return;
+    const label = uniqueName(index);
+    if (!label) return;
+    write(presets.map((p,i) => i === index ? {...p,name:label} : p),index,'Filter renamed');
+  };
+  remove.onclick = () => {
+    const index = selectedIndex();
+    if (index >= 0 && confirm('Delete saved filter “' + presets[index].name + '”?')){
+      write(presets.filter((_,i) => i !== index),-1,'Filter deleted');
+      name.focus();
+    }
+  };
+  refresh();
+  (select.disabled ? name : select).focus({preventScroll:true});
+}
+
 function bindQuick(){
   const f = $('#quick'); if (!f) return;
   const L = S.led, plot = L.type === 'plot', q = id => $('#' + id, f);
