@@ -1,3 +1,9 @@
+## Stable shared feed — Android 1.0.9 and Windows 2.6.13
+
+The owner reported the Vivo post-update checks were okay after manually installing the exact 1.0.9 build 109 APK. The already issued Android sequence 10 was promoted to the [shared GitHub Latest release](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/android-v1.0.9) alongside the exact Windows 2.6.13 sequence-25 assets. Older versioned releases and manual downloads remain available.
+
+Anonymous checks through the existing repository address used both applications' update verifiers. Android 1.0.8 selected 1.0.9 and downloaded the matching signed APK. Android 1.0.9 reported up to date. Windows 2.6.12 selected 2.6.13 and downloaded the matching Setup. Windows 2.6.13 reported up to date. Neither payload nor signed manifest changed during promotion. Evidence is on J: under Android-Live-109-Verif/public-testing.
+
 ## Android 1.0.9 manual testing release — 2026-11-16
 
 Published [Android 1.0.9 testing](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/android-v1.0.9), build 109 and signed sequence 10. The APK, compact signed ZIP, manifest and detached signature were downloaded anonymously and matched their exact SHA-256 hashes. The compact ZIP carries the exact issued manifest, signature and build 109 APK. The full historical ZIP stays in local staging. Windows 2.6.13 remains Latest with the unchanged public Android 1.0.8 OTA feed.
