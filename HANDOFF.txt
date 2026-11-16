@@ -4,7 +4,7 @@ Continue from `codex/android-quiet-precision-integration`. The integration inclu
 
 Unsigned preview build: `J:/KharchaBook_Archive/Disposable_Test_Work/Android-Quiet-Precision-Integration/android-candidate/android/app/build/outputs/apk/release/app-release-unsigned.apk`. The current package includes the rediscovery fix at `148a53a` and uses build 108 metadata for compilation only. The installed JDK 21 under `.jdks/jbr-21.0.11` completed the offline Gradle build using SDK 36.
 
-The separate KharchaBook Pairing Test package is installed on Vivo V2427 and includes Photo first. Native pairing stalled at the locked screen. After the owner unlocks and opens the test app, restart the packaged Windows listener on port 19056 with isolated `KHARCHABOOK_HOME` at the existing `vivo-native-review` folder on J: and create a fresh QR. Reuse the existing synthetic register. Production app and data are outside the test.
+The isolated KharchaBook Pairing Test package on Vivo V2427 passed real QR pairing, Photo first, keyboard, offline save, force-stop persistence, debug in-place build 108 to 109, and automatic Wi-Fi sync with the packaged Windows candidate. The same voucher, entry ID, creation timestamp and photo bytes reached Windows. See the latest PROGRESS.md checkpoint for data reconciliation and remaining device checks. Reuse the existing pairing and disposable Vivo Review Plot fixture on port 19056 for any follow-up. Keep the QR, phone snapshots and photos local. The production-signed Android and Windows upgrades for these branches remain separate release checks.
 
 ## Latest checkpoint — Windows native backup folder picker
 

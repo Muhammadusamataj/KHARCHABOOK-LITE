@@ -1,5 +1,15 @@
 # KharchaBook development progress
 
+## Vivo native Photo first and Windows sync — 2026-11-16
+
+**Physical Vivo V2427, disposable package:** The owner scanned a native QR and opened Vivo Review Plot. With the Windows test server stopped, Photo first opened the camera, the keyboard worked, and the owner saved a Rs 125 expense with the original photo. The Android SQLite snapshot confirmed one pending expense and one pending receipt while the confirmed register remained at Rs 15,000 and one entry.
+
+**In-place debug build 108 → 109:** Both APKs use the isolated test application ID and the same debug signing certificate. SQLite and original receipt checks matched before restart, after force-stop/reopen, and after installing build 109 over build 108 while the Windows test server stayed offline. The entry and operation IDs, V2, creation timestamp, pairing fingerprint and 3,960,554-byte receipt were preserved.
+
+**Direct Wi-Fi sync:** Restarting the packaged disposable Windows server and reopening the test app synced without re-pairing. Android marked the entry and receipt synced. Windows had two transactions, Rs 5,125 in expenses and Rs 15,125 including the opening balance. The original Windows V1 entry and its timestamp were unchanged. V2 retained its ID and creation timestamp. The one associated receipt downloaded through the Windows attachment endpoint matched the phone's original SHA-256: `66be0d55a591a008c722b47a4815a9e1b037415ca70bc30661be2702fc1a7f53`.
+
+Native screenshots and snapshots are retained locally in the disposable fixture. Physical repeat-sync was interrupted by the wireless debugging connection dropping. The Windows reconciliation found one copy of each record and the earlier browser repeat-sync test remains the retry evidence. Production-signed installation, native file picker, hardware Back, Windows-origin historical editing on-device and the 10–15 second entry target remain unverified.
+
 ## Android Quiet Precision integration — 2026-11-15
 
 The Android integration branch combines the draft Home, Register, Add/Edit, Detail and Settings layouts with amount sorting, exact amount/date/voucher search and Recently Added. A Home or Settings Add action asks which register to use when multiple registers exist. Description and amount are at the top of Add/Edit, with Save and Cancel always reachable in the browser at the checked phone dimensions. Register actions, supporting documents, receipt capture/picker, QR/PIN, Settings and signed-update controls still use the existing flows. Recently Added reads recorded timestamps without writing to the ledger.
