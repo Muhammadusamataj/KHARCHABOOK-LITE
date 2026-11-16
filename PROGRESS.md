@@ -1,3 +1,13 @@
+## Windows 2.6.14 — signed and published
+
+Frozen source `b9e555af66e78533127c4c9d0f54540da735a0bd`, Windows sequence 26. [GitHub Latest](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.14) publishes Setup SHA-256 `3c7662e40863677a41bb15be94439dd328b4d279643ab6baa8001a47f6a3402f` plus exact unchanged Android 1.0.9 / build 109 / sequence 10 assets.
+
+The disposable Settings upgrade 2.6.13 -> 2.6.14 passed with the real signed folder feed, Install and restart. It preserved the original database path, IDs, vouchers, creation timestamps, amounts, Rs 11,050 balance, receipt/document bytes, settings and manual backup. The pre-update backup verified. The restarted app reported up to date. The separately installed candidate passed all eight scroll interactions.
+
+The anonymous Latest endpoint returned all seven public assets with exact matching SHA-256. The Windows HTTPS provider discovered sequence 26, the trusted verifier and signed metadata selected 2.6.14 for 2.6.13, and Android's unchanged signed feed offers build 109 to build 108. Both current versions select no update. Disposable install and hosted verification are separate tests. The initial network reset and Android timeouts were recovered with validated HTTPS downloads and resume.
+
+Evidence and hashes: `J:/kb2614-candidate/anonymous-hosted-proof.json`, `J:/kb2614-candidate/signed-test/candidate.stdout`, and `J:/kb2614-candidate/five-file-review-hashes.json`. Five verified files are privately staged in `J:/kb2614-candidate/verified-five-file-stage`. The permanent delivery folder still requires a separate replacement decision. No owner Windows installation was changed. Owner confirmation of 2.6.14, actual 150% Windows scaling and remaining Android acceptance are open.
+
 ## Windows 2.6.14 — unsigned candidate verified
 
 Candidate Setup `J:/kb2614-candidate/KharchaBook-Lite-Setup-2.6.14-unsigned.exe`, SHA-256 `3c7662e40863677a41bb15be94439dd328b4d279643ab6baa8001a47f6a3402f`. The installer was built from `eb47d0210773aae263ef1f54f20c246ac3584261` with 2.6.14 app, NSIS and EXE metadata. This checkpoint records those exact version files.
