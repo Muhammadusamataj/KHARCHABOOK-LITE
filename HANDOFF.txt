@@ -1,3 +1,7 @@
+## Android signed release checkpoint
+
+Work from the private Android review checkout at J:/KharchaBook_Dev/GitHub-Android-Review. The frozen 1.0.9 build 109 is signed at sequence 10. Reuse the exact staged artifacts and the J: disposable device fixture. Preserve the published Windows 2.6.13 sequence 25 and Android 1.0.8 sequence 9 until the release-identity Android upgrade passes. See PROGRESS.md for hashes and native versus debug evidence.
+
 ## Android Quiet Precision integration
 
 Continue from `codex/android-quiet-precision-integration`. The integration includes the mobile layout from PR #8, the amount sort and exact search drafts, and the Recently Added query and routing from PR #4. Follow `PROGRESS.md` and `docs/ux-evidence/android-quiet-precision-integration/README.md` for browser verification and screenshot scope. Windows 2.6.9 sequence 20 remains the published Windows version. Android remains at 1.0.8 build 108, sequence 9. A new signed Android update needs unused version and sequence values and verification on a disposable phone.

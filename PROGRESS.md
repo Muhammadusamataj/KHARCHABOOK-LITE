@@ -1,3 +1,9 @@
+## Android signed 1.0.9 — physical upgrade pending
+
+The exact signed release is staged privately at `J:/KharchaBook_Archive/Disposable_Test_Work/Android-Quiet-Precision-Integration/next-unsigned-9d570d0/signed-seq10`. Android 1.0.9 build 109 and signed-update sequence 10 are already issued. APK SHA-256 `f287564afaeb0fc7679a5e76ec0bbc0cab4fa5ac35e66519d80d55b533562067`. The 1.0.8 and 1.0.9 package certificates match. Signed manifest, ZIP, exact APK bytes and tampering rejection passed with the existing app verifier.
+
+The separate Vivo test package already passed QR, Photo first, keyboard, offline process restart, debug in-place upgrade, pairing preservation, exact receipt bytes and repeated Wi-Fi sync. The real release-identity 1.0.8 → 1.0.9 in-place check is still pending on the separate test phone. Its synthetic Windows fixture, sample receipt and local signed test ZIP are ready on J:. Keep the current Android feed at the verified public 1.0.8 build 108 sequence 9 until Android acceptance. Windows 2.6.13 sequence 25 is independently public and verified.
+
 # KharchaBook development progress
 
 ## Vivo native Photo first and Windows sync — 2026-11-16
