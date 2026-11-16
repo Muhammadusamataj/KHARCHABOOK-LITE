@@ -1,6 +1,6 @@
 ## Android signed release checkpoint
 
-Work from the private Android review checkout at J:/KharchaBook_Dev/GitHub-Android-Review. The frozen 1.0.9 build 109 is signed at sequence 10. Reuse the exact staged artifacts and the J: disposable device fixture. Preserve the published Windows 2.6.13 sequence 25 and Android 1.0.8 sequence 9 until the release-identity Android upgrade passes. See PROGRESS.md for hashes and native versus debug evidence.
+Work from the private Android review checkout at J:/KharchaBook_Dev/GitHub-Android-Review. The frozen 1.0.9 build 109 is signed at sequence 10. Reuse the exact staged artifacts and the J: disposable device fixture. Preserve the published Windows 2.6.13 sequence 25 and Android 1.0.8 sequence 9 until the release-identity Android upgrade passes. See PROGRESS.md for hashes and native versus debug evidence. Native Back, permission-controlled Windows-origin editing and DocumentsUI receipt delivery now pass in the separate Vivo test app. The owner has no separate phone for the production package upgrade.
 
 ## Android Quiet Precision integration
 

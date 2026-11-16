@@ -1,3 +1,11 @@
+## Vivo native edit and file picker — 2026-11-16
+
+The isolated Vivo test package, build 109, ran against packaged Windows 2.6.13 and a disposable J: register. Android hardware Back closed Entry Preview. Windows-origin Edit was absent with permission disabled. Enabling the paired test device's register-edit permission exposed Edit. Saving an authorized amount change from Rs 5,000 to Rs 5,123 posted once, kept the ledger at two entries and changed the total from Rs 15,125 to Rs 15,248. The edit preserved the registered entry ID, original voucher V1, creation timestamp, expense date, receipt association and SHA-256. Windows recorded a phone-origin audit event. Register-edit permission was disabled again after the check.
+
+Android DocumentsUI selected a 181-byte synthetic PNG. The Windows download matched SHA-256 `52ad83ecb9fff7c9585ac05b65da90cdc78318510e5328500afa47946e2da63b`. The existing receipt remained attached, and the picker did not alter entries or totals. Follow-up receipt and independent document preview did not complete before wireless debugging disconnected.
+
+The owner confirmed the Vivo is the only available phone. These results use the isolated test application ID. The exact production-identity 1.0.8 to 1.0.9 signed upgrade remains unverified. Android 1.0.9 build 109 sequence 10 stays staged. The public Android feed continues to serve 1.0.8.
+
 ## Android signed 1.0.9 — physical upgrade pending
 
 The exact signed release is staged privately at `J:/KharchaBook_Archive/Disposable_Test_Work/Android-Quiet-Precision-Integration/next-unsigned-9d570d0/signed-seq10`. Android 1.0.9 build 109 and signed-update sequence 10 are already issued. APK SHA-256 `f287564afaeb0fc7679a5e76ec0bbc0cab4fa5ac35e66519d80d55b533562067`. The 1.0.8 and 1.0.9 package certificates match. Signed manifest, ZIP, exact APK bytes and tampering rejection passed with the existing app verifier.
