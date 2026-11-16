@@ -1,3 +1,13 @@
+## Windows 2.6.14 — unsigned candidate verified
+
+Candidate Setup `J:/kb2614-candidate/KharchaBook-Lite-Setup-2.6.14-unsigned.exe`, SHA-256 `3c7662e40863677a41bb15be94439dd328b4d279643ab6baa8001a47f6a3402f`. The installer was built from `eb47d0210773aae263ef1f54f20c246ac3584261` with 2.6.14 app, NSIS and EXE metadata. This checkpoint records those exact version files.
+
+In network-disabled Windows Sandbox, the actual unsigned Setup upgraded a disposable, populated 2.6.13 installation. It retained the database path, ledger and entry IDs, timestamps, voucher V8, both entries, Rs 11,050 closing balance, linked receipt and independent supporting document SHA-256 values. It produced a verified two-entry pre-upgrade backup and retained the old rollback executable. All eight wheel/keyboard/reachability cases passed against the newly installed app. Logs and screenshots are in `J:/kb2614-candidate/sandbox-evidence`. This was a Setup upgrade. The signed Settings upgrade remains pending.
+
+In the separate fast-entry benchmark, three General Quick Entry runs took 2.596–3.785 seconds. Three Plot Add Expense runs with a supplied local receipt took 4.728–5.208 seconds. All six rows appeared once, and the Plot receipt bytes matched on download. `J:/kb2613-timing/timing.json` records the 110 ms input pacing and synthetic balances. The automated benchmark excludes human decision and OS file-search time. Owner timing and actual 150% Windows scaling remain open.
+
+Published 2.6.13 / sequence 25 and Android 1.0.9 / sequence 10 remain in place. The 2.6.14 candidate is unsigned. Signing sequence is unassigned pending the authorized final issuance check. No host Windows app or financial data was modified.
+
 ## Windows project dialogs — scroll fix verified in disposable preview
 
 Owner reported clipping in Supporting Documents, Project File, Construction Schedule and Contractor Agreements. In the unmodified 2.6.13 package, all eight dialog/viewport cases missed their lower actions. The outer dialogs clipped overflow without bounded scrolling content. Project File's grid also compressed sections that clip their own overflow when the body shrank.

@@ -1,3 +1,7 @@
+## Current Windows checkpoint — 2.6.14 candidate passes disposable Setup
+
+Unsigned scroll-fix Setup and exact candidate evidence are in J:/kb2614-candidate. The disposable test preserved financial data and both attachment hashes, verified the pre-upgrade backup, and passed eight installed-app scroll cases. The next release action needs authorization for signing, then the actual signed Settings upgrade and the shared feed retaining exact Android 1.0.9 assets. See PROGRESS.md. The production 2.6.13 release and its sequence 25 remain unchanged.
+
 ## Current Windows checkpoint — project dialog scrolling
 
 Owner reported four affected entry points in Windows 2.6.13. The fix and regression test are on the Windows UX review branch. Eight baseline failures became eight passes in a patched copy of the exact 2.6.13 package on J:. See PROGRESS.md and J:/kb2613-scroll-check for checks and screenshots. The issued 2.6.13 / sequence 25 release remains unchanged. Do not rebuild it with different bytes under the same version/sequence. A separately authorized and versioned signed update is needed to deliver this fix to the installed app.
