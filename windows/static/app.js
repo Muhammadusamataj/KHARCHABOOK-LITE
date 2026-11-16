@@ -919,26 +919,20 @@ function normalizeExpenseTemplate(value){
     if (rate_basis && (parsedRate === null || gross !== KBRateBasis.purchaseGross(parsedQty.qty,parsedRate,rate_basis))) return null;
   } catch { return null; }
   const supplierLimits=[150,150,60,60,200,500,2000];
-  return {name, description, category:field(value.category,200), amount, qty, rate, rate_basis,
+  const decimal = n => new Intl.NumberFormat('en-US',{useGrouping:false,maximumSignificantDigits:21}).format(n);
+  return {name, description, category:field(value.category,200),
+    amount:gross === null ? '' : String(gross),
+    qty:decimal(parsedQty.qty) + (parsedQty.unit ? ' ' + parsedQty.unit : ''),
+    rate:parsedRate === null ? '' : decimal(parsedRate),rate_basis,
     discount:{mode,value:mode ? discountValue : ''}, direction:value.direction || 'expense',
     plot_acquisition:value.plot_acquisition === true,
     supplier:Object.fromEntries(supplierKeys.map((key,i)=>[key,field(value.supplier?.[key],supplierLimits[i])]))};
 }
 
-function readExpenseTemplates(){
+function readBrowserExpenseTemplates(){
   // The unfinished local build used the already-prefixed key through store.get().
   const raw = store.get(TEMPLATE_STORE_KEY,undefined) ?? store.get('kb.expense_templates',[]);
   return Array.isArray(raw) ? raw.slice(0,TEMPLATE_LIMIT).map(normalizeExpenseTemplate).filter(Boolean) : [];
-}
-
-function writeExpenseTemplates(templates){
-  try {
-    localStorage.setItem('kb.' + TEMPLATE_STORE_KEY,JSON.stringify(templates));
-    return true;
-  } catch {
-    toast({text:'Templates could not be saved in this browser.',err:true});
-    return false;
-  }
 }
 
 async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
@@ -967,7 +961,9 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
           <div class="actions c6"><button type="button" class="btn sm" id="exTplLoad" disabled>Load Template</button>
             <button type="button" class="btn plain sm danger" id="exTplClear" disabled>Clear All Templates</button></div>
           <div class="field c6"><label for="exTplName">Template name</label><input class="input" id="exTplName" maxlength="80"></div>
-          <div class="actions c6"><button type="button" class="btn sm" id="exTplSave">Save as Template</button></div>
+          <div class="actions c6"><button type="button" class="btn sm" id="exTplSave" disabled>Save as Template</button>
+            <button type="button" class="btn plain sm" id="exTplImport" hidden>Import browser templates</button></div>
+          <p class="hint c6" id="exTplStatus" role="status"></p>
         </div>
       </details>` : ''}
       <div class="field ac c6"><label for="exDesc">Description</label><input class="input" id="exDesc" name="description" maxlength="500" placeholder="e.g. Cement 50 bags, School fee" value="${esc(v.description)}" required><div class="ac-list" role="listbox"></div></div>
@@ -1162,17 +1158,54 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   ['exDesc','exAmt'].forEach(id => F(id).addEventListener('input', () => F(id).classList.remove('invalid')));
   if (F('exTemplates')){
     const name = F('exTplName'), select = F('exTplSelect'), load = F('exTplLoad'), clear = F('exTplClear'), save = F('exTplSave');
-    let templates = readExpenseTemplates();
+    const importButton = F('exTplImport'), status = F('exTplStatus');
+    const browserTemplates = readBrowserExpenseTemplates();
+    let revision = null, templates = [], busy = false;
+    const refreshControls = () => {
+      select.disabled = clear.disabled = busy || !templates.length;
+      load.disabled = busy || select.value === '';
+      save.disabled = importButton.disabled = busy || revision === null;
+    };
+    const reloadTemplates = async () => {
+      busy = true; refreshControls();
+      try {
+        const saved = await api('expense-templates');
+        revision = saved.revision; templates = saved.items;
+        refreshTemplates();
+      } catch (err){
+        revision = null;
+        status.textContent = err.message;
+      } finally { busy = false; refreshControls(); }
+    };
+    const writeTemplates = async (next,selected,message) => {
+      if (busy || revision === null) return false;
+      busy = true; refreshControls();
+      try {
+        const saved = await api('expense-templates',{method:'POST',body:JSON.stringify({revision,items:next})});
+        revision = saved.revision; templates = saved.items;
+        refreshTemplates(selected);
+        status.textContent = message;
+        return true;
+      } catch (err){
+        if (err.status === 409) await reloadTemplates();
+        status.textContent = err.message;
+        return false;
+      } finally { busy = false; refreshControls(); }
+    };
     const refreshTemplates = (selected = '') => {
       select.replaceChildren(new Option(templates.length ? 'Choose a template' : 'No saved templates',''));
       templates.forEach((template,index)=>select.add(new Option(template.name,String(index))));
       select.value = selected;
-      select.disabled = clear.disabled = !templates.length;
-      load.disabled = select.value === '';
+      refreshControls();
     };
     refreshTemplates();
-    select.onchange = () => { load.disabled = select.value === ''; };
-    save.onclick = () => {
+    importButton.hidden = !browserTemplates.length;
+    F('exTemplates').addEventListener('toggle', () => {
+      if (F('exTemplates').open && !busy) reloadTemplates();
+    });
+    select.onchange = refreshControls;
+    save.onclick = async () => {
+      if (busy || revision === null) return;
       if (!name.value.trim()){ name.focus(); return; }
       const plot = findLedger(lid).type === 'plot';
       const template = normalizeExpenseTemplate({
@@ -1183,7 +1216,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
         supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value]))
       });
       if (!template){ toast({text:'Check the description, amount, discount and rate fields before saving a template.',err:true}); return; }
-      const updated = readExpenseTemplates();
+      const updated = [...templates];
       const existing = updated.findIndex(t=>t.name.toLowerCase() === template.name.toLowerCase());
       if (existing >= 0 && !confirm('Replace template “' + updated[existing].name + '”?')) return;
       if (existing < 0 && updated.length >= TEMPLATE_LIMIT){
@@ -1191,11 +1224,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
         return;
       }
       if (existing < 0) updated.unshift(template); else updated[existing] = template;
-      if (writeExpenseTemplates(updated)){
-        templates = updated;
-        refreshTemplates(String(Math.max(existing,0)));
-        toast({text:'Template saved'});
-      }
+      await writeTemplates(updated,String(Math.max(existing,0)),'Template saved');
     };
     load.onclick = () => {
       const template = select.value === '' ? null : templates[Number(select.value)];
@@ -1224,13 +1253,24 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       F('exTemplates').open = false;
       F('exDesc').focus({preventScroll:true});
     };
-    clear.onclick = () => {
-      if (confirm('Delete all saved expense templates from this browser?') && writeExpenseTemplates([])){
-        templates = [];
+    clear.onclick = async () => {
+      if (confirm('Delete all expense templates from these books?') &&
+          await writeTemplates([],'','Templates cleared')){
         name.value = '';
-        refreshTemplates();
         F('exTemplates').querySelector('summary').focus();
-        toast({text:'Templates cleared'});
+      }
+    };
+    importButton.onclick = async () => {
+      if (busy || revision === null) return;
+      const next = [...templates];
+      for (const template of browserTemplates){
+        if (next.length < TEMPLATE_LIMIT &&
+            !next.some(t=>t.name.toLowerCase()===template.name.toLowerCase())) next.push(template);
+      }
+      const count = next.length-templates.length;
+      if (!count){ status.textContent = 'No new browser templates to import.'; return; }
+      if (confirm('Import '+count+' browser templates? Existing templates and browser originals will be kept.')){
+        await writeTemplates(next,'','Imported '+count+' browser templates.');
       }
     };
     name.addEventListener('keydown', event => {
