@@ -1,3 +1,11 @@
+## Windows bulk phone sync — issue #12 fixed in disposable tests, unreleased
+
+The frozen Windows 2.6.14 backend timed out at 30 seconds on the 200-operation push after pulling a 5,000-row register. Each operation previously opened a separate SQLite connection and committed separately. On protected live writes, each commit also invokes the recovery-copy hook.
+
+The separate Windows fix processes one direct request in one transaction, with a savepoint for each operation. Validation failures discard only their own partial writes. An unexpected exception aborts the unacknowledged batch. Expenses, voucher updates, audit events and operation confirmations commit together. The recovery hook runs once after a committed batch. Replay does not create extra entries, audit rows or recovery copies. The protocol, credentials, limits and ordinary single-operation behavior remain compatible. The relay environment was untouched.
+
+Sixteen focused backend tests passed. The 5,000-entry pull took 383 ms and the 200-entry push plus exact replay and recovery took 1,138 ms in the disposable run. All 200 rows, operation IDs and original vouchers reconciled to Rs 20,100. The recovery archive verified with 5,200 expenses and replay produced no extra checkpoint. Tests also covered validation and unexpected failure rollback, lost replies, revoked/invalid requests, receipts, historical edits, voucher ownership and KB-22. Evidence: `J:/kb-bulk-sync-qa/focused.log`. Stable feeds remain Windows 2.6.14/26 and Android 1.0.9/109/10. Device acceptance and new signed upgrade remain pending.
+
 ## Windows 2.6.14 — signed and published
 
 Frozen source `b9e555af66e78533127c4c9d0f54540da735a0bd`, Windows sequence 26. [GitHub Latest](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.14) publishes Setup SHA-256 `3c7662e40863677a41bb15be94439dd328b4d279643ab6baa8001a47f6a3402f` plus exact unchanged Android 1.0.9 / build 109 / sequence 10 assets.

@@ -403,38 +403,56 @@ class Engine:
  def _source(self,dev):return 'phone:'+dev['id'][:8]
  def _push(self,dev,b):
   ops=b.get('ops') or []
+  if not isinstance(ops,list):raise SyncError('bad_request')
   if len(ops)>MAX_OPS:raise SyncError('too_many')
   with self.lock:
    current=self.device(dev['id'])
    if not current or current.get('revoked_at') or current.get('key')!=dev.get('key'):
     raise SyncError('revoked',403)
-   return {'results':[self._apply(current,op,direct=True) for op in ops]}
+   return {'results':self._apply_batch(current,ops,direct=True) if ops else []}
+
  def _apply(self,dev,op,direct=False):
-  oid=str(op.get('op_id') or '');kind=str(op.get('kind') or '')
-  if not re.fullmatch(r'[0-9a-f]{32}',oid):return {'op_id':oid,'status':'failed','error':'Bad operation id.'}
+  return self._apply_batch(dev,[op],direct)[0]
+
+ def _apply_batch(self,dev,ops,direct):
+  # The rows and operation confirmations commit together. Recovery runs once
+  # after the batch commits, before the caller sends the confirmed results.
   c=self.connect()
   try:
    ensure(c);c.execute('BEGIN IMMEDIATE')
-   done=c.execute('SELECT result,device_id FROM sync_ops WHERE op_id=?',(oid,)).fetchone()
-   if done:
-    c.rollback()
-    if done['device_id']!=dev['id']:return {'op_id':oid,'status':'failed','error':'Operation belongs to another device.'}
-    r=json.loads(done[0]);r['replayed']=True;return r
-   try:
-    if kind=='create':res=self._create(c,dev,op.get('expense') or {})
-    elif kind=='edit' or (direct and kind=='edit_register'):res=self._edit(c,dev,op)
-    elif kind=='assign_voucher':res=self._assign(c,dev,op)
-    else:res={'status':'failed','error':'Unknown operation.'}
-   except store.Invalid as e:res={'status':'failed','error':str(e)}
-   res['op_id']=oid
-   if res['status'] in('ok','conflict'):      # a conflict is a final answer too; "failed" may be retried after a fix
-    c.execute('INSERT INTO sync_ops(op_id,device_id,kind,entity_id,result,at) VALUES (?,?,?,?,?,?)',(oid,dev['id'],kind,res.get('id'),json.dumps(res),store.now()))
+   results=[self._apply_operation(c,dev,op,direct) for op in ops]
+   if any(r['status'] in ('ok','conflict') and not r.get('replayed') for r in results):
     c.commit()
    else:c.rollback()
-   return res
+   return results
   except Exception:
    c.rollback();raise
   finally:c.close()
+
+ def _apply_operation(self,c,dev,op,direct):
+  if not isinstance(op,dict):return {'op_id':'','status':'failed','error':'Bad operation.'}
+  oid=str(op.get('op_id') or '');kind=str(op.get('kind') or '')
+  if not re.fullmatch(r'[0-9a-f]{32}',oid):return {'op_id':oid,'status':'failed','error':'Bad operation id.'}
+  done=c.execute('SELECT result,device_id FROM sync_ops WHERE op_id=?',(oid,)).fetchone()
+  if done:
+   if done['device_id']!=dev['id']:return {'op_id':oid,'status':'failed','error':'Operation belongs to another device.'}
+   r=json.loads(done[0]);r['replayed']=True;return r
+  c.execute('SAVEPOINT sync_operation')
+  try:
+   if kind=='create':res=self._create(c,dev,op.get('expense') or {})
+   elif kind=='edit' or (direct and kind=='edit_register'):res=self._edit(c,dev,op)
+   elif kind=='assign_voucher':res=self._assign(c,dev,op)
+   else:res={'status':'failed','error':'Unknown operation.'}
+  except store.Invalid as e:res={'status':'failed','error':str(e)}
+  res['op_id']=oid
+  if res['status'] in ('ok','conflict'):
+   # A conflict is final for this operation ID. Validation failures may be retried.
+   c.execute('INSERT INTO sync_ops(op_id,device_id,kind,entity_id,result,at) VALUES (?,?,?,?,?,?)',
+    (oid,dev['id'],kind,res.get('id'),json.dumps(res),store.now()))
+  else:c.execute('ROLLBACK TO sync_operation')
+  c.execute('RELEASE sync_operation')
+  return res
+
  def _create(self,c,dev,x):
   eid=str(x.get('id') or '')
   if not re.fullmatch(r'[0-9a-f]{32}',eid):raise store.Invalid('Bad entry id.')

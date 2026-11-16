@@ -1,3 +1,7 @@
+## Unreleased
+
+- Windows: Process direct Android sync batches in one protected commit, keeping per-operation validation and idempotent retries.
+
 ## Windows 2.6.14 — 2026-11-16
 
 - Windows: Fixed mouse and keyboard scrolling in Supporting Documents, Project File, Construction Schedule and Contractor Agreements. Dialog actions stay reachable while long content scrolls, and Project File sections keep their full height.
