@@ -8,7 +8,9 @@
 
 **Direct Wi-Fi sync:** Restarting the packaged disposable Windows server and reopening the test app synced without re-pairing. Android marked the entry and receipt synced. Windows had two transactions, Rs 5,125 in expenses and Rs 15,125 including the opening balance. The original Windows V1 entry and its timestamp were unchanged. V2 retained its ID and creation timestamp. The one associated receipt downloaded through the Windows attachment endpoint matched the phone's original SHA-256: `66be0d55a591a008c722b47a4815a9e1b037415ca70bc30661be2702fc1a7f53`.
 
-Native screenshots and snapshots are retained locally in the disposable fixture. Physical repeat-sync was interrupted by the wireless debugging connection dropping. The Windows reconciliation found one copy of each record and the earlier browser repeat-sync test remains the retry evidence. Production-signed installation, native file picker, hardware Back, Windows-origin historical editing on-device and the 10–15 second entry target remain unverified.
+Native screenshots and snapshots are retained locally in the disposable fixture. After reconnecting wireless debugging, a second launch on the same physical Vivo authenticated to the packaged Windows server. The repeat sync left the Windows register at two entries, Rs 5,125 in expenses and Rs 15,125 total. The synced expense retained V2 and its creation timestamp, with exactly one receipt whose downloaded SHA-256 still matched. Production-signed installation, native file picker, hardware Back, Windows-origin historical editing on-device and the 10–15 second entry target remain unverified.
+
+The unsigned Android 1.0.9 build 109 candidate is staged under the Android integration test root at `next-unsigned-9d570d0`. The APK metadata reports the regular application ID, and all seven packaged web assets matched both the previously reviewed unsigned preview and the debug app run on Vivo. SHA-256 `3945ac94238434f99c75f11d9469d0dbfd2f3027c48928a79fc497a5039d1cc0`. The build version is provisional until the authorized issuance check. No signing sequence was issued.
 
 ## Android Quiet Precision integration — 2026-11-15
 
