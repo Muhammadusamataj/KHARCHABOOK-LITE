@@ -330,11 +330,16 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .qp-register-page .qp-entries-context { display:none; }
 }
 
-/* Keep the actions visible while long entry details scroll inside the dialog. */
-.qp-expense-sheet,.qp-entry-preview { display:flex; flex-direction:column; }
-.qp-expense-sheet > .sheet-head,.qp-expense-sheet > .sheet-foot,
-.qp-entry-preview > .sheet-head,.qp-entry-preview > .sheet-foot { flex:none; }
-.qp-expense-sheet > .sheet-body,.qp-entry-preview > .sheet-body { min-height:0; overflow:auto; }
+/* Keep dialog actions visible while long forms and records scroll. */
+:is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet) {
+  display:flex; flex-direction:column;
+}
+:is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet) > :is(.sheet-head,.sheet-foot) {
+  flex:none;
+}
+:is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet) > .sheet-body {
+  min-height:0; overflow:auto;
+}
 
 /* Expense workspace: intentionally structured modal, without changing existing form logic. */
 .qp-expense-sheet {
@@ -726,7 +731,7 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-projectfile-header h2{font-size:24px;font-weight:720;letter-spacing:-.043em}
 .qp-projectfile-header p{font-size:12px;line-height:1.5;margin-top:6px}
 .qp-projectfile-kicker{display:block;color:var(--accent-text);font-size:10px;letter-spacing:.13em;font-weight:760;margin-bottom:8px}
-.qp-projectfile-body{display:grid;gap:18px;padding:21px 25px 24px;min-width:0}
+.qp-projectfile-body{display:grid;grid-auto-rows:max-content;align-content:start;gap:18px;padding:21px 25px 24px;min-width:0}
 .qp-projectfile-intro{border:1px solid var(--line);background:var(--surface-2);border-radius:15px;padding:19px 21px}
 .qp-projectfile-intro h3{font-size:20px;font-weight:720;letter-spacing:-.032em;margin:0 0 7px}
 .qp-projectfile-intro p{font-size:12px;color:var(--text-2);line-height:1.55;max-width:72ch;margin:0}

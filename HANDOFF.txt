@@ -1,3 +1,7 @@
+## Current Windows checkpoint — project dialog scrolling
+
+Owner reported four affected entry points in Windows 2.6.13. The fix and regression test are on the Windows UX review branch. Eight baseline failures became eight passes in a patched copy of the exact 2.6.13 package on J:. See PROGRESS.md and J:/kb2613-scroll-check for checks and screenshots. The issued 2.6.13 / sequence 25 release remains unchanged. Do not rebuild it with different bytes under the same version/sequence. A separately authorized and versioned signed update is needed to deliver this fix to the installed app.
+
 ## Current Windows-first checkpoint
 
 Use the private review checkout at J:/KharchaBook_Dev/GitHub-Review. Keep current review source, staging and tests on J:. The transferred legacy project remains separate. The shared Latest release serves the exact Windows 2.6.13 sequence 25 and Android 1.0.9 sequence 10 feeds. The notification correction and signed Settings upgrade passed. Use J:/KharchaBook_Dev/release-2.6.13 for the verified release and evidence. See PROGRESS.md for focused test evidence and use short disposable data paths for backup verification.

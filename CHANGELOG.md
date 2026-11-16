@@ -1,3 +1,7 @@
+## Unreleased
+
+- Windows: Fixed mouse and keyboard scrolling in Supporting Documents, Project File, Construction Schedule and Contractor Agreements. Dialog actions stay reachable while long content scrolls, and Project File sections keep their full height.
+
 ## Windows 2.6.13 stable
 
 - Keep Save and Cancel clickable while notifications are visible. Undo stays clickable.

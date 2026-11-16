@@ -1,3 +1,11 @@
+## Windows project dialogs — scroll fix verified in disposable preview
+
+Owner reported clipping in Supporting Documents, Project File, Construction Schedule and Contractor Agreements. In the unmodified 2.6.13 package, all eight dialog/viewport cases missed their lower actions. The outer dialogs clipped overflow without bounded scrolling content. Project File's grid also compressed sections that clip their own overflow when the body shrank.
+
+The preview reuses the 2.6.13 executable with four changed frontend assets. All eight focused cases passed at 1280x720 light and 1024x600 dark: mouse wheel, keyboard Home/Page Down, visible header/footer Close and the lower form control. Ledger items, voucher and total matched before/after. Entry Preview and General Expense, plus project budget, linked contractor advance, milestone/progress photo and independent document SHA-256 checks passed in the same preview.
+
+Evidence is in `J:/kb2613-scroll-check` (before.log, fixed.log, expense-regression.log, tools-regression.log, before-images and fixed-images). This is source and disposable preview verification. Published 2.6.13 remains the baseline, and a separately versioned signed update and owner confirmation are pending. Actual 150% Windows scaling is a separate check.
+
 ## Stable shared feed — Android 1.0.9 and Windows 2.6.13
 
 The owner reported the Vivo post-update checks were okay after manually installing the exact 1.0.9 build 109 APK. The already issued Android sequence 10 was promoted to the [shared GitHub Latest release](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/android-v1.0.9) alongside the exact Windows 2.6.13 sequence-25 assets. Older versioned releases and manual downloads remain available.
