@@ -91,10 +91,20 @@ export class SyncEngine {
   async unpair() { for (const k of ['device_key', 'device_id']) await this.store.db.run('DELETE FROM meta WHERE key=?', [k]); this.onChange(); }
 
   // ---- sealed request
+  async _reserveCounters(m, count = 1) {
+    const first = Math.max((this._ctr || 0) + 1, Number(m.ctr || 0) + 1, Date.now());
+    this._ctr = first + count - 1;
+    // Persist the high-water mark before sending any request, including a subnet probe.
+    await this.store.setMeta('ctr', this._ctr);
+    return first;
+  }
   async call(route, body = {}, { base = null, timeout = 30000, m = null } = {}) {
     m = m || await this.store.metaAll();
     if (!m.device_key) throw new SyncStop('not_paired');
-    const ctr = this._ctr = Math.max((this._ctr || 0) + 1, Number(m.ctr || 0) + 1, Date.now()); m.ctr = ctr; await this.store.setMeta('ctr', ctr);   // always increasing, even across restarts and clock changes
+    const ctr = await this._reserveCounters(m);
+    return this._send(route, body, { base, timeout, m, ctr });
+  }
+  async _send(route, body, {base, timeout, m, ctr}) {
     const key = unb64(m.device_key);
     const env = await seal(key, { ctr, protocol: PROTOCOL, route, body }, 'kbsync1|req|' + m.device_id);
     let r;
@@ -117,13 +127,19 @@ export class SyncEngine {
   async connect() {
     const m = await this.store.metaAll();
     if (!m.device_key) throw new SyncStop('not_paired');
-    const check = async (base, timeout) => { const h = await this.call('hello', {}, { base, timeout }); if (h.server_id !== m.server_id) throw new SyncStop('wrong_computer'); return h; };
+    const check = async (base, timeout, ctr) => {
+      const h = ctr === undefined ? await this.call('hello', {}, {base, timeout, m})
+        : await this._send('hello', {}, {base, timeout, m, ctr});
+      if (h.server_id !== m.server_id) throw new SyncStop('wrong_computer');
+      return h;
+    };
     try { return await check(m.base, 5000); } catch (e) { if (e instanceof SyncStop) throw e; }
     const mm = /^http:\/\/(\d+\.\d+\.\d+)\.(\d+):(\d+)$/.exec(m.base || ''); if (!mm) throw new SyncStop('unreachable');
     this.progress = 'Looking for the computer…'; this.onChange();
     const hosts = []; for (let i = 1; i < 255; i++) if (String(i) !== mm[2]) hosts.push(`http://${mm[1]}.${i}:${mm[3]}`);
+    let probeCounter = await this._reserveCounters(m, hosts.length);
     let found = null, stop = null;
-    const worker = async () => { while (hosts.length && !found && !stop) { const base = hosts.shift(); try { const h = await check(base, 1500); found = { base, h }; } catch (e) { if (e instanceof SyncStop && e.code !== 'bad_reply') stop = e; } } };
+    const worker = async () => { while (hosts.length && !found && !stop) { const base = hosts.shift(); try { const h = await check(base, 1500, probeCounter++); found = { base, h }; } catch (e) { if (e instanceof SyncStop && e.code !== 'bad_reply') stop = e; } } };
     await Promise.all(Array.from({ length: 24 }, worker));
     if (stop) throw stop;
     if (!found) throw new SyncStop('unreachable');

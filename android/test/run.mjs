@@ -39,7 +39,14 @@ async function http(url, body, timeout) {
   const u = new URL(url); net.calls++; net.seen.push(JSON.stringify(body));
   if (!net.up || u.hostname !== net.address) throw new Error('network unreachable');
   if (net.calls > net.failAfter) throw new Error('connection lost');
-  const r = await fetch(PC + u.pathname, { method: 'POST', headers: { 'X-KB': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout || 30000) });
+  let r;
+  try {
+    r = await fetch(PC + u.pathname, { method: 'POST', headers: { 'X-KB': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout || 30000) });
+    net.lastReachable = String(r.status);
+  } catch (error) {
+    net.lastReachable = error.name;
+    throw error;
+  }
   const data = await r.json();
   if (net.dropReplies > 0) { net.dropReplies--; throw new Error('reply lost'); }
   return { status: r.status, data };
@@ -157,10 +164,16 @@ test('receipts (JPG and PDF) arrive byte-identical and attach to the right entry
   assert.equal((await sync()).ok, true); assert.equal((await store.filesFor(i2[0]))[0].status, 'failed');
   assert.equal((await pc('GET', `/api/expense/${i2[0]}/attachments`)).data.items.length, 0);
 });
-test('computer address change is followed automatically; a wrong computer is not trusted', async () => {
+test('computer address change follows the same authenticated computer', async () => {
   net.address = '10.0.0.77';
-  const r = await sync(); assert.equal(r.ok, true, r.error); assert.equal(await store.meta('base'), `http://10.0.0.77:${port}`);
+  net.lastReachable = null;
+  const r = await sync(); assert.equal(r.ok, true, `${r.error} (reachable address: ${net.lastReachable || 'never probed'})`); assert.equal(await store.meta('base'), `http://10.0.0.77:${port}`);
   assert.ok(net.calls > 20, 'the subnet was searched');
+  const persisted = await store.meta('ctr');
+  await restartPhone();
+  assert.equal((await sync()).ok, true, 'the paired computer accepts counters after a restart');
+  assert.ok(await store.meta('ctr') > persisted);
+  assert.ok(net.calls < 20, 'restart reused the authenticated address');
 });
 test('desktop edit, delete, undo, bulk delete and import-style inserts all reach the phone', async () => {
   const same = async () => { assert.equal((await sync()).ok, true); const s = await pcLedger(plot), v = await store.view(plot); assert.deepEqual(v.items.filter(x => x.confirmed).map(x => [x.id, x.amount, x.voucher, x.description]), s.items.map(x => [x.id, x.amount, x.voucher, x.description])); assert.equal(v.totals.computer, s.total); return s; };
@@ -377,7 +390,10 @@ test('Windows register permission, offline edit restart, old server and Windows 
   assert.equal((await pcLedger(lid)).items[0].description,'Windows newer edit');
 });
 
-const selected = process.argv.includes('--register-edits') ? tests.slice(-3) : process.argv.includes('--kb22') ? tests.slice(-3,-1) : tests;
+const selected = process.argv.includes('--register-edits') ? tests.slice(-3)
+  : process.argv.includes('--kb22') ? tests.slice(-3,-1)
+  : process.argv.includes('--address-move') ? [tests[0], ...tests.filter(([name]) => name.startsWith('computer address change'))]
+  : tests;
 let failed = 0;
 for (const [name, fn] of selected) {
   try { await fn(); console.log('PASS  ' + name); }
