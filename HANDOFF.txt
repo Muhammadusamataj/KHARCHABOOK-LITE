@@ -1,3 +1,7 @@
+## Windows Payables backend checkpoint
+
+Worktree J:/kb-windows-combined/payables, branch codex/windows-payables. The schema 6 draft has isolated tests for unpaid/partial/paid bills, linked payments, atomic posting, duplicate review, reversal, retry, migration backup failure and encrypted Replace. Continue with audit-safe bill correction/archive and payable Merge before wiring the Windows UI. Reconcile stable bill and settlement IDs and ledger expense associations under the same transaction. Preserve independent PR #17 and existing Contractor Agreements. Android remains assigned to Kiro.
+
 ## Combined Windows daily workflow checkpoint
 
 Use J:/kb-windows-combined/worktree, branch codex/windows-daily-workflow-integration, over the Windows Quiet Precision integration base. The branch includes PRs #11, #13, #14, #15 and #16. Preserve the original drafts and apply the template backup layer only on top of the template feature. The combined Edge workflow and eight focused backend checks passed with disposable data. See PROGRESS.md for proof, feature limitations and what has yet to be packaged and approved for release.

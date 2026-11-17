@@ -1,3 +1,9 @@
+## Unreleased — Windows Payables backend development
+
+- Record supplier and contractor bills independently of spending, with due dates and computed unpaid, partial, paid and review states.
+- Link existing expenses and reversals or post one reviewed payment together with its payable settlement, audit and retry identity.
+- Verify the additive migration and encrypted Replace with disposable data. Payable Merge and the Windows interface remain in development.
+
 ## Unreleased — Windows daily workflow integration
 
 - Keep Expense Templates in verified book backups, with reviewed browser import and opt-in Merge.

@@ -269,7 +269,7 @@ class V23(unittest.TestCase):
   os.environ['KHARCHABOOK_HOME']=str(e.home)
   for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates'):sys.modules.pop(m,None)
   import app;app.setup();self.assertIsNone(app.SAFE_MODE)
-  c=sqlite3.connect(db);self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],5)
+  c=sqlite3.connect(db);self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],app.store.SCHEMA_VERSION)
   self.assertEqual(c.execute('SELECT * FROM expenses ORDER BY id').fetchall(),before)
   self.assertTrue(list((e.home/'Backups'/'Safety').glob('Before upgrade (data v3)*')))
 

@@ -1,3 +1,11 @@
+## Windows Payables backend — tested, unreleased
+
+The separate codex/windows-payables branch starts from the combined Windows draft in PR #17. Desktop API support now records an unpaid supplier or contractor bill with invoice and due dates independently of posted expenses. It can link an existing same-register payment, post one new expense through existing duplicate review, or link an adjustment to reverse a specified payment. One transaction records the expense if needed, settlement, append-only audit and retry receipt. A retry returns the original IDs. Changed or missing linked entries put affected bills into review.
+
+The additive schema 6 migration uses the existing complete verified pre-migration backup flow. The test stops upgrade if backup fails, then confirms the successful migration preserves the old ledger, original voucher and receipt bytes. Encrypted Replace restored the bill, linked expense and operation identity. The 11 focused tests also cover simultaneous final payments, key reuse with a changed request, amount reconciliation, encrypted template backup and existing discounts/contractor behavior. Logs are on J: under kb-windows-combined/payables-qa.
+
+The work remains unreleased. Payable Merge preview/import, bill editing, payment correction, archive and visible Windows controls remain open. Plan for rollback to a verified pre-migration snapshot because Windows 2.6.14 cannot open schema 6 directly. Never overwrite the upgraded books with that snapshot automatically. The published version, signers, sync and Android source are unchanged. See the [acceptance checklist](windows/docs/PAYABLES_ACCEPTANCE.md).
+
 ## Combined Windows daily workflow — verified source, unreleased
 
 The integration targets Windows Quiet Precision PR #10 at 55958ead91081188ad36c5d5e224b559eea78af7. It applies the code from Expense Templates #11 before the dependent template backup PR #16. It also includes Saved Filters #13, Supplier History #14 and the separately tracked sync fix #15. Checkpoint-only documentation stays in the original drafts. This branch keeps the existing release version, updater and schema.

@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=5
+SCHEMA_VERSION=6
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -126,6 +126,7 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<3:migrate_v3(c)
    if v<4:migrate_v4(c)
    if v<5:migrate_v5(c)
+   if v<6:migrate_v6(c)
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -172,6 +173,19 @@ def migrate_v5(c):
  """Additive Project File metadata only; existing financial rows/files are unchanged."""
  c.execute("CREATE TABLE IF NOT EXISTS project_documents(id TEXT PRIMARY KEY,ledger_id TEXT NOT NULL,attachment_id TEXT NOT NULL UNIQUE,title TEXT NOT NULL,kind TEXT NOT NULL DEFAULT 'other',paper_ref TEXT DEFAULT '',expense_id TEXT,created_at TEXT NOT NULL,updated_at TEXT,deleted_at TEXT)")
  c.execute('CREATE INDEX IF NOT EXISTS idx_project_documents_ledger ON project_documents(ledger_id,deleted_at)')
+
+
+def migrate_v6(c):
+ # Add separate payable storage without updating any ledger or attachment row.
+ c.execute("CREATE TABLE IF NOT EXISTS payable_bills(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+           " party TEXT NOT NULL, reference TEXT NOT NULL, description TEXT NOT NULL, invoice_date TEXT NOT NULL,"
+           " due_date TEXT, amount INTEGER NOT NULL CHECK(amount>0), agreement_id TEXT, created_at TEXT NOT NULL)")
+ c.execute("CREATE INDEX IF NOT EXISTS idx_payable_bills_ledger ON payable_bills(ledger_id,invoice_date)")
+ c.execute("CREATE TABLE IF NOT EXISTS payable_settlements(id TEXT PRIMARY KEY, bill_id TEXT NOT NULL REFERENCES payable_bills(id),"
+           " expense_id TEXT NOT NULL UNIQUE, amount INTEGER NOT NULL CHECK(amount<>0), expense_created_at TEXT,"
+           " reverses_id TEXT REFERENCES payable_settlements(id), created_at TEXT NOT NULL)")
+ c.execute("CREATE INDEX IF NOT EXISTS idx_payable_settlements_bill ON payable_settlements(bill_id)")
+ c.execute("CREATE TABLE IF NOT EXISTS payable_operations(id TEXT PRIMARY KEY, digest TEXT NOT NULL, result TEXT NOT NULL)")
 
 
 LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}

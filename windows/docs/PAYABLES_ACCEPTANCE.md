@@ -44,4 +44,4 @@ Replace restores the bill, settlement history and associated expense/receipt sta
 | Open a populated previous version and verify migration and recovery | Original IDs, vouchers, creation timestamps, totals and receipt SHA-256 match; legacy expenses remain historical |
 | Use an unpaid balance in supplier and contractor views | Clear distinction between billed, paid, outstanding and posted register spend |
 
-No payable or payment-entry behavior is enabled by these notes.
+The draft implements desktop-only create/list/settle APIs. Focused tests cover unpaid bill creation, linked and new payments, racing payments, duplicate review, request-ID reuse, full settlement, reversal, cross-register and duplicate-link rejection, missing linked entries, verified pre-migration backup failure, and encrypted Replace. The UI, bill correction/archive and Merge are pending. No released workflow is enabled.
