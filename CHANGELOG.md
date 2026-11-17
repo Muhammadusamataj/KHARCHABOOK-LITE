@@ -1,3 +1,9 @@
+## Unreleased — Windows Payables UI and recovery
+
+- Open Payables from the register menu. Record a bill, link or post payments, and review partial balances and reversals.
+- Edit bill details with revision checks, correct an association without removing the underlying expense, and archive an eligible bill with confirmation.
+- Include payable bills and payment links explicitly during backup Merge. Preserve local conflicts and skip incoming bills with unmatched active payments.
+
 ## Unreleased — Windows Payables backend development
 
 - Record supplier and contractor bills independently of spending, with due dates and computed unpaid, partial, paid and review states.

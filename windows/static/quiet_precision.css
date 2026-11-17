@@ -825,3 +825,29 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .qp-supplier-history .tbl :is(th,td):nth-child(4) { display:none; }
   .qp-supplier-entry-type { display:block; color:var(--text-2); }
 }
+
+/* Payables keep liability totals together and leave the payment history scrollable. */
+.qp-payables .sheet-head p { margin: 3px 0 0; }
+.qp-payables .sheet-body { display: block; }
+.qp-payables .sheet-body > * + * { margin-top: 14px; }
+.qp-payables #payablesForm { display: grid; gap: 12px; }
+.qp-payables #payablesForm > p { margin: 0; }
+.qp-payables .qp-payable-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.qp-payables .qp-payable-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+.qp-payables dt { font-size: 12px; color: var(--muted); }
+.qp-payables dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.qp-payables .qp-payable-summary dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.qp-payables .qp-payable-entries { list-style: none; padding: 0; margin-bottom: 0; }
+.qp-payables .qp-payable-entries li { border-top: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
+.qp-payables .sheet-foot { flex-wrap: wrap; }

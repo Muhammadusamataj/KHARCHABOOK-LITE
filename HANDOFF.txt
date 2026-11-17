@@ -1,3 +1,9 @@
+## Windows Payables UI and recovery checkpoint
+
+Use J:/kb-windows-combined/payables on codex/windows-payables, based on combined draft PR #17. Open the Windows register menu and choose Payables. Create the bill first, then link a same-register expense or explicitly post a new payment. An adjustment can reverse a specific payment. Corrections and archive preserve the original ledger and append audit. Backup Merge is opt-in and preserves local conflicts.
+
+See PROGRESS.md and windows/docs/PAYABLES_ACCEPTANCE.md for evidence and remaining gates. Keep this source in private review. A fresh combined package, schema-6 recovery drill, signed upgrade/rollback and owner acceptance are separate. Leave Android with Kiro.
+
 ## Windows Payables backend checkpoint
 
 Worktree J:/kb-windows-combined/payables, branch codex/windows-payables. The schema 6 draft has isolated tests for unpaid/partial/paid bills, linked payments, atomic posting, duplicate review, reversal, retry, migration backup failure and encrypted Replace. Continue with audit-safe bill correction/archive and payable Merge before wiring the Windows UI. Reconcile stable bill and settlement IDs and ledger expense associations under the same transaction. Preserve independent PR #17 and existing Contractor Agreements. Android remains assigned to Kiro.
