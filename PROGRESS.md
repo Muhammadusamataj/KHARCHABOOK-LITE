@@ -1,3 +1,15 @@
+## Combined Windows daily workflow — verified source, unreleased
+
+The integration targets Windows Quiet Precision PR #10 at 55958ead91081188ad36c5d5e224b559eea78af7. It applies the code from Expense Templates #11 before the dependent template backup PR #16. It also includes Saved Filters #13, Supplier History #14 and the separately tracked sync fix #15. Checkpoint-only documentation stays in the original drafts. This branch keeps the existing release version, updater and schema.
+
+On the combined worktree, Microsoft Edge exercised one connected flow. A named voucher filter stayed scoped to its register. A template supplied quantity/rate basis, discount and supplier without posting or copying a voucher or receipt. One explicit Save posted Rs 900 on V18 with a new receipt. Saved filter reload selected that row. Supplier History showed the whole register's supplier activity even with the filter active. Entry Preview opened the right receipt, and returning left the filter in place. Backup Verify passed. The original entry, vouchers, receipt SHA-256 and General register were preserved. [Combined Edge screenshot](docs/ux-evidence/windows-daily-workflow-integration/combined-supplier-history.png).
+
+Eight focused Python tests passed for encrypted template restore, Merge safeguards, stale/unauthorized template writes, 200-operation sync with replay and recovery, partial-operation and batch rollback, receipt byte verification, and safe resend after a restore. The combined disposable run took 339 ms to pull 5,000 entries and 1,064 ms for the 200-operation push with replay and recovery. No new signing or package-level acceptance was performed on the combined branch. Individual PRs' package evidence stays separate.
+
+Logs and runner: J:/kb-windows-combined/edge-qa-2/combined.log, J:/kb-windows-combined/focused-backend.log and windows/tests/e2e_windows_daily_integration.cjs. The first smoke run reached Receipt Viewer, then the assertion matched its toolbar SVGs along with the receipt image. The rerun targeted the image by the original filename. No application change was required for this.
+
+Saved Filters are per browser profile. Expense Templates are included in verified book backups. Supplier History is read-only. Existing Contractor Agreements already show linked payments, advances and outstanding amounts. Standalone unpaid supplier/contractor bills and auditable partial payments remain the next separate Windows scope. Android acceptance and Android-specific changes are assigned to Kiro.
+
 ## Windows 2.6.14 — signed and published
 
 Frozen source `b9e555af66e78533127c4c9d0f54540da735a0bd`, Windows sequence 26. [GitHub Latest](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.14) publishes Setup SHA-256 `3c7662e40863677a41bb15be94439dd328b4d279643ab6baa8001a47f6a3402f` plus exact unchanged Android 1.0.9 / build 109 / sequence 10 assets.

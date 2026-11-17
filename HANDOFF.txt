@@ -1,3 +1,9 @@
+## Combined Windows daily workflow checkpoint
+
+Use J:/kb-windows-combined/worktree, branch codex/windows-daily-workflow-integration, over the Windows Quiet Precision integration base. The branch includes PRs #11, #13, #14, #15 and #16. Preserve the original drafts and apply the template backup layer only on top of the template feature. The combined Edge workflow and eight focused backend checks passed with disposable data. See PROGRESS.md for proof, feature limitations and what has yet to be packaged and approved for release.
+
+Next Windows scope is unpaid and partially paid bills. Reuse Contractor Agreements for linked payments, advances and outstanding, and Supplier History for recorded expense lookup. Keep unpaid balances separate from posted ledger spending. Write test cases for partial payment, reversal, retry, deletion/correction and Replace/Merge recovery before enabling. Kiro owns Android acceptance and Android-specific fixes.
+
 ## Current release — Windows 2.6.14 and Android 1.0.9
 
 Shared GitHub Latest is https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.14 . Windows sequence 26 is issued. Android build 109 and sequence 10 are unchanged. Signed disposable Settings upgrade and both hosted feed checks passed. Exact Windows source is b9e555af66e78533127c4c9d0f54540da735a0bd. The private five-file set and test evidence are staged under J:/kb2614-candidate. Keep historical Windows signed ZIPs and combined source off the public repository. Owner should update through Windows Settings and check the four repaired dialogs. Keep prior releases and protected archives.

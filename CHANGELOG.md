@@ -1,3 +1,9 @@
+## Unreleased — Windows daily workflow integration
+
+- Keep Expense Templates in verified book backups, with reviewed browser import and opt-in Merge.
+- Save and reload named register filters. View supplier activity, vouchers and receipts from read-only Supplier History.
+- Commit direct phone sync batches atomically, with per-operation validation rollback and one recovery checkpoint per committed request.
+
 ## Windows 2.6.14 — 2026-11-16
 
 - Windows: Fixed mouse and keyboard scrolling in Supporting Documents, Project File, Construction Schedule and Contractor Agreements. Dialog actions stay reachable while long content scrolls, and Project File sections keep their full height.
