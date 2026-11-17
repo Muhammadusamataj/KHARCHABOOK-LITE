@@ -172,3 +172,116 @@ class PayablePosting(unittest.TestCase):
         self.assertEqual(self.ledger(), books)
         self.assertEqual(self.pc.post(self.settlement, payment)[1], settlement)
         self.assertEqual(self.ledger(), books)
+
+    def test_edit_unlink_and_archive_preserve_posted_financial_record(self):
+        from test_v23 import jpeg
+
+        bill = self.create(amount=5000)
+        expense = add(self.pc, self.lid, 'Payment linked to wrong bill', 1250, voucher='V50')
+        receipt = self.pc.post('/api/expense/' + expense + '/attachments', raw=jpeg(),
+            headers={'X-Filename': 'invoice.jpg', 'Content-Type': 'image/jpeg'})[1]
+        code, applied, _ = self.link(bill, expense)
+        self.assertEqual(code, 200, applied)
+        old = self.ledger()
+        active = self.bills()[0]
+        def apply(action, **data):
+            return self.pc.post('/api/payables/' + action + '?ledger=' + self.lid,
+                                {'op_id': uuid4().hex, 'bill_id': bill, **data})
+        def edit(amount, revision):
+            return apply('edit', party=active['party'], reference=active['reference'], description='Updated invoice',
+                         invoice_date=active['invoice_date'], due_date=active['due_date'], amount=amount,
+                         revision=revision)
+        self.assertEqual(edit(1000, active['revision'])[0], 400)
+        self.assertEqual(edit(4500, active['revision'])[0], 200)
+        self.assertEqual(edit(4000, active['revision'])[0], 400)
+        self.assertEqual(apply('archive', confirmed=True)[0], 400)
+        self.assertEqual(apply('unlink', settlement_id=applied['settlement_id'], reason='')[0], 400)
+        correction = {'op_id': uuid4().hex, 'bill_id': bill, 'settlement_id': applied['settlement_id'],
+                      'reason': 'This payment belongs to a separate invoice'}
+        route = '/api/payables/unlink?ledger=' + self.lid
+        code, corrected, _ = self.pc.post(route, correction)
+        self.assertEqual(code, 200, corrected)
+        self.assertEqual(self.pc.post(route, correction)[1], corrected)
+        current = self.status('unpaid', 0, 4500)
+        self.assertTrue(current['settlements'][0]['unlinked_at'])
+        self.assertEqual(apply('archive')[0], 400)
+        self.assertEqual(apply('archive', confirmed=True)[0], 200)
+        self.assertEqual(self.bills()[0]['status'], 'archived')
+        self.assertEqual(self.link(bill, expense)[0], 400)
+        other = self.create('INV-CORRECT')
+        self.assertEqual(self.link(other, expense)[0], 200)
+        self.assertEqual(self.ledger(), old)
+        self.assertEqual(self.pc.get('/api/attachment/' + receipt['id'])[1], jpeg())
+        with self.pc.app.store.connect(self.pc.app.DB) as conn:
+            events = conn.execute("SELECT action,count(*) FROM history WHERE entity LIKE 'payable%' GROUP BY action").fetchall()
+        self.assertEqual(dict(events), {'create': 4, 'update': 1, 'unlink': 1, 'archive': 1})
+
+    def test_unlink_requires_reversals_first_and_cannot_create_overpayment(self):
+        bill = self.create(amount=2000)
+        p1 = add(self.pc, self.lid, 'Original settlement', 1500)
+        p2 = add(self.pc, self.lid, 'Additional settlement', 1000)
+        refund = add(self.pc, self.lid, 'Part returned', 500, direction='adjustment')
+        a = self.link(bill, p1)[1]['settlement_id']
+        back = self.link(bill, refund, a)[1]['settlement_id']
+        self.assertEqual(self.link(bill, p2)[0], 200)
+        def unlink(settlement):
+            return self.pc.post('/api/payables/unlink?ledger=' + self.lid, {
+                'op_id': uuid4().hex, 'bill_id': bill, 'settlement_id': settlement, 'reason': 'Correct mapping'})
+        self.assertEqual(unlink(a)[0], 400)
+        self.assertEqual(unlink(back)[0], 400)
+        self.status('paid', 2000, 0)
+
+    def test_merge_opt_in_retries_and_preserves_the_local_bill_on_conflict(self):
+        folder = str(self.pc.home / 'merge-fixtures')
+        baseline = self.pc.post('/api/backup/save', {'folder': folder})[1]['path']
+        bill = self.create()
+        payment = self.new_payment(bill, 2500, '60')
+        code, settlement, _ = self.pc.post(self.settlement, payment)
+        self.assertEqual(code, 200, settlement)
+        before = self.ledger()
+        incoming = self.pc.post('/api/backup/save', {'folder': folder})[1]['path']
+
+        def inspect(backup):
+            code, result, _ = self.pc.post('/api/restore/inspect-path', {'path': backup})
+            self.assertEqual(code, 200, result)
+            return result
+
+        def restore(preview, mode, include=False):
+            code, result, _ = self.pc.post('/api/restore/apply', {
+                'token': preview['token'], 'mode': mode, 'include_payables': include})
+            self.assertEqual(code, 200, result)
+            return result
+
+        restore(inspect(baseline), 'replace')
+        self.assertEqual(self.bills(), [])
+        preview = inspect(incoming)
+        self.assertEqual(preview['plan']['payables'], {'bills': 1, 'links': 1, 'shared_ids': 0})
+        restore(preview, 'merge')
+        self.assertEqual(self.bills(), [])
+        self.assertEqual(self.ledger()['total'], before['total'])
+
+        existing = self.ledger()['items'][0]
+        expense_route = '/api/expense/' + existing['id']
+        self.assertEqual(self.pc.put(expense_route, {**existing, 'amount': 2600})[0], 200)
+        unsafe = restore(inspect(incoming), 'merge', True)
+        self.assertEqual((unsafe['payables_added'], unsafe['payables_unmatched']), (0, 1))
+        self.assertEqual(self.bills(), [])
+        self.assertEqual(self.ledger()['items'][0]['amount'], 2600)
+        self.assertEqual(self.pc.put(expense_route, existing)[0], 200)
+
+        result = restore(inspect(incoming), 'merge', True)
+        self.assertEqual((result['payables_added'], result['payable_links_added']), (1, 1))
+        row = self.status('partial', 2500, 7500)
+        self.assertEqual(row['settlements'][0]['expense_id'], settlement['expense_id'])
+        self.assertEqual(self.pc.post(self.settlement, payment)[1], settlement)
+        self.assertEqual(len(self.ledger()['items']), 1)
+        repeated = restore(inspect(incoming), 'merge', True)
+        self.assertEqual((repeated['payables_added'], repeated['payables_already_here']), (0, 1))
+
+        edited = {key: row[key] for key in ('party', 'reference', 'description', 'invoice_date', 'due_date', 'amount', 'revision')}
+        edited.update({'op_id': uuid4().hex, 'bill_id': bill, 'amount': 9000})
+        self.assertEqual(self.pc.post('/api/payables/edit?ledger=' + self.lid, edited)[0], 200)
+        result = restore(inspect(incoming), 'merge', True)
+        self.assertEqual((result['payables_added'], result['payables_conflicted']), (0, 1))
+        self.status('partial', 2500, 6500)
+        self.assertEqual(len(self.ledger()['items']), 1)

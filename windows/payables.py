@@ -31,7 +31,9 @@ def bill_date(value, label):
 
 
 def replay(conn, payload, action, ledger_id):
-    operation_id = identifier(payload['op_id'], 'operation ID')
+    if not isinstance(payload, dict):
+        raise store.Invalid('Enter valid payable details.')
+    operation_id = identifier(payload.get('op_id'), 'operation ID')
     body = {key: val for key, val in payload.items() if key not in ('op_id', 'reviewed_duplicates')}
     encoded = json.dumps([action, ledger_id, body], sort_keys=True, separators=(',', ':')).encode()
     digest = hashlib.sha256(encoded).hexdigest()
@@ -42,8 +44,8 @@ def replay(conn, payload, action, ledger_id):
 
 
 def record_operation(conn, operation_id, digest, result):
-    conn.execute('INSERT INTO payable_operations(id,digest,result) VALUES (?,?,?)',
-                 (operation_id, digest, json.dumps(result)))
+    conn.execute('INSERT INTO payable_operations(id,bill_id,digest,result) VALUES (?,?,?,?)',
+                 (operation_id, result['bill_id'], digest, json.dumps(result)))
     return result
 
 
@@ -60,9 +62,12 @@ def describe(conn, bill):
                            item.pop('current_direction'), item.pop('current_created_at')) == (
             item['expense_id'], bill['ledger_id'], abs(item['amount']),
             'expense' if item['amount'] > 0 else 'adjustment', item['expense_created_at'])
-        requires_review |= not item['matches']
-    paid = sum(row['amount'] for row in settlements)
-    if requires_review:
+        if not item['unlinked_at'] and not item['matches']:
+            requires_review = True
+    paid = sum(row['amount'] for row in settlements if not row['unlinked_at'])
+    if bill['archived_at']:
+        status, outstanding = 'archived', None
+    elif requires_review:
         status, paid, outstanding = 'needs_review', None, None
     else:
         outstanding = bill['amount'] - paid
@@ -77,12 +82,7 @@ def bills(conn, ledger_id):
         'SELECT * FROM payable_bills WHERE ledger_id=? ORDER BY invoice_date DESC, rowid DESC', (ledger_id,))]}
 
 
-def create(conn, ledger_id, data, source='desktop'):
-    if not isinstance(data, dict) or 'op_id' not in data:
-        raise store.Invalid('An operation ID is required.')
-    operation_id, digest, prior = replay(conn, data, 'create bill', ledger_id)
-    if prior is not None:
-        return prior
+def clean_bill(conn, ledger_id, data):
     ledger = store.get_ledger(conn, ledger_id)
     if not ledger:
         raise store.Invalid('Register not found.')
@@ -97,12 +97,19 @@ def create(conn, ledger_id, data, source='desktop'):
     if agreement and (not isinstance(agreement, str) or ledger['type'] != 'plot' or
                       agreement not in store.get_meta(conn, project_file.COMMITMENT_PREFIX + ledger_id, {})):
         raise store.Invalid('Choose an agreement from this register.')
-    bill = {
-        'id': uuid4().hex, 'ledger_id': ledger_id, 'party': text(data.get('party'), 150, 'supplier or contractor', True),
+    return {
+        'party': text(data.get('party'), 150, 'supplier or contractor', True),
         'reference': text(data.get('reference', ''), 120, 'bill reference'),
         'description': text(data.get('description'), 500, 'bill description', True),
-        'invoice_date': invoice, 'due_date': due, 'amount': amount, 'agreement_id': agreement, 'created_at': store.now(),
+        'invoice_date': invoice, 'due_date': due, 'amount': amount, 'agreement_id': agreement,
     }
+
+
+def create(conn, ledger_id, data, source='desktop'):
+    operation_id, digest, prior = replay(conn, data, 'create bill', ledger_id)
+    if prior is not None:
+        return prior
+    bill = {'id': uuid4().hex, 'ledger_id': ledger_id, 'created_at': store.now(), **clean_bill(conn, ledger_id, data)}
     conn.execute('INSERT INTO payable_bills(id,ledger_id,party,reference,description,invoice_date,due_date,amount,'
                  'agreement_id,created_at) VALUES (:id,:ledger_id,:party,:reference,:description,:invoice_date,'
                  ':due_date,:amount,:agreement_id,:created_at)', bill)
@@ -110,17 +117,26 @@ def create(conn, ledger_id, data, source='desktop'):
     return record_operation(conn, operation_id, digest, {'bill_id': bill['id']})
 
 
-def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
-    if not isinstance(data, dict) or 'op_id' not in data:
-        raise store.Invalid('An operation ID is required.')
-    operation_id, digest, prior = replay(conn, data, 'settle bill', ledger_id)
-    if prior is not None:
-        return prior
-    bill_id = identifier(data.get('bill_id'), 'bill')
+def get_bill(conn, ledger_id, bill_id):
+    bill_id = identifier(bill_id, 'bill')
     row = conn.execute('SELECT * FROM payable_bills WHERE id=? AND ledger_id=?', (bill_id, ledger_id)).fetchone()
     if not row or not store.get_ledger(conn, ledger_id):
         raise store.Invalid('Payable bill not found in this register.')
-    bill = describe(conn, row)
+    if row['archived_at']:
+        raise store.Invalid('This payable bill is archived.')
+    return describe(conn, row)
+
+
+def active_settlements(bill):
+    return [row for row in bill['settlements'] if not row['unlinked_at']]
+
+
+def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
+    operation_id, digest, prior = replay(conn, data, 'settle bill', ledger_id)
+    if prior is not None:
+        return prior
+    bill = get_bill(conn, ledger_id, data.get('bill_id'))
+    bill_id = bill['id']
     if bill['status'] == 'needs_review':
         raise store.Invalid('Review the changed or missing linked payments before settling this bill.')
 
@@ -138,7 +154,7 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
         expense = store.get_expense(conn, existing)
         if not expense or expense['ledger_id'] != ledger_id or expense['direction'] != direction:
             raise store.Invalid('Choose an entry of the correct type from this register.')
-        if conn.execute('SELECT 1 FROM payable_settlements WHERE expense_id=?', (existing,)).fetchone():
+        if conn.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL', (existing,)).fetchone():
             raise store.Invalid('This ledger entry is already linked to a payable.')
     else:
         if not isinstance(details, dict):
@@ -151,8 +167,9 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
     if amount <= 0:
         raise store.Invalid('Use a payment amount greater than zero.')
     if reverses:
-        original = next((item for item in bill['settlements'] if item['id'] == reverses and item['amount'] > 0), None)
-        refunded = -sum(item['amount'] for item in bill['settlements'] if item['reverses_id'] == reverses)
+        active = active_settlements(bill)
+        original = next((item for item in active if item['id'] == reverses and item['amount'] > 0), None)
+        refunded = -sum(item['amount'] for item in active if item['reverses_id'] == reverses)
         if not original or amount > original['amount'] - refunded:
             raise store.Invalid('The reversal exceeds the remaining amount of that payment.')
     elif amount > bill['outstanding']:
@@ -171,6 +188,7 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
     }
     conn.execute('INSERT INTO payable_settlements(id,bill_id,expense_id,amount,expense_created_at,reverses_id,created_at)'
                  ' VALUES (:id,:bill_id,:expense_id,:amount,:expense_created_at,:reverses_id,:created_at)', settlement)
+    conn.execute('UPDATE payable_bills SET revision=revision+1 WHERE id=?', (bill_id,))
     store.hist(conn, 'create', 'payable_settlement', settlement['id'], ledger_id,
                'Payable reversal linked' if reverses else 'Payable payment linked',
                before={'paid': bill['paid'], 'outstanding': bill['outstanding']},
@@ -179,3 +197,183 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
     return record_operation(conn, operation_id, digest, {
         'settlement_id': settlement['id'], 'bill_id': bill_id, 'expense_id': existing,
     })
+
+
+def correct(conn, ledger_id, action, data, source='desktop'):
+    operation_id, digest, prior = replay(conn, data, action + ' bill', ledger_id)
+    if prior is not None:
+        return prior
+    bill = get_bill(conn, ledger_id, data.get('bill_id'))
+    bill_id = bill['id']
+    revision = bill['revision'] + 1
+
+    if action == 'edit':
+        if type(data.get('revision')) is not int or data['revision'] != bill['revision']:
+            raise store.Invalid('This bill changed. Reopen it before saving.')
+        if bill['status'] == 'needs_review':
+            raise store.Invalid('Review the changed or missing linked payments before editing this bill.')
+        edited = clean_bill(conn, ledger_id, data)
+        if edited['amount'] < bill['paid']:
+            raise store.Invalid('The bill amount cannot be lower than the applied payments.')
+        conn.execute('UPDATE payable_bills SET party=:party,reference=:reference,description=:description,'
+                     'invoice_date=:invoice_date,due_date=:due_date,amount=:amount,agreement_id=:agreement_id,'
+                     'revision=:revision WHERE id=:id', {**edited, 'revision': revision, 'id': bill_id})
+        before = {key: bill[key] for key in edited}
+        store.hist(conn, 'update', 'payable_bill', bill_id, ledger_id, 'Payable bill edited',
+                   before=before, after=edited, source=source)
+    elif action == 'archive':
+        if data.get('confirmed') is not True:
+            raise store.Invalid('Confirm that you want to archive this bill.')
+        if bill['status'] == 'needs_review' or bill['paid']:
+            raise store.Invalid('Review or reverse the applied payments before archiving this bill.')
+        archived_at = store.now()
+        conn.execute('UPDATE payable_bills SET archived_at=?,revision=? WHERE id=?',
+                     (archived_at, revision, bill_id))
+        store.hist(conn, 'archive', 'payable_bill', bill_id, ledger_id, 'Payable bill archived',
+                   before={'archived_at': None}, after={'archived_at': archived_at}, source=source)
+    elif action == 'unlink':
+        settlement_id = identifier(data.get('settlement_id'), 'payment link')
+        reason = text(data.get('reason'), 500, 'reason for correcting this link', True)
+        active = active_settlements(bill)
+        settled = next((row for row in active if row['id'] == settlement_id), None)
+        if not settled:
+            raise store.Invalid('Choose an active payment link from this bill.')
+        if any(row['reverses_id'] == settlement_id for row in active):
+            raise store.Invalid('Correct the linked reversals before unlinking this payment.')
+        remaining = sum(row['amount'] for row in active) - settled['amount']
+        if not 0 <= remaining <= bill['amount']:
+            raise store.Invalid('This correction would leave the bill with an invalid paid amount.')
+        when = store.now()
+        conn.execute('UPDATE payable_settlements SET unlinked_at=?,unlink_reason=? WHERE id=?',
+                     (when, reason, settlement_id))
+        conn.execute('UPDATE payable_bills SET revision=? WHERE id=?', (revision, bill_id))
+        store.hist(conn, 'unlink', 'payable_settlement', settlement_id, ledger_id, 'Payable link corrected',
+                   before=settled, after={**settled, 'unlinked_at': when, 'unlink_reason': reason}, source=source)
+    else:
+        raise store.Invalid('Unknown payable correction.')
+
+    return record_operation(conn, operation_id, digest, {'bill_id': bill_id, 'revision': revision})
+
+
+def merge_preview(current, incoming):
+    """Show incoming bill/link counts; matching is rechecked after ledger restoration."""
+    bills = incoming.execute('SELECT COUNT(*) FROM payable_bills').fetchone()[0]
+    links = incoming.execute('SELECT COUNT(*) FROM payable_settlements WHERE unlinked_at IS NULL').fetchone()[0]
+    existing = {row[0] for row in current.execute('SELECT id FROM payable_bills')}
+    shared = sum(row[0] in existing for row in incoming.execute('SELECT id FROM payable_bills'))
+    return {'bills': bills, 'links': links, 'shared_ids': shared}
+
+
+def merge(current, incoming, ledger_map, expense_map, batch, source):
+    """Copy complete unseen bills under the surrounding Merge transaction."""
+    result = {'payables_added': 0, 'payables_already_here': 0, 'payables_conflicted': 0,
+              'payables_unmatched': 0, 'payable_links_added': 0}
+    bill_fields = ('id', 'ledger_id', 'party', 'reference', 'description', 'invoice_date', 'due_date',
+                   'amount', 'agreement_id', 'created_at', 'revision', 'archived_at')
+    link_fields = ('id', 'bill_id', 'expense_id', 'amount', 'expense_created_at', 'reverses_id', 'created_at',
+                   'unlinked_at', 'unlink_reason')
+
+    def insert(table, fields, entity):
+        values = ','.join('?' for _ in fields)
+        current.execute(f'INSERT INTO {table}({",".join(fields)}) VALUES ({values})',
+                        tuple(entity[field] for field in fields))
+
+    for original in incoming.execute('SELECT * FROM payable_bills ORDER BY rowid'):
+        original_id = original['id']
+        ledger = ledger_map.get(original['ledger_id'])
+        if not ledger:
+            result['payables_unmatched'] += 1
+            continue
+        bill = {field: original[field] for field in bill_fields}
+        bill['ledger_id'] = ledger
+        links = [{field: row[field] for field in link_fields} for row in incoming.execute(
+            'SELECT * FROM payable_settlements WHERE bill_id=? ORDER BY rowid', (original_id,))]
+        source_ids = {}
+        for link in links:
+            old_expense = link['expense_id']
+            link['expense_id'] = expense_map.get(old_expense, old_expense)
+            source_ids[old_expense] = link['expense_id']
+        local = current.execute('SELECT * FROM payable_bills WHERE id=?', (original_id,)).fetchone()
+        if local:
+            existing_links = [dict(row) for row in current.execute(
+                'SELECT * FROM payable_settlements WHERE bill_id=? ORDER BY rowid', (original_id,))]
+            outcome = 'payables_already_here' if dict(local) == bill and existing_links == links else 'payables_conflicted'
+            result[outcome] += 1
+            continue
+
+        agreement = bill['agreement_id']
+        if agreement and agreement not in store.get_meta(current, project_file.COMMITMENT_PREFIX + ledger, {}):
+            result['payables_unmatched'] += 1
+            continue
+
+        seen_expenses = set()
+        active = {link['id']: link for link in links if not link['unlinked_at']}
+        refunds = {}
+        outcome = None
+        for link in links:
+            if current.execute('SELECT 1 FROM payable_settlements WHERE id=?', (link['id'],)).fetchone():
+                outcome = 'payables_conflicted'
+                break
+            if link['unlinked_at']:
+                continue
+            expenditure = current.execute('SELECT ledger_id,amount,direction,created_at FROM expenses WHERE id=?',
+                                          (link['expense_id'],)).fetchone()
+            direction = 'expense' if link['amount'] > 0 else 'adjustment'
+            if not expenditure or tuple(expenditure) != (ledger, abs(link['amount']), direction, link['expense_created_at']):
+                outcome = 'payables_unmatched'
+                break
+            if link['expense_id'] in seen_expenses or current.execute(
+                'SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL', (link['expense_id'],)
+            ).fetchone():
+                outcome = 'payables_conflicted'
+                break
+            seen_expenses.add(link['expense_id'])
+            if link['amount'] < 0:
+                original_link = active.get(link['reverses_id'])
+                if not original_link or original_link['amount'] <= 0:
+                    outcome = 'payables_unmatched'
+                    break
+                used = refunds.get(original_link['id'], 0) - link['amount']
+                if used > original_link['amount']:
+                    outcome = 'payables_unmatched'
+                    break
+                refunds[original_link['id']] = used
+            elif link['reverses_id']:
+                outcome = 'payables_unmatched'
+                break
+        paid = sum(link['amount'] for link in active.values())
+        if not 0 <= paid <= bill['amount'] or (bill['archived_at'] and paid):
+            outcome = 'payables_unmatched'
+
+        operations = list(incoming.execute('SELECT id,digest,result FROM payable_operations WHERE bill_id=?',
+                                           (original_id,)))
+        if not outcome and any(current.execute('SELECT 1 FROM payable_operations WHERE id=?', (op['id'],)).fetchone()
+                               for op in operations):
+            outcome = 'payables_conflicted'
+        if outcome:
+            result[outcome] += 1
+            continue
+
+        insert('payable_bills', bill_fields, bill)
+        for link in links:
+            insert('payable_settlements', link_fields, link)
+        for op in operations:
+            reply = json.loads(op['result'])
+            if 'expense_id' in reply:
+                reply['expense_id'] = source_ids.get(reply['expense_id'], reply['expense_id'])
+            record_operation(current, op['id'], op['digest'], reply)
+        source_entities = {bill['id'], *(link['id'] for link in links)}
+        for entry in incoming.execute(
+            "SELECT at,action,entity,entity_id,summary,before,after,batch,source FROM history"
+            " WHERE ledger_id=? AND entity IN ('payable_bill','payable_settlement') ORDER BY id",
+            (original['ledger_id'],),
+        ):
+            if entry['entity_id'] not in source_entities:
+                continue
+            current.execute('INSERT INTO history(at,action,entity,entity_id,summary,before,after,batch,source,ledger_id)'
+                            ' VALUES (?,?,?,?,?,?,?,?,?,?)', (*tuple(entry), ledger))
+        store.hist(current, 'import', 'payable_bill', original_id, ledger, 'Payable restored from backup',
+                   after={**bill, 'settlement_ids': [link['id'] for link in links]}, source=source, batch=batch)
+        result['payables_added'] += 1
+        result['payable_links_added'] += len(active)
+    return result

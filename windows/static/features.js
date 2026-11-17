@@ -283,7 +283,7 @@ function openRestoreSheet(res){
           <div class="s">Adds what’s new from the backup. Nothing on this computer is removed.</div>
           <div class="counts">${!c.new && !plan.new_registers && !c.conflict && !c.duplicate && !c.deleted_here ? '<b>Everything in this backup is already here.</b> ' : ''}<b>${nf.format(c.new)}</b> new ${c.new === 1 ? 'entry' : 'entries'}${plan.new_registers ? ` · <b>${plan.new_registers}</b> new ${plan.new_registers === 1 ? 'register' : 'registers'}` : ''} · ${nf.format(c.same)} already here${c.duplicate ? ` · ${nf.format(c.duplicate)} possible ${c.duplicate === 1 ? 'duplicate' : 'duplicates'}` : ''}${c.conflict ? ` · ${nf.format(c.conflict)} changed on both` : ''}${c.deleted_here ? ` · ${nf.format(c.deleted_here)} deleted here` : ''}</div></div></label>
         <label class="mode-card"><input type="radio" name="rsMode" value="replace"><div><div class="t">Replace everything</div>
-          <div class="s">This computer will match the backup exactly${cur ? ` — the current ${plural(cur.expenses, 'entry', 'entries')} are replaced` : ''}. Expense templates are also replaced.</div></div></label>
+          <div class="s">This computer will match the backup exactly${cur ? ` — the current ${plural(cur.expenses, 'entry', 'entries')} are replaced` : ''}. Expense templates and payables are also replaced.</div></div></label>
       </div>
       <div id="rsMergeOpts" class="opts">
         ${c.duplicate ? `<label class="check"><input type="checkbox" id="rsDup"> Also add the ${plural(c.duplicate, 'possible duplicate')} <span class="faint">(same date, description and amount already here)</span></label>` : ''}
@@ -294,6 +294,7 @@ function openRestoreSheet(res){
         ${plan && plan.documents_if_restoring_projects ? `<div class="faint">${plan.documents_if_restoring_projects} supporting documents belong to deleted projects and return only if you choose to bring those projects back.</div>` : ''}
         ${plan && plan.document_conflicts ? `<div class="notice warn">${plan.document_conflicts} supporting-document records differ. This computer’s details will be kept; the original incoming records remain in the backup.</div>` : ''}
         ${plan && plan.categories_new ? `<div class="faint" style="font-size:12.5px">${plural(plan.categories_new, 'category', 'categories')} from the backup will be added to your lists.</div>` : ''}
+        ${plan?.payables?.bills ? `<label class="check"><input type="checkbox" id="rsPayables"> Include ${plural(plan.payables.bills,'payable bill')} with ${plural(plan.payables.links,'payment link')} <span class="faint">(local changes are kept and unmatched bills stay in the backup)</span></label>` : ''}
         ${plan?.expense_templates?.new ? `<label class="check"><input type="checkbox" id="rsTemplates"> Add ${plural(plan.expense_templates.new,'expense template')} from the backup</label>` : ''}
         ${plan?.expense_templates?.conflicts?.length ? `<div class="notice warn">Same-name templates kept on this computer: ${esc(plan.expense_templates.conflicts.join(', '))}.</div>` : ''}
         ${plan?.expense_templates?.at_limit ? `<div class="faint">${plural(plan.expense_templates.at_limit,'expense template')} excluded by the 20-template limit.</div>` : ''}
@@ -315,7 +316,7 @@ function openRestoreSheet(res){
     try {
       let conflicts = conf;
       if ($$('.cf', sheet).length){ conflicts = {}; $$('.cf', sheet).forEach(cf => { conflicts[cf.dataset.cf] = $('input:checked', cf).value; }); }
-      const r = await api('restore/apply', {method:'POST', body: JSON.stringify({token: res.token, mode, conflicts, conflicts_default: conf, include_duplicates: !!$('#rsDup', sheet)?.checked, include_deleted: !!$('#rsDel', sheet)?.checked, include_expense_templates: !!$('#rsTemplates', sheet)?.checked, apply_settings: !!$('#rsSet', sheet)?.checked})});
+      const r = await api('restore/apply', {method:'POST', body: JSON.stringify({token: res.token, mode, conflicts, conflicts_default: conf, include_duplicates: !!$('#rsDup', sheet)?.checked, include_deleted: !!$('#rsDel', sheet)?.checked, include_expense_templates: !!$('#rsTemplates', sheet)?.checked, include_payables: !!$('#rsPayables', sheet)?.checked, apply_settings: !!$('#rsSet', sheet)?.checked})});
       closeSheet(true); S.meta = {};
       showRestoreDone(r);
     } catch(err){ btn.disabled = false; btn.textContent = mode === 'merge' ? 'Merge' : 'Replace'; toast({text: err.message, err: true, duration: 7000}); }
@@ -323,7 +324,7 @@ function openRestoreSheet(res){
 }
 function showRestoreDone(r){
   const txt = r.mode === 'merge' ? `${plural(r.added, 'entry', 'entries')} added${r.new_registers ? `, ${plural(r.new_registers, 'new register')}` : ''}${r.updated ? `, ${nf.format(r.updated)} updated` : ''}.` : r.counts ? `This computer now has ${plural(r.counts.ledgers, 'register')} and ${plural(r.counts.expenses, 'entry', 'entries')}.` : 'Your data has been recovered.';
-  const rows = r.mode === 'merge' ? [['Added', r.added], ['Updated (you chose the backup’s version)', r.updated], ['Already here — skipped', r.skipped_same], ['Possible duplicates — skipped', r.skipped_duplicates], ['Deleted on this computer — skipped', r.skipped_deleted], ['Changed on both — kept this computer’s', r.conflicts_kept], ['New registers', r.new_registers], ['Categories added', r.categories_added], ['Receipts attached', r.attachments_added], ['Expense templates added', r.templates_added], ['Same-name templates kept', r.templates_conflicts], ['Templates at capacity — skipped', r.templates_at_limit]].filter(x => x[1]) : [];
+  const rows = r.mode === 'merge' ? [['Added', r.added], ['Updated (you chose the backup’s version)', r.updated], ['Already here — skipped', r.skipped_same], ['Possible duplicates — skipped', r.skipped_duplicates], ['Deleted on this computer — skipped', r.skipped_deleted], ['Changed on both — kept this computer’s', r.conflicts_kept], ['New registers', r.new_registers], ['Categories added', r.categories_added], ['Receipts attached', r.attachments_added], ['Expense templates added', r.templates_added], ['Same-name templates kept', r.templates_conflicts], ['Templates at capacity — skipped', r.templates_at_limit], ['Payable bills added', r.payables_added], ['Payable payment links added', r.payable_links_added], ['Payable bills already here', r.payables_already_here], ['Payable conflicts kept local', r.payables_conflicted], ['Payable bills skipped — unmatched register or payment', r.payables_unmatched]].filter(x => x[1]) : [];
   const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rdTitle">
     <div class="sheet-body done"><div class="done-ic">${I.check}</div><h2 id="rdTitle">${r.mode === 'merge' ? 'Merge complete' : 'Restore complete'}</h2><p>${txt}</p>
     ${rows.length ? `<div class="result-table">${rows.map(([k, v]) => `<div><span>${k}</span><b>${nf.format(v)}</b></div>`).join('')}</div>` : ''}

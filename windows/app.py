@@ -264,6 +264,7 @@ def inspect_backup_file(path,name,password=None):
   cur=connection();inc=store.connect(dbp)
   try:
    plan=backup.plan_merge(cur,inc)
+   plan['payables']=payables.merge_preview(cur,inc)
    templates=expense_templates.merge_plan(cur,inc)
    plan['expense_templates']={k:v for k,v in templates.items() if k!='add'}|{'new':len(templates['add'])}
   finally:cur.close();inc.close()
@@ -1053,16 +1054,18 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body()
    with connection() as c:store.reorder_categories(c,d.get('scope'),d.get('ids') or [])
    return self.send(200,{'ok':True})
-  if p in ('/api/payables','/api/payables/settle'):
+  if p in ('/api/payables','/api/payables/settle','/api/payables/edit','/api/payables/archive','/api/payables/unlink'):
    data=self.body(40_000)
    with connection() as c:
     c.execute('BEGIN IMMEDIATE')
     if p=='/api/payables':
      result=payables.create(c,q.get('ledger',''),data,self.source())
-    else:
+    elif p=='/api/payables/settle':
      def review(details):
       return self.review_manual_expenses(c,{**data,'review_duplicates':True},[details])
      result=payables.settle(c,q.get('ledger',''),data,review,self.source())
+    else:
+     result=payables.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
    return self.send(200,result)
   if p=='/api/expense-templates':
    data=self.body(384_000)
@@ -1136,7 +1139,7 @@ class Handler(BaseHTTPRequestHandler):
     with cur:
      cur.execute('BEGIN IMMEDIATE')
      plan=backup.plan_merge(cur,inc)   # re-plan under the write lock
-     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH)
+     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True)
      if d.get('include_expense_templates') is True:
       templates=expense_templates.merge_plan(cur,inc)
       if templates['add']:

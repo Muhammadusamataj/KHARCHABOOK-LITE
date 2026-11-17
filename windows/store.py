@@ -179,13 +179,18 @@ def migrate_v6(c):
  # Add separate payable storage without updating any ledger or attachment row.
  c.execute("CREATE TABLE IF NOT EXISTS payable_bills(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
            " party TEXT NOT NULL, reference TEXT NOT NULL, description TEXT NOT NULL, invoice_date TEXT NOT NULL,"
-           " due_date TEXT, amount INTEGER NOT NULL CHECK(amount>0), agreement_id TEXT, created_at TEXT NOT NULL)")
+           " due_date TEXT, amount INTEGER NOT NULL CHECK(amount>0), agreement_id TEXT, created_at TEXT NOT NULL,"
+           " revision INTEGER NOT NULL DEFAULT 1, archived_at TEXT)")
  c.execute("CREATE INDEX IF NOT EXISTS idx_payable_bills_ledger ON payable_bills(ledger_id,invoice_date)")
  c.execute("CREATE TABLE IF NOT EXISTS payable_settlements(id TEXT PRIMARY KEY, bill_id TEXT NOT NULL REFERENCES payable_bills(id),"
-           " expense_id TEXT NOT NULL UNIQUE, amount INTEGER NOT NULL CHECK(amount<>0), expense_created_at TEXT,"
-           " reverses_id TEXT REFERENCES payable_settlements(id), created_at TEXT NOT NULL)")
+           " expense_id TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount<>0), expense_created_at TEXT,"
+           " reverses_id TEXT REFERENCES payable_settlements(id), created_at TEXT NOT NULL,"
+           " unlinked_at TEXT, unlink_reason TEXT)")
+ c.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_payable_active_expense ON payable_settlements(expense_id) WHERE unlinked_at IS NULL")
  c.execute("CREATE INDEX IF NOT EXISTS idx_payable_settlements_bill ON payable_settlements(bill_id)")
- c.execute("CREATE TABLE IF NOT EXISTS payable_operations(id TEXT PRIMARY KEY, digest TEXT NOT NULL, result TEXT NOT NULL)")
+ c.execute("CREATE TABLE IF NOT EXISTS payable_operations(id TEXT PRIMARY KEY, bill_id TEXT NOT NULL REFERENCES payable_bills(id),"
+           " digest TEXT NOT NULL, result TEXT NOT NULL)")
+ c.execute("CREATE INDEX IF NOT EXISTS idx_payable_operations_bill ON payable_operations(bill_id)")
 
 
 LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
