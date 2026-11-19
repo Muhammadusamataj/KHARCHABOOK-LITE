@@ -1,3 +1,13 @@
+## Windows accounting and ledgers checkpoint — tested source, unreleased
+
+Use J:/kb-windows-combined/accounting on codex/windows-accounting-ledgers, based on codex/windows-payables at aaf3683. Schema 7 adds an automatic Chart of Accounts, party master, reviewed category/party mappings, balanced journals and account/party ledgers without rewriting the original ledgers, vouchers, amounts, dates, timestamps or receipts. Ordinary register spending stays derived and unresolved payment sources are never assumed to be Cash or Owner Capital. Same-name parties are only proposals until a person reviews them.
+
+The Quiet Precision workspace is reached from the Accounts sidebar item or a register's Project Tools menu. It includes COA create/rename/deactivate, account ledger with brought-forward and running balance, party master/ledger, mapping review, Excel/PDF reuse, receipt and original-entry links, payment-source selectors on new bills/payments, and optional accounting links on new expenses. Dialogs keep Save/Cancel visible, scroll their bodies, support Escape and work in light/dark themes. Backup Verify previews accounting records; Replace/Merge includes them only with the explicit Include parties/journals checkbox, and repeated restores add no duplicates.
+
+Focused proof: five accounting backend tests twice, eight payables backend tests, four `node --check` files and one disposable Microsoft Edge workflow all passed. Screenshots and commands are in windows/docs/ux-evidence/windows-accounting-ledgers. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge has been performed. Android acceptance and Android-specific fixes remain with Kiro.
+
+The active owner direction is recorded in docs/MASTER_GOAL.md. docs/ACCOUNTING_GAP_ANALYSIS.md separates implemented functionality from the next missing foundation item, reviewed opening balances. Do not treat the master goal as a completion percentage or touch the preserved branches and work in progress.
+
 ## Windows Payables UI and recovery checkpoint
 
 Use J:/kb-windows-combined/payables on codex/windows-payables, based on combined draft PR #17. Open the Windows register menu and choose Payables. Create the bill first, then link a same-register expense or explicitly post a new payment. An adjustment can reverse a specific payment. Corrections and archive preserve the original ledger and append audit. Backup Merge is opt-in and preserves local conflicts.

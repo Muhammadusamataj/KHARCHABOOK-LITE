@@ -118,6 +118,10 @@ def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_roo
    if msg!='ok':raise BackupError('The database failed its integrity check, backup not written: '+msg)
    if not store.is_kharchabook_db(c):raise BackupError('The selected database is not a KharchaBook database.')
    s=summarize(c);schema=c.execute('PRAGMA user_version').fetchone()[0]
+   acct={}
+   for table in ('accounts','parties','journals'):
+    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+     acct[table]=c.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
    dbid=store.get_meta(c,'db_id','') if store.cols(c,'app_meta') else ''
    refs=attachments.referenced(c)
    ndocs=c.execute('SELECT count(*) FROM project_documents WHERE deleted_at IS NULL').fetchone()[0] if store.cols(c,'project_documents') else 0
@@ -154,7 +158,7 @@ def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_roo
      if h.hexdigest()!=r['sha256']:raise BackupError(f'A receipt file has changed or is damaged ({r["sha256"][:12]}…), so the backup was not written. Open Settings › Data & History › Check Receipts.')
      files.append({'sha256':r['sha256'],'ext':r['ext'],'size':n});total+=n
     manifest={'format':FORMAT,'format_version':FORMAT_VERSION,'app_version':app_version,'schema_version':schema,'db_id':dbid,
-              'created_at':store.now(),'reason':reason,'computer':socket.gethostname(),'counts':{'ledgers':s['ledgers'],'expenses':s['expenses'],'attachments':nrows},
+              'created_at':store.now(),'reason':reason,'computer':socket.gethostname(),'counts':{'ledgers':s['ledgers'],'expenses':s['expenses'],'attachments':nrows,**acct},
               'registers':s['registers'],'sha256':sha256(snap),'size':snap.stat().st_size,
               'attachments':{'count':nrows,'files':len(files),'bytes':total,'list':files}}
     if ndocs:manifest['counts']['documents']=ndocs
@@ -259,7 +263,11 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
   if manifest and manifest.get('counts') and manifest['counts'].get('expenses')!=s['expenses']:
    raise BackupError('This backup is incomplete: it should contain %s entries but has %s.'%(manifest['counts'].get('expenses'),s['expenses']))
   info=manifest or {'format':'raw-sqlite','created_at':datetime.datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec='seconds'),'computer':'','app_version':'older version'}
-  info=dict(info);info['counts']={'ledgers':s['ledgers'],'expenses':s['expenses']};info['registers']=s['registers']
+  acct={}
+  for table in ('accounts','parties','journals'):
+   if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+    acct[table]=c.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
+  info=dict(info);info['counts']={'ledgers':s['ledgers'],'expenses':s['expenses'],**acct};info['registers']=s['registers']
   info['db_id']=store.get_meta(c,'db_id','') if not manifest else manifest.get('db_id','')
   info['branding']=store.get_meta(c,'branding',None);info['prefs']=store.get_meta(c,'prefs',None)
   info.pop('attachments',None)
@@ -371,7 +379,7 @@ def merge_categories(cur,inc,source='restore'):
   cur.execute('INSERT INTO categories(id,scope,name,parent_id,sort,active,builtin,created_at) VALUES (?,?,?,?,?,?,?,?)',(r['id'],r['scope'],r['name'],parent,r['sort'],r['active'],r['builtin'],r['created_at']));n+=1
  return n
 
-def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_deleted=False,source='restore',conflicts_default='keep',inc_att_root=None,live_att_root=None,include_payables=False):
+def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_deleted=False,source='restore',conflicts_default='keep',inc_att_root=None,live_att_root=None,include_payables=False,include_accounting=False):
  """conflicts: 'keep' | 'theirs' | {entry_id: 'keep'|'theirs'} (per entry, default keep)."""
  batch='merge-'+uuid.uuid4().hex[:10];full=plan['_full'];lmap=dict(plan['_lmap']);added=0;updated=0;new_regs=0
  cats=merge_categories(cur,inc,source)
@@ -455,6 +463,10 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
  if include_payables:
   import payables
   payable_result=payables.merge(cur,inc,lmap,expense_map,batch,source)
+ accounting_result={}
+ if include_accounting:
+  import accounting
+  accounting_result=accounting.merge(cur,inc,batch,source)
  docs=project_file.merge(cur,plan.get('_documents',{'new':[]}),lmap,expense_map,batch,source)
  att=merge_attachments(cur,inc,inc_att_root,live_att_root or attachments.STORE,batch,source,expense_map) if inc_att_root else 0
  # Merge only previously unseen milestones/diary entries; never overwrite local corrections.
@@ -482,7 +494,7 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
    store.hist(cur,'import','construction_schedule',target,target,'Construction timeline brought in from backup',after=added_schedule,batch=batch,source=source)
  c=plan['counts']
  store.hist(cur,'import','backup',batch,None,f'Merged backup: {new_regs} registers and {added} entries added, {updated} updated'+(f', {att} receipts' if att else ''),batch=batch,source=source)
- return {**payable_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
+ return {**payable_result,**accounting_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
          'skipped_same':c['same'],'skipped_duplicates':0 if include_duplicates else c['duplicate'],
          'skipped_deleted':0 if include_deleted else c['deleted_here'],'conflicts_kept':kept,'attachments_added':att,'documents_added':docs,'document_conflicts_kept':plan.get('document_conflicts',0)}
 

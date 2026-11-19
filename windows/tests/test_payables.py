@@ -134,7 +134,7 @@ class PayablePosting(unittest.TestCase):
         app.setup()
         self.assertIsNone(app.SAFE_MODE)
         with app.store.connect(app.DB) as conn:
-            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 6)
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 7)
         pre_upgrade, = app.SAFETY.glob('Before migration from data v5 *.kbackup')
         code, verified, _ = self.pc.post('/api/backup/verify', {'path': str(pre_upgrade)})
         self.assertEqual(code, 200, verified)

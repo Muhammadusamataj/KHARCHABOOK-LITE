@@ -74,12 +74,18 @@ function correction(id, ledger, current, link) {
 
 async function editBill(id, ledger, current) {
   const agreements = ledger.type === 'plot' ? (await api('plot-commitments'+billKey(id))).items : [];
+  const books = !current && K.accountingState ? await K.accountingState() : {accounts:[],parties:[]};
   const options = ['<option value="">No agreement</option>', ...agreements.map(row =>
     '<option value="'+esc(row.id)+'" '+(row.id === current?.agreement_id ? 'selected' : '')+'>'+esc(row.vendor+' · '+row.phase)+'</option>')];
   const form = sheet(current ? 'Edit payable bill' : 'New payable bill',ledger.name,
     '<form id="payablesForm">'+
     '<p>Record the amount owed. Add or link a payment separately.</p>'+
     field('payablesParty','Supplier or contractor',current?.party,'maxlength="150" required')+
+    (!current ? '<div class="field"><label for="payablesPartyMaster">Party master record (optional)</label>'+
+    '<select class="input" id="payablesPartyMaster">'+K.accountingPartyOptions(books.parties,'','Choose from the party master')+'</select>'+
+    '<div class="hint">Selecting a party reviews this supplier name; same-name entries are never merged automatically.</div></div>'+
+    '<div class="field"><label for="payablesAccount">Bill posting account (optional)</label>'+
+    '<select class="input" id="payablesAccount">'+K.accountingAccountOptions(books.accounts,'','Use the reviewed bill account')+'</select></div>' : '')+
     field('payablesReference','Bill reference',current?.reference,'maxlength="120"')+
     field('payablesDescription','Description',current?.description,'maxlength="500" required')+
     '<div class="grid2">'+field('payablesInvoice','Invoice date',current?.invoice_date || today(),'type="date" required')+
@@ -91,12 +97,17 @@ async function editBill(id, ledger, current) {
     '<button type="button" class="btn" id="payablesBack">Cancel</button>'+
     '<button class="btn primary" id="payablesSubmit" form="payablesForm">Save bill</button>');
   const value = key => $(key, form)?.value || '';
+  $('#payablesPartyMaster', form)?.addEventListener('change', () => {
+    const party = books.parties.find(row => row.id === value('#payablesPartyMaster'));
+    if (party) $('#payablesParty', form).value = party.name;
+  });
   $('#payablesBack', form).onclick = () => K.openPayables(id,current?.id);
   onSubmit(form, $('#payablesForm', form), $('#payablesSubmit', form), async request => {
     const draft = {
       party:value('#payablesParty'), reference:value('#payablesReference'), description:value('#payablesDescription'),
       invoice_date:value('#payablesInvoice'), due_date:value('#payablesDue'), amount:Number(value('#payablesAmount')),
       agreement_id:value('#payablesAgreement') || current?.agreement_id || null,
+      ...(!current ? {party_id:value('#payablesPartyMaster') || null, account_id:value('#payablesAccount') || null} : {}),
     };
     if ($('#payablesAgreement',form)) draft.agreement_id = value('#payablesAgreement') || null;
     if (current) Object.assign(draft,{bill_id:current.id,revision:current.revision});
@@ -106,7 +117,8 @@ async function editBill(id, ledger, current) {
   $('#payablesParty', form).focus();
 }
 
-function payment(id, ledger, current, all, entries, original = null) {
+async function payment(id, ledger, current, all, entries, original = null) {
+  const books = K.accountingState ? await K.accountingState() : {accounts:[]};
   const occupied = new Set(all.flatMap(bill=>bill.settlements.filter(activeLink).map(row=>row.expense_id)));
   const direction = original ? 'adjustment' : 'expense';
   const candidates = entries.filter(row=>row.direction === direction && row.amount > 0 && !occupied.has(row.id));
@@ -123,11 +135,16 @@ function payment(id, ledger, current, all, entries, original = null) {
     field('payablesVoucher','Voucher number','','maxlength="60"')+
     field('payablesPayDescription','Ledger description',current.description,'maxlength="500"')+
     field('payablesPayAmount','Amount (Rs)','','type="number" inputmode="numeric" min="1" step="1"')+'</div>'+
+    '<div class="field"><label for="payablesPaymentAccount">Payment source account (optional)</label>'+
+    '<select class="input" id="payablesPaymentAccount">'+
+    K.accountingAccountOptions(books.accounts,'','Leave unresolved for review')+'</select>'+
+    '<div class="hint">The register entry stays the original evidence. A blank source is reported for review, never assumed to be Cash.</div></div>'+
     '<p id="payablesError" class="err" role="alert" tabindex="-1"></p></form>',
     '<button type="button" class="btn" id="payablesBack">Cancel</button>'+
     '<button class="btn primary" id="payablesSubmit" form="payablesForm">Save payment</button>');
   const method = $('#payablesMethod', form), select = $('#payablesEntry',form);
   const search = $('#payablesSearch',form);
+  const value = key => $(key, form)?.value || '';
   search.oninput = () => {
     const query = search.value.trim().toLowerCase();
     select.replaceChildren(new Option('Choose an existing entry',''), ...candidates
@@ -144,7 +161,7 @@ function payment(id, ledger, current, all, entries, original = null) {
   method.onchange();
   $('#payablesBack',form).onclick = () => K.openPayables(id,current.id);
   onSubmit(form,$('#payablesForm',form),$('#payablesSubmit',form),async request => {
-    const draft = {bill_id:current.id};
+    const draft = {bill_id:current.id, payment_account_id:value('#payablesPaymentAccount') || null};
     if (original) draft.reverses = original.id;
     if (method.value === 'link') draft.expense_id = select.value;
     else draft.expense = {
@@ -213,7 +230,7 @@ K.openPayables = async function(id, selected) {
       '<button type="button" class="btn" id="payablesBack">Back to payables</button>'+flags);
     $('#payablesBack',detail).onclick = () => K.openPayables(id);
     $('#payablesEdit',detail)?.addEventListener('click',()=>editBill(id,ledger,current).catch(error=>toast({text:error.message,err:true})));
-    $('#payablesPayment',detail)?.addEventListener('click',()=>payment(id,ledger,current,items,entries));
+    $('#payablesPayment',detail)?.addEventListener('click',()=>payment(id,ledger,current,items,entries).catch(error=>toast({text:error.message,err:true})));
     const request = pendingOperation();
     $('#payablesArchive',detail)?.addEventListener('click', async event => {
       if (!window.confirm('Archive this bill? Its ledger entries and payment history will be kept.')) return;
@@ -229,7 +246,7 @@ K.openPayables = async function(id, selected) {
     });
     for (const button of $$('[data-payable-expense]',detail)) button.onclick = () => K.openEntryPreview(records.get(button.dataset.payableExpense));
     for (const button of $$('[data-payable-unlink]',detail)) button.onclick = () => correction(id,ledger,current,current.settlements.find(row=>row.id===button.dataset.payableUnlink));
-    for (const button of $$('[data-payable-reverse]',detail)) button.onclick = () => payment(id,ledger,current,items,entries,current.settlements.find(row=>row.id===button.dataset.payableReverse));
+    for (const button of $$('[data-payable-reverse]',detail)) button.onclick = () => payment(id,ledger,current,items,entries,current.settlements.find(row=>row.id===button.dataset.payableReverse)).catch(error=>toast({text:error.message,err:true}));
     $('#payablesBack',detail).focus();
   } catch (error) {
     toast({text:error.message,err:true});

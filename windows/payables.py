@@ -5,6 +5,7 @@ import json
 import re
 from uuid import uuid4
 
+import accounting
 import project_file
 import store
 
@@ -113,6 +114,12 @@ def create(conn, ledger_id, data, source='desktop'):
     conn.execute('INSERT INTO payable_bills(id,ledger_id,party,reference,description,invoice_date,due_date,amount,'
                  'agreement_id,created_at) VALUES (:id,:ledger_id,:party,:reference,:description,:invoice_date,'
                  ':due_date,:amount,:agreement_id,:created_at)', bill)
+    if data.get('party_id'):
+        accounting.link_party(conn, {'source_value': bill['party'], 'party_id': data['party_id']}, source)
+    if data.get('account_id'):
+        accounting.review_mapping(conn, {'source_kind': 'bill', 'scope': ledger_id,
+                                         'source_value': bill['id'], 'account_id': data['account_id']}, source)
+    accounting.on_bill(conn, bill, op_id=operation_id, source=source)
     store.hist(conn, 'create', 'payable_bill', bill['id'], ledger_id, 'Payable bill recorded', after=bill, source=source)
     return record_operation(conn, operation_id, digest, {'bill_id': bill['id']})
 
@@ -188,6 +195,9 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
     }
     conn.execute('INSERT INTO payable_settlements(id,bill_id,expense_id,amount,expense_created_at,reverses_id,created_at)'
                  ' VALUES (:id,:bill_id,:expense_id,:amount,:expense_created_at,:reverses_id,:created_at)', settlement)
+    accounting.on_settlement(conn, {**settlement, 'expense_date': expense['date'],
+                                    'description': expense['description']}, bill,
+                             data.get('payment_account_id'), operation_id, source)
     conn.execute('UPDATE payable_bills SET revision=revision+1 WHERE id=?', (bill_id,))
     store.hist(conn, 'create', 'payable_settlement', settlement['id'], ledger_id,
                'Payable reversal linked' if reverses else 'Payable payment linked',
@@ -219,6 +229,8 @@ def correct(conn, ledger_id, action, data, source='desktop'):
                      'invoice_date=:invoice_date,due_date=:due_date,amount=:amount,agreement_id=:agreement_id,'
                      'revision=:revision WHERE id=:id', {**edited, 'revision': revision, 'id': bill_id})
         before = {key: bill[key] for key in edited}
+        accounting.correct_bill(conn, {**bill, **before}, {**bill, **edited, 'revision': revision},
+                                operation_id, source)
         store.hist(conn, 'update', 'payable_bill', bill_id, ledger_id, 'Payable bill edited',
                    before=before, after=edited, source=source)
     elif action == 'archive':
@@ -247,6 +259,7 @@ def correct(conn, ledger_id, action, data, source='desktop'):
         conn.execute('UPDATE payable_settlements SET unlinked_at=?,unlink_reason=? WHERE id=?',
                      (when, reason, settlement_id))
         conn.execute('UPDATE payable_bills SET revision=? WHERE id=?', (revision, bill_id))
+        accounting.unlink_settlement(conn, {**settled, 'ledger_id': bill['ledger_id']}, operation_id, source)
         store.hist(conn, 'unlink', 'payable_settlement', settlement_id, ledger_id, 'Payable link corrected',
                    before=settled, after={**settled, 'unlinked_at': when, 'unlink_reason': reason}, source=source)
     else:
