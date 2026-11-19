@@ -9,7 +9,7 @@ const POST = body => ({method:'POST', body:JSON.stringify(body)});
 const op = () => crypto.randomUUID().replaceAll('-', '');
 const SECTIONS = [
   ['accounts','Chart of Accounts'], ['opening','Opening Balances'], ['account-ledger','Account Ledger'],
-  ['trial-balance','Trial Balance'],
+  ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'],
   ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review']
 ];
 const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement:'Payment',
@@ -120,12 +120,13 @@ async function viewAccounting(route){
   currentState = state;
   const body = section === 'account-ledger' ? await accountLedgerHtml(route, params, state)
     : section === 'trial-balance' ? await trialBalanceHtml(params)
+    : section === 'profit-loss' ? await profitLossHtml(params)
     : section === 'party-ledger' ? await partyLedgerHtml(route, params, state)
     : section === 'parties' ? partiesHtml(state)
     : section === 'review' ? reviewHtml(state)
     : section === 'opening' ? openingHtml(state)
     : accountsHtml(state);
-  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + '" data-ac-page="' + esc(section) + '">' +
+  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + '" data-ac-page="' + esc(section) + '">' +
     '<div class="page-head qp-accounting-heading"><div><div class="qp-accounting-overline">BOOKS / ACCOUNTING</div>' +
     '<h1 class="title">Accounts<span class="qp-title-accent">.</span></h1>' +
     '<div class="subtitle">Stable accounts, reviewed parties and ledgers that keep every original voucher visible.</div></div>' +
@@ -148,7 +149,7 @@ viewAccounting.after = () => {
     else if (button.dataset.acNew === 'opening') openingSheet(null, currentState);
     else accountSheet(null, currentState);
   });
-  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : 'accounts');
+  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : 'accounts');
   bindAccountingActions();
 };
 K.views.accounting = viewAccounting;
@@ -357,6 +358,40 @@ async function trialBalanceHtml(params){
       rows + totalRow, 'Trial balance') +
     '<p class="faint ac-footnote">Historical bills and payments appear through their reviewed journals. ' +
     nf.format(data.review_required) + ' journal lines came from ambiguous classifications and still need review; they remain visible and counted once.</p>';
+}
+
+async function profitLossHtml(params){
+  const from = params.get('from') || '', to = params.get('to') || '';
+  const data = await api('accounting/profit-loss?' + qs({from, to}));
+  const line = row => '<tr><td data-label="Account"><b>' + esc(row.code) + '</b> · ' + esc(row.name) + '</td>' +
+    '<td class="r" data-label="Amount">' + money(row.amount) + '</td>' +
+    '<td class="r" data-label="Lines">' + nf.format(row.lines) + '</td>' +
+    '<td data-label="Review">' + (row.needs_review ? chip(row.needs_review + ' to review','warn') : chip('clear','good')) + '</td></tr>';
+  const revenueRows = data.revenue.map(line).join('') || '<tr><td colspan="4">' + emptyState('No revenue posted for this period.') + '</td></tr>';
+  const expenseRows = data.expenses.map(line).join('') || '<tr><td colspan="4">' + emptyState('No reviewed expenses for this period.') + '</td></tr>';
+  const head = '<th>Account</th><th class="r">Amount</th><th class="r">Lines</th><th>Review</th>';
+  const net = data.totals.net;
+  const netTone = net > 0 ? 'good' : net < 0 ? 'warn' : 'neutral';
+  const reviewNote = data.review_required || data.unclassified_lines
+    ? '<p class="faint ac-footnote">' + nf.format(data.review_required) + ' posted income/expense line(s) still need review. ' +
+      nf.format(data.unclassified_lines) + ' ambiguous register line(s) worth ' + money(data.unclassified) +
+      ' stay in a review account and are not counted as expenses until classified.</p>' : '';
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">PROFIT &amp; LOSS</span>' +
+    '<h2>What the books earned and spent, straight from the ledgers.</h2>' +
+    '<p>Revenue comes from posted income journals. Expenses come from reviewed expense classifications and posted bills. ' +
+    'No cash, capital or balancing figure is inferred from register totals, and nothing here posts or changes a journal.</p></div></div>' +
+    summaryCards([['Revenue', moneyText(data.totals.revenue), 'income journals'],
+      ['Expenses', moneyText(data.totals.expenses), 'reviewed ledger rows'],
+      ['Net', moneyText(net), net > 0 ? 'profit' : net < 0 ? 'loss' : 'break even'],
+      ['Needs review', nf.format(data.review_required + data.unclassified_lines), 'lines']]) +
+    filterBar(dateFilters(from, to)) +
+    '<div class="qp-pl-section"><h3 class="qp-pl-head">Revenue</h3>' + tableWrap(head, revenueRows, 'Revenue') + '</div>' +
+    '<div class="qp-pl-section"><h3 class="qp-pl-head">Expenses</h3>' + tableWrap(head, expenseRows, 'Expenses') + '</div>' +
+    '<div class="qp-pl-net">' + chip('NET ' + (net >= 0 ? 'PROFIT' : 'LOSS'), netTone) +
+    '<b>' + money(net) + '</b><span>= revenue ' + money(data.totals.revenue) + ' − expenses ' + money(data.totals.expenses) + '</span></div>' +
+    reviewNote +
+    '<p class="faint ac-footnote">Every figure reconciles line for line with its account ledger. ' +
+    nf.format(data.posted_lines) + ' posted and ' + nf.format(data.derived_lines) + ' derived ledger rows were read for this period.</p>';
 }
 
 function bindAccountingActions(){
