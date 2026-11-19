@@ -851,3 +851,106 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-payables .qp-payable-entries { list-style: none; padding: 0; margin-bottom: 0; }
 .qp-payables .qp-payable-entries li { border-top: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
 .qp-payables .sheet-foot { flex-wrap: wrap; }
+
+/* Accounting workspace — scoped so existing registers keep their layout. */
+.qp-accounting-page { min-width: 0; }
+.qp-accounting-overline, .ac-eyebrow {
+  color: var(--accent-text); font-size: 10px; font-weight: 760;
+  letter-spacing: .17em; text-transform: uppercase;
+}
+.qp-accounting-overline { margin-bottom: 14px; }
+.ac-tabs {
+  display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+  padding: 5px; margin-bottom: 18px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--surface-2);
+}
+.ac-tabs button {
+  border: 0; border-radius: 8px; padding: 8px 12px; min-height: 34px;
+  background: transparent; color: var(--text-2); font: inherit; font-size: 13px;
+  font-weight: 560; cursor: pointer;
+}
+.ac-tabs button:hover { background: var(--accent-soft); color: var(--accent-text); }
+.ac-tabs button[aria-selected="true"] {
+  background: var(--accent-soft); color: var(--accent-text); font-weight: 680;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.ac-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ac-body { min-width: 0; }
+.ac-intro {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;
+  flex-wrap: wrap; margin-bottom: 16px;
+}
+.ac-intro h2 { margin: 0 0 5px; font-size: 21px; letter-spacing: -.02em; }
+.ac-intro p { margin: 0; color: var(--text-2); max-width: 76ch; font-size: 13px; line-height: 1.5; }
+.ac-count {
+  min-width: 98px; text-align: right; font-size: 26px; font-weight: 680;
+  color: var(--accent-text); font-variant-numeric: tabular-nums;
+}
+.ac-count span { display: block; font-size: 11px; font-weight: 600; color: var(--text-2); letter-spacing: .08em; text-transform: uppercase; }
+.ac-summary {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
+}
+.ac-summary-card {
+  min-width: 0; padding: 13px 14px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--surface);
+}
+.ac-summary-card span { display: block; font-size: 11px; font-weight: 650; color: var(--text-2); }
+.ac-summary-card strong {
+  display: block; margin-top: 5px; font-size: 17px; font-weight: 680;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.ac-summary-card small { display: block; margin-top: 3px; color: var(--text-3); font-size: 11px; }
+.ac-card {
+  margin-bottom: 18px; padding: 14px; border: 1px solid var(--line);
+  border-radius: 14px; background: var(--surface);
+}
+.ac-card h3 { margin: 0 0 10px; font-size: 15px; }
+.ac-card h3 span { color: var(--text-2); font-size: 12px; font-weight: 600; margin-left: 6px; }
+.ac-filters { align-items: end; }
+.ac-filters .field { min-width: 0; }
+.ac-filters .ac-wide { flex: 2 1 260px; }
+.ac-filters .ac-date { flex: 1 1 150px; }
+.ac-filters #acApply, .ac-filters #acReset { margin-bottom: 0; }
+.ac-table { min-width: 760px; }
+.ac-table td small { display: block; margin-top: 2px; color: var(--text-3); font-size: 11px; }
+.ac-table .r { text-align: right; font-variant-numeric: tabular-nums; }
+.ac-table .actions { justify-content: flex-start; }
+.ac-chip {
+  display: inline-block; padding: 3px 8px; border-radius: 20px;
+  background: var(--fill-2); color: var(--text-2); font-size: 11px; font-weight: 640;
+}
+.ac-chip.good { background: var(--accent-soft); color: var(--accent-text); }
+.ac-chip.warn { background: rgba(190,120,20,.13); color: #a56a00; }
+.ac-chip.group { background: var(--fill-2); color: var(--text-2); }
+.ac-chip.post { background: var(--accent-soft); color: var(--accent-text); }
+.ac-inline { min-width: 190px; max-width: 100%; }
+.ac-footnote { margin-top: 12px; font-size: 12px; }
+.ac-empty { padding: 36px; text-align: center; border: 1px dashed var(--line-2); border-radius: 14px; }
+.ac-empty span { display: inline-flex; color: var(--accent-text); }
+.ac-empty p { margin: 8px 0 0; color: var(--text-2); }
+.qp-accounting-sheet .sheet-body { max-height: min(68vh, 620px); overflow-y: auto; }
+.qp-accounting-sheet .sheet-foot { flex-wrap: wrap; }
+.qp-accounting-sheet .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ac-static {
+  display: grid; grid-template-columns: auto 1fr; gap: 3px 12px;
+  padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface-2); font-size: 13px;
+}
+.ac-static span { color: var(--text-2); }
+.ac-static b { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ac-static small { grid-column: 1 / -1; color: var(--text-3); font-size: 11px; }
+.ac-amount { margin: 4px 0; font-weight: 650; color: var(--accent-text); }
+@media (max-width: 980px) {
+  .ac-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .ac-tabs { overflow-x: auto; flex-wrap: nowrap; }
+  .ac-tabs button { white-space: nowrap; }
+  .qp-accounting-sheet .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .ac-summary { grid-template-columns: minmax(0, 1fr); }
+  .ac-inline { min-width: 150px; }
+}
+:root[data-theme="dark"] .ac-chip.warn { color: #e0a850; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ac-chip.warn { color: #e0a850; }
+}

@@ -1,3 +1,11 @@
+## Unreleased — Windows automatic accounts and ledgers
+
+- Add schema 7 with a stable automatic Chart of Accounts, party master, reviewed mappings and balanced posting helpers without rewriting original register rows or receipts.
+- Add Quiet Precision account and party ledgers with brought-forward amounts, running balances, period totals, linked entries/receipts and reused Excel/PDF exports.
+- Keep historical classification and same-name parties unresolved until reviewed, and keep ordinary register expenses derived rather than invented journals.
+- Add reviewed accounting selectors to new expenses, bills and payments; blank payment sources remain explicitly unresolved.
+- Make backup Replace/Merge accounting opt-in, with stable IDs, conflict counters and no duplicate financial events on repeated restores.
+
 ## Unreleased — Windows Payables UI and recovery
 
 - Open Payables from the register menu. Record a bill, link or post payments, and review partial balances and reversals.

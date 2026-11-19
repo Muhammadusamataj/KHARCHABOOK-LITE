@@ -161,7 +161,7 @@ function go(view, id, replace){
 }
 window.addEventListener('popstate', () => { flushDeletes(); render(); });
 
-const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['attention','Needs Attention',I.alert,''],['report','Reports',I.doc,'3']];
+const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['accounting','Accounts',I.layers,''],['attention','Needs Attention',I.alert,''],['report','Reports',I.doc,'3']];
 function paintNav(){
   const r = route(); const cur = r.view === 'ledger' ? 'registers' : r.view;
   $('#sideNav').innerHTML = NAV.map(([k,t,ic,key]) => `<button class="side-item ${cur === k ? 'active' : ''}" data-go="${k}" ${cur === k ? 'aria-current="page"' : ''}>${ic}<span>${t}</span>${key ? `<span class="kbd">${key}</span>` : ''} </button>`).join('');
@@ -1047,6 +1047,8 @@ function readBrowserExpenseTemplates(){
 async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   if (!S.ledgers.length){ try { await loadLedgers(); } catch(e){} }
   if (!S.ledgers.length){ openRegister(); toast({text:'Create a register first'}); return; }
+  let books = null;
+  if (!K.info.remote && K.accountingState){ try { books = await K.accountingState(); } catch(e){} }
   const r = route();
   let lid = item?.ledger_id || ledgerId || (r.view === 'ledger' ? r.id : null) || defaultLedgerId();
   if (!findLedger(lid)) lid = S.ledgers[0].id;
@@ -1090,6 +1092,10 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
         <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
       <div class="c6" id="exPlotCostField"><label class="check"><input type="checkbox" id="exPlotCost" ${v.plot_acquisition ? 'checked' : ''}> Include in Plot Cost</label><div class="hint">For acquisition costs such as registry, stamp duty and transfer fees.</div></div>
+      ${!K.info.remote && !edit ? `<details class="c6 qp-expense-accounting" id="exAccountingDetails"><summary>Accounting links (optional)</summary><div class="form-grid">
+        <div class="field c6"><label for="exPartyPick">Party master record</label><select class="input" id="exPartyPick">${K.accountingPartyOptions(books?.parties || [], '', 'Choose from the party master')}</select><div class="hint">Selecting a party fills the supplier fields and reviews this saved name when the entry is saved.</div></div>
+        <div class="field c6"><label for="exAccountPick">Posting account for this category</label><select class="input" id="exAccountPick">${K.accountingAccountOptions(books?.accounts || [], '', 'Use the reviewed category mapping')}</select><div class="hint">Choosing one reviews this category for matching historical entries. Leave blank to keep the proposal.</div></div>
+      </div></details>` : ''}
       ${edit ? `<div class="c6 hint" id="exTimestamps">Created at · ${esc(entryTimestampLabel(v.created_at))}<br>Updated at · ${esc(entryTimestampLabel(v.updated_at))} <button type="button" class="btn plain sm" id="exHistory">View History</button><div id="exHistoryItems" hidden></div></div>` : ''}
       <details class="c6" id="exSupplierDetails"><summary>Supplier and purchase details (optional)</summary><div class="form-grid">
       <div class="field c6"><label for="exSupplierPick">Use a supplier from this register</label><select id="exSupplierPick" class="input"><option value="">Choose an existing supplier</option></select><div class="hint" id="exSupplierStatus" role="status"></div></div>
@@ -1174,6 +1180,17 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if (supplierPick.value === '' || pickerRequest?.ledger !== lid) return;
     const supplier = knownSuppliers[Number(supplierPick.value)];
     if (supplier) for (const key of supplierKeys) F('supplier_' + key).value = supplier[key] || '';
+  };
+  if (F('exPartyPick')) F('exPartyPick').onchange = () => {
+    const party = (books?.parties || []).find(row => row.id === F('exPartyPick').value);
+    if (!party) return;
+    F('supplier_name').value = party.name || '';
+    F('supplier_contact').value = party.contact || '';
+    F('supplier_mobile').value = party.mobile || '';
+    F('supplier_whatsapp').value = party.whatsapp || '';
+    F('supplier_market').value = party.market || '';
+    F('supplier_address').value = party.address || '';
+    F('supplier_notes').value = party.notes || '';
   };
   F('exDiscountMode').value = v.discount?.mode || draft?.discount?.mode || '';
   F('exDiscountValue').value = v.discount?.value || draft?.discount?.value || '';
@@ -1405,7 +1422,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if(rate!==null&&(!Number.isFinite(rate)||rate<0)){F('exRate').focus();toast({text:'Enter a valid non-negative rate, or leave it blank',err:true});return null;}
     let rate_basis;
     try { rate_basis=plotL?KBRateBasis.readBasis(F('exBasis').value):null; if(rate_basis!==null && rate===null)throw Error('Enter the quoted rate.'); if(rate_basis!==null && (!edit || qty!==v.qty || rate!==v.rate || rate_basis!==v.rate_basis || gross!==(v.discount?.gross??v.amount)) && gross!==KBRateBasis.purchaseGross(qty,rate,rate_basis))throw Error('Gross must match quantity × quoted rate ÷ rate basis. Clear the basis to record a manual amount.'); if((!edit || qty!==v.qty || rate!==v.rate || rate_basis!==(v.rate_basis??null) || amount!==v.amount) && !KBRateBasis.reviewAmount(qty,rate,rate_basis,amount,acceptedAmounts,money))return null; } catch(err){toast({text:err.message,err:true});return null;}
-    return {rate_basis, ledger_id: lid, date: F('exDate').value, voucher: F('exVch').value.trim(), description, category: pc.category, subcategory: pc.subcategory, qty: plotL ? qty : 1, unit: plotL ? pq.unit : '', rate, amount, discount:calculated.details, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), direction: dir, plot_acquisition: plotL && F('exPlotCost').checked};
+    return {rate_basis, ledger_id: lid, date: F('exDate').value, voucher: F('exVch').value.trim(), description, category: pc.category, subcategory: pc.subcategory, qty: plotL ? qty : 1, unit: plotL ? pq.unit : '', rate, amount, discount:calculated.details, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), direction: dir, plot_acquisition: plotL && F('exPlotCost').checked, party_id:!edit ? (F('exPartyPick')?.value || '') : '', account_id:!edit ? (F('exAccountPick')?.value || '') : ''};
   };
   let busy = false;
   const submit = async again => {
@@ -1424,7 +1441,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       clearSupplierFields();
       suppliersByLedger.delete(body.ledger_id);
       resetSupplierPicker();
-      F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); F('exDesc').focus(); invalidate(lid); setLedger(); att = K.attachSection ? K.attachSection(F('exAtt'), {}) : null; saved = false; F('exDraft')?.remove();
+      F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); if (F('exPartyPick')) F('exPartyPick').value = ''; if (F('exAccountPick')) F('exAccountPick').value = ''; F('exDesc').focus(); invalidate(lid); setLedger(); att = K.attachSection ? K.attachSection(F('exAtt'), {}) : null; saved = false; F('exDraft')?.remove();
       loadSupplierPicker();
     } else closeSheet();
   };
@@ -2141,11 +2158,11 @@ document.addEventListener('click', async e => {
     }
     else if (act === 'supporting-documents' && S.led) K.openProjectFile(S.led.id, {supporting:true});
     else if (act === 'ledger-menu' && S.led){
-      const m = openMenu(a, `<button class="mi" data-m="voucher">${I.layers}New Multi-line Voucher<span class="end"><span class="kbd">V</span></span></button><button class="mi" data-m="import">${I.upload}Import from Excel…</button><div class="sep"></div><button class="mi" data-m="x">${I.table}Export Excel<span class="end"><span class="kbd">E</span></span></button><button class="mi" data-m="p">${I.pdf}Export PDF<span class="end"><span class="kbd">P</span></span></button><button class="mi" data-m="project-file">${I.book}Project File</button><button class="mi" data-m="report">${I.doc}Report &amp; Preview</button><button class="mi" data-action="summary">${I.layers}Summary by Category…</button>${K.info.remote ? '' : `<button class="mi" data-m="bills">${I.pdf}Print Bills (PDF)</button>`}<button class="mi" data-m="rcpt">${I.clip}Export Receipts (ZIP)</button><div class="sep"></div>${S.led.type === 'plot' ? `<button class="mi" data-m="budget">${I.table}Project Budget</button><button class="mi" data-m="contractors">${I.layers}Contractor Agreements</button>` : ''}<button class="mi" data-m="attention">${I.alert}Needs Attention</button><button class="mi" data-m="supplier-history">${I.clock}Supplier History</button>${K.info.remote ? '': '<button class="mi" data-m="payables">Payables</button>'}<button class="mi" data-m="hist">${I.clock}Change History</button><button class="mi" data-m="edit">${I.pencil}Edit Register…</button>${K.info.remote ? '' : `<div class="sep"></div><button class="mi danger" data-m="del">${I.trash}Delete Register…</button>`}`);
+      const m = openMenu(a, `<button class="mi" data-m="voucher">${I.layers}New Multi-line Voucher<span class="end"><span class="kbd">V</span></span></button><button class="mi" data-m="import">${I.upload}Import from Excel…</button><div class="sep"></div><button class="mi" data-m="x">${I.table}Export Excel<span class="end"><span class="kbd">E</span></span></button><button class="mi" data-m="p">${I.pdf}Export PDF<span class="end"><span class="kbd">P</span></span></button><button class="mi" data-m="project-file">${I.book}Project File</button><button class="mi" data-m="report">${I.doc}Report &amp; Preview</button><button class="mi" data-action="summary">${I.layers}Summary by Category…</button>${K.info.remote ? '' : `<button class="mi" data-m="bills">${I.pdf}Print Bills (PDF)</button>`}<button class="mi" data-m="rcpt">${I.clip}Export Receipts (ZIP)</button><div class="sep"></div>${S.led.type === 'plot' ? `<button class="mi" data-m="budget">${I.table}Project Budget</button><button class="mi" data-m="contractors">${I.layers}Contractor Agreements</button>` : ''}<button class="mi" data-m="attention">${I.alert}Needs Attention</button><button class="mi" data-m="supplier-history">${I.clock}Supplier History</button>${K.info.remote ? '': '<button class="mi" data-m="payables">Payables</button><button class="mi" data-m="account-ledger">Account Ledger</button><button class="mi" data-m="party-ledger">Party Ledger</button>'}<button class="mi" data-m="hist">${I.clock}Change History</button><button class="mi" data-m="edit">${I.pencil}Edit Register…</button>${K.info.remote ? '' : `<div class="sep"></div><button class="mi danger" data-m="del">${I.trash}Delete Register…</button>`}`);
       m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; closeMenu(); const k = b.dataset.m, L = S.led;
         if (k === 'project-file') K.openProjectFile(L.id);
         if (k === 'supplier-history') openSupplierHistory(L, S.items);
-        if (k === 'payables') K.openPayables(L.id);
+        if (k === 'payables') K.openPayables(L.id); if (k === 'account-ledger') K.openAccounting('account-ledger'); if (k === 'party-ledger') K.openAccounting('party-ledger');
         if (k === 'edit') openRegister(L); if (k === 'report') go('report', L.id); if (k === 'x') exportXlsx(L.id); if (k === 'p') exportPdf(L.id);
         if (k === 'voucher') K.openVoucher({ledgerId: L.id}); if (k === 'import') K.openImport({ledgerId: L.id}); if (k === 'hist') go('history', L.id); if (k === 'attention') openNeedsAttention(L.id); if (k === 'budget') openPlotBudget(L.id); if (k === 'contractors') openContractorAgreements(L.id);
         if (k === 'del') confirmDeleteRegister(L);

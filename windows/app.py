@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -265,6 +265,7 @@ def inspect_backup_file(path,name,password=None):
   try:
    plan=backup.plan_merge(cur,inc)
    plan['payables']=payables.merge_preview(cur,inc)
+   plan['accounting']=accounting.merge_preview(cur,inc)
    templates=expense_templates.merge_plan(cur,inc)
    plan['expense_templates']={k:v for k,v in templates.items() if k!='add'}|{'new':len(templates['add'])}
   finally:cur.close();inc.close()
@@ -282,7 +283,7 @@ def inspect_backup_file(path,name,password=None):
 # HTTP
 # ---------------------------------------------------------------------------
 PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
-LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/payables','/api/attachments/','/api/receipts/')
+LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/payables','/api/accounting','/api/attachments/','/api/receipts/')
 
 class Handler(BaseHTTPRequestHandler):
  server_version='KharchaBook'
@@ -520,6 +521,18 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:return self.send(200,{'scope':scope,'categories':store.list_categories(c,scope),'fixed':store.get_prefs(c)['entry']['fixed_categories']})
   if p=='/api/payables':
    with connection() as c:result=payables.bills(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/accounting/state':
+   with connection() as c:return self.send(200,accounting.state(c))
+  if p in('/api/accounting/ledger','/api/accounting/party-ledger','/api/accounting/export'):
+   f={k:q[k] for k in ('account_id','party_id','from','to','ledger_id','kind') if q.get(k)}
+   if p=='/api/accounting/export':
+    c=connection()
+    try:data,name,typ=accounting.export_ledger(c,f,q.get('format') or 'xlsx',STATIC/'fonts')
+    finally:c.close()
+    return self.send(200,data,typ,name)
+   with connection() as c:
+    result=accounting.party_ledger(c,f) if p.endswith('party-ledger') else accounting.ledger(c,f)
    return self.send(200,result)
   if p=='/api/expense-templates':
    with connection() as c:r=expense_templates.state(expense_templates.read(c))
@@ -802,7 +815,20 @@ class Handler(BaseHTTPRequestHandler):
     d=self.body()
     review=self.review_manual_expenses(c,d,[d])
     if review:return self.send(200,review)
+    party_id=d.get('party_id') or None
+    account_id=d.get('account_id') or None
+    if party_id and not accounting.get_party(c,party_id):raise store.Invalid('Choose a valid party.')
+    if account_id:
+     account=accounting.get_account(c,account_id)
+     if not account or account['grouping'] or not account['active']:raise store.Invalid('Choose an active posting account.')
     eid=store.add_expense(c,d,self.source())
+    if party_id and (d.get('supplier') or {}).get('name'):
+     accounting.link_party(c,{'source_value':d['supplier']['name'],'party_id':party_id},self.source())
+    if account_id:
+     register=store.get_ledger(c,d.get('ledger_id'))
+     accounting.review_mapping(c,{'source_kind':'category','scope':register['type'] if register else 'general',
+       'source_value':json.dumps([d.get('category') or '',d.get('subcategory') or '',bool(d.get('plot_acquisition'))],ensure_ascii=False),
+       'account_id':account_id},self.source())
     sim=store.similar_expense(c,eid)
    return self.send(200,{'id':eid,'success':True,**({'similar':sim} if sim else {})})
   if p=='/api/project-file/upload':
@@ -1067,6 +1093,30 @@ class Handler(BaseHTTPRequestHandler):
     else:
      result=payables.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
    return self.send(200,result)
+  if p.startswith('/api/accounting/'):
+   data=self.body(40_000)
+   if not isinstance(data,dict):raise store.Invalid('Enter valid accounting details.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    if p=='/api/accounting/accounts':
+     result,_=accounting.replay_operation(c,data,'create account',lambda:accounting.create_account(c,data,self.source()))
+    elif p=='/api/accounting/accounts/update':
+     result=accounting.update_account(c,data.get('id'),data,self.source())
+    elif p=='/api/accounting/parties':
+     result,_=accounting.replay_operation(c,data,'create party',lambda:accounting.create_party(c,data,self.source()))
+    elif p=='/api/accounting/parties/update':
+     result=accounting.update_party(c,data.get('id'),data,self.source())
+    elif p=='/api/accounting/parties/link':
+     result,_=accounting.replay_operation(c,data,'review party name',lambda:accounting.link_party(c,data,self.source()))
+    elif p=='/api/accounting/mappings/review':
+     result,_=accounting.replay_operation(c,data,'review account mapping',lambda:accounting.review_mapping(c,data,self.source()))
+    elif p=='/api/accounting/advances':
+     result,_=accounting.replay_operation(c,data,'record advance',lambda:accounting.create_advance(c,data,self.source()))
+    elif p=='/api/accounting/backfill':
+     result={'posted':accounting.ensure_missing_journals(c),'state':accounting.state(c)}
+    else:
+     raise store.Invalid('Unknown accounting action.')
+   return self.send(200,result)
   if p=='/api/expense-templates':
    data=self.body(384_000)
    if not isinstance(data,dict):raise store.Invalid('Invalid expense templates request.')
@@ -1139,7 +1189,7 @@ class Handler(BaseHTTPRequestHandler):
     with cur:
      cur.execute('BEGIN IMMEDIATE')
      plan=backup.plan_merge(cur,inc)   # re-plan under the write lock
-     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True)
+     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True)
      if d.get('include_expense_templates') is True:
       templates=expense_templates.merge_plan(cur,inc)
       if templates['add']:

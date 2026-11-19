@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=6
+SCHEMA_VERSION=7
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -127,6 +127,7 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<4:migrate_v4(c)
    if v<5:migrate_v5(c)
    if v<6:migrate_v6(c)
+   if v<7:migrate_v7(c)
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -191,6 +192,17 @@ def migrate_v6(c):
  c.execute("CREATE TABLE IF NOT EXISTS payable_operations(id TEXT PRIMARY KEY, bill_id TEXT NOT NULL REFERENCES payable_bills(id),"
            " digest TEXT NOT NULL, result TEXT NOT NULL)")
  c.execute("CREATE INDEX IF NOT EXISTS idx_payable_operations_bill ON payable_operations(bill_id)")
+
+
+def migrate_v7(c):
+  """Automatic accounts, parties, reviewed mappings and balanced derived journals.
+
+  Additive and idempotent. No historical amount, date, voucher, timestamp or
+  attachment is rewritten; historical classification remains proposed until reviewed.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
 
 
 LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
