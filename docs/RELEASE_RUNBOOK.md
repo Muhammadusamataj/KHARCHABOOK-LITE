@@ -1,0 +1,120 @@
+# KharchaBook Windows release runbook
+
+This is the exact process used for Windows 2.7.0 and 2.7.1. Follow it step by step. **Stop at the first failed check** and report it; never skip or "fix forward" a failed check.
+
+## Rule zero: do not break what already works
+
+The owner's standing rule: **new work must not break the existing UI/UX or any feature that is already built.**
+- Don't redesign or restyle existing screens, rename existing buttons or labels, move existing controls, or remove features. Add new things beside them, in the existing Quiet Precision style.
+- Existing behaviour stays the same: fast expense capture, Plot/General registers, vouchers, qty/rate basis, discounts, receipts, documents, search, exports, backup/restore/merge, offline use, phone sync, signed updates.
+- Every test that passed before must still pass (step 2). If an existing test fails, fix your change, not the test. Change an old test only when it asserted an exact old count or text that your new feature legitimately extends, and explain that in the PR.
+- Live data is never test data: `I:/KharchaBook_Data` (also reached through `C:/Users/abc/KharchaBookLite`) and the installed app in `I:\KharchaBook Lite` must not be touched. Use disposable `KHARCHABOOK_HOME` folders only.
+
+## Paths on this PC
+
+| What | Where |
+|---|---|
+| Source repo (private) | `Muhammadusamataj/KHARCHABOOK-LITE`, branch `main`. Worktrees live under `J:\kb-windows-combined\` |
+| Public update repo | `Muhammadusamataj/KHARCHABOOK-LITE-UPDATES` (latest release = live update feed) |
+| Signing key | `I:\kharchabook-release-signing-key.pem` (Ed25519, not passphrase-protected) |
+| Playwright for Edge/Sandbox tests | `J:\KharchaBook_Dev\QA\sandbox-tools\playwright` (`node.exe` + `package`) |
+| QA folders, one per candidate | `J:\KharchaBook_Dev\QA\Windows-<version>-Candidate` |
+| Previous installers | inside the previous candidate's `release\public-ready\` folder, or download them from the public release |
+
+**Signing key rules:** never open, print, copy, move, upload or commit the key file. Only ever pass its path to `packaging/release_tool.py publish`. If the key is missing, stop and ask the owner.
+
+## Steps
+
+### 1. Branch and version
+1. Create a branch from `main`: `codex/windows-<version>-candidate`.
+2. Bump the version in exactly three places, keeping the files' CRLF line endings. Do this with a byte-level replace, not `sed` (it rewrites whole files):
+   - `windows/app.py` (`VERSION='X.Y.Z'`),
+   - `windows/packaging/KharchaBook.nsi` (`!define VERSION   "X.Y.Z"`),
+   - `windows/packaging/version_info.txt` (`filevers`/`prodvers` `(X,Y,Z,0)` and both `'X.Y.Z'` strings).
+3. Check:
+   - `python windows/packaging/check_build_version.py X.Y.Z` prints "Build version consistent".
+   - `git show --stat HEAD` shows only a few changed lines per file.
+- Use a patch bump (2.7.1 → 2.7.2) for fixes and small features, and a minor bump (2.7 → 2.8) for big features or a data-format change.
+
+### 2. Full tests on disposable data
+Run these from `windows/tests` with a free `KHARCHABOOK_PORT`, for example 18780.
+1. Python suites:
+   ```
+   python -m unittest test_easyaccounting test_accounting test_payables test_receivables test_credits test_cashbank test_bankrecon test_trialbalance test_profitloss test_balancesheet test_projectreport test_journalcorrection test_backend test_v23 test_register_edits test_template_durability test_kb22_rate_basis test_kb_discounts
+   ```
+   - Expect OK. `test_backend.T.test_csrf_and_dns_rebinding_blocked` is known to be flaky (about 1 in 10); rerun it alone. `test_performance_large_book` can miss its 1.5 s limit under full-suite load; rerun it alone.
+2. Phone sync suites:
+   ```
+   python -m unittest test_sync.Sync test_sync.SyncReadFiles test_sync.SyncCommittedEdit test_sync.VoucherAuditOwnership
+   ```
+   - **Never run the `Relay*` classes.** The one known error is `test_amount_search...`, which needs a missing helper `test_v24`.
+3. Edge tests: start `python app.py --server` with a **new empty** `KHARCHABOOK_HOME` and its own port for each test, then run the test with these environment variables:
+   - `QP_DISPOSABLE=1`, `QP_URL=http://127.0.0.1:<port>`, `QP_EXPECT_DB=<home>\kharchabook.sqlite3`,
+   - `QP_EVIDENCE_DIR=<folder>`, `QP_PLAYWRIGHT=J:/KharchaBook_Dev/QA/sandbox-tools/playwright/package`,
+   - `QP_RECEIPT=windows/packaging/sandbox/receipt.png`.
+   - The tests are `e2e_easyaccounting.cjs`, `e2e_accounting.cjs` and `e2e_windows_daily_integration.cjs`, plus the e2e file of any area you changed. All must print PASS.
+
+### 3. Build
+1. From `windows`, run `python -m PyInstaller --noconfirm --clean --distpath dist --workpath build packaging/KharchaBook.spec`.
+2. Then run NSIS **from PowerShell** (Git Bash mangles `/V2`): `& "C:\Program Files (x86)\NSIS\makensis.exe" /V2 /DVERSION=X.Y.Z packaging\KharchaBook.nsi`.
+3. Check: `dist\KharchaBook-Lite-Setup-X.Y.Z.exe` exists (about 20 MB). Record its SHA-256.
+
+### 4. Data-format check (only if `SCHEMA_VERSION` changed)
+- Upgrade a **copy** of a disposable older database with `store.migrate(db, safety_dir, version)`.
+- Check:
+  - all old rows are unchanged,
+  - `PRAGMA integrity_check` is ok,
+  - the "Before upgrade (data vN)" safety copy matches the original,
+  - a second run makes no new backup.
+- Never use live data, even read-only copies, without the owner's approval.
+
+### 5. Windows Sandbox upgrade test (required)
+1. From `windows`, run:
+   ```
+   python packaging/prepare_sandbox.py --old-installer <installer users have now> --old-version <that version> --old-schema <its SCHEMA_VERSION> --out J:/KharchaBook_Dev/QA/Windows-X.Y.Z-Candidate
+   ```
+2. Start the printed `.wsb` with `WindowsSandbox.exe`. A window opens and closes by itself in about 5 minutes.
+3. Check: `sandbox-evidence\result.txt` says PASS, and `test.log` has all PASS lines (data, vouchers, receipt hashes, safety backup, rollback binary, Summary/paid-from checks, dialogs).
+- The test installs the old version, adds synthetic data, then runs the new installer over it.
+
+### 6. Ask the owner before signing and publishing
+Report the test results, the installer SHA-256 and the planned sequence number, and ask: **"Publish X.Y.Z to stable?"** Continue only after a clear yes, unless the owner already gave a yes for this specific release.
+
+### 7. Sign
+1. Download the current live feed from the latest public release into `release\current-latest`: `kharchabook-updates.json`, `.sig`, both Android json/sig files, the Android APK and its update ZIP.
+2. Check that its sequence matches the last recorded release; check this file's release log below.
+3. Copy the manifest and its `.sig` into `release\signed-seq<N>` and sign:
+   ```
+   python packaging/release_tool.py publish --key "I:/kharchabook-release-signing-key.pem" --installer dist/KharchaBook-Lite-Setup-X.Y.Z.exe --version X.Y.Z --channel stable --notes <notes.txt> --dest <signed-seq folder>
+   ```
+4. Check: it prints "Manifest sequence N written".
+- **A sequence number can never be reused.** If signing happens but publishing is abandoned, record that sequence as used and don't reuse it.
+
+### 8. Publish
+1. Put exactly these 7 files in `release\public-ready`:
+   - `kharchabook-updates.json` and its `.sig` (the new ones),
+   - `KharchaBook-Lite-Setup-X.Y.Z.exe`,
+   - `kharchabook-android-updates.json` and its `.sig`, the Android APK and its signed update ZIP, **byte-for-byte from the previous release**. Android discovery needs them in every latest release.
+2. Run `gh release create windows-vX.Y.Z --repo Muhammadusamataj/KHARCHABOOK-LITE-UPDATES --target main --latest --title "KharchaBook Lite Windows X.Y.Z" --notes-file - <7 files>`.
+   - The upload takes several minutes, and the release stays a draft until every file is up.
+   - Write the notes in plain language, with the sequence and Setup SHA-256, as in `windows-v2.7.1`.
+
+### 9. Verify the public release
+1. Run:
+   ```
+   python packaging/verify_public_release.py --expect-version X.Y.Z --expect-sequence N --from-version <previous> --from-schema <previous schema> --out <QA>\release\anonymous-download
+   ```
+2. Check: it prints PASS.
+
+### 10. Finish
+1. Open a PR from the candidate branch into `main` and merge it after the release is verified.
+2. Add the release to the log below and a short entry at the top of `PROGRESS.md`.
+3. Tell the owner to update the installed app from Settings → Software Updates → Check for Updates.
+
+## Release log
+
+| Version | Sequence | Setup SHA-256 | Notes |
+|---|---|---|---|
+| 2.6.14 | 26 | `3c7662e4…3a402f` | |
+| 2.7.0 | 27 | `c9534b37…9355f4f` | accounting foundation, data format 5 → 12 |
+| 2.7.1 | 28 | `f3cd3ca2…962bc6d` | easy accounting, paid-from |
