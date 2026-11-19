@@ -4,16 +4,18 @@ Written 2026-11-20. Owner direction: KharchaBook should grow into a fuller accou
 
 ## Status update (2026-11-20, later): part of Phase 1 is already built
 
-Claude built part of Phase 1 on branch **`claude/windows-easy-accounting`** (draft PR into `main`). It is tested but not released. **Start your work from that branch**, not from `main`, and don't redo these items:
+Claude built part of Phase 1 on branch **`claude/windows-easy-accounting`** (draft PR into `main`). It is tested but not released. **Start from `main`** (this branch is being merged and released as 2.7.1), and don't redo these items:
 
 | Phase 1 item | Status |
 |---|---|
 | 1. Health / setup checklist | **Done.** Summary tab health card with an "Everything adds up" reconciliation and quick checks (`windows/easyaccounting.py`, `GET /api/accounting/summary`). |
-| 2. "Paid from" cash/bank | **Not done. This is your main task.** |
+| 2. "Paid from" cash/bank | **Done.** Per-register default plus per-entry choice, new 1110 Cash in Hand and 1120 Bank Account, "Add a bank" in the entry form, and a negative-cash question that asks for a starting balance. **Remaining for you:** copy the `expense_paid_from:*` / `register_paid_from:*` choices in backup **Merge** (Replace already keeps them). |
 | 3. Simple summary screen | **Done.** The Summary tab opens first in Accounts (per-register spend, spending heads, property purchases, owed to/by, money received). |
 | 4. Trial Balance with register entries | **Done.** `?register=1`, on by default in the UI, with a "Journals only" toggle. |
-| 5. Plain labels and help | **Partly done.** 9100 and 9200 have plain names (`PLAIN_NAMES` in `static/accounting.js`). Help text and tooltips for the other terms and tabs are still to do. |
-| 6. New-category prompt | **Partly done.** New categories show in the Summary health card with one-click "Use suggested accounts". A prompt outside Accounts (for example on Overview, or after a phone sync) is still to do. |
+| 5. Plain labels and help | **Done.** Plain names for 9100 and 9200, plus a one-line help under every Accounts tab (`SECTION_HELP`). Optional polish: tooltips on individual column headers. |
+| 6. New-category prompt | **Done.** The Overview reminder (`GET /api/accounting/checks`) covers new categories and registers without cash/bank, with an Open button. |
+
+**Phase 1 is complete.** Your next work is the Merge gap above, then **Phase 2** (start with `docs/QUICKBOOKS_GAP_LIST.md`). Design rule from the owner for every new feature: *the owner keeps making simple entries; the app builds the accounting automatically and only asks, in plain words, when something is truly needed. A Settings switch can show the full accountant screens for a professional.*
 
 Tests already in place: `windows/tests/test_easyaccounting.py` and `windows/tests/e2e_easyaccounting.cjs`. Evidence: `windows/docs/ux-evidence/windows-easy-accounting/`. Extend these when you add "Paid from"; the health card's `paid_from` check should drop to zero for entries you classify.
 

@@ -7,7 +7,7 @@ Tested on disposable data:
 - `e2e_easyaccounting.cjs` and `e2e_accounting.cjs` pass in Edge.
 - [Evidence](windows/docs/ux-evidence/windows-easy-accounting/README.md).
 
-Not packaged, signed or released. "Paid from" cash/bank and help text remain; see `OPENCODE_GOAL.md`.
+Part 2 adds "Paid from" (cash/bank) per register or per entry, a negative-cash question that asks for a starting balance, an Overview reminder and a help line under every tab. Tests: `test_easyaccounting.py` 9/9, accounting and core suites 140 OK, plus `e2e_easyaccounting.cjs`, `e2e_accounting.cjs` and `e2e_windows_daily_integration.cjs` PASS. Backup Merge of paid-from choices remains (see the gap analysis).
 
 ## Windows 2.7.0 released — 2026-11-19/20
 

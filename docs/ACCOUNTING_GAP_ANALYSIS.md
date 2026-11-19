@@ -54,3 +54,19 @@ Still missing (handed to OpenCode, see `OPENCODE_GOAL.md`):
 - **Help text** for each accounting term and tab.
 - **New-category alerts outside Accounts.** New categories already appear in the Summary health card with the one-click action.
 - **Phase 2**: the QuickBooks gap list.
+
+### Easy accounting, part 2 (same branch)
+
+Implemented:
+- **Paid from (cash / bank):**
+  - It is an owner choice per register (default) or per entry. Stored in `app_meta` as `register_paid_from:<ledger>` and `expense_paid_from:<entry>`, with each change recorded in History.
+  - The derived ledger row then credits that money account instead of 9100. The stored entry never changes, and phone entries follow the register default automatically.
+  - Two default money accounts were added: 1110 Cash in Hand and 1120 Bank Account. "Add a bank or cash account" in the entry form creates more under Assets.
+- **Health checks:**
+  - Entries with no cash/bank choice.
+  - Any money account with a negative balance, with a button that opens the existing opening-balance sheet.
+- **Overview reminder** (`GET /api/accounting/checks`, cheap counts only).
+- **One-line help** under every Accounts tab.
+
+Known gap:
+- Backup **Merge** does not yet copy the paid-from choices. **Replace** does, because they live in the database. A merged-in entry falls back to its register default on the receiving computer.
