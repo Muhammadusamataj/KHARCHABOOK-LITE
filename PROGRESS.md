@@ -1,3 +1,7 @@
+## Owner mission update - 2026-11-19
+
+Complete the current approved update first. Then expand KharchaBook toward QuickBooks-like accounting functionality while keeping its own Quiet Precision interface. Functionality takes priority. See docs/MASTER_GOAL.md for the revised mission, accounting roadmap and acceptance rules. Account/party ledger work is assigned to OpenCode and Android acceptance to Kiro. Preserve their current work. The roadmap is pending implementation and verification.
+
 ## Combined Windows daily workflow — verified source, unreleased
 
 The integration targets Windows Quiet Precision PR #10 at 55958ead91081188ad36c5d5e224b559eea78af7. It applies the code from Expense Templates #11 before the dependent template backup PR #16. It also includes Saved Filters #13, Supplier History #14 and the separately tracked sync fix #15. Checkpoint-only documentation stays in the original drafts. This branch keeps the existing release version, updater and schema.
