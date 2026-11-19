@@ -24,8 +24,14 @@ def document_date(value, label):
         raise store.Invalid(f'Enter a valid {label}.') from None
 
 
-def report(conn, from_date=None, to_date=None):
-    """Sum posted journal lines by account for a period. Read-only."""
+def report(conn, from_date=None, to_date=None, include_register=False):
+    """Sum posted journal lines by account for a period. Read-only.
+
+    With include_register, register entries that are not posted journals are
+    added from the same derived rows the account ledger shows (each entry is
+    one balanced debit/credit pair), so the owner sees every entry counted once.
+    They are reported separately in register_lines and never become journals.
+    """
     accounting.ensure_missing_journals(conn)
     from_date = document_date(from_date, 'from date') if from_date else None
     to_date = document_date(to_date, 'to date') if to_date else None
@@ -55,7 +61,36 @@ def report(conn, from_date=None, to_date=None):
                      'account_type': account['account_type'], 'normal_balance': account['normal_balance'],
                      'grouping': bool(account['grouping']), 'active': bool(account['active']),
                      'debit': debit, 'credit': credit, 'balance': (debit - credit) * sign,
-                     'lines': int(row['lines']), 'needs_review': int(row['needs_review'] or 0)})
+                     'lines': int(row['lines']), 'needs_review': int(row['needs_review'] or 0),
+                     'register_lines': 0})
+
+    register_lines = 0
+    if include_register:
+        filters = {k: v for k, v in (('from', from_date), ('to', to_date)) if v}
+        by_id = {r['account_id']: r for r in rows}
+        for line in accounting.ledger(conn, filters)['rows']:
+            if line['posted']:
+                continue  # already summed from the journal source above
+            account = accounting.get_account(conn, line['account_id'])
+            if not account:
+                continue
+            row = by_id.get(account['id'])
+            if row is None:
+                row = by_id[account['id']] = {
+                    'account_id': account['id'], 'code': account['code'], 'name': account['name'],
+                    'account_type': account['account_type'], 'normal_balance': account['normal_balance'],
+                    'grouping': bool(account['grouping']), 'active': bool(account['active']),
+                    'debit': 0, 'credit': 0, 'balance': 0, 'lines': 0, 'needs_review': 0, 'register_lines': 0}
+                rows.append(row)
+            row['debit'] += line['debit']
+            row['credit'] += line['credit']
+            row['lines'] += 1
+            row['register_lines'] += 1
+            row['needs_review'] += 1 if line['needs_review'] else 0
+            register_lines += 1
+        for row in rows:
+            sign = -1 if row['normal_balance'] == 'credit' else 1
+            row['balance'] = (row['debit'] - row['credit']) * sign
     rows.sort(key=lambda r: (r['code'], r['name']))
 
     journal_sql = 'SELECT COUNT(*) FROM journals j WHERE 1=1'
@@ -73,4 +108,5 @@ def report(conn, from_date=None, to_date=None):
     return {'from': from_date, 'to': to_date, 'rows': rows,
             'totals': {'debit': total_debit, 'credit': total_credit, 'difference': total_debit - total_credit},
             'balanced': total_debit == total_credit, 'postings': postings,
-            'review_required': sum(r['needs_review'] for r in rows)}
+            'review_required': sum(r['needs_review'] for r in rows),
+            'include_register': bool(include_register), 'register_lines': register_lines}

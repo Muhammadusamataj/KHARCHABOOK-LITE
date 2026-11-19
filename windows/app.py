@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -545,7 +545,10 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:result=bankrecon.report(c,q.get('ledger',''),q.get('account_id',''),q.get('from') or None,q.get('to') or None)
    return self.send(200,result)
   if p=='/api/accounting/trial-balance':
-   with connection() as c:result=trialbalance.report(c,q.get('from') or None,q.get('to') or None)
+   with connection() as c:result=trialbalance.report(c,q.get('from') or None,q.get('to') or None,q.get('register')=='1')
+   return self.send(200,result)
+  if p=='/api/accounting/summary':
+   with connection() as c:result=easyaccounting.report(c)
    return self.send(200,result)
   if p=='/api/accounting/profit-loss':
    with connection() as c:result=profitloss.report(c,q.get('from') or None,q.get('to') or None)
