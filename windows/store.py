@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=11
+SCHEMA_VERSION=12
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -132,6 +132,7 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<9:migrate_v9(c)
    if v<10:migrate_v10(c)
    if v<11:migrate_v11(c)
+   if v<12:migrate_v12(c)
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -305,6 +306,37 @@ def migrate_v11(c):
   c.execute("CREATE TABLE IF NOT EXISTS cash_bank_operations(id TEXT PRIMARY KEY,"
             " transfer_id TEXT NOT NULL REFERENCES cash_bank_transfers(id), digest TEXT NOT NULL, result TEXT NOT NULL)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_cash_bank_operations_transfer ON cash_bank_operations(transfer_id)")
+
+def migrate_v12(c):
+  """Bank reconciliation over reviewed cash/bank postings.
+
+  Additive only: a bank statement line is external evidence that never posts
+  to the books. Clearing is an explicit, replay-protected match between one
+  statement line and one journal line on the reviewed GL account of an active
+  cash/bank account; the amount and direction must agree exactly. No existing
+  expense, voucher, timestamp, balance, journal, attachment byte or historical
+  financial record is rewritten, and no cash movement is inferred from
+  expense-register totals.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+  c.execute("CREATE TABLE IF NOT EXISTS bank_statement_lines(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " cash_account_id TEXT NOT NULL REFERENCES cash_bank_accounts(id), statement_date TEXT NOT NULL,"
+            " description TEXT NOT NULL DEFAULT '', reference TEXT NOT NULL DEFAULT '',"
+            " amount INTEGER NOT NULL CHECK(amount>0), direction TEXT NOT NULL CHECK(direction IN ('money_in','money_out')),"
+            " statement_ref TEXT NOT NULL DEFAULT '', cleared INTEGER NOT NULL DEFAULT 0,"
+            " created_at TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, archived_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_bank_statement_lines_account ON bank_statement_lines(ledger_id,cash_account_id,statement_date)")
+  c.execute("CREATE TABLE IF NOT EXISTS bank_recon_matches(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " statement_line_id TEXT NOT NULL REFERENCES bank_statement_lines(id), journal_line_id TEXT NOT NULL,"
+            " amount INTEGER NOT NULL CHECK(amount>0), direction TEXT NOT NULL CHECK(direction IN ('money_in','money_out')),"
+            " created_at TEXT NOT NULL, reversed_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_bank_recon_matches_line ON bank_recon_matches(statement_line_id)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_bank_recon_matches_journal ON bank_recon_matches(journal_line_id)")
+  c.execute("CREATE TABLE IF NOT EXISTS bank_recon_operations(id TEXT PRIMARY KEY, subject_id TEXT NOT NULL,"
+            " digest TEXT NOT NULL, result TEXT NOT NULL)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_bank_recon_operations_subject ON bank_recon_operations(subject_id)")
 
 LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
 LEGACY_ROW_DIGESTS={'plot883': '9da377735eb81f6db4f7482b7baf53026bce86885ad9f929e00df274ac91552e', 'home2026': '95e1551fa118c7dfdc9557d75ce91b85d79396ef7163a48c58d2ef1c669d87ee'}

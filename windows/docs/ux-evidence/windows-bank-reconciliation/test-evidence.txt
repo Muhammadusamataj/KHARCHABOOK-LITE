@@ -1,0 +1,50 @@
+Windows bank reconciliation — focused verification (2026-11-19)
+Branch: codex/windows-bank-reconciliation
+Base: codex/windows-cash-bank-transfers @ 5ce2599 (schema 11)
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-bankrecon-e2e and kb-br-migrate-*
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile backup.py app.py store.py bankrecon.py cashbank.py credits.py receivables.py payables.py accounting.py
+PASS node --check static/bankrecon.js static/app.js static/features.js static/cashbank.js static/credits.js static/receivables.js tests/e2e_bankrecon.cjs
+PASS python -m unittest test_bankrecon test_accounting test_payables test_receivables test_credits test_cashbank -v
+  Ran 40 tests, OK (42.8s)
+  - test_bankrecon.py 6/6: statement lines are external evidence and never post a
+    journal or change a register expense; clearing requires an exact amount and
+    direction match against one reviewed GL posting on an active cash/bank account;
+    an uncleared account rejects matching; one statement line clears once; reversal
+    and confirmed archive keep history; op-ID replay is idempotent; merge is opt-in,
+    counts added/already-here/conflict/unmatched and adds no duplicate event.
+  - test_accounting.py 7/7, test_payables.py 8/8, test_receivables.py 8/8
+    (schema assertion updated to 12), test_credits.py 6/6, test_cashbank.py 5/5.
+PASS QP_DISPOSABLE=1 node tests/e2e_bankrecon.cjs
+  PASS Edge Bank Reconciliation UI: statement capture, exact clearing, reverse,
+  archive, no-expense guarantee, narrow-window reachability and opt-in Merge
+  - after each event the register's expense snapshot (ledger/ledger_id) was
+    asserted byte-for-byte identical to the pre-change snapshot
+  - the report showed book money out Rs 2,500, one uncleared line, then one
+    matched line with Rs 0 unexplained difference, then uncleared after reverse,
+    then no lines after archive
+  - statement lines and matches restored once on a second opt-in Merge, with the
+    "Bank statement lines already here" counter visible
+  - no page errors or failed host-only API calls were observed
+
+Migration and rollback drill on disposable data:
+  - Built a genuine schema-11 database (plot register, voucher BR-MIG-11 Rs 2,400,
+    one reviewed Rs 50,000 cash opening balance, two reviewed bank accounts on
+    distinct asset GL accounts and transfer TR-BR-MIG Rs 2,500).
+  - Opened it with the v12 app: migrated 11 -> 12, wrote
+    Backups/Safety/Before upgrade (data v11) *.sqlite3.
+  - Post-migration schema = 12; bank_statement_lines, bank_recon_matches and
+    bank_recon_operations tables present.
+  - Original expense id/date/voucher/description/amount, reviewed opening balance,
+    cash/bank accounts, transfer and all journal rows unchanged after migration.
+  - Raw safety snapshot: schema 11, quick_check ok, no bank_statement_lines table,
+    cash_bank_transfers intact, BR-MIG-11 Rs 2,400 and TR-BR-MIG Rs 2,500 intact
+    (proves the recovery point predates migration).
+  - Restored/inspected path brought the temp copy to schema 12 and preserved the
+    original expense and transfer history byte-for-byte.
+
+This batch is source-level private review only. No package, signing, new version,
+release publication, live installation, production-data change or merge was performed.
+Schema version is now 12 on this isolated branch; the published 2.6.14 release and
+Android remain unchanged and outside this draft. Android acceptance stays with Kiro.
