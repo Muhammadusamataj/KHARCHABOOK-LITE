@@ -38,8 +38,16 @@ async function run() {
     const page = await browser.newPage({viewport: {width: 1280, height: 720}, reducedMotion: 'reduce', colorScheme: 'light'});
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
-    await page.goto(base + '/?view=accounting');
+    // Overview reminds the owner without opening Accounts, and Open goes to the Summary.
+    await page.goto(base + '/');
+    const note = page.locator('.qp-accounting-note');
+    await note.waitFor();
+    assert.match(await note.innerText(), /4 categories need a quick check/);
+    assert.match(await note.innerText(), /choose cash or bank for Synthetic Plot 7, Synthetic Home/);
+    await page.screenshot({path: path.join(root, 'overview-reminder-light.png'), animations: 'disabled'});
+    await note.getByRole('button', {name: 'Open'}).click();
     await page.getByRole('heading', {name: 'Your money in simple words.'}).waitFor();
+    assert.match(await page.locator('.ac-help').innerText(), /simple words/);
     assert.equal(await page.locator('[data-ac-section="summary"][aria-selected="true"]').count(), 1, 'Summary opens first');
     await page.getByText('Everything adds up').waitFor();
     await page.getByText('4 categories need a quick check').waitFor();
@@ -75,6 +83,47 @@ async function run() {
     await page.getByText('straight from the journals').waitFor();
     assert.equal((await api('accounting/trial-balance')).totals.debit, 0);
 
+    // Paid from: choose once per register on the Summary; the app asks for a starting balance when cash goes minus.
+    const paid = await api('accounting/paid-from');
+    const cash = paid.options.find(o => o.name === 'Cash in Hand').id;
+    await page.goto(base + '/?view=accounting&section=summary');
+    await page.getByText('not say if paid by cash or bank').waitFor();
+    const healthPick = page.locator('.ac-health [data-ac-paid-register="' + plot + '"]');
+    await healthPick.selectOption(cash);
+    await page.locator('.ac-health [data-ac-paid-save]').click();
+    await page.getByText('New entries in these registers follow it automatically').waitFor();
+    assert.equal((await api('accounting/paid-from')).defaults[plot], cash);
+    await page.getByText('Cash in Hand shows minus').waitFor();
+    assert.equal((await api('accounting/ledger?account_id=' + cash)).closing, -(399000 + 72500 + 36000 + 148000));
+    await page.screenshot({path: path.join(root, 'summary-paid-from-light.png'), animations: 'disabled', fullPage: true});
+    await page.getByRole('button', {name: 'Enter starting balance'}).click();
+    await page.locator('.sheet').first().waitFor();
+    await page.keyboard.press('Escape');
+    await api('accounting/opening-balances', {op_id: crypto.randomUUID().replaceAll('-', ''), account_id: cash,
+      effective_date: '2026-01-01', side: 'debit', amount: 700000, note: 'Cash at start (synthetic)'});
+    await page.goto(base + '/?view=accounting&section=summary');
+    await page.getByText('Everything adds up').waitFor();
+    assert.equal(await page.getByText('Cash in Hand shows minus').count(), 0, 'starting balance clears the question');
+
+    // Entry form: follows the register by default; a different account can be picked or added on the spot.
+    await page.goto(base + '/?view=new&id=' + plot);
+    await page.locator('#exPaidFrom').waitFor();
+    assert.match(await page.locator('#exPaidHint').innerText(), /paid from Cash in Hand/);
+    await page.fill('#exDesc', 'Steel by cheque');
+    await page.fill('#exAmt', '100000');
+    await page.fill('#exCat', 'Material');
+    await page.locator('#exPaidFrom').selectOption('__new');
+    await page.fill('#exPaidNew', 'Synthetic Bank');
+    await page.locator('#exPaidNewSave').click();
+    await page.getByText('Synthetic Bank added').waitFor();
+    await page.screenshot({path: path.join(root, 'entry-paid-from-light.png'), animations: 'disabled'});
+    await page.locator('#exSave').click();
+    await page.getByText('Expense saved').waitFor();
+    const bank = (await api('accounting/paid-from')).options.find(o => o.name === 'Synthetic Bank').id;
+    assert.equal((await api('accounting/ledger?account_id=' + bank)).closing, -100000, 'entry paid from the new bank');
+    assert.equal((await api('accounting/ledger?account_id=' + cash)).closing, 700000 - (399000 + 72500 + 36000 + 148000));
+    assert.equal((await api('accounting/summary')).reconciles, true);
+
     // Narrow window: the Summary must not scroll sideways.
     await page.setViewportSize({width: 480, height: 760});
     await page.goto(base + '/?view=accounting&section=summary');
@@ -88,9 +137,12 @@ async function run() {
     await browser.close();
   }
   const registerAfter = [await api('ledger/' + plot), await api('ledger/' + home)];
-  assert.deepEqual(registerAfter.map(r => [r.total, r.items]), registerBefore.map(r => [r.total, r.items]),
-    'register entries and totals unchanged');
+  const original = r => r.items.filter(i => i.description !== 'Steel by cheque');
+  assert.deepEqual(registerAfter.map(original), registerBefore.map(original), 'existing register entries unchanged');
+  assert.equal(registerAfter[0].total, registerBefore[0].total + 100000);
+  assert.equal(registerAfter[1].total, registerBefore[1].total);
   console.log('PASS easy accounting: Summary default, health card, one-click suggested accounts with confirm, ' +
-    'reconciled totals (plot purchase as property), trial balance with/without register entries, dark theme, 480px layout, registers unchanged');
+    'reconciled totals (plot purchase as property), trial balance with/without register entries, register paid-from default, ' +
+    'negative cash question cleared by starting balance, entry form paid-from with new bank, dark theme, 480px layout, existing entries unchanged');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

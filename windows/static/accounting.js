@@ -27,6 +27,20 @@ const KIND_LABELS = {bill:'Bill', payment:'Payment', refund:'Refund', advance:'A
 // Plain-language names for the two review accounts (stored names and codes stay unchanged).
 const PLAIN_NAMES = {'9100':'Paid from: not set yet', '9200':'Category not checked yet'};
 function acctName(code, name){ return PLAIN_NAMES[code] || name; }
+const SECTION_HELP = {
+  'summary':'Your money in simple words. Start here.',
+  'accounts':'The list of "boxes" your money is sorted into (cash, material, labour…). Codes never change.',
+  'opening':'How much money or debt an account had before you started using KharchaBook.',
+  'account-ledger':'Every entry in one account, with a running balance, like a bank statement.',
+  'trial-balance':'A check that both sides of every entry add up. "Balanced" means all is well.',
+  'profit-loss':'Money earned minus running costs for a period. Plot purchases are not costs; they stay as property.',
+  'balance-sheet':'What you own (cash, plot, advances) and what you owe, on a date.',
+  'project-report':'Income and costs for one register (one plot or project).',
+  'journal-correction':'Undo an accountant entry safely: the app adds an opposite entry and keeps the original.',
+  'parties':'People and shops you pay or get money from, kept as one record each.',
+  'party-ledger':'Everything with one person or shop: bills, payments, advances.',
+  'review':'Tell the app which account each of your categories belongs to. Usually one click.'
+};
 let stateCache = null;
 let journalRows = [];
 let currentState = {accounts:[], parties:[], mappings:[], party_mappings:[], opening_balances:[]};
@@ -148,7 +162,7 @@ async function viewAccounting(route){
       (section === 'parties' ? 'New party' : section === 'opening' ? 'Review opening balance' : 'New account') + '</button>') + '</div></div>' +
     '<nav class="ac-tabs" role="tablist" aria-label="Accounting sections">' + SECTIONS.map(([key,label]) =>
       '<button type="button" role="tab" data-ac-section="' + key + '"' + (key === section ? ' aria-selected="true"' : '') +
-      '>' + esc(label) + '</button>').join('') + '</nav>' +
+      '>' + esc(label) + '</button>').join('') + '</nav>' + '<p class="ac-help">' + esc(SECTION_HELP[section] || '') + '</p>' +
     '<section class="ac-body" aria-label="' + esc(SECTIONS.find(s => s[0] === section)[1]) + '">' + body + '</section></div>';
 }
 
@@ -591,7 +605,14 @@ async function summaryHtml(){
       (c.key === 'categories'
         ? '<button type="button" class="btn primary sm" data-ac-approve-all>Use suggested accounts</button>' +
           '<button type="button" class="btn sm" data-ac-section="review">Check one by one</button>'
-        : '') + '</div></li>').join('') + '</ul>'
+        : c.key === 'money_negative'
+        ? '<button type="button" class="btn primary sm" data-ac-opening-for="' + esc(c.account_id) + '">Enter starting balance</button>'
+        : '') + '</div>' +
+      (c.key === 'paid_from' && (c.registers || []).length ? '<div class="ac-paid-registers">' + c.registers.map(r =>
+        '<label class="ac-paid-row"><span>' + esc(r.name) + '</span><select class="input" data-ac-paid-register="' + esc(r.id) + '">' +
+        '<option value="">Choose…</option>' + s.paid_from_options.map(o => '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>').join('') +
+        '</select></label>').join('') + '<button type="button" class="btn primary sm" data-ac-paid-save>Save</button></div>' : '') +
+      '</li>').join('') + '</ul>'
       : '<p class="faint">Nothing needs your attention right now.</p>') + '</div>';
   const cards = summaryCards([
     ['Total spent', money(s.register_total), nf.format(s.entries) + ' register entries'],
@@ -616,6 +637,17 @@ async function summaryHtml(){
     '<div class="ac-card"><h3>Where the money went</h3>' + tableWrap('<th>Head</th><th class="r">Entries</th><th class="r">Amount</th><th>Details</th>',
       headRows(s.spending_heads) || '<tr><td colspan="4">' + (s.unchecked_entries ? 'Check your categories first, then the heads appear here.' : 'No spending yet.') + '</td></tr>',
       'Where the money went') + '</div>' +
+    '<div class="ac-card"><h3>Cash &amp; bank</h3>' + tableWrap('<th>Account</th><th class="r">Balance</th><th>Paid from by default</th>',
+      (s.money_accounts.length ? s.money_accounts.map(m => '<tr><td data-label="Account"><b>' + esc(m.name) + '</b></td>' +
+        '<td class="r" data-label="Balance"><b>' + money(m.balance) + '</b></td><td data-label="Registers">' +
+        esc(s.registers.filter(r => s.paid_from_defaults[r.id] === m.id).map(r => r.name).join(', ') || '—') + '</td></tr>').join('')
+        : '<tr><td colspan="3">Not set yet. Choose which account each register is paid from (above), or pick it on an entry.</td></tr>'),
+      'Cash and bank') +
+      '<div class="ac-paid-change"><span class="faint">Change a register:</span> ' + s.registers.filter(r => r.entries).map(r =>
+        '<label class="ac-paid-row"><span>' + esc(r.name) + '</span><select class="input" data-ac-paid-register="' + esc(r.id) + '">' +
+        '<option value="">Not set</option>' + s.paid_from_options.map(o => '<option value="' + esc(o.id) + '"' +
+        (s.paid_from_defaults[r.id] === o.id ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('') + '</select></label>').join('') +
+      '<button type="button" class="btn sm" data-ac-paid-save>Save</button></div></div>' +
     (s.asset_purchases.length ? '<div class="ac-card"><h3>Plot / property bought</h3>' + tableWrap('<th>Head</th><th class="r">Entries</th><th class="r">Amount</th><th>Details</th>',
       headRows(s.asset_purchases), 'Plot and property purchases') + '</div>' : '') +
     (s.pending_categories.length ? '<div class="ac-card"><h3>Categories to check <span>' + nf.format(s.pending_categories.length) + '</span></h3>' +
@@ -654,6 +686,22 @@ function bindAccountingActions(){
   const section = page.dataset.acSection;
   const state = currentState;
   $$('[data-ac-approve-all]', page).forEach(b => b.onclick = () => approveSuggested(b));
+  $$('[data-ac-paid-save]', page).forEach(b => b.onclick = async () => {
+    const box = b.parentElement;
+    const picks = $$('[data-ac-paid-register]', box);
+    b.disabled = true;
+    try {
+      let saved = 0;
+      for (const sel of picks) {
+        if (sel.dataset.original === undefined) sel.dataset.original = sel.querySelector('option[selected]')?.value || '';
+        if (sel.value === sel.dataset.original) continue;
+        await api('accounting/paid-from/default', POST({ledger_id:sel.dataset.acPaidRegister, account_id:sel.value}));
+        saved++;
+      }
+      toast({text: saved ? 'Saved. New entries in these registers follow it automatically.' : 'Nothing changed'});
+      K.render();
+    } catch(e){ b.disabled = false; toast({text:e.message, err:true}); }
+  });
   $$('[data-ac-tb-register]', page).forEach(b => b.onclick = () => {
     const p = new URLSearchParams(location.search);
     openSection('trial-balance', null, {from:p.get('from') || '', to:p.get('to') || '', register:b.dataset.acTbRegister === '0' ? '0' : ''});

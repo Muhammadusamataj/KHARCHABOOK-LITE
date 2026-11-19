@@ -21,3 +21,19 @@ These screenshots come from `windows/tests/e2e_easyaccounting.cjs`, run in insta
 Unit tests: `windows/tests/test_easyaccounting.py` (4 tests).
 
 This batch is source-level private review only. No package, signing, version bump, release, live installation, production-data change or merge was performed. No schema change was needed.
+
+## Paid from (cash / bank), Overview reminder and help lines
+
+- `overview-reminder-light.png`: Overview reminds the owner in one line that 4 categories need a check and to choose cash or bank for each register. **Open** goes to the Summary.
+- `summary-paid-from-light.png`: the register's cash/bank choice is set once in the health card. After that, the "Cash in Hand shows minus" question offers "Enter starting balance", and the Cash & bank table shows the balance and which registers use it.
+- `entry-paid-from-light.png`: the expense form's **Paid from** field. It follows the register by default, and the hint says which account that is. A new bank can be added on the spot ("Synthetic Bank added").
+
+The automated run checked:
+1. The Overview reminder text and its Open button.
+2. The help line under each tab.
+3. The register default saved through the Summary.
+4. Cash in Hand shows a negative balance, then a starting balance clears the question.
+5. A new entry paid from a newly added bank lands in that bank's ledger.
+6. Cash reflects the starting balance minus register spending.
+7. The summary still reconciles.
+8. Existing entries are unchanged.

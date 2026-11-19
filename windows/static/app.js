@@ -213,8 +213,20 @@ function errorState(e){
 const emptyState = (ic, title, text, btn) => `<div class="empty"><div class="ic">${ic}</div><h3>${title}</h3><p>${text}</p>${btn || ''}</div>`;
 
 /* ---------- Dashboard ---------- */
+function accountingNote(checks){
+  if (!checks) return '';
+  const items = [];
+  if (checks.categories) items.push(checks.categories + (checks.categories === 1 ? ' new category needs' : ' categories need') + ' a quick check');
+  if ((checks.unset_registers || []).length) items.push('choose cash or bank for ' + checks.unset_registers.join(', '));
+  if (!items.length) return '';
+  return `<section class="card qp-accounting-note" role="status"><div><b>Accounts: ${esc(items.join(' · '))}</b>
+    <small>One click each. Your entries stay as they are.</small></div>
+    <button type="button" class="btn sm" data-accounting-open>Open</button></section>`;
+}
 async function viewDashboard(){
   const d = await api('dashboard');
+  let checks = null;
+  if (!K.info.remote && d.ledgers.length){ try { checks = await api('accounting/checks'); } catch(e){} }
   S.ledgers = d.ledgers; paintSide();
   S.dash = d;
   const t = d.totals;
@@ -238,6 +250,7 @@ async function viewDashboard(){
       </div>
     </div>
     ${K.sampleBanner(d.samples)}
+    ${accountingNote(checks)}
     <section class="card hero qp-balance-hero" aria-label="Spending overview">
       <div class="qp-hero-main">
         <div>
@@ -1049,6 +1062,8 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   if (!S.ledgers.length){ openRegister(); toast({text:'Create a register first'}); return; }
   let books = null;
   if (!K.info.remote && K.accountingState){ try { books = await K.accountingState(); } catch(e){} }
+  let paidFrom = null;     // {options, defaults, entries} — host computer only
+  if (!K.info.remote){ try { paidFrom = await api('accounting/paid-from'); } catch(e){} }
   const r = route();
   let lid = item?.ledger_id || ledgerId || (r.view === 'ledger' ? r.id : null) || defaultLedgerId();
   if (!findLedger(lid)) lid = S.ledgers[0].id;
@@ -1092,6 +1107,11 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
         <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
       <div class="c6" id="exPlotCostField"><label class="check"><input type="checkbox" id="exPlotCost" ${v.plot_acquisition ? 'checked' : ''}> Include in Plot Cost</label><div class="hint">For acquisition costs such as registry, stamp duty and transfer fees.</div></div>
+      ${paidFrom ? `<div class="field c6" id="exPaidFromF"><label for="exPaidFrom">Paid from</label><select class="input" id="exPaidFrom">
+        <option value="">Same as register</option>${paidFrom.options.map(o => `<option value="${esc(o.id)}"${(edit && paidFrom.entries[item.id] === o.id) ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}
+        <option value="__new">+ Add a bank or cash account…</option></select>
+        <div class="field qp-paid-new" id="exPaidNewF" hidden><input class="input" id="exPaidNew" maxlength="120" placeholder="e.g. Meezan Bank"><button type="button" class="btn sm" id="exPaidNewSave">Add</button></div>
+        <div class="hint" id="exPaidHint"></div></div>` : ''}
       ${!K.info.remote && !edit ? `<details class="c6 qp-expense-accounting" id="exAccountingDetails"><summary>Accounting links (optional)</summary><div class="form-grid">
         <div class="field c6"><label for="exPartyPick">Party master record</label><select class="input" id="exPartyPick">${K.accountingPartyOptions(books?.parties || [], '', 'Choose from the party master')}</select><div class="hint">Selecting a party fills the supplier fields and reviews this saved name when the entry is saved.</div></div>
         <div class="field c6"><label for="exAccountPick">Posting account for this category</label><select class="input" id="exAccountPick">${K.accountingAccountOptions(books?.accounts || [], '', 'Use the reviewed category mapping')}</select><div class="hint">Choosing one reviews this category for matching historical entries. Leave blank to keep the proposal.</div></div>
@@ -1232,6 +1252,11 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     }
     lid = selectedLedger; const L = findLedger(lid); const plot = L.type === 'plot';
     F('exLedName').textContent = L.name;
+    if (paidFrom && F('exPaidHint')){
+      const def = paidFrom.options.find(o => o.id === paidFrom.defaults[lid]);
+      F('exPaidHint').textContent = def ? 'This register is paid from ' + def.name + '. Choose another only if this entry was different.'
+        : 'Optional. Choose once in Accounts › Summary to set it for the whole register.';
+    }
     F('exQtyF').style.display = plot ? '' : 'none'; F('exRateF').style.display = plot ? '' : 'none'; F('exBasisF').style.display = plot ? '' : 'none';
     F('exDateF').className = 'field ' + (plot ? 'c2' : 'c3');
     F('exVchF').className = 'field ' + (plot ? 'c2' : 'c3');
@@ -1422,7 +1447,8 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if(rate!==null&&(!Number.isFinite(rate)||rate<0)){F('exRate').focus();toast({text:'Enter a valid non-negative rate, or leave it blank',err:true});return null;}
     let rate_basis;
     try { rate_basis=plotL?KBRateBasis.readBasis(F('exBasis').value):null; if(rate_basis!==null && rate===null)throw Error('Enter the quoted rate.'); if(rate_basis!==null && (!edit || qty!==v.qty || rate!==v.rate || rate_basis!==v.rate_basis || gross!==(v.discount?.gross??v.amount)) && gross!==KBRateBasis.purchaseGross(qty,rate,rate_basis))throw Error('Gross must match quantity × quoted rate ÷ rate basis. Clear the basis to record a manual amount.'); if((!edit || qty!==v.qty || rate!==v.rate || rate_basis!==(v.rate_basis??null) || amount!==v.amount) && !KBRateBasis.reviewAmount(qty,rate,rate_basis,amount,acceptedAmounts,money))return null; } catch(err){toast({text:err.message,err:true});return null;}
-    return {rate_basis, ledger_id: lid, date: F('exDate').value, voucher: F('exVch').value.trim(), description, category: pc.category, subcategory: pc.subcategory, qty: plotL ? qty : 1, unit: plotL ? pq.unit : '', rate, amount, discount:calculated.details, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), direction: dir, plot_acquisition: plotL && F('exPlotCost').checked, party_id:!edit ? (F('exPartyPick')?.value || '') : '', account_id:!edit ? (F('exAccountPick')?.value || '') : ''};
+    return {rate_basis, ledger_id: lid, date: F('exDate').value, voucher: F('exVch').value.trim(), description, category: pc.category, subcategory: pc.subcategory, qty: plotL ? qty : 1, unit: plotL ? pq.unit : '', rate, amount, discount:calculated.details, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), direction: dir, plot_acquisition: plotL && F('exPlotCost').checked, party_id:!edit ? (F('exPartyPick')?.value || '') : '', account_id:!edit ? (F('exAccountPick')?.value || '') : '',
+      ...(F('exPaidFrom') && F('exPaidFrom').value !== '__new' && (edit || F('exPaidFrom').value) ? {paid_from: F('exPaidFrom').value} : {})};
   };
   let busy = false;
   const submit = async again => {
@@ -1445,6 +1471,31 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       loadSupplierPicker();
     } else closeSheet();
   };
+  if (F('exPaidFrom')){
+    const pick = F('exPaidFrom');
+    let lastPick = pick.value;
+    pick.addEventListener('change', () => {
+      const adding = pick.value === '__new';
+      F('exPaidNewF').hidden = !adding;
+      if (adding) F('exPaidNew').focus(); else lastPick = pick.value;
+    });
+    F('exPaidNewSave').onclick = async () => {
+      const name = F('exPaidNew').value.trim();
+      if (!name){ F('exPaidNew').focus(); return; }
+      try {
+        const made = await api('accounting/paid-from/new', {method:'POST', body:JSON.stringify({op_id:crypto.randomUUID().replaceAll('-',''), name})});
+        const id = made.id || made.account_id;
+        paidFrom.options.push({id, name});
+        pick.insertBefore(new Option(name, id), pick.querySelector('option[value="__new"]'));
+        pick.value = id; lastPick = id; F('exPaidNewF').hidden = true; F('exPaidNew').value = '';
+        toast({text: name + ' added'});
+      } catch(err){ toast({text: err.message, err: true}); }
+    };
+    F('exPaidNew').addEventListener('keydown', e => {
+      if (e.key === 'Enter'){ e.preventDefault(); e.stopPropagation(); F('exPaidNewSave').click(); }
+      if (e.key === 'Escape'){ e.stopPropagation(); pick.value = lastPick; F('exPaidNewF').hidden = true; }
+    });
+  }
   sheet.querySelector('form').addEventListener('submit', e => { e.preventDefault(); submit(false); });
   F('exAgain') && (F('exAgain').onclick = () => submit(true));
   sheet.querySelector('form').addEventListener('keydown', e => {
@@ -2131,6 +2182,7 @@ document.addEventListener('click', async e => {
   const x = t.closest('[data-xlsx]'); if (x){ e.stopPropagation(); exportXlsx(x.dataset.xlsx, x); return; }
   const p = t.closest('[data-pdf]'); if (p){ e.stopPropagation(); exportPdf(p.dataset.pdf, p); return; }
   const ad = t.closest('[data-add]'); if (ad){ e.stopPropagation(); openExpense({ledgerId: ad.dataset.add}); return; }
+  if (t.closest('[data-accounting-open]')){ e.stopPropagation(); K.openAccounting ? K.openAccounting('summary') : go('accounting'); return; }
   const preview = t.closest('[data-preview]'); if (preview){ e.stopPropagation(); const it=itemById(preview.dataset.preview);if(it)openEntryPreview(it);return; }
   const ed = t.closest('[data-edit]'); if (ed){ e.stopPropagation(); const it = itemById(ed.dataset.edit); if (it) openExpense({item: it}); return; }
   const rm = t.closest('[data-rowmenu]'); if (rm){ e.stopPropagation(); const id = rm.dataset.rowmenu;
