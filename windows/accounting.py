@@ -20,6 +20,8 @@ DEFAULT_ACCOUNTS = (
     # key, code, name, parent key, type, normal balance, grouping account
     ('assets', '1000', 'Assets', None, 'asset', 'debit', 1),
     ('cash', '1100', 'Cash & Bank', 'assets', 'asset', 'debit', 0),
+    ('cash_in_hand', '1110', 'Cash in Hand', 'assets', 'asset', 'debit', 0),
+    ('bank_account', '1120', 'Bank Account', 'assets', 'asset', 'debit', 0),
     ('plot_acquisition', '1200', 'Plot Acquisition', 'assets', 'asset', 'debit', 0),
     ('construction_wip', '1300', 'Construction in Progress', 'assets', 'asset', 'debit', 0),
     ('contractor_advances', '1400', 'Contractor Advances', 'assets', 'asset', 'debit', 0),
@@ -515,6 +517,103 @@ def resolve_expense_account(c, expense):
         return row['account_id'], False
     account = account_by_key(c, 'unresolved_classification')
     return (account['id'] if account else None), True
+
+
+# --- "Paid from" (cash / bank) for register entries -------------------------
+# The owner's explicit choice, per entry or as a register default. It only
+# decides which money account the derived ledger row credits; the stored entry
+# (amount, voucher, dates, timestamps) never changes. Without a choice the
+# entry stays on 9100 Unresolved Payment Source; nothing is inferred.
+PAID_FROM_PREFIX = 'expense_paid_from:'
+PAID_DEFAULT_PREFIX = 'register_paid_from:'
+NOT_MONEY_KEYS = {'assets', 'plot_acquisition', 'construction_wip', 'contractor_advances', 'receivables',
+                  'review', 'unresolved_source', 'unresolved_classification', 'opening_balance_offset'}
+
+
+def paid_from_options(c):
+    """Active posting asset accounts that can hold money (cash in hand, bank accounts)."""
+    return [a for a in accounts(c, include_inactive=False)
+            if a['account_type'] == 'asset' and not a['grouping'] and (a['system_key'] or '') not in NOT_MONEY_KEYS]
+
+
+def paid_from_choices(c):
+    """({expense_id: account_id}, {ledger_id: account_id}) from the owner's saved choices."""
+    def load(prefix):
+        out = {}
+        for key, value in c.execute('SELECT key,value FROM app_meta WHERE key GLOB ?', (prefix + '*',)):
+            try:
+                out[key[len(prefix):]] = json.loads(value)
+            except Exception:
+                continue
+        return out
+    return load(PAID_FROM_PREFIX), load(PAID_DEFAULT_PREFIX)
+
+
+def _paid_account(c, account_id):
+    if not account_id:
+        return None
+    if account_id not in {a['id'] for a in paid_from_options(c)}:
+        raise store.Invalid('Choose a cash or bank account.')
+    return get_account(c, account_id)
+
+
+def set_paid_from(c, expense_ids, account_id, source='desktop'):
+    """Set (or clear with an empty account) the money account for specific entries."""
+    if not isinstance(expense_ids, list) or not expense_ids or len(expense_ids) > 5000:
+        raise store.Invalid('Choose the entries to update.')
+    account = _paid_account(c, account_id)
+    changed = 0
+    for eid in expense_ids:
+        expense = store.get_expense(c, str(eid))
+        if not expense:
+            raise store.Invalid('An entry was not found. Refresh and try again.')
+        key = PAID_FROM_PREFIX + expense['id']
+        before = store.get_meta(c, key)
+        after = account['id'] if account else None
+        if before == after:
+            continue
+        if after:
+            store.set_meta(c, key, after)
+        else:
+            c.execute('DELETE FROM app_meta WHERE key=?', (key,))
+        store.hist(c, 'update', 'paid_from', expense['id'], expense['ledger_id'],
+                   'Paid from: ' + (account['name'] if account else 'register default'),
+                   before={'account_id': before}, after={'account_id': after}, source=source)
+        changed += 1
+    return {'changed': changed, 'account_id': account['id'] if account else None}
+
+
+def set_register_paid_from(c, ledger_id, account_id, source='desktop'):
+    """Register default: entries without their own choice count as paid from this account."""
+    register = store.get_ledger(c, str(ledger_id or ''))
+    if not register:
+        raise store.Invalid('Register not found.')
+    account = _paid_account(c, account_id)
+    key = PAID_DEFAULT_PREFIX + register['id']
+    before = store.get_meta(c, key)
+    if account:
+        store.set_meta(c, key, account['id'])
+    else:
+        c.execute('DELETE FROM app_meta WHERE key=?', (key,))
+    store.hist(c, 'update', 'paid_from', register['id'], register['id'],
+               'Register paid from: ' + (account['name'] if account else 'not set'),
+               before={'account_id': before}, after={'account_id': account['id'] if account else None}, source=source)
+    return {'ledger_id': register['id'], 'account_id': account['id'] if account else None}
+
+
+def create_money_account(c, data, source='desktop'):
+    """Add a cash or bank account under Assets so it can be chosen as Paid from."""
+    name = text(data.get('name'), 120, 'account name', True)
+    parent = account_by_key(c, 'assets')
+    return create_account(c, {'name': name, 'account_type': 'asset', 'parent_id': parent['id'] if parent else None,
+                              'grouping': 0}, source)
+
+
+def paid_from_state(c):
+    ensure_defaults(c)
+    explicit, defaults = paid_from_choices(c)
+    return {'options': [{'id': a['id'], 'code': a['code'], 'name': a['name']} for a in paid_from_options(c)],
+            'defaults': defaults, 'entries': explicit}
 
 
 def journal_digest(payload):
@@ -1033,6 +1132,8 @@ def ledger(c, filters=None):
                          'ledger': register['name'] if register else '',
                          'posted': 1, 'needs_review': journal['needs_review'], 'reversal_of': journal['reversal_of']})
     linked = {row[0] for row in c.execute('SELECT expense_id FROM payable_settlements WHERE unlinked_at IS NULL')}
+    paid, paid_defaults = paid_from_choices(c)
+    paid_options = {a['id'] for a in paid_from_options(c)}
     for expense in c.execute('SELECT * FROM expenses ORDER BY date,created_at,rowid'):
         expense = dict(expense)
         if expense['id'] in linked:
@@ -1044,8 +1145,10 @@ def ledger(c, filters=None):
         source = account_by_key(c, 'unresolved_source')
         if not account_id or not source:
             continue
+        paid_from = paid.get(expense['id']) or paid_defaults.get(expense['ledger_id'])
+        source_id = paid_from if paid_from in paid_options else source['id']
         amount = expense['amount']
-        debit_account, credit_account = (account_id, source['id']) if expense['direction'] == 'expense' else (source['id'], account_id)
+        debit_account, credit_account = (account_id, source_id) if expense['direction'] == 'expense' else (source_id, account_id)
         supplier = expense.get('supplier') or {}
         party_name = supplier.get('name') or ''
         party_key, _ = party_from_text(c, party_name, create_proposal=False) if party_name else (None, None)
@@ -1059,7 +1162,8 @@ def ledger(c, filters=None):
                          'party_id': party['id'] if party else None, 'debit': debit, 'credit': credit,
                          'account_id': aid, 'source_kind': 'expense', 'source_id': expense['id'],
                          'ledger_id': expense['ledger_id'], 'ledger': register['name'] if register else '',
-                         'posted': 0, 'needs_review': unresolved, 'reversal_of': None})
+                         'posted': 0, 'needs_review': unresolved, 'reversal_of': None,
+                         'paying': aid == source_id})
     rows.sort(key=lambda r: (r['date'], r['source_kind'], r['source_id']))
     balances = defaultdict(int)
     for row in rows:

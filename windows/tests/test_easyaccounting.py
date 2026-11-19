@@ -113,6 +113,86 @@ class EasyAccounting(unittest.TestCase):
         self.assertEqual(period['register_lines'], 0)
         self.assertTrue(period['balanced'])
 
+    # ------------------------------------------------------------- paid from
+    def money(self, name):
+        return next(o['id'] for o in self.get('/api/accounting/paid-from')['options'] if o['name'] == name)
+
+    def balance(self, account_id):
+        return self.get('/api/accounting/ledger?account_id=' + account_id)['closing']
+
+    def test_paid_from_options_exclude_non_money_accounts(self):
+        names = [o['name'] for o in self.get('/api/accounting/paid-from')['options']]
+        self.assertIn('Cash in Hand', names)
+        self.assertIn('Bank Account', names)
+        for not_money in ('Plot Acquisition', 'Unresolved Payment Source', 'Accounts Receivable', 'Contractor Advances'):
+            self.assertNotIn(not_money, names)
+
+    def test_register_default_applies_to_all_entries_including_later_ones(self):
+        self.seed()
+        self.approve_all()
+        cash = self.money('Cash in Hand')
+        before = self.snapshot()
+        self.post('/api/accounting/paid-from/default', {'ledger_id': self.plot, 'account_id': cash})
+        s = self.summary()
+        self.assertEqual(s['paid_from_unknown'], 1, 'only the home register entry is still unknown')
+        self.assertEqual(self.balance(cash), -(72500 + 36000 + 399000 - 2500))
+        # an entry added later (e.g. from the phone, without any choice) follows the register default
+        add(self.pc, self.plot, 'Sand', 5000, category='Material')
+        self.assertEqual(self.balance(cash), -(72500 + 36000 + 399000 - 2500 + 5000))
+        self.assertTrue(self.summary()['reconciles'])
+        self.assertTrue(self.get('/api/accounting/trial-balance?register=1')['balanced'])
+        now = [tuple(r) for r in self.snapshot()[0]]
+        self.assertTrue(all(tuple(r) in now for r in before[0]), 'existing entries are untouched')
+        self.assertEqual(len(now), len(before[0]) + 1)
+        # clearing the default puts entries back on "not set"
+        self.post('/api/accounting/paid-from/default', {'ledger_id': self.plot, 'account_id': ''})
+        self.assertEqual(self.summary()['paid_from_unknown'], 6)
+        self.assertEqual(self.balance(cash), 0)
+
+    def test_entry_choice_overrides_default_and_entry_is_unchanged(self):
+        self.seed()
+        cash, bank = self.money('Cash in Hand'), self.money('Bank Account')
+        self.post('/api/accounting/paid-from/default', {'ledger_id': self.plot, 'account_id': cash})
+        code, made, _ = self.pc.post('/api/expenses', {'ledger_id': self.plot, 'date': '2026-11-20', 'description': 'Steel by cheque',
+                                                       'amount': 100000, 'category': 'Material', 'paid_from': bank})
+        self.assertEqual(code, 200, made)
+        self.assertEqual(self.balance(bank), -100000)
+        with self.pc.app.store.connect(self.pc.app.DB) as c:
+            row = dict(c.execute('SELECT * FROM expenses WHERE id=?', (made['id'],)).fetchone())
+        # editing the entry back to the register default (empty) moves it to cash
+        item = self.get('/api/ledger/' + self.plot)['items']
+        entry = next(i for i in item if i['id'] == made['id'])
+        code, _, _ = self.pc.put('/api/expense/' + made['id'], {**entry, 'paid_from': ''})
+        self.assertEqual(code, 200)
+        self.assertEqual(self.balance(bank), 0)
+        with self.pc.app.store.connect(self.pc.app.DB) as c:
+            after = dict(c.execute('SELECT * FROM expenses WHERE id=?', (made['id'],)).fetchone())
+        for key in ('amount', 'voucher', 'date', 'created_at', 'description'):
+            self.assertEqual(after[key], row[key])
+        bad = self.pc.post('/api/accounting/paid-from', {'expense_ids': [made['id']],
+                                                         'account_id': self.money('Cash in Hand')[:-1] + 'x'})
+        self.assertNotEqual(bad[0], 200)
+
+    def test_negative_cash_asks_for_opening_balance(self):
+        self.seed()
+        self.approve_all()
+        cash = self.money('Cash in Hand')
+        self.post('/api/accounting/paid-from/default', {'ledger_id': self.home, 'account_id': cash})
+        checks = {c['key']: c for c in self.summary()['checks']}
+        self.assertIn('money_negative', checks)
+        self.assertEqual(checks['money_negative']['account_id'], cash)
+        self.post('/api/accounting/opening-balances', {'op_id': uuid4().hex, 'account_id': cash, 'effective_date': '2026-01-01',
+                                                      'side': 'debit', 'amount': 50000, 'note': 'Cash at start'})
+        s = self.summary()
+        self.assertNotIn('money_negative', {c['key'] for c in s['checks']})
+        self.assertEqual(next(m for m in s['money_accounts'] if m['id'] == cash)['balance'], 50000 - 18450)
+
+    def test_add_bank_account_becomes_a_choice(self):
+        made = self.post('/api/accounting/paid-from/new', {'op_id': uuid4().hex, 'name': 'Meezan Bank'})
+        options = self.get('/api/accounting/paid-from')['options']
+        self.assertIn('Meezan Bank', [o['name'] for o in options])
+        self.assertTrue(any(o['id'] == (made.get('id') or made.get('account_id')) for o in options))
+
 
 if __name__ == '__main__':
     unittest.main()

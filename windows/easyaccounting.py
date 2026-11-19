@@ -56,8 +56,9 @@ def report(conn):
         account = accounting.get_account(conn, row['account_id'])
         if not account:
             continue
-        if row['account_id'] == source_id:
-            no_source_entries.add(row['source_id'])
+        if row.get('paying'):
+            if row['account_id'] == source_id:
+                no_source_entries.add(row['source_id'])
             continue                                # the paying side of the same entry
         amount = row['debit'] - row['credit']
         counted_entries.add(row['source_id'])
@@ -122,10 +123,27 @@ def report(conn):
                        'entries': sum(p['entries'] for p in pending),
                        'title': f'{len(pending)} categor{"y needs" if len(pending) == 1 else "ies need"} a quick check',
                        'detail': 'Choose which account each category belongs to. Until then these entries are not in Profit & Loss.'})
+    # --- money accounts (cash in hand, banks): balance from the same ledger rows
+    paid_state = accounting.paid_from_state(conn)
+    money = []
+    for option in paid_state['options']:
+        balance = data['balances'].get(option['id'], 0)
+        used = any(r['account_id'] == option['id'] for r in data['rows'])
+        if used or balance:
+            money.append({**option, 'balance': balance})
+    unset_registers = [r for r in registers.values()
+                       if r['entries'] and not paid_state['defaults'].get(r['id'])]
+
     if no_source_entries:
         checks.append({'key': 'paid_from', 'count': len(no_source_entries),
-                       'title': f'{len(no_source_entries)} entries do not say if they were paid by cash or bank',
-                       'detail': 'This is normal for register entries. It only matters for cash and bank balances.'})
+                       'registers': [{'id': r['id'], 'name': r['name']} for r in unset_registers],
+                       'title': f'{len(no_source_entries)} entr{"y does" if len(no_source_entries) == 1 else "ies do"} not say if paid by cash or bank',
+                       'detail': 'Choose once per register (for example Cash in Hand). New entries, including phone entries, then follow it automatically.'})
+    for m in money:
+        if m['balance'] < 0:
+            checks.append({'key': 'money_negative', 'account_id': m['id'], 'count': 1,
+                           'title': f'{m["name"]} shows minus Rs {abs(m["balance"]):,}',
+                           'detail': 'More was paid from it than the app knows came in. Enter how much money it had at the start (opening balance).'})
 
     return {
         'reconciles': reconciles,
@@ -147,5 +165,18 @@ def report(conn):
         'owed_by_customers': owed_by_customers, 'open_invoices': open_invoices,
         'pending_categories': pending,
         'paid_from_unknown': len(no_source_entries),
+        'money_accounts': money,
+        'paid_from_options': paid_state['options'],
+        'paid_from_defaults': paid_state['defaults'],
         'checks': checks,
     }
+
+
+def quick_checks(conn):
+    """Cheap counts for the Overview reminder (no full ledger build)."""
+    pending = sum(1 for m in accounting.mapping_preview(conn) if m['status'] != 'reviewed' and m['count'])
+    defaults = accounting.paid_from_choices(conn)[1]
+    unset = [row['name'] for row in conn.execute(
+        'SELECT l.id,l.name FROM ledgers l WHERE EXISTS(SELECT 1 FROM expenses e WHERE e.ledger_id=l.id) ORDER BY l.rowid')
+        if not defaults.get(row['id'])]
+    return {'categories': pending, 'unset_registers': unset}
