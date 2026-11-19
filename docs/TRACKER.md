@@ -27,8 +27,17 @@ Status words: `todo` · `doing` · `done (tested)` · `released` · `owner-confi
 | 5 | Optional polish: tooltips on accounting column headers | todo | Low priority |
 | 6 | Real-phone sync check with 2.7.x | todo (owner) | Owner syncs once from the phone and confirms. |
 
+## 2.7.2 release cycle (current, branch `codex/windows-2.7.2-candidate`)
+
+| Step | Status | Evidence |
+|---|---|---|
+| Full runbook step-2 tests (tasks 1-4 combined) | done (tested) | Disposable data/ports under `J:\KharchaBook_Dev\tmp\opencode` (no live data), commit `51c566f`, 2026-11-20. Python suites (`windows/tests`, `PYTHONPATH=.`, `KHARCHABOOK_HOME=...kbtest-272-py`, port 18783): **Ran 143 tests in 486.198s — OK (skipped=4), exit 0** for `test_easyaccounting test_accounting test_payables test_receivables test_credits test_cashbank test_bankrecon test_trialbalance test_profitloss test_balancesheet test_projectreport test_journalcorrection test_backend test_v23 test_register_edits test_template_durability test_kb22_rate_basis test_kb_discounts`. Sync subset, no Relay (`test_sync.Sync SyncReadFiles SyncCommittedEdit test_sync.VoucherAuditOwnership`, `kbtest-272-sync`, port 18784): **37 tests, 1 known error** `test_amount_search_includes_phone_and_manual_rows_with_date_and_register_scope` → `ModuleNotFoundError: No module named 'test_v24'` (runbook-documented). Edge e2e, each fresh empty server (`QP_DISPOSABLE=1`): `e2e_easyaccounting.cjs` **PASS** (port 18790, `kbtest-272-e2e-easy`); `e2e_windows_daily_integration.cjs` **PASS** (port 18794, `kbtest-272-e2e-daily`); `e2e_accounting.cjs` **PASS** on clean rerun (port 18796, `kbtest-272-e2e-acct4`) after earlier attempts on other disposable servers hit connection/refusal and one partial-state assertion. |
+| PR to `main` (tasks 1-5 work) | done (tested, not merged) | Draft PR **#36** https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/36 (open, base `main`, head `codex/windows-2.7.2-candidate`, pushed). Not merged; owner go-ahead required. |
+| 2.7.2 version bump / build / Sandbox upgrade / pre-sign report | todo | Pending. Before signing: report results, installer SHA-256, sequence (must be **29**, verify live feed) and ask **"Publish 2.7.2 to stable?"**. |
+
 ## Log (newest first)
 
+- 2026-11-20: 2.7.2 cycle (commit `51c566f`, disposable data only): runbook step-2 Python suites 143 OK (skipped 4, 486s); sync subset 37 tests with 1 known runbook-documented `test_v24` error (no Relay). Edge e2e `e2e_easyaccounting` PASS, `e2e_windows_daily_integration` PASS, `e2e_accounting` PASS on clean rerun. Draft PR #36 opened to `main` (not merged). 2.7.2 release steps pending, pre-sign owner approval required.
 - 2026-11-20: Tasks 3-4 on `codex/windows-2.7.2-candidate` (2.7.2 candidate, tested source, unreleased): Backup Merge now copies mapped `expense_paid_from:*`/`register_paid_from:*` (additive, local preserved, idempotent) with tests in `windows/tests/test_easyaccounting.py` (12/12 OK, disposable data); `docs/ACCOUNTING_GAP_ANALYSIS.md` and `docs/QUICKBOOKS_GAP_LIST.md` (exists/partial/missing + evidence + order, planning only) added/updated. Full runbook test pass and PR/release steps in progress.
 - 2026-11-20: Release runbook, Sandbox harness (`windows/packaging/sandbox`, `prepare_sandbox.py`) and the public-release checker (`verify_public_release.py`) added. Both scripts were checked against the real 2.7.0 → 2.7.1 upgrade.
 - 2026-11-20: 2.7.1 released (sequence 28). Sandbox upgrade over 2.7.0 PASS, public download verified.
