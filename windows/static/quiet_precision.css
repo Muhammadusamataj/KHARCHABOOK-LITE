@@ -942,6 +942,13 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-balance-sheet .qp-bs-net b { font-size: 15px; font-weight: 680; }
 .qp-project-report .qp-pr-section { margin-top: 18px; }
 .qp-project-report .qp-pr-head { font-size: 13px; font-weight: 700; color: var(--text-2); margin: 0 0 8px; letter-spacing: .04em; text-transform: uppercase; }
+.qp-journal-correction .qp-jc-journal { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px; background: var(--surface); }
+.qp-journal-correction .qp-jc-journal.qp-jc-corrected { opacity: .72; }
+.qp-journal-correction .qp-jc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.qp-journal-correction .qp-jc-head h3 { font-size: 14px; font-weight: 680; margin: 2px 0; }
+.qp-journal-correction .qp-jc-head p { margin: 0; font-size: 12px; }
+.qp-journal-correction .qp-jc-side { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.qp-journal-correction .ac-filters .check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
 .ac-empty { padding: 36px; text-align: center; border: 1px dashed var(--line-2); border-radius: 14px; }
 .ac-empty span { display: inline-flex; color: var(--accent-text); }
 .ac-empty p { margin: 8px 0 0; color: var(--text-2); }

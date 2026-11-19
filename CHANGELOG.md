@@ -1,3 +1,10 @@
+## Unreleased — Windows journal correction (schema unchanged)
+
+- Add a Journal Corrections tab in the Accounting workspace and a register-menu entry that lists every posted journal with its exact debit/credit lines, source, date, register, party and review status from the journal source only.
+- Add a reviewed compensating reversal for an arbitrary posted journal: every original line is copied with its debit and credit swapped into one balanced journal, marked `needs_review`, with `reversal_of` set to the original. The original journal and its lines are never rewritten; both versions stay in append-only history and cancel in the account and party ledgers.
+- Replay-protect the reversal by operation ID, guard against a second reversal of the same journal (and reject reversing a reversal), and validate the reason and inputs. No revenue, cash, capital or balancing figure is inferred or invented.
+- Expose GET /api/accounting/journals and POST /api/accounting/journals/reverse; no schema change (journals already carries source_kind/source_id/op_id/needs_review/reversal_of), package, signing, version bump, release, live installation or merge.
+
 ## Unreleased — Windows project report (read-only, schema unchanged)
 
 - Add a read-only Project Report tab in the Accounting workspace that scopes the same reviewed account-ledger rows the P&L and balance sheet use to one register (project).

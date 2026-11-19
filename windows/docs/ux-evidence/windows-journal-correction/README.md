@@ -1,0 +1,9 @@
+# Windows journal correction — disposable UI evidence
+
+These captures come from `windows/tests/e2e_journalcorrection.cjs` against a freshly created, loopback-only SQLite database in installed Microsoft Edge. All names, references and amounts are synthetic. No live data, installed application or signing key was touched.
+
+- `journal-correction.png` — the Journal Corrections tab in the Accounting workspace. It lists posted journals with their exact debit/credit lines as booked: a balanced invoice journal, its compensating reversal (marked **Needs review**, credit/debit swapped line for line), and still-uncorrected invoice and bill journals. The already-corrected journal is dimmed and its Reverse action is disabled; an uncorrected journal offers an enabled Reverse action. The register menu opens this screen for the current register directly.
+
+The automated run posted a synthetic Rs 5,000 customer invoice and reversed it through the API, proving an exact debit/credit swap of each original line, a `Needs review` reversal, untouched original lines and an account ledger that returns to zero (Rs 5,000 debit and credit). It then posted a Rs 3,000 invoice and a Rs 1,200 supplier bill, opened the screen from the register menu, and reversed a journal through the sheet: it confirmed the reversal preview, required a review reason, posted the compensating journal, flagged the journal corrected and disabled a second reversal. It asserted that reversing journals never changes the expense register and that the 480px narrow-window layout has no horizontal overflow. `test-evidence.txt` records the full command results.
+
+This batch is source-level private review only. No package, signing, version bump, release publication, live installation, production-data change or branch merge was performed. No schema change was needed.
