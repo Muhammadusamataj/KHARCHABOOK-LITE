@@ -68,5 +68,5 @@ Implemented:
 - **Overview reminder** (`GET /api/accounting/checks`, cheap counts only).
 - **One-line help** under every Accounts tab.
 
-Known gap:
-- Backup **Merge** does not yet copy the paid-from choices. **Replace** does, because they live in the database. A merged-in entry falls back to its register default on the receiving computer.
+Implemented in this batch (tested source, unreleased):
+- Backup **Merge** now copies `expense_paid_from:*` and `register_paid_from:*` choices from `app_meta`, mapping merged registers/entries to their targets (including name-matched registers and duplicate-matched entries). Local paid-from choices are preserved when already set (additive, no overwrite, no inference), so Merge preserves paid-from like Replace. Entries with no choice still stay on 9100 and remain disclosed in health checks.

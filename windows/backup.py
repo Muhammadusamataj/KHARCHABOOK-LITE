@@ -487,6 +487,21 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   bankrecon_result=bankrecon.merge(cur,inc,lmap,batch,source)
  docs=project_file.merge(cur,plan.get('_documents',{'new':[]}),lmap,expense_map,batch,source)
  att=merge_attachments(cur,inc,inc_att_root,live_att_root or attachments.STORE,batch,source,expense_map) if inc_att_root else 0
+ # Copy "Paid from" choices (expense/register). Map merged targets; keep local choices when set.
+ import accounting as _acct
+ for incoming_lid,target_lid in lmap.items():
+  if not target_lid: continue
+  dkey=_acct.PAID_DEFAULT_PREFIX+target_lid
+  if store.get_meta(cur,dkey) is None:
+   val=store.get_meta(inc,_acct.PAID_DEFAULT_PREFIX+incoming_lid)
+   if val is not None: store.set_meta(cur,dkey,val)
+ for row in inc.execute('SELECT id FROM expenses'):
+  incoming_eid=row['id']; target_eid=expense_map.get(incoming_eid,incoming_eid)
+  if not store.get_expense(cur,target_eid): continue
+  ekey=_acct.PAID_FROM_PREFIX+target_eid
+  if store.get_meta(cur,ekey) is None:
+   val=store.get_meta(inc,_acct.PAID_FROM_PREFIX+incoming_eid)
+   if val is not None: store.set_meta(cur,ekey,val)
  # Merge only previously unseen milestones/diary entries; never overwrite local corrections.
  import kb_schedule
  for incoming,target in lmap.items():

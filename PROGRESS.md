@@ -1,3 +1,12 @@
+## Windows 2.7.2 candidate — Backup Merge paid-from + QuickBooks gap list (tested source, unreleased, branch `codex/windows-2.7.2-candidate`) — 2026-11-20
+
+Based on `main` `a06e534` (Windows 2.7.1, data format 12). No schema change, no packaging/signing/publishing/merge/install yet.
+
+- **Task 1 (done, tested):** `windows/backup.py` `apply_merge` now copies paid-from choices from `app_meta` during Merge (`register_paid_from:<register id>`, `expense_paid_from:<entry id>`), mapping incoming register/entry IDs via `lmap`/`expense_map` (same mapping used for merged targets/supplier details). Local paid-from choices preserved when set (additive, no overwrite/inference); repeated merge adds nothing; Replace still works (DB copy). `docs/ACCOUNTING_GAP_ANALYSIS.md` updated.
+- **Tests (task 1):** `windows/tests/test_easyaccounting.py` extended (merge preserves mapped choices incl. name-matched register, idempotent, no local overwrite, reconciliation/health on disposable data; explicit Replace-keeps-paid-from case). Disposable-data: `python -m unittest tests.test_easyaccounting` **12/12 OK** from `windows/` (`PYTHONPATH=tests`, `KHARCHABOOK_HOME`/`TEMP`/`TMP` under `J:\KharchaBook_Dev\tmp\opencode`, free port). `py_compile` OK for modified files.
+- **Task 2 (done, source-verified):** `docs/QUICKBOOKS_GAP_LIST.md` added for requested QuickBooks-style areas with exists/partial/missing, code evidence (file/function/surface), and suggested order fitting Rule 2 (simple entries; app builds accounting; ask in plain words only when needed). Planning only — nothing from this list built until owner picks.
+- **Full runbook testing / PR / release:** in progress on this branch (see tracker). Live data (`I:/KharchaBook_Data`, `C:/Users/abc/KharchaBookLite`, installed app) not touched.
+
 ## Windows easy accounting (unreleased, branch `claude/windows-easy-accounting`) — 2026-11-20
 
 Built on `main` (released 2.7.0). Adds a plain-language **Summary** tab that opens first, a health card that shows whether everything adds up and what needs a quick check, one-click suggested accounts, a Trial Balance that can include register entries (balanced, posts nothing) and plain names for the two review accounts. No schema change.
