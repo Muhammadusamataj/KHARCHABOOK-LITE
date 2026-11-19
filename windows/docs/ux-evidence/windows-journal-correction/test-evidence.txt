@@ -23,6 +23,9 @@ PASS python -m unittest test_journalcorrection test_projectreport test_balancesh
     test_receivables.py 8/8, test_credits.py 6/6, test_cashbank.py 5/5,
     test_bankrecon.py 6/6 unchanged.
 PASS QP_DISPOSABLE=1 node tests/e2e_journalcorrection.cjs
+  The Edge workflow script is committed at windows/tests/e2e_journalcorrection.cjs
+  and was re-run from that committed path against a fresh disposable database to
+  produce the screenshot below (node --check on the committed script also clean).
   PASS Edge Journal Correction UI: exact journal lines, compensating reversal,
   review flag, original untouched, account ledger reconciles to zero,
   register-menu reachability, sheet reversal, no-register-change and
