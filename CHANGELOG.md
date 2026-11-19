@@ -1,3 +1,12 @@
+## Unreleased — Windows customer credit notes (schema 10)
+
+- Add explicit customer credit notes with a party, reference, description, credit date, amount and reviewed income posting account. A credit debits the reviewed income account and credits Accounts Receivable; no cash/bank account is involved and no revenue or cash is inferred from expense-register totals.
+- Apply a credit to one or more explicit customer invoices. Allocations must add up to the credit amount and fit each invoice's credit-adjusted outstanding balance, so a later receipt cannot over-collect.
+- Record a reversing correction that posts a compensating journal and releases the allocations, plus a confirmed archive that keeps full history. Retries replay original IDs; corrections reverse journals instead of overwriting them.
+- Keep every credit and allocation separate from the expense registers: no voucher, amount, balance or receipt in Plot/General is rewritten by any credit event.
+- Make backup Restore/Merge credits opt-in, with stable IDs and digests, added/already-here/conflict counters and no duplicate financial events on repeated restores.
+- Additive v9 -> v10 migration with a verified pre-upgrade recovery point and a migration/rollback drill on disposable data.
+
 ## Unreleased — Windows customer invoices and receipts (schema 9)
 
 - Add explicit customer invoices with a party, reference, description, invoice/due dates and an amount. An invoice posts a receivable debit and a reviewed income credit; income is recognised only from the invoice document, never inferred from expense-register totals.
