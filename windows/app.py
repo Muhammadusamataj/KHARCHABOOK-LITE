@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -266,6 +266,7 @@ def inspect_backup_file(path,name,password=None):
    plan=backup.plan_merge(cur,inc)
    plan['payables']=payables.merge_preview(cur,inc)
    plan['receivables']=receivables.merge_preview(cur,inc)
+   plan['credits']=credits.merge_preview(cur,inc)
    plan['accounting']=accounting.merge_preview(cur,inc)
    templates=expense_templates.merge_plan(cur,inc)
    plan['expense_templates']={k:v for k,v in templates.items() if k!='add'}|{'new':len(templates['add'])}
@@ -284,7 +285,7 @@ def inspect_backup_file(path,name,password=None):
 # HTTP
 # ---------------------------------------------------------------------------
 PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
-LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/payables','/api/receivables','/api/accounting','/api/attachments/','/api/receipts/')
+LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/payables','/api/receivables','/api/credits','/api/accounting','/api/attachments/','/api/receipts/')
 
 class Handler(BaseHTTPRequestHandler):
  server_version='KharchaBook'
@@ -525,6 +526,9 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,result)
   if p=='/api/receivables':
    with connection() as c:result=receivables.invoices(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/credits':
+   with connection() as c:result=credits.credits(c,q.get('ledger',''))
    return self.send(200,result)
   if p=='/api/accounting/state':
    with connection() as c:return self.send(200,accounting.state(c))
@@ -1097,6 +1101,15 @@ class Handler(BaseHTTPRequestHandler):
     else:
      result=payables.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
    return self.send(200,result)
+  if p in ('/api/credits','/api/credits/reverse','/api/credits/archive'):
+   data=self.body(40_000)
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    if p=='/api/credits':
+     result=credits.create(c,q.get('ledger',''),data,self.source())
+    else:
+     result=credits.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
+   return self.send(200,result)
   if p in ('/api/receivables','/api/receivables/settle','/api/receivables/edit','/api/receivables/archive','/api/receivables/unlink'):
    data=self.body(40_000)
    with connection() as c:
@@ -1206,7 +1219,7 @@ class Handler(BaseHTTPRequestHandler):
     with cur:
      cur.execute('BEGIN IMMEDIATE')
      plan=backup.plan_merge(cur,inc)   # re-plan under the write lock
-     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True)
+     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True,include_credits=d.get('include_credits') is True)
      if d.get('include_expense_templates') is True:
       templates=expense_templates.merge_plan(cur,inc)
       if templates['add']:

@@ -55,6 +55,18 @@ def record_operation(conn, operation_id, digest, result):
     return result
 
 
+def active_credits(conn):
+    """Credited amount per invoice from credits that are neither reversed nor archived."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='credit_allocations'").fetchone():
+        return {}
+    rows = conn.execute(
+        'SELECT ca.invoice_id, COALESCE(SUM(ca.amount),0) total FROM credit_allocations ca'
+        ' JOIN credit_notes cn ON cn.id=ca.credit_id'
+        ' WHERE ca.reversed_at IS NULL AND cn.reversed_at IS NULL AND cn.archived_at IS NULL'
+        ' GROUP BY ca.invoice_id')
+    return {row['invoice_id']: row['total'] for row in rows}
+
+
 def describe(conn, invoice):
     invoice = dict(invoice)
     receipts = [dict(row) for row in conn.execute(
@@ -63,13 +75,15 @@ def describe(conn, invoice):
     journal = conn.execute("SELECT needs_review FROM journals WHERE source_kind='invoice' AND source_id=?",
                            (invoice['id'],)).fetchone()
     needs_review = bool(journal and journal['needs_review'])
+    credited = active_credits(conn).get(invoice['id'], 0)
     if invoice['archived_at']:
         status, outstanding = 'archived', None
     else:
-        outstanding = invoice['amount'] - received
-        status = 'unpaid' if not received else ('paid' if not outstanding else 'partial')
+        outstanding = invoice['amount'] - received - credited
+        status = ('unpaid' if not received and not credited
+                  else 'paid' if outstanding == 0 else 'partial')
     return {**invoice, 'status': status, 'needs_review': needs_review, 'received': received,
-            'outstanding': outstanding, 'receipts': receipts}
+            'credited': credited, 'outstanding': outstanding, 'receipts': receipts}
 
 
 def invoices(conn, ledger_id):
@@ -202,8 +216,8 @@ def correct(conn, ledger_id, action, data, source='desktop'):
         if type(data.get('revision')) is not int or data['revision'] != invoice['revision']:
             raise store.Invalid('This invoice changed. Reopen it before saving.')
         edited = clean_invoice(conn, ledger_id, data)
-        if edited['amount'] < invoice['received']:
-            raise store.Invalid('The invoice amount cannot be lower than the receipts already recorded.')
+        if edited['amount'] < invoice['received'] + invoice.get('credited', 0):
+            raise store.Invalid('The invoice amount cannot be lower than the receipts and credits already recorded.')
         conn.execute('UPDATE receivable_invoices SET party=:party,reference=:reference,description=:description,'
                      'invoice_date=:invoice_date,due_date=:due_date,amount=:amount,income_account_id=:income_account_id,'
                      'revision=:revision WHERE id=:id', {**edited, 'revision': revision, 'id': invoice_id})
@@ -215,8 +229,8 @@ def correct(conn, ledger_id, action, data, source='desktop'):
     elif action == 'archive':
         if data.get('confirmed') is not True:
             raise store.Invalid('Confirm that you want to archive this invoice.')
-        if invoice['received']:
-            raise store.Invalid('Reverse the recorded receipts before archiving this invoice.')
+        if invoice['received'] or invoice.get('credited'):
+            raise store.Invalid('Reverse the recorded receipts and credits before archiving this invoice.')
         archived_at = store.now()
         conn.execute('UPDATE receivable_invoices SET archived_at=?,revision=? WHERE id=?',
                      (archived_at, revision, invoice_id))
@@ -232,7 +246,7 @@ def correct(conn, ledger_id, action, data, source='desktop'):
         if any(row['reverses_id'] == receipt_id for row in active):
             raise store.Invalid('Correct the linked refunds before unlinking this receipt.')
         remaining = sum(row['amount'] for row in active) - receipt['amount']
-        if not 0 <= remaining <= invoice['amount']:
+        if not 0 <= remaining <= invoice['amount'] - invoice.get('credited', 0):
             raise store.Invalid('This correction would leave the invoice with an invalid received amount.')
         when = store.now()
         conn.execute('UPDATE receivable_receipts SET unlinked_at=?,unlink_reason=? WHERE id=?',

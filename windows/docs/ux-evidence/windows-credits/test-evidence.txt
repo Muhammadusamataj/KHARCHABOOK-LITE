@@ -1,0 +1,50 @@
+Windows customer credit notes — focused verification (2026-11-19)
+Branch: codex/windows-credits
+Base: codex/windows-receivables @ 3785f8f (schema 9)
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-credits-e2e and kb-cr-migrate-*
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile accounting.py app.py backup.py credits.py receivables.py store.py
+PASS python -m py_compile tests/test_credits.py tests/test_accounting.py tests/test_payables.py tests/test_receivables.py
+PASS python -m unittest discover -s tests -p test_credits.py -v
+  Ran 6 tests, OK
+  - credit reduces receivable without cash and limits receipts to credit-adjusted outstanding
+  - allocations must add up, fit invoice outstanding, and never list an invoice twice
+  - stable op_id replay/idempotency; reused op ID with different details rejected
+  - review flag is a non-blocking notice; reviewed income/party clears it
+  - reverse posts a compensating journal and releases allocations; archive keeps history
+  - party ledger shows the credit and its reversal exactly once
+  - opt-in Merge adds credit once, retries idempotently, keeps local reversal on conflict
+  - expenses, vouchers and balances never touched by any credit event
+PASS python -m unittest discover -s tests -p test_accounting.py -v
+  Ran 7 tests, OK (foundation unchanged)
+PASS python -m unittest discover -s tests -p test_payables.py -v
+  Ran 8 tests, OK (payables unchanged)
+PASS python -m unittest discover -s tests -p test_receivables.py -v
+  Ran 8 tests, OK (receivables unchanged; schema assertion updated to 10)
+PASS node --check static/credits.js static/accounting.js static/app.js static/features.js tests/e2e_credits.cjs
+PASS QP_DISPOSABLE=1 node tests/e2e_credits.cjs
+  PASS Edge Credits UI: invoice allocation, no-expense guarantee, reverse, archive,
+  narrow-window reachability and opt-in Merge
+  - a credit and every correction were asserted identical to the pre-change expense
+    register snapshot (ledger/ledger_id) after each posting
+
+Migration and rollback drill on disposable data:
+  - Built a genuine schema-9 database (plot register, voucher CR-MIG-9 Rs 2,400,
+    one reviewed Rs 50,000 cash opening balance, customer invoice INV-CR-MIG Rs 8,000
+    with a Rs 2,000 deposit receipt).
+  - Opened it with the v10 app: migrated 9 -> 10, wrote
+    Backups/Safety/Before upgrade (data v9) *.sqlite3, verified identity.
+  - Post-migration schema = 10; credit_notes, credit_allocations and
+    credit_operations tables present.
+  - Original expense id/date/voucher/description/amount, reviewed opening balance,
+    invoice and receipt rows unchanged after migration.
+  - Raw safety snapshot: schema 9, quick_check ok, no credit_notes table,
+    CR-MIG-9 Rs 2,400 intact (proves the recovery point predates migration).
+  - Restored/inspected path brought the temp copy to schema 10 and preserved the
+    original expense and receivables history byte-for-byte.
+
+This batch is source-level private review only. No package, signing, new version,
+release publication, live installation, production-data change or merge was performed.
+Schema version is now 10 on this isolated branch; the published 2.6.14 release and
+Android remain unchanged and outside this draft. Android acceptance stays with Kiro.

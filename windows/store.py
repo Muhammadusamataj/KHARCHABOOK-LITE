@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=9
+SCHEMA_VERSION=10
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -130,6 +130,7 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<7:migrate_v7(c)
    if v<8:migrate_v8(c)
    if v<9:migrate_v9(c)
+   if v<10:migrate_v10(c)
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -245,6 +246,34 @@ def migrate_v9(c):
   c.execute("CREATE TABLE IF NOT EXISTS receivable_operations(id TEXT PRIMARY KEY,"
             " invoice_id TEXT NOT NULL REFERENCES receivable_invoices(id), digest TEXT NOT NULL, result TEXT NOT NULL)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_receivable_operations_invoice ON receivable_operations(invoice_id)")
+
+
+def migrate_v10(c):
+  """Customer credit notes applied to one or more invoices.
+
+  Additive only: a credit note reduces a reviewed receivable against a reviewed
+  income account with a balanced journal and no cash movement. No existing
+  expense, voucher, timestamp, balance, receivable or attachment byte is
+  rewritten. Every credit is counted once by stable ID and replay digest, and
+  a correction posts a compensating reversal instead of editing history.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+  c.execute("CREATE TABLE IF NOT EXISTS credit_notes(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " party TEXT NOT NULL, reference TEXT NOT NULL, description TEXT NOT NULL, credit_date TEXT NOT NULL,"
+            " amount INTEGER NOT NULL CHECK(amount>0), income_account_id TEXT, created_at TEXT NOT NULL,"
+            " revision INTEGER NOT NULL DEFAULT 1, reversed_at TEXT, archived_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_credit_notes_ledger ON credit_notes(ledger_id,credit_date)")
+  c.execute("CREATE TABLE IF NOT EXISTS credit_allocations(id TEXT PRIMARY KEY,"
+            " credit_id TEXT NOT NULL REFERENCES credit_notes(id),"
+            " invoice_id TEXT NOT NULL REFERENCES receivable_invoices(id), amount INTEGER NOT NULL CHECK(amount>0),"
+            " created_at TEXT NOT NULL, reversed_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_credit_allocations_credit ON credit_allocations(credit_id)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_credit_allocations_invoice ON credit_allocations(invoice_id)")
+  c.execute("CREATE TABLE IF NOT EXISTS credit_operations(id TEXT PRIMARY KEY,"
+            " credit_id TEXT NOT NULL REFERENCES credit_notes(id), digest TEXT NOT NULL, result TEXT NOT NULL)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_credit_operations_credit ON credit_operations(credit_id)")
 
 
 LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}

@@ -466,7 +466,7 @@ def ensure_account_mappings(c):
 
 def review_mapping(c, data, source='desktop'):
     kind = data.get('source_kind', 'category')
-    if kind not in ('category', 'bill', 'invoice'):
+    if kind not in ('category', 'bill', 'invoice', 'credit'):
         raise store.Invalid('Choose a valid mapping type.')
     scope = str(data.get('scope') or '')
     value = str(data.get('source_value') or '')
@@ -754,6 +754,56 @@ def on_receipt(c, receipt, invoice, payment_account_id=None, op_id=None, source=
                         receipt.get('reference') or invoice['description'], invoice['ledger_id'], party_id, lines,
                         op_id=op_id, needs_review=not payment_account_id or party_status != 'reviewed' or unresolved_receivable,
                         reversal_of=receipt.get('reverses_id'), backfilled=backfilled, source=source)
+
+
+def reviewed_credit_account(c, credit):
+    """Income account reviewed on the credit note, else needs review."""
+    row = mapping_status(c, 'credit', credit['ledger_id'], credit['id'])
+    if row and row['status'] == 'reviewed' and row['account_id'] and get_account(c, row['account_id']):
+        return row['account_id'], False
+    account = account_by_key(c, 'income')
+    return (account['id'] if account else None), True
+
+
+def _credit_posting(credit, income_id, receivable_id, reverse=False):
+    """A credit reduces income and the receivable; no cash/bank line is created."""
+    if reverse:
+        return [{'account_id': receivable_id, 'debit': credit['amount'], 'credit': 0,
+                 'narration': 'Receivable reinstated'},
+                {'account_id': income_id, 'debit': 0, 'credit': credit['amount'],
+                 'narration': 'Credit reversed'}]
+    return [{'account_id': income_id, 'debit': credit['amount'], 'credit': 0,
+             'narration': 'Income reduced by credit note'},
+            {'account_id': receivable_id, 'debit': 0, 'credit': credit['amount'],
+             'narration': 'Receivable reduced by credit note'}]
+
+
+def on_credit_note(c, credit, op_id=None, source='desktop', backfilled=False):
+    """Post an explicit credit note: income debit, receivable credit (no cash)."""
+    income_id, unresolved_income = reviewed_credit_account(c, credit)
+    party_id, party_status = party_from_text(c, credit['party'], create_proposal=not backfilled)
+    receivable_id, unresolved_receivable = reviewed_receivable_account(c, party_id)
+    if not income_id or not receivable_id:
+        raise store.Invalid('Posting accounts are not ready for this credit note.')
+    return post_journal(c, 'credit', credit['id'], credit['credit_date'][:10],
+                        credit['description'] or credit['reference'], credit['ledger_id'], party_id,
+                        _credit_posting(credit, income_id, receivable_id), op_id=op_id,
+                        needs_review=unresolved_income or party_status != 'reviewed' or unresolved_receivable,
+                        backfilled=backfilled, source=source)
+
+
+def on_credit_reversal(c, credit, op_id=None, source='desktop'):
+    """Compensate a credit note when it is reversed; the original stays in history."""
+    income_id, _ = reviewed_credit_account(c, credit)
+    party_id, _ = party_from_text(c, credit['party'], create_proposal=False)
+    receivable_id, _ = reviewed_receivable_account(c, party_id)
+    if not income_id or not receivable_id:
+        return None
+    return post_journal(c, 'credit_reversal', credit['id'] + ':' + (op_id or store.now()),
+                        credit['credit_date'][:10], 'Credit note reversed · ' + (credit['description'] or credit['reference']),
+                        credit['ledger_id'], party_id,
+                        _credit_posting(credit, income_id, receivable_id, reverse=True),
+                        op_id=op_id, needs_review=1, reversal_of=credit['id'], source=source)
 
 
 def create_advance(c, data, source='desktop'):
@@ -1076,6 +1126,28 @@ def party_ledger(c, filters=None):
                      'ledger_id': item['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': item['id'], 'status': status,
                      'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='receipt' AND source_id=?", (item['id'],)).fetchone() else 0})
+    for row in c.execute('SELECT * FROM credit_notes'):
+        credit = dict(row)
+        if credit['archived_at']:
+            continue
+        pid, status = party_from_text(c, credit['party'], create_proposal=False)
+        if party_id and pid != party_id:
+            continue
+        party = get_party(c, pid) if pid else None
+        context = source_context(c, 'credit', credit['id'], credit['ledger_id'])
+        rows.append({'date': credit['credit_date'][:10], 'reference': credit['reference'] or credit['id'],
+                     'description': credit['description'], 'party': party['name'] if party else credit['party'],
+                     'party_id': pid, 'kind': 'credit', 'amount': credit['amount'], 'balance': -credit['amount'],
+                     'ledger_id': credit['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
+                     'source_id': credit['id'], 'status': status,
+                     'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='credit' AND source_id=?", (credit['id'],)).fetchone() else 0})
+        if credit['reversed_at']:
+            rows.append({'date': credit['credit_date'][:10], 'reference': credit['reference'] or credit['id'],
+                         'description': 'Credit note reversed', 'party': party['name'] if party else credit['party'],
+                         'party_id': pid, 'kind': 'credit_reversal', 'amount': credit['amount'], 'balance': credit['amount'],
+                         'ledger_id': credit['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
+                         'source_id': credit['id'], 'status': 'reviewed',
+                         'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='credit_reversal' AND source_id LIKE ?", (credit['id'] + ':%',)).fetchone() else 0})
     rows.sort(key=lambda r: (r['date'], r['kind'], r['source_id']))
     balances = defaultdict(int)
     for row in rows:
