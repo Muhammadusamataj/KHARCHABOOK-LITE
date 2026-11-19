@@ -1,3 +1,10 @@
+## Unreleased — Windows balance sheet (read-only, schema unchanged)
+
+- Add a read-only Balance Sheet tab in the Accounting workspace presenting assets, liabilities and equity as of a date, from the same reviewed account-ledger rows the P&L uses, so every figure reconciles with its account ledger.
+- Retained earnings are cumulative reviewed income less expenses and tie to P&L net; the accounting equation balances only because every posted journal and derived reviewed row balances, never through a plug or a cash, capital or balancing figure inferred from expense-register totals.
+- Show per-account debit, credit and normal-balance-adjusted balance, section totals, a balance difference and review counts. Unreviewed classifications and the opening-balance offset are disclosed, not guessed; an as-of date is validated and applied cumulatively as a point-in-time snapshot.
+- Expose GET /api/accounting/balance-sheet; the report posts no journal and changes no register. No schema change, package, signing, version bump, release, live installation or merge.
+
 ## Unreleased — Windows profit and loss (read-only, schema unchanged)
 
 - Add a read-only Profit & Loss tab in the Accounting workspace that reports revenue and expenses for a selected period from the same account-ledger row source the account ledgers use, so every figure reconciles line for line.
