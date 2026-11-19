@@ -319,7 +319,11 @@ class T(unittest.TestCase):
   self.assertTrue(zipfile.is_zipfile(f))
   b=self.env('b')
   st,ins,_=b.upload('/api/restore/inspect',f);self.assertEqual(st,200,ins)
-  self.assertEqual(ins['info']['counts'],{'ledgers':2,'expenses':3,'attachments':0})
+  counts=dict(ins['info']['counts'])
+  self.assertEqual({k:counts.pop(k) for k in('ledgers','expenses','attachments')},{'ledgers':2,'expenses':3,'attachments':0})
+  src=sqlite3.connect(a.home/'kharchabook.sqlite3')
+  self.assertEqual(counts,{t:src.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in counts},'accounting counts match the source database')
+  src.close()
   st,r,_=b.post('/api/restore/apply',{'token':ins['token'],'mode':'replace'});self.assertEqual(st,200,r)
   for t in('ledgers','expenses','app_meta'):
    q={'ledgers':'SELECT id,name,type,address,opening,created_at FROM ledgers ORDER BY id','expenses':'SELECT id,ledger_id,date,voucher,description,category,qty,amount,direction,created_at FROM expenses ORDER BY id','app_meta':"SELECT key,value FROM app_meta WHERE key IN ('branding','prefs','db_id') ORDER BY key"}[t]
