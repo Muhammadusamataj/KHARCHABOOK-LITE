@@ -1,3 +1,14 @@
+## Windows easy accounting (unreleased, branch `claude/windows-easy-accounting`) — 2026-11-20
+
+Built on `main` (released 2.7.0). Adds a plain-language **Summary** tab that opens first, a health card that shows whether everything adds up and what needs a quick check, one-click suggested accounts, a Trial Balance that can include register entries (balanced, posts nothing) and plain names for the two review accounts. No schema change.
+
+Tested on disposable data:
+- `test_easyaccounting.py` 4/4, plus the accounting and core suites (135 tests; the known flaky CSRF test passed on rerun).
+- `e2e_easyaccounting.cjs` and `e2e_accounting.cjs` pass in Edge.
+- [Evidence](windows/docs/ux-evidence/windows-easy-accounting/README.md).
+
+Not packaged, signed or released. "Paid from" cash/bank and help text remain; see `OPENCODE_GOAL.md`.
+
 ## Windows 2.7.0 released — 2026-11-19/20
 
 Windows 2.7.0 (accounting foundation, data format 5 → 12) is published as the latest stable release in KHARCHABOOK-LITE-UPDATES, signed update sequence 27, Setup SHA-256 `c9534b3720d4e5cb75646fbaa36de194511791654bb7f2fe3666c242f9355f4f`. Source: branch `codex/windows-2.7.0-candidate`. Windows Sandbox upgrade from 2.6.13 passed on disposable data. The owner updated the installed app to 2.7.0; the owner approved all suggested category mappings, and P&L plus Project Report reconcile with register totals (plot purchase counted as an asset). Real-phone sync with 2.7.0 is still to be confirmed. Android 1.0.9 files are carried forward unchanged.

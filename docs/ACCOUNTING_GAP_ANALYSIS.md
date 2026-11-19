@@ -40,3 +40,17 @@ No functional roadmap item from the accounting foundation is outstanding on this
 The stated functional foundation (automatic COA, stable parties, account/party ledgers, balanced journals, reviewed opening balances, customer invoices/receipts, credit notes, reviewed cash/bank accounts and transfers, bank reconciliation, trial balance, P&L, balance sheet, project reporting, and audit-safe corrections for the current record types including arbitrary journals) is now present and verified on the journal-correction branch. This batch re-ran this existing-vs-missing reconciliation immediately before implementation and keeps the change in a separate isolated branch and unmerged draft PR.
 
 The generic journal correction stays a compensating reversal over the journal source: exact debit/credit swap of the original lines, one balanced replay-protected posting marked for review, a guard against a second reversal, and untouched original history; no revenue, cash, capital or balancing figure is invented or inferred. The journals table already carried source kind, source ID, op ID, needs_review and reversal_of, so no schema change was needed; a verified pre-migration backup and recovery drill would still be required for any future schema change. No further batch should be started without owner direction. Keep work in a separate isolated branch and draft PR. No package, signing, publication, merge or live installation.
+
+## Easy accounting batch (2026-11-20, branch `claude/windows-easy-accounting`)
+
+Reconciled before implementation. Implemented in this batch:
+- **Summary tab** (opens first): a health card shows whether the register total adds up (each entry counted once: reviewed heads + property purchases + unchecked + bill payments) and lists what needs a quick check. The tab also shows spend per register, spending heads with links to their entries, plot/property purchases, money owed to and by others, and money received. Source: `windows/easyaccounting.py`, `GET /api/accounting/summary`.
+- **One-click "Use suggested accounts"** for categories not yet reviewed. It asks for confirmation and uses the existing review API, so each change is recorded in History and can be changed later.
+- **Trial Balance with register entries**: on by default in the UI (`?register=1` on the API), still balanced, posts nothing. "Journals only" shows the earlier view.
+- **Plain names**: 9100 shows as "Paid from: not set yet" and 9200 as "Category not checked yet". Stored names and codes are unchanged.
+
+Still missing (handed to OpenCode, see `OPENCODE_GOAL.md`):
+- **"Paid from" (cash/bank) on expenses**, with a register default and a reversible bulk set. Today every register entry stays on 9100.
+- **Help text** for each accounting term and tab.
+- **New-category alerts outside Accounts.** New categories already appear in the Summary health card with the one-click action.
+- **Phase 2**: the QuickBooks gap list.
