@@ -1,3 +1,10 @@
+## Unreleased — Windows reviewed opening balances (schema 8)
+
+- Add reviewed account opening balances with effective date, debit/credit side, amount, note, reviewer timestamp and stable revision. Each save posts one balanced journal against a visible reconciliation counterpart; no cash, capital or balancing entry is inferred from register totals.
+- Corrections reverse the earlier review journal and keep it in history rather than overwriting it. Save is idempotent by operation ID, and repeated backup Restore/Merge add no duplicate opening-balance journals.
+- Add the Opening Balances section to the Quiet Precision Accounts workspace with visible Save/Cancel and light/dark support.
+- Additive v7 -> v8 migration with a verified pre-upgrade recovery point, backup-failure abort and rollback drill on disposable data.
+
 ## Unreleased — Windows automatic accounts and ledgers
 
 - Add schema 7 with a stable automatic Chart of Accounts, party master, reviewed mappings and balanced posting helpers without rewriting original register rows or receipts.

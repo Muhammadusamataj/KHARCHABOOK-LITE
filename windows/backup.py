@@ -119,7 +119,7 @@ def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_roo
    if not store.is_kharchabook_db(c):raise BackupError('The selected database is not a KharchaBook database.')
    s=summarize(c);schema=c.execute('PRAGMA user_version').fetchone()[0]
    acct={}
-   for table in ('accounts','parties','journals'):
+   for table in ('accounts','parties','journals','opening_balances'):
     if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
      acct[table]=c.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
    dbid=store.get_meta(c,'db_id','') if store.cols(c,'app_meta') else ''
@@ -264,7 +264,7 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
    raise BackupError('This backup is incomplete: it should contain %s entries but has %s.'%(manifest['counts'].get('expenses'),s['expenses']))
   info=manifest or {'format':'raw-sqlite','created_at':datetime.datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec='seconds'),'computer':'','app_version':'older version'}
   acct={}
-  for table in ('accounts','parties','journals'):
+  for table in ('accounts','parties','journals','opening_balances'):
    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
     acct[table]=c.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
   info=dict(info);info['counts']={'ledgers':s['ledgers'],'expenses':s['expenses'],**acct};info['registers']=s['registers']

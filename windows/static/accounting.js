@@ -8,15 +8,16 @@ const {$, $$, esc, money, api, openSheet, closeSheet, toast, today, nf, fdateSho
 const POST = body => ({method:'POST', body:JSON.stringify(body)});
 const op = () => crypto.randomUUID().replaceAll('-', '');
 const SECTIONS = [
-  ['accounts','Chart of Accounts'], ['account-ledger','Account Ledger'],
+  ['accounts','Chart of Accounts'], ['opening','Opening Balances'], ['account-ledger','Account Ledger'],
   ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review']
 ];
 const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement:'Payment',
-  settlement_unlink:'Corrected link', advance:'Advance', bill_correction:'Bill correction'};
+  settlement_unlink:'Corrected link', advance:'Advance', bill_correction:'Bill correction',
+  opening_balance:'Reviewed opening balance', opening_balance_reversal:'Opening balance correction'};
 const KIND_LABELS = {bill:'Bill', payment:'Payment', refund:'Refund', advance:'Advance',
   advance_reversal:'Advance returned'};
 let stateCache = null;
-let currentState = {accounts:[], parties:[], mappings:[], party_mappings:[]};
+let currentState = {accounts:[], parties:[], mappings:[], party_mappings:[], opening_balances:[]};
 
 function qs(params){
   return new URLSearchParams(Object.entries(params).filter(([,v]) => v !== '' && v !== null && v !== undefined)).toString();
@@ -114,6 +115,7 @@ async function viewAccounting(route){
     : section === 'party-ledger' ? await partyLedgerHtml(route, params, state)
     : section === 'parties' ? partiesHtml(state)
     : section === 'review' ? reviewHtml(state)
+    : section === 'opening' ? openingHtml(state)
     : accountsHtml(state);
   return '<div class="qp-accounting-page" data-ac-page="' + esc(section) + '">' +
     '<div class="page-head qp-accounting-heading"><div><div class="qp-accounting-overline">BOOKS / ACCOUNTING</div>' +
@@ -121,8 +123,8 @@ async function viewAccounting(route){
     '<div class="subtitle">Stable accounts, reviewed parties and ledgers that keep every original voucher visible.</div></div>' +
     '<div class="actions">' + (K.info.remote ? chip('Host computer only','warn') :
       '<button class="btn" data-ac-section="review">Mapping Review</button>' +
-      '<button class="btn primary" data-ac-new="' + (section === 'parties' ? 'party' : 'account') + '">' +
-      (section === 'parties' ? 'New party' : 'New account') + '</button>') + '</div></div>' +
+      '<button class="btn primary" data-ac-new="' + (section === 'parties' ? 'party' : section === 'opening' ? 'opening' : 'account') + '">' +
+      (section === 'parties' ? 'New party' : section === 'opening' ? 'Review opening balance' : 'New account') + '</button>') + '</div></div>' +
     '<nav class="ac-tabs" role="tablist" aria-label="Accounting sections">' + SECTIONS.map(([key,label]) =>
       '<button type="button" role="tab" data-ac-section="' + key + '"' + (key === section ? ' aria-selected="true"' : '') +
       '>' + esc(label) + '</button>').join('') + '</nav>' +
@@ -134,7 +136,9 @@ viewAccounting.after = () => {
   const section = page?.dataset.acPage;
   $$('[data-ac-section]', page).forEach(button => button.onclick = () => openSection(button.dataset.acSection));
   $$('[data-ac-new]', page).forEach(button => button.onclick = () => {
-    if (button.dataset.acNew === 'party') partySheet(null, currentState); else accountSheet(null, currentState);
+    if (button.dataset.acNew === 'party') partySheet(null, currentState);
+    else if (button.dataset.acNew === 'opening') openingSheet(null, currentState);
+    else accountSheet(null, currentState);
   });
   bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : 'accounts');
   bindAccountingActions();
@@ -152,12 +156,33 @@ function accountsHtml(state){
     '<td data-label="Status">' + chip(a.active ? 'Active' : 'Inactive', a.active ? 'good' : 'warn') + '</td>' +
     '<td data-label="Actions"><div class="actions">' +
     '<button type="button" class="btn sm" data-ac-account="' + esc(a.id) + '">Ledger</button>' +
+    (a.grouping ? '' : '<button type="button" class="btn sm" data-ac-opening-for="' + esc(a.id) + '">Opening</button>') +
     '<button type="button" class="btn sm" data-ac-edit-account="' + esc(a.id) + '">Edit</button></div></td></tr>').join('');
   return '<div class="ac-intro"><div><span class="ac-eyebrow">CHART OF ACCOUNTS</span>' +
     '<h2>Every account has a stable identity.</h2><p>Codes are assigned once and never reused. Rename an account without moving its history; deactivate it instead of deleting a referenced account.</p></div>' +
     '<div class="ac-count">' + nf.format(state.accounts.length) + '<span>accounts</span></div></div>' +
     tableWrap('<th>Code</th><th>Account</th><th>Type</th><th>Normal</th><th>Role</th><th>Status</th><th>Actions</th>',
       rows, 'Chart of Accounts');
+}
+
+function openingHtml(state){
+  const rows = (state.opening_balances || []).map(row =>
+    '<tr><td data-label="Account"><b>' + esc(row.account_code) + '</b> · ' + esc(row.account_name) + '</td>' +
+    '<td data-label="As of">' + esc(fdateShort(row.effective_date)) + '</td>' +
+    '<td data-label="Side">' + chip(row.side === 'debit' ? 'Debit' : 'Credit', row.side === 'debit' ? 'post' : 'group') + '</td>' +
+    '<td data-label="Amount"><b>' + moneyText(row.amount) + '</b></td>' +
+    '<td data-label="Review">' + esc(row.note || 'Reviewed opening balance') +
+    (row.reviewed_at ? '<small>' + esc(row.reviewed_at.slice(0,10)) + '</small>' : '') + '</td>' +
+    '<td data-label="Revision">' + esc('#' + row.revision) + '</td>' +
+    '<td data-label="Action"><button type="button" class="btn sm" data-ac-edit-opening="' + esc(row.id) + '">Correct</button></td></tr>').join('');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">OPENING BALANCES</span>' +
+    '<h2>Opening balances are reviewed, never guessed.</h2><p>Each saved balance posts one balanced journal against a visible reconciliation counterpart. A correction reverses the earlier review instead of overwriting it.</p></div>' +
+    '<div class="ac-count">' + nf.format((state.opening_balances || []).length) + '<span>reviewed</span></div></div>' +
+    '<div class="ac-card"><h3>Reviewed balances <span>' + nf.format((state.opening_balances || []).length) + '</span></h3>' +
+    tableWrap('<th>Account</th><th>As of</th><th>Side</th><th>Amount</th><th>Review note</th><th>Revision</th><th>Action</th>',
+      rows || '<tr><td colspan="7">No reviewed opening balances yet. Choose an account and record the amount the owner has confirmed.</td></tr>',
+      'Reviewed opening balances') + '</div>' +
+    '<p class="faint ac-footnote">No cash, capital or balancing entry is inferred from register totals. The counterpart account exists only to keep each reviewed posting visible and balanced.</p>';
 }
 
 function partiesHtml(state){
@@ -302,6 +327,10 @@ function bindAccountingActions(){
     accountSheet(state.accounts.find(a => a.id === b.dataset.acEditAccount), state));
   $$('[data-ac-edit-party]', page).forEach(b => b.onclick = () =>
     partySheet(state.parties.find(p => p.id === b.dataset.acEditParty), state));
+  $$('[data-ac-opening-for]', page).forEach(b => b.onclick = () =>
+    openingSheet({account_id:b.dataset.acOpeningFor}, state));
+  $$('[data-ac-edit-opening]', page).forEach(b => b.onclick = () =>
+    openingSheet((state.opening_balances || []).find(r => r.id === b.dataset.acEditOpening), state));
   $$('[data-ac-save-map]', page).forEach(b => b.onclick = async () => {
     const index = Number(b.dataset.acSaveMap), m = state.mappings[index];
     const accountId = $('[data-ac-map-account="' + index + '"]', page)?.value;
@@ -398,6 +427,50 @@ function accountSheet(account, state){
     } catch(e){ F('acError').textContent = e.message; F('acError').focus(); submit.disabled = false; }
   };
   F('acName').focus();
+}
+
+function openingSheet(row, state){
+  const existing = !!(row && row.account_id && row.revision);
+  const accounts = postingAccounts(state.accounts);
+  if (!accounts.length && !existing) return toast({text:'Create a posting account before reviewing an opening balance', err:true});
+  const accountId = row?.account_id || '';
+  const fields = '<div class="grid2"><div class="field"><label for="obAccount">Account</label>' +
+    (existing ? '<input class="input" id="obAccount" value="' + esc(row.account_code + ' · ' + row.account_name) + '" disabled>' :
+      '<select class="input" id="obAccount" required>' + accountOptions(accounts, accountId, 'Choose an account') + '</select>') +
+    '</div><div class="field"><label for="obDate">As of date</label><input class="input" type="date" id="obDate" value="' +
+    esc(row?.effective_date || today()) + '" required></div></div>' +
+    '<div class="grid2"><div class="field"><label for="obSide">Side</label><select class="input" id="obSide">' +
+    '<option value="debit"' + (row?.side !== 'credit' ? ' selected' : '') + '>Debit</option>' +
+    '<option value="credit"' + (row?.side === 'credit' ? ' selected' : '') + '>Credit</option></select></div>' +
+    '<div class="field"><label for="obAmount">Amount</label><input class="input" type="number" min="1" step="1" id="obAmount" value="' +
+    esc(row?.amount ?? '') + '" required></div></div>' +
+    '<div class="field"><label for="obNote">Review note</label><input class="input" id="obNote" maxlength="200" value="' +
+    esc(row?.note || '') + '" placeholder="Source of this confirmed balance"></div>' +
+    '<p class="hint">' + (existing ? 'Saving posts a reversal of review #' + esc(row.revision) +
+      ' and a new balanced journal. The earlier review stays in history.' :
+      'Nothing is inferred from register totals. The reviewed amount posts once with a visible counterpart.') + '</p>';
+  const form = openSheet('<div class="sheet qp-accounting-sheet" role="dialog" aria-modal="true" aria-labelledby="obTitle">' +
+    '<div class="sheet-head"><div><h2 id="obTitle">' + (existing ? 'Correct opening balance' : 'Review opening balance') + '</h2>' +
+    '<p class="muted">Chart of Accounts · balanced journal</p></div>' +
+    '<button type="button" class="icon-btn" data-close aria-label="Close">' + K.I.x + '</button></div>' +
+    '<div class="sheet-body" tabindex="0"><form id="obForm">' + fields +
+    '<p id="obError" class="err" role="alert" tabindex="-1"></p></form></div>' +
+    '<div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button>' +
+    '<button type="submit" class="btn primary" form="obForm">' + (existing ? 'Save correction' : 'Save reviewed balance') + '</button></div></div>');
+  const F = id => $('#' + id, form);
+  $('#obForm', form).onsubmit = async event => {
+    event.preventDefault();
+    const body = {op_id:op(), account_id:existing ? row.account_id : F('obAccount').value,
+      effective_date:F('obDate').value, side:F('obSide').value, amount:Number(F('obAmount').value),
+      note:F('obNote').value.trim()};
+    const submit = $('[type=submit]', form); submit.disabled = true; F('obError').textContent = '';
+    try {
+      await api('accounting/opening-balances', POST(body));
+      toast({text:existing ? 'Opening balance corrected' : 'Opening balance reviewed'});
+      closeSheet(); await accountingState(true); K.render();
+    } catch(e){ F('obError').textContent = e.message; F('obError').focus(); submit.disabled = false; }
+  };
+  (existing ? F('obDate') : F('obAccount')).focus();
 }
 
 function partySheet(party, state){
