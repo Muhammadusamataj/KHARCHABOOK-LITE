@@ -9,7 +9,7 @@ const POST = body => ({method:'POST', body:JSON.stringify(body)});
 const op = () => crypto.randomUUID().replaceAll('-', '');
 const SECTIONS = [
   ['accounts','Chart of Accounts'], ['opening','Opening Balances'], ['account-ledger','Account Ledger'],
-  ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'],
+  ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'], ['balance-sheet','Balance Sheet'],
   ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review']
 ];
 const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement:'Payment',
@@ -91,6 +91,7 @@ function bindFilterBar(section, extra){
   form.onsubmit = event => {
     event.preventDefault();
     const details = {from:$('#acFrom')?.value || '', to:$('#acTo')?.value || ''};
+    if ($('#acAsOf')) details.as_of = $('#acAsOf').value;
     if ($('#acAccount')) details.id = $('#acAccount').value;
     if ($('#acParty')) details.id = $('#acParty').value;
     if ($('#acLedger')) details.ledger = $('#acLedger').value;
@@ -121,12 +122,13 @@ async function viewAccounting(route){
   const body = section === 'account-ledger' ? await accountLedgerHtml(route, params, state)
     : section === 'trial-balance' ? await trialBalanceHtml(params)
     : section === 'profit-loss' ? await profitLossHtml(params)
+    : section === 'balance-sheet' ? await balanceSheetHtml(params)
     : section === 'party-ledger' ? await partyLedgerHtml(route, params, state)
     : section === 'parties' ? partiesHtml(state)
     : section === 'review' ? reviewHtml(state)
     : section === 'opening' ? openingHtml(state)
     : accountsHtml(state);
-  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + '" data-ac-page="' + esc(section) + '">' +
+  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + (section === 'balance-sheet' ? ' qp-balance-sheet' : '') + '" data-ac-page="' + esc(section) + '">' +
     '<div class="page-head qp-accounting-heading"><div><div class="qp-accounting-overline">BOOKS / ACCOUNTING</div>' +
     '<h1 class="title">Accounts<span class="qp-title-accent">.</span></h1>' +
     '<div class="subtitle">Stable accounts, reviewed parties and ledgers that keep every original voucher visible.</div></div>' +
@@ -149,7 +151,7 @@ viewAccounting.after = () => {
     else if (button.dataset.acNew === 'opening') openingSheet(null, currentState);
     else accountSheet(null, currentState);
   });
-  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : 'accounts');
+  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : section === 'balance-sheet' ? 'balance-sheet' : 'accounts');
   bindAccountingActions();
 };
 K.views.accounting = viewAccounting;
@@ -392,6 +394,49 @@ async function profitLossHtml(params){
     reviewNote +
     '<p class="faint ac-footnote">Every figure reconciles line for line with its account ledger. ' +
     nf.format(data.posted_lines) + ' posted and ' + nf.format(data.derived_lines) + ' derived ledger rows were read for this period.</p>';
+}
+
+async function balanceSheetHtml(params){
+  const asOf = params.get('as_of') || '';
+  const data = await api('accounting/balance-sheet?' + qs({as_of:asOf}));
+  const row = r => '<tr><td data-label="Account"><b>' + esc(r.code) + '</b> · ' + esc(r.name) +
+    (r.review ? ' ' + chip('review','warn') : '') + '</td>' +
+    '<td class="r" data-label="Debit">' + nf.format(r.debit) + '</td>' +
+    '<td class="r" data-label="Credit">' + nf.format(r.credit) + '</td>' +
+    '<td class="r" data-label="Balance">' + money(r.balance) + '</td></tr>';
+  const head = '<th>Account</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th>';
+  const section = (title, rows, empty) =>
+    '<div class="qp-bs-section"><h3 class="qp-bs-head">' + title + '</h3>' +
+    tableWrap(head, rows.map(row).join('') || '<tr><td colspan="4">' + emptyState(empty) + '</td></tr>', title) + '</div>';
+  const equityRows = data.equity.slice();
+  if (data.totals.retained_earnings) equityRows.push({code:'RE', name:'Retained earnings (income − expenses)',
+    debit:0, credit:0, balance:data.totals.retained_earnings, review:false});
+  const t = data.totals;
+  const review = data.review;
+  const notes = [];
+  if (review.needs_review) notes.push(nf.format(review.needs_review) + ' line(s) still need review.');
+  if (review.unresolved_classification) notes.push(nf.format(review.unresolved_classification) +
+    ' sits in an unreviewed classification and is disclosed, never guessed as an expense.');
+  if (review.unresolved_source) notes.push('An unresolved payment counterpart of ' + money(review.unresolved_source) +
+    ' is shown within assets.');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">BALANCE SHEET</span>' +
+    '<h2>What the books own and owe, straight from the ledgers.</h2>' +
+    '<p>Assets, liabilities and equity are read from the same reviewed account-ledger source as the P&L. ' +
+    'The equation holds because every posted journal and reviewed row balances — no plug, cash, capital or ' +
+    'balancing figure is inferred from register totals. Nothing here posts or changes a journal.</p></div></div>' +
+    summaryCards([['Assets', moneyText(t.assets), 'what the books own'],
+      ['Liabilities', moneyText(t.liabilities), 'what the books owe'],
+      ['Equity', moneyText(t.equity), 'capital + retained'],
+      ['Difference', moneyText(t.difference), t.difference === 0 ? 'balanced' : 'investigate']]) +
+    filterBar('<label class="ac-inline">As of<input type="date" id="acAsOf" value="' + esc(asOf) + '"></label>') +
+    section('Assets', data.assets, 'No asset balances for this date.') +
+    section('Liabilities', data.liabilities, 'No liability balances for this date.') +
+    section('Equity', equityRows, 'No equity balances for this date.') +
+    '<div class="qp-bs-net">' + chip(t.difference === 0 ? 'BALANCED' : 'OUT OF BALANCE', t.difference === 0 ? 'good' : 'warn') +
+    '<b>Assets ' + money(t.assets) + ' = Liabilities ' + money(t.liabilities) + ' + Equity ' + money(t.equity) + '</b></div>' +
+    (notes.length ? '<p class="faint ac-footnote">' + notes.join(' ') + '</p>' : '') +
+    '<p class="faint ac-footnote">' + nf.format(review.posted_lines) + ' posted and ' +
+    nf.format(review.derived_lines) + ' derived ledger rows were read as of this date.</p>';
 }
 
 function bindAccountingActions(){
