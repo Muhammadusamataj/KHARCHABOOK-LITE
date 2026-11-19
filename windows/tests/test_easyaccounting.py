@@ -193,6 +193,94 @@ class EasyAccounting(unittest.TestCase):
         self.assertIn('Meezan Bank', [o['name'] for o in options])
         self.assertTrue(any(o['id'] == (made.get('id') or made.get('account_id')) for o in options))
 
+    def _approve_all_env(self, env):
+        for m in env.get('/api/accounting/state')[1]['mappings']:
+            if m['status'] != 'reviewed' and m['account_id']:
+                env.post('/api/accounting/mappings/review', {
+                    'op_id': uuid4().hex, 'source_kind': m['source_kind'], 'scope': m['scope'],
+                    'source_value': m['source_value'], 'account_id': m['account_id']})
+
+    def test_backup_merge_preserves_paid_from_choices_and_reconciliation(self):
+        src = Env('easy-merge-src')
+        self.addCleanup(src.close)
+        options = src.get('/api/accounting/paid-from')[1]['options']
+        cash = next(o['id'] for o in options if o['name'] == 'Cash in Hand')
+        bank = next(o['id'] for o in options if o['name'] == 'Bank Account')
+        plot_src = src.post('/api/ledgers', {'name': 'Merge Plot', 'type': 'plot', 'opening': 0})[1]['id']
+        e1 = add(src, plot_src, 'Cement', 10000, date='2026-11-02', category='Material')
+        e2 = add(src, plot_src, 'Steel', 5000, date='2026-11-03', category='Material')
+        self._approve_all_env(src)
+        st, _, _ = src.post('/api/accounting/paid-from/default', {'ledger_id': plot_src, 'account_id': cash})
+        self.assertEqual(st, 200)
+        st, _, _ = src.post('/api/accounting/paid-from', {'expense_ids': [e2], 'account_id': bank})
+        self.assertEqual(st, 200)
+        ssrc = src.get('/api/accounting/summary')[1]
+        self.assertTrue(ssrc['reconciles'], ssrc)
+        self.assertEqual(ssrc['paid_from_unknown'], 0)
+        self.assertEqual(ssrc['difference'], 0)
+        path = src.post('/api/backup/save', {'folder': str(src.home / 'bk')})[1]['path']
+
+        # Merge into a target whose register has the same name but a different id.
+        tgt = Env('easy-merge-tgt')
+        self.addCleanup(tgt.close)
+        plot_tgt = tgt.post('/api/ledgers', {'name': 'Merge Plot', 'type': 'plot', 'opening': 0})[1]['id']
+        self.assertNotEqual(plot_src, plot_tgt)
+        ins = tgt.upload('/api/restore/inspect', path)[1]
+        st, merged, _ = tgt.post('/api/restore/apply', {'token': ins['token'], 'mode': 'merge', 'include_accounting': True})
+        self.assertEqual(st, 200, merged)
+        pf = tgt.get('/api/accounting/paid-from')[1]
+        self.assertEqual(pf['defaults'].get(plot_tgt), cash, 'register default copied to matched target register')
+        self.assertEqual(pf['entries'].get(e2), bank, 'per-entry choice copied to merged entry')
+        self._approve_all_env(tgt)
+        stgt = tgt.get('/api/accounting/summary')[1]
+        self.assertTrue(stgt['reconciles'], stgt)
+        self.assertEqual(stgt['paid_from_unknown'], 0)
+        self.assertEqual(stgt['difference'], 0)
+        self.assertEqual(stgt['register_total'], 15000)
+
+        # Idempotent merge keeps paid-from choices unchanged.
+        ins2 = tgt.upload('/api/restore/inspect', path)[1]
+        st, _, _ = tgt.post('/api/restore/apply', {'token': ins2['token'], 'mode': 'merge', 'include_accounting': True})
+        self.assertEqual(st, 200)
+        pf2 = tgt.get('/api/accounting/paid-from')[1]
+        self.assertEqual(pf2['defaults'].get(plot_tgt), cash)
+        self.assertEqual(pf2['entries'].get(e2), bank)
+
+    def test_backup_merge_does_not_overwrite_local_paid_from_choice(self):
+        src = Env('easy-merge-src-local')
+        self.addCleanup(src.close)
+        options = src.get('/api/accounting/paid-from')[1]['options']
+        cash = next(o['id'] for o in options if o['name'] == 'Cash in Hand')
+        bank = next(o['id'] for o in options if o['name'] == 'Bank Account')
+        plot = src.post('/api/ledgers', {'name': 'Local Plot', 'type': 'plot', 'opening': 0})[1]['id']
+        e1 = add(src, plot, 'Local cement', 7000, date='2026-11-04', category='Material')
+        self._approve_all_env(src)
+        src.post('/api/accounting/paid-from/default', {'ledger_id': plot, 'account_id': bank})
+        src.post('/api/accounting/paid-from', {'expense_ids': [e1], 'account_id': bank})
+        path = src.post('/api/backup/save', {'folder': str(src.home / 'bk')})[1]['path']
+
+        tgt = Env('easy-merge-tgt-local')
+        self.addCleanup(tgt.close)
+        # Bring same register/entry ids into target, then set a different local choice.
+        ins0 = tgt.upload('/api/restore/inspect', path)[1]
+        tgt.post('/api/restore/apply', {'token': ins0['token'], 'mode': 'replace'})
+        tgt.post('/api/accounting/paid-from/default', {'ledger_id': plot, 'account_id': cash})
+        tgt.post('/api/accounting/paid-from', {'expense_ids': [e1], 'account_id': cash})
+        # Change source choices differently and merge again; local choices must be preserved.
+        src.post('/api/accounting/paid-from/default', {'ledger_id': plot, 'account_id': bank})
+        src.post('/api/accounting/paid-from', {'expense_ids': [e1], 'account_id': bank})
+        path2 = src.post('/api/backup/save', {'folder': str(src.home / 'bk2')})[1]['path']
+        ins = tgt.upload('/api/restore/inspect', path2)[1]
+        st, _, _ = tgt.post('/api/restore/apply', {'token': ins['token'], 'mode': 'merge', 'include_accounting': True})
+        self.assertEqual(st, 200)
+        pf = tgt.get('/api/accounting/paid-from')[1]
+        self.assertEqual(pf['defaults'].get(plot), cash, 'local register default preserved')
+        self.assertEqual(pf['entries'].get(e1), cash, 'local per-entry choice preserved')
+        self._approve_all_env(tgt)
+        stgt = tgt.get('/api/accounting/summary')[1]
+        self.assertTrue(stgt['reconciles'], stgt)
+        self.assertEqual(stgt['paid_from_unknown'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()
