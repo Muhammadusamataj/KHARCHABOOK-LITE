@@ -9,7 +9,7 @@ const POST = body => ({method:'POST', body:JSON.stringify(body)});
 const op = () => crypto.randomUUID().replaceAll('-', '');
 const SECTIONS = [
   ['accounts','Chart of Accounts'], ['opening','Opening Balances'], ['account-ledger','Account Ledger'],
-  ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'], ['balance-sheet','Balance Sheet'], ['project-report','Project Report'],
+  ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'], ['balance-sheet','Balance Sheet'], ['project-report','Project Report'], ['journal-correction','Journal Corrections'],
   ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review']
 ];
 const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement:'Payment',
@@ -18,12 +18,14 @@ const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement
   invoice:'Customer invoice', invoice_correction:'Invoice correction', invoice_repost:'Invoice repost',
   receipt:'Customer receipt', receipt_unlink:'Corrected receipt link',
   credit:'Customer credit note', credit_reversal:'Credit note reversal',
-  cash_bank_transfer:'Cash/bank transfer', cash_bank_transfer_reversal:'Cash/bank transfer reversal'};
+  cash_bank_transfer:'Cash/bank transfer', cash_bank_transfer_reversal:'Cash/bank transfer reversal',
+  journal_reversal:'Reviewed journal reversal'};
 const KIND_LABELS = {bill:'Bill', payment:'Payment', refund:'Refund', advance:'Advance',
   advance_reversal:'Advance returned', invoice:'Invoice', receipt:'Receipt',
   credit:'Credit note', credit_reversal:'Credit reversed',
   cash_bank_transfer:'Transfer', cash_bank_transfer_reversal:'Transfer reversed'};
 let stateCache = null;
+let journalRows = [];
 let currentState = {accounts:[], parties:[], mappings:[], party_mappings:[], opening_balances:[]};
 
 function qs(params){
@@ -96,6 +98,7 @@ function bindFilterBar(section, extra){
     if ($('#acParty')) details.id = $('#acParty').value;
     if ($('#acLedger')) details.ledger = $('#acLedger').value;
     if ($('#acKind')) details.kind = $('#acKind').value;
+    if ($('#acReview')) details.review = $('#acReview').checked ? '1' : '';
     openSection(section, details.id, {...extra, ...Object.fromEntries(Object.entries(details).filter(([k]) => k !== 'id'))});
   };
   $('#acReset').onclick = () => openSection(section, '', {});
@@ -124,12 +127,13 @@ async function viewAccounting(route){
     : section === 'profit-loss' ? await profitLossHtml(params)
     : section === 'balance-sheet' ? await balanceSheetHtml(params)
     : section === 'project-report' ? await projectReportHtml(params)
+    : section === 'journal-correction' ? await journalCorrectionHtml(params)
     : section === 'party-ledger' ? await partyLedgerHtml(route, params, state)
     : section === 'parties' ? partiesHtml(state)
     : section === 'review' ? reviewHtml(state)
     : section === 'opening' ? openingHtml(state)
     : accountsHtml(state);
-  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + (section === 'balance-sheet' ? ' qp-balance-sheet' : '') + (section === 'project-report' ? ' qp-project-report' : '') + '" data-ac-page="' + esc(section) + '">' +
+  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + (section === 'balance-sheet' ? ' qp-balance-sheet' : '') + (section === 'project-report' ? ' qp-project-report' : '') + (section === 'journal-correction' ? ' qp-journal-correction' : '') + '" data-ac-page="' + esc(section) + '">' +
     '<div class="page-head qp-accounting-heading"><div><div class="qp-accounting-overline">BOOKS / ACCOUNTING</div>' +
     '<h1 class="title">Accounts<span class="qp-title-accent">.</span></h1>' +
     '<div class="subtitle">Stable accounts, reviewed parties and ledgers that keep every original voucher visible.</div></div>' +
@@ -152,7 +156,7 @@ viewAccounting.after = () => {
     else if (button.dataset.acNew === 'opening') openingSheet(null, currentState);
     else accountSheet(null, currentState);
   });
-  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : section === 'balance-sheet' ? 'balance-sheet' : section === 'project-report' ? 'project-report' : 'accounts');
+  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : section === 'balance-sheet' ? 'balance-sheet' : section === 'project-report' ? 'project-report' : section === 'journal-correction' ? 'journal-correction' : 'accounts');
   bindAccountingActions();
 };
 K.views.accounting = viewAccounting;
@@ -478,6 +482,89 @@ async function projectReportHtml(params){
     nf.format(data.derived_lines) + ' derived ledger rows were read for this project.</p>';
 }
 
+async function journalCorrectionHtml(params){
+  const ledgerId = params.get('ledger') || '', from = params.get('from') || '', to = params.get('to') || '';
+  const kind = params.get('kind') || '', review = params.get('review') || '';
+  const data = await api('accounting/journals?' + qs({ledger:ledgerId, from, to, kind, review}));
+  journalRows = data.journals;
+  const label = k => SOURCE_LABELS[k] || (k || '').replaceAll('_', ' ');
+  const line = r => '<tr><td data-label="Account">' + (r.code ? '<b>' + esc(r.code) + '</b> · ' : '') + esc(r.name) + '</td>' +
+    '<td class="r" data-label="Debit">' + (r.debit ? money(r.debit) : '—') + '</td>' +
+    '<td class="r" data-label="Credit">' + (r.credit ? money(r.credit) : '—') + '</td>' +
+    '<td data-label="Narration">' + esc(r.narration) + '</td></tr>';
+  const jrow = j => {
+    const canReverse = !j.is_reversal && !j.corrected;
+    const lines = '<div class="tbl-wrap"><table class="tbl ac-table" aria-label="Journal lines"><thead><tr>' +
+      '<th>Account</th><th class="r">Debit</th><th class="r">Credit</th><th>Narration</th></tr></thead><tbody>' +
+      j.lines.map(line).join('') + '</tbody></table></div>';
+    return '<div class="qp-jc-journal' + (j.corrected ? ' qp-jc-corrected' : '') + '">' +
+      '<div class="qp-jc-head"><div><span class="ac-eyebrow">' + esc(label(j.source_kind)) + '</span>' +
+      '<h3>' + esc(j.description || label(j.source_kind)) + '</h3>' +
+      '<p class="faint">' + esc(j.date) + (j.ledger ? ' · ' + esc(j.ledger) : '') +
+      (j.party ? ' · ' + esc(j.party) : '') + '</p></div>' +
+      '<div class="qp-jc-side">' +
+      (j.balanced ? chip('Balanced','good') : chip('Unbalanced','warn')) +
+      (j.needs_review ? chip('Needs review','warn') : '') +
+      (j.is_reversal ? chip('Reversal','neutral') : '') +
+      (j.corrected ? chip('Corrected','neutral') : '') +
+      (K.info.remote ? '' : '<button type="button" class="btn" data-ac-reverse="' + esc(j.id) + '"' +
+        (canReverse ? '' : ' disabled') + '>Reverse</button>') +
+      '</div></div>' + lines + '</div>';
+  };
+  const rows = data.journals.map(jrow).join('') ||
+    '<div class="ac-empty"><p>No posted journals match these filters.</p></div>';
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">JOURNAL CORRECTIONS</span>' +
+    '<h2>Every posted journal, exactly as booked.</h2>' +
+    '<p>These are the real journal lines behind the ledgers. A correction posts one compensating reversal with every debit and credit swapped, ' +
+    'marked for review. The original journal is never rewritten, and no figure is inferred or invented. Ledgers reconcile because both versions stay visible.</p></div>' +
+    '<div class="ac-count">' + nf.format(data.count) + '<span>journals</span></div></div>' +
+    summaryCards([['Journals', nf.format(data.count), data.from || data.to ? 'filtered' : 'all posted'],
+      ['Needs review', nf.format(data.review_required), 'journal lines'],
+      ['Unbalanced', nf.format(data.unbalanced), 'must stay zero'],
+      ['Reversals', nf.format(data.journals.filter(j => j.is_reversal).length), 'compensating']]) +
+    filterBar('<div class="field"><label for="acLedger">Register</label><select class="input" id="acLedger">' +
+      registerOptions(ledgerId) + '</select></div>' + dateFilters(from, to) +
+      '<div class="field"><label for="acKind">Source</label><select class="input" id="acKind">' +
+      '<option value="">All sources</option>' +
+      Object.keys(SOURCE_LABELS).map(k => '<option value="' + esc(k) + '"' + (k === kind ? ' selected' : '') + '>' +
+        esc(label(k)) + '</option>').join('') + '</select></div>' +
+      '<label class="check"><input type="checkbox" id="acReview"' + (review ? ' checked' : '') + '> Needs review only</label>') +
+    rows +
+    '<p class="faint ac-footnote">Only balanced journals can be reversed; a journal already corrected, or a reversal itself, cannot be reversed again. ' +
+    'Reversals carry their own operation ID and cannot double-post on retry.</p>';
+}
+
+function journalReverseSheet(journal){
+  const id = journal.id;
+  const form = openSheet('<div class="sheet qp-accounting-sheet" role="dialog" aria-modal="true" aria-labelledby="jcTitle">' +
+    '<div class="sheet-head"><div><h2 id="jcTitle">Reverse this journal</h2>' +
+    '<p class="muted">' + esc(journal.date) + ' · ' + esc(journal.description || journal.source_kind) + '</p></div>' +
+    '<button type="button" class="icon-btn" data-close aria-label="Close">' + K.I.x + '</button></div>' +
+    '<div class="sheet-body" tabindex="0"><form id="jcForm">' +
+    '<p class="hint">A compensating journal will post every line below with its debit and credit swapped, marked for review. ' +
+    'The original journal stays visible and unchanged; both cancel in the ledger.</p>' +
+    '<div class="tbl-wrap"><table class="tbl ac-table" aria-label="Reversal preview"><thead><tr>' +
+    '<th>Account</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>' +
+    journal.lines.map(r => '<tr><td>' + (r.code ? '<b>' + esc(r.code) + '</b> · ' : '') + esc(r.name) + '</td>' +
+      '<td class="r">' + money(r.credit) + '</td><td class="r">' + money(r.debit) + '</td></tr>').join('') +
+    '</tbody></table></div>' +
+    '<div class="field"><label for="jcReason">Review reason</label><input class="input" id="jcReason" maxlength="200" required placeholder="Why this journal is being reversed"></div>' +
+    '<p id="jcError" class="err" role="alert" tabindex="-1"></p></form></div>' +
+    '<div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button>' +
+    '<button type="submit" class="btn primary" form="jcForm">Post reviewed reversal</button></div></div>');
+  const F = id2 => $('#' + id2, form);
+  $('#jcForm', form).onsubmit = async event => {
+    event.preventDefault();
+    const submit = $('[type=submit]', form); submit.disabled = true; F('jcError').textContent = '';
+    try {
+      await api('accounting/journals/reverse', POST({op_id:op(), journal_id:id, reason:F('jcReason').value.trim()}));
+      toast({text:'Reviewed reversal posted; original journal unchanged'});
+      closeSheet(); K.render();
+    } catch(e){ F('jcError').textContent = e.message; F('jcError').focus(); submit.disabled = false; }
+  };
+  F('jcReason').focus();
+}
+
 function bindAccountingActions(){
   const page = $('.qp-accounting-page');
   if (!page) return;
@@ -543,6 +630,10 @@ function bindAccountingActions(){
     } catch(e){ toast({text:e.message, err:true}); }
   });
   $$('[data-ac-payables]', page).forEach(b => b.onclick = () => K.openPayables(b.dataset.acPayables));
+  $$('[data-ac-reverse]', page).forEach(b => b.onclick = () => {
+    const j = journalRows.find(x => x.id === b.dataset.acReverse);
+    if (j) journalReverseSheet(j);
+  });
   $$('[data-ac-advance]', page).forEach(b => b.onclick = () => {
     const params = new URLSearchParams(location.search);
     advanceSheet(params.get('id') || $('#acParty')?.value, state);

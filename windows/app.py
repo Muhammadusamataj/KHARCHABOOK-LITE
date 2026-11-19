@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -555,6 +555,9 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,result)
   if p=='/api/accounting/project-report':
    with connection() as c:result=projectreport.report(c,q.get('ledger') or q.get('ledger_id') or None,q.get('from') or None,q.get('to') or None)
+   return self.send(200,result)
+  if p=='/api/accounting/journals':
+   with connection() as c:result=journalcorrection.journals(c,q)
    return self.send(200,result)
   if p=='/api/accounting/state':
    with connection() as c:return self.send(200,accounting.state(c))
@@ -1192,6 +1195,8 @@ class Handler(BaseHTTPRequestHandler):
      result,_=accounting.replay_operation(c,data,'review opening balance',lambda:accounting.set_opening_balance(c,data,self.source()))
     elif p=='/api/accounting/backfill':
      result={'posted':accounting.ensure_missing_journals(c),'state':accounting.state(c)}
+    elif p=='/api/accounting/journals/reverse':
+     result,_=accounting.replay_operation(c,data,'reverse journal',lambda:journalcorrection.reverse(c,data,self.source()))
     else:
      raise store.Invalid('Unknown accounting action.')
    return self.send(200,result)
