@@ -931,6 +931,11 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .ac-inline { min-width: 190px; max-width: 100%; }
 .ac-footnote { margin-top: 12px; font-size: 12px; }
 .qp-trial-balance .ac-tb-total td { background: var(--accent-soft); color: var(--accent-text); font-weight: 680; }
+.qp-profit-loss .qp-pl-section { margin-top: 18px; }
+.qp-profit-loss .qp-pl-head { font-size: 13px; font-weight: 700; color: var(--text-2); margin: 0 0 8px; letter-spacing: .04em; text-transform: uppercase; }
+.qp-profit-loss .qp-pl-net { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.qp-profit-loss .qp-pl-net b { font-size: 18px; font-weight: 720; }
+.qp-profit-loss .qp-pl-net span { color: var(--text-3); font-size: 12px; }
 .ac-empty { padding: 36px; text-align: center; border: 1px dashed var(--line-2); border-radius: 14px; }
 .ac-empty span { display: inline-flex; color: var(--accent-text); }
 .ac-empty p { margin: 8px 0 0; color: var(--text-2); }

@@ -1,3 +1,10 @@
+## Unreleased — Windows profit and loss (read-only, schema unchanged)
+
+- Add a read-only Profit & Loss tab in the Accounting workspace that reports revenue and expenses for a selected period from the same account-ledger row source the account ledgers use, so every figure reconciles line for line.
+- Revenue comes only from posted income journals (invoices credit income, credit notes and refunds reverse it). Expenses come from expense-account ledger rows: posted bill journals plus reviewed register-expense classifications. No cash, capital, revenue or balancing figure is inferred from expense-register totals.
+- Ambiguous register classifications stay in the review account and are disclosed as unclassified amounts and line counts, never guessed as expenses. Revenue, expense, net profit/loss totals, per-account detail, line counts and review counts are shown with from/to date validation.
+- Expose GET /api/accounting/profit-loss; the report posts no journal and changes no register. No schema change, package, signing, version bump, release, live installation or merge.
+
 ## Unreleased — Windows trial balance (read-only, schema unchanged)
 
 - Add a read-only Trial Balance tab in the Accounting workspace that sums debits and credits by account for a selected period from reviewed journal lines only.

@@ -2,7 +2,7 @@
 
 This analysis precedes each implementation batch as required by `docs/MASTER_GOAL.md`. It separates what the reviewed source already does from what is still missing. It is not a completion percentage and does not change acceptance gates.
 
-This branch (`codex/windows-trial-balance`, schema 12 unchanged) adds a read-only trial balance to the base analysed below (`codex/windows-bank-reconciliation` at `bb18524`, schema 12). The "already implemented" and "still missing" tables were reconciled again immediately before this batch; the trial balance row moved from missing to implemented after verification. Opening balances, customer invoices and receipts, customer credit notes, reviewed cash/bank accounts and transfers, and bank reconciliation remain implemented from the prior branches.
+This branch (`codex/windows-profit-loss`, schema 12 unchanged) adds a read-only profit and loss statement to the base analysed below (`codex/windows-trial-balance` at `ef8368d`, schema 12). The "already implemented" and "still missing" tables were reconciled again immediately before this batch: the trial balance row is implemented from the prior branch, revenue now has a real posting source (invoices credit income, credit notes and refunds reverse it), and registered expenses are classified to expense accounts only after review. Opening balances, invoices/receipts, credit notes, cash/bank transfers, bank reconciliation and trial balance remain implemented from the prior branches.
 
 ## Already implemented
 
@@ -31,13 +31,13 @@ This branch (`codex/windows-trial-balance`, schema 12 unchanged) adds a read-onl
 
 | Roadmap item | Exact gap |
 | --- | --- |
-| Profit and loss | No P&L report exists. Expense rows are derived and income accounts have no posting source yet. |
+| Profit and loss | No P&L report exists. It must aggregate posted income journals and reviewed expense classifications from the same account-ledger source, without inferring cash, capital or balancing figures from expense-register totals; unreviewed classifications must be disclosed, not guessed. |
 | Balance sheet | No balance-sheet report exists. The account types alone are not a statement. |
 | Project reporting | Party ledger rows carry register and posting-account context, but there is no project-scoped income/expense/advance summary or statement. |
 | Generic journal correction | Corrections exist for bills, unlinked settlements and opening balances. There is no reviewed correction screen for arbitrary posted journals. |
 
 ## Next batch recommendation
 
-The stated functional foundation (automatic COA, stable parties, account/party ledgers, balanced journals, reviewed opening balances, customer invoices/receipts, credit notes, reviewed cash/bank accounts and transfers, bank reconciliation, trial balance, and audit-safe corrections for the current record types) is now present and verified on this branch. The next roadmap item is **profit and loss (P&L)**. Do not start it until this trial-balance batch is reviewed, and re-run this existing-vs-missing reconciliation immediately before that change.
+The stated functional foundation (automatic COA, stable parties, account/party ledgers, balanced journals, reviewed opening balances, customer invoices/receipts, credit notes, reviewed cash/bank accounts and transfers, bank reconciliation, trial balance, and audit-safe corrections for the current record types) is now present and verified on the trial-balance branch. This P&L batch re-ran this existing-vs-missing reconciliation immediately before implementation and keeps the change in a separate isolated branch and unmerged draft PR.
 
 A P&L report must derive revenue and expense figures only from reviewed journal sources and the accounting treatment of registered expenses; no revenue, cash, capital or balancing figure may be inferred from expense-register totals. Keep the batch in a separate isolated branch and draft PR, with a verified pre-migration backup and recovery drill for any schema change. No package, signing, publication, merge or live installation.

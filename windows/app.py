@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -546,6 +546,9 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,result)
   if p=='/api/accounting/trial-balance':
    with connection() as c:result=trialbalance.report(c,q.get('from') or None,q.get('to') or None)
+   return self.send(200,result)
+  if p=='/api/accounting/profit-loss':
+   with connection() as c:result=profitloss.report(c,q.get('from') or None,q.get('to') or None)
    return self.send(200,result)
   if p=='/api/accounting/state':
    with connection() as c:return self.send(200,accounting.state(c))
