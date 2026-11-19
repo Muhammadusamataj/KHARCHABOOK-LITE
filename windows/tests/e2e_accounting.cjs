@@ -69,6 +69,37 @@ async function run() {
     await button('Save changes').click();
     await page.screenshot({path:path.join(root,'accounting-coa-light.png'), animations:'disabled'});
 
+    await page.getByRole('tab', {name:'Opening Balances'}).click();
+    await button('Review opening balance').click();
+    await page.selectOption('#obAccount', ids.cash);
+    await page.fill('#obDate', '2024-01-01');
+    await page.selectOption('#obSide', 'debit');
+    await page.fill('#obAmount', '50000');
+    await page.fill('#obNote', 'Disposable verified cash');
+    await button('Save reviewed balance').click();
+    await row('Cash & Bank').waitFor();
+    state = await api('accounting/state');
+    let opening = state.opening_balances.find(r => r.account_id === ids.cash);
+    assert.ok(opening && opening.revision === 1 && opening.amount === 50000, 'Opening balance was reviewed');
+    await page.screenshot({path:path.join(root,'accounting-opening-balances.png'), animations:'disabled'});
+
+    await page.getByRole('tab', {name:'Account Ledger'}).click();
+    await page.selectOption('#acAccount', ids.cash);
+    await page.fill('#acFrom', '2025-01-01');
+    await button('Apply').click();
+    assert.match(await page.locator('.ac-summary').innerText(), /Rs 50,000/);
+
+    await page.getByRole('tab', {name:'Opening Balances'}).click();
+    await row('Cash & Bank').getByRole('button', {name:'Correct'}).click();
+    await page.fill('#obAmount', '70000');
+    await page.fill('#obNote', 'Revised after owner review');
+    await button('Save correction').click();
+    await row('Cash & Bank').getByText('#2').waitFor();
+    state = await api('accounting/state');
+    opening = state.opening_balances.find(r => r.account_id === ids.cash);
+    assert.equal(opening.amount, 70000, 'Correction kept a new reviewed revision');
+    assert.equal(opening.revision, 2);
+
     await page.getByRole('tab', {name:'Mapping Review'}).click();
     const mappingRow = page.locator('.ac-card').filter({hasText:'Category classification'}).locator('tr').filter({hasText:'Material'});
     await mappingRow.locator('select').selectOption(custom.id);
@@ -163,7 +194,7 @@ async function run() {
     await page.keyboard.press('Escape');
 
     assert.deepEqual(errors, []);
-    console.log('PASS Edge Accounting UI: stable COA codes, category review, account ledger/export, party master, payment source selector, party ledger and reviewed Merge');
+    console.log('PASS Edge Accounting UI: stable COA codes, reviewed opening balances with correction, category review, account ledger/export, party master, payment source selector, party ledger and reviewed Merge');
   } finally { await browser.close(); }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

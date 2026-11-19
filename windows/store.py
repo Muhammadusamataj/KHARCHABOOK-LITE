@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=7
+SCHEMA_VERSION=8
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -128,6 +128,7 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<5:migrate_v5(c)
    if v<6:migrate_v6(c)
    if v<7:migrate_v7(c)
+   if v<8:migrate_v8(c)
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -199,6 +200,17 @@ def migrate_v7(c):
 
   Additive and idempotent. No historical amount, date, voucher, timestamp or
   attachment is rewritten; historical classification remains proposed until reviewed.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+
+
+def migrate_v8(c):
+  """Reviewed opening balances with balanced, reversible journal sources.
+
+  Additive only: existing entries, vouchers, timestamps, balances and receipt
+  bytes are untouched. Opening balances are posted only after explicit review.
   """
   import accounting
   accounting.install(c)

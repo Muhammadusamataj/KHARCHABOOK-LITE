@@ -48,6 +48,7 @@ DEFAULT_ACCOUNTS = (
     ('review', '9000', 'Reconciliation & Review', None, 'asset', 'debit', 1),
     ('unresolved_source', '9100', 'Unresolved Payment Source', 'review', 'asset', 'debit', 0),
     ('unresolved_classification', '9200', 'Unreviewed Classification', 'review', 'asset', 'debit', 0),
+  ('opening_balance_offset', '9300', 'Opening Balance Offset (reviewed)', 'review', 'asset', 'debit', 0),
 )
 
 CATEGORY_ACCOUNTS = {
@@ -132,6 +133,13 @@ def install(c):
               " date TEXT NOT NULL, description TEXT NOT NULL, amount INTEGER NOT NULL,"
               " payment_account_id TEXT, reverses_id TEXT, created_at TEXT NOT NULL)")
     c.execute("CREATE INDEX IF NOT EXISTS idx_advances_party ON advances(party_id,date)")
+    c.execute("CREATE TABLE IF NOT EXISTS opening_balances("
+              "id TEXT PRIMARY KEY, account_id TEXT NOT NULL, effective_date TEXT NOT NULL,"
+              " side TEXT NOT NULL, amount INTEGER NOT NULL, note TEXT DEFAULT '',"
+              " journal_id TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,"
+              " reviewed_at TEXT NOT NULL, reviewed_by TEXT DEFAULT '', created_at TEXT NOT NULL,"
+              " UNIQUE(account_id,revision))")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_opening_balances_account ON opening_balances(account_id,revision)")
 
 
 def stable_id(kind, key):
@@ -696,6 +704,86 @@ def create_advance(c, data, source='desktop'):
     return {'advance_id': aid, 'expense_id': exp_id, 'amount': value}
 
 
+def opening_balances(c):
+    """Latest reviewed opening balance for every account that has one."""
+    rows = c.execute(
+        "SELECT ob.*,a.code account_code,a.name account_name FROM opening_balances ob"
+        " JOIN accounts a ON a.id=ob.account_id"
+        " WHERE ob.revision=(SELECT MAX(x.revision) FROM opening_balances x WHERE x.account_id=ob.account_id)"
+        " ORDER BY a.code").fetchall()
+    return [dict(row) for row in rows]
+
+
+def current_opening_balance(c, account_id):
+    row = c.execute('SELECT * FROM opening_balances WHERE account_id=? ORDER BY revision DESC LIMIT 1',
+                    (account_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def _opening_lines(account_id, offset_id, side, value):
+    if side == 'debit':
+        return [{'account_id': account_id, 'debit': value, 'credit': 0, 'narration': 'Reviewed opening balance'},
+                {'account_id': offset_id, 'debit': 0, 'credit': value, 'narration': 'Opening balance counterpart'}]
+    return [{'account_id': offset_id, 'debit': value, 'credit': 0, 'narration': 'Opening balance counterpart'},
+            {'account_id': account_id, 'debit': 0, 'credit': value, 'narration': 'Reviewed opening balance'}]
+
+
+def _reverse_opening_journal(c, prior, revision, source):
+    row = c.execute('SELECT * FROM journals WHERE id=?', (prior['journal_id'],)).fetchone()
+    if not row:
+        return None
+    lines = [dict(line) for line in c.execute(
+        'SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (row['id'],))]
+    reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
+                'narration': 'Reversed opening balance review #' + str(prior['revision'])} for line in lines]
+    source_id = prior['account_id'] + ':ob:' + str(prior['revision']) + ':reversed:' + str(revision)
+    return post_journal(c, 'opening_balance_reversal', source_id, prior['effective_date'],
+                        'Opening balance correction · previous review reversed', None, None, reverse,
+                        reversal_of=prior['journal_id'], source=source)
+
+
+def set_opening_balance(c, data, source='desktop'):
+    """Record a person-reviewed opening balance with a balanced journal and audit trail."""
+    if not isinstance(data, dict):
+        raise store.Invalid('Enter valid opening balance details.')
+    account_id = identifier(data.get('account_id'), 'account')
+    account = get_account(c, account_id)
+    if not account or account['grouping'] or not account['active']:
+        raise store.Invalid('Choose an active posting account.')
+    effective = day(data.get('effective_date'), 'effective date')
+    side = data.get('side')
+    if side not in ('debit', 'credit'):
+        raise store.Invalid('Choose whether the opening balance is a debit or a credit.')
+    value = amount(data.get('amount'), 'opening balance')
+    note = text(data.get('note') or '', 200, 'review note')
+    offset = account_by_key(c, 'opening_balance_offset')
+    if not offset or not offset['active']:
+        raise store.Invalid('The opening balance counterpart account is not ready.')
+    prior = current_opening_balance(c, account_id)
+    if prior and (prior['effective_date'], prior['side'], prior['amount'], prior['note']) == (effective, side, value, note):
+        return {'opening_balance_id': prior['id'], 'revision': prior['revision'], 'journal_id': prior['journal_id'],
+                'account_id': account_id, 'status': 'already_reviewed'}
+    revision = (prior['revision'] if prior else 0) + 1
+    if prior:
+        _reverse_opening_journal(c, prior, revision, source)
+    source_id = account_id + ':ob:' + str(revision)
+    lines = _opening_lines(account_id, offset['id'], side, value)
+    journal = post_journal(c, 'opening_balance', source_id, effective,
+                           'Reviewed opening balance' + (' · ' + note if note else ''),
+                           None, None, lines, source=source)
+    oid = stable_id('opening-balance', source_id)
+    c.execute('INSERT INTO opening_balances(id,account_id,effective_date,side,amount,note,journal_id,revision,'
+              'reviewed_at,reviewed_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+              (oid, account_id, effective, side, value, note, journal['id'], revision,
+               store.now(), source or 'desktop', store.now()))
+    store.hist(c, 'create', 'opening_balance', oid, None,
+               'Opening balance reviewed · revision ' + str(revision),
+               after={'account_id': account_id, 'effective_date': effective, 'side': side,
+                      'amount': value, 'note': note}, source=source)
+    return {'opening_balance_id': oid, 'revision': revision, 'journal_id': journal['id'],
+            'account_id': account_id, 'status': 'reviewed'}
+
+
 def ensure_missing_journals(c):
     """Create deterministic journals for pre-feature bills/settlements, once."""
     made = 0
@@ -938,7 +1026,8 @@ def state(c):
     ensure_defaults(c)
     ensure_account_mappings(c)
     return {'accounts': accounts(c), 'parties': parties(c), 'mappings': mapping_preview(c),
-            'party_mappings': [dict(r) for r in c.execute('SELECT * FROM party_mappings ORDER BY source_value')]}
+            'party_mappings': [dict(r) for r in c.execute('SELECT * FROM party_mappings ORDER BY source_value')],
+            'opening_balances': opening_balances(c)}
 
 
 def merge_preview(current, incoming):
@@ -949,7 +1038,8 @@ def merge_preview(current, incoming):
         return conn.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
     return {'accounts': count(incoming, 'accounts'), 'parties': count(incoming, 'parties'),
             'mappings': count(incoming, 'account_mappings') + count(incoming, 'party_mappings'),
-            'journals': count(incoming, 'journals'), 'advances': count(incoming, 'advances')}
+            'journals': count(incoming, 'journals'), 'advances': count(incoming, 'advances'),
+            'opening_balances': count(incoming, 'opening_balances')}
 
 
 def merge(current, incoming, batch=None, source='restore'):
@@ -959,7 +1049,8 @@ def merge(current, incoming, batch=None, source='restore'):
               'mappings_added': 0, 'mappings_already_here': 0, 'mappings_conflicted': 0,
               'journals_added': 0, 'journals_already_here': 0, 'journals_conflicted': 0,
               'advances_added': 0, 'advances_already_here': 0, 'advances_conflicted': 0,
-              'operations_conflicted': 0}
+              'opening_balances_added': 0, 'opening_balances_already_here': 0,
+              'opening_balances_conflicted': 0, 'operations_conflicted': 0}
     install(current)
     ensure_defaults(current)
     install(incoming)
@@ -1045,6 +1136,14 @@ def merge(current, incoming, batch=None, source='restore'):
     advance_fields = ('id', 'expense_id', 'party_id', 'ledger_id', 'date', 'description', 'amount',
                       'payment_account_id', 'reverses_id', 'created_at')
     copy('advances', advance_fields, 'advances_added', 'advances_conflicted', 'advances_already_here')
+    opening_fields = ('id', 'account_id', 'effective_date', 'side', 'amount', 'note', 'journal_id',
+                      'revision', 'reviewed_at', 'reviewed_by', 'created_at')
+    def opening_ok(entity):
+        local = current.execute('SELECT 1 FROM opening_balances WHERE account_id=? AND revision=?',
+                                (entity['account_id'], entity['revision'])).fetchone()
+        return not local
+    copy('opening_balances', opening_fields, 'opening_balances_added', 'opening_balances_conflicted',
+         'opening_balances_already_here', opening_ok)
     ensure_missing_journals(current)
     store.hist(current, 'import', 'accounts', batch or 'accounting-merge', None,
                'Chart of Accounts and party master reviewed during Merge',

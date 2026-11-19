@@ -214,6 +214,9 @@ class AccountingLedgers(unittest.TestCase):
                        if row['scope'] == 'plot' and row['category'] == 'Material')
         self.post('accounting/mappings/review', {'op_id': uuid4().hex, 'source_kind': 'category',
                   'scope': mapping['scope'], 'source_value': mapping['source_value'], 'account_id': material['id']})
+        self.post('accounting/opening-balances', {'op_id': uuid4().hex, 'account_id': self.account('cash')['id'],
+                  'effective_date': '2024-01-01', 'side': 'debit', 'amount': 50000,
+                  'note': 'Confirmed cash included in backup'})
         receipt = self.pc.post('/api/expense/' + expense + '/attachments', raw=jpeg(),
                                headers={'X-Filename': 'accounting-receipt.jpg',
                                         'Content-Type': 'image/jpeg'})[1]
@@ -238,6 +241,7 @@ class AccountingLedgers(unittest.TestCase):
         self.assertEqual(verified['counts']['accounts'], len(state_before['accounts']))
         self.assertEqual(verified['counts']['parties'], len(state_before['parties']))
         self.assertGreaterEqual(verified['counts']['journals'], 2)
+        self.assertEqual(verified['counts']['opening_balances'], 1)
 
         # Replace after an unrelated change: every identity, voucher and byte returns.
         self.post('accounting/parties', {'op_id': uuid4().hex, 'name': 'Temporary Party', 'kind': 'other'})
@@ -262,9 +266,11 @@ class AccountingLedgers(unittest.TestCase):
         preview = self.post('restore/inspect-path', {'path': incoming})
         self.assertEqual(preview['plan']['accounting']['parties'], 1)
         self.assertGreaterEqual(preview['plan']['accounting']['journals'], 2)
+        self.assertEqual(preview['plan']['accounting']['opening_balances'], 1)
         first = self.post('restore/apply', {'token': preview['token'], 'mode': 'merge',
                                             'include_accounting': True})
-        self.assertEqual((first['parties_added'], first['journals_added']), (1, 2))
+        self.assertEqual((first['parties_added'], first['journals_added'],
+                          first['opening_balances_added']), (1, 3, 1))
         after_merge = self.state()
         preview = self.post('restore/inspect-path', {'path': incoming})
         second = self.post('restore/apply', {'token': preview['token'], 'mode': 'merge',
@@ -272,9 +278,97 @@ class AccountingLedgers(unittest.TestCase):
         self.assertEqual((second['parties_added'], second['journals_added'],
                           second['accounts_conflicted'], second['journals_conflicted']), (0, 0, 0, 0))
         self.assertEqual((second['accounts_already_here'], second['parties_already_here'],
-                          second['journals_already_here'], second['advances_already_here']),
-                         (len(after_merge['accounts']), 1, 2, 0))
+                          second['journals_already_here'], second['advances_already_here'],
+                          second['opening_balances_already_here'], second['opening_balances_added']),
+                         (len(after_merge['accounts']), 1, 3, 0, 1, 0))
         self.assertEqual(self.state(), after_merge)
+
+    def test_reviewed_opening_balance_posts_balanced_journal_and_reverses_on_correction(self):
+        cash = self.account('cash')
+        offset = self.account('opening_balance_offset')
+        payload = {'op_id':uuid4().hex, 'account_id':cash['id'], 'effective_date':'2024-01-01',
+                   'side':'debit', 'amount':50000, 'note':'Confirmed opening cash'}
+        first = self.post('accounting/opening-balances', payload)
+        self.assertEqual((first['revision'], first['status']), (1, 'reviewed'))
+        self.assertEqual(self.post('accounting/opening-balances', payload), first)
+
+        row = next(r for r in self.state()['opening_balances'] if r['account_id'] == cash['id'])
+        self.assertEqual((row['amount'], row['side'], row['revision']), (50000, 'debit', 1))
+        cash_rows = self.ledger(cash['id'])['rows']
+        opening = [r for r in cash_rows if r['source_kind'] == 'opening_balance']
+        self.assertEqual(len(opening), 1)
+        self.assertEqual(opening[0]['debit'], 50000)
+        counterpart = [r for r in self.ledger(offset['id'])['rows'] if r['source_kind'] == 'opening_balance']
+        self.assertEqual(len(counterpart), 1)
+        self.assertEqual(counterpart[0]['credit'], 50000)
+        self.assertEqual(self.ledger(cash['id'], **{'from':'2025-01-01'})['opening'], 50000)
+
+        correction_payload = {'op_id':uuid4().hex, 'account_id':cash['id'], 'effective_date':'2024-01-01',
+                              'side':'debit', 'amount':70000, 'note':'Revised after owner review'}
+        correction = self.post('accounting/opening-balances', correction_payload)
+        self.assertEqual(correction['revision'], 2)
+        row = next(r for r in self.state()['opening_balances'] if r['account_id'] == cash['id'])
+        self.assertEqual((row['amount'], row['revision']), (70000, 2))
+        cash_rows = self.ledger(cash['id'])['rows']
+        self.assertEqual(sum(1 for r in cash_rows if r['source_kind'] == 'opening_balance'), 2)
+        reversals = [r for r in cash_rows if r['source_kind'] == 'opening_balance_reversal']
+        self.assertEqual(len(reversals), 1)
+        self.assertEqual(reversals[0]['credit'], 50000)
+        after = self.ledger(cash['id'], **{'from':'2025-01-01'})
+        self.assertEqual((after['opening'], after['totals']['debit']), (70000, 0))
+
+        state = self.state()
+        self.assertEqual(self.post('accounting/opening-balances', correction_payload), correction)
+        self.assertEqual(self.state(), state)
+        self.assertEqual(sum(1 for r in self.ledger(cash['id'])['rows']
+                             if r['source_kind'] == 'opening_balance'), 2)
+
+    def test_v7_to_v8_upgrade_writes_recovery_point_and_preserves_history(self):
+        from unittest.mock import patch
+        from test_v23 import jpeg
+
+        self.setUpLedger()
+        expense = add(self.pc, self.lid, 'Original opening-balance migration entry', 1200,
+                      date='2026-11-03', voucher='BK-OB-MIG-7', category='Material')
+        data = jpeg()
+        status, receipt, _ = self.pc.post('/api/expense/' + expense + '/attachments', raw=data,
+            headers={'X-Filename': 'original.jpg', 'Content-Type': 'image/jpeg'})
+        self.assertEqual(status, 201, receipt)
+        before = self.pc.get('/api/ledger/' + self.lid)[1]
+        app = self.pc.app
+
+        # Simulate a genuine v7 database: no opening balances or offset account yet.
+        with app.store.connect(app.DB) as conn:
+            conn.execute('DROP TABLE IF EXISTS opening_balances')
+            conn.execute("DELETE FROM accounts WHERE system_key='opening_balance_offset'")
+            conn.execute('PRAGMA user_version=7')
+
+        with patch.object(app, 'safety_backup', side_effect=app.backup.BackupError('Synthetic disk failure')):
+            app.setup()
+        self.assertIn('Synthetic disk failure', app.SAFE_MODE)
+        with app.store.connect(app.DB) as conn:
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 7)
+            self.assertIsNone(conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='opening_balances'").fetchone())
+
+        app.setup()
+        self.assertIsNone(app.SAFE_MODE)
+        with app.store.connect(app.DB) as conn:
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 8)
+        self.assertTrue(self.account('opening_balance_offset'))
+
+        pre_upgrade, = app.SAFETY.glob('Before migration from data v7 *.kbackup')
+        code, verified, _ = self.pc.post('/api/backup/verify', {'path': str(pre_upgrade)})
+        self.assertEqual(code, 200, verified)
+        self.assertTrue(verified['ok'])
+        self.assertEqual(verified['counts']['expenses'], 1)
+        self.assertEqual(self.pc.get('/api/ledger/' + self.lid)[1], before)
+        self.assertEqual(self.pc.get('/api/attachment/' + receipt['id'])[1], data)
+        cash = self.account('cash')
+        reviewed = self.post('accounting/opening-balances', {
+            'op_id': uuid4().hex, 'account_id': cash['id'], 'effective_date': '2024-01-01',
+            'side': 'debit', 'amount': 9000, 'note': 'Reviewed after migration'})
+        self.assertEqual(reviewed['status'], 'reviewed')
 
 
 if __name__ == '__main__':

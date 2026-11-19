@@ -1,3 +1,13 @@
+## Windows reviewed opening balances checkpoint — tested source, unreleased
+
+Use J:/kb-windows-combined/opening-balances on codex/windows-opening-balances, based on codex/windows-accounting-ledgers at 81f2c47. Schema 8 adds reviewed account opening balances with a dedicated visible reconciliation counterpart and a balanced, reversible journal per review. Corrections reverse the earlier review instead of overwriting it; saves are idempotent by operation ID; repeated backup Restore/Merge add no duplicate opening-balance journals. No cash, capital or balancing entry is inferred from expense totals. Nothing in the original registers, vouchers, dates, timestamps, balances or receipts is rewritten.
+
+The Quiet Precision Accounts workspace now has an Opening Balances section with visible Save/Cancel, bounded scrolling and light/dark support. An account ledger shows a reviewed balance as brought-forward and reconciles with its journal source.
+
+Focused proof: seven accounting backend tests, eight payables backend tests, four `node --check` files and one disposable Microsoft Edge workflow all passed. A migration/rollback drill on disposable data confirmed the verified pre-upgrade `.kbackup` is a genuine v7 snapshot, that the v7 -> v8 upgrade preserves the original voucher/amount/receipt, and that the restore path adds no change to history. Screenshots and commands are in windows/docs/ux-evidence/windows-opening-balances. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge. Android acceptance and Android-specific fixes remain with Kiro.
+
+The next roadmap items after review are customer invoices/receipts, credits, cash/bank transfers and reconciliation, then trial balance, P&L, balance sheet and project reporting. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress.
+
 ## Windows accounting and ledgers checkpoint — tested source, unreleased
 
 Use J:/kb-windows-combined/accounting on codex/windows-accounting-ledgers, based on codex/windows-payables at aaf3683. Schema 7 adds an automatic Chart of Accounts, party master, reviewed category/party mappings, balanced journals and account/party ledgers without rewriting the original ledgers, vouchers, amounts, dates, timestamps or receipts. Ordinary register spending stays derived and unresolved payment sources are never assumed to be Cash or Owner Capital. Same-name parties are only proposals until a person reviews them.

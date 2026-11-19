@@ -1112,6 +1112,8 @@ class Handler(BaseHTTPRequestHandler):
      result,_=accounting.replay_operation(c,data,'review account mapping',lambda:accounting.review_mapping(c,data,self.source()))
     elif p=='/api/accounting/advances':
      result,_=accounting.replay_operation(c,data,'record advance',lambda:accounting.create_advance(c,data,self.source()))
+    elif p=='/api/accounting/opening-balances':
+     result,_=accounting.replay_operation(c,data,'review opening balance',lambda:accounting.set_opening_balance(c,data,self.source()))
     elif p=='/api/accounting/backfill':
      result={'posted':accounting.ensure_missing_journals(c),'state':accounting.state(c)}
     else:
