@@ -9,7 +9,7 @@ const POST = body => ({method:'POST', body:JSON.stringify(body)});
 const op = () => crypto.randomUUID().replaceAll('-', '');
 const SECTIONS = [
   ['accounts','Chart of Accounts'], ['opening','Opening Balances'], ['account-ledger','Account Ledger'],
-  ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'], ['balance-sheet','Balance Sheet'],
+  ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'], ['balance-sheet','Balance Sheet'], ['project-report','Project Report'],
   ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review']
 ];
 const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement:'Payment',
@@ -123,12 +123,13 @@ async function viewAccounting(route){
     : section === 'trial-balance' ? await trialBalanceHtml(params)
     : section === 'profit-loss' ? await profitLossHtml(params)
     : section === 'balance-sheet' ? await balanceSheetHtml(params)
+    : section === 'project-report' ? await projectReportHtml(params)
     : section === 'party-ledger' ? await partyLedgerHtml(route, params, state)
     : section === 'parties' ? partiesHtml(state)
     : section === 'review' ? reviewHtml(state)
     : section === 'opening' ? openingHtml(state)
     : accountsHtml(state);
-  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + (section === 'balance-sheet' ? ' qp-balance-sheet' : '') + '" data-ac-page="' + esc(section) + '">' +
+  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + (section === 'balance-sheet' ? ' qp-balance-sheet' : '') + (section === 'project-report' ? ' qp-project-report' : '') + '" data-ac-page="' + esc(section) + '">' +
     '<div class="page-head qp-accounting-heading"><div><div class="qp-accounting-overline">BOOKS / ACCOUNTING</div>' +
     '<h1 class="title">Accounts<span class="qp-title-accent">.</span></h1>' +
     '<div class="subtitle">Stable accounts, reviewed parties and ledgers that keep every original voucher visible.</div></div>' +
@@ -151,7 +152,7 @@ viewAccounting.after = () => {
     else if (button.dataset.acNew === 'opening') openingSheet(null, currentState);
     else accountSheet(null, currentState);
   });
-  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : section === 'balance-sheet' ? 'balance-sheet' : 'accounts');
+  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : section === 'balance-sheet' ? 'balance-sheet' : section === 'project-report' ? 'project-report' : 'accounts');
   bindAccountingActions();
 };
 K.views.accounting = viewAccounting;
@@ -437,6 +438,44 @@ async function balanceSheetHtml(params){
     (notes.length ? '<p class="faint ac-footnote">' + notes.join(' ') + '</p>' : '') +
     '<p class="faint ac-footnote">' + nf.format(review.posted_lines) + ' posted and ' +
     nf.format(review.derived_lines) + ' derived ledger rows were read as of this date.</p>';
+}
+
+async function projectReportHtml(params){
+  const ledgers = K.S.ledgers || [];
+  const selected = params.get('ledger') || (ledgers[0] && ledgers[0].id) || '';
+  const from = params.get('from') || '', to = params.get('to') || '';
+  if (!selected) return '<div class="ac-intro"><div><span class="ac-eyebrow">PROJECT REPORT</span>' +
+    '<h2>One project, straight from the ledgers.</h2></div></div>' +
+    emptyState('Add a register first, then open its project report.');
+  const data = await api('accounting/project-report?' + qs({ledger:selected, from, to}));
+  const line = r => '<tr><td data-label="Account"><b>' + esc(r.code) + '</b> · ' + esc(r.name) + '</td>' +
+    '<td class="r" data-label="Amount">' + money(r.amount) + '</td>' +
+    '<td class="r" data-label="Lines">' + nf.format(r.lines) + '</td>' +
+    '<td data-label="Review">' + (r.needs_review ? chip(r.needs_review + ' to review','warn') : chip('clear','good')) + '</td></tr>';
+  const head = '<th>Account</th><th class="r">Amount</th><th class="r">Lines</th><th>Review</th>';
+  const block = (title, rows, empty) =>
+    '<div class="qp-pr-section"><h3 class="qp-pr-head">' + title + '</h3>' +
+    tableWrap(head, rows.map(line).join('') || '<tr><td colspan="4">' + emptyState(empty) + '</td></tr>', title) + '</div>';
+  const t = data.totals;
+  const notes = [];
+  if (data.review_required) notes.push(nf.format(data.review_required) + ' line(s) still need review.');
+  if (data.unclassified) notes.push(money(data.unclassified) + ' sits in an unreviewed classification and is disclosed, never guessed as an expense.');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">PROJECT REPORT</span>' +
+    '<h2>' + esc(data.project.name) + ' — income, expenses and advances.</h2>' +
+    '<p>Scoped to this register from the same reviewed account-ledger rows the P&L and balance sheet use, so every figure reconciles with ' +
+    'the project account ledger. No cash, capital or balancing figure is inferred from register totals, and nothing here posts or changes a journal.</p></div></div>' +
+    summaryCards([['Income', moneyText(t.income), 'invoices less credits'],
+      ['Expenses', moneyText(t.expenses), 'reviewed ledger rows'],
+      ['Net', moneyText(t.net), t.net > 0 ? 'surplus' : t.net < 0 ? 'deficit' : 'break even'],
+      ['Advances', moneyText(t.advances), 'outstanding']]) +
+    filterBar('<div class="field"><label for="acLedger">Project register</label><select class="input" id="acLedger">' +
+      registerOptions(selected) + '</select></div>' + dateFilters(from, to)) +
+    block('Income', data.income, 'No income posted for this project.') +
+    block('Expenses', data.expenses, 'No reviewed expenses for this project.') +
+    block('Contractor advances (outstanding)', data.advances, 'No outstanding advances for this project.') +
+    (notes.length ? '<p class="faint ac-footnote">' + notes.join(' ') + '</p>' : '') +
+    '<p class="faint ac-footnote">' + nf.format(data.posted_lines) + ' posted and ' +
+    nf.format(data.derived_lines) + ' derived ledger rows were read for this project.</p>';
 }
 
 function bindAccountingActions(){
