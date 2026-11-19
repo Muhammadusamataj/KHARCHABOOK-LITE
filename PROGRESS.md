@@ -1,3 +1,15 @@
+## Windows easy accounting — Merge paid-from gap (tested source, unreleased, branch `opencode/windows-easy-accounting`) — 2026-11-20
+
+Based on current `main` (`f07cb5c`, Windows 2.7.1 candidate line). No schema change, no version bump, no packaging/signing/publishing/merge/install.
+
+- **Backup Merge now copies paid-from choices:** `windows/backup.py` copies `expense_paid_from:*` and `register_paid_from:*` from `app_meta` during Merge, mapping merged registers/entries to their targets (including name-matched registers and duplicate-matched entries). Local paid-from choices are preserved when already set (additive, no overwrite, no inference), so Merge preserves paid-from like Replace. Entries with no choice still stay on 9100 and remain disclosed in health checks.
+- **Docs:** updated `docs/ACCOUNTING_GAP_ANALYSIS.md` (Merge gap recorded as implemented in this tested-source batch) and added `docs/QUICKBOOKS_GAP_LIST.md` (Phase 2 candidates: exists/partial/missing, evidence, suggested order; no Phase 2 items built).
+- **Tests extended:** `windows/tests/test_easyaccounting.py` adds Merge cases verifying register-default/per-entry paid-from preserved across Merge (including name-matched register ids), idempotent merge, local choices not overwritten, and reconciliation/health (`reconciles`, `difference==0`, `paid_from_unknown==0`, register totals) on disposable data.
+
+**Verification (disposable `KHARCHABOOK_HOME`/temp under `J:\KharchaBook_Dev\tmp\opencode`, Windows, from `windows/`, `python -m unittest discover -s tests -p ...`):** `py_compile` passed for modified files. `test_easyaccounting.py` **11/11 OK** (77.7s); `test_accounting.py` **7/7 OK** (51.5s); `test_trialbalance.py` **5/5 OK** (27.0s); `test_profitloss.py` **6/6 OK** (25.9s); `test_balancesheet.py` **10/10 OK** (28.3s); `test_projectreport.py` **10/10 OK** (19.3s); `test_payables.py` **8/8 OK** (73.9s); `test_receivables.py` **8/8 OK** (66.3s); `test_bankrecon.py` **6/6 OK** (50.3s); `test_journalcorrection.py` **11/11 OK** (32.1s); `test_credits.py` **6/6 OK** (19.1s); `test_cashbank.py` **5/5 OK** (16.9s). Relay classes in `test_sync.py` were **not run**.
+
+**Edge e2e / evidence:** Backend-only Merge change (no UI flows changed). Existing easy-accounting Edge e2e screenshots/evidence remain in `windows/docs/ux-evidence/windows-easy-accounting/` from prior UI work; Playwright e2e (`windows/tests/e2e_easyaccounting.cjs`) was **not re-run** in this environment (`QP_PLAYWRIGHT` unset / Playwright unavailable). Not packaged, not signed, not published, not installed, not merged, not owner-confirmed.
+
 ## Windows easy accounting (unreleased, branch `claude/windows-easy-accounting`) — 2026-11-20
 
 Built on `main` (released 2.7.0). Adds a plain-language **Summary** tab that opens first, a health card that shows whether everything adds up and what needs a quick check, one-click suggested accounts, a Trial Balance that can include register entries (balanced, posts nothing) and plain names for the two review accounts. No schema change.
