@@ -1,3 +1,11 @@
+## Windows trial balance (read-only, schema 12 unchanged) — tested source, unreleased
+
+A separate J: worktree on `codex/windows-trial-balance` starts from the bank-reconciliation head `bb18524`. It adds a read-only Trial Balance report over `journals`/`journal_lines`: per-account debit, credit, normal-balance-adjusted balance and line counts for a period, plus totals, difference, posting and review counts. No schema change, no migration, no expense-register totals and no inferred balancing figure; every account total is independently summed from the same journal lines that feed its account ledger.
+
+Verification on disposable data: `test_trialbalance.py` 5/5, `test_accounting.py` 7/7, `test_payables.py` 8/8, `test_receivables.py` 8/8, `test_credits.py` 6/6, `test_cashbank.py` 5/5, `test_bankrecon.py` 6/6 (45 tests total), `py_compile`, seven `node --check` files and one installed-Edge workflow covering a balanced report from a transfer and a bill, the no-expense guarantee, date filters, register-menu reachability and a 480px narrow-window layout. [Screenshots and evidence](windows/docs/ux-evidence/windows-trial-balance/README.md).
+
+Remaining gates: separate draft PR review (base `codex/windows-bank-reconciliation`), no signed/package build, no populated disposable installed-app upgrade/rollback drill, no owner acceptance, no new version or sequence, no release publication, no production-data change and no Android work. Draft PRs #19/#20/#21/#22/#23/#24 stay separate and unmerged. Android acceptance remains with Kiro.
+
 ## Windows bank reconciliation (schema 12) — tested source, unreleased
 
 A separate J: worktree on `codex/windows-bank-reconciliation` starts from the cash/bank head `5ce2599`. Additive schema 12 adds bank statement lines, reconciliation matches and replay operations without touching the Plot/General registers. A statement line is external evidence: recording it never posts a journal, changes a register expense or infers a cash movement. Clearing is an explicit, replay-protected match between one statement line and one reviewed journal line on an active cash/bank account, requiring the same amount and direction; a transfer is never silently reconciled.

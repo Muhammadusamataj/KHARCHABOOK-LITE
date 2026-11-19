@@ -1,0 +1,35 @@
+Windows trial balance — focused verification (2026-11-19)
+Branch: codex/windows-trial-balance
+Base: codex/windows-bank-reconciliation @ bb18524 (schema 12, unchanged)
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-trialbalance-e2e
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile trialbalance.py app.py
+PASS node --check static/accounting.js static/app.js static/features.js static/bankrecon.js static/cashbank.js static/credits.js static/receivables.js
+PASS python -m unittest test_trialbalance test_accounting test_payables test_receivables test_credits test_cashbank test_bankrecon -v
+  Ran 45 tests, OK (47.4s)
+  - test_trialbalance.py 5/5: totals balance and match an independently summed
+    journal source; an unposted register expense creates no journal, cash,
+    revenue or balancing entry; period filter and invalid/ranged dates are
+    handled; each account's debit/credit/line count reconciles with its account
+    ledger journal rows; a report is read-only and deterministic, and a reversal
+    posts exactly one compensating journal counted once.
+  - test_accounting.py 7/7, test_payables.py 8/8, test_receivables.py 8/8,
+    test_credits.py 6/6, test_cashbank.py 5/5, test_bankrecon.py 6/6 unchanged.
+PASS QP_DISPOSABLE=1 node tests/e2e_trialbalance.cjs
+  PASS Edge Trial Balance UI: journal-sourced balanced report, register-menu
+  reachability, period filters, no-expense guarantee and narrow-window layout
+  - seeded one reviewed Rs 2,500 transfer (debit dest / credit source) and one
+    Rs 1,000 supplier bill; report showed debit Rs 3,500, credit Rs 3,500,
+    difference Rs 0, balanced
+  - after adding a raw Rs 900 register expense the report total stayed Rs 3,500
+    (register totals are never inferred as journals) while the register view
+    itself changed only by the expense, not by applying the report
+  - no page errors or failed host-only API calls were observed
+
+No schema change: this is a read-only report over journals/journal_lines. No
+migration or rollback drill was required. No package, signing, new version,
+release publication, live installation, production-data change or merge was
+performed. Schema remains 12 on this isolated branch; the published 2.6.14
+release and Android remain unchanged and outside this draft. Android acceptance
+stays with Kiro.
