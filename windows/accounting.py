@@ -466,7 +466,7 @@ def ensure_account_mappings(c):
 
 def review_mapping(c, data, source='desktop'):
     kind = data.get('source_kind', 'category')
-    if kind not in ('category', 'bill', 'invoice', 'credit'):
+    if kind not in ('category', 'bill', 'invoice', 'credit', 'cash_account'):
         raise store.Invalid('Choose a valid mapping type.')
     scope = str(data.get('scope') or '')
     value = str(data.get('source_value') or '')
@@ -805,6 +805,58 @@ def on_credit_reversal(c, credit, op_id=None, source='desktop'):
                         _credit_posting(credit, income_id, receivable_id, reverse=True),
                         op_id=op_id, needs_review=1, reversal_of=credit['id'], source=source)
 
+
+def reviewed_cash_bank_account(c, cb_id):
+    """Return (GL account id, needs_review) for a reviewed cash/bank account."""
+    row = c.execute('SELECT * FROM cash_bank_accounts WHERE id=?', (cb_id,)).fetchone()
+    if not row:
+        return None, True
+    row = dict(row)
+    mapping = mapping_status(c, 'cash_account', row['ledger_id'], row['id'])
+    if mapping and mapping['status'] == 'reviewed' and mapping['account_id'] and get_account(c, mapping['account_id']):
+        return mapping['account_id'], False
+    return (row['account_id'], True) if get_account(c, row['account_id']) else (None, True)
+
+
+def _transfer_posting(transfer, from_gl, to_gl, reverse=False):
+    """Move money between two reviewed GL accounts; no register expense is touched."""
+    amount = transfer['amount']
+    if reverse:
+        return [{'account_id': from_gl, 'debit': amount, 'credit': 0,
+                 'narration': 'Transfer reversed · source restored'},
+                {'account_id': to_gl, 'debit': 0, 'credit': amount,
+                 'narration': 'Transfer reversed · destination reduced'}]
+    return [{'account_id': to_gl, 'debit': amount, 'credit': 0,
+             'narration': 'Transfer received'},
+            {'account_id': from_gl, 'debit': 0, 'credit': amount,
+             'narration': 'Transfer sent'}]
+
+
+def on_cash_bank_transfer(c, transfer, op_id=None, source='desktop', backfilled=False):
+    """Post one balanced journal for a reviewed cash/bank transfer."""
+    from_gl, from_review = reviewed_cash_bank_account(c, transfer['from_account_id'])
+    to_gl, to_review = reviewed_cash_bank_account(c, transfer['to_account_id'])
+    if not from_gl or not to_gl or from_gl == to_gl:
+        raise store.Invalid('Posting accounts are not ready for this cash/bank transfer.')
+    description = transfer['description'] or transfer['reference'] or 'Cash/bank transfer'
+    return post_journal(c, 'cash_bank_transfer', transfer['id'], transfer['transfer_date'][:10],
+                        description, transfer['ledger_id'], None,
+                        _transfer_posting(transfer, from_gl, to_gl), op_id=op_id,
+                        needs_review=from_review or to_review, backfilled=backfilled, source=source)
+
+
+def on_cash_bank_reversal(c, transfer, op_id=None, source='desktop'):
+    """Compensate a cash/bank transfer; the original journal stays in history."""
+    from_gl, _ = reviewed_cash_bank_account(c, transfer['from_account_id'])
+    to_gl, _ = reviewed_cash_bank_account(c, transfer['to_account_id'])
+    if not from_gl or not to_gl or from_gl == to_gl:
+        return None
+    return post_journal(c, 'cash_bank_transfer_reversal', transfer['id'] + ':' + (op_id or store.now()),
+                        transfer['transfer_date'][:10],
+                        'Transfer reversed · ' + (transfer['description'] or transfer['reference']),
+                        transfer['ledger_id'], None,
+                        _transfer_posting(transfer, from_gl, to_gl, reverse=True),
+                        op_id=op_id, needs_review=1, reversal_of=transfer['id'], source=source)
 
 def create_advance(c, data, source='desktop'):
     """Link an already-booked entry as an advance; never create a second expense."""

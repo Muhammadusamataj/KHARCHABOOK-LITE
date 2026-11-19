@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=10
+SCHEMA_VERSION=11
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -131,6 +131,7 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<8:migrate_v8(c)
    if v<9:migrate_v9(c)
    if v<10:migrate_v10(c)
+   if v<11:migrate_v11(c)
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -275,6 +276,35 @@ def migrate_v10(c):
             " credit_id TEXT NOT NULL REFERENCES credit_notes(id), digest TEXT NOT NULL, result TEXT NOT NULL)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_credit_operations_credit ON credit_operations(credit_id)")
 
+
+def migrate_v11(c):
+  """Reviewed cash/bank accounts and transfers between them.
+
+  Additive only: a transfer moves money between two explicitly reviewed
+  cash/bank GL accounts through one balanced journal and never touches a
+  register expense, voucher, timestamp, balance or attachment byte. Each
+  transfer is counted once by stable ID and replay digest, and a correction
+  posts a compensating reversal instead of rewriting posted history. No cash
+  movement is inferred from expense-register totals.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+  c.execute("CREATE TABLE IF NOT EXISTS cash_bank_accounts(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " reference TEXT NOT NULL, name TEXT NOT NULL, account_type TEXT NOT NULL CHECK(account_type IN ('cash','bank')),"
+            " account_id TEXT NOT NULL, created_at TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,"
+            " archived_at TEXT, UNIQUE(ledger_id,reference))")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_cash_bank_accounts_ledger ON cash_bank_accounts(ledger_id)")
+  c.execute("CREATE TABLE IF NOT EXISTS cash_bank_transfers(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " from_account_id TEXT NOT NULL REFERENCES cash_bank_accounts(id),"
+            " to_account_id TEXT NOT NULL REFERENCES cash_bank_accounts(id),"
+            " amount INTEGER NOT NULL CHECK(amount>0), transfer_date TEXT NOT NULL,"
+            " reference TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',"
+            " created_at TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, reversed_at TEXT, archived_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_cash_bank_transfers_ledger ON cash_bank_transfers(ledger_id,transfer_date)")
+  c.execute("CREATE TABLE IF NOT EXISTS cash_bank_operations(id TEXT PRIMARY KEY,"
+            " transfer_id TEXT NOT NULL REFERENCES cash_bank_transfers(id), digest TEXT NOT NULL, result TEXT NOT NULL)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_cash_bank_operations_transfer ON cash_bank_operations(transfer_id)")
 
 LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
 LEGACY_ROW_DIGESTS={'plot883': '9da377735eb81f6db4f7482b7baf53026bce86885ad9f929e00df274ac91552e', 'home2026': '95e1551fa118c7dfdc9557d75ce91b85d79396ef7163a48c58d2ef1c669d87ee'}

@@ -1,0 +1,56 @@
+Windows cash/bank accounts and transfers — focused verification (2026-11-19)
+Branch: codex/windows-cash-bank-transfers
+Base: codex/windows-credits @ f38763e (schema 10)
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-cashbank-e2e and kb-cb-migrate-*
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile store.py accounting.py cashbank.py backup.py app.py
+PASS python -m py_compile tests/test_cashbank.py tests/test_accounting.py tests/test_payables.py tests/test_receivables.py
+PASS node --check static/cashbank.js static/accounting.js static/app.js static/features.js tests/e2e_cashbank.cjs
+PASS python -m unittest discover -s tests -p test_cashbank.py -v
+  Ran 5 tests, OK
+  - transfer posts one balanced journal (debit destination, credit source) and never
+    changes register expenses; account balances move by the exact amount
+  - two distinct, active, reviewed cash/bank accounts required; unreviewed account,
+    same-account, non-positive amount and invalid date all rejected
+  - stable op_id replay/idempotency; reused op ID with different details rejected;
+    exactly one journal and one operation row per transfer
+  - reverse posts a compensating journal and restores both balances; archive keeps
+    history; a second reverse is rejected
+  - opt-in Merge adds account/transfer once, retries idempotently, keeps local
+    reversal on conflict; expenses, vouchers and balances never touched
+PASS python -m unittest discover -s tests -p test_accounting.py -v
+  Ran 7 tests, OK (schema assertion updated to 11)
+PASS python -m unittest discover -s tests -p test_payables.py -v
+  Ran 8 tests, OK (schema assertion updated to 11)
+PASS python -m unittest discover -s tests -p test_receivables.py -v
+  Ran 8 tests, OK (schema assertion updated to 11)
+PASS python -m unittest discover -s tests -p test_credits.py -v
+  Ran 6 tests, OK (credits unchanged)
+PASS QP_DISPOSABLE=1 node tests/e2e_cashbank.cjs
+  PASS Edge Cash & Bank UI: reviewed transfer, no-expense guarantee, reverse,
+  archive, narrow-window reachability and opt-in Merge
+  - after each posting the register's expense snapshot (ledger/ledger_id) was
+    asserted byte-for-byte identical to the pre-change snapshot
+
+Migration and rollback drill on disposable data:
+  - Built a genuine schema-10 database (plot register, voucher CB-MIG-10 Rs 2,400,
+    one reviewed Rs 50,000 cash opening balance, customer invoice INV-CB-MIG Rs 8,000
+    with a Rs 2,000 deposit receipt, and credit note CN-CB-MIG Rs 1,000 applied to
+    that invoice, leaving Rs 5,000 outstanding).
+  - Opened it with the v11 app: migrated 10 -> 11, wrote
+    Backups/Safety/Before upgrade (data v10) *.sqlite3, verified identity.
+  - Post-migration schema = 11; cash_bank_accounts, cash_bank_transfers and
+    cash_bank_operations tables present.
+  - Original expense id/date/voucher/description/amount, reviewed opening balance,
+    invoice, receipt and credit rows unchanged after migration.
+  - Raw safety snapshot: schema 10, quick_check ok, no cash_bank_transfers table,
+    credit_notes and receivable_invoices intact, CB-MIG-10 Rs 2,400 intact
+    (proves the recovery point predates migration).
+  - Restored/inspected path brought the temp copy to schema 11 and preserved the
+    original expense, receivables and credit history byte-for-byte.
+
+This batch is source-level private review only. No package, signing, new version,
+release publication, live installation, production-data change or merge was performed.
+Schema version is now 11 on this isolated branch; the published 2.6.14 release and
+Android remain unchanged and outside this draft. Android acceptance stays with Kiro.
