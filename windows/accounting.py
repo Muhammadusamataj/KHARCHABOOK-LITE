@@ -466,7 +466,7 @@ def ensure_account_mappings(c):
 
 def review_mapping(c, data, source='desktop'):
     kind = data.get('source_kind', 'category')
-    if kind not in ('category', 'bill'):
+    if kind not in ('category', 'bill', 'invoice'):
         raise store.Invalid('Choose a valid mapping type.')
     scope = str(data.get('scope') or '')
     value = str(data.get('source_value') or '')
@@ -664,6 +664,96 @@ def on_settlement(c, settlement, bill, payment_account_id=None, op_id=None, sour
                         settlement.get('description') or bill['description'], bill['ledger_id'], party_id, lines,
                         op_id=op_id, needs_review=not payment_account_id or unresolved_party or unresolved_payable,
                         reversal_of=settlement.get('reverses_id'), backfilled=backfilled, source=source)
+
+
+def reviewed_invoice_account(c, invoice):
+    """Income account reviewed on the invoice document, else needs review."""
+    row = mapping_status(c, 'invoice', invoice['ledger_id'], invoice['id'])
+    if row and row['status'] == 'reviewed' and row['account_id'] and get_account(c, row['account_id']):
+        return row['account_id'], False
+    account = account_by_key(c, 'income')
+    return (account['id'] if account else None), True
+
+
+def reviewed_receivable_account(c, party_id):
+    account = account_by_key(c, 'receivables')
+    return account['id'] if account else None, not bool(party_id)
+
+
+def on_invoice(c, invoice, op_id=None, source='desktop', backfilled=False,
+               source_kind='invoice', source_id=None):
+    """Post an explicit customer invoice: receivable debit, income credit."""
+    income_id, unresolved_income = reviewed_invoice_account(c, invoice)
+    party_id, party_status = party_from_text(c, invoice['party'], create_proposal=not backfilled)
+    receivable_id, unresolved_receivable = reviewed_receivable_account(c, party_id)
+    if not income_id or not receivable_id:
+        raise store.Invalid('Posting accounts are not ready for this invoice.')
+    return post_journal(c, source_kind, source_id or invoice['id'], invoice['invoice_date'],
+                        invoice['description'] or invoice['reference'], invoice['ledger_id'], party_id,
+                        [{'account_id': receivable_id, 'debit': invoice['amount'], 'credit': 0,
+                          'narration': 'Receivable recognised'},
+                         {'account_id': income_id, 'debit': 0, 'credit': invoice['amount'],
+                          'narration': 'Invoice income'}],
+                        op_id=op_id, needs_review=unresolved_income or party_status != 'reviewed' or unresolved_receivable,
+                        backfilled=backfilled, source=source)
+
+
+def invoice_lines(c, invoice):
+    """Reproduce the exact posted lines of an original invoice journal."""
+    row = c.execute("SELECT * FROM journals WHERE source_kind='invoice' AND source_id=?", (invoice['id'],)).fetchone()
+    if not row:
+        return []
+    return [dict(line) for line in c.execute(
+        'SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (row['id'],))]
+
+
+def correct_invoice(c, before, after, op_id=None, source='desktop'):
+    """Reverse and repost an invoice after an audited edit; old posting stays in history."""
+    original = invoice_lines(c, before)
+    if not original:
+        return None
+    reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
+                'narration': 'Correction of ' + (line['narration'] or 'invoice')} for line in original]
+    post_journal(c, 'invoice_correction', before['id'] + ':' + (op_id or store.now()),
+                 after['invoice_date'], 'Invoice corrected · ' + after['description'], after['ledger_id'],
+                 None, reverse, needs_review=1, source=source)
+    return on_invoice(c, after, source_kind='invoice_repost',
+                      source_id=after['id'] + ':' + (op_id or store.now()), source=source)
+
+
+def unlink_receipt(c, receipt, op_id=None, source='desktop'):
+    """Compensate a receipt journal when its evidence link is corrected."""
+    row = c.execute("SELECT * FROM journals WHERE source_kind='receipt' AND source_id=?",
+                    (receipt['id'],)).fetchone()
+    if not row:
+        return None
+    lines = [dict(line) for line in c.execute(
+        'SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (row['id'],))]
+    reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
+                'narration': 'Corrected link · ' + (line['narration'] or 'receipt')} for line in lines]
+    return post_journal(c, 'receipt_unlink', receipt['id'] + ':' + (op_id or store.now()),
+                        receipt['receipt_date'][:10], 'Receipt link corrected', receipt.get('ledger_id'),
+                        row['party_id'], reverse, needs_review=1, source=source)
+
+
+def on_receipt(c, receipt, invoice, payment_account_id=None, op_id=None, source='desktop', backfilled=False):
+    """Post a customer receipt: deposit debit, receivable credit (or a refund)."""
+    party_id, party_status = party_from_text(c, invoice['party'], create_proposal=not backfilled)
+    receivable_id, unresolved_receivable = reviewed_receivable_account(c, party_id)
+    source_account = get_account(c, payment_account_id) if payment_account_id else account_by_key(c, 'unresolved_source')
+    if not receivable_id or not source_account or source_account['grouping'] or not source_account['active']:
+        raise store.Invalid('Choose an active deposit posting account.')
+    value = abs(receipt['amount'])
+    refund = receipt['amount'] < 0
+    lines = ([{'account_id': receivable_id, 'debit': value, 'credit': 0, 'narration': 'Receivable reinstated'},
+              {'account_id': source_account['id'], 'debit': 0, 'credit': value, 'narration': 'Refund paid'}]
+             if refund else
+             [{'account_id': source_account['id'], 'debit': value, 'credit': 0, 'narration': 'Cash received'},
+              {'account_id': receivable_id, 'debit': 0, 'credit': value, 'narration': 'Receivable settled'}])
+    return post_journal(c, 'receipt', receipt['id'], receipt['receipt_date'][:10],
+                        receipt.get('reference') or invoice['description'], invoice['ledger_id'], party_id, lines,
+                        op_id=op_id, needs_review=not payment_account_id or party_status != 'reviewed' or unresolved_receivable,
+                        reversal_of=receipt.get('reverses_id'), backfilled=backfilled, source=source)
 
 
 def create_advance(c, data, source='desktop'):
@@ -955,6 +1045,37 @@ def party_ledger(c, filters=None):
                      'balance': item['amount'] if item['reverses_id'] else -item['amount'],
                      'ledger_id': item['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': item['id'], 'status': 'reviewed' if item['party_id'] else 'unresolved', 'posted': 1})
+    for row in c.execute('SELECT * FROM receivable_invoices'):
+        invoice = dict(row)
+        pid, status = party_from_text(c, invoice['party'], create_proposal=False)
+        if party_id and pid != party_id:
+            continue
+        party = get_party(c, pid) if pid else None
+        context = source_context(c, 'invoice', invoice['id'], invoice['ledger_id'])
+        rows.append({'date': invoice['invoice_date'], 'reference': invoice['reference'] or invoice['id'],
+                     'description': invoice['description'], 'party': party['name'] if party else invoice['party'],
+                     'party_id': pid, 'kind': 'invoice', 'amount': invoice['amount'], 'balance': invoice['amount'],
+                     'ledger_id': invoice['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
+                     'source_id': invoice['id'], 'status': status,
+                     'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='invoice' AND source_id=?", (invoice['id'],)).fetchone() else 0})
+    for row in c.execute('SELECT r.*,i.party,i.ledger_id FROM receivable_receipts r'
+                         ' JOIN receivable_invoices i ON i.id=r.invoice_id'):
+        item = dict(row)
+        if item['unlinked_at']:
+            continue
+        pid, status = party_from_text(c, item['party'], create_proposal=False)
+        if party_id and pid != party_id:
+            continue
+        party = get_party(c, pid) if pid else None
+        context = source_context(c, 'receipt', item['id'], item['ledger_id'])
+        rows.append({'date': item['receipt_date'][:10], 'reference': item['reference'] or item['id'],
+                     'description': 'Customer refund' if item['amount'] < 0 else 'Customer receipt',
+                     'party': party['name'] if party else item['party'], 'party_id': pid,
+                     'kind': 'refund' if item['amount'] < 0 else 'receipt',
+                     'amount': item['amount'], 'balance': -item['amount'],
+                     'ledger_id': item['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
+                     'source_id': item['id'], 'status': status,
+                     'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='receipt' AND source_id=?", (item['id'],)).fetchone() else 0})
     rows.sort(key=lambda r: (r['date'], r['kind'], r['source_id']))
     balances = defaultdict(int)
     for row in rows:

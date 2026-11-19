@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=8
+SCHEMA_VERSION=9
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -129,6 +129,7 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<6:migrate_v6(c)
    if v<7:migrate_v7(c)
    if v<8:migrate_v8(c)
+   if v<9:migrate_v9(c)
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -215,6 +216,35 @@ def migrate_v8(c):
   import accounting
   accounting.install(c)
   accounting.ensure_defaults(c)
+
+
+def migrate_v9(c):
+  """Customer invoices, receipts, refunds and reversible link corrections.
+
+  Additive only: existing expenses, vouchers, timestamps, balances, payables and
+  attachment bytes are untouched. Revenue is posted only from an explicit
+  invoice document and cash only from an explicit receipt — never inferred from
+  expense-register totals. Corrections reverse prior journals instead of editing.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+  c.execute("CREATE TABLE IF NOT EXISTS receivable_invoices(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " party TEXT NOT NULL, reference TEXT NOT NULL, description TEXT NOT NULL, invoice_date TEXT NOT NULL,"
+            " due_date TEXT, amount INTEGER NOT NULL CHECK(amount>0), income_account_id TEXT,"
+            " created_at TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, archived_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_receivable_invoices_ledger ON receivable_invoices(ledger_id,invoice_date)")
+  c.execute("CREATE TABLE IF NOT EXISTS receivable_receipts(id TEXT PRIMARY KEY,"
+            " invoice_id TEXT NOT NULL REFERENCES receivable_invoices(id), amount INTEGER NOT NULL CHECK(amount<>0),"
+            " receipt_date TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', payment_account_id TEXT,"
+            " reverses_id TEXT REFERENCES receivable_receipts(id), created_at TEXT NOT NULL,"
+            " unlinked_at TEXT, unlink_reason TEXT)")
+  c.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_receivable_receipt_reverse ON receivable_receipts(reverses_id)"
+            " WHERE reverses_id IS NOT NULL AND unlinked_at IS NULL")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_receivable_receipts_invoice ON receivable_receipts(invoice_id)")
+  c.execute("CREATE TABLE IF NOT EXISTS receivable_operations(id TEXT PRIMARY KEY,"
+            " invoice_id TEXT NOT NULL REFERENCES receivable_invoices(id), digest TEXT NOT NULL, result TEXT NOT NULL)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_receivable_operations_invoice ON receivable_operations(invoice_id)")
 
 
 LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
