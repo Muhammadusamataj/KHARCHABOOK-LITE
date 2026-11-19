@@ -959,3 +959,15 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .ac-chip.warn { color: #e0a850; }
 }
+
+/* Bank reconciliation: Quiet Precision statement clearing. */
+.qp-bankrecon .qp-br-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 18px; }
+.qp-bankrecon .qp-br-line { border-top: 1px solid var(--line); padding-top: 10px; }
+.qp-bankrecon .qp-br-line + .qp-br-line { margin-top: 12px; }
+.qp-bankrecon .qp-br-line-item > div:first-child { overflow-wrap: anywhere; }
+.qp-bankrecon .qp-br-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.qp-bankrecon .qp-br-actions > span { font-weight: 650; }
+.qp-bankrecon .qp-br-posts { list-style: none; padding: 0; margin: 0; }
+.qp-bankrecon .qp-br-post { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 2px; color: inherit; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
+.qp-bankrecon .qp-br-post:hover { background: var(--hover, rgba(127,127,127,0.08)); }
+.qp-bankrecon .qp-br-post[data-exact="1"] > span:last-child { color: var(--ok, #2e7d32); font-weight: 650; }

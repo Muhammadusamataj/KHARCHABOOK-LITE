@@ -1,3 +1,12 @@
+## Unreleased — Windows bank reconciliation (schema 12)
+
+- Add bank statement lines recorded on a reviewed cash/bank account as external evidence. Recording a line never posts a journal, changes a register expense or infers a cash movement.
+- Add explicit clearing that matches one statement line to one reviewed GL posting on an active cash/bank account with the same amount and direction; replay-protected and counted once. A transfer is never silently reconciled.
+- Add reversal of a clearing and a confirmed archive, both keeping full history; corrections never overwrite a match or a statement line.
+- Produce a reconciliation report with book/statement money in and out, cleared/uncleared counts and an unexplained difference so each ledger reconciles with its journal source.
+- Make backup Restore/Merge bank-reconciliation opt-in with stable IDs and digests, added/already-here/conflict/unmatched counters and no duplicate financial events on a second restore.
+- Additive v11 -> v12 migration with a verified pre-upgrade recovery point and a migration/rollback drill on disposable data. Schema assertions in the accounting, payables and receivables tests updated to 12.
+
 ## Unreleased — Windows cash/bank accounts and transfers (schema 11)
 
 - Add reviewed cash/bank accounts tied to an active asset account in the Chart of Accounts. Selecting the posting account is the review act; same-name accounts are never merged automatically and unreviewed accounts cannot be a transfer source.
