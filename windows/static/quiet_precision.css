@@ -990,3 +990,21 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-bankrecon .qp-br-post { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 2px; color: inherit; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
 .qp-bankrecon .qp-br-post:hover { background: var(--hover, rgba(127,127,127,0.08)); }
 .qp-bankrecon .qp-br-post[data-exact="1"] > span:last-child { color: var(--ok, #2e7d32); font-weight: 650; }
+
+/* Easy accounting: summary health card, checks and trial balance toggle */
+.ac-health { border-left: 4px solid var(--line); }
+.ac-health.ok { border-left-color: var(--accent, #1f9d8b); }
+.ac-health.warn { border-left-color: #d08a1c; }
+.ac-health p { margin: 0 0 8px; color: var(--text-2); }
+.ac-checks { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.ac-checks li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+}
+.ac-checks li small { display: block; margin-top: 2px; color: var(--text-3); font-size: 12px; }
+.ac-checks .actions { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+.ac-tb-toggle { margin-top: 10px; }
+@media (max-width: 720px) {
+  .ac-checks li { flex-direction: column; align-items: stretch; }
+}
+[data-ac-page="summary"] .ac-table { min-width: 0; }
