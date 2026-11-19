@@ -930,6 +930,7 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .ac-chip.post { background: var(--accent-soft); color: var(--accent-text); }
 .ac-inline { min-width: 190px; max-width: 100%; }
 .ac-footnote { margin-top: 12px; font-size: 12px; }
+.qp-trial-balance .ac-tb-total td { background: var(--accent-soft); color: var(--accent-text); font-weight: 680; }
 .ac-empty { padding: 36px; text-align: center; border: 1px dashed var(--line-2); border-radius: 14px; }
 .ac-empty span { display: inline-flex; color: var(--accent-text); }
 .ac-empty p { margin: 8px 0 0; color: var(--text-2); }

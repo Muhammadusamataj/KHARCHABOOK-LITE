@@ -9,6 +9,7 @@ const POST = body => ({method:'POST', body:JSON.stringify(body)});
 const op = () => crypto.randomUUID().replaceAll('-', '');
 const SECTIONS = [
   ['accounts','Chart of Accounts'], ['opening','Opening Balances'], ['account-ledger','Account Ledger'],
+  ['trial-balance','Trial Balance'],
   ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review']
 ];
 const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement:'Payment',
@@ -118,12 +119,13 @@ async function viewAccounting(route){
   const state = await accountingState();
   currentState = state;
   const body = section === 'account-ledger' ? await accountLedgerHtml(route, params, state)
+    : section === 'trial-balance' ? await trialBalanceHtml(params)
     : section === 'party-ledger' ? await partyLedgerHtml(route, params, state)
     : section === 'parties' ? partiesHtml(state)
     : section === 'review' ? reviewHtml(state)
     : section === 'opening' ? openingHtml(state)
     : accountsHtml(state);
-  return '<div class="qp-accounting-page" data-ac-page="' + esc(section) + '">' +
+  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + '" data-ac-page="' + esc(section) + '">' +
     '<div class="page-head qp-accounting-heading"><div><div class="qp-accounting-overline">BOOKS / ACCOUNTING</div>' +
     '<h1 class="title">Accounts<span class="qp-title-accent">.</span></h1>' +
     '<div class="subtitle">Stable accounts, reviewed parties and ledgers that keep every original voucher visible.</div></div>' +
@@ -146,7 +148,7 @@ viewAccounting.after = () => {
     else if (button.dataset.acNew === 'opening') openingSheet(null, currentState);
     else accountSheet(null, currentState);
   });
-  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : 'accounts');
+  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : 'accounts');
   bindAccountingActions();
 };
 K.views.accounting = viewAccounting;
@@ -320,6 +322,41 @@ async function partyLedgerHtml(route, params, state){
       rows || '<tr><td colspan="9">No bills, payments or advances match this party and period.</td></tr>',
       'Party ledger') +
     '<p class="faint ac-footnote">A bill is an invoice liability. A payment is a separate booked event; opening a ledger never counts either twice.</p>';
+}
+
+async function trialBalanceHtml(params){
+  const from = params.get('from') || '', to = params.get('to') || '';
+  const data = await api('accounting/trial-balance?' + qs({from, to}));
+  const rows = data.rows.map(row =>
+    '<tr><td data-label="Account"><b>' + esc(row.code) + '</b> · ' + esc(row.name) + '</td>' +
+    '<td data-label="Type">' + esc(row.account_type) + '</td>' +
+    '<td data-label="Normal">' + esc(row.normal_balance) + '</td>' +
+    '<td class="r" data-label="Debit">' + (row.debit ? money(row.debit) : '—') + '</td>' +
+    '<td class="r" data-label="Credit">' + (row.credit ? money(row.credit) : '—') + '</td>' +
+    '<td class="r" data-label="Balance"><b>' + money(row.balance) + '</b></td>' +
+    '<td class="r" data-label="Lines">' + nf.format(row.lines) + '</td>' +
+    '<td data-label="Review">' + (row.needs_review ? chip(row.needs_review + ' to review','warn') : chip('clear','good')) + '</td></tr>').join('');
+  const status = data.balanced ? chip('Balanced','good') : chip('Difference ' + money(data.totals.difference),'warn');
+  const totalRow = '<tr class="ac-tb-total"><td data-label="Total"><b>Total</b></td>' +
+    '<td></td><td></td>' +
+    '<td class="r" data-label="Debit"><b>' + money(data.totals.debit) + '</b></td>' +
+    '<td class="r" data-label="Credit"><b>' + money(data.totals.credit) + '</b></td>' +
+    '<td class="r" data-label="Balance"><b>' + money(data.totals.debit - data.totals.credit) + '</b></td>' +
+    '<td class="r" data-label="Lines">' + nf.format(data.postings) + '</td>' +
+    '<td>' + status + '</td></tr>';
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">TRIAL BALANCE</span>' +
+    '<h2>Debits equal credits, straight from the journals.</h2>' +
+    '<p>Every amount below is summed from balanced journal lines for the selected period. No figure is inferred from register totals, and nothing here posts or changes a journal.</p></div>' +
+    '<div class="ac-count">' + nf.format(data.postings) + '<span>postings</span></div></div>' +
+    summaryCards([['Debit', moneyText(data.totals.debit), 'journal source'],
+      ['Credit', moneyText(data.totals.credit), 'journal source'],
+      ['Difference', moneyText(data.totals.difference), data.balanced ? 'balanced' : 'investigate'],
+      ['Needs review', nf.format(data.review_required), 'journal lines']]) +
+    filterBar(dateFilters(from, to)) +
+    tableWrap('<th>Account</th><th>Type</th><th>Normal</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th><th class="r">Lines</th><th>Review</th>',
+      rows + totalRow, 'Trial balance') +
+    '<p class="faint ac-footnote">Historical bills and payments appear through their reviewed journals. ' +
+    nf.format(data.review_required) + ' journal lines came from ambiguous classifications and still need review; they remain visible and counted once.</p>';
 }
 
 function bindAccountingActions(){

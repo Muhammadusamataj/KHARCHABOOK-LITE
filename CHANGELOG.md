@@ -1,3 +1,10 @@
+## Unreleased — Windows trial balance (read-only, schema unchanged)
+
+- Add a read-only Trial Balance tab in the Accounting workspace that sums debits and credits by account for a selected period from reviewed journal lines only.
+- Totals, difference and balance status come from balanced journals; every account row reconciles with its account-ledger journal lines, and no figure is inferred from expense-register totals.
+- Expose GET /api/accounting/trial-balance with from/to date validation and posting and review counts; the report posts no journal and changes no register.
+- No schema change, package, signing, version bump, release, live installation or merge.
+
 ## Unreleased — Windows bank reconciliation (schema 12)
 
 - Add bank statement lines recorded on a reviewed cash/bank account as external evidence. Recording a line never posts a journal, changes a register expense or infers a cash movement.
