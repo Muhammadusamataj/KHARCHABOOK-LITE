@@ -854,6 +854,8 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-payables .qp-credit-allocs { list-style: none; padding: 0; margin: 0; }
 .qp-payables .qp-credit-alloc { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
 .qp-payables .qp-credit-alloc .input { width: 130px; max-width: 42vw; }
+.qp-payables .qp-cb-account { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qp-payables .qp-cb-account > span { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Accounting workspace — scoped so existing registers keep their layout. */
 .qp-accounting-page { min-width: 0; }

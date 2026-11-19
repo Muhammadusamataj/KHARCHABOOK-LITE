@@ -16,10 +16,12 @@ const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement
   opening_balance:'Reviewed opening balance', opening_balance_reversal:'Opening balance correction',
   invoice:'Customer invoice', invoice_correction:'Invoice correction', invoice_repost:'Invoice repost',
   receipt:'Customer receipt', receipt_unlink:'Corrected receipt link',
-  credit:'Customer credit note', credit_reversal:'Credit note reversal'};
+  credit:'Customer credit note', credit_reversal:'Credit note reversal',
+  cash_bank_transfer:'Cash/bank transfer', cash_bank_transfer_reversal:'Cash/bank transfer reversal'};
 const KIND_LABELS = {bill:'Bill', payment:'Payment', refund:'Refund', advance:'Advance',
   advance_reversal:'Advance returned', invoice:'Invoice', receipt:'Receipt',
-  credit:'Credit note', credit_reversal:'Credit reversed'};
+  credit:'Credit note', credit_reversal:'Credit reversed',
+  cash_bank_transfer:'Transfer', cash_bank_transfer_reversal:'Transfer reversed'};
 let stateCache = null;
 let currentState = {accounts:[], parties:[], mappings:[], party_mappings:[], opening_balances:[]};
 

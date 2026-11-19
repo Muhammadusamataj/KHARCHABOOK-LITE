@@ -1,3 +1,11 @@
+## Unreleased — Windows cash/bank accounts and transfers (schema 11)
+
+- Add reviewed cash/bank accounts tied to an active asset account in the Chart of Accounts. Selecting the posting account is the review act; same-name accounts are never merged automatically and unreviewed accounts cannot be a transfer source.
+- Add transfers between two distinct reviewed cash/bank accounts. Each transfer posts one balanced journal (debit destination, credit source) and is counted once by stable operation ID and replay digest. No register expense, voucher, amount or balance is rewritten and no cash movement is inferred from expense-register totals.
+- Add reversing corrections that post a compensating journal and restore both account balances, plus a confirmed archive that keeps full history. Retries replay original IDs; corrections reverse journals instead of overwriting them.
+- Make backup Restore/Merge cash/bank opt-in with stable IDs and digests, added/already-here/conflict/unmatched counters and no duplicate financial events on repeated restores.
+- Additive v10 -> v11 migration with a verified pre-upgrade recovery point and a migration/rollback drill on disposable data. Schema assertions in the accounting, payables and receivables tests updated to 11.
+
 ## Unreleased — Windows customer credit notes (schema 10)
 
 - Add explicit customer credit notes with a party, reference, description, credit date, amount and reviewed income posting account. A credit debits the reviewed income account and credits Accounts Receivable; no cash/bank account is involved and no revenue or cash is inferred from expense-register totals.
