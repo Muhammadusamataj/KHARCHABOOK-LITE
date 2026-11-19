@@ -1,5 +1,9 @@
 ## Windows journal correction (schema 12 unchanged) — tested source, unreleased
 
+## Windows 2.7.0 released — 2026-11-19/20
+
+Windows 2.7.0 (accounting foundation, data format 5 → 12) is published as the latest stable release in KHARCHABOOK-LITE-UPDATES, signed update sequence 27, Setup SHA-256 `c9534b3720d4e5cb75646fbaa36de194511791654bb7f2fe3666c242f9355f4f`. Source: branch `codex/windows-2.7.0-candidate`. Windows Sandbox upgrade from 2.6.13 passed on disposable data. The owner updated the installed app to 2.7.0; the owner approved all suggested category mappings, and P&L plus Project Report reconcile with register totals (plot purchase counted as an asset). Real-phone sync with 2.7.0 is still to be confirmed. Android 1.0.9 files are carried forward unchanged.
+
 A separate J: worktree on `codex/windows-journal-correction` starts from the project-reporting head `3f09f5d`. It adds a Journal Corrections tab in the Accounting workspace plus a register-menu entry. The register lists every posted journal with its exact lines, source, date, register, party and review status, read from the journal source only. A reversal posts one compensating balanced journal with every original line's debit and credit swapped, marked for review with `reversal_of` set to the original and replay-protected by operation ID. The original journal and lines are untouched in append-only history, ledgers reconcile because both versions stay visible, a journal cannot be reversed twice or be a reversal itself, and no revenue, cash, capital or balancing figure is inferred or invented. No schema change was needed.
 
 Before this batch, `docs/ACCOUNTING_GAP_ANALYSIS.md` was reconciled again: the project-reporting row was marked implemented and the generic-journal-correction gap and constraints were recorded.
@@ -322,3 +326,39 @@ Gate C remains UNVERIFIED. Desktop access failed at initialization with OS error
 ## Desktop access diagnosis — 2026-11-15
 
 Targeted recovery confirmed the desktop runtime still fails before plain JavaScript execution after a kernel reset. The exact missing internal path remains unknown. Active Windows console session and installed Node were verified. The packaged disposable Windows 2.6.8 app independently started and passed its health check, then its isolated process was closed. Native picker and actual 125%/150% DPI remain UNVERIFIED. No application defect was demonstrated. Windows-only NO-GO and all matrix counts remain unchanged. Detailed environment and package evidence is in windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md.
+
+## Earlier checkpoint from main (2026-11-14)
+
+Last reviewed from owner-shared reports: 2026-11-14. **This is an informational checkpoint, not independent certification of the installed software.**
+
+## Installed versions (last documented)
+
+- Windows: **2.6.4**, signed update sequence **15**.
+- Android: **1.0.6**, versionCode **106**, signed update sequence **7**.
+- Owner-confirmed working: Android QR pairing, Android expense editing, Windows exact amount search and ordinary direct Wi-Fi sync.
+
+## Development/source evidence
+
+- KB-01 through KB-21: **21/21 reported verified at development-source level**, with newer features not yet delivered in installed Windows 2.6.4.
+- KB-22: quantity-based rate per 1, 10, 100, 1,000 or custom basis, reported implemented in Windows **2.6.6** and Android **1.0.7/code 107** development source.
+- Latest owner-shared candidate report: **unsigned** Windows 2.6.6 and Android 1.0.7 candidates passed limited disposable checks. Signing and GitHub publishing were authorized for a subsequent Codex task, but no completion evidence for those steps has yet been shared here.
+- Signed private Windows **2.6.5/sequence 16** was reported verified on a disposable Settings upgrade. Sequence 16 must not be reused.
+
+## Outstanding verification and delivery
+
+- Confirm latest exact Windows and Android local source trees are committed and pushed **after privacy/history review**. Do not infer completeness of this repo from this document.
+- Verify selected release version, signing sequences, and exact signed Windows 2.6.6/Android 1.0.7 artifacts before release claims.
+- Verify disposable in-place signed upgrades, KB-22 sync compatibility and file hashes for the exact candidates.
+- **Public updates repo:** not yet created or verified. See [Release channels](docs/RELEASE_CHANNELS.md).
+- GitHub-hosted update discovery and download: pending independent end-to-end verification.
+- Real-device upgrades require separate owner authorization. Proxmox relay remains deferred.
+
+## Definitions
+
+- **Source verified** ≠ packaged.
+- **Packaged** ≠ signed.
+- **Signed** ≠ published.
+- **Published** ≠ installed.
+- **Installed** ≠ owner-confirmed working.
+
+Use exact GitHub commit/release links and signed manifests when updating this progress file. Never include private vouchers, financial data, receipts, signing keys or credentials.
