@@ -1,0 +1,262 @@
+## Development candidate 2.6.4 — discount draft safety
+
+- Discarding a restored draft clears its discount type and value. Sequence 13 remains assigned to the earlier candidate; this candidate requires a new signed sequence.
+
+## Development candidate 2.6.3 — KB-01 through KB-10
+
+- Clarified active register date filters for exact amount searches.
+- Added optional fixed/percentage discounts to expense and contractor agreement forms; the ledger records only the validated net payment.
+- Added Plot construction milestones, editable site progress with photos and correction history, plus a handover chronology using existing Project File originals.
+- Candidate only: packaged and signed-update certification is recorded separately in HANDOFF.txt.
+
+# Changelog — KharchaBook Lite
+
+## 2.6.2 (development)
+
+- Filter and sort the register by entry creation time, independently of expense date. Show creation and edit timestamps in expense details and keep receipt access in the register.
+- Explain when another register filter hides search matches. Clarify when a supporting document has been saved.
+
+## 2.6.1
+
+- Show Plot Purchase Price once in the register summary. Accounting calculations and stored data are unchanged.
+
+## 2.6.0 — Android companion sync (unreleased candidate)
+
+- Manual expense entry and edits show possible duplicates from the same register before saving. Review the date, amount and voucher, return to the draft, or explicitly save anyway. Voucher lines can still share one physical voucher.
+- Register search matches exact stored amounts with or without thousands separators and decimal zeros. Text, vouchers, dates, date ranges and filtered exports still work. No changes to stored amount precision.
+- Pair Phone has a high-contrast QR image and an optional two-minute PIN with confirmation on the computer.
+
+- New `sync.py`: one sealed endpoint (`POST /api/sync`) on the existing phone-access listener for the KharchaBook Lite Android app. Every request and reply is AES-256-GCM encrypted with a per-phone key; pairing uses a one-time QR code shown in Settings › Phone Access. Phones can be removed there.
+- The phone can only add entries and receipts (and fill in a blank voucher number once). It cannot edit or delete. Each write is idempotent by operation id, so retries never duplicate. Phone entries appear in History with source "phone" and the existing Undo.
+- Voucher numbers: the PC reserves numbers per Plot register for a paired phone; the desktop "Next voucher" suggestion skips reserved numbers. Nothing is renumbered. Removing a phone releases its unused numbers.
+- Receipts arrive in verified chunks (size + SHA-256) with a phone-supplied attachment id.
+- A Replace restore raises a sync epoch so phones review entries that are no longer on the PC instead of replaying them.
+- Additive tables `sync_ops` and `sync_vouchers` are created on first use. SQLite schema stays 5 and backup format stays 2. Paired-phone keys are kept in settings.json (DPAPI-protected), never in backups.
+- The PC can relay signed Android update files placed in `<data>/AndroidUpdates`; the phone verifies them itself.
+
+## 2.5.2 — Project File and handover maintenance
+
+- Project File keeps entries without receipts visible in voucher order and distinguishes them from attached bills. Search can combine the project name with a voucher or document type. A voucher search for V2 excludes V20.
+- Project File and Bill Book use the same natural voucher order. Handover PDFs identify their supporting appendix and keep one set of signature lines on the overview.
+- SQLite schema 5 and backup format 2 are unchanged.
+
+## 2.5.1 — Excel import date and duplicate fixes
+
+- Import preview flags matching signed amounts on a reversed day/month for review, preserves genuine Excel calendar dates across display formats, and stops blank-date carry after an unresolved source date. Preview shows the cell format and interpreted calendar date.
+- Import flags a changed amount for review when the date, voucher, description and direction match. Stale duplicate reviews require a fresh preview before any newly importable row can be added. Comparison amounts show the sign of existing adjustments.
+- SQLite schema 5 and backup format 2 are retained from 2.5.0. No historical transactions were edited.
+
+## 2.5.0 — master quality candidate
+
+- Conservative, count-aware import classifications; explicit ambiguous dates, safe blank-date carry and formula/DrCr validation; atomic commit revalidation/replay protection; preserved Undo Import.
+- Fixed nonfinite/zero quantity validation, exact decimal unit rates, General opening Excel round trips and order-dependent transfer duplicate counts. No historical records rewritten.
+- LAN authentication transport tests now reach the real listener; production security gates unchanged.
+- Confirmed single-register Bulk Delete with safety backup and entire-operation History Undo.
+- Preserved Print Bills: voucher index, A4 originals, multipage PDFs, explicit missing/duplicate references, combined ledger report.
+- Project File: independent supporting papers, optional expense links/reused receipt storage, backups/history and composed final handover. Additive schema 4→5 metadata only; existing financial/receipt data retained.
+- Unicode original download names and safe native save names; normal client disconnect handling; build version consistency and existing dependency inclusion.
+- Release/hardware/legacy-fixture gates remain open; see consolidated tracker.
+
+## 2.4.0 — 11 Nov 2026 — Selection, search and filtered exports
+
+Data format 4 (unchanged) · backup format unchanged · **no migration**. The existing `unit` column, unused until now, stores optional units. Full Excel export is unchanged.
+
+### Added
+- **Selection bar:** you can select Amount or Qty cells by click, drag, Ctrl-click, Shift-click, Shift+↑/↓ or Ctrl+A. On a phone, long-press an entry and then tap more entries.
+  - The bar shows Sum, Average, Min and Max. Debits count as negative.
+  - Click any figure to copy it. Ctrl+C copies the values.
+  - Esc or ✕ clears the selection.
+  - All of this is read-only.
+- **Quantities by unit:** quantities are only added within the same unit (bags with bags, never bags with tons).
+  - Entries without a unit are listed separately.
+  - Historical Qty 1 entries with no rate and no unit are labelled "unverified Qty 1". They are never counted and never rewritten.
+- **Optional unit entry:** you can type "50 bags" in any Qty field (quick entry, expense sheet, voucher lines and inline edit). A plain number still works as before.
+- **Summary by Category** (ledger ⋯ menu, or Summary on the selection bar) shows entries, amount, quantity per unit and average rate by category › sub-category. It is read-only, and Copy Table pastes into Excel.
+
+### Improved
+- **Search:**
+  - Words match description, voucher, category and sub-category.
+  - A comma or `|` searches alternatives ("gera, gaira", "brick, bricks"). Variants are never merged.
+  - A number such as `72,500` finds that exact amount.
+  - The footer shows "Filtered total · N of M entries", separate from the selection total.
+- **Exports:**
+  - When a filter is active, Excel and PDF ask whether to export the **Filtered** entries or the **Full register**.
+  - A period export starts with one *Brought forward* balance row. It is not an expense and has no Qty, Dr or Cr.
+  - The closing balance now matches the register (previously the earlier entries were left out of the running total).
+  - Search exports list only the matching entries with their own total, and are labelled *filtered*.
+- **Phone register:** "Show earlier entries" loads older history in steps.
+- **Dates:** after you change an entry's date inline, the list is re-sorted immediately.
+
+## 2.3.1 — 10 Nov 2026 — Audit refinements
+
+Data format 4 (unchanged) · backup format unchanged · no migration. Full audit in `docs/AUDIT_REPORT_2.3.1.md`.
+
+### Fixed
+- **Pressing Enter / Ctrl+Enter twice quickly no longer saves the same expense twice.** This affected Quick Entry, the expense sheet, multi-line vouchers and the dashboard Quick Add.
+- **Default date:** "last used date" now applies only on the same day. With KharchaBook left open overnight, new entries default to today, not yesterday or the previous month.
+- **Day / month change:** when the calendar day changes, the view refreshes once (never while you're typing or have a form open), so "This month" and the default dates follow.
+- **Notifications:** they use the full width of the window. They were limited to half the width and cramped on phones.
+
+### Improved
+- **Unsaved entry recovery:** a half-typed New Expense that was dismissed by accident (or lost when the window closed) is offered once next time, with a Discard option. Only the fields are kept, never attachments; drafts are never saved as transactions and expire after 7 days.
+- **Possible-duplicate notice:** after saving an entry with the same date, amount and description as one already in the register, a "possible duplicate" notice with Undo appears. The entry is always saved.
+- **Reports:** the period list includes every earlier month that has entries.
+- **Backups:**
+  - **Verify** next to each backup does a full test restore in a temporary folder. Your data isn't touched.
+  - Each destination shows how many automatic backups it holds and their size.
+  - New *Keep* options: 5 and 20.
+- **Receipts:** files added on the PC keep their original bytes unless *Compress photos* is ticked. Phone photos are still compressed by default. Replace no longer re-compresses on the PC.
+- **Amounts:** typing decimals shows "Saved as Rs … (whole rupees)".
+
+## 2.3.0 — 10 Nov 2026 — Bills & receipts
+
+Data format: **4** (was 3). The upgrade only adds an `attachments` table; existing data isn't changed. Backup format: **2** (receipts included); encrypted backups use format 3 (streamed).
+
+### Attach bills and receipts
+- Attach JPG, PNG, WEBP photos and PDF files to any expense, several per entry. Attaching is always optional and doesn't slow ordinary entry.
+- **New and edit:** a **Bills & Receipts** section at the bottom of the expense sheet shows the attachment count, thumbnails, file name and size, View, Download and Remove.
+  - Files are previewed before upload and uploaded when you press Save.
+  - You can drag and drop files onto it on the PC.
+- **Remove:** asks for confirmation inline in the tile, without a separate dialog. You can then Undo, or restore the receipt from Recently Deleted for 30 days.
+- **Replace:** done from the viewer. The old file goes to Recently Deleted.
+- **Register:** a 📎 paperclip with a count appears on entries that have receipts. Clicking it opens the viewer. The row menu has **Bills & Receipts…**.
+- **Viewer:** full-screen image or PDF, with "1 of 3" navigation (←/→), **Original size**, **Download** (saved to Downloads, with Show in Folder), Replace and Remove. Esc closes it.
+- **Phone over Wi-Fi:** **Take Photo** opens the camera through the browser's file capture (it doesn't rely on getUserMedia, so it works over the LAN's plain HTTP). **Choose File** picks images or PDFs.
+  - You can take or choose several photos per entry and preview them before upload.
+  - Optional **Compress photos**: long side up to 2,400 px, JPEG 85 %, used only when it saves at least 10 %. Receipts stay readable.
+- **Export Receipts (ZIP):** from the register's ••• menu, for the whole register or the current date range. Files are named by date, voucher and description.
+- **PDF statement:** optional "Mark entries that have receipts". It is off by default; receipts are never embedded in the PDF.
+- **Settings › Data & History › Bills & receipts:** shows storage used and **Check Receipts** (SHA-256 verification of every file). You can remove records whose file is missing.
+
+### Storage and security
+- Files live in `<data>\Attachments\aa\<sha256>.<ext>`, managed by KharchaBook.
+  - Names are content hashes, so names can't collide, uploaded file names can't create unsafe paths, and the same bill attached twice is stored once.
+  - The original file's location is never needed again.
+- Every attachment has a permanent random ID linked to its expense.
+- **Checked on upload:**
+  - real file type from the content, never the extension;
+  - images fully decoded, with a decompression-bomb guard (60 megapixels maximum);
+  - PDFs must be complete; files with launch actions or JavaScript are refused;
+  - 25 MB per file and 30 files per entry.
+- **On disk:** files are written to a temporary name, flushed to disk, checked with SHA-256, then renamed into place before the record is committed.
+- **When viewing:** files are served with nosniff, a same-origin resource policy and (for images) a sandbox CSP.
+- **Phones** must be signed in to view or upload. Checking, cleaning, Download to PC and receipt export are PC-only.
+- **Deleting an entry** keeps its receipts. Restoring the entry brings them back.
+- **Cleanup at start-up:** removals older than 30 days are purged, and files nothing refers to are deleted only after 2 days.
+
+### Backups, transfer and restore
+- **Every backup, Google Drive copy, transfer file and safety copy includes the receipts.**
+  - The database snapshot is taken first, then each referenced file is copied while its SHA-256 is checked.
+  - A missing or changed file **fails the backup with a clear message**. It is never reported as a success.
+  - Free space is checked first; files are written as `.part` and the ZIP is read back.
+- Encrypted backups are now streamed in 4 MB AES-256-GCM chunks, so large receipt collections don't need much memory. Truncated or reordered data is detected. 2.2 encrypted backups still open.
+- **Restore and inspect:**
+  - every receipt is unpacked and its SHA-256 checked;
+  - damaged, incomplete or truncated backups are refused before anything changes;
+  - the preview shows the receipt count.
+- **Replace** copies the files first, then the data that refers to them.
+- **Merge:**
+  - matches receipts by their permanent ID, so merging the same file again adds nothing, and files are deduplicated;
+  - receipts added on the other PC to entries that already exist here come across too;
+  - Undo removes receipts added by the merge.
+- **Older backups:**
+  - 2.2 backups (format 1, no receipts) restore as before;
+  - a backup made by 2.2 *after going back from 2.3* has receipt records but no files. Receipts already on the PC are kept; the others are dropped from the list, so nothing points at a missing file.
+
+### Other
+- Fixed: the amber "Not backed up yet" label didn't have enough contrast in the light theme.
+- The release tool now publishes with the current data format by default.
+
+## 2.2.1 — 10 Nov 2026
+
+Data format: 3 (unchanged). This is the first release delivered through the signed automatic update system.
+
+### Fixed
+- **Description column:** long descriptions now wrap inside the column, including text with no spaces. Each row grows to fit, and the register no longer scrolls sideways (checked at 1456 px and 1100 px wide).
+- **Editing a description in the table:** double-click now shows the whole text in an editor that grows with it. Enter still saves, Esc cancels and Tab moves to the next field, as before. Pasted line breaks become spaces.
+
+### Unchanged
+- Data, settings, all other features and the Excel export. Excel output is compared cell by cell before and after the update and against v1.
+
+### Tests
+- Unit tests that modelled "2.2.0 sees 2.2.1" now pin the app version at 2.2.0.
+
+## 2.2.0 — 10 Nov 2026
+
+Data format: **3** (was 2). The upgrade only adds things. 2.1 can still open and write a 2.2 database after a rollback (tested).
+
+### Desktop window
+- Opens maximized the first time, with the taskbar still showing. After that it remembers its size, position and whether it was maximized.
+- A window that would open off-screen (for example after a monitor was unplugged) is moved back onto the largest display.
+- Only one copy runs. Opening it again brings the existing window to the front.
+- No browser behaviour: the right-click menu, file drops and browser shortcuts (Ctrl+P/S/U and similar) are turned off. Ctrl+F searches and Ctrl+N adds an expense.
+- Edge runs with its own profile and high-DPI awareness. The database is checkpointed when you close the app.
+
+### Categories
+- Fixed default lists for plot/project registers and for general/home registers, plus your own categories.
+- New Settings › Categories screen: add, rename (optionally renaming past entries too, with undo), reorder, turn categories on/off, and delete categories that have never been used.
+- Optional sub-categories, for example Material › Cement.
+- Duplicates are refused within a register type and parent, ignoring capital letters.
+- "Fixed categories only" mode: entries from the PC and phone must use the list. Imports and restores are never blocked.
+- New category picker: search, recently used categories first, and a suggestion from the description.
+- History is never reclassified silently. During the upgrade every category already in use is added to the list as it is (for example a custom 2.1 category "Guard Salary").
+
+### Backups
+- Two destinations, This computer and Google Drive, can run together. Each has its own on/off switch, folder, status and number of copies to keep.
+- One verified SQLite snapshot is written to each destination as follows: check free space, write to a temporary `.part` file, fsync, read it back and check SHA-256, then do an atomic rename and remove old copies.
+- If one destination fails (USB unplugged, Drive not running), the other still completes. The failed one is retried after 5 min, 15 min, 1 h, then 3 h.
+- **A missing folder is no longer re-created silently.** Before, a backup could create a fresh local folder in place of a Drive or USB folder that wasn't available.
+- Schedule: hourly, daily, weekly or off, plus "when closing KharchaBook" (only if something changed) and Back Up Now. Two backup jobs never run at the same time, and backups run in the background.
+- Google Drive status is honest. The app only says "saved in your Drive folder", "waiting", or "upload can't be confirmed". It never claims a backup was uploaded.
+- Optional password protection for backups (AES-256-GCM, key derived with scrypt), chosen per destination and for transfer files. The password is stored protected by Windows (DPAPI) for this Windows user only.
+- 2.1 backup settings are migrated automatically. A cloud folder moves to the Google Drive slot; any other folder stays as "This computer".
+
+### Transfer between PCs
+- Merge preview, now with a choice for each entry changed on both PCs (keep this PC's version or take the backup's), plus a default for the rest.
+- The result screen shows counts: added, updated, already there, duplicates skipped, deleted here (not brought back), conflicts kept, and categories added.
+- Categories and app preferences travel with the data. Settings that belong to one computer never do: window size, backup folders, phone access, update source, backup password.
+- Encrypted transfer files ask for the password before showing the preview.
+- Merging the same file again changes nothing (tested).
+
+### Software updates (new)
+- Signed updates from an update folder (for example a shared Google Drive folder). An HTTPS source is also supported, with the same signatures.
+- Stable and Beta channels, release notes, download progress, and nothing is installed without your permission.
+- Ed25519-signed manifest. The installer is checked by size and SHA-256 after being copied into a private folder, and checked again just before it runs.
+- Refused: unsigned, tampered or wrong-key manifests; changed installers; older versions (no downgrades); replayed older manifests; releases that need a newer data format than the app supports.
+- Installing: a verified pre-update backup, a silent install, then the app re-opens. If the installer fails, the current version re-opens and the failure is reported. You can roll back to the previous version.
+- New `packaging/release_tool.py` (keygen / publish / promote / withdraw / verify) and an administrator guide.
+
+### Faster entry
+- Quick entry has a category picker and a Rate field. Qty × Rate fills in the amount, and recent descriptions fill in the category, sub-category, rate and amount.
+- New preferences: what Enter does (save, or move to the next field), the default date (last used or today), and row density (comfortable or compact).
+- The recent-descriptions list opens when you click or press ↓. It no longer pops up by itself when a form opens.
+- Keyboard flows from 2.1 still work. In vouchers, Enter in Qty jumps to Amount, and Tab reaches Rate.
+
+### Phone access
+- Connection status, a Test Connection button and step-by-step troubleshooting.
+- Phone sign-ins expire after 30 days unused and 90 days at most. Admin actions remain PC-only.
+- If the PC's Wi-Fi address changes, the listener moves to the new address.
+
+### PDF reports
+- New one-page executive summary that always fits on one page (tested with 23 and 3,000 entries).
+- Optional notes on a report and an optional header line.
+- Voucher groups and the total row are kept together across page breaks.
+- Sub-categories appear in statements.
+
+### Excel
+- **Export is unchanged** and checked cell by cell against the original v1 output:
+  - Plot register: `Date | Voucher no. | Discription | Qty | Dr | Cr | Total Amount`
+  - General register: `DATE | DISCRIPTION | AMOUNT | TOTAL`
+- Import guesses categories per register type and never imports the running-total column as an expense.
+
+### Fixes
+- Write requests now answer only after the data is committed (fixes a rare race seen in tests).
+- Undoing a batch now also reverts updates and category renames.
+- Accessibility: two colour-contrast issues fixed. 0 WCAG 2.1 AA violations across 11 screens in light and dark themes.
+- Category picker labels were greyed out by a CSS rule meant for hints. Fixed.
+
+## 2.1.0
+Quality and security update: CSRF and DNS-rebinding fixes, phone access with passcode, backups, transfer, import, history and recovery, onboarding, rollback. See `AUDIT_AND_TEST_REPORT.md`.
+
+## 2.0.0
+Apple-style redesign and Windows installer. The original Excel layout is kept.

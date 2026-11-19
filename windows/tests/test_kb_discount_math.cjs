@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../static/app.js'),'utf8');
+const a=source.indexOf('function discountCalculation('), b=source.indexOf('const parseRate =',a);
+assert(a>=0 && b>a);
+const c=vm.createContext({}); vm.runInContext(source.slice(a,b)+'\nthis.calc=discountCalculation;',c);
+assert.equal(c.calc(100,'percent','10').net,90);
+assert.equal(c.calc(117000,'fixed','5000').net,112000);
+assert.equal(c.calc(100000,'percent','5').net,95000);
+assert.equal(c.calc(100,'percent','0').net,100);
+assert.equal(c.calc(100,'percent','100').net,0);
+assert.equal(c.calc(101,'percent','0.5').net,100);
+assert.equal(c.calc(25000,'fixed','500').net,24500);
+for (const [gross,mode,value] of [[100,'percent','101'],[100,'fixed','101'],[100,'fixed','1.5'],[100,'percent','-1']]) assert.throws(()=>c.calc(gross,mode,value));
+console.log('PASS discount integer arithmetic and invalid inputs');

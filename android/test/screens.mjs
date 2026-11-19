@@ -1,0 +1,164 @@
+// Screen regression: drives every app screen in a real browser engine (Edge, headless) against the real
+// Windows server code with disposable data. Any uncaught script error fails the run.
+// usage: node test/screens.mjs <python.exe> <windows source> <playwright package dir> [app source root]
+// The Android plugins are replaced by test/platform.web.js; everything else is the shipped code.
+import { spawn } from 'node:child_process'; import { createInterface } from 'node:readline'; import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url'; import assert from 'node:assert/strict';
+const here = dirname(fileURLToPath(import.meta.url)), [py, win, pwDir, srcRoot] = process.argv.slice(2);
+const { chromium } = createRequire(import.meta.url)(resolve(pwDir));
+const root = srcRoot ? resolve(srcRoot) : resolve(here, '..'), port = 18993;
+const srv = spawn(py, ['-B', join(here, 'server.py'), win, '127.0.0.1'], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', NO_PROXY: 'localhost,127.0.0.1' } });
+const lines = createInterface({ input: srv.stdout })[Symbol.asyncIterator](), next = async () => JSON.parse((await lines.next()).value);
+const { port: pcPort } = await next(), PC = `http://127.0.0.1:${pcPort}`;
+const pc = async (m, p, b) => (await fetch(PC + p, { method: m, headers: { 'X-KB': '1', 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })).json();
+const prev = spawn(process.execPath, ['--no-warnings', join(root, 'test/preview.mjs'), String(port)], { stdio: ['ignore', 'pipe', 'inherit'] });
+await new Promise(r => prev.stdout.once('data', r));
+const plot = (await pc('POST', '/api/ledgers', { name: 'Sample Plot 883', type: 'plot', opening: 100000 })).id;
+const home = (await pc('POST', '/api/ledgers', { name: 'Sample Home', type: 'general', opening: 0 })).id;
+for (const [d, a, v] of [['Bricks', 45000, 'V1'], ['Steel', 245000, 'V2'], ['Cement 50 bags', 62500, 'V3']]) await pc('POST', '/api/expenses', { ledger_id: plot, date: '2026-11-10', description: d, amount: a, voucher: v, category: 'Material', rate: d.startsWith('Cement') ? 1250 : null, unit: d.startsWith('Cement') ? 'bag' : '' });
+
+const browser = await chromium.launch({ channel: 'msedge' }), page = await browser.newPage({ viewport: { width: 392, height: 850 } });
+const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
+const text = async (s = '#app') => page.locator(s).innerText(), settle = () => page.waitForTimeout(350);
+const upToDate = () => page.waitForFunction(() => /Synced to Windows/.test(document.querySelector('#syncBar')?.innerText || ''), null, { timeout: 20000 });
+const offline = on => fetch(`http://127.0.0.1:${port}/offline?on=${on ? 1 : 0}`);
+let n = 0, failed = false; const t = async (name, fn) => { if (failed) return; try { await fn(); assert.deepEqual(errors, [], 'script errors'); n++; console.log('PASS  ' + name); } catch (e) { failed = true; console.log('FAIL  ' + name + '\n      ' + String(e.message || e).split('\n').slice(0, 6).join('\n      ')); } };
+
+await page.goto(`http://127.0.0.1:${port}/`); await page.waitForSelector('#hSet');
+await t('start screen when not paired', async () => { assert.match(await text(), /Not paired with a computer/); assert.match(await text(), /No registers yet/); });
+await t('settings: scanner fallback guidance, invalid QR feedback, and successful QR pairing', async () => {
+  await page.click('#hSet'); await settle(); const s = await text(); for (const k of ['COMPUTER', 'ON THIS PHONE', 'SOFTWARE UPDATES', 'KharchaBook Lite 1.']) assert.ok(s.includes(k), k);
+  assert.equal(await page.locator('#uPc').isDisabled(), true, 'computer update check is off until paired');
+  srv.stdin.write('pair\n'); const { text: code } = await next();
+  await page.click('#sScan'); await page.waitForSelector('#sAltScan'); assert.match(await text('#layer'), /QR code was not scanned/);
+  await page.evaluate(() => { window.__pairText = 'not a code'; });
+  await page.click('#sAltScan'); await page.waitForSelector('#toast div.bad'); assert.match(await text('#toast'), /not a KharchaBook pairing code/);
+  await page.evaluate(code => { window.__pairText = code; }, code);
+  await page.click('#sScan'); await upToDate();
+  assert.match(await text(), /Test PC/); assert.equal(await page.locator('#uPc').isDisabled(), false);
+});
+await t('a mistyped PIN displays a different confirmation number and cannot register', async () => {
+  const session = await pc('POST', '/api/lan/sync/pair');
+  const { code } = await pc('POST', '/api/lan/sync/pin', {id:session.id});
+  const before = (await pc('GET', '/api/lan')).sync_devices.length;
+  await page.evaluate(base => { window.__pairComputers = [base]; }, PC);
+  await page.click('#sPin'); await page.fill('#pT', (Number(code[0]) + 1) % 10 + code.slice(1)); await page.click('#pOk');
+  await page.waitForSelector('#pConfirm');
+  const r = await pc('POST', '/api/lan/sync/pin-status', { id: session.id });
+  assert.notEqual((await text('#layer .pair-match')).replace(/\s/g, ''), r.match);
+  await pc('POST', '/api/lan/sync/pin-decide', { id: r.id, approve: false });
+  await page.click('#pConfirm');
+  await page.waitForFunction(() => document.querySelector('#pWait')?.textContent?.length > 0);
+  assert.equal((await pc('GET', '/api/lan')).sync_devices.length, before);
+  await page.click('#layer [data-close]');
+  await pc('POST', '/api/lan/sync/cancel', {id:session.id});
+});
+await t('PIN pairs only after matching codes and desktop approval', async () => {
+  const session = await pc('POST', '/api/lan/sync/pair');
+  assert.match(session.qr, /^data:image\/png;base64,iVBOR/);
+  const { code } = await pc('POST', '/api/lan/sync/pin', {id:session.id});
+  await page.evaluate(base => { window.__pairComputers = [base]; }, PC);
+  await page.click('#sPin'); await page.fill('#pT', code); await page.click('#pOk');
+  await page.waitForSelector('#pConfirm');
+  const confirmation = await pc('POST', '/api/lan/sync/pin-status', { id: session.id });
+  assert.equal(confirmation.state, 'confirm');
+  assert.equal((await text('#layer .pair-match')).replace(/\s/g, ''), confirmation.match);
+  await page.click('#pConfirm');
+  await page.waitForFunction(() => /Waiting for approval/.test(document.querySelector('#pWait')?.textContent));
+  await pc('POST', '/api/lan/sync/pin-decide', { id: confirmation.id, approve: true });
+  await page.click('#pConfirm'); await page.waitForSelector('#pConfirm', {state:'hidden'}); await upToDate();
+  assert.equal((await pc('POST', '/api/lan/sync/pin-status', { id: session.id })).state, 'connected');
+});
+await t('settings: computer has no update files -> clear message, no error', async () => { await page.click('#uPc'); await page.waitForFunction(() => /no Android update files/.test(document.querySelector('#uState').textContent)); });
+await t('registers: grouped Plot / General with computer totals', async () => {
+  await page.click('#sBack'); await settle(); const s = await text(); assert.match(s, /PLOT REGISTERS[\s\S]*Sample Plot 883[\s\S]*3 entries on computer[\s\S]*Rs 452,500/); assert.match(s, /GENERAL REGISTERS[\s\S]*Sample Home/);
+});
+await t('register: list, totals, search by word / amount / either-or', async () => {
+  await page.click('[data-l] >> nth=0'); await page.waitForSelector('#lAdd'); await upToDate(); assert.match(await text(), /On the computer \(confirmed\)\s*Rs 452,500/);
+  if (process.env.KB_UI_CAPTURE) {
+    await page.screenshot({ path: process.env.KB_UI_CAPTURE, fullPage: true });
+    if (process.env.KB_UI_CAPTURE_ONLY === '1') {
+      await browser.close(); prev.kill(); srv.stdin.write('quit\n');
+      process.exit(0);
+    }
+  }
+  for (const [q, want] of [['steel', 1], ['62500', 1], ['bricks, steel', 2], ['zzz', 0]]) { await page.fill('#lQ', q); await page.waitForTimeout(500); assert.equal(await page.locator('#lList [data-e]').count(), want, q); }
+  await page.fill('#lQ', ''); await page.waitForTimeout(500);
+});
+await t('register: compact sort and creation-date controls remain reachable on narrow screens', async () => {
+  for (const width of [360, 392, 412]) {
+    await page.setViewportSize({ width, height: 850 }); await settle();
+    const layout = await page.evaluate(() => {
+      const group = document.querySelector('.register-controls'), rect = el => { const r=el.getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width}; };
+      return {scrollWidth:document.documentElement.scrollWidth, clientWidth:document.documentElement.clientWidth,
+        group:rect(group), controls:[...group.querySelectorAll('.register-control')].map(el=>({label:rect(el.querySelector('span')),select:rect(el.querySelector('select'))}))};
+    });
+    assert.equal(layout.controls.length, 2, 'both controls remain present');
+    assert.ok(layout.scrollWidth <= layout.clientWidth + 1, `${width}px register has no horizontal overflow`);
+    for (const row of layout.controls) {
+      assert.ok(row.label.left >= 0 && row.select.right <= width, `${width}px label and selector stay onscreen`);
+      assert.ok(row.select.width >= 140, `${width}px selector remains usable`);
+    }
+  }
+  await page.setViewportSize({ width: 392, height: 850 });
+  await page.selectOption('#lOrder','recent'); await page.selectOption('#lAdded','week'); await settle();
+  assert.equal(await page.locator('#lList [data-e]').count(),3,'Last 7 days still filters register entries');
+  assert.match(await text(),/3 matching · net Rs 352,500/);
+  await page.selectOption('#lOrder','date'); await page.selectOption('#lAdded',''); await settle();
+  assert.equal(await page.locator('#lList [data-e]').count(),3,'All entries restores the full register');
+});
+await t('NEW ENTRY OPENS (regression for "Cannot access \'neutral\' before initialization")', async () => {
+  await page.click('#lAdd');
+  await page.waitForSelector('#eSave, #app .notice.bad', { timeout: 4000 });
+  assert.ok(await page.locator('#eSave').isVisible(), 'New Entry failed: ' + await text('#app'));
+  await settle();
+  assert.equal(errors.length, 0, errors.join(' | ')); assert.match(await text(), /New entry · Sample Plot 883/);
+});
+await t('categories: neutral default, sub-categories follow the category, suggestion fills fields', async () => {
+  const cats = await page.locator('#c0 option').allInnerTexts(); assert.ok(cats.length > 3, 'category list from the computer');
+  const def = await page.inputValue('#c0'); assert.ok(/^(other|others|misc|miscellaneous|general)$/i.test(def) || !cats.some(c => /^(other|others|misc|miscellaneous|general)$/i.test(c)), 'default is neutral when one exists: ' + def);
+  const withSubs = (await pc('GET', '/api/meta?ledger=' + plot)).tree.find(c => c.subs.length);
+  await page.selectOption('#c0', withSubs.name); await settle(); assert.deepEqual((await page.locator('#s0 option').allInnerTexts()).slice(1), withSubs.subs);
+  await page.fill('#d0', 'Cement 50 bags'); await settle(); assert.equal(await page.inputValue('#c0'), 'Material'); assert.equal(await page.inputValue('#u0'), 'bag'); assert.equal(await page.inputValue('#r0'), '1250');
+});
+await t('entry form: reserved voucher chips, qty x rate, multi-line, adjustment, receipt, validation, save', async () => {
+  const chips = await page.locator('[data-v]').allInnerTexts(); assert.deepEqual(chips.slice(0, 5), ['V4', 'V5', 'V6', 'V7', 'V8']); assert.equal(await page.inputValue('#eV'), 'V4');
+  await page.fill('#q0', '50'); assert.equal(await page.inputValue('#a0'), '62500');
+  await page.click('#eAddLine'); await settle(); await page.fill('#d1', ''); await page.fill('#a1', '1500'); await page.click('#eSave'); await settle(); assert.match(await text('#eErr'), /Line 2: Please enter a description/);
+  await page.fill('#d1', 'Cartage'); await page.click('#eAddLine'); await settle(); await page.fill('#d2', 'Return of bags'); await page.fill('#a2', '400'); await page.click('.line >> nth=2 >> [data-dir=adjustment]'); await settle();
+  assert.match(await text('#eSave'), /Save 3 lines[\s\S]*Rs 63,600/);
+  await page.click('#eCam'); await page.waitForSelector('#eThumbs .thumb'); await page.waitForFunction(() => !document.querySelector('#eSave').disabled);
+  await page.click('#eSave'); await page.waitForSelector('#lAdd'); await upToDate(); await page.waitForFunction(() => !/sending/.test(document.querySelector('#app').innerText));
+  const s = await text(); assert.match(s, /Rs 516,100/); assert.match(s, /1 receipt/); assert.match(s, /From this phone/);
+  const rows = (await pc('GET', '/api/ledger/' + plot)).items; assert.equal(rows.filter(r => r.voucher === 'V4').length, 3); assert.equal(rows.length, 6);
+});
+await t('entry detail sheet for a confirmed entry is read-only', async () => {
+  await page.locator('#lList [data-e]').filter({hasText:'Bricks'}).first().click(); await page.waitForSelector('#layer .sheet'); const s = await text('#layer'); assert.match(s, /On the computer/); assert.equal(await page.locator('#dCommittedEdit, #dDel').count(),0);
+  await page.click('#layer [data-close]'); await settle();
+});
+await t('computer offline: save without a number, edit, give a voucher number, delete; nothing is lost', async () => {
+  await offline(true); await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.click('[data-v=""]'); await page.fill('#d0', 'Offline typo'); await page.fill('#a0', '10'); await page.click('#eSave'); await page.waitForSelector('#lAdd'); await settle();
+  let s = await text(); assert.match(s, /Voucher number pending/); assert.match(s, /Saved locally|Waiting for Windows confirmation/); assert.match(s, /Expected total after sync \(1 phone entry\)\s*Rs 516,110/);
+  await page.click('#lList [data-e] >> nth=0'); await page.click('#dEdit'); await page.waitForSelector('#eSave'); assert.match(await text(), /Edit entry/); assert.equal(await page.inputValue('#d0'), 'Offline typo');
+  await page.fill('#d0', 'Offline fixed'); await page.fill('#a0', '25'); await page.click('#eSave'); await page.waitForSelector('#lAdd'); await settle(); assert.match(await text(), /Offline fixed[\s\S]*Rs 25/);
+  await page.click('#lList [data-e] >> nth=0'); await page.click('#dV'); await page.click('#layer [data-v] >> nth=0'); const v = await page.inputValue('#vIn'); await page.click('#vOk'); await settle(); assert.ok((await text()).includes(v));
+  await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.fill('#d0', 'Delete me'); await page.fill('#a0', '5'); await page.click('#eSave'); await page.waitForSelector('#lAdd'); await settle();
+  await page.click('#lList [data-e] >> nth=0'); await page.click('#dDel'); await page.click('#cfYes'); await settle(); assert.ok(!(await text()).includes('Delete me'));
+  await offline(false); await page.click('#syncBtn'); await upToDate(); const rows = (await pc('GET', '/api/ledger/' + plot)).items;
+  assert.equal(rows.filter(r => r.description === 'Offline fixed' && r.amount === 25 && r.voucher === v).length, 1); assert.ok(!rows.some(r => r.description === 'Delete me' || r.description === 'Offline typo'));
+});
+await t('General register: no voucher field, new entry opens and saves', async () => {
+  await page.click('#lBack'); await settle(); await page.click('[data-l] >> nth=1'); await page.waitForSelector('#lAdd'); await page.click('#lAdd'); await page.waitForSelector('#eSave');
+  assert.equal(await page.locator('#eV').count(), 0); assert.ok((await page.locator('#c0 option').count()) > 3);
+  await page.fill('#d0', 'Groceries'); await page.fill('#a0', '4321'); await page.click('#eSave'); await page.waitForSelector('#lAdd'); await upToDate();
+  assert.equal((await pc('GET', '/api/ledger/' + home)).items.length, 1);
+});
+await t('discard prompt and back navigation', async () => {
+  await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.fill('#d0', 'abandon'); await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
+  await page.click('#lBack'); await settle(); assert.match(await text(), /PLOT REGISTERS/); assert.equal((await pc('GET', '/api/ledger/' + home)).items.length, 1);
+});
+await t('no horizontal overflow on any main screen at phone width', async () => {
+  for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
+});
+console.log(failed ? '\nSTOPPED AT FIRST FAILURE' + (errors.length ? '\n  script errors: ' + errors.join(' | ') : '') : `\nALL ${n} PASSED`);
+await browser.close(); srv.stdin.write('quit\n'); srv.stdin.end(); prev.kill(); setTimeout(() => { try { srv.kill(); } catch (e) {} process.exit(failed ? 1 : 0); }, 400);

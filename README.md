@@ -1,1 +1,2 @@
 # KHARCHABOOK-LITE
+Release instructions: [RELEASE_GUIDE.md](RELEASE_GUIDE.md).

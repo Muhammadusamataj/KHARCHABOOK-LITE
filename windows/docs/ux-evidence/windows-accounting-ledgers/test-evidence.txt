@@ -1,0 +1,28 @@
+Windows accounting ledgers — focused verification (2026-11-19)
+Branch: codex/windows-accounting-ledgers
+Base: codex/windows-payables @ aaf368372da09d90777c89ec21ae62791d3d7cdd
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-accounting-e2e
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile accounting.py app.py backup.py payables.py store.py tests/test_accounting.py
+PASS python -m unittest discover -s tests -p test_accounting.py -v
+  Ran 5 tests, OK (run 1)
+  Ran 5 tests, OK (run 2)
+  - automatic codes, rename, inactive references, concurrent creation
+  - account ledger opening/backdated rows/exports
+  - party master, reviewed mapping, running balance, advances
+  - unpaid bill -> payment link -> retry -> edit -> unlink, no double count
+  - backup Verify/Replace/Merge, receipt SHA-256, repeated Merge idempotency
+PASS python -m unittest discover -s tests -p test_payables.py -v
+  Ran 8 tests, OK
+PASS node --check static/accounting.js static/app.js static/payables.js static/features.js
+PASS QP_DISPOSABLE=1 node tests/e2e_accounting.cjs
+  PASS Edge Accounting UI: stable COA codes, category review, account ledger/export,
+  party master, payment source selector, party ledger and reviewed Merge
+
+One earlier focused run exposed an intermittent UNIQUE constraint when two read paths
+created the same category proposal. Proposal inserts were changed to ON CONFLICT DO NOTHING;
+the party-name proposal received the same protection. Two consecutive accounting runs then passed.
+
+The full historical suite was not repeated for these UI-only follow-ups. No production data,
+installed application, signing key, protected backup, release publication or merge was touched.

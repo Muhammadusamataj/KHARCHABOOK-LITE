@@ -1,0 +1,831 @@
+/* Accounting workspace: Chart of Accounts, account/party ledgers and reviewed mappings.
+   Extends the existing Quiet Precision shell without replacing registers or receipts. */
+(function(){
+'use strict';
+const K = window.KB;
+if (!K) return;
+const {$, $$, esc, money, api, openSheet, closeSheet, toast, today, nf, fdateShort} = K;
+const POST = body => ({method:'POST', body:JSON.stringify(body)});
+const op = () => crypto.randomUUID().replaceAll('-', '');
+const SECTIONS = [
+  ['accounts','Chart of Accounts'], ['opening','Opening Balances'], ['account-ledger','Account Ledger'],
+  ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'], ['balance-sheet','Balance Sheet'], ['project-report','Project Report'], ['journal-correction','Journal Corrections'],
+  ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review']
+];
+const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement:'Payment',
+  settlement_unlink:'Corrected link', advance:'Advance', bill_correction:'Bill correction',
+  opening_balance:'Reviewed opening balance', opening_balance_reversal:'Opening balance correction',
+  invoice:'Customer invoice', invoice_correction:'Invoice correction', invoice_repost:'Invoice repost',
+  receipt:'Customer receipt', receipt_unlink:'Corrected receipt link',
+  credit:'Customer credit note', credit_reversal:'Credit note reversal',
+  cash_bank_transfer:'Cash/bank transfer', cash_bank_transfer_reversal:'Cash/bank transfer reversal',
+  journal_reversal:'Reviewed journal reversal'};
+const KIND_LABELS = {bill:'Bill', payment:'Payment', refund:'Refund', advance:'Advance',
+  advance_reversal:'Advance returned', invoice:'Invoice', receipt:'Receipt',
+  credit:'Credit note', credit_reversal:'Credit reversed',
+  cash_bank_transfer:'Transfer', cash_bank_transfer_reversal:'Transfer reversed'};
+let stateCache = null;
+let journalRows = [];
+let currentState = {accounts:[], parties:[], mappings:[], party_mappings:[], opening_balances:[]};
+
+function qs(params){
+  return new URLSearchParams(Object.entries(params).filter(([,v]) => v !== '' && v !== null && v !== undefined)).toString();
+}
+function moneyText(value){ return value == null ? '—' : money(value); }
+function chip(text, tone){
+  return '<span class="ac-chip ' + esc(tone || 'neutral') + '">' + esc(text) + '</span>';
+}
+async function accountingState(force){
+  if (force || !stateCache) stateCache = await api('accounting/state');
+  currentState = stateCache;
+  return stateCache;
+}
+K.accountingState = accountingState;
+
+function postingAccounts(list, {includeInactive=false, allowGrouping=false}={}){
+  return (list || []).filter(a => (includeInactive || a.active) && (allowGrouping || !a.grouping));
+}
+function accountOptions(list, selected='', placeholder='Choose an account', opts={}){
+  const rows = postingAccounts(list, opts);
+  return '<option value="">' + esc(placeholder) + '</option>' + rows.map(a =>
+    '<option value="' + esc(a.id) + '"' + (a.id === selected ? ' selected' : '') + '>' +
+    esc(a.code + ' · ' + a.name + (a.active ? '' : ' · inactive')) + '</option>').join('');
+}
+function partyOptions(list, selected='', placeholder='Choose a party', includeInactive=true){
+  const rows = (list || []).filter(p => includeInactive || p.active);
+  return '<option value="">' + esc(placeholder) + '</option>' + rows.map(p =>
+    '<option value="' + esc(p.id) + '"' + (p.id === selected ? ' selected' : '') + '>' +
+    esc(p.code + ' · ' + p.name + (p.active ? '' : ' · inactive')) + '</option>').join('');
+}
+K.accountingAccountOptions = accountOptions;
+K.accountingPartyOptions = partyOptions;
+
+function openSection(section, id, extra){
+  const params = {view:'accounting', section};
+  if (id) params.id = id;
+  Object.assign(params, extra || {});
+  history.pushState({}, '', '?' + qs(params));
+  K.render();
+}
+K.openAccounting = openSection;
+
+function emptyState(message, action){
+  return '<div class="ac-empty"><span>' + K.I.info + '</span><p>' + esc(message) + '</p>' +
+    (action || '') + '</div>';
+}
+function tableWrap(head, body, label){
+  return '<div class="tbl-wrap"><table class="tbl ac-table" aria-label="' + esc(label) + '"><thead><tr>' + head +
+    '</tr></thead><tbody>' + body + '</tbody></table></div>';
+}
+function summaryCards(cards){
+  return '<div class="ac-summary">' + cards.map(([label,value,note]) =>
+    '<div class="ac-summary-card"><span>' + esc(label) + '</span><strong>' + esc(value) + '</strong>' +
+    (note ? '<small>' + esc(note) + '</small>' : '') + '</div>').join('') + '</div>';
+}
+function filterBar(inner){
+  return '<form class="toolbar ac-filters" id="acFilters">' + inner +
+    '<button type="submit" class="btn primary" id="acApply">Apply</button>' +
+    '<button type="button" class="btn" id="acReset">Reset</button></form>';
+}
+function bindFilterBar(section, extra){
+  const form = $('#acFilters');
+  if (!form) return;
+  form.onsubmit = event => {
+    event.preventDefault();
+    const details = {from:$('#acFrom')?.value || '', to:$('#acTo')?.value || ''};
+    if ($('#acAsOf')) details.as_of = $('#acAsOf').value;
+    if ($('#acAccount')) details.id = $('#acAccount').value;
+    if ($('#acParty')) details.id = $('#acParty').value;
+    if ($('#acLedger')) details.ledger = $('#acLedger').value;
+    if ($('#acKind')) details.kind = $('#acKind').value;
+    if ($('#acReview')) details.review = $('#acReview').checked ? '1' : '';
+    openSection(section, details.id, {...extra, ...Object.fromEntries(Object.entries(details).filter(([k]) => k !== 'id'))});
+  };
+  $('#acReset').onclick = () => openSection(section, '', {});
+}
+function registerOptions(selected=''){
+  return '<option value="">All registers</option>' + (K.S.ledgers || []).map(l =>
+    '<option value="' + esc(l.id) + '"' + (l.id === selected ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('');
+}
+function dateFilters(from, to){
+  return '<div class="field ac-date"><label for="acFrom">From</label><input class="input" type="date" id="acFrom" value="' + esc(from || '') + '"></div>' +
+    '<div class="field ac-date"><label for="acTo">To</label><input class="input" type="date" id="acTo" value="' + esc(to || '') + '"></div>';
+}
+
+async function viewAccounting(route){
+  if (K.info.remote) return '<div class="qp-accounting-page"><div class="page-head"><div>' +
+    '<div class="qp-accounting-overline">BOOKS / ACCOUNTING</div><h1 class="title">Accounts<span class="qp-title-accent">.</span></h1>' +
+    '<div class="subtitle">Chart of Accounts and ledgers stay on the host computer.</div></div></div>' +
+    emptyState('Ask the person at the host computer to open Accounts. Phone access remains read-only for these books.') + '</div>';
+  if (!(K.S.ledgers || []).length) { try { await K.loadLedgers(); } catch(e){} }
+  const params = new URLSearchParams(location.search);
+  const section = SECTIONS.some(s => s[0] === params.get('section')) ? params.get('section') : 'accounts';
+  const state = await accountingState();
+  currentState = state;
+  const body = section === 'account-ledger' ? await accountLedgerHtml(route, params, state)
+    : section === 'trial-balance' ? await trialBalanceHtml(params)
+    : section === 'profit-loss' ? await profitLossHtml(params)
+    : section === 'balance-sheet' ? await balanceSheetHtml(params)
+    : section === 'project-report' ? await projectReportHtml(params)
+    : section === 'journal-correction' ? await journalCorrectionHtml(params)
+    : section === 'party-ledger' ? await partyLedgerHtml(route, params, state)
+    : section === 'parties' ? partiesHtml(state)
+    : section === 'review' ? reviewHtml(state)
+    : section === 'opening' ? openingHtml(state)
+    : accountsHtml(state);
+  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + (section === 'balance-sheet' ? ' qp-balance-sheet' : '') + (section === 'project-report' ? ' qp-project-report' : '') + (section === 'journal-correction' ? ' qp-journal-correction' : '') + '" data-ac-page="' + esc(section) + '">' +
+    '<div class="page-head qp-accounting-heading"><div><div class="qp-accounting-overline">BOOKS / ACCOUNTING</div>' +
+    '<h1 class="title">Accounts<span class="qp-title-accent">.</span></h1>' +
+    '<div class="subtitle">Stable accounts, reviewed parties and ledgers that keep every original voucher visible.</div></div>' +
+    '<div class="actions">' + (K.info.remote ? chip('Host computer only','warn') :
+      '<button class="btn" data-ac-section="review">Mapping Review</button>' +
+      '<button class="btn primary" data-ac-new="' + (section === 'parties' ? 'party' : section === 'opening' ? 'opening' : 'account') + '">' +
+      (section === 'parties' ? 'New party' : section === 'opening' ? 'Review opening balance' : 'New account') + '</button>') + '</div></div>' +
+    '<nav class="ac-tabs" role="tablist" aria-label="Accounting sections">' + SECTIONS.map(([key,label]) =>
+      '<button type="button" role="tab" data-ac-section="' + key + '"' + (key === section ? ' aria-selected="true"' : '') +
+      '>' + esc(label) + '</button>').join('') + '</nav>' +
+    '<section class="ac-body" aria-label="' + esc(SECTIONS.find(s => s[0] === section)[1]) + '">' + body + '</section></div>';
+}
+
+viewAccounting.after = () => {
+  const page = $('.qp-accounting-page');
+  const section = page?.dataset.acPage;
+  $$('[data-ac-section]', page).forEach(button => button.onclick = () => openSection(button.dataset.acSection));
+  $$('[data-ac-new]', page).forEach(button => button.onclick = () => {
+    if (button.dataset.acNew === 'party') partySheet(null, currentState);
+    else if (button.dataset.acNew === 'opening') openingSheet(null, currentState);
+    else accountSheet(null, currentState);
+  });
+  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : section === 'balance-sheet' ? 'balance-sheet' : section === 'project-report' ? 'project-report' : section === 'journal-correction' ? 'journal-correction' : 'accounts');
+  bindAccountingActions();
+};
+K.views.accounting = viewAccounting;
+
+function accountsHtml(state){
+  const rows = state.accounts.map(a =>
+    '<tr><td data-label="Code"><b>' + esc(a.code) + '</b></td>' +
+    '<td data-label="Account">' + (a.grouping ? '<b>' : '') + esc(a.name) + (a.grouping ? '</b>' : '') +
+    (a.parent_name ? '<small>' + esc(a.parent_name) + '</small>' : '') + '</td>' +
+    '<td data-label="Type">' + esc(a.account_type) + '</td>' +
+    '<td data-label="Normal">' + esc(a.normal_balance) + '</td>' +
+    '<td data-label="Role">' + chip(a.grouping ? 'Group' : 'Posting', a.grouping ? 'group' : 'post') + '</td>' +
+    '<td data-label="Status">' + chip(a.active ? 'Active' : 'Inactive', a.active ? 'good' : 'warn') + '</td>' +
+    '<td data-label="Actions"><div class="actions">' +
+    '<button type="button" class="btn sm" data-ac-account="' + esc(a.id) + '">Ledger</button>' +
+    (a.grouping ? '' : '<button type="button" class="btn sm" data-ac-opening-for="' + esc(a.id) + '">Opening</button>') +
+    '<button type="button" class="btn sm" data-ac-edit-account="' + esc(a.id) + '">Edit</button></div></td></tr>').join('');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">CHART OF ACCOUNTS</span>' +
+    '<h2>Every account has a stable identity.</h2><p>Codes are assigned once and never reused. Rename an account without moving its history; deactivate it instead of deleting a referenced account.</p></div>' +
+    '<div class="ac-count">' + nf.format(state.accounts.length) + '<span>accounts</span></div></div>' +
+    tableWrap('<th>Code</th><th>Account</th><th>Type</th><th>Normal</th><th>Role</th><th>Status</th><th>Actions</th>',
+      rows, 'Chart of Accounts');
+}
+
+function openingHtml(state){
+  const rows = (state.opening_balances || []).map(row =>
+    '<tr><td data-label="Account"><b>' + esc(row.account_code) + '</b> · ' + esc(row.account_name) + '</td>' +
+    '<td data-label="As of">' + esc(fdateShort(row.effective_date)) + '</td>' +
+    '<td data-label="Side">' + chip(row.side === 'debit' ? 'Debit' : 'Credit', row.side === 'debit' ? 'post' : 'group') + '</td>' +
+    '<td data-label="Amount"><b>' + moneyText(row.amount) + '</b></td>' +
+    '<td data-label="Review">' + esc(row.note || 'Reviewed opening balance') +
+    (row.reviewed_at ? '<small>' + esc(row.reviewed_at.slice(0,10)) + '</small>' : '') + '</td>' +
+    '<td data-label="Revision">' + esc('#' + row.revision) + '</td>' +
+    '<td data-label="Action"><button type="button" class="btn sm" data-ac-edit-opening="' + esc(row.id) + '">Correct</button></td></tr>').join('');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">OPENING BALANCES</span>' +
+    '<h2>Opening balances are reviewed, never guessed.</h2><p>Each saved balance posts one balanced journal against a visible reconciliation counterpart. A correction reverses the earlier review instead of overwriting it.</p></div>' +
+    '<div class="ac-count">' + nf.format((state.opening_balances || []).length) + '<span>reviewed</span></div></div>' +
+    '<div class="ac-card"><h3>Reviewed balances <span>' + nf.format((state.opening_balances || []).length) + '</span></h3>' +
+    tableWrap('<th>Account</th><th>As of</th><th>Side</th><th>Amount</th><th>Review note</th><th>Revision</th><th>Action</th>',
+      rows || '<tr><td colspan="7">No reviewed opening balances yet. Choose an account and record the amount the owner has confirmed.</td></tr>',
+      'Reviewed opening balances') + '</div>' +
+    '<p class="faint ac-footnote">No cash, capital or balancing entry is inferred from register totals. The counterpart account exists only to keep each reviewed posting visible and balanced.</p>';
+}
+
+function partiesHtml(state){
+  const rows = state.parties.map(p =>
+    '<tr><td data-label="Code"><b>' + esc(p.code) + '</b></td>' +
+    '<td data-label="Party">' + esc(p.name) + (p.market ? '<small>' + esc(p.market) + '</small>' : '') + '</td>' +
+    '<td data-label="Type">' + esc(p.kind) + '</td>' +
+    '<td data-label="Contact">' + esc([p.contact,p.mobile].filter(Boolean).join(' · ') || '—') + '</td>' +
+    '<td data-label="Status">' + chip(p.active ? 'Active' : 'Inactive', p.active ? 'good' : 'warn') + '</td>' +
+    '<td data-label="Actions"><div class="actions">' +
+    '<button type="button" class="btn sm" data-ac-party="' + esc(p.id) + '">Ledger</button>' +
+    '<button type="button" class="btn sm" data-ac-edit-party="' + esc(p.id) + '">Edit</button></div></td></tr>').join('');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">PARTY MASTER</span>' +
+    '<h2>One reviewed identity per party.</h2><p>Same-name entries are only proposals. A party is attached to a bill or payment after a person reviews the free-text name.</p></div>' +
+    '<div class="ac-count">' + nf.format(state.parties.length) + '<span>parties</span></div></div>' +
+    tableWrap('<th>Code</th><th>Party</th><th>Type</th><th>Contact</th><th>Status</th><th>Actions</th>',
+      rows || '<tr><td colspan="6">No parties yet. Add one, or review a proposed name on the Mapping Review tab.</td></tr>',
+      'Party master');
+}
+
+function reviewHtml(state){
+  const accounts = postingAccounts(state.accounts);
+  const accountRows = state.mappings.map((m,index) =>
+    '<tr><td data-label="Source">' + esc(m.category || 'Unclassified') +
+    (m.subcategory ? '<small>' + esc(m.subcategory) + '</small>' : '') +
+    (m.plot_acquisition ? '<small>Plot acquisition</small>' : '') + '</td>' +
+    '<td data-label="Register">' + esc(m.scope) + '</td>' +
+    '<td data-label="Entries">' + nf.format(m.count) + '</td>' +
+    '<td data-label="Suggested">' + esc(m.account_name) + '</td>' +
+    '<td data-label="Status">' + chip(m.status, m.status === 'reviewed' ? 'good' : 'warn') + '</td>' +
+    '<td data-label="Review"><select class="input ac-inline" data-ac-map-account="' + index + '">' +
+    accountOptions(accounts, m.account_id, 'Choose posting account') + '</select></td>' +
+    '<td data-label="Action"><button type="button" class="btn sm primary" data-ac-save-map="' + index + '">Save</button></td></tr>').join('');
+  const partyRows = state.party_mappings.map((m,index) =>
+    '<tr><td data-label="Saved name">' + esc(m.source_value) + '</td>' +
+    '<td data-label="Status">' + chip(m.status, m.status === 'reviewed' ? 'good' : 'warn') + '</td>' +
+    '<td data-label="Review"><select class="input ac-inline" data-ac-map-party="' + index + '">' +
+    partyOptions(state.parties, m.party_id, 'Choose one party', false) + '</select></td>' +
+    '<td data-label="Action"><button type="button" class="btn sm primary" data-ac-save-party="' + index + '">Save</button></td></tr>').join('');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">REVIEW QUEUE</span>' +
+    '<h2>Nothing is posted from a guess.</h2><p>Category proposals and same-name party matches stay unresolved until saved here. Reviewed choices never rewrite the original entry.</p></div></div>' +
+    '<div class="ac-card"><h3>Category classification <span>' + nf.format(state.mappings.length) + '</span></h3>' +
+    tableWrap('<th>Saved category</th><th>Register type</th><th>Entries</th><th>Suggested account</th><th>Status</th><th>Posting account</th><th>Action</th>',
+      accountRows || '<tr><td colspan="7">No historical categories to review yet.</td></tr>', 'Category mapping review') + '</div>' +
+    '<div class="ac-card"><h3>Free-text party names <span>' + nf.format(state.party_mappings.length) + '</span></h3>' +
+    tableWrap('<th>Saved name</th><th>Status</th><th>Party master record</th><th>Action</th>',
+      partyRows || '<tr><td colspan="4">No saved party names are waiting for review.</td></tr>', 'Party mapping review') + '</div>';
+}
+
+async function accountLedgerHtml(route, params, state){
+  const accountId = params.get('id') || postingAccounts(state.accounts, {includeInactive:true, allowGrouping:true})[0]?.id || '';
+  const filters = {account_id:accountId, from:params.get('from') || '', to:params.get('to') || '',
+                   ledger_id:params.get('ledger') || ''};
+  const data = accountId ? await api('accounting/ledger?' + qs(filters)) : {opening:0, rows:[], totals:{debit:0,credit:0}, closing:0};
+  const register = id => (K.S.ledgers || []).find(l => l.id === id)?.name || '';
+  const rows = data.rows.map(row =>
+    '<tr><td data-label="Date">' + esc(fdateShort(row.date)) + '</td>' +
+    '<td data-label="Voucher">' + (row.source_kind === 'expense'
+      ? '<button type="button" class="link" data-ac-entry="' + esc(row.source_id) + '" data-ac-ledger="' + esc(row.ledger_id) + '">' + esc(row.reference) + '</button>'
+      : (row.source_kind === 'bill' || row.source_kind === 'settlement'
+        ? '<button type="button" class="link" data-ac-payables="' + esc(row.ledger_id) + '">' + esc(row.reference) + '</button>'
+        : esc(row.reference))) + '</td>' +
+    '<td data-label="Details">' + esc(row.description) +
+    (row.party ? '<small>' + esc(row.party) + '</small>' : '') + '</td>' +
+    '<td data-label="Register">' + esc(row.ledger || register(row.ledger_id)) + '</td>' +
+    '<td data-label="Source">' + esc(SOURCE_LABELS[row.source_kind] || row.source_kind) +
+    (row.posted ? '' : '<small>Derived, not posted</small>') + '</td>' +
+    '<td class="r" data-label="Debit">' + (row.debit ? money(row.debit) : '—') + '</td>' +
+    '<td class="r" data-label="Credit">' + (row.credit ? money(row.credit) : '—') + '</td>' +
+    '<td class="r" data-label="Balance"><b>' + money(row.running) + '</b></td>' +
+    '<td data-label="Receipt">' + (row.source_kind === 'expense'
+      ? '<button type="button" class="btn sm" data-ac-receipt="' + esc(row.source_id) + '">View</button>' : '—') + '</td></tr>').join('');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">ACCOUNT LEDGER</span>' +
+    '<h2>' + esc((data.account || {}).name || 'Choose an account') + '</h2>' +
+    '<p>Brought forward, every voucher and a running balance. Grouping accounts can be opened too, but only posting accounts receive entries.</p></div>' +
+    '<div class="actions"><button type="button" class="btn" data-ac-export="xlsx">Excel</button>' +
+    '<button type="button" class="btn" data-ac-export="pdf">PDF</button></div></div>' +
+    summaryCards([['Opening', moneyText(data.opening), 'brought forward'],
+      ['Debit', moneyText(data.totals.debit), 'this period'],
+      ['Credit', moneyText(data.totals.credit), 'this period'],
+      ['Closing', moneyText(data.closing), data.review_required ? data.review_required + ' need review' : 'reconciled view']]) +
+    filterBar('<div class="field ac-wide"><label for="acAccount">Account</label><select class="input" id="acAccount">' +
+      accountOptions(state.accounts, accountId, 'Choose any account', {includeInactive:true, allowGrouping:true}) + '</select></div>' +
+      dateFilters(filters.from, filters.to) +
+      '<div class="field"><label for="acLedger">Register</label><select class="input" id="acLedger">' +
+      registerOptions(filters.ledger_id) + '</select></div>') +
+    tableWrap('<th>Date</th><th>Voucher</th><th>Details</th><th>Register</th><th>Source</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th><th>Receipt</th>',
+      rows || '<tr><td colspan="9">No entries for this account and period. The account still keeps its opening balance.</td></tr>',
+      'Account ledger') +
+    '<p class="faint ac-footnote">' + nf.format(data.unposted || 0) + ' rows are derived from historical register entries and are not posted journals. Nothing here invents a cash or balancing entry.</p>';
+}
+
+async function partyLedgerHtml(route, params, state){
+  const partyId = params.get('id') || state.parties.find(p => p.active)?.id || '';
+  const filters = {party_id:partyId, from:params.get('from') || '', to:params.get('to') || '',
+                   ledger_id:params.get('ledger') || ''};
+  const data = partyId ? await api('accounting/party-ledger?' + qs(filters)) : {opening:0, rows:[], closing:0, unresolved:0};
+  const kind = params.get('kind') || '';
+  const rows = data.rows.filter(row => !kind || row.kind === kind).map(row =>
+    '<tr><td data-label="Date">' + esc(fdateShort(row.date)) + '</td>' +
+    '<td data-label="Voucher">' + esc(row.reference) + '</td>' +
+    '<td data-label="Type">' + chip(KIND_LABELS[row.kind] || row.kind, row.kind === 'bill' ? 'group' : row.kind.includes('reversal') ? 'warn' : 'post') + '</td>' +
+    '<td data-label="Details">' + esc(row.description) + '</td>' +
+    '<td data-label="Register">' + esc(row.ledger || '—') + '</td>' +
+    '<td data-label="Accounts">' + esc(row.accounts || 'Unresolved') + '</td>' +
+    '<td class="r" data-label="Amount">' + money(row.amount) + '</td>' +
+    '<td class="r" data-label="Balance"><b>' + money(row.running) + '</b></td>' +
+    '<td data-label="Status">' + chip(row.status, row.status === 'reviewed' ? 'good' : 'warn') + '</td></tr>').join('');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">PARTY LEDGER</span>' +
+    '<h2>' + esc((data.party || {}).name || 'Choose a party') + '</h2>' +
+    '<p>Bills increase what is owed; payments, refunds and advances reduce or return it. Each row keeps its register and posting-account breakdown.</p></div>' +
+    '<div class="actions"><button type="button" class="btn" data-ac-export-party="xlsx">Excel</button>' +
+    '<button type="button" class="btn" data-ac-export-party="pdf">PDF</button>' +
+    '<button type="button" class="btn primary" data-ac-advance="1">Record advance</button></div></div>' +
+    summaryCards([['Opening', moneyText(data.opening), 'brought forward'],
+      ['Rows', nf.format(data.rows.length), 'in this period'],
+      ['Unresolved', nf.format(data.unresolved), 'need review'],
+      ['Balance', moneyText(data.closing), 'outstanding after period']]) +
+    filterBar('<div class="field ac-wide"><label for="acParty">Party</label><select class="input" id="acParty">' +
+      partyOptions(state.parties, partyId, 'Choose a party') + '</select></div>' +
+      dateFilters(filters.from, filters.to) +
+      '<div class="field"><label for="acLedger">Register</label><select class="input" id="acLedger">' +
+      registerOptions(filters.ledger_id) + '</select></div>' +
+      '<div class="field"><label for="acKind">Type</label><select class="input" id="acKind">' +
+      ['bill','payment','refund','advance','advance_reversal'].map(k =>
+        '<option value="' + k + '"' + (k === kind ? ' selected' : '') + '>' + esc(KIND_LABELS[k]) + '</option>').join('') +
+      '</select></div>') +
+    tableWrap('<th>Date</th><th>Voucher</th><th>Type</th><th>Details</th><th>Register</th><th>Accounts</th><th class="r">Amount</th><th class="r">Balance</th><th>Status</th>',
+      rows || '<tr><td colspan="9">No bills, payments or advances match this party and period.</td></tr>',
+      'Party ledger') +
+    '<p class="faint ac-footnote">A bill is an invoice liability. A payment is a separate booked event; opening a ledger never counts either twice.</p>';
+}
+
+async function trialBalanceHtml(params){
+  const from = params.get('from') || '', to = params.get('to') || '';
+  const data = await api('accounting/trial-balance?' + qs({from, to}));
+  const rows = data.rows.map(row =>
+    '<tr><td data-label="Account"><b>' + esc(row.code) + '</b> · ' + esc(row.name) + '</td>' +
+    '<td data-label="Type">' + esc(row.account_type) + '</td>' +
+    '<td data-label="Normal">' + esc(row.normal_balance) + '</td>' +
+    '<td class="r" data-label="Debit">' + (row.debit ? money(row.debit) : '—') + '</td>' +
+    '<td class="r" data-label="Credit">' + (row.credit ? money(row.credit) : '—') + '</td>' +
+    '<td class="r" data-label="Balance"><b>' + money(row.balance) + '</b></td>' +
+    '<td class="r" data-label="Lines">' + nf.format(row.lines) + '</td>' +
+    '<td data-label="Review">' + (row.needs_review ? chip(row.needs_review + ' to review','warn') : chip('clear','good')) + '</td></tr>').join('');
+  const status = data.balanced ? chip('Balanced','good') : chip('Difference ' + money(data.totals.difference),'warn');
+  const totalRow = '<tr class="ac-tb-total"><td data-label="Total"><b>Total</b></td>' +
+    '<td></td><td></td>' +
+    '<td class="r" data-label="Debit"><b>' + money(data.totals.debit) + '</b></td>' +
+    '<td class="r" data-label="Credit"><b>' + money(data.totals.credit) + '</b></td>' +
+    '<td class="r" data-label="Balance"><b>' + money(data.totals.debit - data.totals.credit) + '</b></td>' +
+    '<td class="r" data-label="Lines">' + nf.format(data.postings) + '</td>' +
+    '<td>' + status + '</td></tr>';
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">TRIAL BALANCE</span>' +
+    '<h2>Debits equal credits, straight from the journals.</h2>' +
+    '<p>Every amount below is summed from balanced journal lines for the selected period. No figure is inferred from register totals, and nothing here posts or changes a journal.</p></div>' +
+    '<div class="ac-count">' + nf.format(data.postings) + '<span>postings</span></div></div>' +
+    summaryCards([['Debit', moneyText(data.totals.debit), 'journal source'],
+      ['Credit', moneyText(data.totals.credit), 'journal source'],
+      ['Difference', moneyText(data.totals.difference), data.balanced ? 'balanced' : 'investigate'],
+      ['Needs review', nf.format(data.review_required), 'journal lines']]) +
+    filterBar(dateFilters(from, to)) +
+    tableWrap('<th>Account</th><th>Type</th><th>Normal</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th><th class="r">Lines</th><th>Review</th>',
+      rows + totalRow, 'Trial balance') +
+    '<p class="faint ac-footnote">Historical bills and payments appear through their reviewed journals. ' +
+    nf.format(data.review_required) + ' journal lines came from ambiguous classifications and still need review; they remain visible and counted once.</p>';
+}
+
+async function profitLossHtml(params){
+  const from = params.get('from') || '', to = params.get('to') || '';
+  const data = await api('accounting/profit-loss?' + qs({from, to}));
+  const line = row => '<tr><td data-label="Account"><b>' + esc(row.code) + '</b> · ' + esc(row.name) + '</td>' +
+    '<td class="r" data-label="Amount">' + money(row.amount) + '</td>' +
+    '<td class="r" data-label="Lines">' + nf.format(row.lines) + '</td>' +
+    '<td data-label="Review">' + (row.needs_review ? chip(row.needs_review + ' to review','warn') : chip('clear','good')) + '</td></tr>';
+  const revenueRows = data.revenue.map(line).join('') || '<tr><td colspan="4">' + emptyState('No revenue posted for this period.') + '</td></tr>';
+  const expenseRows = data.expenses.map(line).join('') || '<tr><td colspan="4">' + emptyState('No reviewed expenses for this period.') + '</td></tr>';
+  const head = '<th>Account</th><th class="r">Amount</th><th class="r">Lines</th><th>Review</th>';
+  const net = data.totals.net;
+  const netTone = net > 0 ? 'good' : net < 0 ? 'warn' : 'neutral';
+  const reviewNote = data.review_required || data.unclassified_lines
+    ? '<p class="faint ac-footnote">' + nf.format(data.review_required) + ' posted income/expense line(s) still need review. ' +
+      nf.format(data.unclassified_lines) + ' ambiguous register line(s) worth ' + money(data.unclassified) +
+      ' stay in a review account and are not counted as expenses until classified.</p>' : '';
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">PROFIT &amp; LOSS</span>' +
+    '<h2>What the books earned and spent, straight from the ledgers.</h2>' +
+    '<p>Revenue comes from posted income journals. Expenses come from reviewed expense classifications and posted bills. ' +
+    'No cash, capital or balancing figure is inferred from register totals, and nothing here posts or changes a journal.</p></div></div>' +
+    summaryCards([['Revenue', moneyText(data.totals.revenue), 'income journals'],
+      ['Expenses', moneyText(data.totals.expenses), 'reviewed ledger rows'],
+      ['Net', moneyText(net), net > 0 ? 'profit' : net < 0 ? 'loss' : 'break even'],
+      ['Needs review', nf.format(data.review_required + data.unclassified_lines), 'lines']]) +
+    filterBar(dateFilters(from, to)) +
+    '<div class="qp-pl-section"><h3 class="qp-pl-head">Revenue</h3>' + tableWrap(head, revenueRows, 'Revenue') + '</div>' +
+    '<div class="qp-pl-section"><h3 class="qp-pl-head">Expenses</h3>' + tableWrap(head, expenseRows, 'Expenses') + '</div>' +
+    '<div class="qp-pl-net">' + chip('NET ' + (net >= 0 ? 'PROFIT' : 'LOSS'), netTone) +
+    '<b>' + money(net) + '</b><span>= revenue ' + money(data.totals.revenue) + ' − expenses ' + money(data.totals.expenses) + '</span></div>' +
+    reviewNote +
+    '<p class="faint ac-footnote">Every figure reconciles line for line with its account ledger. ' +
+    nf.format(data.posted_lines) + ' posted and ' + nf.format(data.derived_lines) + ' derived ledger rows were read for this period.</p>';
+}
+
+async function balanceSheetHtml(params){
+  const asOf = params.get('as_of') || '';
+  const data = await api('accounting/balance-sheet?' + qs({as_of:asOf}));
+  const row = r => '<tr><td data-label="Account"><b>' + esc(r.code) + '</b> · ' + esc(r.name) +
+    (r.review ? ' ' + chip('review','warn') : '') + '</td>' +
+    '<td class="r" data-label="Debit">' + nf.format(r.debit) + '</td>' +
+    '<td class="r" data-label="Credit">' + nf.format(r.credit) + '</td>' +
+    '<td class="r" data-label="Balance">' + money(r.balance) + '</td></tr>';
+  const head = '<th>Account</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th>';
+  const section = (title, rows, empty) =>
+    '<div class="qp-bs-section"><h3 class="qp-bs-head">' + title + '</h3>' +
+    tableWrap(head, rows.map(row).join('') || '<tr><td colspan="4">' + emptyState(empty) + '</td></tr>', title) + '</div>';
+  const equityRows = data.equity.slice();
+  if (data.totals.retained_earnings) equityRows.push({code:'RE', name:'Retained earnings (income − expenses)',
+    debit:0, credit:0, balance:data.totals.retained_earnings, review:false});
+  const t = data.totals;
+  const review = data.review;
+  const notes = [];
+  if (review.needs_review) notes.push(nf.format(review.needs_review) + ' line(s) still need review.');
+  if (review.unresolved_classification) notes.push(nf.format(review.unresolved_classification) +
+    ' sits in an unreviewed classification and is disclosed, never guessed as an expense.');
+  if (review.unresolved_source) notes.push('An unresolved payment counterpart of ' + money(review.unresolved_source) +
+    ' is shown within assets.');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">BALANCE SHEET</span>' +
+    '<h2>What the books own and owe, straight from the ledgers.</h2>' +
+    '<p>Assets, liabilities and equity are read from the same reviewed account-ledger source as the P&L. ' +
+    'The equation holds because every posted journal and reviewed row balances — no plug, cash, capital or ' +
+    'balancing figure is inferred from register totals. Nothing here posts or changes a journal.</p></div></div>' +
+    summaryCards([['Assets', moneyText(t.assets), 'what the books own'],
+      ['Liabilities', moneyText(t.liabilities), 'what the books owe'],
+      ['Equity', moneyText(t.equity), 'capital + retained'],
+      ['Difference', moneyText(t.difference), t.difference === 0 ? 'balanced' : 'investigate']]) +
+    filterBar('<label class="ac-inline">As of<input type="date" id="acAsOf" value="' + esc(asOf) + '"></label>') +
+    section('Assets', data.assets, 'No asset balances for this date.') +
+    section('Liabilities', data.liabilities, 'No liability balances for this date.') +
+    section('Equity', equityRows, 'No equity balances for this date.') +
+    '<div class="qp-bs-net">' + chip(t.difference === 0 ? 'BALANCED' : 'OUT OF BALANCE', t.difference === 0 ? 'good' : 'warn') +
+    '<b>Assets ' + money(t.assets) + ' = Liabilities ' + money(t.liabilities) + ' + Equity ' + money(t.equity) + '</b></div>' +
+    (notes.length ? '<p class="faint ac-footnote">' + notes.join(' ') + '</p>' : '') +
+    '<p class="faint ac-footnote">' + nf.format(review.posted_lines) + ' posted and ' +
+    nf.format(review.derived_lines) + ' derived ledger rows were read as of this date.</p>';
+}
+
+async function projectReportHtml(params){
+  const ledgers = K.S.ledgers || [];
+  const selected = params.get('ledger') || (ledgers[0] && ledgers[0].id) || '';
+  const from = params.get('from') || '', to = params.get('to') || '';
+  if (!selected) return '<div class="ac-intro"><div><span class="ac-eyebrow">PROJECT REPORT</span>' +
+    '<h2>One project, straight from the ledgers.</h2></div></div>' +
+    emptyState('Add a register first, then open its project report.');
+  const data = await api('accounting/project-report?' + qs({ledger:selected, from, to}));
+  const line = r => '<tr><td data-label="Account"><b>' + esc(r.code) + '</b> · ' + esc(r.name) + '</td>' +
+    '<td class="r" data-label="Amount">' + money(r.amount) + '</td>' +
+    '<td class="r" data-label="Lines">' + nf.format(r.lines) + '</td>' +
+    '<td data-label="Review">' + (r.needs_review ? chip(r.needs_review + ' to review','warn') : chip('clear','good')) + '</td></tr>';
+  const head = '<th>Account</th><th class="r">Amount</th><th class="r">Lines</th><th>Review</th>';
+  const block = (title, rows, empty) =>
+    '<div class="qp-pr-section"><h3 class="qp-pr-head">' + title + '</h3>' +
+    tableWrap(head, rows.map(line).join('') || '<tr><td colspan="4">' + emptyState(empty) + '</td></tr>', title) + '</div>';
+  const t = data.totals;
+  const notes = [];
+  if (data.review_required) notes.push(nf.format(data.review_required) + ' line(s) still need review.');
+  if (data.unclassified) notes.push(money(data.unclassified) + ' sits in an unreviewed classification and is disclosed, never guessed as an expense.');
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">PROJECT REPORT</span>' +
+    '<h2>' + esc(data.project.name) + ' — income, expenses and advances.</h2>' +
+    '<p>Scoped to this register from the same reviewed account-ledger rows the P&L and balance sheet use, so every figure reconciles with ' +
+    'the project account ledger. No cash, capital or balancing figure is inferred from register totals, and nothing here posts or changes a journal.</p></div></div>' +
+    summaryCards([['Income', moneyText(t.income), 'invoices less credits'],
+      ['Expenses', moneyText(t.expenses), 'reviewed ledger rows'],
+      ['Net', moneyText(t.net), t.net > 0 ? 'surplus' : t.net < 0 ? 'deficit' : 'break even'],
+      ['Advances', moneyText(t.advances), 'outstanding']]) +
+    filterBar('<div class="field"><label for="acLedger">Project register</label><select class="input" id="acLedger">' +
+      registerOptions(selected) + '</select></div>' + dateFilters(from, to)) +
+    block('Income', data.income, 'No income posted for this project.') +
+    block('Expenses', data.expenses, 'No reviewed expenses for this project.') +
+    block('Contractor advances (outstanding)', data.advances, 'No outstanding advances for this project.') +
+    (notes.length ? '<p class="faint ac-footnote">' + notes.join(' ') + '</p>' : '') +
+    '<p class="faint ac-footnote">' + nf.format(data.posted_lines) + ' posted and ' +
+    nf.format(data.derived_lines) + ' derived ledger rows were read for this project.</p>';
+}
+
+async function journalCorrectionHtml(params){
+  const ledgerId = params.get('ledger') || '', from = params.get('from') || '', to = params.get('to') || '';
+  const kind = params.get('kind') || '', review = params.get('review') || '';
+  const data = await api('accounting/journals?' + qs({ledger:ledgerId, from, to, kind, review}));
+  journalRows = data.journals;
+  const label = k => SOURCE_LABELS[k] || (k || '').replaceAll('_', ' ');
+  const line = r => '<tr><td data-label="Account">' + (r.code ? '<b>' + esc(r.code) + '</b> · ' : '') + esc(r.name) + '</td>' +
+    '<td class="r" data-label="Debit">' + (r.debit ? money(r.debit) : '—') + '</td>' +
+    '<td class="r" data-label="Credit">' + (r.credit ? money(r.credit) : '—') + '</td>' +
+    '<td data-label="Narration">' + esc(r.narration) + '</td></tr>';
+  const jrow = j => {
+    const canReverse = !j.is_reversal && !j.corrected;
+    const lines = '<div class="tbl-wrap"><table class="tbl ac-table" aria-label="Journal lines"><thead><tr>' +
+      '<th>Account</th><th class="r">Debit</th><th class="r">Credit</th><th>Narration</th></tr></thead><tbody>' +
+      j.lines.map(line).join('') + '</tbody></table></div>';
+    return '<div class="qp-jc-journal' + (j.corrected ? ' qp-jc-corrected' : '') + '">' +
+      '<div class="qp-jc-head"><div><span class="ac-eyebrow">' + esc(label(j.source_kind)) + '</span>' +
+      '<h3>' + esc(j.description || label(j.source_kind)) + '</h3>' +
+      '<p class="faint">' + esc(j.date) + (j.ledger ? ' · ' + esc(j.ledger) : '') +
+      (j.party ? ' · ' + esc(j.party) : '') + '</p></div>' +
+      '<div class="qp-jc-side">' +
+      (j.balanced ? chip('Balanced','good') : chip('Unbalanced','warn')) +
+      (j.needs_review ? chip('Needs review','warn') : '') +
+      (j.is_reversal ? chip('Reversal','neutral') : '') +
+      (j.corrected ? chip('Corrected','neutral') : '') +
+      (K.info.remote ? '' : '<button type="button" class="btn" data-ac-reverse="' + esc(j.id) + '"' +
+        (canReverse ? '' : ' disabled') + '>Reverse</button>') +
+      '</div></div>' + lines + '</div>';
+  };
+  const rows = data.journals.map(jrow).join('') ||
+    '<div class="ac-empty"><p>No posted journals match these filters.</p></div>';
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">JOURNAL CORRECTIONS</span>' +
+    '<h2>Every posted journal, exactly as booked.</h2>' +
+    '<p>These are the real journal lines behind the ledgers. A correction posts one compensating reversal with every debit and credit swapped, ' +
+    'marked for review. The original journal is never rewritten, and no figure is inferred or invented. Ledgers reconcile because both versions stay visible.</p></div>' +
+    '<div class="ac-count">' + nf.format(data.count) + '<span>journals</span></div></div>' +
+    summaryCards([['Journals', nf.format(data.count), data.from || data.to ? 'filtered' : 'all posted'],
+      ['Needs review', nf.format(data.review_required), 'journal lines'],
+      ['Unbalanced', nf.format(data.unbalanced), 'must stay zero'],
+      ['Reversals', nf.format(data.journals.filter(j => j.is_reversal).length), 'compensating']]) +
+    filterBar('<div class="field"><label for="acLedger">Register</label><select class="input" id="acLedger">' +
+      registerOptions(ledgerId) + '</select></div>' + dateFilters(from, to) +
+      '<div class="field"><label for="acKind">Source</label><select class="input" id="acKind">' +
+      '<option value="">All sources</option>' +
+      Object.keys(SOURCE_LABELS).map(k => '<option value="' + esc(k) + '"' + (k === kind ? ' selected' : '') + '>' +
+        esc(label(k)) + '</option>').join('') + '</select></div>' +
+      '<label class="check"><input type="checkbox" id="acReview"' + (review ? ' checked' : '') + '> Needs review only</label>') +
+    rows +
+    '<p class="faint ac-footnote">Only balanced journals can be reversed; a journal already corrected, or a reversal itself, cannot be reversed again. ' +
+    'Reversals carry their own operation ID and cannot double-post on retry.</p>';
+}
+
+function journalReverseSheet(journal){
+  const id = journal.id;
+  const form = openSheet('<div class="sheet qp-accounting-sheet" role="dialog" aria-modal="true" aria-labelledby="jcTitle">' +
+    '<div class="sheet-head"><div><h2 id="jcTitle">Reverse this journal</h2>' +
+    '<p class="muted">' + esc(journal.date) + ' · ' + esc(journal.description || journal.source_kind) + '</p></div>' +
+    '<button type="button" class="icon-btn" data-close aria-label="Close">' + K.I.x + '</button></div>' +
+    '<div class="sheet-body" tabindex="0"><form id="jcForm">' +
+    '<p class="hint">A compensating journal will post every line below with its debit and credit swapped, marked for review. ' +
+    'The original journal stays visible and unchanged; both cancel in the ledger.</p>' +
+    '<div class="tbl-wrap"><table class="tbl ac-table" aria-label="Reversal preview"><thead><tr>' +
+    '<th>Account</th><th class="r">Debit</th><th class="r">Credit</th></tr></thead><tbody>' +
+    journal.lines.map(r => '<tr><td>' + (r.code ? '<b>' + esc(r.code) + '</b> · ' : '') + esc(r.name) + '</td>' +
+      '<td class="r">' + money(r.credit) + '</td><td class="r">' + money(r.debit) + '</td></tr>').join('') +
+    '</tbody></table></div>' +
+    '<div class="field"><label for="jcReason">Review reason</label><input class="input" id="jcReason" maxlength="200" required placeholder="Why this journal is being reversed"></div>' +
+    '<p id="jcError" class="err" role="alert" tabindex="-1"></p></form></div>' +
+    '<div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button>' +
+    '<button type="submit" class="btn primary" form="jcForm">Post reviewed reversal</button></div></div>');
+  const F = id2 => $('#' + id2, form);
+  $('#jcForm', form).onsubmit = async event => {
+    event.preventDefault();
+    const submit = $('[type=submit]', form); submit.disabled = true; F('jcError').textContent = '';
+    try {
+      await api('accounting/journals/reverse', POST({op_id:op(), journal_id:id, reason:F('jcReason').value.trim()}));
+      toast({text:'Reviewed reversal posted; original journal unchanged'});
+      closeSheet(); K.render();
+    } catch(e){ F('jcError').textContent = e.message; F('jcError').focus(); submit.disabled = false; }
+  };
+  F('jcReason').focus();
+}
+
+function bindAccountingActions(){
+  const page = $('.qp-accounting-page');
+  if (!page) return;
+  const section = page.dataset.acSection;
+  const state = currentState;
+  $$('[data-ac-account]', page).forEach(b => b.onclick = () => openSection('account-ledger', b.dataset.acAccount));
+  $$('[data-ac-party]', page).forEach(b => b.onclick = () => openSection('party-ledger', b.dataset.acParty));
+  $$('[data-ac-edit-account]', page).forEach(b => b.onclick = () =>
+    accountSheet(state.accounts.find(a => a.id === b.dataset.acEditAccount), state));
+  $$('[data-ac-edit-party]', page).forEach(b => b.onclick = () =>
+    partySheet(state.parties.find(p => p.id === b.dataset.acEditParty), state));
+  $$('[data-ac-opening-for]', page).forEach(b => b.onclick = () =>
+    openingSheet({account_id:b.dataset.acOpeningFor}, state));
+  $$('[data-ac-edit-opening]', page).forEach(b => b.onclick = () =>
+    openingSheet((state.opening_balances || []).find(r => r.id === b.dataset.acEditOpening), state));
+  $$('[data-ac-save-map]', page).forEach(b => b.onclick = async () => {
+    const index = Number(b.dataset.acSaveMap), m = state.mappings[index];
+    const accountId = $('[data-ac-map-account="' + index + '"]', page)?.value;
+    if (!accountId) return toast({text:'Choose a posting account first', err:true});
+    b.disabled = true;
+    try {
+      await api('accounting/mappings/review', POST({op_id:op(), source_kind:m.source_kind, scope:m.scope,
+        source_value:m.source_value, account_id:accountId}));
+      toast({text:'Classification reviewed'});
+      await accountingState(true); K.render();
+    } catch(e){ b.disabled = false; toast({text:e.message, err:true}); }
+  });
+  $$('[data-ac-save-party]', page).forEach(b => b.onclick = async () => {
+    const index = Number(b.dataset.acSaveParty), m = state.party_mappings[index];
+    const partyId = $('[data-ac-map-party="' + index + '"]', page)?.value;
+    if (!partyId) return toast({text:'Choose one party first', err:true});
+    b.disabled = true;
+    try {
+      await api('accounting/parties/link', POST({op_id:op(), source_value:m.source_value, party_id:partyId}));
+      toast({text:'Party name reviewed'});
+      await accountingState(true); K.render();
+    } catch(e){ b.disabled = false; toast({text:e.message, err:true}); }
+  });
+  $$('[data-ac-export]', page).forEach(b => b.onclick = () => {
+    const params = new URLSearchParams(location.search);
+    K.download('/api/accounting/export?' + qs({account_id:params.get('id') || $('#acAccount')?.value,
+      from:params.get('from') || $('#acFrom')?.value, to:params.get('to') || $('#acTo')?.value,
+      ledger_id:params.get('ledger') || $('#acLedger')?.value, format:b.dataset.acExport}), 'Accounting ledger');
+  });
+  $$('[data-ac-export-party]', page).forEach(b => b.onclick = () => {
+    const params = new URLSearchParams(location.search);
+    K.download('/api/accounting/export?' + qs({party_id:params.get('id') || $('#acParty')?.value,
+      from:params.get('from') || $('#acFrom')?.value, to:params.get('to') || $('#acTo')?.value,
+      ledger_id:params.get('ledger') || $('#acLedger')?.value, kind:'party', format:b.dataset.acExportParty}), 'Party ledger');
+  });
+  $$('[data-ac-entry]', page).forEach(b => b.onclick = async () => {
+    try {
+      const result = await api('ledger/' + encodeURIComponent(b.dataset.acLedger));
+      const item = result.items.find(x => x.id === b.dataset.acEntry);
+      if (item) K.openEntryPreview(item); else toast({text:'The original register entry is no longer available', err:true});
+    } catch(e){ toast({text:e.message, err:true}); }
+  });
+  $$('[data-ac-receipt]', page).forEach(b => b.onclick = async () => {
+    try {
+      const result = await api('expense/' + encodeURIComponent(b.dataset.acReceipt) + '/attachments');
+      if ((result.items || []).length) K.viewAttachments(result.items, 0, {readOnly:true});
+      else toast({text:'No receipt is attached to this entry'});
+    } catch(e){ toast({text:e.message, err:true}); }
+  });
+  $$('[data-ac-payables]', page).forEach(b => b.onclick = () => K.openPayables(b.dataset.acPayables));
+  $$('[data-ac-reverse]', page).forEach(b => b.onclick = () => {
+    const j = journalRows.find(x => x.id === b.dataset.acReverse);
+    if (j) journalReverseSheet(j);
+  });
+  $$('[data-ac-advance]', page).forEach(b => b.onclick = () => {
+    const params = new URLSearchParams(location.search);
+    advanceSheet(params.get('id') || $('#acParty')?.value, state);
+  });
+}
+
+function accountSheet(account, state){
+  const isNew = !account;
+  const groups = state.accounts.filter(a => a.grouping && a.active);
+  const fields = isNew ?
+    '<div class="grid2"><div class="field"><label for="acName">Account name</label><input class="input" id="acName" maxlength="120" required autocomplete="off"></div>' +
+    '<div class="field"><label for="acType">Account type</label><select class="input" id="acType">' +
+    ['asset','liability','equity','income','expense'].map(t => '<option value="' + t + '">' + t + '</option>').join('') + '</select></div></div>' +
+    '<div class="grid2"><div class="field"><label for="acParent">Parent group</label><select class="input" id="acParent">' +
+    '<option value="">Top-level group</option>' + groups.map(a =>
+      '<option value="' + esc(a.id) + '">' + esc(a.code + ' · ' + a.name) + '</option>').join('') + '</select></div>' +
+    '<div class="field"><label for="acNormal">Normal balance</label><select class="input" id="acNormal">' +
+    '<option value="debit">Debit</option><option value="credit">Credit</option></select></div></div>' +
+    '<label class="check"><input type="checkbox" id="acGrouping"> This is a grouping account (no postings)</label>' +
+    '<p class="hint">The code is assigned automatically under the parent and is never reused.</p>' :
+    '<div class="ac-static"><span>Code</span><b>' + esc(account.code) + '</b><small>Identity and code are permanent.</small></div>' +
+    '<div class="field"><label for="acName">Account name</label><input class="input" id="acName" maxlength="120" value="' + esc(account.name) + '" required></div>' +
+    '<div class="ac-static"><span>Type</span><b>' + esc(account.account_type) + '</b><span>Normal balance</span><b>' + esc(account.normal_balance) + '</b></div>' +
+    '<label class="check"><input type="checkbox" id="acActive"' + (account.active ? ' checked' : '') + '> Active (can receive new postings)</label>';
+  const form = openSheet('<div class="sheet qp-accounting-sheet" role="dialog" aria-modal="true" aria-labelledby="acFormTitle">' +
+    '<div class="sheet-head"><div><h2 id="acFormTitle">' + (isNew ? 'New account' : 'Edit account') + '</h2>' +
+    '<p class="muted">Chart of Accounts</p></div><button type="button" class="icon-btn" data-close aria-label="Close">' + K.I.x + '</button></div>' +
+    '<div class="sheet-body" tabindex="0"><form id="acAccountForm">' + fields +
+    '<p id="acError" class="err" role="alert" tabindex="-1"></p></form></div>' +
+    '<div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button>' +
+    '<button type="submit" class="btn primary" form="acAccountForm">' + (isNew ? 'Create account' : 'Save changes') + '</button></div></div>');
+  const F = id => $('#' + id, form);
+  $('#acAccountForm', form).onsubmit = async event => {
+    event.preventDefault();
+    const body = {name:F('acName').value.trim(), active:isNew ? true : F('acActive').checked};
+    if (isNew) Object.assign(body, {op_id:op(), account_type:F('acType').value, normal_balance:F('acNormal').value,
+      parent_id:F('acParent').value, grouping:F('acGrouping').checked});
+    else body.id = account.id;
+    const submit = $('[type=submit]', form); submit.disabled = true; F('acError').textContent = '';
+    try {
+      await api('accounting/accounts' + (isNew ? '' : '/update'), POST(body));
+      toast({text:isNew ? 'Account created' : 'Account updated'});
+      closeSheet(); await accountingState(true); K.render();
+    } catch(e){ F('acError').textContent = e.message; F('acError').focus(); submit.disabled = false; }
+  };
+  F('acName').focus();
+}
+
+function openingSheet(row, state){
+  const existing = !!(row && row.account_id && row.revision);
+  const accounts = postingAccounts(state.accounts);
+  if (!accounts.length && !existing) return toast({text:'Create a posting account before reviewing an opening balance', err:true});
+  const accountId = row?.account_id || '';
+  const fields = '<div class="grid2"><div class="field"><label for="obAccount">Account</label>' +
+    (existing ? '<input class="input" id="obAccount" value="' + esc(row.account_code + ' · ' + row.account_name) + '" disabled>' :
+      '<select class="input" id="obAccount" required>' + accountOptions(accounts, accountId, 'Choose an account') + '</select>') +
+    '</div><div class="field"><label for="obDate">As of date</label><input class="input" type="date" id="obDate" value="' +
+    esc(row?.effective_date || today()) + '" required></div></div>' +
+    '<div class="grid2"><div class="field"><label for="obSide">Side</label><select class="input" id="obSide">' +
+    '<option value="debit"' + (row?.side !== 'credit' ? ' selected' : '') + '>Debit</option>' +
+    '<option value="credit"' + (row?.side === 'credit' ? ' selected' : '') + '>Credit</option></select></div>' +
+    '<div class="field"><label for="obAmount">Amount</label><input class="input" type="number" min="1" step="1" id="obAmount" value="' +
+    esc(row?.amount ?? '') + '" required></div></div>' +
+    '<div class="field"><label for="obNote">Review note</label><input class="input" id="obNote" maxlength="200" value="' +
+    esc(row?.note || '') + '" placeholder="Source of this confirmed balance"></div>' +
+    '<p class="hint">' + (existing ? 'Saving posts a reversal of review #' + esc(row.revision) +
+      ' and a new balanced journal. The earlier review stays in history.' :
+      'Nothing is inferred from register totals. The reviewed amount posts once with a visible counterpart.') + '</p>';
+  const form = openSheet('<div class="sheet qp-accounting-sheet" role="dialog" aria-modal="true" aria-labelledby="obTitle">' +
+    '<div class="sheet-head"><div><h2 id="obTitle">' + (existing ? 'Correct opening balance' : 'Review opening balance') + '</h2>' +
+    '<p class="muted">Chart of Accounts · balanced journal</p></div>' +
+    '<button type="button" class="icon-btn" data-close aria-label="Close">' + K.I.x + '</button></div>' +
+    '<div class="sheet-body" tabindex="0"><form id="obForm">' + fields +
+    '<p id="obError" class="err" role="alert" tabindex="-1"></p></form></div>' +
+    '<div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button>' +
+    '<button type="submit" class="btn primary" form="obForm">' + (existing ? 'Save correction' : 'Save reviewed balance') + '</button></div></div>');
+  const F = id => $('#' + id, form);
+  $('#obForm', form).onsubmit = async event => {
+    event.preventDefault();
+    const body = {op_id:op(), account_id:existing ? row.account_id : F('obAccount').value,
+      effective_date:F('obDate').value, side:F('obSide').value, amount:Number(F('obAmount').value),
+      note:F('obNote').value.trim()};
+    const submit = $('[type=submit]', form); submit.disabled = true; F('obError').textContent = '';
+    try {
+      await api('accounting/opening-balances', POST(body));
+      toast({text:existing ? 'Opening balance corrected' : 'Opening balance reviewed'});
+      closeSheet(); await accountingState(true); K.render();
+    } catch(e){ F('obError').textContent = e.message; F('obError').focus(); submit.disabled = false; }
+  };
+  (existing ? F('obDate') : F('obAccount')).focus();
+}
+
+function partySheet(party, state){
+  const isNew = !party;
+  const value = key => esc((party || {})[key] || '');
+  const pfId = key => 'pf' + key.charAt(0).toUpperCase() + key.slice(1);
+  const details = [['contact','Contact person',150],['mobile','Mobile',60],['whatsapp','WhatsApp',60],
+    ['market','Market / location',200],['address','Address',500],['notes','Notes',2000]];
+  const form = openSheet('<div class="sheet qp-accounting-sheet" role="dialog" aria-modal="true" aria-labelledby="acPartyFormTitle">' +
+    '<div class="sheet-head"><div><h2 id="acPartyFormTitle">' + (isNew ? 'New party' : 'Edit party') + '</h2>' +
+    '<p class="muted">Party master</p></div><button type="button" class="icon-btn" data-close aria-label="Close">' + K.I.x + '</button></div>' +
+    '<div class="sheet-body" tabindex="0"><form id="acPartyForm">' +
+    (isNew ? '' : '<div class="ac-static"><span>Code</span><b>' + esc(party.code) + '</b><small>Identity and code are permanent.</small></div>') +
+    '<div class="grid2"><div class="field"><label for="pfName">Party name</label><input class="input" id="pfName" maxlength="150" value="' + value('name') + '" required autocomplete="off"></div>' +
+    '<div class="field"><label for="pfKind">Type</label><select class="input" id="pfKind">' +
+    ['supplier','contractor','customer','owner','other'].map(k =>
+      '<option value="' + k + '"' + (party?.kind === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></div></div>' +
+    details.map(([key,label,limit]) => '<div class="field"><label for="' + pfId(key) + '">' + esc(label) +
+      '</label><input class="input" id="' + pfId(key) + '" maxlength="' + limit + '" value="' + value(key) + '"></div>').join('') +
+    (isNew ? '' : '<label class="check"><input type="checkbox" id="pfActive"' + (party.active ? ' checked' : '') + '> Active</label>') +
+    '<p class="hint">A duplicate name is kept separate until a person reviews the mapping. Nothing is merged automatically.</p>' +
+    '<p id="acError" class="err" role="alert" tabindex="-1"></p></form></div>' +
+    '<div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button>' +
+    '<button type="submit" class="btn primary" form="acPartyForm">' + (isNew ? 'Create party' : 'Save changes') + '</button></div></div>');
+  const F = id => $('#' + id, form);
+  $('#acPartyForm', form).onsubmit = async event => {
+    event.preventDefault();
+    const body = {name:F('pfName').value.trim(), kind:F('pfKind').value};
+    details.forEach(([key]) => body[key] = F(pfId(key)).value.trim());
+    if (isNew) body.op_id = op(); else Object.assign(body, {id:party.id, active:F('pfActive').checked});
+    const submit = $('[type=submit]', form); submit.disabled = true; F('acError').textContent = '';
+    try {
+      const result = await api('accounting/parties' + (isNew ? '' : '/update'), POST(body));
+      toast({text:result.possible_duplicate ? 'Party saved · same name already exists and was kept separate' :
+        (isNew ? 'Party created' : 'Party updated')});
+      closeSheet(); await accountingState(true); K.render();
+    } catch(e){ F('acError').textContent = e.message; F('acError').focus(); submit.disabled = false; }
+  };
+  F('pfName').focus();
+}
+
+async function advanceSheet(partyId, state){
+  if (!partyId) return toast({text:'Choose a party before recording an advance', err:true});
+  try {
+    const parties = (state || await accountingState()).parties;
+    const form = openSheet('<div class="sheet qp-accounting-sheet" role="dialog" aria-modal="true" aria-labelledby="acAdvanceTitle">' +
+      '<div class="sheet-head"><div><h2 id="acAdvanceTitle">Record advance</h2><p class="muted">Uses an existing ledger entry; no second expense is created.</p></div>' +
+      '<button type="button" class="icon-btn" data-close aria-label="Close">' + K.I.x + '</button></div>' +
+      '<div class="sheet-body" tabindex="0"><form id="acAdvanceForm">' +
+      '<div class="grid2"><div class="field"><label for="avLedger">Register</label><select class="input" id="avLedger">' +
+      (K.S.ledgers || []).map(l => '<option value="' + esc(l.id) + '">' + esc(l.name) + '</option>').join('') + '</select></div>' +
+      '<div class="field"><label for="avParty">Party</label><select class="input" id="avParty">' +
+      partyOptions(parties, partyId, 'Choose a party', false) + '</select></div></div>' +
+      '<div class="field"><label for="avEntry">Booked expense entry</label><select class="input" id="avEntry" required></select></div>' +
+      '<div class="grid2"><div class="field"><label for="avAccount">Payment account (optional)</label><select class="input" id="avAccount">' +
+      accountOptions([], '', 'Leave unresolved for review') +
+      '</select></div><div class="field"><label for="avReverses">Returns an earlier advance (optional)</label><select class="input" id="avReverses"></select></div></div>' +
+      '<p id="avAmount" class="ac-amount" role="status"></p><p class="hint">Leave the payment account blank when the source is not proven. Review it later instead of inventing Cash.</p>' +
+      '<p id="acError" class="err" role="alert" tabindex="-1"></p></form></div>' +
+      '<div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button>' +
+      '<button type="submit" class="btn primary" form="acAdvanceForm">Record advance</button></div></div>');
+    const F = id => $('#' + id, form);
+    let entries = [], advances = [];
+    const paint = () => {
+      F('avEntry').innerHTML = '<option value="">Choose an entry</option>' + entries.map(e =>
+        '<option value="' + esc(e.id) + '">' + esc([e.date, e.voucher || 'No voucher', e.description, money(e.amount)].join(' · ')) + '</option>').join('');
+      F('avReverses').innerHTML = '<option value="">Not a return</option>' + advances.map(a =>
+        '<option value="' + esc(a.source_id) + '">' + esc([a.date, a.description, money(a.amount)].join(' · ')) + '</option>').join('');
+      updateAmount();
+    };
+    const updateAmount = () => {
+      const chosen = entries.find(e => e.id === F('avEntry').value);
+      F('avAmount').textContent = chosen ? 'Advance amount · ' + money(chosen.amount) : 'Choose a booked expense entry.';
+    };
+    const load = async () => {
+      const [led, book, books] = await Promise.all([
+        api('ledger/' + encodeURIComponent(F('avLedger').value)),
+        api('accounting/party-ledger?' + qs({party_id:F('avParty').value})),
+        accountingState()
+      ]);
+      entries = led.items.filter(e => e.direction === 'expense' && e.amount > 0);
+      advances = book.rows.filter(r => r.kind === 'advance');
+      F('avAccount').innerHTML = accountOptions(postingAccounts(books.accounts), '', 'Leave unresolved for review');
+      paint();
+    };
+    F('avLedger').onchange = () => load().catch(e => toast({text:e.message, err:true}));
+    F('avParty').onchange = () => load().catch(e => toast({text:e.message, err:true}));
+    F('avEntry').onchange = updateAmount;
+    $('#acAdvanceForm', form).onsubmit = async event => {
+      event.preventDefault();
+      const submit = $('[type=submit]', form); submit.disabled = true; F('acError').textContent = '';
+      try {
+        await api('accounting/advances', POST({op_id:op(), expense_id:F('avEntry').value,
+          party_id:F('avParty').value, ledger_id:F('avLedger').value, payment_account_id:F('avAccount').value,
+          reverses:F('avReverses').value || null}));
+        toast({text:'Advance recorded from the original entry'});
+        closeSheet(); await accountingState(true); K.render();
+      } catch(e){ F('acError').textContent = e.message; F('acError').focus(); submit.disabled = false; }
+    };
+    await load();
+    F('avEntry').focus();
+  } catch(e){ toast({text:e.message, err:true}); }
+}
+
+})();

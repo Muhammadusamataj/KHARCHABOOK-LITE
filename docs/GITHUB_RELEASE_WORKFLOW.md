@@ -1,0 +1,19 @@
+# Private source and signed update distribution
+
+The official source remote is `https://github.com/Muhammadusamataj/KHARCHABOOK-LITE.git`; it must remain private. The existing Windows and Android repositories have separate histories and a named `github` remote. The Windows `origin` still points to the original local repository. Never force-push or overwrite either history.
+
+## Source privacy gate
+
+Do not push existing histories or the current source snapshot yet. The Windows history contains at least one screenshot reproducing actual financial transactions. Current legacy sample/detection code and tests also reproduce transaction details. An ignore file cannot remove content from existing commits or already-tracked files. Preserve both original repositories and create an independently reviewed, privacy-safe integration source before publishing any source. Do not copy financial databases, WAL/SHM, documents, receipts, backups, keys, tokens, credentials, device pairing material, logs, temporary artifacts or user data into GitHub. Review every tracked binary and scan both the resulting files and every commit that would be pushed. Keep the original local histories untouched; a safe source snapshot and historical preservation strategy must be verified separately.
+
+## Release boundary
+
+The owner must approve the final release and any live install. Do not publish or change repository visibility without explicit approval. Five human-facing artifacts are Windows Setup, Windows Signed Update ZIP, Android release-signed APK, Android Signed Update ZIP and a complete combined Source ZIP, plus release notes with each independent version, signing sequence and SHA-256 hash. For private releases the Source ZIP must first pass the same privacy gate. A public binary-only feed must NEVER contain the Source ZIP, source archives, sensitive release notes or customer data. The Source ZIP may instead be delivered through the private repository after privacy review.
+
+GitHub's private repository release assets require authorized access. Never embed a GitHub token in either application. If the owner explicitly approves a separate public binary-only repository, publish only verified software and machine-readable signed manifests there; keep this source repository private. Until then use existing local signed-update ZIPs or a separately approved authenticated distribution method. A public repository and visibility changes are not authorized by this document.
+
+## Feed contract
+
+Both existing clients support a configured GitHub `releases/latest/download` address. Windows expects `kharchabook-updates.json` and `kharchabook-updates.json.sig`; Android expects `kharchabook-android-updates.json` and `kharchabook-android-updates.json.sig`. Both need their exact versioned installer/APK assets. These four machine-readable assets are additional to the human-facing packages. Since `latest` resolves to one release, every release used by both clients must include both current signed manifests/signatures and the exact binaries they can reference. Do not assume a Windows-only release can omit Android feed files. Windows and Android manifests have independent signing keys, version checks and monotonic sequences. Never reuse a sequence or replace an issued payload; confirm recorded issuance before signing.
+
+Current Windows source supports HTTPS/GitHub feed and signed local ZIP fallback; current Android source supports configured GitHub checking and signed local ZIP fallback. Android's GitHub button is user-initiated in current source; do not claim automatic checks or physical-device verification. User confirmation, signature/hash/version checks, package identity and Android's certificate enforcement remain mandatory. Never commit private keys. Actual hosted feed verification, approval of any public binary repository, app scheduling and a new release are still pending.

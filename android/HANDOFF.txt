@@ -1,0 +1,9 @@
+Windows 2.6.6 / Android 1.0.7 (107) — coordinated release checkpoint
+
+Windows sequence 17 and Android sequence 8 have been issued. Preserve the exact signed payloads. Never sign different content with either sequence.
+
+Windows Settings signed upgrade from 2.6.4 passed in a disposable Windows Sandbox. Financial records, original database path, balances, voucher IDs, backups and attachment hashes survived. Android signature and manifest verification passed. The Android source-level migration and Windows packaged sync checks passed. A real disposable Android signed APK upgrade remains pending until a test device is available. Preserve live installations and data.
+
+Build instructions are in BUILD_INSTRUCTIONS.txt. Use the existing private development branch for tested logical changes. Commit code with PROGRESS.md, CHANGELOG.md and HANDOFF.txt updates. Never include private data, credentials, signing keys, or test databases. Keep software releases separate from source commits.
+
+The repository remains private. Do not embed GitHub credentials in applications. Android currently supports signed update ZIPs and the paired Windows computer. See PROGRESS.md for evidence and the remaining release gates.

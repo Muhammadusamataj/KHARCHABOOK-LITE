@@ -1,0 +1,41 @@
+# KharchaBook Lite Android — AI collaboration contract
+
+Start here. Then read `README.md` and, in the Windows source, `AGENTS.md`, `sync.py` (module docstring) and
+`docs/QUALITY_TRACKER.md` (section "2.6.0 Android companion sync").
+
+## Rules that must not be broken
+
+1. **The PC is the authority.** The phone may create entries and receipts, and fill a blank voucher number once.
+   It never edits or deletes anything the PC has. Do not add phone-side editing of synced entries without approval.
+2. **`rows` and `local` stay separate.** A refresh replaces `rows` only. Nothing may delete or rewrite `local`
+   except the user, a confirmed result from the PC, or retention of entries the PC copy already contains.
+3. **Totals never double count.** "Not yet on the computer" = phone entries absent from `rows`
+   (pending, failed, or synced-but-not-yet-pulled). Conflict and Not-on-computer entries are excluded from totals.
+4. **Idempotency.** Entry ids and operation ids are created once on the phone and never regenerated on retry.
+   `sent=1` is written before a push request; a sent-but-unanswered entry cannot be edited.
+5. **Voucher numbers.** Never invent, renumber or auto-fill a number. Offer only numbers the PC reserved for this
+   phone, or let the user type the number already on the paper bill, or save as "voucher number pending".
+   No separate phone series (the owner rejected an M-series).
+6. **Receipts.** Keep the exact bytes; hash on capture; never send a file whose hash no longer matches;
+   mark Synced only when the PC returns the same SHA-256.
+7. **After a PC restore** nothing is replayed automatically. Missing entries go to review (Send again / Remove).
+8. **Updates** are installed only after signature, hash, package, version and certificate checks, and always
+   through Android's own confirmation.
+9. **Keys** stay outside the source tree. Do not generate replacement keys; the app can only be updated with
+   the existing release keystore.
+10. **Testing.** Do not start the Android emulator (the owner's PC cannot run it). Test logic on Windows with
+    `test/run.mjs`; test plugins on the owner's real phone over USB when it is connected. Never claim a
+    device test passed without running it. Use disposable data only.
+
+## State at hand-off
+
+See `C:\Users\abc\KharchaBook_Dev\HANDOFF.txt` (or the copy in the source ZIP root) for what is verified,
+what is pending on a physical phone, and release blockers.
+
+## Protocol summary (version 1)
+
+`POST http://<pc>:<port>/api/sync`, header `X-KB: 1`, JSON `{v:1,d:<device id>,n:<nonce>,c:<ciphertext>}`.
+Plaintext `{ctr,protocol,route,body}`; AAD `kbsync1|req|<device id>`; reply AAD `kbsync1|res|<device id>|<request nonce>`.
+Routes: `hello`, `pull`, `push` (`create`, `assign_voucher`), `blob`, `apk_manifest`, `apk_chunk`.
+Pairing: `{v:1,pair:1,n,c}` sealed with the one-time QR key, AAD `kbsync1|pair`.
+Change the protocol only together with `sync.py` and raise `PROTOCOL` on both sides.

@@ -1,0 +1,77 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "com.kharchabook.lite"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.kharchabook.lite"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // Override for a new release: gradlew assembleRelease -PkbVersionCode=101 -PkbVersionName=1.0.1
+        versionCode((project.findProperty('kbVersionCode') ?: '108') as Integer)
+        versionName(project.findProperty('kbVersionName') ?: '1.0.8')
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // The release keystore lives OUTSIDE this source tree. Point KB_ANDROID_KEYSTORE_PROPS at its
+    // keystore.properties (storeFile, storePassword, keyAlias, keyPassword). Without it, release builds are unsigned.
+    def kbProps = new Properties()
+    def kbPropsFile = System.getenv('KB_ANDROID_KEYSTORE_PROPS') ? file(System.getenv('KB_ANDROID_KEYSTORE_PROPS')) : null
+    if (kbPropsFile != null && kbPropsFile.isFile()) kbPropsFile.withInputStream { kbProps.load(it) }
+    signingConfigs {
+        release {
+            if (kbProps.getProperty('storeFile')) {
+                storeFile file(kbProps.getProperty('storeFile'))
+                storePassword kbProps.getProperty('storePassword')
+                keyAlias kbProps.getProperty('keyAlias')
+                keyPassword kbProps.getProperty('keyPassword')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (project.hasProperty('kbPairingTest')) {
+                applicationIdSuffix '.pairingtest'
+                resValue 'string', 'app_name', 'KharchaBook Pairing Test'
+            }
+        }
+        release {
+            if (kbProps.getProperty('storeFile')) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

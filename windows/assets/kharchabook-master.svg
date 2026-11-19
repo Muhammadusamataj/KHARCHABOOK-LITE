@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <title>KharchaBook Lite ledger</title>
+  <rect id="background" width="108" height="108" fill="#11243A"/>
+  <rect x="28" y="28" width="52" height="52" rx="7" fill="#20C490"/>
+  <rect x="39" y="33" width="36" height="42" rx="4" fill="#F0F9F7"/>
+  <rect x="46" y="43" width="22" height="4" rx="2" fill="#11243A"/>
+  <rect x="46" y="53" width="22" height="4" rx="2" fill="#11243A"/>
+  <rect x="46" y="63" width="13" height="4" rx="2" fill="#11243A"/>
+  <rect x="32" y="39" width="3" height="7" rx="1" fill="#11243A"/>
+  <rect x="32" y="51" width="3" height="7" rx="1" fill="#11243A"/>
+  <rect x="32" y="63" width="3" height="7" rx="1" fill="#11243A"/>
+</svg>

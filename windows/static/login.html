@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Sign in · KharchaBook</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<script>try{var t=localStorage.getItem("kb.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="/static/app.css">
+<style>
+ body{min-height:100vh;display:grid;place-items:center;padding:24px}
+ .login{width:min(380px,100%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+ .login form{width:100%;display:flex;flex-direction:column;gap:12px;margin-top:22px;text-align:left}
+ .login .err{color:var(--danger);font-size:13px;min-height:18px}
+ .login .input{height:46px;font-size:16px}
+</style>
+</head>
+<body>
+<main class="login">
+  <span class="brand-mark xl" aria-hidden="true"></span>
+  <h1 class="title" style="font-size:26px">KharchaBook</h1>
+  <p class="muted">Enter the passcode set on the main computer<br>(Settings › Phone Access).</p>
+  <form id="f" autocomplete="on">
+    <div class="field"><label for="p">Passcode</label><input class="input" id="p" type="password" autocomplete="current-password" required autofocus></div>
+    <div class="field"><label for="d">This device’s name</label><input class="input" id="d" maxlength="60" placeholder="e.g. My phone"></div>
+    <div class="err" id="e" role="alert"></div>
+    <button class="btn primary lg" id="b">Sign In</button>
+  </form>
+  <p class="faint" style="font-size:12px;margin-top:14px">Works only on the same Wi‑Fi as the computer. Your data never leaves your network.</p>
+</main>
+<script>
+(function(){
+ var ua=navigator.userAgent,guess=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android phone':'Browser';
+ var d=document.getElementById('d');try{d.value=localStorage.getItem('kb.device')||guess}catch(e){d.value=guess}
+ document.getElementById('f').onsubmit=function(ev){
+  ev.preventDefault();var b=document.getElementById('b'),e=document.getElementById('e');b.disabled=true;e.textContent='';
+  try{localStorage.setItem('kb.device',d.value)}catch(x){}
+  fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-KB':'1'},body:JSON.stringify({passcode:document.getElementById('p').value,device:d.value})})
+   .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
+   .then(function(x){if(x.ok)location.href='/';else{e.textContent=x.j.error||'Sign in failed';b.disabled=false;document.getElementById('p').select()}})
+   .catch(function(){e.textContent='Can’t reach the computer. Check that KharchaBook is open and you’re on the same Wi‑Fi.';b.disabled=false});
+ };
+})();
+</script>
+</body>
+</html>
