@@ -1,3 +1,12 @@
+## Unreleased — Windows customer invoices and receipts (schema 9)
+
+- Add explicit customer invoices with a party, reference, description, invoice/due dates and an amount. An invoice posts a receivable debit and a reviewed income credit; income is recognised only from the invoice document, never inferred from expense-register totals.
+- Add receipts that reduce the receivable against a reviewed deposit account, with partial allocation, a final paid state and reversing refunds. A blank deposit account stays explicitly unresolved for review and is never assumed to be Cash.
+- Record invoice edits by revision check, reversible receipt-link corrections and confirmed archive. Corrections reverse prior journals instead of overwriting history, and retries replay the original IDs.
+- Keep every invoice and receipt separate from the expense registers: no voucher, amount, balance or receipt in Plot/General is rewritten by any receivable event.
+- Make backup Restore/Merge receivables opt-in, with stable IDs and digests, added/already-here/conflict counters and no duplicate financial events on repeated restores.
+- Additive v8 -> v9 migration with a verified pre-upgrade recovery point and a migration/rollback drill on disposable data.
+
 ## Unreleased — Windows reviewed opening balances (schema 8)
 
 - Add reviewed account opening balances with effective date, debit/credit side, amount, note, reviewer timestamp and stable revision. Each save posts one balanced journal against a visible reconciliation counterpart; no cash, capital or balancing entry is inferred from register totals.

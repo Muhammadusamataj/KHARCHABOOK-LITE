@@ -1,0 +1,47 @@
+Windows customer invoices and receipts — focused verification (2026-11-19)
+Branch: codex/windows-receivables
+Base: codex/windows-opening-balances @ fe49ee2 (schema 8)
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-receivables-e2e and kb-rc-migrate-*
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile accounting.py receivables.py app.py backup.py store.py
+PASS python -m py_compile tests/test_accounting.py tests/test_payables.py tests/test_receivables.py
+PASS python -m unittest discover -s tests -p test_receivables.py -v
+  Ran 8 tests, OK
+  - unpaid invoice -> partial receipt -> final receipt -> refund -> link correction
+  - stable op_id replay/idempotency, retry cannot overpay (racing receipts)
+  - edit/unlink/archive preserve the posted financial record and reverse journals
+  - encrypted backup Replace preserves invoice/receipt and retry identity
+  - opt-in Merge adds once, retries idempotently, keeps local invoice on conflict
+  - party ledger shows the invoice and receipt once and reconciles with journals
+  - review flag clears for reviewed income/party; unresolved deposit never assumes Cash
+  - expenses, vouchers and balances never touched by any receivable event
+PASS python -m unittest discover -s tests -p test_accounting.py -v
+  Ran 7 tests, OK (foundation unchanged)
+PASS python -m unittest discover -s tests -p test_payables.py -v
+  Ran 8 tests, OK (payables unchanged)
+PASS node --check static/receivables.js static/accounting.js static/features.js static/app.js static/index.html-related
+PASS QP_DISPOSABLE=1 node tests/e2e_receivables.cjs
+  PASS Edge Receivables UI: unpaid invoice, partial and final receipts, edit, refund,
+  link correction, narrow-window reachability and opt-in Merge
+  - a customer invoice and every receipt were asserted identical to the pre-change
+    expense register snapshot (ledger/ledger_id) after each posting
+
+Migration and rollback drill on disposable data:
+  - Built a genuine schema-8 database (plot register, voucher RC-MIG-8 Rs 2,400,
+    one reviewed Rs 50,000 cash opening balance).
+  - Opened it with the v9 app: migrated 8 -> 9, wrote
+    Backups/Safety/Before upgrade (data v8) *.sqlite3, verified identity.
+  - Post-migration schema = 9; receivable_invoices, receivable_receipts and
+    receivable_operations tables present.
+  - Original expense id/date/voucher/description/amount and reviewed opening balance
+    id/account/date/side/amount/revision unchanged.
+  - Raw safety snapshot: schema 8, quick_check ok, no receivable_invoices table,
+    RC-MIG-8 Rs 2,400 intact (proves the recovery point predates migration).
+  - Restored/inspected path brought the temp copy to schema 9 and preserved the
+    original expense byte-for-byte.
+
+This batch is source-level private review only. No package, signing, new version,
+release publication, live installation, production-data change or merge was performed.
+Schema version is now 9 on this isolated branch; the published 2.6.14 release and
+Android remain unchanged and outside this draft. Android acceptance stays with Kiro.

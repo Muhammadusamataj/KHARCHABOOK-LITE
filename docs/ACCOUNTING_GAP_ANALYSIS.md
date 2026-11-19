@@ -2,7 +2,7 @@
 
 This analysis precedes each implementation batch as required by `docs/MASTER_GOAL.md`. It separates what the reviewed source already does from what is still missing. It is not a completion percentage and does not change acceptance gates.
 
-This branch (`codex/windows-opening-balances`, schema 8) adds reviewed opening balances to the base analysed below (`codex/windows-accounting-ledgers` at `81f2c47`, schema 7). The "already implemented" and "still missing" tables were reconciled again before this batch; the opening-balance row moved from missing to implemented after verification.
+This branch (`codex/windows-receivables`, schema 9) adds customer invoices and receipts to the base analysed below (`codex/windows-opening-balances` at `fe49ee2`, schema 8). The "already implemented" and "still missing" tables were reconciled again before this batch; the customer-invoice/receipt row moved from missing to implemented after verification. Opening balances remain implemented from the prior branch.
 
 ## Already implemented
 
@@ -20,13 +20,13 @@ This branch (`codex/windows-opening-balances`, schema 8) adds reviewed opening b
 | Advances from existing booked register entries, with explicit reversal | `windows/accounting.py` (`create_advance`), `windows/static/accounting.js` advance sheet |
 | Opt-in accounting Replace/Merge with stable IDs and no repeated duplicate events | `windows/backup.py`, `windows/accounting.py` (`merge_preview`, `merge`), `windows/static/features.js` |
 | **Reviewed opening balances with a balanced reversible journal, visible reconciliation counterpart, idempotent Save and duplicate-safe Merge** | `windows/accounting.py` (`opening_balances`, `set_opening_balance`, `_reverse_opening_journal`), schema 8 in `windows/store.py`, `windows/static/accounting.js` Opening Balances section, `windows/tests/test_accounting.py` |
+| **Customer invoices and receipts with partial allocation, reversing refunds and reversible link corrections** | `windows/receivables.py`, `windows/accounting.py` (`on_invoice`, `on_receipt`, `reviewed_invoice_account`, `reviewed_receivable_account`), schema 9 in `windows/store.py`, `windows/static/receivables.js`, `windows/tests/test_receivables.py` |
 | Quiet Precision light/dark UI, visible Save/Cancel, scrollable sheets and host-only gate | `windows/static/accounting.js`, `windows/static/quiet_precision.css`, `LOCAL_ONLY_PREFIX` in `windows/app.py` |
 
 ## Still missing
 
 | Roadmap item | Exact gap |
 | --- | --- |
-| Customer invoices and receipts | `PARTY_KINDS` contains `customer` and the COA contains `receivables`, but there is no invoice/receipt document, posting hook, UI, partial allocation or audit trail. |
 | Credits / credit notes | No credit-note record or journal source exists. `on_settlement()` handles payment and refund only. |
 | Cash/bank accounts and transfers | Default `cash` and `unresolved_source` accounts exist, but there is no transfer record or journal that moves money between cash/bank accounts. No reconciliation flag is stored. |
 | Bank reconciliation | No statement import, match, cleared/uncleared state or reconciliation report exists. |
@@ -38,6 +38,6 @@ This branch (`codex/windows-opening-balances`, schema 8) adds reviewed opening b
 
 ## Next batch recommendation
 
-The stated functional foundation (automatic COA, stable parties, account/party ledgers, balanced journals, reviewed opening balances and audit-safe corrections for the current record types) is now present and verified on this branch. The next roadmap item is **customer invoices and receipts**. Do not start it until this opening-balance batch is reviewed, and re-run this existing-vs-missing reconciliation immediately before that change.
+The stated functional foundation (automatic COA, stable parties, account/party ledgers, balanced journals, reviewed opening balances, customer invoices/receipts and audit-safe corrections for the current record types) is now present and verified on this branch. The next roadmap item is **credits / credit notes**. Do not start it until this receivables batch is reviewed, and re-run this existing-vs-missing reconciliation immediately before that change.
 
-Customer invoices introduce income and receivables, so the next batch must define, from source and from owner review: how an invoice posts a receivable and income, how a receipt reduces the receivable, how partial allocations and credits behave, and how every invoice/receipt is counted once. No revenue or cash entry may be inferred from expense-register totals. Keep the batch in a separate isolated branch and draft PR, with a verified pre-migration backup and recovery drill for any schema change. No package, signing, publication, merge or live installation.
+A credit note reduces a customer's receivable without a cash movement, so the next batch must define, from source and from owner review: how a credit posts against a reviewed income/expense account and receivables, how it can be applied to one or more invoices, how it interacts with refunds and partial allocations, and how every credit is counted once. No revenue, cash or balancing entry may be inferred from expense-register totals. Keep the batch in a separate isolated branch and draft PR, with a verified pre-migration backup and recovery drill for any schema change. No package, signing, publication, merge or live installation.
