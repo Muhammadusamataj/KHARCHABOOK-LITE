@@ -1,3 +1,10 @@
+## Unreleased — Windows project report (read-only, schema unchanged)
+
+- Add a read-only Project Report tab in the Accounting workspace that scopes the same reviewed account-ledger rows the P&L and balance sheet use to one register (project).
+- Report income from posted invoice journals, expenses from reviewed register classifications and posted bill journals, and outstanding contractor advances from the reviewed advances account; show per-account detail with amounts, line and review counts.
+- Every figure reconciles with that project's account ledger. Unreviewed classifications are disclosed, not guessed; no cash, capital, revenue or balancing figure is inferred from expense-register totals. Register selector and from/to date validation, report posts no journal and changes no register.
+- Expose GET /api/accounting/project-report; no schema change, package, signing, version bump, release, live installation or merge.
+
 ## Unreleased — Windows balance sheet (read-only, schema unchanged)
 
 - Add a read-only Balance Sheet tab in the Accounting workspace presenting assets, liabilities and equity as of a date, from the same reviewed account-ledger rows the P&L uses, so every figure reconciles with its account ledger.

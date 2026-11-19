@@ -1,0 +1,40 @@
+Windows project report — focused verification (2026-11-19)
+Branch: codex/windows-project-reporting
+Base: codex/windows-balance-sheet @ 2a26814 (schema 12, unchanged)
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-projectreport-e2e
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile projectreport.py balancesheet.py profitloss.py trialbalance.py app.py
+PASS node --check static/accounting.js static/app.js static/features.js static/bankrecon.js static/cashbank.js static/credits.js static/receivables.js
+PASS python -m unittest test_projectreport test_balancesheet test_profitloss test_trialbalance test_accounting test_payables test_receivables test_credits test_cashbank test_bankrecon
+  Ran 71 tests, OK (~65s)
+  - test_projectreport.py 10/10: an empty project reports zero with the right
+    identity; an invoice is income; the report is scoped to one register; a
+    reviewed expense is reported with no cash or capital invented; an unreviewed
+    classification is disclosed and never guessed as an expense; a bill is
+    counted once even when replayed; period filters select rows within the
+    project; income/expense sections reconcile with that project's account
+    ledger; advances come from the reviewed advances account; and the report is
+    read-only, deterministic and validates register and date inputs.
+  - test_balancesheet.py 10/10, test_profitloss.py 6/6, test_trialbalance.py
+    5/5, test_accounting.py 7/7, test_payables.py 8/8, test_receivables.py 8/8,
+    test_credits.py 6/6, test_cashbank.py 5/5, test_bankrecon.py 6/6 unchanged.
+PASS QP_DISPOSABLE=1 node tests/e2e_projectreport.cjs
+  PASS Edge Project Report UI: project-scoped income/expenses, register selector,
+  register-menu reachability, no-register-change and narrow-window layout
+  - seeded one Rs 5,000 customer invoice and one Rs 1,200 reviewed register
+    expense on the project, plus one Rs 3,000 invoice on a second project;
+    the project reported income Rs 5,000, expenses Rs 1,200, net Rs 3,800 and
+    the second project reported its own Rs 3,000 income independently
+  - no cash, capital or balancing entry inferred from register totals; applying
+    the report or switching the register never changed a register
+  - no page errors were observed; the 480px narrow-window layout had zero
+    horizontal page overflow
+
+No schema change: this is a read-only report over the shared account-ledger row
+source (journals plus reviewed derived classifications), scoped by register id.
+No migration or rollback drill was required. No package, signing, new version,
+release publication, live installation, production-data change or merge was
+performed. Schema remains 12 on this isolated branch; the published 2.6.14
+release and Android remain unchanged and outside this draft. Android acceptance
+stays with Kiro.
