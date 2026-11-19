@@ -990,3 +990,38 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-bankrecon .qp-br-post { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 2px; color: inherit; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
 .qp-bankrecon .qp-br-post:hover { background: var(--hover, rgba(127,127,127,0.08)); }
 .qp-bankrecon .qp-br-post[data-exact="1"] > span:last-child { color: var(--ok, #2e7d32); font-weight: 650; }
+
+/* Easy accounting: summary health card, checks and trial balance toggle */
+.ac-health { border-left: 4px solid var(--line); }
+.ac-health.ok { border-left-color: var(--accent, #1f9d8b); }
+.ac-health.warn { border-left-color: #d08a1c; }
+.ac-health p { margin: 0 0 8px; color: var(--text-2); }
+.ac-checks { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.ac-checks li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+}
+.ac-checks li small { display: block; margin-top: 2px; color: var(--text-3); font-size: 12px; }
+.ac-checks .actions { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+.ac-tb-toggle { margin-top: 10px; }
+@media (max-width: 720px) {
+  .ac-checks li { flex-direction: column; align-items: stretch; }
+}
+[data-ac-page="summary"] .ac-table { min-width: 0; }
+/* Paid from (cash / bank) */
+.ac-checks li { flex-wrap: wrap; }
+.ac-paid-registers, .ac-paid-change { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 8px; }
+.ac-paid-row { display: flex; flex-direction: column; gap: 3px; min-width: 180px; font-size: 12px; color: var(--text-2); }
+.ac-paid-row select { min-width: 180px; }
+.ac-paid-change { margin-top: 12px; }
+.qp-paid-new { display: flex; gap: 6px; margin-top: 6px; }
+.qp-paid-new .input { flex: 1; min-width: 0; }
+@media (max-width: 720px) {
+  .ac-checks li { flex-wrap: nowrap; }
+  .ac-paid-registers, .ac-paid-change { flex-direction: column; align-items: stretch; }
+  .ac-paid-row, .ac-paid-row select { min-width: 0; width: 100%; }
+}
+/* Plain help line under accounting tabs and Overview reminder */
+.ac-help { margin: -6px 0 14px; color: var(--text-2); font-size: 13px; }
+.qp-accounting-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin-bottom: 14px; border-left: 4px solid #d08a1c; }
+.qp-accounting-note small { display: block; margin-top: 2px; color: var(--text-3); font-size: 12px; }

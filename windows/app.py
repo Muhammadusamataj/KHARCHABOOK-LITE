@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -545,7 +545,16 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:result=bankrecon.report(c,q.get('ledger',''),q.get('account_id',''),q.get('from') or None,q.get('to') or None)
    return self.send(200,result)
   if p=='/api/accounting/trial-balance':
-   with connection() as c:result=trialbalance.report(c,q.get('from') or None,q.get('to') or None)
+   with connection() as c:result=trialbalance.report(c,q.get('from') or None,q.get('to') or None,q.get('register')=='1')
+   return self.send(200,result)
+  if p=='/api/accounting/summary':
+   with connection() as c:result=easyaccounting.report(c)
+   return self.send(200,result)
+  if p=='/api/accounting/paid-from':
+   with connection() as c:result=accounting.paid_from_state(c)
+   return self.send(200,result)
+  if p=='/api/accounting/checks':
+   with connection() as c:result=easyaccounting.quick_checks(c)
    return self.send(200,result)
   if p=='/api/accounting/profit-loss':
    with connection() as c:result=profitloss.report(c,q.get('from') or None,q.get('to') or None)
@@ -855,10 +864,13 @@ class Handler(BaseHTTPRequestHandler):
     party_id=d.get('party_id') or None
     account_id=d.get('account_id') or None
     if party_id and not accounting.get_party(c,party_id):raise store.Invalid('Choose a valid party.')
+    paid_from=(d.get('paid_from') or None) if not self.remote else None
+    if paid_from:accounting._paid_account(c,paid_from)
     if account_id:
      account=accounting.get_account(c,account_id)
      if not account or account['grouping'] or not account['active']:raise store.Invalid('Choose an active posting account.')
     eid=store.add_expense(c,d,self.source())
+    if paid_from:accounting.set_paid_from(c,[eid],paid_from,self.source())
     if party_id and (d.get('supplier') or {}).get('name'):
      accounting.link_party(c,{'source_value':d['supplier']['name'],'party_id':party_id},self.source())
     if account_id:
@@ -1179,6 +1191,12 @@ class Handler(BaseHTTPRequestHandler):
     c.execute('BEGIN IMMEDIATE')
     if p=='/api/accounting/accounts':
      result,_=accounting.replay_operation(c,data,'create account',lambda:accounting.create_account(c,data,self.source()))
+    elif p=='/api/accounting/paid-from':
+     result=accounting.set_paid_from(c,data.get('expense_ids'),data.get('account_id') or None,self.source())
+    elif p=='/api/accounting/paid-from/default':
+     result=accounting.set_register_paid_from(c,data.get('ledger_id'),data.get('account_id') or None,self.source())
+    elif p=='/api/accounting/paid-from/new':
+     result,_=accounting.replay_operation(c,data,'create money account',lambda:accounting.create_money_account(c,data,self.source()))
     elif p=='/api/accounting/accounts/update':
      result=accounting.update_account(c,data.get('id'),data,self.source())
     elif p=='/api/accounting/parties':
@@ -1484,7 +1502,10 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     review=self.review_manual_expenses(c,d,[d],exclude=eid)
     if review:return self.send(200,review)
+    paid_given='paid_from' in d and not self.remote
+    if paid_given and d.get('paid_from'):accounting._paid_account(c,d['paid_from'])
     store.update_expense(c,eid,d,self.source())
+    if paid_given:accounting.set_paid_from(c,[eid],d.get('paid_from') or None,self.source())
    return self.send(200,{'success':True})
   if p.startswith('/api/ledger/'):
    lid=unquote(p[12:])
