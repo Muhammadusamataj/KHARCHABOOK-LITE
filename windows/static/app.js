@@ -219,10 +219,15 @@ function accountingNote(checks){
   if (checks.categories) items.push(checks.categories + (checks.categories === 1 ? ' new category needs' : ' categories need') + ' a quick check');
   if ((checks.unset_registers || []).length) items.push('choose cash or bank for ' + checks.unset_registers.join(', '));
   if ((checks.budget_messages || []).length) items.push(...checks.budget_messages);
+  if ((checks.recurring_messages || []).length) items.push(...checks.recurring_messages);
   if (!items.length) return '';
+  const rec = (checks.recurring_items || [])[0];
+  const recLabel = rec ? `Post ${rec.name} for ${rec.period_label || rec.period || 'this month'}?` : '';
+  const recBtn = rec ? ` <button type="button" class="btn sm" data-recurring-post="${esc(rec.id)}" data-recurring-period="${esc(rec.period)}" data-recurring-label="${esc(recLabel)}">Post ${esc(rec.period_label || 'this month')}</button> <button type="button" class="btn sm" data-recurring-skip="${esc(rec.id)}" data-recurring-period="${esc(rec.period)}">Skip this month</button>` : '';
+  const detail = checks.recurring_due ? 'Recurring entries never post by themselves. Confirm before posting.' : 'One click each. Your entries stay as they are.';
   return `<section class="card qp-accounting-note" role="status"><div><b>Accounts: ${esc(items.join(' · '))}</b>
-    <small>One click each. Your entries stay as they are.</small></div>
-    <button type="button" class="btn sm" data-accounting-open>Open</button></section>`;
+    <small>${esc(detail)}</small></div>
+    <div class="actions"><button type="button" class="btn sm" data-accounting-open>Open</button>${recBtn}</div></section>`;
 }
 async function viewDashboard(){
   const d = await api('dashboard');
@@ -2243,6 +2248,31 @@ document.addEventListener('click', async e => {
   const x = t.closest('[data-xlsx]'); if (x){ e.stopPropagation(); exportXlsx(x.dataset.xlsx, x); return; }
   const p = t.closest('[data-pdf]'); if (p){ e.stopPropagation(); exportPdf(p.dataset.pdf, p); return; }
   const ad = t.closest('[data-add]'); if (ad){ e.stopPropagation(); openExpense({ledgerId: ad.dataset.add}); return; }
+  const recPost = t.closest('[data-recurring-post]');
+  if (recPost){
+    e.stopPropagation();
+    const label = recPost.dataset.recurringLabel || ('Post this month' + (recPost.dataset.recurringPeriod ? ' (' + recPost.dataset.recurringPeriod + ')' : '') + '?');
+    if (recPost.dataset.confirm !== '1') { recPost.dataset.confirm = '1'; recPost.textContent = 'Confirm: ' + label; return; }
+    recPost.disabled = true;
+    try {
+      const r = await api('recurring/post', {method:'POST', body: JSON.stringify({id: recPost.dataset.recurringPost, period: recPost.dataset.recurringPeriod || ''})});
+      toast({text: (r.posted && r.posted.name ? r.posted.name : 'Recurring entry') + ' posted for ' + (r.posted && r.posted.period_label ? r.posted.period_label : 'this month') + '. Undo from History if needed.'});
+      render();
+    } catch(err){ recPost.disabled = false; recPost.dataset.confirm = ''; recPost.textContent = recPost.dataset.recurringLabel ? recPost.dataset.recurringLabel.replace(/^Post /,'Post ').replace(/\?$/,'') : 'Post this month'; toast({text: err.message, err: true}); }
+    return;
+  }
+  const recSkip = t.closest('[data-recurring-skip]');
+  if (recSkip){
+    e.stopPropagation();
+    if (recSkip.dataset.confirm !== '1') { recSkip.dataset.confirm = '1'; recSkip.textContent = 'Confirm: Skip this month'; return; }
+    recSkip.disabled = true;
+    try {
+      const r = await api('recurring/skip', {method:'POST', body: JSON.stringify({id: recSkip.dataset.recurringSkip, period: recSkip.dataset.recurringPeriod || ''})});
+      toast({text: 'Skipped for ' + (r.skipped && r.skipped.period_label ? r.skipped.period_label : 'this month') + '.'});
+      render();
+    } catch(err){ recSkip.disabled = false; recSkip.dataset.confirm = ''; recSkip.textContent = 'Skip this month'; toast({text: err.message, err: true}); }
+    return;
+  }
   if (t.closest('[data-accounting-open]')){ e.stopPropagation(); K.openAccounting ? K.openAccounting('summary') : go('accounting'); return; }
   const preview = t.closest('[data-preview]'); if (preview){ e.stopPropagation(); const it=itemById(preview.dataset.preview);if(it)openEntryPreview(it);return; }
   const ed = t.closest('[data-edit]'); if (ed){ e.stopPropagation(); const it = itemById(ed.dataset.edit); if (it) openExpense({item: it}); return; }

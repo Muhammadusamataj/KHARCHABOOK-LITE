@@ -381,7 +381,7 @@ def merge_categories(cur,inc,source='restore'):
   cur.execute('INSERT INTO categories(id,scope,name,parent_id,sort,active,builtin,created_at) VALUES (?,?,?,?,?,?,?,?)',(r['id'],r['scope'],r['name'],parent,r['sort'],r['active'],r['builtin'],r['created_at']));n+=1
  return n
 
-def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_deleted=False,source='restore',conflicts_default='keep',inc_att_root=None,live_att_root=None,include_payables=False,include_accounting=False,include_receivables=False,include_credits=False,include_cashbank=False,include_bankrecon=False):
+def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_deleted=False,source='restore',conflicts_default='keep',inc_att_root=None,live_att_root=None,include_payables=False,include_accounting=False,include_receivables=False,include_credits=False,include_cashbank=False,include_bankrecon=False,include_recurring=False):
  """conflicts: 'keep' | 'theirs' | {entry_id: 'keep'|'theirs'} (per entry, default keep)."""
  batch='merge-'+uuid.uuid4().hex[:10];full=plan['_full'];lmap=dict(plan['_lmap']);added=0;updated=0;new_regs=0
  cats=merge_categories(cur,inc,source)
@@ -542,9 +542,21 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   if added_schedule:
    store.set_meta(cur,kb_schedule.PREFIX+target,local)
    store.hist(cur,'import','construction_schedule',target,target,'Construction timeline brought in from backup',after=added_schedule,batch=batch,source=source)
+ recurring_result={}
+ if include_recurring:
+  import recurring
+  rec=recurring.merge_plan(cur,inc,lmap)
+  add=[]
+  for item in rec.get('add',[]):
+   lid=item.get('ledger_id')
+   if lid and store.get_ledger(cur,lid): add.append(item)
+  if add:
+   store.set_meta(cur,recurring.KEY,recurring.read(cur)+add)
+  recurring_result={'recurring_added':len(add),'recurring_conflicts':len(rec.get('conflicts',[])),
+                   'recurring_at_limit':rec.get('at_limit',0),'recurring_unreadable':rec.get('unreadable',False)}
  c=plan['counts']
  store.hist(cur,'import','backup',batch,None,f'Merged backup: {new_regs} registers and {added} entries added, {updated} updated'+(f', {att} receipts' if att else ''),batch=batch,source=source)
- return {**payable_result,**accounting_result,**receivables_result,**credits_result,**cashbank_result,**bankrecon_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
+ return {**payable_result,**accounting_result,**receivables_result,**credits_result,**cashbank_result,**bankrecon_result,**recurring_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
          'skipped_same':c['same'],'skipped_duplicates':0 if include_duplicates else c['duplicate'],
          'skipped_deleted':0 if include_deleted else c['deleted_here'],'conflicts_kept':kept,'attachments_added':att,'documents_added':docs,'document_conflicts_kept':plan.get('document_conflicts',0)}
 
