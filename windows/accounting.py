@@ -1197,13 +1197,17 @@ def party_ledger(c, filters=None):
     """Applicable bills, payments, advances and reversals for one or all parties."""
     filters = filters or {}
     party_id = filters.get('party_id') or None
+    ledger_id = filters.get('ledger_id') or None
+    if ledger_id and not store.get_ledger(c, ledger_id):
+        raise store.Invalid('Register not found.')
     if party_id and not get_party(c, party_id):
         raise store.Invalid('Party not found.')
     dfrom, dto = _period(filters.get('from')), _period(filters.get('to'))
     if dfrom and dto and dfrom > dto:
         raise store.Invalid('From date must be on or before To date.')
     rows = []
-    for bill in c.execute('SELECT * FROM payable_bills'):
+    for bill in c.execute('SELECT * FROM payable_bills' + (' WHERE ledger_id=?' if ledger_id else ''),
+                          (ledger_id,) if ledger_id else ()):
         bill = dict(bill)
         pid, status = party_from_text(c, bill['party'], create_proposal=False)
         if party_id and pid != party_id:
@@ -1222,7 +1226,7 @@ def party_ledger(c, filters=None):
         if item['unlinked_at']:
             continue
         bill = c.execute('SELECT * FROM payable_bills WHERE id=?', (item['bill_id'],)).fetchone()
-        if not bill:
+        if not bill or (ledger_id and bill['ledger_id'] != ledger_id):
             continue
         pid, status = party_from_text(c, bill['party'], create_proposal=False)
         if party_id and pid != party_id:
@@ -1238,7 +1242,8 @@ def party_ledger(c, filters=None):
                      'ledger_id': bill['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': item['id'], 'status': status,
                      'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='settlement' AND source_id=?", (item['id'],)).fetchone() else 0})
-    for row in c.execute('SELECT * FROM advances'):
+    for row in c.execute('SELECT * FROM advances' + (' WHERE ledger_id=?' if ledger_id else ''),
+                          (ledger_id,) if ledger_id else ()):
         item = dict(row)
         if party_id and item['party_id'] != party_id:
             continue
@@ -1251,7 +1256,8 @@ def party_ledger(c, filters=None):
                      'balance': item['amount'] if item['reverses_id'] else -item['amount'],
                      'ledger_id': item['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': item['id'], 'status': 'reviewed' if item['party_id'] else 'unresolved', 'posted': 1})
-    for row in c.execute('SELECT * FROM receivable_invoices'):
+    for row in c.execute('SELECT * FROM receivable_invoices' + (' WHERE ledger_id=?' if ledger_id else ''),
+                          (ledger_id,) if ledger_id else ()):
         invoice = dict(row)
         pid, status = party_from_text(c, invoice['party'], create_proposal=False)
         if party_id and pid != party_id:
@@ -1265,7 +1271,9 @@ def party_ledger(c, filters=None):
                      'source_id': invoice['id'], 'status': status,
                      'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='invoice' AND source_id=?", (invoice['id'],)).fetchone() else 0})
     for row in c.execute('SELECT r.*,i.party,i.ledger_id FROM receivable_receipts r'
-                         ' JOIN receivable_invoices i ON i.id=r.invoice_id'):
+                         ' JOIN receivable_invoices i ON i.id=r.invoice_id'
+                         + (' WHERE i.ledger_id=?' if ledger_id else ''),
+                         (ledger_id,) if ledger_id else ()):
         item = dict(row)
         if item['unlinked_at']:
             continue
@@ -1282,7 +1290,8 @@ def party_ledger(c, filters=None):
                      'ledger_id': item['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': item['id'], 'status': status,
                      'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='receipt' AND source_id=?", (item['id'],)).fetchone() else 0})
-    for row in c.execute('SELECT * FROM credit_notes'):
+    for row in c.execute('SELECT * FROM credit_notes' + (' WHERE ledger_id=?' if ledger_id else ''),
+                          (ledger_id,) if ledger_id else ()):
         credit = dict(row)
         if credit['archived_at']:
             continue
@@ -1330,9 +1339,9 @@ def _export_items(rows):
             delta = int(row['balance'])
         label = row.get('description') or ''
         if row.get('party'):
-            label += ' · ' + row['party']
+            label += ' - ' + row['party']
         if row.get('debit') is not None:
-            label += f" · Dr {row['debit']:,} / Cr {row['credit']:,}"
+            label += f" - Dr {row['debit']:,} / Cr {row['credit']:,}"
         source_kind = str(row.get('source_kind') or 'journal').replace('_', ' ')
         items.append({'date': row['date'], 'voucher': str(row.get('reference') or '')[:60],
                       'description': label[:500], 'qty': 1, 'amount': abs(delta),
@@ -1352,8 +1361,8 @@ def export_ledger(c, filters, fmt, fontdir):
     ledger_stub = {'type': 'plot', 'name': str(title), 'address': '',
                    'opening': int(data.get('opening') or 0)}
     items = _export_items(data['rows'])
-    note = (f"Accounting {kind} · {filters.get('from') or 'all dates'} to {filters.get('to') or 'all dates'}"
-            f" · closing {int(data.get('closing') or 0):,}")
+    note = (f"Accounting {kind} - {filters.get('from') or 'all dates'} to {filters.get('to') or 'all dates'}"
+            f" - closing {int(data.get('closing') or 0):,}")
     if fmt == 'xlsx':
         import ledger_excel
         payload = ledger_excel.filtered_sheet_bytes(

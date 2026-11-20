@@ -293,5 +293,74 @@ class ReceivablePosting(unittest.TestCase):
         self.assertEqual(len(self.pc.get(self.route)[1]['items'][0]['receipts']), 1)
 
 
-if __name__ == '__main__':
+    def test_aging_buckets_and_statement_export(self):
+        from datetime import date, timedelta
+        today = date(2026, 11, 20)
+        # reviewed income account + linked party so invoices are not flagged needs_review
+        income = next(row for row in self.pc.get('/api/accounting/state')[1]['accounts']
+                      if row.get('system_key') == 'other_income')
+        party = self.pc.post('/api/accounting/parties', {'op_id': uuid4().hex,
+                             'name': 'Aging customer party'})[1]
+        self.pc.post('/api/accounting/parties/link', {'op_id': uuid4().hex,
+                     'source_value': 'Aging customer', 'party_id': party['id']})
+
+        def mk(due, ref, amount=1000, party_name='Aging customer', income_id=income['id'], **extra):
+            payload = {'op_id': uuid4().hex, 'party': party_name, 'reference': ref,
+                       'description': 'Invoice ' + ref, 'invoice_date': '2026-01-01',
+                       'amount': amount, **extra}
+            if income_id:
+                payload['income_account_id'] = income_id
+            if due is not False:
+                payload['due_date'] = due
+            status, result, _ = self.pc.post(self.route, payload)
+            self.assertEqual(status, 200, result)
+            return result['invoice_id']
+
+        mk((today - timedelta(days=5)).isoformat(), 'I0', 1000)
+        mk((today - timedelta(days=31)).isoformat(), 'I31', 2000)
+        mk((today - timedelta(days=61)).isoformat(), 'I61', 3000)
+        mk((today - timedelta(days=91)).isoformat(), 'I90', 4000)
+        mk(False, 'INODUE', 500)
+        mk((today + timedelta(days=10)).isoformat(), 'IFUT', 600)
+        paid = mk((today - timedelta(days=10)).isoformat(), 'IPAID', 700)
+        code, rec, _ = self.receipt(paid, 700)
+        self.assertEqual(code, 200, rec)
+        archived = mk((today - timedelta(days=10)).isoformat(), 'IARCH', 800)
+        self.pc.post('/api/receivables/archive?ledger=' + self.lid, {'op_id': uuid4().hex, 'invoice_id': archived, 'confirmed': True})
+        # needs_review (income not set) must be disclosed separately, not aged
+        review_inv = mk((today - timedelta(days=10)).isoformat(), 'IREV', 900, income_id=None)
+
+        code, aging, _ = self.pc.get('/api/receivables/aging?ledger=' + self.lid + '&as_of=' + today.isoformat())
+        self.assertEqual(code, 200, aging)
+        buckets = {b['key']: b for b in aging['buckets']}
+        self.assertEqual((buckets['0_30']['count'], buckets['0_30']['amount']), (2, 1600))
+        self.assertEqual((buckets['31_60']['count'], buckets['31_60']['amount']), (1, 2000))
+        self.assertEqual((buckets['61_90']['count'], buckets['61_90']['amount']), (1, 3000))
+        self.assertEqual((buckets['90_plus']['count'], buckets['90_plus']['amount']), (1, 4000))
+        self.assertEqual((buckets['no_due_date']['count'], buckets['no_due_date']['amount']), (1, 500))
+        self.assertEqual(buckets['needs_review']['count'], 1)
+        ids = [i['id'] for i in aging['items']]
+        self.assertNotIn(paid, ids)
+        self.assertNotIn(archived, ids)
+        rev = next(i for i in aging['items'] if i['id'] == review_inv)
+        self.assertEqual(rev['bucket'], 'needs_review')
+        self.assertEqual(rev['outstanding'], 900)
+        self.assertEqual(aging['total_outstanding'], 11100)
+        self.assertEqual(aging['total_count'], 7)
+
+        code, parties, _ = self.pc.get('/api/receivables/statement-parties?ledger=' + self.lid)
+        self.assertEqual(code, 200, parties)
+        party_row = next(p for p in parties['items'] if p['party'] == 'Aging customer')
+        self.assertEqual(party_row['party_id'], party['id'])
+        code, data, _ = self.pc.get('/api/receivables/statement?ledger=' + self.lid + '&party=Aging%20customer&format=xlsx')
+        self.assertEqual(code, 200)
+        self.assertEqual(data[:2], b'PK')
+        code, data, _ = self.pc.get('/api/receivables/statement?ledger=' + self.lid + '&party=Aging%20customer&format=pdf')
+        self.assertEqual(code, 200)
+        self.assertTrue(data.startswith(b'%PDF'))
+        code, _, _ = self.pc.get('/api/receivables/statement?ledger=' + self.lid + '&party=Nobody&format=xlsx')
+        self.assertEqual(code, 400)
+
+
+if __name__ == "__main__":
     unittest.main()

@@ -183,7 +183,11 @@ async function payment(id, ledger, current, all, entries, original = null) {
 
 K.openPayables = async function(id, selected) {
   try {
-    const [{items}, {ledger,items:entries}] = await Promise.all([api('payables'+billKey(id)),api('ledger/'+encodeURIComponent(id))]);
+    const [{items}, {ledger,items:entries}, aging, stmt] = await Promise.all([
+      api('payables'+billKey(id)), api('ledger/'+encodeURIComponent(id)),
+      api('payables/aging'+billKey(id)).catch(()=>null),
+      api('payables/statement-parties'+billKey(id)).catch(()=>({items:[]}))
+    ]);
     if (K.route().id !== id) return;
     const current = items.find(bill=>bill.id===selected);
     if (!current) {
@@ -191,12 +195,31 @@ K.openPayables = async function(id, selected) {
         esc([bill.party,bill.reference,bill.description].filter(Boolean).join(' · '))+'</button> · '+
         esc(statuses[bill.status])+(bill.outstanding==null?'':' · '+esc(moneyText(bill.outstanding))+' outstanding')+
         (bill.due_date?' · Due '+esc(K.fdate(bill.due_date)):'')+'</li>');
+      const bucketLine = b => '<li><span>'+esc(b.label)+'</span><b>'+esc(b.count ? (b.amount==null || b.key==='needs_review' ? String(b.count)+' bill'+(b.count===1?'':'s') : moneyText(b.amount)+' ('+b.count+')') : '—')+'</b></li>';
+      const agingHtml = aging ? '<section class="qp-ar-aging" aria-label="Payable aging"><h3>Outstanding by age</h3>'+
+        '<p class="muted">Based on each bill\'s due date. Bills with no due date or needing review are shown separately, not guessed.</p>'+
+        '<ul class="qp-ar-buckets">'+aging.buckets.map(bucketLine).join('')+'</ul>'+
+        '<p class="qp-ar-total">Total outstanding: <b>'+esc(moneyText(aging.total_outstanding))+'</b> <span class="muted">(needs review shown separately)</span></p></section>' : '';
+      const parties = (stmt.items||[]).filter(p=>p.party_id);
+      const stmtHtml = parties.length ? '<section class="qp-ar-statement" aria-label="Supplier statement"><h3>Supplier statement</h3>'+
+        '<p class="muted">Download everything recorded with one supplier in this register (bills, payments, advances).</p>'+
+        '<div class="qp-ar-stmt-row"><label for="payablesStatementParty" class="sr-only">Supplier</label>'+
+        '<select class="input" id="payablesStatementParty">'+parties.map(p=>'<option value="'+esc(p.party)+'">'+esc(p.party_name || p.party)+'</option>').join('')+'</select>'+
+        '<button type="button" class="btn" data-stmt="xlsx">Excel</button><button type="button" class="btn" data-stmt="pdf">PDF</button></div>'+
+        '<p id="payablesStmtError" class="err" role="alert"></p></section>' : ((stmt.items||[]).length ? '<section class="qp-ar-statement" aria-label="Supplier statement"><h3>Supplier statement</h3><p class="muted">To download a supplier statement, first review this supplier name in Accounts so it links to one party record.</p></section>' : '');
       const list = sheet('Payables',ledger.name,'<p class="muted">Bills and outstanding balances are separate from register spending.</p>'+
+        agingHtml+stmtHtml+
         (buttons.length?'<ul class="qp-payable-entries">'+buttons.join('')+'</ul>':'<p>No bills recorded for this register.</p>'),
         '<button type="button" class="btn" data-close>Close</button><button type="button" class="btn primary" id="payablesNewBill">New bill</button>');
       const button = $('#payablesNewBill',list);
       button.onclick = () => editBill(id,ledger).catch(error=>toast({text:error.message,err:true}));
       for (const row of $$('[data-payable]',list)) row.onclick = () => K.openPayables(id,row.dataset.payable);
+      for (const b of $$('[data-stmt]',list)) b.onclick = () => {
+        const party = $('#payablesStatementParty',list)?.value || '';
+        const err = $('#payablesStmtError',list); if (err) err.textContent='';
+        if (!party) { if (err) err.textContent='Choose a supplier.'; return; }
+        K.download('/api/payables/statement?'+new URLSearchParams({ledger:id,party,format:b.dataset.stmt}), 'Supplier statement');
+      };
       button.focus();
       return;
     }

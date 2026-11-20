@@ -1038,3 +1038,16 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 [data-theme="dark"] .ac-check-budget_over b{color:#f97066}
 [data-theme="dark"] .ac-check-budget_near b{color:#f0b429}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .ac-budget-left.good,:root:not([data-theme="light"]) .ac-budget-pct.good{color:#4cc38a}:root:not([data-theme="light"]) .ac-budget-left.warn,:root:not([data-theme="light"]) .ac-budget-pct.warn{color:#f0b429}:root:not([data-theme="light"]) .ac-budget-left.bad,:root:not([data-theme="light"]) .ac-budget-pct.bad{color:#f97066}:root:not([data-theme="light"]) .ac-check-budget_over b{color:#f97066}:root:not([data-theme="light"]) .ac-check-budget_near b{color:#f0b429}}
+
+/* Receivable/payable aging and statements */
+.qp-ar-aging,.qp-ar-statement{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface-2)}
+.qp-ar-aging h3,.qp-ar-statement h3{margin:0 0 4px;font-size:14px;font-weight:650}
+.qp-ar-aging .muted,.qp-ar-statement .muted{margin:0 0 10px;font-size:12px}
+.qp-ar-buckets{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.qp-ar-buckets li{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.qp-ar-buckets span{font-size:12px;color:var(--text-2)}
+.qp-ar-buckets b{font-size:13px;font-variant-numeric:tabular-nums}
+.qp-ar-total{margin:10px 0 0;font-size:13px}
+.qp-ar-stmt-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.qp-ar-stmt-row .input{flex:1 1 180px;min-width:140px}
+
