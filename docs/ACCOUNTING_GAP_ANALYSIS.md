@@ -1,4 +1,4 @@
-# Accounting gap analysis — source verified 2026-11-19
+# Accounting gap analysis -- source verified 2026-11-19
 
 This analysis precedes each implementation batch as required by `docs/MASTER_GOAL.md`. It separates what the reviewed source already does from what is still missing. It is not a completion percentage and does not change acceptance gates.
 
@@ -70,3 +70,35 @@ Implemented:
 
 Implemented in this batch (tested source, unreleased):
 - Backup **Merge** now copies `expense_paid_from:*` and `register_paid_from:*` choices from `app_meta`, mapping merged registers/entries to their targets (including name-matched registers and duplicate-matched entries). Local paid-from choices are preserved when already set (additive, no overwrite, no inference), so Merge preserves paid-from like Replace. Entries with no choice still stay on 9100 and remain disclosed in health checks.
+
+## Feature 1 - Budget vs actual (reconciled before implementation, implemented and tested 2026-11-20, branch codex/windows-budget-vs-actual, unreleased)
+
+Source-verified on main line f1c9d13 (Windows 2.7.2, data format 12). Reconciled before coding (exists vs missing). Implemented additively with schema/data format unchanged (12), no invented figures, and reversible actions recorded in History.
+
+### Already implemented (budget-related, preserved)
+
+| Capability | Evidence in source |
+| --- | --- |
+| Per-phase/category budget assumptions and total project target per Plot register (no schema change, stored in app_meta) | windows/project_file.py (BUDGET_PREFIX='plot_budget:', PROJECT_BUDGET_PREFIX='plot_total_budget:', budget(), save_budget(scope='project' or phase/budget/remaining), commitments(), COMMITMENT_PREFIX); GET/PUT /api/plot-budget in windows/app.py; openPlotBudget() in windows/static/app.js (Project Budget sheet, plot registers). Existing phase/total flow unchanged. |
+| Actual/committed/forecast per phase and overall project cost breakdown in Project Budget sheet (acquisition separate, computed from expenses/commitments) | windows/project_file.py budget() builds actuals by category/acquisition from expenses and commitments; openPlotBudget() renders target, actual total, remaining, used %, purchase/acquisition/construction breakdown and advanced phase table (Budget/Actual/Outstanding commitments/Estimated remaining/Forecast). |
+| Backup Merge/Replace preserves existing phase/total budget assumptions and targets | windows/backup.py apply_merge() copies mapped BUDGET_PREFIX and PROJECT_BUDGET_PREFIX additively (local preserved, history recorded); replace copies DB. |
+| Actual reporting sources for expenses by account head/register (journal/ledger rows) | windows/accounting.py ledger() derives rows from journals and unlinked register expenses (resolved/reviewed account, paid-from/source handling); windows/projectreport.py report() scopes ledger rows to one register and buckets income/expenses/advances by account; windows/easyaccounting.py report() computes spending heads/assets/unchecked from ledger rows; P&L/Project Report UIs in windows/static/accounting.js. |
+
+### Implemented in Feature 1 (tested, unreleased)
+
+| Capability | Evidence in source / tests |
+| --- | --- |
+| Budget per accounting head (posting account, e.g. Material/Labour/Utilities) per register, additive to existing phase/total budgets | windows/project_file.py HEAD_BUDGET_PREFIX='head_budget:' + ledger_id (app_meta, whole-rupee int per account), head_budgets/head_budget_report/head_budget_spent/save_head_budgets, period-aware budget()/save_budget() with scope=head or head_budgets for any register; GET scope=head & PUT /api/plot-budget in windows/app.py; openHeadBudgets() (additive register-menu "Head budgets") in windows/static/app.js. Separate from plot_budget:*/plot_total_budget:*/plot_commitments:*; existing Project Budget sheet/flow preserved. |
+| Actual spent per accounting head per register from the same ledger rows as P&L/Project Report | windows/project_file.py head_budget_spent() and windows/easyaccounting.py head_budget_rows() use accounting.ledger() (journal/derived expense rows). Expense posting rows only (excluding grouping/unresolved/unclassified); plot acquisition asset (1200 / plot_acquisition system key) excluded from expense actuals; unreviewed/unclassified excluded, never guessed. Optional period filter (from/to). |
+| Simple Budget \| Spent \| Left \| % table with plain colours in Accounts Summary and Project Report | windows/easyaccounting.py report() returns head_budgets + period-aware checks; windows/projectreport.py report() includes head_budgets; Summary and Project Report render Budget|Spent|Left|% (plain good/warn/bad tones) in windows/static/accounting.js; styles in windows/static/quiet_precision.css. Existing sections/labels/flows preserved. |
+| Overview/Summary checks in plain words ("… is 90% used", "… is over budget by Rs X") | windows/easyaccounting.py quick_checks()/report() emit budget_near/budget_over with plain messages; GET /api/accounting/checks includes budget counts/messages; Summary shows checks with "Open project report"; Overview reminder accountingNote in windows/static/app.js surfaces budget messages in plain words. |
+| Optional period filter for budget-vs-actual view | GET /api/accounting/summary, GET /api/accounting/checks, GET /api/plot-budget (scope=head), and GET /api/accounting/project-report accept from/to; UI filter bars on Summary and Project Report apply period to head-budget actuals while preserving existing report behaviour. |
+| Backup Merge preserves head budgets (additive, idempotent) with History | windows/backup.py apply_merge() copies mapped HEAD_BUDGET_PREFIX values per target ledger (local preserved, no overwrite/inference), records History entity='head_budget' action='import' only when changed; Replace unchanged (DB copy). |
+
+Tests and evidence (disposable data, no live data/signing key, never test_sync Relay):
+- Unit: windows/tests/test_easyaccounting.py (16/16, incl. head-budget actuals excluding acquisition/unreviewed, period filter, over/near checks, any-register set/clear, additive/idempotent backup Merge + History) and windows/tests/test_projectreport.py (11/11, incl. head budgets with period-filtered actuals). Focused: 27 OK.
+- Runbook step-2 Python suites: `test_easyaccounting test_accounting test_payables test_receivables test_credits test_cashbank test_bankrecon test_trialbalance test_profitloss test_balancesheet test_projectreport test_journalcorrection test_backend test_v23 test_register_edits test_template_durability test_kb22_rate_basis test_kb_discounts` — **148 tests, OK (skipped=4)** (disposable KHARCHABOOK_HOME/ports, windows/tests, PYTHONPATH=windows/tests;.).
+- Sync subset (no Relay): `test_sync.Sync test_sync.SyncReadFiles test_sync.SyncCommittedEdit test_sync.VoucherAuditOwnership` — **37 tests, 1 known runbook-documented error** (`test_amount_search...` -> ModuleNotFoundError: test_v24).
+- Edge e2e (each fresh empty disposable server, QP_DISPOSABLE=1): windows/tests/e2e_budget_vs_actual.cjs **PASS**; regression e2e_easyaccounting.cjs **PASS**, e2e_windows_daily_integration.cjs **PASS**, e2e_accounting.cjs **PASS** (clean rerun). Screenshots: windows/docs/ux-evidence/budget-vs-actual/ (1280x720 + 480px, light + dark) with README.
+
+Schema/data format unchanged (12). Not packaged, signed, published, merged, or installed. Live data untouched.

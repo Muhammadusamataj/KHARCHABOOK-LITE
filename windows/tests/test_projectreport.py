@@ -181,6 +181,31 @@ class ProjectReport(unittest.TestCase):
                                  '&from=2026-12-01&to=2026-11-01')
         self.assertEqual(code, 400)
 
+    def test_head_budgets_show_actuals_excluding_acquisition_and_unreviewed_with_period(self):
+        material = self.account('construction_material')['id']
+        self.review_material()
+        add(self.pc, self.lid, 'Nov cement', 90000, date='2026-11-06', voucher='V-HB1', category='Material')
+        add(self.pc, self.lid, 'Dec cement', 20000, date='2026-12-06', voucher='V-HB2', category='Material')
+        add(self.pc, self.lid, 'Registry', 399000, date='2026-11-07', voucher='V-HB3', category='Registry', plot_acquisition=True)
+        add(self.pc, self.lid, 'Mystery', 5000, date='2026-11-08', voucher='V-HB4', category='Unmapped PR HB')
+        st, _, _ = self.pc.put('/api/plot-budget?ledger=' + self.lid,
+                               {'scope': 'head', 'head_budgets': {material: 100000}})
+        self.assertEqual(st, 200)
+        data = self.report(ledger=self.lid, **{'from': '2026-11-01', 'to': '2026-11-30'})
+        hb = data.get('head_budgets') or {}
+        item = next(i for i in hb.get('items', []) if i['account_id'] == material)
+        self.assertEqual(item['budget'], 100000)
+        self.assertEqual(item['spent'], 90000, 'asset/unreviewed excluded and period filtered')
+        self.assertEqual(item['left'], 10000)
+        self.assertTrue(item['near'])
+        self.assertEqual(hb.get('from'), '2026-11-01')
+        self.assertEqual(hb.get('to'), '2026-11-30')
+        full = self.report(ledger=self.lid)
+        full_item = next(i for i in (full.get('head_budgets') or {}).get('items', []) if i['account_id'] == material)
+        self.assertEqual(full_item['spent'], 110000)
+        self.assertTrue(full_item['over'])
+        self.assertEqual(full_item['left'], -10000)
+
 
 if __name__ == '__main__':
     unittest.main()

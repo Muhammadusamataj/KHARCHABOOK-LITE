@@ -15,7 +15,7 @@ import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.2'
+VERSION='2.7.3'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -480,7 +480,16 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/plot-budget':
    with connection() as c:
     c.execute('BEGIN')
-    result=project_file.budget(c,q.get('ledger',''))
+    lid=q.get('ledger','')
+    dfrom=q.get('from') or None
+    dto=q.get('to') or None
+    if q.get('scope')=='head':
+     result=project_file.head_budget_report(c,lid,dfrom,dto)
+    else:
+     try:
+      result=project_file.budget(c,lid,dfrom,dto)
+     except store.Invalid:
+      result={'head_budgets':project_file.head_budget_report(c,lid,dfrom,dto)}
    return self.send(200,result)
   if p=='/api/needs-attention':
    with connection() as c:
@@ -548,7 +557,7 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:result=trialbalance.report(c,q.get('from') or None,q.get('to') or None,q.get('register')=='1')
    return self.send(200,result)
   if p=='/api/accounting/summary':
-   with connection() as c:result=easyaccounting.report(c)
+   with connection() as c:result=easyaccounting.report(c,q.get('from') or None,q.get('to') or None)
    return self.send(200,result)
   if p=='/api/accounting/paid-from':
    with connection() as c:result=accounting.paid_from_state(c)

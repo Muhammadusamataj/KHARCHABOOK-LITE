@@ -100,6 +100,12 @@ def report(conn, ledger_id, from_date=None, to_date=None):
     expense_rows, total_expenses = finalise(expenses)
     advance_rows, total_advances = finalise(advances)
 
+    try:
+        import project_file
+        head_budgets = project_file.head_budget_report(conn, ledger_id, from_date, to_date)
+    except Exception:
+        head_budgets = {'items': [], 'totals': {'budget': 0, 'spent': 0, 'left': 0}, 'set_count': 0}
+
     return {
         'project': {'id': register['id'], 'name': register['name'], 'type': register['type']},
         'from': from_date, 'to': to_date,
@@ -110,4 +116,5 @@ def report(conn, ledger_id, from_date=None, to_date=None):
         'unclassified_lines': unclassified_lines,
         'posted_lines': sum(1 for r in data['rows'] if r['posted']),
         'derived_lines': sum(1 for r in data['rows'] if not r['posted']),
+        'head_budgets': head_budgets,
     }

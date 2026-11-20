@@ -309,6 +309,148 @@ class EasyAccounting(unittest.TestCase):
         self.assertEqual(stgt['paid_from_unknown'], 0)
         self.assertEqual(stgt['register_total'], 13000)
 
+    # ----------------------------------------------------- head budgets
+    def account_id(self, key=None, code=None):
+        for row in self.get('/api/accounting/state')['accounts']:
+            if key and row['system_key'] == key:
+                return row['id']
+            if code and row.get('code') == code:
+                return row['id']
+        raise AssertionError((key, code))
+
+    def head_report(self, ledger, **query):
+        q = {'ledger': ledger, 'scope': 'head', **query}
+        return self.get('/api/plot-budget?' + '&'.join(f'{k}={v}' for k, v in q.items() if v is not None and v != ''))
+
+    def set_head_budget(self, ledger, account_id, budget):
+        return self.pc.put('/api/plot-budget?ledger=' + ledger,
+                           {'scope': 'head', 'head_budgets': {account_id: budget}})
+
+    def test_head_budget_actuals_exclude_plot_acquisition_and_unreviewed(self):
+        material = self.account_id('construction_material')
+        self.post('/api/accounting/mappings/review', {'op_id': uuid4().hex, 'source_kind': 'category',
+                  'scope': 'plot', 'source_value': '["Material", "", false]', 'account_id': material})
+        add(self.pc, self.plot, 'Cement', 90000, date='2026-11-02', category='Material')
+        add(self.pc, self.plot, 'Registry', 399000, date='2026-11-03', category='Registry', plot_acquisition=True)
+        add(self.pc, self.plot, 'Mystery', 5000, date='2026-11-04', category='MysteryPR')
+        st, saved, _ = self.set_head_budget(self.plot, material, 100000)
+        self.assertEqual(st, 200, saved)
+        hb = saved.get('head_budgets') or self.head_report(self.plot)
+        item = next(i for i in hb['items'] if i['account_id'] == material)
+        self.assertEqual(item['budget'], 100000)
+        self.assertEqual(item['spent'], 90000, 'plot purchase is an asset and unreviewed is excluded')
+        self.assertEqual(item['left'], 10000)
+        self.assertEqual(item['percent'], 90.0)
+        self.assertTrue(item['near'])
+        self.assertFalse(item['over'])
+        s = self.summary()
+        row = next(i for i in s['head_budgets'] if i['account_id'] == material and i['ledger_id'] == self.plot)
+        self.assertEqual(row['spent'], 90000)
+        self.assertTrue(any(c['key'] == 'budget_near' and c['account_id'] == material and c['ledger_id'] == self.plot for c in s['checks']), s['checks'])
+        checks = self.get('/api/accounting/checks')
+        self.assertEqual(checks['budget_near'], 1)
+        self.assertTrue(any('90% used' in m for m in checks.get('budget_messages', [])), checks)
+
+    def test_head_budget_period_filter_and_over_budget_check(self):
+        material = self.account_id('construction_material')
+        self.post('/api/accounting/mappings/review', {'op_id': uuid4().hex, 'source_kind': 'category',
+                  'scope': 'plot', 'source_value': '["Material", "", false]', 'account_id': material})
+        add(self.pc, self.plot, 'Nov cement', 60000, date='2026-11-05', category='Material')
+        add(self.pc, self.plot, 'Dec cement', 50000, date='2026-12-05', category='Material')
+        self.set_head_budget(self.plot, material, 100000)
+        nov = self.head_report(self.plot, **{'from': '2026-11-01', 'to': '2026-11-30'})
+        item = next(i for i in nov['items'] if i['account_id'] == material)
+        self.assertEqual(item['spent'], 60000)
+        self.assertEqual(item['left'], 40000)
+        self.assertEqual(nov.get('from'), '2026-11-01')
+        full = self.head_report(self.plot)
+        full_item = next(i for i in full['items'] if i['account_id'] == material)
+        self.assertEqual(full_item['spent'], 110000)
+        self.assertTrue(full_item['over'])
+        self.assertEqual(full_item['left'], -10000)
+        s = self.get('/api/accounting/summary?from=2026-11-01&to=2026-11-30')
+        s_item = next(i for i in s['head_budgets'] if i['account_id'] == material)
+        self.assertEqual(s_item['spent'], 60000)
+        self.assertFalse(any(c['key'] == 'budget_over' and c['account_id'] == material for c in s['checks']), s['checks'])
+        s_full = self.summary()
+        self.assertTrue(any(c['key'] == 'budget_over' and c['account_id'] == material and c['ledger_id'] == self.plot for c in s_full['checks']), s_full['checks'])
+        checks = self.get('/api/accounting/checks')
+        self.assertEqual(checks['budget_over'], 1)
+        self.assertTrue(any('over budget' in m for m in checks.get('budget_messages', [])), checks)
+
+    def test_head_budget_can_be_set_for_any_register(self):
+        utilities = self.account_id('general_utilities')
+        self.post('/api/accounting/mappings/review', {'op_id': uuid4().hex, 'source_kind': 'category',
+                  'scope': 'general', 'source_value': '["Utilities", "", false]', 'account_id': utilities})
+        add(self.pc, self.home, 'Electricity', 18450, date='2026-11-10', category='Utilities')
+        st, saved, _ = self.set_head_budget(self.home, utilities, 20000)
+        self.assertEqual(st, 200, saved)
+        hb = saved.get('head_budgets') or self.head_report(self.home)
+        item = next(i for i in hb['items'] if i['account_id'] == utilities)
+        self.assertEqual(hb.get('ledger_id') or self.home, self.home)
+        self.assertEqual(item['spent'], 18450)
+        # Clear/remove budget (reversible).
+        st, cleared, _ = self.set_head_budget(self.home, utilities, None)
+        self.assertEqual(st, 200, cleared)
+        hb2 = self.head_report(self.home)
+        self.assertFalse(any(i['account_id'] == utilities for i in hb2['items']), hb2)
+
+    def test_backup_merge_preserves_head_budgets_additive_and_idempotent(self):
+        material = self.account_id('construction_material')
+        labour = self.account_id('construction_labour')
+        self.post('/api/accounting/mappings/review', {'op_id': uuid4().hex, 'source_kind': 'category',
+                  'scope': 'plot', 'source_value': '["Material", "", false]', 'account_id': material})
+        self.post('/api/accounting/mappings/review', {'op_id': uuid4().hex, 'source_kind': 'category',
+                  'scope': 'plot', 'source_value': '["Labour", "", false]', 'account_id': labour})
+
+        src = Env('hb-merge-src')
+        self.addCleanup(src.close)
+        self._approve_all_env(src)
+        for row in src.get('/api/accounting/state')[1]['accounts']:
+            if row['system_key'] == 'construction_material':
+                smaterial = row['id']
+            if row['system_key'] == 'construction_labour':
+                slabour = row['id']
+        splot = src.post('/api/ledgers', {'name': 'HB Plot', 'type': 'plot', 'opening': 0})[1]['id']
+        add(src, splot, 'Cement', 10000, date='2026-11-02', category='Material')
+        src.put('/api/plot-budget?ledger=' + splot, {'scope': 'head', 'head_budgets': {smaterial: 50000, slabour: 30000}})
+        path = src.post('/api/backup/save', {'folder': str(src.home / 'bk')})[1]['path']
+
+        tgt = Env('hb-merge-tgt')
+        self.addCleanup(tgt.close)
+        self._approve_all_env(tgt)
+        for row in tgt.get('/api/accounting/state')[1]['accounts']:
+            if row['system_key'] == 'construction_material':
+                tmaterial = row['id']
+            if row['system_key'] == 'construction_labour':
+                tlabour = row['id']
+        tplot = tgt.post('/api/ledgers', {'name': 'HB Plot', 'type': 'plot', 'opening': 0})[1]['id']
+        # Local different budget for material should be preserved; missing labour should be added.
+        tgt.put('/api/plot-budget?ledger=' + tplot, {'scope': 'head', 'head_budgets': {tmaterial: 11111}})
+
+        ins = tgt.upload('/api/restore/inspect', path)[1]
+        st, merged, _ = tgt.post('/api/restore/apply', {'token': ins['token'], 'mode': 'merge', 'include_accounting': True})
+        self.assertEqual(st, 200, merged)
+        hb = tgt.get('/api/plot-budget?ledger=' + tplot + '&scope=head')[1]
+        by = {i['account_id']: i for i in hb['items']}
+        self.assertEqual(by[tmaterial]['budget'], 11111, 'local head budget preserved')
+        self.assertEqual(by[tlabour]['budget'], 30000, 'missing head budget brought in')
+        with tgt.app.store.connect(tgt.app.DB) as c:
+            hist = c.execute("SELECT * FROM history WHERE entity='head_budget' AND action='import' AND entity_id=? ORDER BY id", (tplot,)).fetchall()
+        self.assertTrue(hist, 'merge should record head budget import in History')
+        self.assertIn(tlabour, (hist[-1]['after'] or ''), hist[-1]['after'])
+
+        ins2 = tgt.upload('/api/restore/inspect', path)[1]
+        st, _, _ = tgt.post('/api/restore/apply', {'token': ins2['token'], 'mode': 'merge', 'include_accounting': True})
+        self.assertEqual(st, 200)
+        hb2 = tgt.get('/api/plot-budget?ledger=' + tplot + '&scope=head')[1]
+        by2 = {i['account_id']: i for i in hb2['items']}
+        self.assertEqual(by2[tmaterial]['budget'], 11111)
+        self.assertEqual(by2[tlabour]['budget'], 30000)
+        with tgt.app.store.connect(tgt.app.DB) as c:
+            hist2 = c.execute("SELECT count(*) AS n FROM history WHERE entity='head_budget' AND action='import' AND entity_id=?", (tplot,)).fetchone()['n']
+        self.assertEqual(hist2, len(hist), 'idempotent merge should not add duplicate head budget history')
+
 
 if __name__ == '__main__':
     unittest.main()

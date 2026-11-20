@@ -140,7 +140,7 @@ async function viewAccounting(route){
   const section = SECTIONS.some(s => s[0] === params.get('section')) ? params.get('section') : 'summary';
   const state = await accountingState();
   currentState = state;
-  const body = section === 'summary' ? await summaryHtml()
+  const body = section === 'summary' ? await summaryHtml(params)
     : section === 'account-ledger' ? await accountLedgerHtml(route, params, state)
     : section === 'trial-balance' ? await trialBalanceHtml(params)
     : section === 'profit-loss' ? await profitLossHtml(params)
@@ -169,13 +169,17 @@ async function viewAccounting(route){
 viewAccounting.after = () => {
   const page = $('.qp-accounting-page');
   const section = page?.dataset.acPage;
-  $$('[data-ac-section]', page).forEach(button => button.onclick = () => openSection(button.dataset.acSection));
+  $$('[data-ac-section]', page).forEach(button => button.onclick = () => {
+    const extra = {};
+    if (button.dataset.acLedgerId) extra.ledger = button.dataset.acLedgerId;
+    openSection(button.dataset.acSection, button.dataset.acId || '', extra);
+  });
   $$('[data-ac-new]', page).forEach(button => button.onclick = () => {
     if (button.dataset.acNew === 'party') partySheet(null, currentState);
     else if (button.dataset.acNew === 'opening') openingSheet(null, currentState);
     else accountSheet(null, currentState);
   });
-  bindFilterBar(section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : section === 'balance-sheet' ? 'balance-sheet' : section === 'project-report' ? 'project-report' : section === 'journal-correction' ? 'journal-correction' : 'accounts');
+  bindFilterBar(section === 'summary' ? 'summary' : section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : section === 'balance-sheet' ? 'balance-sheet' : section === 'project-report' ? 'project-report' : section === 'journal-correction' ? 'journal-correction' : 'accounts');
   bindAccountingActions();
 };
 K.views.accounting = viewAccounting;
@@ -492,6 +496,22 @@ async function projectReportHtml(params){
   const notes = [];
   if (data.review_required) notes.push(nf.format(data.review_required) + ' line(s) still need review.');
   if (data.unclassified) notes.push(money(data.unclassified) + ' sits in an unreviewed classification and is disclosed, never guessed as an expense.');
+  const hb = data.head_budgets || {};
+  const hbRows = (hb.items || []).map(h => {
+    const tone = h.over ? 'bad' : h.near ? 'warn' : 'good';
+    const pct = h.percent == null ? '—' : (nf.format(h.percent) + '%');
+    const leftLabel = h.over ? ('Over by ' + money(h.spent - h.budget)) : money(h.left);
+    return '<tr><td data-label="Head"><b>' + esc(h.code || '') + '</b> · ' + esc(h.name || '') + '</td>' +
+      '<td class="r" data-label="Budget">' + money(h.budget) + '</td>' +
+      '<td class="r" data-label="Spent"><b>' + money(h.spent) + '</b></td>' +
+      '<td class="r ac-budget-left ' + tone + '" data-label="Left">' + esc(leftLabel) + '</td>' +
+      '<td class="r ac-budget-pct ' + tone + '" data-label="%">' + esc(pct) + '</td></tr>';
+  }).join('');
+  const hbPeriod = (hb.from || hb.to) ? '<p class="faint ac-footnote">Budget and spent shown for ' + esc([hb.from, hb.to].filter(Boolean).join(' to ')) + '.</p>' : '';
+  const hbBlock = hb.set_count ? '<div class="qp-pr-section"><h3 class="qp-pr-head">Budget vs actual (by head)</h3>' +
+    tableWrap('<th>Head</th><th class="r">Budget</th><th class="r">Spent</th><th class="r">Left</th><th class="r">%</th>',
+      hbRows || '<tr><td colspan="5">' + emptyState('No head budgets set for this period.') + '</td></tr>', 'Budget vs actual by head') +
+    hbPeriod + '</div>' : '';
   return '<div class="ac-intro"><div><span class="ac-eyebrow">PROJECT REPORT</span>' +
     '<h2>' + esc(data.project.name) + ' — income, expenses and advances.</h2>' +
     '<p>Scoped to this register from the same reviewed account-ledger rows the P&L and balance sheet use, so every figure reconciles with ' +
@@ -502,6 +522,7 @@ async function projectReportHtml(params){
       ['Advances', moneyText(t.advances), 'outstanding']]) +
     filterBar('<div class="field"><label for="acLedger">Project register</label><select class="input" id="acLedger">' +
       registerOptions(selected) + '</select></div>' + dateFilters(from, to)) +
+    hbBlock +
     block('Income', data.income, 'No income posted for this project.') +
     block('Expenses', data.expenses, 'No reviewed expenses for this project.') +
     block('Contractor advances (outstanding)', data.advances, 'No outstanding advances for this project.') +
@@ -593,20 +614,28 @@ function journalReverseSheet(journal){
   F('jcReason').focus();
 }
 
-async function summaryHtml(){
-  const s = await api('accounting/summary');
+async function summaryHtml(params){
+  params = params || new URLSearchParams(location.search);
+  const from = params.get('from') || '';
+  const to = params.get('to') || '';
+  const s = await api('accounting/summary?' + qs({from, to}));
   const ok = s.reconciles;
+  const periodNote = (s.period && (s.period.from || s.period.to))
+    ? '<p class="faint ac-footnote">Budget and spent shown for ' + esc([s.period.from, s.period.to].filter(Boolean).join(' to ')) + '. Registers and totals above still include all entries.</p>'
+    : '';
   const health = '<div class="ac-card ac-health' + (ok ? ' ok' : ' warn') + '">' +
     '<h3>' + (ok ? '✓ Everything adds up' : 'Totals do not match — please check') + '</h3>' +
     '<p>Your registers total <b>' + money(s.register_total) + '</b> across ' + nf.format(s.entries) + ' entries. ' +
     (ok ? 'Every entry is counted exactly once below.' : 'Counted below: ' + money(s.counted_total) + ' (difference ' + money(s.difference) + ').') + '</p>' +
     (s.checks.length ? '<ul class="ac-checks">' + s.checks.map(c =>
-      '<li><div><b>' + esc(c.title) + '</b><small>' + esc(c.detail) + '</small></div><div class="actions">' +
+      '<li class="' + esc((c.key === 'budget_over' || c.key === 'budget_near') ? 'ac-check-' + c.key : '') + '"><div><b>' + esc(c.title) + '</b><small>' + esc(c.detail) + '</small></div><div class="actions">' +
       (c.key === 'categories'
         ? '<button type="button" class="btn primary sm" data-ac-approve-all>Use suggested accounts</button>' +
           '<button type="button" class="btn sm" data-ac-section="review">Check one by one</button>'
         : c.key === 'money_negative'
         ? '<button type="button" class="btn primary sm" data-ac-opening-for="' + esc(c.account_id) + '">Enter starting balance</button>'
+        : (c.key === 'budget_over' || c.key === 'budget_near')
+        ? '<button type="button" class="btn sm" data-ac-section="project-report" data-ac-ledger-id="' + esc(c.ledger_id || '') + '">Open project report</button>'
         : '') + '</div>' +
       (c.key === 'paid_from' && (c.registers || []).length ? '<div class="ac-paid-registers">' + c.registers.map(r =>
         '<label class="ac-paid-row"><span>' + esc(r.name) + '</span><select class="input" data-ac-paid-register="' + esc(r.id) + '">' +
@@ -628,12 +657,30 @@ async function summaryHtml(){
   const headRows = list => list.map(h => '<tr><td data-label="Head">' + esc(h.name) + '</td><td class="r" data-label="Entries">' +
     nf.format(h.entries) + '</td><td class="r" data-label="Amount"><b>' + money(h.amount) + '</b></td>' +
     '<td data-label="Details"><button type="button" class="btn sm" data-ac-account="' + esc(h.account_id) + '">See entries</button></td></tr>').join('');
+  const budgetRows = list => list.map(h => {
+    const tone = h.over ? 'bad' : h.near ? 'warn' : 'good';
+    const pct = h.percent == null ? '—' : (nf.format(h.percent) + '%');
+    const leftLabel = h.over ? ('Over by ' + money(h.spent - h.budget)) : money(h.left);
+    return '<tr><td data-label="Head">' + esc(h.name) + (h.ledger_name ? '<small>' + esc(h.ledger_name) + '</small>' : '') + '</td>' +
+      '<td class="r" data-label="Budget">' + money(h.budget) + '</td>' +
+      '<td class="r" data-label="Spent"><b>' + money(h.spent) + '</b></td>' +
+      '<td class="r ac-budget-left ' + tone + '" data-label="Left">' + esc(leftLabel) + '</td>' +
+      '<td class="r ac-budget-pct ' + tone + '" data-label="%">' + esc(pct) + '</td></tr>';
+  }).join('');
+  const hbCard = (s.head_budgets && s.head_budgets.length)
+    ? '<div class="ac-card"><h3>Budget vs actual (by head)</h3>' +
+      tableWrap('<th>Head</th><th class="r">Budget</th><th class="r">Spent</th><th class="r">Left</th><th class="r">%</th>',
+        budgetRows(s.head_budgets), 'Budget vs actual by head') + periodNote + '</div>'
+    : '';
+  const periodBar = filterBar(dateFilters(from, to));
   return '<div class="ac-intro"><div><span class="ac-eyebrow">SUMMARY</span>' +
     '<h2>Your money in simple words.</h2><p>Where the money went, what is still owed, and anything that needs a quick check. ' +
     'The accountant reports are in the other tabs; you do not need them for daily use.</p></div></div>' +
+    periodBar +
     health + cards +
     '<div class="ac-card"><h3>Spent per register</h3>' + tableWrap('<th>Register</th><th class="r">Entries</th><th class="r">Spent</th>',
       regRows || '<tr><td colspan="3">No registers yet.</td></tr>', 'Spent per register') + '</div>' +
+    hbCard +
     '<div class="ac-card"><h3>Where the money went</h3>' + tableWrap('<th>Head</th><th class="r">Entries</th><th class="r">Amount</th><th>Details</th>',
       headRows(s.spending_heads) || '<tr><td colspan="4">' + (s.unchecked_entries ? 'Check your categories first, then the heads appear here.' : 'No spending yet.') + '</td></tr>',
       'Where the money went') + '</div>' +
