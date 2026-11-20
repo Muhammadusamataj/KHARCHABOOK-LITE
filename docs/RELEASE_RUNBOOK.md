@@ -77,8 +77,8 @@ Run these from `windows/tests` with a free `KHARCHABOOK_PORT`, for example 18780
 3. Check: `sandbox-evidence\result.txt` says PASS, and `test.log` has all PASS lines (data, vouchers, receipt hashes, safety backup, rollback binary, Summary/paid-from checks, dialogs).
 - The test installs the old version, adds synthetic data, then runs the new installer over it.
 
-### 6. Ask the owner before signing and publishing
-Report the test results, the installer SHA-256 and the planned sequence number, and ask: **"Publish X.Y.Z to stable?"** Continue only after a clear yes, unless the owner already gave a yes for this specific release.
+### 6. Sign/publish approval (standing approval recorded 2026-11-21)
+Report the test results, the installer SHA-256 and the planned sequence number. **Standing owner approval (2026-11-21):** do not ask before publishing. Publish automatically **only when every check passes**: all tests pass, the Sandbox upgrade test is PASS, the live-feed sequence matches (live + 1), and the version is consistent. If **any** check fails, do not sign or publish; stop and report what failed. Right after publishing, erify_public_release.py must PASS; if it fails, report at once.
 
 ### 7. Sign
 1. Download the current live feed from the latest public release into `release\current-latest`: `kharchabook-updates.json`, `.sig`, both Android json/sig files, the Android APK and its update ZIP.

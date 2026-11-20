@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ## Windows Feature 3 - Bank statement CSV/Excel import — tested source, unreleased (branch `codex/windows-bank-statement-import`) — 2026-11-20
 
 Built on top of Feature 2 head `77e4349` (stacked on F1/F2, schema/data format 12 unchanged). Gap analysis reconciled before coding (`docs/ACCOUNTING_GAP_ANALYSIS.md`). No packaging/signing/publishing/merge/install; no live data touched.
@@ -32,6 +33,12 @@ Built on `main` `f1c9d13` (Windows 2.7.2, data format 12, schema unchanged). Gap
 
 Windows 2.7.2 (data format 12 unchanged) is published as the latest stable release in `KHARCHABOOK-LITE-UPDATES` (`windows-v2.7.2`, signed update **sequence 29**). Installer `KharchaBook-Lite-Setup-2.7.2.exe` SHA-256 `49aa1277f2e0615e1fccf82abc14b754af6da539170d784d0bb75e7a87d6e485`. Android 1.0.9 files carried over byte-for-byte. Source: `codex/windows-2.7.2-candidate` (PR #36, merged to `main`). Public verification: `packaging/verify_public_release.py` **PASS** (signature OK, sequence 29, 2.7.1 offered 2.7.2, Android files present). Live data not touched.
 
+=======
+## Windows 2.7.2 released — 2026-11-20
+
+Windows 2.7.2 (data format 12 unchanged) is published as the latest stable release in `KHARCHABOOK-LITE-UPDATES` (`windows-v2.7.2`, signed update **sequence 29**). Installer `KharchaBook-Lite-Setup-2.7.2.exe` SHA-256 `49aa1277f2e0615e1fccf82abc14b754af6da539170d784d0bb75e7a87d6e485`. Android 1.0.9 files carried over byte-for-byte. Source: `codex/windows-2.7.2-candidate` (PR #36, merged to `main`). Public verification: `packaging/verify_public_release.py` **PASS** (signature OK, sequence 29, 2.7.1 offered 2.7.2, Android files present). Live data not touched.
+
+>>>>>>> origin/codex/272-release-log
 - **Task 1 (done, tested):** `windows/backup.py` `apply_merge` copies paid-from choices from `app_meta` during Merge (`register_paid_from:<register id>`, `expense_paid_from:<entry id>`), mapping incoming register/entry IDs via `lmap`/`expense_map` (same mapping as merged targets/supplier details). Local choices preserved when set (additive, no overwrite/inference); repeated merge adds nothing; Replace still works. `docs/ACCOUNTING_GAP_ANALYSIS.md` updated.
 - **Task 2 (done, planning only):** `docs/QUICKBOOKS_GAP_LIST.md` added (exists/partial/missing + code evidence + suggested order fitting Rule 2). Nothing built from this list until owner picks.
 - **Tests (disposable data):** Task-1 `test_easyaccounting.py` 12/12 OK. Runbook step-2 Python suites **143 OK (skipped 4)** (486s pre-bump, 509.6s bumped-state). Sync subset (no Relay) **37 tests, 1 known runbook-documented error** `test_amount_search_includes_phone_and_manual_rows_with_date_and_register_scope` → `ModuleNotFoundError: No module named 'test_v24'`. Edge e2e (fresh empty servers): `e2e_easyaccounting.cjs` **PASS**, `e2e_windows_daily_integration.cjs` **PASS**, `e2e_accounting.cjs` **PASS** on clean rerun.
