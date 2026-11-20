@@ -228,5 +228,120 @@ class BankReconciliation(unittest.TestCase):
         self.assertEqual(len(self.statement_page()), 1)
 
 
+
+    # ---------------------------------------------------------------- statement CSV import (Feature 3, evidence-only)
+    def statement_csv(self, rows, name='stmt.csv'):
+        path = self.pc.home / name
+        content = '\n'.join([','.join([str(c) for c in r]) for r in rows]) + '\n'
+        path.write_text(content, encoding='utf-8')
+        return str(path)
+
+    def import_inspect(self, path):
+        code, result, _ = self.pc.upload('/api/bankrecon/import/inspect?ledger=' + self.lid, path)
+        self.assertEqual(code, 200, result)
+        return result
+
+    def import_preview(self, token, account_id, header_row, mapping, date_order='dmy'):
+        payload = {'token': token, 'account_id': account_id, 'header_row': header_row,
+                   'mapping': mapping, 'date_order': date_order}
+        code, result, _ = self.pc.post('/api/bankrecon/import/preview?ledger=' + self.lid, payload)
+        self.assertEqual(code, 200, result)
+        return result
+
+    def import_apply(self, token, preview_id, account_id, rows, reviewed_rows=None, op_id=None, expect=200):
+        payload = {'op_id': op_id or uuid4().hex, 'token': token, 'preview_id': preview_id,
+                   'account_id': account_id, 'rows': rows, 'reviewed_rows': reviewed_rows or []}
+        code, result, _ = self.pc.post('/api/bankrecon/import/apply?ledger=' + self.lid, payload)
+        if expect == 200:
+            self.assertEqual(code, 200, result)
+        else:
+            self.assertEqual(code, expect, result)
+        return result
+
+    def test_statement_csv_import_preview_mapping_and_apply_evidence_only(self):
+        source, target = self.pair()
+        before = self.ledger()
+        with self.pc.app.store.connect(self.pc.app.DB) as conn:
+            journals_before = conn.execute('SELECT count(*) FROM journals').fetchone()[0]
+        csv_path = self.statement_csv([
+            ['Date', 'Description', 'Money in', 'Money out', 'Reference'],
+            ['01/11/2026', 'Salary deposit', '5000', '', 'S1'],
+            ['02/11/2026', 'Tea', '', '200', 'T1'],
+        ])
+        ins = self.import_inspect(csv_path)
+        self.assertEqual(ins['rows'], 3)
+        det = ins['detected']
+        self.assertEqual(det['header_row'], 0)
+        self.assertIn('date', det['mapping'])
+        self.assertIn('description', det['mapping'])
+        prev = self.import_preview(ins['token'], source['id'], det['header_row'], det['mapping'])
+        self.assertEqual(prev['counts'], {'new': 2, 'possible': 0, 'error': 0})
+        rows = [i['row'] for i in prev['items']]
+        op_id = uuid4().hex
+        result = self.import_apply(ins['token'], prev['preview_id'], source['id'], rows, op_id=op_id)
+        self.assertEqual(result['imported'], 2)
+        self.assertEqual(len(result['line_ids']), 2)
+        # replay safe
+        again = self.import_apply(ins['token'], prev['preview_id'], source['id'], rows, op_id=op_id)
+        self.assertEqual(again, result)
+        lines = self.statement_page(source)
+        self.assertEqual(len(lines), 2)
+        by_desc = {l['description']: l for l in lines}
+        self.assertEqual((by_desc['Salary deposit']['amount'], by_desc['Salary deposit']['direction']), (5000, 'money_in'))
+        self.assertEqual((by_desc['Tea']['amount'], by_desc['Tea']['direction']), (200, 'money_out'))
+        self.assertEqual(by_desc['Salary deposit']['reference'], 'S1')
+        self.assertFalse(any(l['cleared'] for l in lines))
+        self.assertEqual(self.ledger(), before, 'importing statements never changes register expenses')
+        with self.pc.app.store.connect(self.pc.app.DB) as conn:
+            self.assertEqual(conn.execute('SELECT count(*) FROM expenses').fetchone()[0], 0)
+            self.assertEqual(conn.execute('SELECT count(*) FROM journals').fetchone()[0], journals_before,
+                             'importing statements posts no journal')
+            kinds = [row[0] for row in conn.execute('SELECT DISTINCT source_kind FROM journals')]
+            self.assertNotIn('bank_statement', kinds)
+
+    def test_statement_csv_import_duplicate_flags_and_review_required(self):
+        source, _ = self.pair()
+        # existing line to trigger possible duplicate
+        self.import_lines(source, [self.line(5000, 'money_in', date='2026-11-01', reference='S1')])
+        csv_path = self.statement_csv([
+            ['Date', 'Description', 'Amount', 'Reference'],
+            ['01/11/2026', 'Salary deposit', '5000', 'S1'],   # possible duplicate of existing
+            ['02/11/2026', 'Shop', '-300', 'X1'],              # new
+            ['02/11/2026', 'Shop', '-300', 'X1'],              # repeated in file -> possible/review
+            ['bad', 'Broken', 'abc', ''],                      # error
+        ])
+        ins = self.import_inspect(csv_path)
+        det = ins['detected']
+        prev = self.import_preview(ins['token'], source['id'], det['header_row'], det['mapping'])
+        by_row = {i['row']: i for i in prev['items']}
+        self.assertEqual(by_row[2]['status'], 'possible')
+        self.assertTrue(by_row[2]['requires_review'])
+        self.assertEqual(by_row[3]['status'], 'new')
+        self.assertEqual(by_row[4]['status'], 'possible')  # repeated in file
+        self.assertTrue(by_row[4]['requires_review'])
+        self.assertEqual(by_row[5]['status'], 'error')
+        self.assertEqual(prev['counts']['error'], 1)
+        # selecting error row rejected
+        self.import_apply(ins['token'], prev['preview_id'], source['id'], [5], expect=400)
+        # flagged row without review rejected
+        self.import_apply(ins['token'], prev['preview_id'], source['id'], [2, 3], reviewed_rows=[], expect=400)
+        # import row 3 (new but warning-flagged: negative amount treated as money out) only with explicit review
+        result = self.import_apply(ins['token'], prev['preview_id'], source['id'], [3], reviewed_rows=[3])
+        self.assertEqual(result['imported'], 1)
+        self.assertEqual(len(self.statement_page(source)), 2)  # 1 existing + 1 imported
+        # after apply, re-preview against current state marks that row as possible duplicate
+        prev2 = self.import_preview(ins['token'], source['id'], det['header_row'], det['mapping'])
+        by2 = {i['row']: i for i in prev2['items']}
+        self.assertEqual(by2[3]['status'], 'possible')
+        self.assertTrue(by2[3]['requires_review'])
+        # reviewed import of flagged rows works when explicitly reviewed
+        ins2 = self.import_inspect(csv_path)
+        prev3 = self.import_preview(ins2['token'], source['id'], ins2['detected']['header_row'], ins2['detected']['mapping'])
+        flagged = [i['row'] for i in prev3['items'] if i['status'] == 'possible']
+        self.assertTrue(flagged)
+        res = self.import_apply(ins2['token'], prev3['preview_id'], source['id'], flagged, reviewed_rows=flagged)
+        self.assertEqual(res['imported'], len(flagged))
+
+
 if __name__ == '__main__':
     unittest.main()
