@@ -218,6 +218,7 @@ function accountingNote(checks){
   const items = [];
   if (checks.categories) items.push(checks.categories + (checks.categories === 1 ? ' new category needs' : ' categories need') + ' a quick check');
   if ((checks.unset_registers || []).length) items.push('choose cash or bank for ' + checks.unset_registers.join(', '));
+  if ((checks.budget_messages || []).length) items.push(...checks.budget_messages);
   if (!items.length) return '';
   return `<section class="card qp-accounting-note" role="status"><div><b>Accounts: ${esc(items.join(' · '))}</b>
     <small>One click each. Your entries stay as they are.</small></div>
@@ -1864,6 +1865,66 @@ async function openContractorAgreements(lid){
   } catch (err) { toast({text:err.message,err:true}); }
 }
 
+
+async function openHeadBudgets(lid){
+  try {
+    let period = {from:'', to:''};
+    const load = async () => api('plot-budget?' + new URLSearchParams({ledger: lid, scope: 'head', ...(period.from?{from:period.from}:{}), ...(period.to?{to:period.to}:{})}));
+    let data = await load();
+    const state = await (K.accountingState ? K.accountingState(true) : api('accounting/state'));
+    const heads = (state.accounts || []).filter(a => a.account_type === 'expense' && !a.grouping && a.active);
+    const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="headBudgetTitle">
+      <div class="sheet-head"><h2 id="headBudgetTitle">Head budgets</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+      <div class="sheet-body"><p class="muted">Set a simple budget for each expense head in this register. Spent comes from the same reviewed entries as Profit &amp; Loss and Project Report. Plot purchases stay property, not expense.</p>
+      <form id="hbPeriod" class="form-grid qp-budget-target-form" style="margin-bottom:12px"><div class="field c3"><label for="hbFrom">From (optional)</label><input class="input" id="hbFrom" type="date"></div><div class="field c3"><label for="hbTo">To (optional)</label><input class="input" id="hbTo" type="date"></div><button type="submit" class="btn c3">Show period</button></form>
+      <div id="hbRows"></div>
+      <form id="hbForm" class="form-grid" style="margin-top:12px">
+        <div class="field c6"><label for="hbHead">Expense head</label><select class="input" id="hbHead" required><option value="">Choose a head</option>${heads.map(a => `<option value="${esc(a.id)}">${esc((a.code ? a.code + '  ' : '') + (a.name || ''))}</option>`).join('')}</select></div>
+        <div class="field c3"><label for="hbAmount">Budget (Rs)</label><input class="input" id="hbAmount" type="number" min="0" max="1000000000000" step="1" placeholder="blank to remove"></div>
+        <button type="submit" class="btn primary c3">Save head budget</button>
+      </form></div>
+      <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
+    const F = id => $('#' + id, sheet);
+    const render = () => {
+      const hb = data.head_budgets || data || {};
+      const items = hb.items || [];
+      const periodNote = (hb.from || hb.to) ? `<p class="faint ac-footnote">Budget and spent shown for ${esc([hb.from, hb.to].filter(Boolean).join(' to '))}.</p>` : '';
+      F('hbRows').innerHTML = `<div class="tbl-wrap"><table class="tbl ac-table" aria-label="Budget vs actual by head"><thead><tr><th>Head</th><th class="r">Budget</th><th class="r">Spent</th><th class="r">Left</th><th class="r">%</th><th></th></tr></thead><tbody>${items.length ? items.map(r => {
+        const tone = r.over ? 'bad' : r.near ? 'warn' : 'good';
+        const pct = r.percent == null ? '—' : (nf.format(r.percent) + '%');
+        const leftLabel = r.over ? ('Over by ' + money(r.spent - r.budget)) : money(r.left);
+        return `<tr><td data-label="Head"><b>${esc(r.code || '')}</b> ${esc(r.name || '')}</td><td class="r" data-label="Budget">${money(r.budget)}</td><td class="r" data-label="Spent"><b>${money(r.spent)}</b></td><td class="r ac-budget-left ${tone}" data-label="Left">${esc(leftLabel)}</td><td class="r ac-budget-pct ${tone}" data-label="%">${esc(pct)}</td><td data-label="Edit"><button type="button" class="btn sm" data-hb-edit="${esc(r.account_id)}" data-hb-budget="${r.budget}">Edit</button></td></tr>`;
+      }).join('') : '<tr><td colspan="6">No head budgets set yet. Choose a head below and save a budget.</td></tr>'}</tbody></table></div>${periodNote}`;
+    };
+    F('hbPeriod').onsubmit = async e => {
+      e.preventDefault();
+      try { period = {from: F('hbFrom').value || '', to: F('hbTo').value || ''}; data = await load(); render(); }
+      catch (err) { toast({text:err.message,err:true}); }
+    };
+    F('hbRows').onclick = e => {
+      const b = e.target.closest('[data-hb-edit]'); if (!b) return;
+      F('hbHead').value = b.dataset.hbEdit || '';
+      F('hbAmount').value = b.dataset.hbBudget || '';
+      F('hbAmount').focus();
+    };
+    F('hbForm').onsubmit = async e => {
+      e.preventDefault();
+      const btn = e.submitter || F('hbForm').querySelector('button[type=submit]');
+      if (btn) btn.disabled = true;
+      try {
+        const account_id = F('hbHead').value;
+        const v = F('hbAmount').value === '' ? null : F('hbAmount').valueAsNumber;
+        await api('plot-budget?' + new URLSearchParams({ledger: lid}), {method:'PUT', body: JSON.stringify({scope:'head', head_budgets: {[account_id]: v}})});
+        data = await load();
+        render();
+        toast({text:'Head budget saved'});
+      } catch (err) { toast({text:err.message,err:true}); }
+      finally { if (btn) btn.disabled = false; }
+    };
+    render();
+  } catch (err) { toast({text:err.message,err:true}); }
+}
+
 async function openPlotBudget(lid){
   try {
     const endpoint = 'plot-budget?' + new URLSearchParams({ledger:lid});
@@ -2210,13 +2271,13 @@ document.addEventListener('click', async e => {
     }
     else if (act === 'supporting-documents' && S.led) K.openProjectFile(S.led.id, {supporting:true});
     else if (act === 'ledger-menu' && S.led){
-      const m = openMenu(a, `<button class="mi" data-m="voucher">${I.layers}New Multi-line Voucher<span class="end"><span class="kbd">V</span></span></button><button class="mi" data-m="import">${I.upload}Import from Excel…</button><div class="sep"></div><button class="mi" data-m="x">${I.table}Export Excel<span class="end"><span class="kbd">E</span></span></button><button class="mi" data-m="p">${I.pdf}Export PDF<span class="end"><span class="kbd">P</span></span></button><button class="mi" data-m="project-file">${I.book}Project File</button><button class="mi" data-m="report">${I.doc}Report &amp; Preview</button><button class="mi" data-action="summary">${I.layers}Summary by Category…</button>${K.info.remote ? '' : `<button class="mi" data-m="bills">${I.pdf}Print Bills (PDF)</button>`}<button class="mi" data-m="rcpt">${I.clip}Export Receipts (ZIP)</button><div class="sep"></div>${S.led.type === 'plot' ? `<button class="mi" data-m="budget">${I.table}Project Budget</button><button class="mi" data-m="contractors">${I.layers}Contractor Agreements</button>` : ''}<button class="mi" data-m="attention">${I.alert}Needs Attention</button><button class="mi" data-m="supplier-history">${I.clock}Supplier History</button>${K.info.remote ? '': '<button class="mi" data-m="payables">Payables</button><button class="mi" data-m="receivables">Receivables</button><button class="mi" data-m="credits">Credit Notes</button><button class="mi" data-m="cashbank">Cash &amp; Bank</button><button class="mi" data-m="bankrecon">Bank Reconciliation</button><button class="mi" data-m="account-ledger">Account Ledger</button><button class="mi" data-m="party-ledger">Party Ledger</button><button class="mi" data-m="trial-balance">Trial Balance</button><button class="mi" data-m="profit-loss">Profit &amp; Loss</button><button class="mi" data-m="balance-sheet">Balance Sheet</button><button class="mi" data-m="project-report">Project Report</button><button class="mi" data-m="journal-correction">Journal Corrections</button>'}<button class="mi" data-m="hist">${I.clock}Change History</button><button class="mi" data-m="edit">${I.pencil}Edit Register…</button>${K.info.remote ? '' : `<div class="sep"></div><button class="mi danger" data-m="del">${I.trash}Delete Register…</button>`}`);
+      const m = openMenu(a, `<button class="mi" data-m="voucher">${I.layers}New Multi-line Voucher<span class="end"><span class="kbd">V</span></span></button><button class="mi" data-m="import">${I.upload}Import from Excel…</button><div class="sep"></div><button class="mi" data-m="x">${I.table}Export Excel<span class="end"><span class="kbd">E</span></span></button><button class="mi" data-m="p">${I.pdf}Export PDF<span class="end"><span class="kbd">P</span></span></button><button class="mi" data-m="project-file">${I.book}Project File</button><button class="mi" data-m="report">${I.doc}Report &amp; Preview</button><button class="mi" data-action="summary">${I.layers}Summary by Category…</button>${K.info.remote ? '' : `<button class="mi" data-m="bills">${I.pdf}Print Bills (PDF)</button>`}<button class="mi" data-m="rcpt">${I.clip}Export Receipts (ZIP)</button><div class="sep"></div>${S.led.type === 'plot' ? `<button class="mi" data-m="budget">${I.table}Project Budget</button><button class="mi" data-m="contractors">${I.layers}Contractor Agreements</button>` : ''}<button class="mi" data-m="headbudget">${I.layers}Head Budgets</button><button class="mi" data-m="attention">${I.alert}Needs Attention</button><button class="mi" data-m="supplier-history">${I.clock}Supplier History</button>${K.info.remote ? '': '<button class="mi" data-m="payables">Payables</button><button class="mi" data-m="receivables">Receivables</button><button class="mi" data-m="credits">Credit Notes</button><button class="mi" data-m="cashbank">Cash &amp; Bank</button><button class="mi" data-m="bankrecon">Bank Reconciliation</button><button class="mi" data-m="account-ledger">Account Ledger</button><button class="mi" data-m="party-ledger">Party Ledger</button><button class="mi" data-m="trial-balance">Trial Balance</button><button class="mi" data-m="profit-loss">Profit &amp; Loss</button><button class="mi" data-m="balance-sheet">Balance Sheet</button><button class="mi" data-m="project-report">Project Report</button><button class="mi" data-m="journal-correction">Journal Corrections</button>'}<button class="mi" data-m="hist">${I.clock}Change History</button><button class="mi" data-m="edit">${I.pencil}Edit Register…</button>${K.info.remote ? '' : `<div class="sep"></div><button class="mi danger" data-m="del">${I.trash}Delete Register…</button>`}`);
       m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; closeMenu(); const k = b.dataset.m, L = S.led;
         if (k === 'project-file') K.openProjectFile(L.id);
         if (k === 'supplier-history') openSupplierHistory(L, S.items);
         if (k === 'payables') K.openPayables(L.id); if (k === 'receivables') K.openReceivables(L.id); if (k === 'credits') K.openCredits(L.id); if (k === 'cashbank') K.openCashBank(L.id); if (k === 'bankrecon') K.openBankRecon(L.id); if (k === 'account-ledger') K.openAccounting('account-ledger'); if (k === 'party-ledger') K.openAccounting('party-ledger'); if (k === 'trial-balance') K.openAccounting('trial-balance'); if (k === 'profit-loss') K.openAccounting('profit-loss'); if (k === 'balance-sheet') K.openAccounting('balance-sheet'); if (k === 'project-report') K.openAccounting('project-report', '', {ledger:L.id}); if (k === 'journal-correction') K.openAccounting('journal-correction', '', {ledger:L.id});
         if (k === 'edit') openRegister(L); if (k === 'report') go('report', L.id); if (k === 'x') exportXlsx(L.id); if (k === 'p') exportPdf(L.id);
-        if (k === 'voucher') K.openVoucher({ledgerId: L.id}); if (k === 'import') K.openImport({ledgerId: L.id}); if (k === 'hist') go('history', L.id); if (k === 'attention') openNeedsAttention(L.id); if (k === 'budget') openPlotBudget(L.id); if (k === 'contractors') openContractorAgreements(L.id);
+        if (k === 'voucher') K.openVoucher({ledgerId: L.id}); if (k === 'import') K.openImport({ledgerId: L.id}); if (k === 'hist') go('history', L.id); if (k === 'attention') openNeedsAttention(L.id); if (k === 'budget') openPlotBudget(L.id); if (k === 'headbudget') openHeadBudgets(L.id); if (k === 'contractors') openContractorAgreements(L.id);
         if (k === 'del') confirmDeleteRegister(L);
         if (k === 'bills'){ S.rep = {...(S.rep || {}), book: 'bills', period: (S.filters.from || S.filters.to) ? 'custom' : 'all', from: S.filters.from, to: S.filters.to}; go('report', L.id); }
         if (k === 'rcpt') K.exportReceipts(L.id, Object.fromEntries(Object.entries({from: S.filters.from, to: S.filters.to}).filter(([, v]) => v))); };

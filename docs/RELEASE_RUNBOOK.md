@@ -118,3 +118,4 @@ Report the test results, the installer SHA-256 and the planned sequence number, 
 | 2.6.14 | 26 | `3c7662e4…3a402f` | |
 | 2.7.0 | 27 | `c9534b37…9355f4f` | accounting foundation, data format 5 → 12 |
 | 2.7.1 | 28 | `f3cd3ca2…962bc6d` | easy accounting, paid-from |
+| 2.7.2 | 29 | `49aa1277f2e0615e1fccf82abc14b754af6da539170d784d0bb75e7a87d6e485` | Backup Merge copies paid-from choices; QuickBooks gap list (planning) |

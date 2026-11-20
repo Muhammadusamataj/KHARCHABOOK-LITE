@@ -440,6 +440,23 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   if amount is not None:
    store.set_meta(cur,key,amount)
    store.hist(cur,'import','plot_budget',target,target,'Overall project budget brought in from backup',after={'target':amount},batch=batch,source=source)
+ # Head budgets per account head (additive: keep local values, bring in missing heads)
+ for incoming,target in lmap.items():
+  if not target:continue
+  key=project_file.HEAD_BUDGET_PREFIX+target
+  local=store.get_meta(cur,key)
+  incoming_heads=store.get_meta(inc,project_file.HEAD_BUDGET_PREFIX+incoming)
+  if not isinstance(incoming_heads,dict):continue
+  if not isinstance(local,dict):local={}
+  added={}
+  for aid,amount in incoming_heads.items():
+   if not isinstance(aid,str):continue
+   if type(amount) is not int or not 0<=amount<=1_000_000_000_000:continue
+   if aid in local:continue
+   local[aid]=amount;added[aid]=amount
+  if added:
+   store.set_meta(cur,key,local)
+   store.hist(cur,'import','head_budget',target,target,'Head budgets brought in from backup',after=added,batch=batch,source=source)
  for incoming,target in lmap.items():
   if not target:continue
   key=project_file.COMMITMENT_PREFIX+target

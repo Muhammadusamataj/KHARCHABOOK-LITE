@@ -12,16 +12,65 @@ account ledger, P&L and trial balance use, so nothing new is inferred:
   suppliers and by customers come from existing modules.
 The report posts nothing and changes no entry.
 """
+import re
+from datetime import date
+
 import accounting
 import payables
+import project_file
 import receivables
+import store
 
 
 def _signed(expense):
     return expense['amount'] if expense['direction'] == 'expense' else -expense['amount']
 
 
-def report(conn):
+def _money_words(amount):
+    try:
+        return f'Rs {int(amount):,}'
+    except Exception:
+        return 'Rs ' + str(amount)
+
+
+def _head_budget_checks(conn, from_date=None, to_date=None):
+    checks = []
+    items = []
+    for row in conn.execute('SELECT id FROM ledgers ORDER BY rowid'):
+        hb = project_file.head_budget_report(conn, row['id'], from_date, to_date)
+        if not hb['items']:
+            continue
+        for item in hb['items']:
+            entry = {**item, 'ledger_id': hb['ledger_id'], 'ledger_name': hb['ledger_name']}
+            items.append(entry)
+            if item['over']:
+                amount = _money_words(item['spent'] - item['budget'])
+                checks.append({'key': 'budget_over', 'account_id': item['account_id'], 'ledger_id': hb['ledger_id'],
+                               'title': f'{item["name"]} is over budget by {amount} in {hb["ledger_name"]}',
+                               'detail': f'Spent {_money_words(item["spent"])} of {_money_words(item["budget"])} budget.'})
+            elif item['near']:
+                pct = int(item['percent']) if item['percent'] is not None else 90
+                checks.append({'key': 'budget_near', 'account_id': item['account_id'], 'ledger_id': hb['ledger_id'],
+                               'title': f'{item["name"]} is {pct}% used in {hb["ledger_name"]}',
+                               'detail': f'Spent {_money_words(item["spent"])} of {_money_words(item["budget"])} budget. {_money_words(item["left"])} left.'})
+    return items, checks
+
+
+def _document_date(value, label):
+    if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
+        raise store.Invalid(f'Enter a valid {label}.')
+    try:
+        return date.fromisoformat(value).isoformat()
+    except Exception:
+        raise store.Invalid(f'Enter a valid {label}.') from None
+
+
+def report(conn, from_date=None, to_date=None):
+    from_date = _document_date(from_date, 'from date') if from_date else None
+    to_date = _document_date(to_date, 'to date') if to_date else None
+    if from_date and to_date and from_date > to_date:
+        raise store.Invalid('From date must be on or before to date.')
+    # Base reconciliation and global figures stay over all register entries (unchanged behavior).
     data = accounting.ledger(conn, {})          # also proposes mappings for new categories
     unresolved_source = accounting.account_by_key(conn, 'unresolved_source')
     unresolved_class = accounting.account_by_key(conn, 'unresolved_classification')
@@ -145,6 +194,9 @@ def report(conn):
                            'title': f'{m["name"]} shows minus Rs {abs(m["balance"]):,}',
                            'detail': 'More was paid from it than the app knows came in. Enter how much money it had at the start (opening balance).'})
 
+    head_budget_items, head_budget_checks = _head_budget_checks(conn, from_date, to_date)
+    checks.extend(head_budget_checks)
+
     return {
         'reconciles': reconciles,
         'register_total': register_total,
@@ -168,15 +220,22 @@ def report(conn):
         'money_accounts': money,
         'paid_from_options': paid_state['options'],
         'paid_from_defaults': paid_state['defaults'],
+        'head_budgets': head_budget_items,
+        'period': {'from': from_date, 'to': to_date},
         'checks': checks,
     }
 
 
 def quick_checks(conn):
-    """Cheap counts for the Overview reminder (no full ledger build)."""
+    """Counts for the Overview reminder."""
     pending = sum(1 for m in accounting.mapping_preview(conn) if m['status'] != 'reviewed' and m['count'])
     defaults = accounting.paid_from_choices(conn)[1]
     unset = [row['name'] for row in conn.execute(
         'SELECT l.id,l.name FROM ledgers l WHERE EXISTS(SELECT 1 FROM expenses e WHERE e.ledger_id=l.id) ORDER BY l.rowid')
         if not defaults.get(row['id'])]
-    return {'categories': pending, 'unset_registers': unset}
+    _, budget_checks = _head_budget_checks(conn)
+    over = [c for c in budget_checks if c.get('key') == 'budget_over']
+    near = [c for c in budget_checks if c.get('key') == 'budget_near']
+    titles = [c['title'] for c in over[:2] + near[:2]]
+    return {'categories': pending, 'unset_registers': unset,
+            'budget_over': len(over), 'budget_near': len(near), 'budget_messages': titles}
