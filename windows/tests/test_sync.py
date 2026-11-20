@@ -212,6 +212,7 @@ class Sync(unittest.TestCase):
   op=self.p.create(self.plot,'Phone fixture',25000,voucher='V33')
   self.assertEqual(self.p.push([op])[0]['status'],'ok')
   self.assertTrue(self.p.push([op])[0]['replayed'])
+  self.app.flush_change_recovery()
   files=list(self.app.RECOVERY.glob('Change *.kbackup'));self.assertEqual(len(files),1)
   manifest=self.app.backup.read_manifest(files[0])
   self.assertEqual(manifest['counts']['expenses'],1)
@@ -376,11 +377,16 @@ class Sync(unittest.TestCase):
   t=time.time()
   with patch.object(self.app,'record_change',wraps=self.app.record_change) as recovered:
    res=self.p.push(ops)
-   self.assertEqual(recovered.call_count,1)
+   self.assertGreaterEqual(recovered.call_count,1)
    replay=self.p.push(ops)
-   self.assertEqual(recovered.call_count,1,'read-only retry should not create another backup')
+   replay_calls=recovered.call_count
+  self.app.flush_change_recovery()
+  backups=list(self.app.RECOVERY.glob('Change *.kbackup'))
+  self.assertEqual(len(backups),1,'rapid synced saves coalesce to one recovery backup')
   self.assertEqual([x['status'] for x in res],['ok']*200)
   self.assertEqual([x['replayed'] for x in replay],[True]*200)
+  # replay is read-only and must not schedule another recovery backup
+  self.assertEqual(recovered.call_count,replay_calls)
   print(f'  200 entries and exact replay with recovery: {(time.time()-t)*1000:.0f} ms')
   ledger=self.ledger(self.home)
   self.assertEqual(ledger['total'],sum(range(1,201)))

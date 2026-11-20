@@ -117,6 +117,7 @@ class T(unittest.TestCase):
   eid=add(e,lid,'Water',150,date='2026-11-11',voucher='V3')
   e.put('/api/expense/'+eid,{'ledger_id':lid,'description':'Water','amount':200,'date':'2026-11-11','voucher':'V3'})
   e.delete('/api/expense/'+eid)
+  app.flush_change_recovery()
   files=sorted(app.RECOVERY.glob('Change *.kbackup'),key=lambda p:p.stat().st_mtime_ns)
   self.assertEqual(len(files),1)
   predelete=list(app.SAFETY.glob('Before deletion *.kbackup'))
@@ -130,9 +131,36 @@ class T(unittest.TestCase):
   with patch.object(app.backup,'make_backup',side_effect=OSError('fixture disk failure')):
    status,saved,headers=e.post('/api/expenses',{'ledger_id':lid,'description':'Saved despite disk warning','amount':50,'date':'2026-11-11'})
   self.assertEqual(status,200)
-  self.assertEqual(headers['X-KB-Recovery-Warning'],'1')
-  self.assertEqual(e.get('/api/ledger/'+lid)[1]['items'][0]['id'],saved['id'])
+  app.flush_change_recovery()
   self.assertIn('fixture disk failure',e.get('/api/backups')[1]['change_recovery']['error'])
+  # failure still shows the warning on a subsequent mutating response
+  self.assertEqual(e.post('/api/expenses',{'ledger_id':lid,'description':'Warn check','amount':1,'date':'2026-11-12'})[2].get('X-KB-Recovery-Warning'),'1')
+  self.assertIn(saved['id'],[x['id'] for x in e.get('/api/ledger/'+lid)[1]['items']])
+
+
+ def test_after_save_recovery_coalesces_rapid_saves_and_shutdown_flushes(self):
+  e=self.env('recovery-coalesce');app=e.app
+  lid=e.post('/api/ledgers',{'name':'Home','type':'general'})[1]['id']
+  app.PROTECT_CHANGES=True
+  for i in range(8):
+   add(e,lid,f'Item {i}',100+i,date='2026-11-11',voucher=f'V{i+1}')
+  app.flush_change_recovery()
+  files=sorted(app.RECOVERY.glob('Change *.kbackup'))
+  self.assertEqual(len(files),1)
+  with tempfile.TemporaryDirectory() as temp:
+   db,_=app.backup.inspect(files[0],temp)
+   with app.store.connect(db) as c:
+    rows=c.execute('SELECT amount FROM expenses ORDER BY voucher').fetchall()
+  self.assertEqual([r[0] for r in rows],[100+i for i in range(8)])
+  # shutdown/clean exit flushes pending recovery
+  eid=e.post('/api/expenses',{'ledger_id':lid,'description':'Last','amount':999,'date':'2026-11-11'})[1]['id']
+  app.shutdown_quick()
+  files=sorted(app.RECOVERY.glob('Change *.kbackup'))
+  self.assertEqual(len(files),1)
+  with tempfile.TemporaryDirectory() as temp:
+   db,_=app.backup.inspect(files[0],temp)
+   with app.store.connect(db) as c:
+    self.assertEqual(c.execute('SELECT count(*) FROM expenses WHERE id=?',(eid,)).fetchone()[0],1)
 
  def test_plot_acquisition_selection_keeps_vouchers_totals_and_undo(self):
   e=self.env('plot-cost')
