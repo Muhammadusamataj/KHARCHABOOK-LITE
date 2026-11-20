@@ -87,6 +87,7 @@ async function run() {
     await page.selectOption('#acAccount', ids.cash);
     await page.fill('#acFrom', '2025-01-01');
     await button('Apply').click();
+    await page.waitForFunction(() => /Rs 50,000/.test(document.querySelector('.ac-summary')?.innerText || ''), {timeout:10000});
     assert.match(await page.locator('.ac-summary').innerText(), /Rs 50,000/);
 
     await page.getByRole('tab', {name:'Opening Balances'}).click();
