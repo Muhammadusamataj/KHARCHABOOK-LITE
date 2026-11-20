@@ -119,3 +119,4 @@ Report the test results, the installer SHA-256 and the planned sequence number. 
 | 2.7.0 | 27 | `c9534b37…9355f4f` | accounting foundation, data format 5 → 12 |
 | 2.7.1 | 28 | `f3cd3ca2…962bc6d` | easy accounting, paid-from |
 | 2.7.2 | 29 | `49aa1277f2e0615e1fccf82abc14b754af6da539170d784d0bb75e7a87d6e485` | Backup Merge copies paid-from choices; QuickBooks gap list (planning) |
+| 2.7.3 | 30 | `6288d7ff538bdfbbf13f5c5392143cf7d3b4af7903f89554c2ad1eff63a8e4a6` | Budget vs actual (F1), receivable/payable aging and statements (F2), bank statement CSV/Excel import (F3); NEW Sandbox 2.7.2->2.7.3 PASS; verify_public_release PASS (Android 1.0.9 byte-for-byte) |
