@@ -199,11 +199,17 @@ def replay_operation(c, data, action, create):
 
 
 def get_account(c, aid):
+    cache = getattr(c, '_acct_cache', None)
+    if cache is not None:
+        return cache['accounts_by_id'].get(aid)
     row = c.execute('SELECT * FROM accounts WHERE id=?', (aid,)).fetchone()
     return dict(row) if row else None
 
 
 def account_by_key(c, key):
+    cache = getattr(c, '_acct_cache', None)
+    if cache is not None:
+        return cache['accounts_by_key'].get(key)
     row = c.execute('SELECT * FROM accounts WHERE system_key=?', (key,)).fetchone()
     return dict(row) if row else None
 
@@ -254,6 +260,9 @@ def accounts(c, include_inactive=True):
 
 
 def get_party(c, pid):
+    cache = getattr(c, '_acct_cache', None)
+    if cache is not None:
+        return cache['parties_by_id'].get(pid)
     row = c.execute('SELECT * FROM parties WHERE id=?', (pid,)).fetchone()
     return dict(row) if row else None
 
@@ -263,6 +272,12 @@ def party_from_text(c, value, kind=None, create_proposal=True):
     key = normalize(value)
     if not key:
         return None, 'unresolved'
+    cache = getattr(c, '_acct_cache', None)
+    if cache is not None and not create_proposal:
+        row = cache['party_mappings'].get(('party_name', key))
+        if row and row['status'] == 'reviewed' and cache['parties_by_id'].get(row['party_id']):
+            return row['party_id'], 'reviewed'
+        return (None, row['status']) if row else (None, 'unresolved')
     row = c.execute("SELECT * FROM party_mappings WHERE source_kind='party_name' AND source_value=?", (key,)).fetchone()
     if row and row['status'] == 'reviewed' and get_party(c, row['party_id']):
         return row['party_id'], 'reviewed'
@@ -437,6 +452,9 @@ def mapping_key(source_kind, scope, value):
 
 
 def mapping_status(c, source_kind, scope, value):
+    cache = getattr(c, '_acct_cache', None)
+    if cache is not None:
+        return cache['account_mappings'].get((source_kind, scope, value))
     row = c.execute('SELECT * FROM account_mappings WHERE source_kind=? AND scope=? AND source_value=?',
                     (source_kind, scope, value)).fetchone()
     return dict(row) if row else None
@@ -508,7 +526,8 @@ def mapping_preview(c):
 
 
 def resolve_expense_account(c, expense):
-    led = store.get_ledger(c, expense['ledger_id'])
+    cache = getattr(c, '_acct_cache', None)
+    led = (cache['ledgers_by_id'].get(expense['ledger_id']) if cache else store.get_ledger(c, expense['ledger_id']))
     scope = led['type'] if led else 'general'
     acquisition = bool(expense.get('plot_acquisition'))
     value = json.dumps([expense.get('category') or '', expense.get('subcategory') or '', acquisition], ensure_ascii=False)
@@ -538,6 +557,9 @@ def paid_from_options(c):
 
 def paid_from_choices(c):
     """({expense_id: account_id}, {ledger_id: account_id}) from the owner's saved choices."""
+    cache = getattr(c, '_acct_cache', None)
+    if cache is not None:
+        return cache['paid_explicit'], cache['paid_defaults']
     def load(prefix):
         out = {}
         for key, value in c.execute('SELECT key,value FROM app_meta WHERE key GLOB ?', (prefix + '*',)):
@@ -1101,90 +1123,204 @@ def _period(value):
     return day(value, 'date')
 
 
+def _load_ledger_cache(c):
+    """Bulk-load reference data for read-heavy accounting reports."""
+    accounts_rows = [dict(r) for r in c.execute('SELECT * FROM accounts')]
+    accounts_by_id = {r['id']: r for r in accounts_rows}
+    accounts_by_key = {r['system_key']: r for r in accounts_rows if r.get('system_key')}
+    ledgers_by_id = {r['id']: dict(r) for r in c.execute('SELECT * FROM ledgers')}
+    parties_by_id = {r['id']: dict(r) for r in c.execute('SELECT * FROM parties')}
+    account_mappings = {}
+    for r in c.execute('SELECT * FROM account_mappings'):
+        m = dict(r)
+        account_mappings[(m['source_kind'], m['scope'], m['source_value'])] = m
+    party_mappings = {}
+    for r in c.execute('SELECT * FROM party_mappings'):
+        m = dict(r)
+        party_mappings[(m['source_kind'], m['source_value'])] = m
+    paid_explicit, paid_defaults = {}, {}
+    expense_meta = {}
+    for key, value in c.execute('SELECT key,value FROM app_meta'):
+        if key.startswith(PAID_FROM_PREFIX):
+            try:
+                paid_explicit[key[len(PAID_FROM_PREFIX):]] = json.loads(value)
+            except Exception:
+                pass
+        elif key.startswith(PAID_DEFAULT_PREFIX):
+            try:
+                paid_defaults[key[len(PAID_DEFAULT_PREFIX):]] = json.loads(value)
+            except Exception:
+                pass
+        elif key.startswith(store.PLOT_COST_PREFIX):
+            eid = key[len(store.PLOT_COST_PREFIX):]
+            try:
+                expense_meta.setdefault(eid, {})['plot_acquisition'] = (json.loads(value) is True)
+            except Exception:
+                pass
+        elif key.startswith(store.DISCOUNT_PREFIX):
+            eid = key[len(store.DISCOUNT_PREFIX):]
+            try:
+                expense_meta.setdefault(eid, {})['discount'] = json.loads(value)
+            except Exception:
+                expense_meta.setdefault(eid, {})['discount'] = None
+        elif key.startswith(store.SUPPLIER_PREFIX):
+            eid = key[len(store.SUPPLIER_PREFIX):]
+            try:
+                expense_meta.setdefault(eid, {})['supplier'] = json.loads(value)
+            except Exception:
+                expense_meta.setdefault(eid, {})['supplier'] = None
+        elif key.startswith(store.RATE_BASIS_PREFIX):
+            eid = key[len(store.RATE_BASIS_PREFIX):]
+            try:
+                expense_meta.setdefault(eid, {})['rate_basis'] = json.loads(value)
+            except Exception:
+                expense_meta.setdefault(eid, {})['rate_basis'] = None
+    paid_options = {a['id'] for a in accounts_rows
+                    if a['active'] and not a['grouping'] and a['account_type'] == 'asset'
+                    and (a['system_key'] or '') not in NOT_MONEY_KEYS}
+    source_accounts = {}
+    cur = None
+    names = []
+    for row in c.execute('SELECT j.source_kind,j.source_id,a.name,a.code FROM journal_lines l '
+                         'JOIN journals j ON j.id=l.journal_id JOIN accounts a ON a.id=l.account_id '
+                         'ORDER BY j.source_kind,j.source_id,a.code,a.name'):
+        key = (row['source_kind'], row['source_id'])
+        if cur != key:
+            if cur is not None:
+                source_accounts[cur] = names
+            cur, names = key, []
+        if row['name'] not in names:
+            names.append(row['name'])
+    if cur is not None:
+        source_accounts[cur] = names
+    return {
+        'accounts_by_id': accounts_by_id,
+        'accounts_by_key': accounts_by_key,
+        'ledgers_by_id': ledgers_by_id,
+        'parties_by_id': parties_by_id,
+        'account_mappings': account_mappings,
+        'party_mappings': party_mappings,
+        'paid_explicit': paid_explicit,
+        'paid_defaults': paid_defaults,
+        'paid_options': paid_options,
+        'expense_meta': expense_meta,
+        'source_accounts': source_accounts,
+    }
+
+
+def _expense_full_row(row, meta):
+    d = dict(row)
+    m = meta.get(d['id'], {})
+    d['plot_acquisition'] = bool(m.get('plot_acquisition', False))
+    d['discount'] = m.get('discount')
+    d['supplier'] = m.get('supplier')
+    d['rate_basis'] = m.get('rate_basis')
+    return d
+
+
+
 def ledger(c, filters=None):
     """Account-wise ledger with brought-forward, running balance and period totals."""
     ensure_missing_journals(c)
     ensure_account_mappings(c)
     filters = filters or {}
-    wanted = filters.get('account_id')
-    if wanted and not get_account(c, wanted):
-        raise store.Invalid('Account not found.')
-    dfrom, dto = _period(filters.get('from')), _period(filters.get('to'))
-    if dfrom and dto and dfrom > dto:
-        raise store.Invalid('From date must be on or before To date.')
-    ledger_id, party_id = filters.get('ledger_id') or None, filters.get('party_id') or None
-    rows = []
-    for journal in c.execute('SELECT * FROM journals'):
-        journal = dict(journal)
-        if ledger_id and journal['ledger_id'] != ledger_id:
-            continue
-        if party_id and journal['party_id'] != party_id:
-            continue
-        party = get_party(c, journal['party_id']) if journal['party_id'] else None
-        register = store.get_ledger(c, journal['ledger_id']) if journal['ledger_id'] else None
-        for line in c.execute('SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (journal['id'],)):
-            line = dict(line)
-            rows.append({'date': journal['source_date'], 'reference': journal['source_kind'] + ':' + journal['source_id'],
-                         'description': journal['description'], 'party': party['name'] if party else '',
-                         'party_id': journal['party_id'], 'debit': line['debit'], 'credit': line['credit'],
-                         'account_id': line['account_id'], 'source_kind': journal['source_kind'],
-                         'source_id': journal['source_id'], 'ledger_id': journal['ledger_id'],
-                         'ledger': register['name'] if register else '',
-                         'posted': 1, 'needs_review': journal['needs_review'], 'reversal_of': journal['reversal_of']})
-    linked = {row[0] for row in c.execute('SELECT expense_id FROM payable_settlements WHERE unlinked_at IS NULL')}
-    paid, paid_defaults = paid_from_choices(c)
-    paid_options = {a['id'] for a in paid_from_options(c)}
-    for expense in c.execute('SELECT * FROM expenses ORDER BY date,created_at,rowid'):
-        expense = dict(expense)
-        if expense['id'] in linked:
-            continue
-        expense = store.get_expense(c, expense['id'])
-        if ledger_id and expense['ledger_id'] != ledger_id:
-            continue
-        account_id, unresolved = resolve_expense_account(c, expense)
+    cache = _load_ledger_cache(c)
+    prev = getattr(c, '_acct_cache', None)
+    c._acct_cache = cache
+    try:
+        wanted = filters.get('account_id')
+        if wanted and not get_account(c, wanted):
+            raise store.Invalid('Account not found.')
+        dfrom, dto = _period(filters.get('from')), _period(filters.get('to'))
+        if dfrom and dto and dfrom > dto:
+            raise store.Invalid('From date must be on or before To date.')
+        ledger_id, party_id = filters.get('ledger_id') or None, filters.get('party_id') or None
+        rows = []
+        journals = [dict(r) for r in c.execute('SELECT * FROM journals')]
+        lines_by_journal = defaultdict(list)
+        for line in c.execute('SELECT * FROM journal_lines ORDER BY journal_id,rowid'):
+            lines_by_journal[line['journal_id']].append(dict(line))
+        for journal in journals:
+            if ledger_id and journal['ledger_id'] != ledger_id:
+                continue
+            if party_id and journal['party_id'] != party_id:
+                continue
+            party = get_party(c, journal['party_id']) if journal['party_id'] else None
+            register = cache['ledgers_by_id'].get(journal['ledger_id']) if journal['ledger_id'] else None
+            for line in lines_by_journal.get(journal['id'], ()):
+                rows.append({'date': journal['source_date'], 'reference': journal['source_kind'] + ':' + journal['source_id'],
+                             'description': journal['description'], 'party': party['name'] if party else '',
+                             'party_id': journal['party_id'], 'debit': line['debit'], 'credit': line['credit'],
+                             'account_id': line['account_id'], 'source_kind': journal['source_kind'],
+                             'source_id': journal['source_id'], 'ledger_id': journal['ledger_id'],
+                             'ledger': register['name'] if register else '',
+                             'posted': 1, 'needs_review': journal['needs_review'], 'reversal_of': journal['reversal_of']})
+        linked = {row[0] for row in c.execute('SELECT expense_id FROM payable_settlements WHERE unlinked_at IS NULL')}
+        paid, paid_defaults = paid_from_choices(c)
+        paid_options = cache['paid_options']
         source = account_by_key(c, 'unresolved_source')
-        if not account_id or not source:
-            continue
-        paid_from = paid.get(expense['id']) or paid_defaults.get(expense['ledger_id'])
-        source_id = paid_from if paid_from in paid_options else source['id']
-        amount = expense['amount']
-        debit_account, credit_account = (account_id, source_id) if expense['direction'] == 'expense' else (source_id, account_id)
-        supplier = expense.get('supplier') or {}
-        party_name = supplier.get('name') or ''
-        party_key, _ = party_from_text(c, party_name, create_proposal=False) if party_name else (None, None)
-        party = get_party(c, party_key) if party_key else None
-        if party_id and (not party or party['id'] != party_id):
-            continue
-        register = store.get_ledger(c, expense['ledger_id'])
-        for aid, debit, credit in ((debit_account, amount, 0), (credit_account, 0, amount)):
-            rows.append({'date': expense['date'], 'reference': expense['voucher'] or expense['id'],
-                         'description': expense['description'], 'party': party['name'] if party else party_name,
-                         'party_id': party['id'] if party else None, 'debit': debit, 'credit': credit,
-                         'account_id': aid, 'source_kind': 'expense', 'source_id': expense['id'],
-                         'ledger_id': expense['ledger_id'], 'ledger': register['name'] if register else '',
-                         'posted': 0, 'needs_review': unresolved, 'reversal_of': None,
-                         'paying': aid == source_id})
-    rows.sort(key=lambda r: (r['date'], r['source_kind'], r['source_id']))
-    balances = defaultdict(int)
-    for row in rows:
-        account = get_account(c, row['account_id'])
-        sign = -1 if account and account['normal_balance'] == 'credit' else 1
-        balances[row['account_id']] += (row['debit'] - row['credit']) * sign
-        row['running'] = balances[row['account_id']]
-    selected = [r for r in rows if not wanted or r['account_id'] == wanted]
-    visible = [r for r in selected if (not dfrom or r['date'] >= dfrom) and (not dto or r['date'] <= dto)]
-    before = [r for r in selected if dfrom and r['date'] < dfrom]
-    account = get_account(c, wanted) if wanted else None
-    opening = before[-1]['running'] if before and wanted else 0
-    totals = {'debit': sum(r['debit'] for r in visible), 'credit': sum(r['credit'] for r in visible)}
-    closing = visible[-1]['running'] if account and visible else opening
-    return {'account': account, 'opening': opening, 'rows': visible, 'totals': totals, 'closing': closing,
-            'balances': dict(balances), 'review_required': sum(1 for r in visible if r['needs_review']),
-            'unposted': sum(1 for r in visible if not r['posted'])}
+        for raw in c.execute('SELECT * FROM expenses ORDER BY date,created_at,rowid'):
+            expense = _expense_full_row(raw, cache['expense_meta'])
+            if expense['id'] in linked:
+                continue
+            if ledger_id and expense['ledger_id'] != ledger_id:
+                continue
+            account_id, unresolved = resolve_expense_account(c, expense)
+            if not account_id or not source:
+                continue
+            paid_from = paid.get(expense['id']) or paid_defaults.get(expense['ledger_id'])
+            source_id = paid_from if paid_from in paid_options else source['id']
+            amount = expense['amount']
+            debit_account, credit_account = (account_id, source_id) if expense['direction'] == 'expense' else (source_id, account_id)
+            supplier = expense.get('supplier') or {}
+            party_name = supplier.get('name') or ''
+            party_key, _ = party_from_text(c, party_name, create_proposal=False) if party_name else (None, None)
+            party = get_party(c, party_key) if party_key else None
+            if party_id and (not party or party['id'] != party_id):
+                continue
+            register = cache['ledgers_by_id'].get(expense['ledger_id'])
+            for aid, debit, credit in ((debit_account, amount, 0), (credit_account, 0, amount)):
+                rows.append({'date': expense['date'], 'reference': expense['voucher'] or expense['id'],
+                             'description': expense['description'], 'party': party['name'] if party else party_name,
+                             'party_id': party['id'] if party else None, 'debit': debit, 'credit': credit,
+                             'account_id': aid, 'source_kind': 'expense', 'source_id': expense['id'],
+                             'ledger_id': expense['ledger_id'], 'ledger': register['name'] if register else '',
+                             'posted': 0, 'needs_review': unresolved, 'reversal_of': None,
+                             'paying': aid == source_id})
+        rows.sort(key=lambda r: (r['date'], r['source_kind'], r['source_id']))
+        balances = defaultdict(int)
+        for row in rows:
+            account = get_account(c, row['account_id'])
+            sign = -1 if account and account['normal_balance'] == 'credit' else 1
+            balances[row['account_id']] += (row['debit'] - row['credit']) * sign
+            row['running'] = balances[row['account_id']]
+        selected = [r for r in rows if not wanted or r['account_id'] == wanted]
+        visible = [r for r in selected if (not dfrom or r['date'] >= dfrom) and (not dto or r['date'] <= dto)]
+        before = [r for r in selected if dfrom and r['date'] < dfrom]
+        account = get_account(c, wanted) if wanted else None
+        opening = before[-1]['running'] if before and wanted else 0
+        totals = {'debit': sum(r['debit'] for r in visible), 'credit': sum(r['credit'] for r in visible)}
+        closing = visible[-1]['running'] if account and visible else opening
+        return {'account': account, 'opening': opening, 'rows': visible, 'totals': totals, 'closing': closing,
+                'balances': dict(balances), 'review_required': sum(1 for r in visible if r['needs_review']),
+                'unposted': sum(1 for r in visible if not r['posted'])}
+    finally:
+        c._acct_cache = prev
+
 
 
 def source_context(c, source_kind, source_id, ledger_id):
     """Human-readable register and posting accounts for a party-ledger row."""
+    cache = getattr(c, '_acct_cache', None)
+    if cache is not None:
+        register = cache['ledgers_by_id'].get(ledger_id) if ledger_id else None
+        names = cache.get('source_accounts', {}).get((source_kind, source_id))
+        if names is None:
+            names = [row['name'] for row in c.execute(
+                'SELECT DISTINCT a.name FROM journal_lines l JOIN journals j ON j.id=l.journal_id'
+                ' JOIN accounts a ON a.id=l.account_id'
+                ' WHERE j.source_kind=? AND j.source_id=? ORDER BY a.code', (source_kind, source_id))]
+        return {'ledger': register['name'] if register else '', 'accounts': ' · '.join(names)}
     register = store.get_ledger(c, ledger_id) if ledger_id else None
     names = [row['name'] for row in c.execute(
         'SELECT DISTINCT a.name FROM journal_lines l JOIN journals j ON j.id=l.journal_id'
