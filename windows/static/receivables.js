@@ -149,21 +149,44 @@ function correction(id, ledger, current, link) {
 
 K.openReceivables = async function(id, selected) {
   try {
-    const {items} = await api('receivables'+billKey(id));
+    const [{items}, ledgerRes, aging, stmt] = await Promise.all([
+      api('receivables'+billKey(id)), api('ledger/'+encodeURIComponent(id)),
+      api('receivables/aging'+billKey(id)).catch(()=>null),
+      api('receivables/statement-parties'+billKey(id)).catch(()=>({items:[]}))
+    ]);
     if (K.route().id !== id) return;
-    const ledger = (await api('ledger/'+encodeURIComponent(id))).ledger;
+    const ledger = ledgerRes.ledger;
     const current = items.find(invoice=>invoice.id===selected);
     if (!current) {
       const buttons = items.map(invoice=>'<li><button type="button" class="link" data-receivable="'+esc(invoice.id)+'">'+
         esc([invoice.party,invoice.reference,invoice.description].filter(Boolean).join(' · '))+'</button> · '+
         esc(statuses[invoice.status])+(invoice.outstanding==null?'':' · '+esc(moneyText(invoice.outstanding))+' outstanding')+
         (invoice.due_date?' · Due '+esc(K.fdate(invoice.due_date)):'')+'</li>');
+      const bucketLine = b => '<li><span>'+esc(b.label)+'</span><b>'+esc(b.count ? (b.amount==null || b.key==='needs_review' ? String(b.count)+' invoice'+(b.count===1?'':'s') : moneyText(b.amount)+' ('+b.count+')') : '—')+'</b></li>';
+      const agingHtml = aging ? '<section class="qp-ar-aging" aria-label="Receivable aging"><h3>Outstanding by age</h3>'+
+        '<p class="muted">Based on each invoice\'s due date. Invoices with no due date or needing review are shown separately, not guessed.</p>'+
+        '<ul class="qp-ar-buckets">'+aging.buckets.map(bucketLine).join('')+'</ul>'+
+        '<p class="qp-ar-total">Total outstanding: <b>'+esc(moneyText(aging.total_outstanding))+'</b> <span class="muted">(needs review shown separately)</span></p></section>' : '';
+      const parties = (stmt.items||[]).filter(p=>p.party_id);
+      const stmtHtml = parties.length ? '<section class="qp-ar-statement" aria-label="Customer statement"><h3>Customer statement</h3>'+
+        '<p class="muted">Download everything recorded with one customer in this register (invoices, receipts, credits).</p>'+
+        '<div class="qp-ar-stmt-row"><label for="receivablesStatementParty" class="sr-only">Customer</label>'+
+        '<select class="input" id="receivablesStatementParty">'+parties.map(p=>'<option value="'+esc(p.party)+'">'+esc(p.party_name || p.party)+'</option>').join('')+'</select>'+
+        '<button type="button" class="btn" data-stmt="xlsx">Excel</button><button type="button" class="btn" data-stmt="pdf">PDF</button></div>'+
+        '<p id="receivablesStmtError" class="err" role="alert"></p></section>' : ((stmt.items||[]).length ? '<section class="qp-ar-statement" aria-label="Customer statement"><h3>Customer statement</h3><p class="muted">To download a customer statement, first review this customer name in Accounts so it links to one party record.</p></section>' : '');
       const list = sheet('Receivables',ledger.name,'<p class="muted">Invoices and outstanding balances are separate from register spending.</p>'+
+        agingHtml+stmtHtml+
         (buttons.length?'<ul class="qp-payable-entries">'+buttons.join('')+'</ul>':'<p>No customer invoices recorded for this register.</p>'),
         '<button type="button" class="btn" data-close>Close</button><button type="button" class="btn primary" id="receivablesNewInvoice">New invoice</button>');
       const button = $('#receivablesNewInvoice',list);
       button.onclick = () => editInvoice(id,ledger).catch(error=>toast({text:error.message,err:true}));
       for (const row of $$('[data-receivable]',list)) row.onclick = () => K.openReceivables(id,row.dataset.receivable);
+      for (const b of $$('[data-stmt]',list)) b.onclick = () => {
+        const party = $('#receivablesStatementParty',list)?.value || '';
+        const err = $('#receivablesStmtError',list); if (err) err.textContent='';
+        if (!party) { if (err) err.textContent='Choose a customer.'; return; }
+        K.download('/api/receivables/statement?'+new URLSearchParams({ledger:id,party,format:b.dataset.stmt}), 'Customer statement');
+      };
       button.focus();
       return;
     }

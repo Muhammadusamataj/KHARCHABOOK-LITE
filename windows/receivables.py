@@ -15,6 +15,9 @@ import accounting
 import store
 
 
+AGING_BUCKETS = (('0_30', '0-30 days'), ('31_60', '31-60 days'), ('61_90', '61-90 days'), ('90_plus', 'Over 90 days'))
+
+
 def identifier(value, label):
     if not isinstance(value, str) or not re.fullmatch('[0-9a-f]{32}', value):
         raise store.Invalid(f'Choose a valid {label}.')
@@ -91,6 +94,95 @@ def invoices(conn, ledger_id):
         raise store.Invalid('Register not found.')
     return {'items': [describe(conn, row) for row in conn.execute(
         'SELECT * FROM receivable_invoices WHERE ledger_id=? ORDER BY invoice_date DESC, rowid DESC', (ledger_id,))]}
+
+
+def _aging_bucket(due_date, as_of):
+    days = (as_of - date.fromisoformat(due_date)).days
+    if days < 0:
+        days = 0
+    if days <= 30:
+        return '0_30'
+    if days <= 60:
+        return '31_60'
+    if days <= 90:
+        return '61_90'
+    return '90_plus'
+
+
+def aging(conn, ledger_id, as_of=None):
+    if not store.get_ledger(conn, ledger_id):
+        raise store.Invalid('Register not found.')
+    today = as_of or date.today()
+    if isinstance(today, str):
+        try:
+            today = date.fromisoformat(today)
+        except ValueError:
+            raise store.Invalid('Enter a valid as-of date.') from None
+    buckets = {key: {'label': label, 'count': 0, 'amount': 0} for key, label in AGING_BUCKETS}
+    no_due = {'label': 'No due date', 'count': 0, 'amount': 0}
+    review = {'label': 'Needs review', 'count': 0, 'amount': 0}
+    rows = []
+    for row in conn.execute('SELECT * FROM receivable_invoices WHERE ledger_id=? ORDER BY invoice_date DESC, rowid DESC', (ledger_id,)):
+        invoice = describe(conn, row)
+        if invoice['archived_at'] or invoice['status'] == 'paid':
+            continue
+        entry = {'id': invoice['id'], 'party': invoice['party'], 'reference': invoice['reference'],
+                 'description': invoice['description'], 'invoice_date': invoice['invoice_date'],
+                 'due_date': invoice['due_date'], 'amount': invoice['amount'], 'outstanding': invoice['outstanding'],
+                 'status': invoice['status'], 'needs_review': invoice.get('needs_review', False), 'bucket': None}
+        if invoice['outstanding'] is None or invoice.get('needs_review') or invoice['status'] == 'needs_review':
+            review['count'] += 1
+            if invoice['outstanding'] is not None:
+                review['amount'] += invoice['outstanding']
+            entry['bucket'] = 'needs_review'
+        elif not invoice['due_date']:
+            no_due['count'] += 1
+            no_due['amount'] += invoice['outstanding']
+            entry['bucket'] = 'no_due_date'
+        else:
+            bucket = _aging_bucket(invoice['due_date'], today)
+            buckets[bucket]['count'] += 1
+            buckets[bucket]['amount'] += invoice['outstanding']
+            entry['bucket'] = bucket
+        rows.append(entry)
+    total = sum(b['amount'] for b in buckets.values()) + no_due['amount']
+    return {
+        'as_of': today.isoformat(),
+        'buckets': [*({'key': key, **buckets[key]} for key, _ in AGING_BUCKETS),
+                    {'key': 'no_due_date', **no_due},
+                    {'key': 'needs_review', **review}],
+        'total_outstanding': total,
+        'total_count': sum(b['count'] for b in buckets.values()) + no_due['count'] + review['count'],
+        'items': rows,
+    }
+
+
+def statement_parties(conn, ledger_id):
+    if not store.get_ledger(conn, ledger_id):
+        raise store.Invalid('Register not found.')
+    seen = {}
+    for row in conn.execute('SELECT party FROM receivable_invoices WHERE ledger_id=? ORDER BY party', (ledger_id,)):
+        name = (row['party'] or '').strip()
+        if not name or name in seen:
+            continue
+        pid, status = accounting.party_from_text(conn, name, create_proposal=False)
+        party = accounting.get_party(conn, pid) if pid else None
+        seen[name] = {'party': name, 'party_id': pid, 'party_name': party['name'] if party else name,
+                      'status': status}
+    return {'items': list(seen.values())}
+
+
+def statement_export(conn, ledger_id, party_name, fmt, fontdir, dfrom=None, dto=None):
+    if not store.get_ledger(conn, ledger_id):
+        raise store.Invalid('Register not found.')
+    party_name = text(party_name, 150, 'customer', True)
+    if party_name not in {row['party'] for row in conn.execute('SELECT party FROM receivable_invoices WHERE ledger_id=?', (ledger_id,))}:
+        raise store.Invalid('Choose a customer from this register.')
+    pid, _ = accounting.party_from_text(conn, party_name, create_proposal=False)
+    if not pid:
+        raise store.Invalid('This customer is not linked to a party record yet. Open Accounts and review the customer name first.')
+    return accounting.export_ledger(conn, {'kind': 'party', 'party_id': pid, 'ledger_id': ledger_id,
+                                          'from': dfrom, 'to': dto}, fmt, fontdir)
 
 
 def clean_invoice(conn, ledger_id, data):

@@ -285,3 +285,73 @@ class PayablePosting(unittest.TestCase):
         self.assertEqual((result['payables_added'], result['payables_conflicted']), (0, 1))
         self.status('partial', 2500, 6500)
         self.assertEqual(len(self.ledger()['items']), 1)
+
+
+    def test_aging_buckets_and_statement_export(self):
+        from datetime import date, timedelta
+        today = date(2026, 11, 20)
+
+        def mk(due, ref, amount=1000, party='Aging supplier'):
+            payload = {'op_id': uuid4().hex, 'party': party, 'reference': ref,
+                       'description': 'Bill ' + ref, 'invoice_date': '2026-01-01',
+                       'amount': amount}
+            if due is not False:
+                payload['due_date'] = due
+            status, result, _ = self.pc.post(self.route, payload)
+            self.assertEqual(status, 200, result)
+            return result['bill_id']
+
+        mk((today - timedelta(days=5)).isoformat(), 'A0', 1000)      # 0-30
+        mk((today - timedelta(days=31)).isoformat(), 'A31', 2000)    # 31-60
+        mk((today - timedelta(days=61)).isoformat(), 'A61', 3000)    # 61-90
+        mk((today - timedelta(days=91)).isoformat(), 'A90', 4000)    # 90+
+        mk(False, 'ANODUE', 500)                                     # no due date
+        mk((today + timedelta(days=10)).isoformat(), 'AFUT', 600)   # not yet due -> 0-30
+        paid = mk((today - timedelta(days=10)).isoformat(), 'APAID', 700)
+        code, pay, _ = self.pc.post(self.settlement, self.new_payment(paid, 700, 'P1'))
+        self.assertEqual(code, 200, pay)
+        archived = mk((today - timedelta(days=10)).isoformat(), 'AARCH', 800)
+        self.pc.post('/api/payables/archive?ledger=' + self.lid, {'op_id': uuid4().hex, 'bill_id': archived, 'confirmed': True})
+        # needs_review: linked payment missing -> outstanding unknown, must not be aged
+        review_bill = mk((today - timedelta(days=10)).isoformat(), 'AREV', 900)
+        ex = add(self.pc, self.lid, 'Temp payment', 300, voucher='VREV', date='2026-11-10')
+        self.assertEqual(self.link(review_bill, ex)[0], 200)
+        self.assertEqual(self.pc.delete('/api/expense/' + ex)[0], 200)
+
+        code, aging, _ = self.pc.get('/api/payables/aging?ledger=' + self.lid + '&as_of=' + today.isoformat())
+        self.assertEqual(code, 200, aging)
+        buckets = {b['key']: b for b in aging['buckets']}
+        self.assertEqual((buckets['0_30']['count'], buckets['0_30']['amount']), (2, 1600))
+        self.assertEqual((buckets['31_60']['count'], buckets['31_60']['amount']), (1, 2000))
+        self.assertEqual((buckets['61_90']['count'], buckets['61_90']['amount']), (1, 3000))
+        self.assertEqual((buckets['90_plus']['count'], buckets['90_plus']['amount']), (1, 4000))
+        self.assertEqual((buckets['no_due_date']['count'], buckets['no_due_date']['amount']), (1, 500))
+        self.assertEqual(buckets['needs_review']['count'], 1)
+        ids = [i['id'] for i in aging['items']]
+        self.assertNotIn(paid, ids)
+        self.assertNotIn(archived, ids)
+        rev = next(i for i in aging['items'] if i['id'] == review_bill)
+        self.assertEqual(rev['bucket'], 'needs_review')
+        self.assertIsNone(rev['outstanding'])
+        self.assertEqual(aging['total_outstanding'], 11100)
+        self.assertEqual(aging['total_count'], 7)
+
+        code, parties, _ = self.pc.get('/api/payables/statement-parties?ledger=' + self.lid)
+        self.assertEqual(code, 200, parties)
+        party_row = next(p for p in parties['items'] if p['party'] == 'Aging supplier')
+        self.assertIsNone(party_row['party_id'])
+        code, err, _ = self.pc.get('/api/payables/statement?ledger=' + self.lid + '&party=Aging%20supplier&format=xlsx')
+        self.assertEqual(code, 400, err)
+        party = self.pc.post('/api/accounting/parties', {'op_id': uuid4().hex, 'name': 'Aging supplier party'})[1]
+        self.pc.post('/api/accounting/parties/link', {'op_id': uuid4().hex, 'source_value': 'Aging supplier', 'party_id': party['id']})
+        code, parties, _ = self.pc.get('/api/payables/statement-parties?ledger=' + self.lid)
+        self.assertEqual(next(p for p in parties['items'] if p['party'] == 'Aging supplier')['party_id'], party['id'])
+        code, data, _ = self.pc.get('/api/payables/statement?ledger=' + self.lid + '&party=Aging%20supplier&format=xlsx')
+        self.assertEqual(code, 200)
+        self.assertEqual(data[:2], b'PK')
+        code, data, _ = self.pc.get('/api/payables/statement?ledger=' + self.lid + '&party=Aging%20supplier&format=pdf')
+        self.assertEqual(code, 200)
+        self.assertTrue(data.startswith(b'%PDF'))
+        code, _, _ = self.pc.get('/api/payables/statement?ledger=' + self.lid + '&party=Nobody&format=xlsx')
+        self.assertEqual(code, 400)
+

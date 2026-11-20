@@ -532,9 +532,31 @@ class Handler(BaseHTTPRequestHandler):
    scope=q.get('scope','plot')
    if scope not in('plot','general'):raise store.Invalid('Unknown register type.')
    with connection() as c:return self.send(200,{'scope':scope,'categories':store.list_categories(c,scope),'fixed':store.get_prefs(c)['entry']['fixed_categories']})
+  if p=='/api/payables/aging':
+   with connection() as c:result=payables.aging(c,q.get('ledger',''),q.get('as_of') or None)
+   return self.send(200,result)
+  if p=='/api/payables/statement-parties':
+   with connection() as c:result=payables.statement_parties(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/payables/statement':
+   c=connection()
+   try:data,name,typ=payables.statement_export(c,q.get('ledger',''),q.get('party',''),q.get('format') or 'xlsx',STATIC/'fonts',q.get('from') or None,q.get('to') or None)
+   finally:c.close()
+   return self.send(200,data,typ,name)
   if p=='/api/payables':
    with connection() as c:result=payables.bills(c,q.get('ledger',''))
    return self.send(200,result)
+  if p=='/api/receivables/aging':
+   with connection() as c:result=receivables.aging(c,q.get('ledger',''),q.get('as_of') or None)
+   return self.send(200,result)
+  if p=='/api/receivables/statement-parties':
+   with connection() as c:result=receivables.statement_parties(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/receivables/statement':
+   c=connection()
+   try:data,name,typ=receivables.statement_export(c,q.get('ledger',''),q.get('party',''),q.get('format') or 'xlsx',STATIC/'fonts',q.get('from') or None,q.get('to') or None)
+   finally:c.close()
+   return self.send(200,data,typ,name)
   if p=='/api/receivables':
    with connection() as c:result=receivables.invoices(c,q.get('ledger',''))
    return self.send(200,result)
