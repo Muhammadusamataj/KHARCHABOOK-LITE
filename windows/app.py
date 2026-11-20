@@ -1193,6 +1193,52 @@ class Handler(BaseHTTPRequestHandler):
     else:
      result=cashbank.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
    return self.send(200,result)
+  if p.startswith('/api/bankrecon/import/'):
+   # Bank statement CSV/Excel import (evidence only): preview + mapping + confirm, duplicate-safe, no auto-posting.
+   if p=='/api/bankrecon/import/inspect':
+    pathf,name=self.upload()
+    tbl,sheets=importer.read_table(pathf,name)
+    if not tbl:raise store.Invalid('This file is empty.')
+    det=bankrecon.detect_statement_mapping(tbl)
+    tok=pend('bankrecon_import',dir=str(pathf.parent),path=str(pathf),rows=tbl,name=name,sheets=sheets)
+    return self.send(200,{'token':tok,'detected':det,'sheets':sheets,'rows':len(tbl),'name':name,
+     'sheet':getattr(tbl,'sheet','CSV'),
+     'preview_rows':[[str(v) if v is not None else '' for v in r[:12]] for r in tbl[max(0,det['header_row']):max(0,det['header_row'])+6]]})
+   if p=='/api/bankrecon/import/sheet':
+    d=self.body();pd=pending(d.get('token'),'bankrecon_import')
+    tbl,sheets=importer.read_table(pd['path'],pd['name'],d.get('sheet'))
+    pd.update(rows=tbl,sheets=sheets);pd.pop('preview',None)
+    det=bankrecon.detect_statement_mapping(tbl)
+    return self.send(200,{'detected':det,'sheet':getattr(tbl,'sheet','CSV'),'rows':len(tbl),
+     'preview_rows':[[str(v) if v is not None else '' for v in r[:12]] for r in tbl[:6]]})
+   if p=='/api/bankrecon/import/preview':
+    d=self.body();pd=pending(d.get('token'),'bankrecon_import')
+    hdr=int(d.get('header_row',-1));mapping={k:int(v) for k,v in (d.get('mapping') or {}).items() if v not in(None,'',-1)}
+    date_order=d.get('date_order') or 'auto'
+    with connection() as c:
+     result=bankrecon.statement_import_preview(c,q.get('ledger',''),d.get('account_id') or '',pd['rows'],hdr,mapping,date_order)
+    preview_id=secrets.token_urlsafe(18)
+    pd['preview']={'id':preview_id,'ledger_id':q.get('ledger',''),'account_id':d.get('account_id') or '',
+     'header_row':hdr,'mapping':mapping,'date_order':date_order,'items':{i['row']:i for i in result['items']}}
+    return self.send(200,{**result,'preview_id':preview_id})
+   if p=='/api/bankrecon/import/apply':
+    d=self.body(40_000);pd=pending(d.get('token'),'bankrecon_import')
+    preview=pd.get('preview') or {}
+    if not d.get('preview_id') or d['preview_id']!=preview.get('id'):
+     raise store.Invalid('Preview changed or expired. Refresh the preview and review the rows again.')
+    if preview.get('ledger_id')!=q.get('ledger','') or preview.get('account_id')!=(d.get('account_id') or ''):
+     raise store.Invalid('Preview changed or expired. Refresh the preview and review the rows again.')
+    want=[int(x) for x in d.get('rows') or []]
+    reviewed=set(int(x) for x in d.get('reviewed_rows') or [])
+    if not want: raise store.Invalid('Select statement lines to import.')
+    with connection() as c:
+     c.execute('BEGIN IMMEDIATE')
+     items = bankrecon.parse_statement_rows(pd['rows'],preview['header_row'],preview['mapping'],preview.get('date_order') or 'auto')
+     existing = bankrecon.existing_statement_lines(c,q.get('ledger',''),preview.get('account_id') or '')
+     bankrecon.mark_statement_duplicates(items, existing)
+     result=bankrecon.statement_import_apply(c,q.get('ledger',''),d,items,set(want),reviewed,self.source())
+    return self.send(200,result)
+   raise store.Invalid('Unknown request.')
   if p.startswith('/api/bankrecon/'):
    data=self.body(40_000)
    with connection() as c:
