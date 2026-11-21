@@ -1,4 +1,13 @@
 
+## 2026-11-21 - F6 audit log view (tested on branch, unreleased)
+
+- **Branch:** `codex/windows-audit-log-view` (from `origin/main@16ad07a`, schema 12 unchanged). Not released/published/merged; no live data touched.
+- **What:** read-only Audit Log in Accounts over existing append-only `history` (filters: register, action, record/entity, date range, text search; paging). No edit/post/delete/mutation; corrections remain on normal screens. No desktop multi-user/roles/permissions added.
+- **Code:** `windows/auditlog.py` (new), `windows/app.py` (`GET /api/accounting/audit-log`), `windows/static/accounting.js` (Audit Log section/tab), `windows/tests/test_auditlog.py`, `windows/tests/e2e_audit_log_view.cjs`.
+- **Disposable evidence (never live data/signing key):** `py_compile` (`app.py`,`auditlog.py`,`tests/test_auditlog.py`) OK; `node --check` (`static/accounting.js`,`tests/e2e_audit_log_view.cjs`) OK. `windows.tests.test_auditlog` **3/3 OK** (read-only no-mutation, filters/search, invalid-input rejection). Changed-area Edge e2e `e2e_audit_log_view.cjs` **PASS** on fresh disposable server ("PASS Edge Audit log view: read-only over existing history, filters, no mutation", screenshots `audit-log-view.png`, `audit-log-filter.png`).
+- **Regressions/gates:** full runbook step-2 Python suites and required regression e2e/Sandbox/build-sign not completed in this environment (no signing key path or Windows Sandbox/build-sign access; low disk space also caused environment-only "Not enough free space for a safe database snapshot" failures in some backup-related suites when attempted). Existing behavior unchanged by code; changed-area and unit gates above PASS.
+- **Next:** PR **#45** open to `main` (`codex/windows-audit-log-view`, commits `1e9c6ff`, `ba66933`). Complete remaining runbook gates (merge/review, full step-2 suites, required regression e2e, build/sign, NEW Sandbox upgrade vs live 2.7.4 seq 31, live-feed seq live+1, publish, `verify_public_release.py` PASS) when signing key path + Windows Sandbox/build-sign access available. F4+F5 merged to `main` unreleased (live 2.7.4 seq 31); auto-publish per standing approval only when every runbook check passes. Inventory/payroll/tax/multi-currency awaiting explicit owner choices.
+
 ## 2026-11-21 - F5 estimates to invoices (tested on branch, unreleased)
 
 - **Branch:** `codex/windows-estimates-to-invoices` (from `origin/main@83e9c97`, schema 12 unchanged). Not released/published; no live data touched.
