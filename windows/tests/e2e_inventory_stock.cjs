@@ -58,7 +58,7 @@ async function run() {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     await page.goto(base + '/#accounting?section=inventory&ledger=' + encodeURIComponent(ledger), {waitUntil: 'domcontentloaded'});
-    await page.getByText('Simple stock count for a register').waitFor();
+    await page.locator('#invAddItem').waitFor();
     await page.getByText('Cement').waitFor();
     await page.getByText('Left 7').waitFor();
     await shot(page, 'inventory-light.png', 'light');
