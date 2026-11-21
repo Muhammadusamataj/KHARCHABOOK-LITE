@@ -48,6 +48,7 @@ def report(conn, ledger_id, from_date=None, to_date=None):
     if to_date:
         filters['to'] = to_date
     data = accounting.ledger(conn, filters)
+    accts = {row['id']: dict(row) for row in conn.execute('SELECT * FROM accounts')}
 
     advance_key = accounting.account_by_key(conn, 'contractor_advances')
     unclassified_key = accounting.account_by_key(conn, 'unresolved_classification')
@@ -60,7 +61,7 @@ def report(conn, ledger_id, from_date=None, to_date=None):
     unclassified_lines = 0
 
     for row in data['rows']:
-        account = accounting.get_account(conn, row['account_id'])
+        account = accts.get(row['account_id'])
         if not account:
             continue
         typ = account['account_type']
@@ -102,7 +103,10 @@ def report(conn, ledger_id, from_date=None, to_date=None):
 
     try:
         import project_file
-        head_budgets = project_file.head_budget_report(conn, ledger_id, from_date, to_date)
+        head_budgets = project_file.head_budget_report(
+            conn, ledger_id, from_date, to_date,
+            _ledger=register, _rows=data['rows'], _accts=accts,
+            _review_required=data.get('review_required', 0))
     except Exception:
         head_budgets = {'items': [], 'totals': {'budget': 0, 'spent': 0, 'left': 0}, 'set_count': 0}
 

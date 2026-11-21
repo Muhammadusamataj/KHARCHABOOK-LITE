@@ -13,6 +13,7 @@ account ledger, P&L and trial balance use, so nothing new is inferred:
 The report posts nothing and changes no entry.
 """
 import re
+from collections import defaultdict
 from datetime import date
 
 import accounting
@@ -34,25 +35,69 @@ def _money_words(amount):
         return 'Rs ' + str(amount)
 
 
-def _head_budget_checks(conn, from_date=None, to_date=None):
+def _head_budget_items_checks(conn, data, accts, from_date=None, to_date=None):
+    """Head-budget items/checks computed from ledger rows (same semantics as project_file.head_budget_report)."""
+    unclassified = accounting.account_by_key(conn, 'unresolved_classification')
+    unclassified_id = unclassified['id'] if unclassified else None
+    # per-ledger spent by expense posting account and review count, respecting period
+    spent_by = defaultdict(lambda: defaultdict(lambda: {'spent': 0, 'entries': 0}))
+    review = defaultdict(int)
+    for row in data['rows']:
+        if row.get('ledger_id') is None:
+            continue
+        if from_date and row['date'] < from_date:
+            continue
+        if to_date and row['date'] > to_date:
+            continue
+        lid = row['ledger_id']
+        if row.get('needs_review'):
+            review[lid] += 1
+        account = accts.get(row['account_id'])
+        if not account or account.get('grouping') or account.get('account_type') != 'expense':
+            continue
+        if unclassified_id and row['account_id'] == unclassified_id:
+            continue
+        amount = row['debit'] - row['credit']
+        if not amount:
+            continue
+        item = spent_by[lid][row['account_id']]
+        item['spent'] += amount
+        item['entries'] += 1
+
     checks = []
     items = []
-    for row in conn.execute('SELECT id FROM ledgers ORDER BY rowid'):
-        hb = project_file.head_budget_report(conn, row['id'], from_date, to_date)
-        if not hb['items']:
+    for led in conn.execute('SELECT id,name,type FROM ledgers ORDER BY rowid'):
+        budgets = project_file.head_budgets(conn, led['id'])
+        if not budgets:
             continue
-        for item in hb['items']:
-            entry = {**item, 'ledger_id': hb['ledger_id'], 'ledger_name': hb['ledger_name']}
+        hb_items = []
+        led_spent = spent_by.get(led['id'], {})
+        for aid, budget in budgets.items():
+            account = accts.get(aid)
+            if not account or account.get('grouping'):
+                continue
+            spent_info = led_spent.get(aid, {})
+            spent = int(spent_info.get('spent', 0))
+            left = budget - spent
+            pct = None if not budget else round(spent * 100 / budget, 1)
+            hb_item = {'account_id': aid, 'code': account.get('code', ''), 'name': account.get('name', ''),
+                       'budget': budget, 'spent': spent, 'left': left, 'percent': pct,
+                       'entries': int(spent_info.get('entries', 0)),
+                       'over': spent > budget, 'near': bool(budget and spent <= budget and spent * 100 >= 90)}
+            hb_items.append(hb_item)
+        hb_items.sort(key=lambda r: (str(r['code']), r['name']))
+        for item in hb_items:
+            entry = {**item, 'ledger_id': led['id'], 'ledger_name': led['name']}
             items.append(entry)
             if item['over']:
                 amount = _money_words(item['spent'] - item['budget'])
-                checks.append({'key': 'budget_over', 'account_id': item['account_id'], 'ledger_id': hb['ledger_id'],
-                               'title': f'{item["name"]} is over budget by {amount} in {hb["ledger_name"]}',
+                checks.append({'key': 'budget_over', 'account_id': item['account_id'], 'ledger_id': led['id'],
+                               'title': f'{item["name"]} is over budget by {amount} in {led["name"]}',
                                'detail': f'Spent {_money_words(item["spent"])} of {_money_words(item["budget"])} budget.'})
             elif item['near']:
                 pct = int(item['percent']) if item['percent'] is not None else 90
-                checks.append({'key': 'budget_near', 'account_id': item['account_id'], 'ledger_id': hb['ledger_id'],
-                               'title': f'{item["name"]} is {pct}% used in {hb["ledger_name"]}',
+                checks.append({'key': 'budget_near', 'account_id': item['account_id'], 'ledger_id': led['id'],
+                               'title': f'{item["name"]} is {pct}% used in {led["name"]}',
                                'detail': f'Spent {_money_words(item["spent"])} of {_money_words(item["budget"])} budget. {_money_words(item["left"])} left.'})
     return items, checks
 
@@ -73,6 +118,7 @@ def report(conn, from_date=None, to_date=None):
         raise store.Invalid('From date must be on or before to date.')
     # Base reconciliation and global figures stay over all register entries (unchanged behavior).
     data = accounting.ledger(conn, {})          # also proposes mappings for new categories
+    accts = {a['id']: a for a in accounting.accounts(conn, include_inactive=True)}
     unresolved_source = accounting.account_by_key(conn, 'unresolved_source')
     unresolved_class = accounting.account_by_key(conn, 'unresolved_classification')
     source_id = unresolved_source['id'] if unresolved_source else None
@@ -100,13 +146,18 @@ def report(conn, from_date=None, to_date=None):
     no_source_entries = set()
     counted_entries = set()
     counted_total = 0
+    money_used = set()
     for row in data['rows']:
         if row['source_kind'] != 'expense' or row['posted']:
+            # still track money-account usage from all rows below
+            if row['account_id']:
+                money_used.add(row['account_id'])
             continue
-        account = accounting.get_account(conn, row['account_id'])
+        account = accts.get(row['account_id'])
         if not account:
             continue
         if row.get('paying'):
+            money_used.add(row['account_id'])
             if row['account_id'] == source_id:
                 no_source_entries.add(row['source_id'])
             continue                                # the paying side of the same entry
@@ -135,7 +186,7 @@ def report(conn, from_date=None, to_date=None):
     for m in accounting.mapping_preview(conn):
         if m['status'] == 'reviewed' or not m['count']:
             continue
-        account = accounting.get_account(conn, m['account_id']) if m['account_id'] else None
+        account = accts.get(m['account_id']) if m['account_id'] else None
         pending.append({'scope': m['scope'], 'source_value': m['source_value'], 'source_kind': m['source_kind'],
                         'category': m['category'], 'subcategory': m['subcategory'],
                         'plot_purchase': m['plot_acquisition'], 'entries': m['count'],
@@ -157,7 +208,7 @@ def report(conn, from_date=None, to_date=None):
 
     income = 0
     for row in data['rows']:
-        account = accounting.get_account(conn, row['account_id'])
+        account = accts.get(row['account_id'])
         if account and account['account_type'] == 'income':
             income += row['credit'] - row['debit']
 
@@ -178,8 +229,7 @@ def report(conn, from_date=None, to_date=None):
     money = []
     for option in paid_state['options']:
         balance = data['balances'].get(option['id'], 0)
-        used = any(r['account_id'] == option['id'] for r in data['rows'])
-        if used or balance:
+        if option['id'] in money_used or balance:
             money.append({**option, 'balance': balance})
     unset_registers = [r for r in registers.values()
                        if r['entries'] and not paid_state['defaults'].get(r['id'])]
@@ -195,7 +245,7 @@ def report(conn, from_date=None, to_date=None):
                            'title': f'{m["name"]} shows minus Rs {abs(m["balance"]):,}',
                            'detail': 'More was paid from it than the app knows came in. Enter how much money it had at the start (opening balance).'})
 
-    head_budget_items, head_budget_checks = _head_budget_checks(conn, from_date, to_date)
+    head_budget_items, head_budget_checks = _head_budget_items_checks(conn, data, accts, from_date, to_date)
     checks.extend(head_budget_checks)
 
     rec = recurring.checks(conn)
@@ -242,7 +292,9 @@ def quick_checks(conn):
     unset = [row['name'] for row in conn.execute(
         'SELECT l.id,l.name FROM ledgers l WHERE EXISTS(SELECT 1 FROM expenses e WHERE e.ledger_id=l.id) ORDER BY l.rowid')
         if not defaults.get(row['id'])]
-    _, budget_checks = _head_budget_checks(conn)
+    data = accounting.ledger(conn, {})
+    accts = {a['id']: a for a in accounting.accounts(conn, include_inactive=True)}
+    _, budget_checks = _head_budget_items_checks(conn, data, accts)
     over = [c for c in budget_checks if c.get('key') == 'budget_over']
     near = [c for c in budget_checks if c.get('key') == 'budget_near']
     titles = [c['title'] for c in over[:2] + near[:2]]

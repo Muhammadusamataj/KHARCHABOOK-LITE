@@ -204,15 +204,21 @@ def head_budgets(c,lid):
 
 def head_budget_spent(c,lid,from_date=None,to_date=None):
  import accounting
+ ledger=store.get_ledger(c,lid)
+ if not ledger:raise store.Invalid('Register not found.')
  filters={'ledger_id':lid}
  if from_date:filters['from']=from_date
  if to_date:filters['to']=to_date
  data=accounting.ledger(c,filters)
- unclassified=accounting.account_by_key(c,'unresolved_classification')
- unclassified_id=unclassified['id'] if unclassified else None
+ accts={row['id']:dict(row) for row in c.execute('SELECT * FROM accounts')}
+ return _head_budget_spent_from_rows(data['rows'], accts), data.get('review_required',0)
+
+
+def _head_budget_spent_from_rows(rows, accts, unclassified_id=None):
+ unclassified_id=unclassified_id or next((a['id'] for a in accts.values() if a.get('system_key')=='unresolved_classification'), None)
  spent={}
- for row in data['rows']:
-  account=accounting.get_account(c,row['account_id'])
+ for row in rows:
+  account=accts.get(row['account_id'])
   if not account or account.get('grouping'):continue
   if account['account_type']!='expense':continue
   if unclassified_id and row['account_id']==unclassified_id:continue
@@ -221,18 +227,23 @@ def head_budget_spent(c,lid,from_date=None,to_date=None):
   item=spent.setdefault(account['id'],{'account_id':account['id'],'code':account.get('code',''),'name':account.get('name',''),'spent':0,'entries':0})
   item['spent']+=amount
   item['entries']+=1
- return spent,data.get('review_required',0)
+ return spent
 
 
-def head_budget_report(c,lid,from_date=None,to_date=None):
+def head_budget_report(c,lid,from_date=None,to_date=None, *, _ledger=None, _rows=None, _accts=None, _review_required=None):
  import accounting
- ledger=store.get_ledger(c,lid)
+ ledger=_ledger or store.get_ledger(c,lid)
  if not ledger:raise store.Invalid('Register not found.')
  budgets=head_budgets(c,lid)
- spent_map,review_required=head_budget_spent(c,lid,from_date,to_date)
+ accts=_accts or {row['id']:dict(row) for row in c.execute('SELECT * FROM accounts')}
+ if _rows is None:
+  spent_map,review_required=head_budget_spent(c,lid,from_date,to_date)
+ else:
+  spent_map=_head_budget_spent_from_rows(_rows, accts)
+  review_required=_review_required if _review_required is not None else 0
  items=[]
  for aid,budget in budgets.items():
-  account=accounting.get_account(c,aid)
+  account=accts.get(aid)
   if not account or account.get('grouping'):continue
   spent_info=spent_map.get(aid,{})
   spent=int(spent_info.get('spent',0))
