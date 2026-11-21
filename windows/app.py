@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -664,6 +664,9 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,result)
   if p=='/api/inventory':
    with connection() as c:result=inventory.state(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/payroll':
+   with connection() as c:result=payroll.state(c)
    return self.send(200,result)
   if p=='/api/expense-templates':
    with connection() as c:r=expense_templates.state(expense_templates.read(c))
@@ -1375,6 +1378,13 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     c.execute('BEGIN IMMEDIATE')
     result=inventory.save(c,q.get('ledger',''),data,self.source())
+   return self.send(200,result)
+  if p=='/api/payroll/save':
+   data=self.body(512_000)
+   if not isinstance(data,dict):raise store.Invalid('Invalid payroll data.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=payroll.save(c,data,self.source())
    return self.send(200,result)
   if p=='/api/expense-templates':
    data=self.body(384_000)
