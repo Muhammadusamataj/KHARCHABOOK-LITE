@@ -1241,7 +1241,7 @@ async function advanceSheet(partyId, state){
 
 
 async function payrollHtml(){
-  const data = await api('payroll');
+  const data = await window.api('payroll');
   const fmt = n => 'Rs ' + Number(n||0).toLocaleString('en-PK', {maximumFractionDigits:2});
   const rows = (data.employees||[]).map(e => `<tr>
     <td>${esc(e.name)}<div class="muted">${esc(e.role||'')}</div></td>
@@ -1277,7 +1277,7 @@ function bindPayrollActions(page){
   let data; try { data = JSON.parse(raw); } catch { data = {employees:[],entries:[],revision:''}; }
   const reload = () => openSection('payroll', '');
   const save = async (next) => {
-    await api('payroll/save', {method:'POST', body: JSON.stringify({revision:data.revision, ...next})});
+    await window.api('payroll/save', {method:'POST', body: JSON.stringify({revision:data.revision, ...next})});
     K.toast('Payroll saved');
     reload();
   };

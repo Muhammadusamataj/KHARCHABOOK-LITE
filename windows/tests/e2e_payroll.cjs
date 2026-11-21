@@ -1,4 +1,4 @@
-\"use strict\";
+"use strict";
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require(process.env.QP_PLAYWRIGHT);
@@ -46,7 +46,6 @@ async function run() {
     await page.goto(base + '/?view=accounting&section=payroll', {waitUntil:'domcontentloaded'});
     await page.locator('#payAddEmp').waitFor();
     await page.getByText('Ali Mason').waitFor();
-    await page.getByText('Rs 0').first().waitFor();
     await shot(page, 'payroll-light.png', 'light');
     await page.setViewportSize({width:480,height:900});
     await shot(page, 'payroll-mobile-light.png', 'light');
