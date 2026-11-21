@@ -148,6 +148,28 @@ Source-verified before coding on branch including released/main-line reconciliat
 
 Schema/data format unchanged (12). Not packaged, signed, published, merged, or installed. Live data untouched.
 
+## Feature 5 - Estimates/quotations to invoices (reconciled before implementation, implemented and tested 2026-11-21, branch codex/windows-estimates-to-invoices, unreleased)
+
+Source-verified on origin/main@83e9c97 (Windows 2.7.4 live, schema/data format 12). Reconciled before coding (receivables started at customer invoices/receipts; no estimate/quote entity or conversion flow). Implemented additively with schema/data format unchanged (12), no invented figures, and reversible/non-posting draft behavior before explicit conversion.
+
+### Already implemented (preserved)
+| Capability | Evidence in source |
+| --- | --- |
+| Customer invoices, receipts/refunds, aging, statements, reviewed accounting posting on explicit invoice/receipt | windows/receivables.py, windows/accounting.py, windows/app.py, windows/static/receivables.js, existing tests/flows preserved. |
+
+### Implemented in Feature 5 (tested, unreleased)
+| Capability | Evidence in source / tests |
+| --- | --- |
+| Non-posting estimate/quote drafts per register stored additively in pp_meta (
+eceivable_estimates, no schema change): create/edit/archive, no revenue/receivable/journal/cash until converted | windows/estimates.py, GET/POST /api/receivables/estimates and /edit,/archive in windows/app.py, Estimates UI in windows/static/receivables.js, windows/tests/test_estimates.py. |
+| Explicit convert to real customer invoice via existing 
+eceivables.create/ccounting.on_invoice flow (deterministic idempotent op sha256('estimate-convert:'+estimate_id)[:32]); converted estimate linked/immutable and shows linked invoice; archived cannot convert | windows/estimates.py convert, POST /api/receivables/estimates/convert in windows/app.py, UI convert/open-invoice in windows/static/receivables.js, windows/tests/test_estimates.py. |
+
+Tests and evidence (disposable data/ports only, never live data/signing key, never 	est_sync Relay): windows.tests.test_estimates **3/3 PASS**; regressions windows.tests.test_receivables **9/9 PASS**, windows.tests.test_easyaccounting **16/16 PASS**. Sync subset no Relay (Sync SyncReadFiles SyncCommittedEdit VoucherAuditOwnership): **37 tests, 1 known runbook-documented ModuleNotFoundError: No module named 'test_v24'** (same as prior runs). py_compile (estimates.py,pp.py,
+eceivables.py,	est_estimates.py) and 
+ode --check (
+eceivables.js,e2e_estimates_to_invoices.cjs) OK. windows/tests/e2e_estimates_to_invoices.cjs added for fresh disposable changed-area flow. Selective backup Merge does not yet include estimates (additive); replace restore preserves DB/app_meta. Schema/data format unchanged (12). Not packaged, signed, published, merged, or installed. Live data untouched.
+
 
 ## Feature 4 - Recurring entries (reconciled before implementation, implemented and tested 2026-11-21, branch `codex/windows-recurring-entries`, unreleased)
 
