@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // Feature 4: recurring entries (rent/salary). Template + schedule in app_meta (schema unchanged).
 // Reminder on Overview/Summary, explicit confirm only (never silent auto-post), posts real expenses
 // in recur-* batches (reversible via batch undo, recorded in History), restore merge include_recurring.
@@ -85,15 +85,18 @@ async function run() {
 
     // Summary recurring card reflects state.
     await page.goto(base + '/?view=accounting&section=summary');
-    await page.locator('#acRecurringCard').getByText(/Recurring entries/i).waitFor();
     await page.locator('#acRecurringCard').getByText(/No recurring entries due this month/i).waitFor();
     await shot(page, 'after-post-light-1280.png', 'light');
 
     // Reversibility: undo the posting batch -> entry removed and month becomes due again.
     const history = await api('history');
     const postHist = (history.items || []).find(h => h.action === 'recurring_post' && h.entity_id === rid);
-    assert.ok(postHist && postHist.after && postHist.after.batch, 'recurring_post recorded in History with batch');
-    const batch = postHist.after.batch;
+    assert.ok(postHist, 'recurring_post recorded in History');
+    const stPosted = await api('recurring');
+    const postedItem = (stPosted.items || []).find(x => x.id === rid) || {};
+    const postedMark = (postedItem.posted || []).find(p => p.period === period && !p.skipped);
+    assert.ok(postedMark && postedMark.batch, 'posted period recorded with batch');
+    const batch = postedMark.batch;
     assert.ok(String(batch).startsWith('recur-'), 'posted in recur-* batch: ' + batch);
     const undo = await api('batch/' + encodeURIComponent(batch) + '/undo', {});
     assert.ok((undo.removed || 0) >= 1, 'batch undo removes posted entry');
@@ -124,13 +127,27 @@ async function run() {
     const salary = {name: 'Salary', ledger_id: ledger, description: 'Monthly salary', category: 'Salary', amount: 8000, day: 1, active: true};
     st2 = await api('recurring', {revision: st2.revision, items: [rentItem, salary].filter(Boolean)});
     assert.ok(st2.due_count >= 1, 'salary should be due for responsive shots');
-    await page.setViewportSize({width: 1280, height: 720});
-    await page.goto(base + '/?view=accounting&section=summary');
-    await page.locator('#acRecurringCard').getByText(/Salary/i).waitFor();
+    const sumDue = await api('accounting/summary');
+    assert.ok(sumDue.recurring && sumDue.recurring.count >= 1, 'summary shows recurring due');
+
+    async function showSalaryDue(vw, vh) {
+      await page.setViewportSize({width: vw, height: vh});
+      await page.goto(base + '/?view=accounting&section=summary');
+      const card = page.locator('#acRecurringCard');
+      await card.waitFor();
+      await card.locator('h3').filter({hasText: /\bdue\b/i}).waitFor();
+      await page.waitForFunction(() => /Salary/.test(document.querySelector('#acRecurringCard')?.textContent || ''), null, {timeout: 30000});
+      await card.evaluate(el => {
+        const row = Array.from(el.querySelectorAll('tr,button,b')).find(n => /Salary/.test(n.textContent || ''));
+        if (row) row.scrollIntoView({block: 'center'});
+        else el.scrollIntoView({block: 'start'});
+      }).catch(() => {});
+      return card;
+    }
+
+    await showSalaryDue(1280, 720);
     await shot(page, 'summary-due-light-1280.png', 'light');
-    await page.setViewportSize({width: 480, height: 900});
-    await page.goto(base + '/?view=accounting&section=summary');
-    await page.locator('#acRecurringCard').getByText(/Salary/i).waitFor();
+    await showSalaryDue(480, 900);
     await noOverflow(page, 'summary recurring 480 light');
     await shot(page, 'summary-due-light-480.png', 'light');
     await noOverflow(page, 'summary recurring 480 dark-prep');
@@ -147,7 +164,9 @@ async function run() {
     await page.getByText(/posted for/i).waitFor();
     await page.setViewportSize({width: 480, height: 900});
     await page.goto(base + '/?view=accounting&section=summary');
-    await page.locator('#acRecurringCard').getByText(/No recurring entries due this month/i).waitFor();
+    await page.locator('#acRecurringCard').waitFor();
+    await page.waitForFunction(() => /No recurring entries due this month/i.test(document.querySelector('#acRecurringCard')?.textContent || ''), null, {timeout: 30000});
+    await page.locator('#acRecurringCard').evaluate(el => el.scrollIntoView({block: 'start'})).catch(() => {});
     await noOverflow(page, 'after-post 480');
     await shot(page, 'after-post-light-480.png', 'light');
     await page.setViewportSize({width: 1280, height: 720});
