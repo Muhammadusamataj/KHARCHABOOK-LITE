@@ -10,7 +10,7 @@ const op = () => crypto.randomUUID().replaceAll('-', '');
 const SECTIONS = [
   ['summary','Summary'], ['accounts','Chart of Accounts'], ['opening','Opening Balances'], ['account-ledger','Account Ledger'],
   ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'], ['balance-sheet','Balance Sheet'], ['project-report','Project Report'], ['journal-correction','Journal Corrections'],
-  ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review']
+  ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review'], ['audit-log','Audit Log']
 ];
 const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement:'Payment',
   settlement_unlink:'Corrected link', advance:'Advance', bill_correction:'Bill correction',
@@ -39,7 +39,8 @@ const SECTION_HELP = {
   'journal-correction':'Undo an accountant entry safely: the app adds an opposite entry and keeps the original.',
   'parties':'People and shops you pay or get money from, kept as one record each.',
   'party-ledger':'Everything with one person or shop: bills, payments, advances.',
-  'review':'Tell the app which account each of your categories belongs to. Usually one click.'
+  'review':'Tell the app which account each of your categories belongs to. Usually one click.',
+  'audit-log':'A read-only record of changes already saved (who/what/when). It does not change anything.'
 };
 let stateCache = null;
 let journalRows = [];
@@ -115,6 +116,9 @@ function bindFilterBar(section, extra){
     if ($('#acParty')) details.id = $('#acParty').value;
     if ($('#acLedger')) details.ledger = $('#acLedger').value;
     if ($('#acKind')) details.kind = $('#acKind').value;
+    if ($('#acAction')) details.action = $('#acAction').value;
+    if ($('#acEntity')) details.entity = $('#acEntity').value;
+    if ($('#acQ')) details.q = $('#acQ').value;
     if ($('#acReview')) details.review = $('#acReview').checked ? '1' : '';
     if (section === 'trial-balance') details.register = new URLSearchParams(location.search).get('register') || '';
     openSection(section, details.id, {...extra, ...Object.fromEntries(Object.entries(details).filter(([k]) => k !== 'id'))});
@@ -147,12 +151,13 @@ async function viewAccounting(route){
     : section === 'balance-sheet' ? await balanceSheetHtml(params)
     : section === 'project-report' ? await projectReportHtml(params)
     : section === 'journal-correction' ? await journalCorrectionHtml(params)
+    : section === 'audit-log' ? await auditLogHtml(params)
     : section === 'party-ledger' ? await partyLedgerHtml(route, params, state)
     : section === 'parties' ? partiesHtml(state)
     : section === 'review' ? reviewHtml(state)
     : section === 'opening' ? openingHtml(state)
     : accountsHtml(state);
-  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + (section === 'balance-sheet' ? ' qp-balance-sheet' : '') + (section === 'project-report' ? ' qp-project-report' : '') + (section === 'journal-correction' ? ' qp-journal-correction' : '') + '" data-ac-page="' + esc(section) + '">' +
+  return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + (section === 'balance-sheet' ? ' qp-balance-sheet' : '') + (section === 'project-report' ? ' qp-project-report' : '') + (section === 'journal-correction' ? ' qp-journal-correction' : '') + (section === 'audit-log' ? ' qp-audit-log' : '') + '" data-ac-page="' + esc(section) + '">' +
     '<div class="page-head qp-accounting-heading"><div><div class="qp-accounting-overline">BOOKS / ACCOUNTING</div>' +
     '<h1 class="title">Accounts<span class="qp-title-accent">.</span></h1>' +
     '<div class="subtitle">Stable accounts, reviewed parties and ledgers that keep every original voucher visible.</div></div>' +
@@ -179,7 +184,7 @@ viewAccounting.after = () => {
     else if (button.dataset.acNew === 'opening') openingSheet(null, currentState);
     else accountSheet(null, currentState);
   });
-  bindFilterBar(section === 'summary' ? 'summary' : section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : section === 'balance-sheet' ? 'balance-sheet' : section === 'project-report' ? 'project-report' : section === 'journal-correction' ? 'journal-correction' : 'accounts');
+  bindFilterBar(section === 'summary' ? 'summary' : section === 'account-ledger' ? 'account-ledger' : section === 'party-ledger' ? 'party-ledger' : section === 'trial-balance' ? 'trial-balance' : section === 'profit-loss' ? 'profit-loss' : section === 'balance-sheet' ? 'balance-sheet' : section === 'project-report' ? 'project-report' : section === 'journal-correction' ? 'journal-correction' : section === 'audit-log' ? 'audit-log' : 'accounts');
   bindAccountingActions();
 };
 K.views.accounting = viewAccounting;
@@ -614,6 +619,64 @@ function journalReverseSheet(journal){
   F('jcReason').focus();
 }
 
+function auditActionChip(action){
+  const a = String(action || '').toLowerCase();
+  const kind = a === 'delete' || a === 'reversal' || a === 'reverse' ? 'warn' : a === 'create' || a === 'restore' ? 'good' : 'neutral';
+  return chip(action || 'event', kind);
+}
+
+function auditSourceLabel(source){
+  if (!source) return '—';
+  if (String(source).indexOf('phone:') === 0) return 'Phone ' + source.slice(6, 14);
+  if (source === 'desktop') return 'This computer';
+  if (source === 'recovery') return 'Recovery';
+  return source;
+}
+
+async function auditLogHtml(params){
+  const ledger = params.get('ledger') || params.get('ledger_id') || '';
+  const from = params.get('from') || '';
+  const to = params.get('to') || '';
+  const action = params.get('action') || '';
+  const entity = params.get('entity') || '';
+  const q = params.get('q') || '';
+  const before = params.get('before') || '';
+  const data = await api('accounting/audit-log?' + qs({ledger, from, to, action, entity, q, before, limit: 200}));
+  const items = data.items || [];
+  const rows = items.map(h =>
+    '<tr>' +
+    '<td data-label="When"><b>' + esc((h.at || '').slice(0, 16).replace('T', ' ')) + '</b></td>' +
+    '<td data-label="What">' + esc(h.summary || '') + '</td>' +
+    '<td data-label="Action">' + auditActionChip(h.action) + '</td>' +
+    '<td data-label="Record">' + esc(h.entity || '—') + (h.entity_id ? '<small>' + esc(String(h.entity_id).slice(0, 12)) + '</small>' : '') + '</td>' +
+    '<td data-label="Register">' + esc(h.ledger_name || '—') + '</td>' +
+    '<td data-label="Source">' + esc(auditSourceLabel(h.source)) + '</td>' +
+    '</tr>'
+  ).join('');
+  const actionOptions = ['<option value="">All actions</option>'].concat((data.actions || []).map(a =>
+    '<option value="' + esc(a) + '"' + (a === action ? ' selected' : '') + '>' + esc(a) + '</option>')).join('');
+  const entityOptions = ['<option value="">All records</option>'].concat((data.entities || []).map(e =>
+    '<option value="' + esc(e) + '"' + (e === entity ? ' selected' : '') + '>' + esc(e) + '</option>')).join('');
+  const more = data.next_before ? '<div class="actions" style="margin-top:12px"><button type="button" class="btn" id="acAuditMore" data-before="' + esc(String(data.next_before)) + '">Show earlier</button></div>' : '';
+  const filters = filterBar(
+    '<div class="field"><label for="acLedger">Register</label><select class="input" id="acLedger">' + registerOptions(ledger) + '</select></div>' +
+    dateFilters(from, to) +
+    '<div class="field"><label for="acAction">Action</label><select class="input" id="acAction">' + actionOptions + '</select></div>' +
+    '<div class="field"><label for="acEntity">Record</label><select class="input" id="acEntity">' + entityOptions + '</select></div>' +
+    '<div class="field"><label for="acQ">Search</label><input class="input" id="acQ" type="search" value="' + esc(q) + '" placeholder="Summary, action, source"></div>'
+  );
+  const body = (items.length
+    ? tableWrap('<th>When</th><th>What</th><th>Action</th><th>Record</th><th>Register</th><th>Source</th>', rows, 'Audit log')
+    : emptyState('No activity found for these filters.', '<button type="button" class="btn sm" id="acReset">Clear filters</button>')) + more;
+  return '<div class="ac-intro"><div><span class="ac-eyebrow">AUDIT LOG</span>' +
+    '<h2>Read-only activity record.</h2>' +
+    '<p>Shows changes already recorded in History. Nothing here can be edited, posted, or deleted; corrections still happen from the normal screens.</p></div>' +
+    '<div class="ac-count">' + nf.format(data.count || items.length) + '<span>events</span></div></div>' +
+    filters +
+    '<div class="ac-card">' + body + '</div>' +
+    '<p class="faint ac-footnote">This is a read-only view of existing recorded history. It does not create or change any entry.</p>';
+}
+
 async function summaryHtml(params){
   params = params || new URLSearchParams(location.search);
   const from = params.get('from') || '';
@@ -794,6 +857,19 @@ async function loadRecurringPanel(page){
 function bindAccountingActions(){
   const page = $('.qp-accounting-page');
   if (!page) return;
+  const auditMore = $('#acAuditMore', page);
+  if (auditMore && !auditMore.dataset.bound) {
+    auditMore.dataset.bound = '1';
+    auditMore.onclick = () => openSection('audit-log', '', {
+      ledger: $('#acLedger', page)?.value || '',
+      from: $('#acFrom', page)?.value || '',
+      to: $('#acTo', page)?.value || '',
+      action: $('#acAction', page)?.value || '',
+      entity: $('#acEntity', page)?.value || '',
+      q: $('#acQ', page)?.value || '',
+      before: auditMore.dataset.before || ''
+    });
+  }
   $$('[data-ac-recurring-post]', page).forEach(b => b.onclick = async () => {
     const label = b.dataset.acRecurringLabel || ('Post this month' + (b.dataset.acRecurringPeriod ? ' (' + b.dataset.acRecurringPeriod + ')' : '') + '?');
     if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Confirm: ' + label; return; }
