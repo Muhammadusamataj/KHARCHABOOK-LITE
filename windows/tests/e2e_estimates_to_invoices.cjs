@@ -71,7 +71,7 @@ async function run() {
     assert.deepEqual(afterDraft, before, 'estimate must not affect ledger');
 
     // Open estimate and convert explicitly
-    await estRow.click();
+    await estBtn.click();
     await dialog('Estimate').waitFor();
     assert.match(await dialog('Estimate').innerText(), /does not affect accounts, revenue, or cash until/i);
     await shot(page, 'estimate-detail.png');
