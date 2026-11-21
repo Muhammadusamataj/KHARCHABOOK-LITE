@@ -197,7 +197,9 @@ class Sync(unittest.TestCase):
   add(self.e,self.plot,'Manual expense',25000,date='2026-11-06',voucher='25000')
   add(self.e,self.plot,'Notes mention 25000',2500,date='2026-11-05')
   add(self.e,self.home,'Different register',25000,date='2026-11-05')
+  import io,openpyxl
   def sheet(workbook):
+   if isinstance(workbook,(bytes,bytearray)): workbook=openpyxl.load_workbook(io.BytesIO(workbook))
    for n in ('Expenses','Ledger','Register'):
     if n in workbook.sheetnames: return workbook[n]
    return workbook.active
@@ -209,9 +211,9 @@ class Sync(unittest.TestCase):
     rows.append(row)
    return rows
   def search(query,filters=''):
-   status,workbook,_=self.e.get(f'/export.xlsx?ledger={self.plot}&q={quote(query)}{filters}')
+   status,body,_=self.e.get(f'/export.xlsx?ledger={self.plot}&q={quote(query)}{filters}')
    self.assertEqual(status,200)
-   return {r[2].value for r in rows_of(sheet(workbook),3)}
+   return {r[2].value for r in rows_of(sheet(body),3)}
   self.assertEqual(search('25,000.00'),{'Phone expense','Manual expense'})
   self.assertEqual(search('25000','&to=2026-11-05'),{'Phone expense'})
   self.assertEqual(search('voucher:25000'),{'Manual expense'})
