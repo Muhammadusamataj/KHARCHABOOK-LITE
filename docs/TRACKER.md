@@ -14,7 +14,7 @@ Status words: `todo` · `doing` · `done (tested)` · `released` · `owner-confi
 
 - **Live Windows release:** 2.7.4, sequence 31, data format 12 (published 2026-11-21, `windows-v2.7.4`). Owner can update via Settings -> Software Updates.
 - **Android:** 1.0.9, unchanged (carried byte-for-byte in 2.7.3/2.7.4). Android work is owned by Kiro; coordinate before touching it.
-- **`main`:** includes 2.7.4 speed/release (PR **#42** merged, `e407b29`, seq 31 live/verified) and F4 recurring entries (PR **#43** merged, `83e9c97`, tested-source/unreleased). Superseded PRs #34/#30/#37 closed "Superseded, already in main". F5 estimates→invoices in progress/tested on `codex/windows-estimates-to-invoices` (PR pending, unreleased).
+- **`main`:** Windows 2.7.4 live/verified (seq 31, PR **#42** merged `e407b29`). F4 recurring entries (PR **#43** merged `83e9c97`) and F5 estimates→invoices (PR **#44** merged `16ad07a`) are in `main` **tested-source/unreleased**. Superseded PRs #34/#30/#37 closed. F6 audit log view (read-only over existing history) implemented/tested on `codex/windows-audit-log-view` (PR pending, unreleased). Release of F4+F5(+F6 when merged/gated) is blocked pending signing key path + Windows Sandbox/build-sign access and passing all runbook gates.
 
 ## Tasks
 
