@@ -15,7 +15,7 @@ import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.3'
+VERSION='2.7.4'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -28,6 +28,7 @@ LOCATION=(Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'KharchaBookLite' if os
 PROTECT_CHANGES=False
 MUTATION_LOCK=threading.RLock()
 CHANGE_STATE={}
+_CHANGE_RECOVERY={'pending':False,'dirty':False,'running':False,'thread':None,'cond':threading.Condition(),'seq':0,'done_seq':0,'quiet':0.3}
 WORK=ROOT/'.work'
 UPDATES_DIR=ROOT/'Updates'
 ATTACH=ROOT/'Attachments'          # bill/receipt files (content-addressed, app-managed)
@@ -52,20 +53,61 @@ def alternative_databases(install=INSTALL_DIR):
  if os.environ.get('KHARCHABOOK_HOME'):return ()
  return tuple(Path(x)/'KharchaBookLite'/DB.name for x in (os.environ.get('LOCALAPPDATA'),os.environ.get('APPDATA')) if x)+(install/DB.name,)
 
-def record_change():
- if not PROTECT_CHANGES or SAFE_MODE:return
- with attachments.LOCK:
+def _run_change_recovery():
+ st=_CHANGE_RECOVERY
+ while True:
+  with st['cond']:
+   if not st['dirty']:return
+   st['dirty']=False;target=st['seq'];st['running']=True
   try:
    path=recovery.change_path(RECOVERY)
-   backup.make_backup(DB,path,VERSION,'after committed change',ATTACH,object_root=RECOVERY/'Attachment Objects')
-   recovery.write_location(DB,LOCATION)
-   recovery.prune_changes(RECOVERY)
+   with attachments.LOCK:
+    backup.make_backup(DB,path,VERSION,'after committed change',ATTACH,object_root=RECOVERY/'Attachment Objects')
+    recovery.write_location(DB,LOCATION)
+    recovery.prune_changes(RECOVERY)
    CHANGE_STATE.update(last_ok=store.now(),last_path=str(path),error=None)
   except Exception as e:
    CHANGE_STATE['error']=str(e)[:250]
    log(f'After-save recovery failed: {e}')
   try:update_settings(lambda s:s.update(change_recovery=dict(CHANGE_STATE)))
   except OSError as e:log(f'Could not save recovery status: {e}')
+  with st['cond']:
+   st['done_seq']=target
+   if st['dirty']:
+    st['cond'].wait(st['quiet'])
+    continue
+   st['running']=False;st['pending']=False;st['thread']=None
+   st['cond'].notify_all()
+   return
+
+def flush_change_recovery(timeout=None):
+ st=_CHANGE_RECOVERY
+ if not PROTECT_CHANGES or SAFE_MODE:
+  with st['cond']:
+   st['dirty']=False;st['pending']=False
+  return True
+ deadline=None if timeout is None else time.time()+timeout
+ with st['cond']:
+  while st['dirty'] or st['running']:
+   if (st['thread'] is None or not st['thread'].is_alive()) and st['dirty']:
+    st['thread']=threading.Thread(target=_run_change_recovery,daemon=True,name='after-save')
+    st['thread'].start()
+   if deadline is not None:
+    remain=deadline-time.time()
+    if remain<=0:return False
+    st['cond'].wait(remain)
+   else:st['cond'].wait(0.5)
+ return True
+
+def record_change():
+ if not PROTECT_CHANGES or SAFE_MODE:return
+ st=_CHANGE_RECOVERY
+ with st['cond']:
+  st['seq']+=1;st['dirty']=True;st['pending']=True
+  if st['thread'] is None or not st['thread'].is_alive():
+   st['thread']=threading.Thread(target=_run_change_recovery,daemon=True,name='after-save')
+   st['thread'].start()
+  st['cond'].notify_all()
 
 def connection():
  c=store.connect(DB)
@@ -251,6 +293,7 @@ def pending(tok,kind):
  return p
 
 def safety_backup(reason):
+ flush_change_recovery()
  return recovery.preflight(DB,SAFETY,VERSION,reason,ATTACH)
 
 def inspect_backup_file(path,name,password=None):
@@ -398,7 +441,7 @@ class Handler(BaseHTTPRequestHandler):
    if method in ('POST','PUT','DELETE'):
     with MUTATION_LOCK:
      if PROTECT_CHANGES and not SAFE_MODE and method=='DELETE' and p.startswith(('/api/expense/','/api/ledger/','/api/project-file/')):
-      safety_backup('deletion')
+      flush_change_recovery();safety_backup('deletion')
      r=fn(p,q)
    else:r=fn(p,q)
    if r is False:self.error('Not found',404)
@@ -617,7 +660,7 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/prefs':
    with connection() as c:return self.send(200,store.get_prefs(c))
   if p=='/api/backup':
-   out=WORK/f'dl-{uuid.uuid4().hex}.kbackup';backup.make_backup(DB,out,VERSION,'download')
+   flush_change_recovery();out=WORK/f'dl-{uuid.uuid4().hex}.kbackup';backup.make_backup(DB,out,VERSION,'download')
    data=out.read_bytes();out.unlink()
    return self.send(200,data,'application/octet-stream',backup.backup_name())
   if p in('/export.xlsx','/export.pdf'):
@@ -965,12 +1008,12 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/backup/now':
    d=self.body()
    if d.get('wait'):
-    r=BACKUP.run('manual',force=True,only=d.get('only'))
+    flush_change_recovery();r=BACKUP.run('manual',force=True,only=d.get('only'))
     if not r:return self.error('No backup destination is turned on. Turn one on below.')
     if r.get('busy'):return self.error(r['error'])
     return self.send(200 if r.get('ok') else 400,{**r,'status':BACKUP.status()} if r.get('ok') else {'error':r.get('error') or 'Backup failed.','results':r.get('results'),'status':BACKUP.status()})
    if not any(x['enabled'] for x in BACKUP.config()['destinations']):return self.error('No backup destination is turned on. Turn one on below.')
-   started=BACKUP.run_async('manual',True,d.get('only'))
+   flush_change_recovery();started=BACKUP.run_async('manual',True,d.get('only'))
    return self.send(200,{'started':started,'running':True})
   if p=='/api/backup/password':
    d=self.body();pw=d.get('password')
@@ -983,6 +1026,7 @@ class Handler(BaseHTTPRequestHandler):
     update_settings(lambda s:(s.pop('backup_password',None),s.update(backup=cfg)))
    return self.send(200,self.backups_state())
   if p=='/api/backup/save':
+   flush_change_recovery()
    d=self.body();folder=d.get('folder') or str(downloads_dir())
    ok,folder=backup.check_folder(folder)
    if not ok:raise store.Invalid(folder)
@@ -1025,7 +1069,7 @@ class Handler(BaseHTTPRequestHandler):
    inc=store.connect(dbp)
    try:backup.import_attachment_files(inc,dd/'attachments',ATTACH,lenient=True)
    finally:inc.close()
-   backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')
+   flush_change_recovery();backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')
    with connection() as c:
     store.protect_history(c)
     backup.drop_rows_without_files(c,ATTACH)
@@ -1353,7 +1397,7 @@ class Handler(BaseHTTPRequestHandler):
    inc=store.connect(pd['db'])
    try:backup.import_attachment_files(inc,Path(pd['dir'])/'attachments',ATTACH,lenient=lenient)   # files first, then the data that refers to them
    finally:inc.close()
-   backup.replace_database(DB,pd['db']);SYNC.bump_epoch('restore')
+   flush_change_recovery();backup.replace_database(DB,pd['db']);SYNC.bump_epoch('restore')
    with connection() as c:store.protect_history(c)
    if lenient:
     with connection() as c:backup.drop_rows_without_files(c,ATTACH)
@@ -1382,7 +1426,7 @@ class Handler(BaseHTTPRequestHandler):
    res={'ok':True,'mode':'merge','safety':safety,**r}
   ok,msg=store.integrity(DB)
   if not ok:   # should never happen; put the data back
-   dd=Path(tempfile.mkdtemp(dir=WORK));dbp,_=backup.inspect(safety,dd,VERSION);backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')   # its receipt files are already here (nothing is deleted)
+   flush_change_recovery();dd=Path(tempfile.mkdtemp(dir=WORK));dbp,_=backup.inspect(safety,dd,VERSION);backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')   # its receipt files are already here (nothing is deleted)
    raise store.Invalid('The restored data failed verification, so your previous data was put back. ('+msg+')')
   PENDING.pop(d.get('token'),None)
   return self.send(200,res)
@@ -1506,6 +1550,7 @@ class Handler(BaseHTTPRequestHandler):
   threading.Timer(0.6,lambda:(shutdown_quick(),os._exit(0))).start()
 
  def rollback(self):
+  flush_change_recovery()
   st=self.update_state()
   if not st['can_rollback']:raise store.Invalid('There is no previous version to go back to.')
   script=Path(tempfile.gettempdir())/f'kharchabook-rollback-{uuid.uuid4().hex[:6]}.cmd'
@@ -1997,8 +2042,10 @@ def main(argv):
  finally:shutdown(srv)
 
 def shutdown(srv):
- """Close cleanly: finish the on-exit backup, stop listeners, checkpoint the database journal."""
+ """Close cleanly: flush recovery, finish the on-exit backup, stop listeners, checkpoint the database journal."""
  STOP.set()
+ try:flush_change_recovery()
+ except Exception as e:log(f'recovery flush on close: {e!r}')
  try:
   if not SAFE_MODE:BACKUP.on_exit()
  except Exception as e:log(f'backup on close: {e!r}')
@@ -2009,6 +2056,8 @@ def shutdown(srv):
  log('stop')
 
 def shutdown_quick():
+ try:flush_change_recovery(30)
+ except Exception:pass
  try:
   if not SAFE_MODE:
    c=store.connect(DB);c.execute('PRAGMA wal_checkpoint(TRUNCATE)');c.close()

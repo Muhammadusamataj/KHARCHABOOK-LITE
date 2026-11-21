@@ -36,6 +36,7 @@ def report(conn, as_of=None):
     as_of = document_date(as_of, 'as of date') if as_of else None
     filters = {'to': as_of} if as_of else {}
     data = accounting.ledger(conn, filters)
+    accts = {row['id']: dict(row) for row in conn.execute('SELECT * FROM accounts')}
 
     review_keys = ('unresolved_source', 'unresolved_classification', 'opening_balance_offset')
     review_ids = {}
@@ -61,7 +62,7 @@ def report(conn, as_of=None):
     review_detail = {key: 0 for key in review_keys}
 
     for aid, item in agg.items():
-        account = accounting.get_account(conn, aid)
+        account = accts.get(aid)
         if not account:
             continue
         typ = account['account_type']

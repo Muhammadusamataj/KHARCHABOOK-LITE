@@ -40,6 +40,7 @@ def report(conn, from_date=None, to_date=None):
     if to_date:
         filters['to'] = to_date
     data = accounting.ledger(conn, filters)
+    accts = {row['id']: dict(row) for row in conn.execute('SELECT * FROM accounts')}
 
     revenue, expenses = {}, {}
     review_required = 0
@@ -48,7 +49,7 @@ def report(conn, from_date=None, to_date=None):
     unclassified_key = accounting.account_by_key(conn, 'unresolved_classification')
 
     for row in data['rows']:
-        account = accounting.get_account(conn, row['account_id'])
+        account = accts.get(row['account_id'])
         if not account:
             continue
         typ = account['account_type']

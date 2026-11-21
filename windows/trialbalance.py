@@ -37,6 +37,7 @@ def report(conn, from_date=None, to_date=None, include_register=False):
     to_date = document_date(to_date, 'to date') if to_date else None
     if from_date and to_date and from_date > to_date:
         raise store.Invalid('From date must be on or before to date.')
+    accts = {row['id']: dict(row) for row in conn.execute('SELECT * FROM accounts')}
 
     sql = ('SELECT l.account_id, SUM(l.debit) debit, SUM(l.credit) credit, '
            'COUNT(*) lines, SUM(j.needs_review) needs_review '
@@ -52,7 +53,7 @@ def report(conn, from_date=None, to_date=None, include_register=False):
 
     rows = []
     for row in conn.execute(sql, params):
-        account = accounting.get_account(conn, row['account_id'])
+        account = accts.get(row['account_id'])
         if not account:
             continue
         debit, credit = int(row['debit']), int(row['credit'])
@@ -71,7 +72,7 @@ def report(conn, from_date=None, to_date=None, include_register=False):
         for line in accounting.ledger(conn, filters)['rows']:
             if line['posted']:
                 continue  # already summed from the journal source above
-            account = accounting.get_account(conn, line['account_id'])
+            account = accts.get(line['account_id'])
             if not account:
                 continue
             row = by_id.get(account['id'])
