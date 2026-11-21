@@ -43,6 +43,31 @@ def schema_version():
     return int(m.group(1))
 
 
+def _file_version(path):
+    try:
+        import ctypes
+        from ctypes import wintypes
+        size = ctypes.windll.version.GetFileVersionInfoSizeW(str(path), None)
+        if not size:
+            return None
+        buf = ctypes.create_string_buffer(size)
+        if not ctypes.windll.version.GetFileVersionInfoW(str(path), 0, size, buf):
+            return None
+        value = ctypes.c_void_p()
+        l = wintypes.UINT()
+        for key in (r'\StringFileInfo\040904b0\ProductVersion', r'\StringFileInfo\040904b0\FileVersion'):
+            if ctypes.windll.version.VerQueryValueW(buf, key, ctypes.byref(value), ctypes.byref(l)) and l.value:
+                return ctypes.wstring_at(value.value, l.value - 1).strip()
+        return None
+    except Exception:
+        return None
+
+
+def _version_tuple(text):
+    nums = re.findall(r'\d+', str(text or ''))
+    return tuple(int(n) for n in nums[:4]) if nums else ()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--old-installer', required=True, help='installer of the version users have now')
@@ -50,14 +75,37 @@ def main():
     ap.add_argument('--old-schema', type=int, required=True, help='SCHEMA_VERSION of the old version')
     ap.add_argument('--out', required=True, help='new, empty QA folder for this candidate')
     ap.add_argument('--playwright', default=str(DEFAULT_PLAYWRIGHT))
+    ap.add_argument('--dist', default=str(WIN / 'dist'), help='dist folder containing KharchaBook-Lite-Setup-<version>.exe and KharchaBook/KharchaBook.exe from the same build (default: windows/dist)')
+    ap.add_argument('--max-age-minutes', type=int, default=30, help='max allowed modified-time gap between installer and app exe (default: 30)')
     a = ap.parse_args()
 
     new_version = app_version()
-    new_installer = WIN / 'dist' / f'KharchaBook-Lite-Setup-{new_version}.exe'
-    app_exe = WIN / 'dist' / 'KharchaBook' / 'KharchaBook.exe'
+    dist = Path(a.dist)
+    new_installer = dist / f'KharchaBook-Lite-Setup-{new_version}.exe'
+    app_exe = dist / 'KharchaBook' / 'KharchaBook.exe'
     for need in (Path(a.old_installer), new_installer, app_exe, Path(a.playwright) / 'node.exe'):
         if not need.exists():
             sys.exit(f'Missing: {need}')
+
+    app_file_version = _file_version(app_exe)
+    app_ver = _version_tuple(app_file_version)
+    expected_ver = _version_tuple(new_version)
+    if app_ver[:3] != expected_ver[:3]:
+        sys.exit(
+            f'Same-build check failed: app exe version {app_file_version!r} does not match app VERSION {new_version!r}.\n'
+            f'  installer: {new_installer}\n'
+            f'  app exe:   {app_exe}\n'
+            f'Use --dist pointing at the QA/candidate dist folder that contains both files from the same build.'
+        )
+    age_minutes = abs(new_installer.stat().st_mtime - app_exe.stat().st_mtime) / 60.0
+    if age_minutes > max(1, int(a.max_age_minutes)):
+        sys.exit(
+            f'Same-build check failed: installer and app exe modified times differ by {age_minutes:.1f} minutes (limit {a.max_age_minutes}).\n'
+            f'  installer: {new_installer} ({new_installer.stat().st_mtime})\n'
+            f'  app exe:   {app_exe} ({app_exe.stat().st_mtime})\n'
+            f'This usually means a stale/nested dist was picked up. Pass --dist for the exact candidate dist folder.'
+        )
+
     out = Path(a.out)
     inp, ev = out / 'sandbox-input', out / 'sandbox-evidence'
     if ev.exists() and any(ev.iterdir()):

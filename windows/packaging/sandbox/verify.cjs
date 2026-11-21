@@ -44,16 +44,19 @@ async function start(version) {
 }
 
 function setup(version, name) {
+  console.log('CHECK installer-hash ' + version);
   const expected = fs.readFileSync(path.join(input, version + '.sha256'),'utf8').trim().toLowerCase();
-  assert.equal(fileHash(path.join(input,name)),expected);
+  assert.equal(fileHash(path.join(input,name)),expected, 'installer hash mismatch for ' + version);
   execFileSync(path.join(input,name), ['/S','/D=' + install], {env,windowsHide:true,timeout:120000});
 }
 
 async function main() {
+  console.log('CHECK unsigned-test-env');
   assert.equal(process.env.KB_UNSIGNED_TEST, '1');
   setup(V.old,'old.exe');
   const baseline = await start(V.old);
-  assert.equal(baseline.current.counts.ledgers,0);
+  console.log('CHECK baseline-ledgers');
+  assert.equal(baseline.current.counts.ledgers,0, 'baseline should have 0 ledgers');
   const {id:ledger} = await api('ledgers',{name:'Synthetic upgrade plot',type:'plot',opening:10000});
   const {id:entry} = await api('expenses',{ledger_id:ledger,date:'2026-02-18',voucher:'V8',description:'Cement',amount:1250});
   await api('expenses',{ledger_id:ledger,date:'2026-03-05',voucher:'V8',description:'Return',amount:200,direction:'adjustment'});
@@ -63,32 +66,49 @@ async function main() {
   await api('project-file/upload?ledger=' + ledger + '&title=Plans',support,'support.png');
   const doc = (await api('project-file?ledger=' + ledger)).documents[0];
   const before = await api('ledger/' + ledger);
-  assert.equal(before.total,11050);
+  console.log('CHECK seeded-total-before-upgrade');
+  assert.equal(before.total,11050, 'seeded total before upgrade');
   const oldAppHash = fileHash(exe);
   setup(V.new,'candidate.exe');
   const updated = await start(V.new);
-  assert.equal((await api('updates')).previous,V.old);
-  assert.equal((await api('updates')).schema,V.schema);
-  assert.equal(fileHash(path.join(install,'previous','KharchaBook.exe')),oldAppHash);
-  assert.equal(fileHash(exe),fs.readFileSync(path.join(input,'candidate-app.sha256'),'utf8').trim().toLowerCase());
+  console.log('CHECK updates-previous');
+  assert.equal((await api('updates')).previous,V.old, 'updates.previous');
+  console.log('CHECK updates-schema');
+  assert.equal((await api('updates')).schema,V.schema, 'updates.schema');
+  console.log('CHECK rollback-binary');
+  assert.equal(fileHash(path.join(install,'previous','KharchaBook.exe')),oldAppHash, 'rollback binary hash');
+  console.log('CHECK installed-app-hash');
+  assert.equal(fileHash(exe),fs.readFileSync(path.join(input,'candidate-app.sha256'),'utf8').trim().toLowerCase(), 'installed app hash vs candidate-app.sha256');
   const after = await api('ledger/' + ledger);
-  assert.deepEqual(after.items,before.items);
-  assert.equal(after.total,11050);
-  assert.equal(after.ledger.id,before.ledger.id);
-  assert.equal(sha(await api('attachment/' + attachment)),sha(receipt));
+  console.log('CHECK ledger-items-preserved');
+  assert.deepEqual(after.items,before.items, 'ledger items preserved');
+  console.log('CHECK ledger-total-preserved');
+  assert.equal(after.total,11050, 'ledger total preserved');
+  console.log('CHECK ledger-id-preserved');
+  assert.equal(after.ledger.id,before.ledger.id, 'ledger id preserved');
+  console.log('CHECK receipt-attachment-hash');
+  assert.equal(sha(await api('attachment/' + attachment)),sha(receipt), 'receipt attachment hash');
   const restoredDoc = (await api('project-file?ledger=' + ledger)).documents[0];
-  assert.equal(restoredDoc.id,doc.id);
-  assert.equal(restoredDoc.attachment.id,doc.attachment.id);
-  assert.equal(sha(await api('attachment/' + restoredDoc.attachment.id)),sha(support));
+  console.log('CHECK project-doc-preserved');
+  assert.equal(restoredDoc.id,doc.id, 'project doc id');
+  console.log('CHECK project-doc-attachment-id');
+  assert.equal(restoredDoc.attachment.id,doc.attachment.id, 'project doc attachment id');
+  console.log('CHECK project-doc-attachment-hash');
+  assert.equal(sha(await api('attachment/' + restoredDoc.attachment.id)),sha(support), 'project doc attachment hash');
   const safety = path.join(home,'Backups','Safety');
   const beforeSetup = fs.readdirSync(safety).find(file => file.startsWith('Before Setup ' + V.new + ' ') && file.endsWith('.kbackup'));
+  console.log('CHECK setup-safety-copy');
   assert.ok(beforeSetup,'The Setup safety copy is missing');
   const verified = await api('backup/verify',{path:path.join(safety,beforeSetup)});
-  assert.equal(verified.ok,true);
-  assert.equal(verified.counts.expenses,2);
+  console.log('CHECK backup-verify-ok');
+  assert.equal(verified.ok,true, 'backup verify ok');
+  console.log('CHECK backup-verify-expenses');
+  assert.equal(verified.counts.expenses,2, 'backup verify expenses');
   const tb = await api('accounting/trial-balance');
-  assert.equal(tb.balanced,true);
-  assert.equal(tb.totals.difference,0);
+  console.log('CHECK trial-balance-balanced');
+  assert.equal(tb.balanced,true, 'trial balance balanced');
+  console.log('CHECK trial-balance-difference');
+  assert.equal(tb.totals.difference,0, 'trial balance difference');
   await api('accounting/profit-loss');
   await api('accounting/balance-sheet');
   await api('accounting/journals');
@@ -98,8 +118,10 @@ async function main() {
     console.log('PASS data format ' + V.old_schema + ' -> ' + V.schema + ' migration safety copy present');
   }
   const summary = await api('accounting/summary');
-  assert.equal(summary.reconciles,true);
-  assert.equal(summary.register_total,1250 - 200);
+  console.log('CHECK summary-reconciles');
+  assert.equal(summary.reconciles,true, 'summary reconciles');
+  console.log('CHECK summary-register-total');
+  assert.equal(summary.register_total,1250 - 200, 'summary register total');
   const paidFrom = await api('accounting/paid-from');
   assert.ok(paidFrom.options.some(o => o.name === 'Cash in Hand'));
   const checks = await api('accounting/checks');
