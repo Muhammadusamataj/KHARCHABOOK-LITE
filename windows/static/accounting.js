@@ -636,6 +636,9 @@ async function summaryHtml(params){
         ? '<button type="button" class="btn primary sm" data-ac-opening-for="' + esc(c.account_id) + '">Enter starting balance</button>'
         : (c.key === 'budget_over' || c.key === 'budget_near')
         ? '<button type="button" class="btn sm" data-ac-section="project-report" data-ac-ledger-id="' + esc(c.ledger_id || '') + '">Open project report</button>'
+        : c.key === 'recurring_due'
+        ? '<button type="button" class="btn primary sm" data-ac-recurring-post="' + esc(c.recurring_id || '') + '" data-ac-recurring-period="' + esc(c.period || '') + '" data-ac-recurring-label="' + esc(c.title || 'Post this month?') + '">Post this month</button>' +
+          '<button type="button" class="btn sm" data-ac-recurring-skip="' + esc(c.recurring_id || '') + '" data-ac-recurring-period="' + esc(c.period || '') + '">Skip this month</button>'
         : '') + '</div>' +
       (c.key === 'paid_from' && (c.registers || []).length ? '<div class="ac-paid-registers">' + c.registers.map(r =>
         '<label class="ac-paid-row"><span>' + esc(r.name) + '</span><select class="input" data-ac-paid-register="' + esc(r.id) + '">' +
@@ -703,7 +706,40 @@ async function summaryHtml(params){
         '<small>' + esc(p.scope === 'plot' ? 'Plot register' : 'General register') + (p.plot_purchase ? ' · plot purchase' : '') + '</small></td>' +
         '<td class="r" data-label="Entries">' + nf.format(p.entries) + '</td>' +
         '<td data-label="Suggested">' + esc(p.suggested_account || 'Choose on Mapping Review') + '</td></tr>').join(''),
-        'Categories to check') + '</div>' : '');
+        'Categories to check') + '</div>' : '') +
+    recurringSummaryCard(s.recurring, s.registers || []);
+}
+
+function recurringSummaryCard(rec, registers){
+  const due = (rec && rec.due) || [];
+  const escOpt = v => esc(String(v == null ? '' : v));
+  const regOpts = (registers || []).map(r => '<option value="' + escOpt(r.id) + '">' + escOpt(r.name) + '</option>').join('');
+  const dueRows = due.length ? due.map(item =>
+    '<tr><td data-label="Name"><b>' + esc(item.name) + '</b><small>' + esc(item.period_label || item.period || '') + '</small></td>' +
+    '<td data-label="Register">' + esc(item.ledger_name || '') + '</td>' +
+    '<td class="r" data-label="Amount">' + money(item.amount) + '</td>' +
+    '<td data-label="Action"><div class="actions">' +
+      '<button type="button" class="btn primary sm" data-ac-recurring-post="' + esc(item.id) + '" data-ac-recurring-period="' + esc(item.period || '') + '" data-ac-recurring-label="' + esc('Post ' + item.name + ' for ' + (item.period_label || item.period || 'this month') + '?') + '">Post ' + esc(item.period_label || 'this month') + '</button> ' +
+      '<button type="button" class="btn sm" data-ac-recurring-skip="' + esc(item.id) + '" data-ac-recurring-period="' + esc(item.period || '') + '">Skip this month</button>' +
+    '</div><small class="faint">Posts only if you confirm. Undo from History if needed.</small></td></tr>').join('')
+    : '<tr><td colspan="4">No recurring entries due this month.</td></tr>';
+  return '<div class="ac-card" id="acRecurringCard"><h3>Recurring entries <span>' + nf.format(due.length) + ' due</span></h3>' +
+    '<p class="faint">For things like rent or salary. The app reminds you here and on Overview, but never posts by itself.</p>' +
+    tableWrap('<th>Name</th><th>Register</th><th class="r">Amount</th><th>Action</th>', dueRows, 'Recurring entries due') +
+    '<div class="ac-recurring-manage"><button type="button" class="btn sm" id="acRecurringManage">Manage recurring entries</button>' +
+    '<div id="acRecurringPanel" hidden>' +
+      '<form id="acRecurringForm" class="ac-recurring-form">' +
+        '<div class="grid2"><div class="field"><label for="recName">Name</label><input class="input" id="recName" maxlength="80" placeholder="e.g. Office rent" required></div>' +
+        '<div class="field"><label for="recLedger">Register</label><select class="input" id="recLedger" required><option value="">Choose a register</option>' + regOpts + '</select></div></div>' +
+        '<div class="grid2"><div class="field"><label for="recAmount">Amount</label><input class="input" id="recAmount" type="number" min="1" step="1" required></div>' +
+        '<div class="field"><label for="recDay">Day of month (1-28)</label><input class="input" id="recDay" type="number" min="1" max="28" value="1" required></div></div>' +
+        '<div class="field"><label for="recDesc">Description</label><input class="input" id="recDesc" maxlength="500" placeholder="What this entry is for" required></div>' +
+        '<div class="field"><label for="recCat">Category (optional)</label><input class="input" id="recCat" maxlength="200" placeholder="e.g. Rent"></div>' +
+        '<p class="faint">Saved as a reminder only. It posts a real entry only when you confirm “Post this month”.</p>' +
+        '<div class="actions"><button type="submit" class="btn primary sm">Save recurring entry</button></div>' +
+      '</form>' +
+      '<div id="acRecurringList" class="ac-recurring-list faint">Loading…</div>' +
+    '</div></div></div>';
 }
 
 async function approveSuggested(button){
@@ -727,9 +763,90 @@ async function approveSuggested(button){
   } catch(e){ button.disabled = false; toast({text:e.message, err:true}); }
 }
 
+async function loadRecurringPanel(page){
+  const box = $('#acRecurringList', page);
+  if (!box) return;
+  try {
+    const st = await api('recurring');
+    const items = st.items || [];
+    if (!items.length) { box.innerHTML = '<p>No recurring entries saved yet.</p>'; return; }
+    box.innerHTML = '<div class="tbl-wrap"><table class="tbl ac-table" aria-label="Saved recurring entries"><thead><tr><th>Name</th><th>Day</th><th class="r">Amount</th><th>Active</th><th></th></tr></thead><tbody>' +
+      items.map(it => '<tr><td data-label="Name"><b>' + esc(it.name) + '</b><small>' + esc(it.description || '') + '</small></td>' +
+        '<td data-label="Day">' + esc(String(it.day || 1)) + '</td>' +
+        '<td class="r" data-label="Amount">' + money(it.amount) + '</td>' +
+        '<td data-label="Active">' + (it.active ? 'Yes' : 'No') + '</td>' +
+        '<td data-label="Action"><button type="button" class="btn sm" data-ac-recurring-toggle="' + esc(it.id) + '">' + (it.active ? 'Turn off' : 'Turn on') + '</button></td></tr>').join('') +
+      '</tbody></table></div>';
+    $$('[data-ac-recurring-toggle]', box).forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const cur = await api('recurring');
+        const next = (cur.items || []).map(x => x.id === b.dataset.acRecurringToggle ? Object.assign({}, x, {active: !x.active}) : x);
+        await api('recurring', POST({revision: cur.revision, items: next}));
+        toast({text: 'Recurring entry updated.'});
+        await loadRecurringPanel(page);
+        K.render();
+      } catch(e){ toast({text:e.message, err:true}); b.disabled = false; }
+    });
+  } catch(e){ box.textContent = e.message; }
+}
+
 function bindAccountingActions(){
   const page = $('.qp-accounting-page');
   if (!page) return;
+  $$('[data-ac-recurring-post]', page).forEach(b => b.onclick = async () => {
+    const label = b.dataset.acRecurringLabel || ('Post this month' + (b.dataset.acRecurringPeriod ? ' (' + b.dataset.acRecurringPeriod + ')' : '') + '?');
+    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Confirm: ' + label; return; }
+    b.disabled = true;
+    try {
+      const r = await api('recurring/post', POST({id: b.dataset.acRecurringPost, period: b.dataset.acRecurringPeriod || ''}));
+      toast({text: (r.posted && r.posted.name ? r.posted.name : 'Recurring entry') + ' posted for ' + (r.posted && r.posted.period_label ? r.posted.period_label : 'this month') + '. Undo from History if needed.'});
+      K.render();
+    } catch(e){ b.disabled = false; b.dataset.confirm = ''; b.textContent = b.dataset.acRecurringLabel ? b.dataset.acRecurringLabel.replace(/\?$/,'') : 'Post this month'; toast({text:e.message, err:true}); }
+  });
+  $$('[data-ac-recurring-skip]', page).forEach(b => b.onclick = async () => {
+    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Confirm: Skip this month'; return; }
+    b.disabled = true;
+    try {
+      const r = await api('recurring/skip', POST({id: b.dataset.acRecurringSkip, period: b.dataset.acRecurringPeriod || ''}));
+      toast({text: 'Skipped for ' + (r.skipped && r.skipped.period_label ? r.skipped.period_label : 'this month') + '.'});
+      K.render();
+    } catch(e){ b.disabled = false; b.dataset.confirm = ''; b.textContent = 'Skip this month'; toast({text:e.message, err:true}); }
+  });
+  const recManage = $('#acRecurringManage', page);
+  if (recManage && !recManage.dataset.bound) {
+    recManage.dataset.bound = '1';
+    recManage.onclick = async () => {
+      const panel = $('#acRecurringPanel', page);
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) await loadRecurringPanel(page);
+    };
+    const recForm = $('#acRecurringForm', page);
+    if (recForm) recForm.onsubmit = async e => {
+      e.preventDefault();
+      const btn = $('[type=submit]', recForm); if (btn) btn.disabled = true;
+      try {
+        const st = await api('recurring');
+        const items = (st.items || []).slice();
+        items.push({
+          name: ($('#recName', recForm).value || '').trim(),
+          ledger_id: $('#recLedger', recForm).value,
+          amount: Number($('#recAmount', recForm).value),
+          day: Number($('#recDay', recForm).value),
+          description: ($('#recDesc', recForm).value || '').trim(),
+          category: (($('#recCat', recForm).value || '').trim() || 'Other'),
+          active: true
+        });
+        await api('recurring', POST({revision: st.revision, items}));
+        toast({text: 'Recurring entry saved. It will remind you, and post only if you confirm.'});
+        recForm.reset();
+        await loadRecurringPanel(page);
+        K.render();
+      } catch(err){ toast({text: err.message, err: true}); }
+      finally { if (btn) btn.disabled = false; }
+    };
+  }
   const section = page.dataset.acSection;
   const state = currentState;
   $$('[data-ac-approve-all]', page).forEach(b => b.onclick = () => approveSuggested(b));

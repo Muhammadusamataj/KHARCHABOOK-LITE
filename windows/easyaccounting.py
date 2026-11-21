@@ -20,6 +20,7 @@ import accounting
 import payables
 import project_file
 import receivables
+import recurring
 import store
 
 
@@ -247,6 +248,13 @@ def report(conn, from_date=None, to_date=None):
     head_budget_items, head_budget_checks = _head_budget_items_checks(conn, data, accts, from_date, to_date)
     checks.extend(head_budget_checks)
 
+    rec = recurring.checks(conn)
+    for item in rec.get('items', []):
+        checks.append({'key': 'recurring_due', 'recurring_id': item['id'], 'period': item['period'],
+                       'count': 1, 'amount': item['amount'], 'ledger_id': item.get('ledger_id'),
+                       'title': f'Post {item["name"]} for {item["period_label"]}?',
+                       'detail': f'{_money_words(item["amount"])} in {item.get("ledger_name", "a register")} on day {item.get("day", 1)}. It posts only if you confirm.'})
+
     return {
         'reconciles': reconciles,
         'register_total': register_total,
@@ -272,6 +280,7 @@ def report(conn, from_date=None, to_date=None):
         'paid_from_defaults': paid_state['defaults'],
         'head_budgets': head_budget_items,
         'period': {'from': from_date, 'to': to_date},
+        'recurring': {'due': rec.get('items', []), 'count': rec.get('count', 0)},
         'checks': checks,
     }
 
@@ -289,5 +298,10 @@ def quick_checks(conn):
     over = [c for c in budget_checks if c.get('key') == 'budget_over']
     near = [c for c in budget_checks if c.get('key') == 'budget_near']
     titles = [c['title'] for c in over[:2] + near[:2]]
+    rec = recurring.checks(conn)
+    rec_items = rec.get('items', [])
+    rec_titles = ['Post ' + i['name'] + ' for ' + i['period_label'] + '?' for i in rec_items[:2]]
     return {'categories': pending, 'unset_registers': unset,
-            'budget_over': len(over), 'budget_near': len(near), 'budget_messages': titles}
+            'budget_over': len(over), 'budget_near': len(near), 'budget_messages': titles,
+            'recurring_due': rec.get('count', 0), 'recurring_items': rec_items,
+            'recurring_messages': rec_titles}

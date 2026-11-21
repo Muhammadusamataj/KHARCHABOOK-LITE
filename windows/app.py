@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -315,6 +315,8 @@ def inspect_backup_file(path,name,password=None):
    plan['accounting']=accounting.merge_preview(cur,inc)
    templates=expense_templates.merge_plan(cur,inc)
    plan['expense_templates']={k:v for k,v in templates.items() if k!='add'}|{'new':len(templates['add'])}
+   rec=recurring.merge_plan(cur,inc,plan.get('_lmap'))
+   plan['recurring']={k:v for k,v in rec.items() if k!='add'}|{'new':len(rec['add'])}
   finally:cur.close();inc.close()
  info['file']=name
  tok=pend('restore',dir=str(d),db=str(dbp),info=info)
@@ -330,7 +332,7 @@ def inspect_backup_file(path,name,password=None):
 # HTTP
 # ---------------------------------------------------------------------------
 PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
-LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/attachments/','/api/receipts/')
+LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/attachments/','/api/receipts/')
 
 class Handler(BaseHTTPRequestHandler):
  server_version='KharchaBook'
@@ -656,6 +658,11 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,result)
   if p=='/api/expense-templates':
    with connection() as c:r=expense_templates.state(expense_templates.read(c))
+   return self.send(200,r)
+  if p=='/api/recurring':
+   with connection() as c:
+    st=recurring.state(c);ch=recurring.checks(c)
+    r={'items':st['items'],'revision':st['revision'],'due':ch.get('items',[]),'due_count':ch.get('count',0)}
    return self.send(200,r)
   if p=='/api/prefs':
    with connection() as c:return self.send(200,store.get_prefs(c))
@@ -1350,6 +1357,38 @@ class Handler(BaseHTTPRequestHandler):
     items=expense_templates.clean(data.get('items'))
     if items!=current['items']:store.set_meta(c,expense_templates.KEY,items)
    return self.send(200,expense_templates.state(items))
+  if p=='/api/recurring':
+   data=self.body(384_000)
+   if not isinstance(data,dict):raise store.Invalid('Invalid recurring request.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    current=recurring.state(c)
+    if data.get('revision')!=current['revision']:
+     return self.error('Recurring entries changed. Reload and try again.',409)
+    result=recurring.save(c,data.get('items'),self.source())
+    ch=recurring.checks(c)
+    out={'items':result['items'],'revision':result['revision'],'due':ch.get('items',[]),'due_count':ch.get('count',0)}
+   return self.send(200,out)
+  if p=='/api/recurring/post':
+   data=self.body()
+   rid=str(data.get('id') or '')
+   period=data.get('period')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=recurring.post(c,rid,period,self.source())
+    st=recurring.state(c);ch=recurring.checks(c)
+    out={'items':st['items'],'revision':st['revision'],'due':ch.get('items',[]),'due_count':ch.get('count',0),'posted':result}
+   return self.send(200,out)
+  if p=='/api/recurring/skip':
+   data=self.body()
+   rid=str(data.get('id') or '')
+   period=data.get('period')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=recurring.skip(c,rid,period,self.source())
+    st=recurring.state(c);ch=recurring.checks(c)
+    out={'items':st['items'],'revision':st['revision'],'due':ch.get('items',[]),'due_count':ch.get('count',0),'skipped':result}
+   return self.send(200,out)
   # --- preferences that travel with the data
   if p=='/api/prefs/set':
    with connection() as c:r=store.set_prefs(c,self.body())
@@ -1411,7 +1450,7 @@ class Handler(BaseHTTPRequestHandler):
     with cur:
      cur.execute('BEGIN IMMEDIATE')
      plan=backup.plan_merge(cur,inc)   # re-plan under the write lock
-     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True,include_credits=d.get('include_credits') is True,include_cashbank=d.get('include_cashbank') is True,include_bankrecon=d.get('include_bankrecon') is True)
+     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True,include_credits=d.get('include_credits') is True,include_cashbank=d.get('include_cashbank') is True,include_bankrecon=d.get('include_bankrecon') is True,include_recurring=d.get('include_recurring') is True)
      if d.get('include_expense_templates') is True:
       templates=expense_templates.merge_plan(cur,inc)
       if templates['add']:
