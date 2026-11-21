@@ -1,0 +1,144 @@
+"""Simple payroll: monthly salary, payment, advance/loan deduction.
+
+Additive, schema unchanged (stored in app_meta). No attendance/overtime/tax.
+Payments/advances are recorded as payroll entries; no automatic accounting posting.
+"""
+import hashlib, json, uuid
+from datetime import date
+
+import store
+
+KEY = 'payroll_v1'
+LIMIT_EMP = 200
+LIMIT_ENTRIES = 1000
+
+
+def _text(value, limit, label, required=False):
+    if not isinstance(value, str) or len(value) > limit or (required and not value.strip()):
+        raise store.Invalid('Enter a valid ' + label + '.')
+    return value.strip()
+
+
+def _money(value, label, allow_zero=False):
+    try:
+        if isinstance(value, bool) or value in (None, ''):
+            raise ValueError()
+        n = float(value)
+    except Exception as e:
+        raise store.Invalid('Enter a valid ' + label + '.') from e
+    if not (n >= 0 if allow_zero else n > 0) or n > 9999999999:
+        raise store.Invalid('Enter a valid ' + label + '.')
+    return round(n + 1e-12, 2)
+
+
+def _d(value):
+    if value in (None, ''):
+        return date.today().isoformat()
+    try:
+        return date.fromisoformat(str(value)).isoformat()
+    except Exception as e:
+        raise store.Invalid('Enter a valid date.') from e
+
+
+def _month(value):
+    v = _text(value or date.today().strftime('%Y-%m'), 7, 'month', required=True)
+    try:
+        date.fromisoformat(v + '-01')
+    except Exception as e:
+        raise store.Invalid('Enter a valid month.') from e
+    return v
+
+
+def _clean(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    emps = raw.get('employees') or []
+    entries = raw.get('entries') or []
+    if not isinstance(emps, list) or len(emps) > LIMIT_EMP:
+        raise store.Invalid('Too many employees.')
+    if not isinstance(entries, list) or len(entries) > LIMIT_ENTRIES:
+        raise store.Invalid('Too many payroll entries.')
+    seen = set(); out_emps = []
+    for e in emps:
+        if not isinstance(e, dict): raise store.Invalid('Invalid employee.')
+        eid = _text(e.get('id') or uuid.uuid4().hex, 40, 'employee id', required=True)
+        if eid in seen: raise store.Invalid('Duplicate employee.')
+        seen.add(eid)
+        name = _text(e.get('name'), 120, 'employee name', required=True)
+        role = _text(e.get('role'), 80, 'role')
+        salary = _money(e.get('monthly_salary', 0), 'monthly salary', allow_zero=True)
+        active = bool(e.get('active', True))
+        out_emps.append({'id': eid, 'name': name, 'role': role, 'monthly_salary': salary, 'active': active})
+    emp_ids = {e['id'] for e in out_emps}
+    seen_e = set(); out_entries = []
+    for r in entries:
+        if not isinstance(r, dict): raise store.Invalid('Invalid payroll entry.')
+        rid = _text(r.get('id') or uuid.uuid4().hex, 40, 'entry id', required=True)
+        if rid in seen_e: raise store.Invalid('Duplicate payroll entry.')
+        seen_e.add(rid)
+        emp_id = _text(r.get('employee_id'), 40, 'employee', required=True)
+        if emp_id not in emp_ids:
+            raise store.Invalid('Employee not found.')
+        kind = _text(r.get('kind'), 20, 'entry type', required=True).lower()
+        if kind not in ('salary', 'payment', 'advance'):
+            raise store.Invalid('Entry type must be salary, payment, or advance.')
+        month = _month(r.get('month'))
+        d = _d(r.get('date'))
+        amount = _money(r.get('amount'), 'amount')
+        note = _text(r.get('note'), 200, 'note')
+        out_entries.append({'id': rid, 'employee_id': emp_id, 'kind': kind, 'month': month, 'date': d, 'amount': amount, 'note': note})
+    return {'employees': out_emps, 'entries': out_entries}
+
+
+def _load(conn):
+    raw = store.get_meta(conn, KEY, {})
+    try:
+        return _clean(raw)
+    except Exception:
+        return {'employees': [], 'entries': []}
+
+
+def _revision(data):
+    enc = json.dumps(data, ensure_ascii=True, sort_keys=True, separators=(',', ':')).encode()
+    return hashlib.sha256(enc).hexdigest()[:16]
+
+
+def _summary(data):
+    by_emp = {}
+    for e in data['employees']:
+        by_emp[e['id']] = {**e, 'salary_due': 0.0, 'paid': 0.0, 'advance': 0.0, 'balance': 0.0}
+    for r in data['entries']:
+        s = by_emp.get(r['employee_id'])
+        if not s:
+            continue
+        if r['kind'] == 'salary':
+            s['salary_due'] += r['amount']
+        elif r['kind'] == 'payment':
+            s['paid'] += r['amount']
+        elif r['kind'] == 'advance':
+            s['advance'] += r['amount']
+    for s in by_emp.values():
+        s['balance'] = round(s['salary_due'] - s['paid'] - s['advance'] + 1e-12, 2)
+        for k in ('salary_due', 'paid', 'advance'):
+            s[k] = round(s[k] + 1e-12, 2)
+    return list(by_emp.values())
+
+
+def state(conn):
+    data = _load(conn)
+    return {'employees': _summary(data), 'entries': data['entries'], 'revision': _revision(data)}
+
+
+def save(conn, payload, source='desktop'):
+    if not isinstance(payload, dict):
+        raise store.Invalid('Invalid payroll data.')
+    if payload.get('revision') not in (None, ''):
+        cur = state(conn)
+        if str(payload.get('revision')) != cur['revision']:
+            raise store.Invalid('Payroll data changed. Reload and try again.')
+    data = _clean(payload)
+    before = store.get_meta(conn, KEY, {})
+    store.set_meta(conn, KEY, data)
+    after_state = state(conn)
+    store.hist(conn, 'payroll.save', 'payroll', 'payroll', 'payroll',
+               f"Payroll updated ({len(after_state['employees'])} employees)", before=before, after=data, source=source)
+    return after_state

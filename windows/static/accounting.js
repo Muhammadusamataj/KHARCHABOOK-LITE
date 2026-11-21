@@ -12,7 +12,7 @@ const op = () => crypto.randomUUID().replaceAll('-', '');
 const SECTIONS = [
   ['summary','Summary'], ['accounts','Chart of Accounts'], ['opening','Opening Balances'], ['account-ledger','Account Ledger'],
   ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'], ['balance-sheet','Balance Sheet'], ['project-report','Project Report'], ['journal-correction','Journal Corrections'],
-  ['inventory','Stock Count'], ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review'], ['audit-log','Audit Log']
+  ['inventory','Stock Count'], ['payroll','Payroll'], ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review'], ['audit-log','Audit Log']
 ];
 const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement:'Payment',
   settlement_unlink:'Corrected link', advance:'Advance', bill_correction:'Bill correction',
@@ -40,6 +40,7 @@ const SECTION_HELP = {
   'project-report':'Income and costs for one register (one plot or project).',
   'journal-correction':'Undo an accountant entry safely: the app adds an opposite entry and keeps the original.',
   'inventory':'Simple stock count for a register: material in, used, and left. No costing and no accounting posting.',
+  'payroll':'Simple payroll: monthly salary, payment, and advance/loan deduction. No attendance, overtime, or tax.',
   'parties':'People and shops you pay or get money from, kept as one record each.',
   'party-ledger':'Everything with one person or shop: bills, payments, advances.',
   'review':'Tell the app which account each of your categories belongs to. Usually one click.',
@@ -155,6 +156,7 @@ async function viewAccounting(route){
     : section === 'project-report' ? await projectReportHtml(params)
     : section === 'journal-correction' ? await journalCorrectionHtml(params)
     : section === 'inventory' ? await inventoryHtml(params)
+    : section === 'payroll' ? await payrollHtml()
     : section === 'audit-log' ? await auditLogHtml(params)
     : section === 'party-ledger' ? await partyLedgerHtml(route, params, state)
     : section === 'parties' ? partiesHtml(state)
@@ -887,6 +889,7 @@ function bindAccountingActions(){
   const page = $('.qp-accounting-page');
   if (!page) return;
   bindInventoryActions(page);
+  bindPayrollActions(page);
   const auditMore = $('#acAuditMore', page);
   if (auditMore && !auditMore.dataset.bound) {
     auditMore.dataset.bound = '1';
@@ -1235,6 +1238,74 @@ async function advanceSheet(partyId, state){
 }
 
 })();
+
+
+async function payrollHtml(){
+  const K = window.KB || window.K;
+  const {api, esc} = K;
+  const data = await api('payroll');
+  const fmt = n => 'Rs ' + Number(n||0).toLocaleString('en-PK', {maximumFractionDigits:2});
+  const rows = (data.employees||[]).map(e => `<tr>
+    <td>${esc(e.name)}<div class="muted">${esc(e.role||'')}</div></td>
+    <td class="num">${fmt(e.monthly_salary)}</td><td class="num">${fmt(e.salary_due)}</td>
+    <td class="num">${fmt(e.paid)}</td><td class="num">${fmt(e.advance)}</td>
+    <td class="num"><strong>${fmt(e.balance)}</strong></td>
+    <td><span class="pill ${e.active?'good':'warn'}">${e.active?'Active':'Inactive'}</span></td></tr>`).join('');
+  const ents = (data.entries||[]).slice().reverse().slice(0,50).map(r => {
+    const emp=(data.employees||[]).find(e=>e.id===r.employee_id);
+    return `<tr><td>${esc(r.date||'')}</td><td>${esc(emp?.name||r.employee_id)}</td><td>${esc(r.kind)}</td><td>${esc(r.month||'')}</td><td class="num">${fmt(r.amount)}</td><td>${esc(r.note||'')}</td></tr>`;
+  }).join('');
+  return `<div class="card" style="padding:14px"><div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
+    <div class="field" style="min-width:180px"><label>Employee name</label><input class="input" id="payName"></div>
+    <div class="field" style="min-width:140px"><label>Role</label><input class="input" id="payRole"></div>
+    <div class="field" style="min-width:140px"><label>Monthly salary</label><input class="input" id="paySalary" type="number" min="0" step="0.01"></div>
+    <button class="btn primary" id="payAddEmp">Add employee</button>
+  </div><div class="muted" style="margin-top:8px">Simple payroll only: monthly salary, payment, advance/loan deduction. No attendance, overtime, or tax. No accounting posting.</div></div>
+  <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Add entry</h3><div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
+    <div class="field" style="min-width:180px"><label>Employee</label><select class="input" id="payEmp">${(data.employees||[]).map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
+    <div class="field" style="min-width:130px"><label>Type</label><select class="input" id="payKind"><option value="salary">Salary due</option><option value="payment">Payment</option><option value="advance">Advance/Loan</option></select></div>
+    <div class="field" style="min-width:130px"><label>Month</label><input class="input" id="payMonth" type="month" value="${new Date().toISOString().slice(0,7)}"></div>
+    <div class="field" style="min-width:130px"><label>Date</label><input class="input" id="payDate" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+    <div class="field" style="min-width:130px"><label>Amount</label><input class="input" id="payAmt" type="number" min="0" step="0.01"></div>
+    <div class="field" style="min-width:180px"><label>Note</label><input class="input" id="payNote"></div>
+    <button class="btn primary" id="payAddEntry">Add entry</button>
+  </div></div>
+  <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Employees</h3><div class="table-wrap"><table class="table"><thead><tr><th>Employee</th><th class="num">Monthly</th><th class="num">Salary due</th><th class="num">Paid</th><th class="num">Advance</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="muted">No employees yet.</td></tr>'}</tbody></table></div></div>
+  <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Recent entries</h3><div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Employee</th><th>Type</th><th>Month</th><th class="num">Amount</th><th>Note</th></tr></thead><tbody>${ents||'<tr><td colspan="6" class="muted">No entries yet.</td></tr>'}</tbody></table></div></div>
+  <script type="application/json" id="payData">${esc(JSON.stringify(data))}</script>`;
+}
+function bindPayrollActions(page){
+  const K = window.KB || window.K;
+  const {$, api, toast} = K;
+  const raw = document.getElementById('payData')?.textContent || '{}';
+  let data; try { data = JSON.parse(raw); } catch { data = {employees:[],entries:[],revision:''}; }
+  const reload = () => (K.openSection||window.openSection)('payroll', '');
+  const save = async (next) => {
+    await api('payroll/save', {method:'POST', body: JSON.stringify({revision:data.revision, ...next})});
+    toast('Payroll saved');
+    reload();
+  };
+  $('#payAddEmp', page)?.addEventListener('click', async () => {
+    try {
+      const name=$('#payName',page).value.trim(); if(!name) throw new Error('Enter employee name');
+      const role=$('#payRole',page).value.trim();
+      const monthly_salary=Number($('#paySalary',page).value||0);
+      const employees=[...(data.employees||[]).map(({salary_due,paid,advance,balance,...e})=>e), {id:crypto.randomUUID?.()||String(Date.now()), name, role, monthly_salary, active:true}];
+      await save({employees, entries:data.entries||[]});
+    } catch(e){ K.toast(e.message||'Could not save', true); }
+  });
+  $('#payAddEntry', page)?.addEventListener('click', async () => {
+    try {
+      const employee_id=$('#payEmp',page).value; if(!employee_id) throw new Error('Select employee');
+      const kind=$('#payKind',page).value; const month=$('#payMonth',page).value; const date=$('#payDate',page).value;
+      const amount=Number($('#payAmt',page).value||0); if(!(amount>0)) throw new Error('Enter amount');
+      const note=$('#payNote',page).value.trim();
+      const entries=[...(data.entries||[]), {id:crypto.randomUUID?.()||String(Date.now()+Math.random()), employee_id, kind, month, date, amount, note}];
+      const employees=(data.employees||[]).map(({salary_due,paid,advance,balance,...e})=>e);
+      await save({employees, entries});
+    } catch(e){ K.toast(e.message||'Could not save', true); }
+  });
+}
 
 function bindInventoryActions(page){
   const dataEl = $('#invData', page);
