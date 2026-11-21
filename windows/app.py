@@ -1369,13 +1369,13 @@ class Handler(BaseHTTPRequestHandler):
     else:
      raise store.Invalid('Unknown accounting action.')
    return self.send(200,result)
-   if p=='/api/inventory/save':
-    data=self.body(512_000)
-    if not isinstance(data,dict):raise store.Invalid('Invalid stock data.')
-    with connection() as c:
-     c.execute('BEGIN IMMEDIATE')
-     result=inventory.save(c,q.get('ledger',''),data,self.source())
-    return self.send(200,result)
+  if p=='/api/inventory/save':
+   data=self.body(512_000)
+   if not isinstance(data,dict):raise store.Invalid('Invalid stock data.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=inventory.save(c,q.get('ledger',''),data,self.source())
+   return self.send(200,result)
   if p=='/api/expense-templates':
    data=self.body(384_000)
    if not isinstance(data,dict):raise store.Invalid('Invalid expense templates request.')
