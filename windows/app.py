@@ -662,6 +662,9 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     result=accounting.party_ledger(c,f) if p.endswith('party-ledger') else accounting.ledger(c,f)
    return self.send(200,result)
+   if p=='/api/inventory':
+    with connection() as c:result=inventory.state(c,q.get('ledger',''))
+    return self.send(200,result)
   if p=='/api/expense-templates':
    with connection() as c:r=expense_templates.state(expense_templates.read(c))
    return self.send(200,r)
@@ -1366,6 +1369,13 @@ class Handler(BaseHTTPRequestHandler):
     else:
      raise store.Invalid('Unknown accounting action.')
    return self.send(200,result)
+   if p=='/api/inventory/save':
+    data=self.body(512_000)
+    if not isinstance(data,dict):raise store.Invalid('Invalid stock data.')
+    with connection() as c:
+     c.execute('BEGIN IMMEDIATE')
+     result=inventory.save(c,q.get('ledger',''),data,self.source())
+    return self.send(200,result)
   if p=='/api/expense-templates':
    data=self.body(384_000)
    if not isinstance(data,dict):raise store.Invalid('Invalid expense templates request.')
