@@ -1,3 +1,11 @@
+## Windows 2.7.6 released — 2026-11-21
+
+Windows 2.7.6 (data format 12 unchanged) published as latest stable in `KHARCHABOOK-LITE-UPDATES` (`windows-v2.7.6`, signed update **sequence 33**, live+1 from 2.7.5/seq 32). Simple Stock Count (Inventory) only; no UI/UX regression, no accounting posting, no avg/FIFO, no live data touched.
+
+- **Feature (PR #49, merged `8f7a0b32cb91a1b8b8383dcd433db0cfd45ce4c7`):** Stock Count section per register (`windows/inventory.py`, `app.py` routes `/api/inventory`, `/api/inventory/save`, `static/accounting.js`). App-meta `inventory_stock_v1`; in/used/adjust/left; optional linked expense validated to same register. Schema unchanged.
+- **Tests (disposable, TEMP/TMP on J:):** `py_compile` PASS; `windows.tests.test_inventory` **3/3 OK**. Step-2 18 modules **`Ran 153 tests in 723.714s, OK (skipped=4)`**. Sync subset no Relay (`Sync SyncReadFiles SyncCommittedEdit VoucherAuditOwnership`) **`Ran 37 tests in 98.249s, OK`** (known `test_v24` ModuleNotFoundError fixed by inlining xlsx helper in `test_sync.py`, no Relay). Edge e2e PASS: `e2e_inventory_stock.cjs`, `e2e_easyaccounting.cjs`, `e2e_accounting.cjs`, `e2e_windows_daily_integration.cjs`.
+- **Build/Sandbox/Publish:** PyInstaller 6.22.3 + NSIS PASS; installer SHA256 `D487DEE7141CF8834E8E4AD5AEAF2B762F0F70D778A29EE53E189F545CF7A230`. NEW Sandbox 2.7.5->2.7.6 PASS (`J:\KharchaBook_Dev\QA\Windows-2.7.6-Candidate`, schema 12, `result.txt` PASS, test.log PASS lines incl. data/IDs/vouchers/timestamps/Rs 11,050/receipt+doc SHA256/backup verify/trial balance/dialog checks). Signed manifest seq 33; published 7 assets with Android 1.0.9 files carried byte-for-byte from 2.7.5. `verify_public_release.py --expect-version 2.7.6 --expect-sequence 33 --from-version 2.7.5 --from-schema 12` **PASS**.
+
 
 ## 2026-11-21 - F6 audit log view (tested on branch, unreleased)
 
