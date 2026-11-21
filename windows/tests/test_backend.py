@@ -68,6 +68,8 @@ class Env:
  def close(self):
   self.srv.shutdown();self.srv.server_close();self.app.stop_lan()
   if self.app.AUTO.t:self.app.AUTO.stop.set()
+  if os.environ.get('KB_KEEP_TEST_HOME')!='1':
+   shutil.rmtree(self.home,ignore_errors=True)
 
 def add(env,lid,desc,amount,date='2026-11-01',voucher='',**kw):
  st,r,_=env.post('/api/expenses',{'ledger_id':lid,'date':date,'description':desc,'amount':amount,'voucher':voucher,**kw});assert st==200,r;return r['id']
@@ -204,7 +206,7 @@ class T(unittest.TestCase):
  # ---------------------------------------------------------------- migrations
  @unittest.skipUnless(V1,'set KB_V1_APP to the original app.py')
  def test_migrate_v1_database_preserves_everything(self):
-  home=Path(tempfile.mkdtemp());os.environ['KHARCHABOOK_HOME']=str(home)
+  home=Path(tempfile.mkdtemp());self.addCleanup(lambda h=home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True));os.environ['KHARCHABOOK_HOME']=str(home)
   spec=importlib.util.spec_from_file_location('v1app',V1);v1=importlib.util.module_from_spec(spec);spec.loader.exec_module(v1)
   v1.setup()
   with v1.connection() as c:c.execute("INSERT INTO expenses(id,ledger_id,date,voucher,description,amount,category,qty) VALUES('real1','plot883','2026-11-05','V3','Real steel',87500,'Material',2)")
@@ -223,7 +225,7 @@ class T(unittest.TestCase):
 
  @unittest.skipUnless(V1,'set KB_V1_APP')
  def test_untouched_legacy_seed_is_flagged_not_deleted(self):
-  home=Path(tempfile.mkdtemp());os.environ['KHARCHABOOK_HOME']=str(home)
+  home=Path(tempfile.mkdtemp());self.addCleanup(lambda h=home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True));os.environ['KHARCHABOOK_HOME']=str(home)
   spec=importlib.util.spec_from_file_location('v1app2',V1);v1=importlib.util.module_from_spec(spec);spec.loader.exec_module(v1);v1.setup()
   for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery','expense_templates'):sys.modules.pop(m,None)
   import app;app.setup()
@@ -241,7 +243,14 @@ class T(unittest.TestCase):
  def test_corrupt_database_enters_recovery_mode_and_restores(self):
   a=self.env('a');lid=a.post('/api/ledgers',{'name':'Plot','type':'plot'})[1]['id'];add(a,lid,'cement',5000)
   bk=a.post('/api/backup/save',{'folder':str(a.home/'out')})[1]['path']
-  a.close();self.envs.remove(a)
+  keep=os.environ.get('KB_KEEP_TEST_HOME')
+  os.environ['KB_KEEP_TEST_HOME']='1'
+  try:a.close()
+  finally:
+   if keep is None:os.environ.pop('KB_KEEP_TEST_HOME',None)
+   else:os.environ['KB_KEEP_TEST_HOME']=keep
+  self.envs.remove(a)
+  self.addCleanup(lambda h=a.home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True))
   db=a.home/'kharchabook.sqlite3'
   for ext in('-wal','-shm'):Path(str(db)+ext).unlink(missing_ok=True)
   data=bytearray(db.read_bytes());data[100:3000]=b'\x07'*2900;db.write_bytes(bytes(data))
@@ -419,7 +428,7 @@ class T(unittest.TestCase):
 
  @unittest.skipUnless(V1,'set KB_V1_APP')
  def test_restore_raw_v1_database_file(self):
-  home=Path(tempfile.mkdtemp());os.environ['KHARCHABOOK_HOME']=str(home)
+  home=Path(tempfile.mkdtemp());self.addCleanup(lambda h=home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True));os.environ['KHARCHABOOK_HOME']=str(home)
   spec=importlib.util.spec_from_file_location('v1app3',V1);v1=importlib.util.module_from_spec(spec);spec.loader.exec_module(v1);v1.setup()
   c=v1.connection();c.execute("INSERT INTO expenses(id,ledger_id,date,description,amount) VALUES('r9','plot883','2026-11-09','Old PC entry',777)");c.commit();c.close()
   import gc;gc.collect()   # v1 leaves connections open; closing them checkpoints the WAL like quitting the app does

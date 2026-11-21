@@ -94,6 +94,9 @@ def measure():
         'home': str(root),
     }
     print(json.dumps(result, indent=2))
+    if os.environ.get('KB_KEEP_TEST_HOME') != '1':
+        import shutil
+        shutil.rmtree(root, ignore_errors=True)
     return result
 
 if __name__ == '__main__':
