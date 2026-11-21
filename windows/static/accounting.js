@@ -1241,6 +1241,7 @@ async function advanceSheet(partyId, state){
 
 
 async function payrollHtml(){
+  const K = window.KB || window.K;
   const {api, esc} = K;
   const data = await api('payroll');
   const fmt = n => 'Rs ' + Number(n||0).toLocaleString('en-PK', {maximumFractionDigits:2});
@@ -1274,6 +1275,7 @@ async function payrollHtml(){
   <script type="application/json" id="payData">${esc(JSON.stringify(data))}</script>`;
 }
 function bindPayrollActions(page){
+  const K = window.KB || window.K;
   const {$, api, toast} = K;
   const raw = document.getElementById('payData')?.textContent || '{}';
   let data; try { data = JSON.parse(raw); } catch { data = {employees:[],entries:[],revision:''}; }
