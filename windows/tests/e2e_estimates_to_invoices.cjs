@@ -57,9 +57,11 @@ async function run() {
     await page.fill('#receivablesAmount', '7500');
     await button('Save estimate').click();
     await dialog('Receivables').waitFor();
-    const estRow = page.locator('[data-estimate]').filter({hasText: 'EST-01'}).first();
-    await estRow.waitFor();
+    const estBtn = page.locator('[data-estimate]').filter({hasText: 'EST-01'}).first();
+    await estBtn.waitFor();
+    const estRow = page.locator('li').filter({has: estBtn}).first();
     assert.match(await estRow.innerText(), /Draft/);
+    assert.match(await estRow.innerText(), /Rs 7,500/);
     await shot(page, 'estimate-draft-list.png');
 
     // Verify non-posting: no invoices, no journals, ledger unchanged
@@ -92,8 +94,9 @@ async function run() {
     // Back to list: estimate shows converted with link to invoice
     await page.locator('#receivablesBack').click();
     await dialog('Receivables').waitFor();
-    const convertedRow = page.locator('[data-estimate]').filter({hasText: 'EST-01'}).first();
-    await convertedRow.waitFor();
+    const convertedBtn = page.locator('[data-estimate]').filter({hasText: 'EST-01'}).first();
+    await convertedBtn.waitFor();
+    const convertedRow = page.locator('li').filter({has: convertedBtn}).first();
     assert.match(await convertedRow.innerText(), /Converted to invoice/);
     await page.locator('[data-est-invoice]').filter({hasText: 'Open invoice'}).first().waitFor();
     await shot(page, 'estimate-converted-list.png');
