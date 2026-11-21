@@ -197,7 +197,17 @@ class Sync(unittest.TestCase):
   add(self.e,self.plot,'Manual expense',25000,date='2026-11-06',voucher='25000')
   add(self.e,self.plot,'Notes mention 25000',2500,date='2026-11-05')
   add(self.e,self.home,'Different register',25000,date='2026-11-05')
-  from test_v24 import rows_of,sheet
+  def sheet(workbook):
+   for n in ('Expenses','Ledger','Register'):
+    if n in workbook.sheetnames: return workbook[n]
+   return workbook.active
+  def rows_of(ws,start):
+   rows=[]
+   for r in range(start,ws.max_row+1):
+    row=[ws.cell(r,c) for c in range(1,ws.max_column+1)]
+    if all((c.value is None or str(c.value).strip()=='') for c in row): continue
+    rows.append(row)
+   return rows
   def search(query,filters=''):
    status,workbook,_=self.e.get(f'/export.xlsx?ledger={self.plot}&q={quote(query)}{filters}')
    self.assertEqual(status,200)

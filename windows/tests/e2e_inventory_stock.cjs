@@ -58,9 +58,6 @@ async function run() {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     await page.goto(base + '/?view=accounting&section=inventory&ledger=' + encodeURIComponent(ledger), {waitUntil: 'domcontentloaded'});
-    await page.waitForTimeout(1500);
-    const bodyText = await page.locator('body').innerText().catch(()=>'');
-    console.log('BODY', bodyText.slice(0,400));
     await page.locator('#invAddItem').waitFor();
     await page.getByText('Cement').waitFor();
     await page.getByText('Left 7').waitFor();
