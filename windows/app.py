@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -602,6 +602,9 @@ class Handler(BaseHTTPRequestHandler):
    try:data,name,typ=receivables.statement_export(c,q.get('ledger',''),q.get('party',''),q.get('format') or 'xlsx',STATIC/'fonts',q.get('from') or None,q.get('to') or None)
    finally:c.close()
    return self.send(200,data,typ,name)
+  if p=='/api/receivables/estimates':
+   with connection() as c:result=estimates.state(c,q.get('ledger',''))
+   return self.send(200,result)
   if p=='/api/receivables':
    with connection() as c:result=receivables.invoices(c,q.get('ledger',''))
    return self.send(200,result)
@@ -1311,6 +1314,20 @@ class Handler(BaseHTTPRequestHandler):
      result=receivables.settle(c,q.get('ledger',''),data,self.source())
     else:
      result=receivables.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
+   return self.send(200,result)
+  if p in ('/api/receivables/estimates','/api/receivables/estimates/edit','/api/receivables/estimates/archive','/api/receivables/estimates/convert'):
+   data=self.body(40_000)
+   if not isinstance(data,dict):raise store.Invalid('Enter valid estimate details.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    if p=='/api/receivables/estimates':
+     result=estimates.create(c,q.get('ledger',''),data,self.source())
+    elif p=='/api/receivables/estimates/edit':
+     result=estimates.update(c,q.get('ledger',''),data,self.source())
+    elif p=='/api/receivables/estimates/archive':
+     result=estimates.archive(c,q.get('ledger',''),data,self.source())
+    else:
+     result=estimates.convert(c,q.get('ledger',''),data,self.source())
    return self.send(200,result)
   if p.startswith('/api/accounting/'):
    data=self.body(40_000)

@@ -1,3 +1,14 @@
+
+## 2026-11-21 - F5 estimates to invoices (tested on branch, unreleased)
+
+- **Branch:** `codex/windows-estimates-to-invoices` (from `origin/main@83e9c97`, schema 12 unchanged). Not released/published; no live data touched.
+- **What:** customer estimates/quotations as non-posting drafts stored additively in `app_meta` (`receivable_estimates`). No revenue, receivable, journal, or cash is recorded until explicit convert; convert creates a real invoice through existing `receivables.create`/`accounting.on_invoice` with deterministic op id `sha256('estimate-convert:'+estimate_id)[:32]` (idempotent). Draft edit/archive supported; converted estimates linked/immutable; archived cannot convert. Existing invoice/receipt/aging/statement flows and numbers unchanged.
+- **Code:** `windows/estimates.py` (new), `windows/app.py` (GET/POST `/api/receivables/estimates`, `/edit`, `/archive`, `/convert`), `windows/static/receivables.js` (Estimates section, New/Edit/Convert/Open invoice), `windows/tests/test_estimates.py`, `windows/tests/e2e_estimates_to_invoices.cjs`.
+- **Disposable evidence (never live data):** `py_compile` (`estimates.py`,`app.py`,`receivables.py`,`test_estimates.py`) OK; `node --check` `receivables.js` and `e2e_estimates_to_invoices.cjs` OK. Python: `windows.tests.test_estimates` **3/3 OK**; regressions `windows.tests.test_receivables` **9/9 OK**, `windows.tests.test_easyaccounting` **16/16 OK**. Sync subset no Relay (`Sync SyncReadFiles SyncCommittedEdit VoucherAuditOwnership`): **37 tests, 1 known runbook-documented `ModuleNotFoundError: No module named 'test_v24'`** (same as prior). `windows/tests/e2e_estimates_to_invoices.cjs` added for fresh disposable changed-area server flow.
+- **Backup/restore:** replace restore preserves DB/app_meta (estimates included). Selective Merge does not yet include estimates (additive, no existing behavior changed).
+- **Gates remaining for release (per standing approval/runbook):** full step-2 Python suites, required Edge e2e on fresh disposable servers (`e2e_easyaccounting`, `e2e_accounting`, `e2e_windows_daily_integration` + changed-area/regression as applicable), PR merge, build+version consistency, NEW Sandbox upgrade PASS vs current live (2.7.4 seq 31), live-feed seq = live+1, then publish and `verify_public_release.py` PASS. Sandbox/build/sign not executed in this session.
+- **Next:** open PR for F5; complete remaining gates before any release. Then F6 audit log view. Inventory/payroll/tax/multi-currency: plain-language design notes sent, awaiting explicit owner choice.
+
 ## Windows 2.7.4 released — 2026-11-21
 
 Windows 2.7.4 (data format 12 unchanged) is published as the latest stable release in `KHARCHABOOK-LITE-UPDATES` (`windows-v2.7.4`, signed update **sequence 31**, live+1 from 2.7.3/seq 30). Speed/reliability update, same screens and same numbers (disposable data only; no UI/UX/feature/output change; no live data touched).
