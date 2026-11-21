@@ -23,6 +23,19 @@ The owner's standing rule: **new work must not break the existing UI/UX or any f
 
 **Signing key rules:** never open, print, copy, move, upload or commit the key file. Only ever pass its path to `packaging/release_tool.py publish`. If the key is missing, stop and ask the owner.
 
+## Disk space and cleanup (owner rule, 2026-11-21)
+
+C: once filled up to 0 bytes from test and build leftovers. Every agent must:
+- **Keep temporary work off C:.** Before tests or builds, set `TEMP` and `TMP` to a folder on J:, for example `J:\KharchaBook_Dev\tmp\<agent>\temp`. Put PyInstaller `--workpath`/`--distpath`, disposable `KHARCHABOOK_HOME` folders and QA folders on J:.
+- **Check space first.** Before a build or a Windows Sandbox run, C: must have at least 3 GB free. Sandbox stores its data on C: under `C:\ProgramData\Microsoft\Windows\Containers`. If there is less, stop and tell the owner. Never delete anything on C: that you did not create yourself.
+- **Clean up after yourself** when the work is done or abandoned:
+  - delete your disposable test homes, temp folders and download checks,
+  - delete `build/` and `dist/` folders you no longer need,
+  - delete leftover `_MEI*` folders you created in `%TEMP%`,
+  - remove finished git worktrees (`git worktree remove`).
+- **Keep** the QA evidence (`J:\KharchaBook_Dev\QA\Windows-<version>-Candidate`: Sandbox result, test log, screenshots and the published files) and anything the owner created.
+- **Report** in the tracker log what you cleaned and how much C:/J: space is free.
+
 ## Steps
 
 ### 1. Branch and version
@@ -110,6 +123,7 @@ Report the test results, the installer SHA-256 and the planned sequence number. 
 1. Open a PR from the candidate branch into `main` and merge it after the release is verified.
 2. Add the release to the log below and a short entry at the top of `PROGRESS.md`.
 3. Tell the owner to update the installed app from Settings → Software Updates → Check for Updates.
+4. Clean up per "Disk space and cleanup" above: delete temporary test and build files, remove finished worktrees, keep the QA evidence. Record free disk space in the tracker.
 
 ## Release log
 
