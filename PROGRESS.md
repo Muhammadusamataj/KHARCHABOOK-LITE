@@ -1,3 +1,12 @@
+## Windows 2.7.7 released - 2026-11-21
+
+Windows 2.7.7 (data format 12 unchanged) published as latest stable in KHARCHABOOK-LITE-UPDATES (windows-v2.7.7, signed update sequence 34, live+1 from 2.7.6/seq 33). Simple Payroll only; no UI/UX regression, no accounting posting, no attendance/overtime/tax, no live data touched.
+
+- Owner choices (2026-11-21): I-OK, P-Yes, T-No, M-No.
+- Feature (PR #52 merged 3a87f9b94e40a8e1ccb07d52d740e8e30c43ffb0): Payroll section (windows/payroll.py, app.py /api/payroll,/api/payroll/save, static/accounting.js). app_meta payroll_v1; salary/payment/advance-loan deduction; balance=due-paid-advance. No schema bump.
+- Tests: test_payroll 3/3 OK, test_inventory 3/3 OK. Step-2 Ran 159 tests in 446.597s OK (skipped=4). Sync subset no Relay Ran 37 tests in 157.666s OK. Edge e2e PASS: e2e_payroll, e2e_easyaccounting, e2e_accounting; e2e_windows_daily_integration first timeout clean rerun PASS.
+- Build/Sandbox/Publish: PyInstaller+NSIS PASS; SHA256 F1FECB50892BD910280062AA703725842130A7F6DDA4737220C6964408EFCF88. NEW Sandbox 2.7.6->2.7.7 PASS (QA/Windows-2.7.7-Candidate, schema 12). Signed seq 34; Android 1.0.9 byte-for-byte. verify_public_release.py --expect-version 2.7.7 --expect-sequence 34 --from-version 2.7.6 --from-schema 12 PASS.
+
 ## Windows 2.7.6 released — 2026-11-21
 
 Windows 2.7.6 (data format 12 unchanged) published as latest stable in `KHARCHABOOK-LITE-UPDATES` (`windows-v2.7.6`, signed update **sequence 33**, live+1 from 2.7.5/seq 32). Simple Stock Count (Inventory) only; no UI/UX regression, no accounting posting, no avg/FIFO, no live data touched.
