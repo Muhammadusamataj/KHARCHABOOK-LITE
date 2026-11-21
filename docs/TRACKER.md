@@ -12,7 +12,8 @@ Status words: `todo` · `doing` · `done (tested)` · `released` · `owner-confi
 
 ## Current state
 
-- **Live Windows release:** 2.7.4, sequence 31, data format 12 (published 2026-11-21, `windows-v2.7.4`). Owner can update via Settings -> Software Updates.
+- **Live Windows release:** 2.7.6, sequence 33, data format 12 (published 2026-11-21, `windows-v2.7.6`). Stock Count (Inventory) simple per-register in/used/adjust/left; app_meta `inventory_stock_v1`, no schema bump/avg/FIFO/accounting posting. Gates: Step-2 153 OK/4 skipped, sync subset 37 OK, changed+3 core Edge e2e PASS, NEW Sandbox 2.7.5->2.7.6 PASS, verify_public_release PASS. PR #49 merged `8f7a0b32cb91a1b8b8383dcd433db0cfd45ce4c7`.
+- **Previous Windows release:** 2.7.4, sequence 31, data format 12.
 - **Android:** 1.0.9, unchanged (carried byte-for-byte in 2.7.3/2.7.4). Android work is owned by Kiro; coordinate before touching it.
 - **`main`:** Windows 2.7.4 live/verified (seq 31, PR **#42** merged `e407b29`). F4 recurring entries (PR **#43** merged `83e9c97`) and F5 estimates→invoices (PR **#44** merged `16ad07a`) are in `main` **tested-source/unreleased**. Superseded PRs #34/#30/#37 closed. F6 audit log view (read-only over existing history) implemented/tested on `codex/windows-audit-log-view` (**PR #45** open, unreleased). Release of F4+F5(+F6 when merged/gated) is blocked pending signing key path + Windows Sandbox/build-sign access and passing all runbook gates.
 
