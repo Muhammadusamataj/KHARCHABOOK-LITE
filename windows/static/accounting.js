@@ -637,7 +637,7 @@ function auditSourceLabel(source){
 
 async function inventoryHtml(params){
   const ledger = params.get('ledger') || '';
-  const ledgers = (await api('ledgers')).items || [];
+  const ledgers = (K.S.ledgers && K.S.ledgers.length) ? K.S.ledgers : ((await api('summary'))?.ledgers || []);
   const lid = ledger || (ledgers[0] && ledgers[0].id) || '';
   if (!lid) return '<div class="qp-empty card"><div class="qp-empty-title">No register found</div><div class="qp-empty-copy">Create a register first, then track stock here.</div></div>';
   const data = await api('inventory?ledger=' + encodeURIComponent(lid));
