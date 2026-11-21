@@ -11,11 +11,11 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.4'
+VERSION='2.7.6'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -661,6 +661,9 @@ class Handler(BaseHTTPRequestHandler):
     return self.send(200,data,typ,name)
    with connection() as c:
     result=accounting.party_ledger(c,f) if p.endswith('party-ledger') else accounting.ledger(c,f)
+   return self.send(200,result)
+  if p=='/api/inventory':
+   with connection() as c:result=inventory.state(c,q.get('ledger',''))
    return self.send(200,result)
   if p=='/api/expense-templates':
    with connection() as c:r=expense_templates.state(expense_templates.read(c))
@@ -1365,6 +1368,13 @@ class Handler(BaseHTTPRequestHandler):
      result,_=accounting.replay_operation(c,data,'reverse journal',lambda:journalcorrection.reverse(c,data,self.source()))
     else:
      raise store.Invalid('Unknown accounting action.')
+   return self.send(200,result)
+  if p=='/api/inventory/save':
+   data=self.body(512_000)
+   if not isinstance(data,dict):raise store.Invalid('Invalid stock data.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=inventory.save(c,q.get('ledger',''),data,self.source())
    return self.send(200,result)
   if p=='/api/expense-templates':
    data=self.body(384_000)

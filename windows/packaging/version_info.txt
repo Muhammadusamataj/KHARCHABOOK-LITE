@@ -4,11 +4,11 @@ VSVersionInfo(
     StringFileInfo([StringTable('040904B0', [
       StringStruct('CompanyName', 'KharchaBook'),
       StringStruct('FileDescription', 'KharchaBook Lite'),
-      StringStruct('FileVersion', '2.7.4'),
+      StringStruct('FileVersion', '2.7.6'),
       StringStruct('InternalName', 'KharchaBook'),
       StringStruct('OriginalFilename', 'KharchaBook.exe'),
       StringStruct('ProductName', 'KharchaBook Lite'),
-      StringStruct('ProductVersion', '2.7.4'),
+      StringStruct('ProductVersion', '2.7.6'),
       StringStruct('LegalCopyright', 'KharchaBook Lite. Inter typeface (c) The Inter Project Authors, SIL OFL 1.1')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]
