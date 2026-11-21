@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -662,9 +662,9 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     result=accounting.party_ledger(c,f) if p.endswith('party-ledger') else accounting.ledger(c,f)
    return self.send(200,result)
-   if p=='/api/inventory':
-    with connection() as c:result=inventory.state(c,q.get('ledger',''))
-    return self.send(200,result)
+  if p=='/api/inventory':
+   with connection() as c:result=inventory.state(c,q.get('ledger',''))
+   return self.send(200,result)
   if p=='/api/expense-templates':
    with connection() as c:r=expense_templates.state(expense_templates.read(c))
    return self.send(200,r)
