@@ -27,6 +27,7 @@ class TestAccountingReportsRegression(unittest.TestCase):
 
     def _seed(self):
         root = Path(tempfile.mkdtemp(prefix='kb24-acctreg-'))
+        self.addCleanup(lambda r=root: os.environ.get('KB_KEEP_TEST_HOME')=='1' or __import__('shutil').rmtree(r, ignore_errors=True))
         os.environ['KHARCHABOOK_HOME'] = str(root)
         os.environ.setdefault('KHARCHABOOK_PORT', '18765')
         db = root / 'kharchabook.sqlite3'
