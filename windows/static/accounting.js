@@ -1,5 +1,7 @@
 /* Accounting workspace: Chart of Accounts, account/party ledgers and reviewed mappings.
    Extends the existing Quiet Precision shell without replacing registers or receipts. */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 (function(){
 'use strict';
 const K = window.KB;
