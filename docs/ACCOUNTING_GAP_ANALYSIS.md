@@ -147,3 +147,24 @@ Source-verified before coding on branch including released/main-line reconciliat
 - **Edge e2e (each fresh empty disposable server, `QP_DISPOSABLE=1`, Edge/Playwright):** `windows/tests/e2e_bank_statement_import.cjs` **PASS** (preview/mapping, duplicate flags and review, evidence-only import with no register expense/journal change and uncleared lines). Regression: `e2e_bankrecon.cjs`, `e2e_easyaccounting.cjs`, `e2e_accounting.cjs`, `e2e_windows_daily_integration.cjs` **PASS** (fresh disposable servers). Evidence: `windows/docs/ux-evidence/bank-statement-import/` (1280x720 + 480px, light + dark).
 
 Schema/data format unchanged (12). Not packaged, signed, published, merged, or installed. Live data untouched.
+
+
+## Feature 4 - Recurring entries (reconciled before implementation, implemented and tested 2026-11-21, branch `codex/windows-recurring-entries`, unreleased)
+
+Source-verified on `origin/main@5d7c0a9` (Windows 2.7.4 live, data format/schema 12). Reconciled before coding (exists vs missing). Implemented additively with schema/data format unchanged (12), no invented figures, and reversible actions recorded in History.
+
+### Already implemented (preserved)
+| Capability | Evidence in source |
+| --- | --- |
+| Manual expense capture/posting, paid-from defaults/choices, registers, History/batch undo, backup Merge semantics, Summary/Overview checks | `windows/app.py`, `windows/store.py`, `windows/easyaccounting.py`, `windows/backup.py`, existing UI/flows preserved. No scheduled/recurring posting engine existed. |
+
+### Implemented in Feature 4 (tested, unreleased)
+| Capability | Evidence in source / tests |
+| --- | --- |
+| Recurring templates (monthly, day-of-month) stored additively in `app_meta` (no schema change) with due-period detection surfaced on Summary/Overview; **no silent auto-post** | `windows/recurring.py` (state/schedule/due), `windows/easyaccounting.py` (`summary`/checks include due recurring), `GET/POST /api/recurring` in `windows/app.py`, UI in `windows/static/accounting.js`/`windows/static/app.js`. |
+| Explicit confirm Post creates a real expense via existing posting path for that period, records `recurring_post` in History, stores `recur-*` batch mark on period (idempotent per period); explicit Skip records `recurring_skip` for the period | `windows/recurring.py` (`post`, `skip`), `POST /api/recurring/post|skip` in `windows/app.py`, UI confirm flows. Unit: `windows/tests/test_recurring.py` (idempotent post/skip, no silent post). |
+| Reversible: batch undo removes posted entry and restores period as due; History records actions | `windows/recurring.py` post/undo integration with History/batch (`recur-*`), `test_recurring.py` state/save/due/post/idempotent/reversible/history. |
+| Backup Merge copies recurring templates additively/opt-in (`include_recurring`), no overwrite/inference, safe on unreadable/limits/deleted-register cases | `windows/backup.py` merge handling, `test_recurring.py` restore-merge additive/idempotent/unreadable/limit/deleted-register cases. |
+
+Tests and evidence (disposable data/ports only, never live data/signing key, never `test_sync` Relay): unit `windows.tests.test_recurring` **5/5 OK** and `test_easyaccounting` **16/16 OK**. Runbook step-2 Python suites: **151 tests, OK (skipped=4)**; `test_template_durability` transient `WinError 10053` in one full-suite context but **3/3 OK** isolated and specific case OK on rerun. Sync subset no Relay: **37 tests, 1 known runbook-documented `ModuleNotFoundError: No module named 'test_v24'`**. Edge e2e (fresh disposable servers, `QP_DISPOSABLE=1`): `e2e_recurring_entries.cjs` **PASS**, regressions `e2e_easyaccounting.cjs`, `e2e_accounting.cjs`, `e2e_windows_daily_integration.cjs` **PASS**. Evidence: `windows/docs/ux-evidence/recurring-entries/` (1280/480, light/dark). Static: `py_compile`/`node --check` OK. Schema/data format unchanged (12). Not packaged, signed, published, merged, or installed. PR pending.
+

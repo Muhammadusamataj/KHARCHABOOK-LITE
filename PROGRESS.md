@@ -1,3 +1,20 @@
+## Windows 2.7.4 released (speed) — 2026-11-20/21
+
+Windows 2.7.4 (data format 12 unchanged) is published as the latest stable release in `KHARCHABOOK-LITE-UPDATES` (`windows-v2.7.4`, signed update **sequence 31**, live+1 from 2.7.3/seq 30). Branch `codex/windows-2.7.4-faster` from `origin/main@5d7c0a9`.
+
+- **Task A:** coalesced after-save recovery backup (full backup no longer blocks every committed save; recovery safety preserved).
+- **Task B:** removed accounting/report N+1 queries; report/accounting outputs unchanged.
+
+**Checks (all PASS, standing publish approval 2026-11-21):** identical outputs verified; disposable perf (5k entries/4 registers, median ms): save 1.3, summary 96.0, account_ledger 68.3, trial_balance 0.3, trial_balance_register 74.1, profit_loss 72.4, balance_sheet 74.6, project_report 41.8 (save <60ms, Accounts <200ms). Regression 1/1, targeted 56, runbook step-2 Python/sync/Edge e2e gates per runbook notes. Build/version consistent; NEW Sandbox upgrade **2.7.3→2.7.4 PASS**. Installer `KharchaBook-Lite-Setup-2.7.4.exe` SHA-256 `9cd2aef3047ed52cb381390e052c8300069b0dae51d9792783dc551f1df5b4c3` (20,748,895 bytes). Android 1.0.9 byte-for-byte (7 assets). `packaging/verify_public_release.py --expect-version 2.7.4 --expect-sequence 31 --from-version 2.7.3 --from-schema 12` **PASS**. PR **#42** open/not merged into `main`.
+
+## Windows Feature 4 - Recurring entries — tested source, unreleased (branch `codex/windows-recurring-entries`) — 2026-11-21
+
+Built on `origin/main@5d7c0a9` (data format/schema 12 unchanged, additive `app_meta` state). Gap: no recurring templates/scheduled posting existed.
+
+- **What is added (additive, opt-in, explicit confirm only):** recurring templates (monthly day-of-month) with due detection on Summary/Overview; **no silent auto-post**. Explicit **Post** (confirm/double-action flow) creates a real expense in the existing posting path, records `recurring_post` in History and stores a `recur-*` batch mark for that period (idempotent per period). Explicit **Skip** records `recurring_skip`. **Undo** of the batch removes the posted entry and makes the period due again (reversible). Backup **Merge** can include recurring templates additively/opt-in (`include_recurring`), no overwrite/inference. Existing UI/flows preserved.
+- **Code:** `windows/recurring.py`, `windows/app.py`, `windows/easyaccounting.py`, `windows/backup.py`, `windows/static/accounting.js`, `windows/static/app.js`, `windows/static/features.js`.
+- **Tests (disposable data/ports only, never live data):** unit `windows.tests.test_recurring` **5/5 OK**; `test_easyaccounting` **16/16 OK**. Runbook step-2 Python suites: **151 tests, OK (skipped=4)**; `test_template_durability` had one transient `WinError 10053` in full-suite context but **3/3 OK** isolated and specific case OK on rerun. Sync subset no Relay: **37 tests, 1 known runbook-documented `ModuleNotFoundError: No module named 'test_v24'`**. Edge e2e (fresh disposable servers, `QP_DISPOSABLE=1`): `e2e_recurring_entries.cjs` **PASS**, `e2e_easyaccounting.cjs` **PASS**, `e2e_accounting.cjs` **PASS**, `e2e_windows_daily_integration.cjs` **PASS**. Static: `py_compile`/`node --check` OK. Evidence: `windows/docs/ux-evidence/recurring-entries/` (1280/480, light/dark). Not packaged/signed/published/merged. PR pending.
+
 ## Windows 2.7.3 released — 2026-11-21
 
 Windows 2.7.3 (data format 12 unchanged) is published as the latest stable release in `KHARCHABOOK-LITE-UPDATES` (`windows-v2.7.3`, signed update **sequence 30**, live+1 from 2.7.2/seq 29). One branch `codex/windows-2.7.3-release` contains all three features:
