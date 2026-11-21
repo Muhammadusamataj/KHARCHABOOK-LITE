@@ -243,7 +243,14 @@ class T(unittest.TestCase):
  def test_corrupt_database_enters_recovery_mode_and_restores(self):
   a=self.env('a');lid=a.post('/api/ledgers',{'name':'Plot','type':'plot'})[1]['id'];add(a,lid,'cement',5000)
   bk=a.post('/api/backup/save',{'folder':str(a.home/'out')})[1]['path']
-  a.close();self.envs.remove(a)
+  keep=os.environ.get('KB_KEEP_TEST_HOME')
+  os.environ['KB_KEEP_TEST_HOME']='1'
+  try:a.close()
+  finally:
+   if keep is None:os.environ.pop('KB_KEEP_TEST_HOME',None)
+   else:os.environ['KB_KEEP_TEST_HOME']=keep
+  self.envs.remove(a)
+  self.addCleanup(lambda h=a.home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True))
   db=a.home/'kharchabook.sqlite3'
   for ext in('-wal','-shm'):Path(str(db)+ext).unlink(missing_ok=True)
   data=bytearray(db.read_bytes());data[100:3000]=b'\x07'*2900;db.write_bytes(bytes(data))
