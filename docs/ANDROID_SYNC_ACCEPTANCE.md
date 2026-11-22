@@ -1,8 +1,8 @@
 # Android 1.0.9 real-phone sync acceptance (pending external verification)
 
-**Status: PENDING — not tested on a real phone, not owner-confirmed.** This is a coordination
-checklist for Kiro (who owns Android work), not evidence that sync works. OpenCode does not
-edit Android code and has not touched a phone, live data or the installed app.
+**Status: PENDING — not tested on a real phone, not owner-confirmed.** This is the device
+acceptance checklist for OpenCode-owned Android work; Kiro is not a required blocker. It is
+not evidence that sync works. No phone, live data or installed app has been touched.
 
 ## Verified baseline (source/release evidence only)
 
@@ -15,8 +15,12 @@ edit Android code and has not touched a phone, live data or the installed app.
   any installed build. Do not include PR #74 behaviour in this acceptance run.
 - All tests below are Windows-side disposable-data tests. None of them substitutes for a
   real-phone run.
+- OpenCode source/build audit is in Android branch `opencode/android-1.0.9-audit` commit
+  `fdfe86a` (`docs/ANDROID_1_0_9_AUDIT.md` in that repo). Metadata was aligned to shipped
+  1.0.9/build 109 and a 200-entry Windows 2.7.10 compatibility regression was added; the PC
+  logic suite is **22/22 PASS**. This still does not replace the device run below.
 
-## Checklist for Kiro / owner (tick only with recorded evidence)
+## Checklist for OpenCode / owner (tick only with recorded evidence)
 
 1. [ ] Use only the official release asset for Android 1.0.9; record its version/hash and the
    phone model + OS version. Do not sideload an unknown build.
