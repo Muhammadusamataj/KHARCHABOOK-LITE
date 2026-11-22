@@ -1,6 +1,6 @@
 # QuickBooks-style gap list (Phase 2 planning)
 
-> **Status reconciliation — 2026-11-22 (documentation alignment, branch `docs/opencode-goal-alignment`):** the table below is the dated 2026-11-20 source-verified draft (base `a06e534`, 2.7.1) and is preserved as history. Several "Missing"/"unreleased" labels there are now stale. Latest verified source is `main` @ `91db0b9`, `VERSION='2.7.7'`, `SCHEMA_VERSION=12`, live Windows 2.7.7 (seq 34). Updated per-area status is in the reconciliation table directly below; it supersedes the dated table's status column, not its evidence.
+> **Current release reconciliation — 2026-11-22:** main Windows **2.7.9**, signed seq **36**, schema 12. Owner confirmed 2.7.9 installed and Shared Bill paperclip/viewer working, not every receipt or professional-accountant workflow. The dated 2026-11-20 / 2.7.1 table below remains historical; use the reconciled status table here.
 
 ## Reconciled per-area status — 2026-11-22
 
@@ -18,8 +18,12 @@
 | User roles/permissions + audit log view | **audit log released 2.7.5; roles/permissions missing** | Read-only audit log over existing history, PR #45. No desktop multi-user/role model. |
 | Multi-currency | **missing (deferred by owner)** | Owner choice M-No (2026-11-21). Do not build without new explicit approval. |
 | Android read-only summaries | **missing / coordinate with Kiro** | Not in this repo scope. Reuse existing read-only Windows summary APIs; Android owned by Kiro. |
-| Per-entry "paid from" review in Summary | **implemented, not merged/released** | Reviewed draft PR #61 (`opencode/windows-paid-from-review`) lets the owner set/clear each unresolved source from the health card; uses existing `POST /api/accounting/paid-from`, additive, no schema change. Released 2.7.7 still exposes only a count. Not merged or released. |
-| Shared bill (multiple items, one physical receipt + grouping saved entries) | **partially implemented, not released** | Local uncommitted work on another agent's `feature/shared-bill` branch (`windows/purchase_groups.py`), not committed/pushed/PR'd/merged. Do not duplicate. |
+| Per-entry "paid from" review in Summary | **released 2.7.8** | PR #61 merged: Mera Hisaab lets owner confirm unresolved Cash/Bank sources one by one; unresolved details are not guessed. |
+| Shared bill (multiple items, one physical receipt + grouping saved entries) | **released 2.7.8, viewer fix 2.7.9; limited owner-confirmed** | PRs #60/#62/#65 support exact group membership and safe ungroup; PR #70 fixes paperclip/viewer and upload for groups with no receipt yet. Owner confirmed clip/viewer in 2.7.9, not all uploads. |
+
+| Simple unpaid/part-paid supplier purchases | **released 2.7.8** | PR #63 reuses the existing payable-bill and settlement engine, with only actual payments as register evidence; no automatic invented liability from historical expenses. |
+| Original receipt when supplier bill is fully unpaid | **missing in ordinary form** | Windows 2.7.9 still blocks a pending receipt on fully unpaid supplier purchase; requires a safe bill-owned invoice attachment path, separate from the fixed Shared Bill group viewer. |
+| Accountant handover / Android phone verification | **partial** | Owner confirmed 2.7.9 install and Shared Bill clip/viewer; professional reports have release Sandbox evidence but have not been professionally reviewed on real data; Android 1.0.9 real-phone sync remains pending. |
 
 Design rule unchanged: the owner keeps making simple entries; the app builds accounting automatically and asks in plain words only when essential; full accountant detail stays available for professionals. The central principle is recorded in `docs/MASTER_GOAL.md`. This document is planning only — do **not** build from it until the owner picks items.
 
