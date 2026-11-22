@@ -384,8 +384,9 @@ await t('issue #79: read-only Mera Hisaab, Udhaar, Party Ledger and Project Summ
   await noPostingControls();
   await captureBoth('02-mera-hisab');
   await page.fill('#hFrom', '2026-11-01'); await page.fill('#hTo', '2026-11-30'); await page.click('#hApply');
-  await refreshCurrent(rs(project.totals.expenses));
-  assert.match(await text(), /Windows period report/);
+  // The filter itself must fetch the period snapshot from Windows; no manual Refresh here.
+  await page.waitForFunction(() => document.querySelector('#hFrom')?.value === '2026-11-01'
+    && /Windows period report/.test(document.querySelector('#app')?.innerText || ''), null, { timeout: 20000 });
   assert.ok((await text()).includes(rs(project.totals.expenses)));
   await captureBoth('03-mera-hisab-period');
   await page.click('#iBack'); await page.waitForSelector('#hSet');
@@ -428,7 +429,8 @@ await t('issue #79: read-only Mera Hisaab, Udhaar, Party Ledger and Project Summ
   await noPostingControls();
   await captureBoth('07-project-summary');
   await page.fill('#jFrom', '2026-11-01'); await page.fill('#jTo', '2026-11-30'); await page.click('#jApply');
-  await refreshCurrent(rs(project.totals.expenses));
+  await page.waitForFunction(() => document.querySelector('#jFrom')?.value === '2026-11-01'
+    && /insights demo plot/i.test(document.querySelector('#app')?.innerText || ''), null, { timeout: 20000 });
   assert.ok((await text()).includes(rs(project.totals.expenses)));
   await captureBoth('08-project-summary-period');
 

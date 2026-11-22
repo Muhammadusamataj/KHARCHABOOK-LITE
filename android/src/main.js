@@ -202,7 +202,10 @@ function emptyInsight(title, detail) {
 async function Hisab() {
   const here = route;
   const body = route.from || route.to ? { from: route.from || '', to: route.to || '' } : {};
-  const snap = await insightSnapshot('hisab', body, Boolean(route.refresh));
+  // A period filter has its own snapshot key. Fetch it from Windows the first time it is
+  // chosen instead of rendering an empty screen from a key that was never cached.
+  const missingPeriod = Boolean(body.from || body.to) && !(await hasSnapshot(store, 'hisab', body));
+  const snap = await insightSnapshot('hisab', body, Boolean(route.refresh) || missingPeriod);
   if (route !== here) return;
   const d = snap.data;
   let content;
@@ -310,7 +313,8 @@ async function PartyLedger() {
 async function ProjectSummary() {
   const here = route;
   const body = route.from || route.to ? { from: route.from || '', to: route.to || '' } : {};
-  const snap = await insightSnapshot('projects', body, Boolean(route.refresh));
+  const missingPeriod = Boolean(body.from || body.to) && !(await hasSnapshot(store, 'projects', body));
+  const snap = await insightSnapshot('projects', body, Boolean(route.refresh) || missingPeriod);
   if (route !== here) return;
   const d = snap.data;
   let content;

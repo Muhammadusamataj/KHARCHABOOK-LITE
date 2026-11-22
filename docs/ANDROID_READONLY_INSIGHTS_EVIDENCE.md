@@ -87,18 +87,70 @@ light + dark, full page: `docs/evidence/issue-79/`.
 
 Reproduce: set `KB_ANDROID_INSIGHT_CAPTURE_DIR=<dir>` and run the `screens.mjs` command above.
 
+## Physical Vivo device test — PASS (2026-11-23)
+
+Owner approval: issue #79 comment `issuecomment-7083887195` (isolated Vivo USB test ONLY).
+
+- Device: vivo `V2427`, Android 16 / SDK 36, serial `10FF3H02QE0004Y`; one USB device attached.
+- Test package only: `com.kharchabook.lite.pairingtest` (debug, versionCode 109 / 1.0.9),
+  APK SHA-256 `1C89AA8FC1279EC8DCD9672EBD6569559F1EA7B723C72726169B314CE91E9B6A`.
+  It was installed, cleared and reinstalled; the production `com.kharchabook.lite` was never
+  launched, cleared, re-paired, synced or modified.
+- Backend: fresh disposable `KHARCHABOOK_HOME` (`kb-device-insights-9cam7mc8`) running the real
+  Windows `opencode/windows-readonly-insights` source at `7eb1b29` (app 2.7.10), port 50780,
+  reached by `adb reverse tcp:50780 tcp:50780`. Data: two synthetic sites (Rs 30,000 + Rs 25,000),
+  5 vouchered expenses (Rs 55,000 total) and two supplier bills (Rs 12,000 + Rs 8,000).
+- Real phone Capacitor SQLite/Filesystem/HTTP plugins ran the app. WebView devtools were used only
+  to inject the existing test hook, emulate `prefers-color-scheme`, and capture screenshots. No
+  phone display/theme setting was changed.
+
+**Device results (all on the physical Vivo, not an emulator)**
+
+| Check | Result |
+| --- | --- |
+| ADB identity + test-only install | PASS |
+| Fresh server pair + sealed snapshot refresh | PASS (4/4 snapshot keys) |
+| Hisab, Udhaar, Party Ledger, Project Summary checks | **26/26 PASS** |
+| Offline stale banner + last verified figures; recovery after reconnect | **4/4 + 3/3 PASS** |
+| Light/dark screenshots for all four screens | 8 PNGs in `docs/evidence/issue-79/device/` |
+| Headless UI regression (after fix) | 20/20 PASS |
+| Android integration suite (after fix) | 26/26 PASS |
+| Windows focused / full suite (unchanged Windows code) | 4/4; 233 OK / 4 skipped |
+
+Exact figures seen on the phone: Hisab Rs 55,000 total, counted Rs 55,000, difference Rs 0,
+5 review entries with sealed `server_id` and `PROTOCOL=1`; Udhaar Rs 20,000 remaining, two bills
+with original references `BILL-79-0` / `BILL-79-1`; Party Ledger two suppliers, working supplier
+search, voucher `BILL-79-0`, original date `11/11/2026`, voucher search and type filter; Project
+Summary two sites with Windows' `Rs 30,000` / `Rs 25,000` unclassified review figures. Applying a
+period filter fetched a fresh Windows period report (zero for 01–02 Nov 2026) instead of guessing.
+
+**Bug found and fixed during device testing:** applying a period filter on Hisab/Project Summary
+rendered an empty screen because the period-specific snapshot key was never fetched. Fixed in
+`android/src/main.js` (`missingPeriod` → on-demand Windows fetch), and the headless regression now
+proves that **Apply alone** loads the report (no manual Refresh). APK rebuilt, reinstalled and the
+whole device run above was repeated from a fresh server and clean test-app state.
+
+**Boundaries:** production APK hash `f287564afaeb0fc7679a5e76ec0bbc0cab4fa5ac35e66519d80d55b533562067`
+was re-read before and after the run and is unchanged. No production sync, signing, merge, publish
+or release. PR #74 untouched. Camera/QR scanner was not exercised; accountant review of real books
+and owner-deferred tax/multi-currency decisions remain pending.
+
 ## Branch/PR state
 
 - Windows: `opencode/windows-readonly-insights` commit `7eb1b29` pushed; new route + focused tests.
-- Android: `opencode/android-readonly-insights` pushed (current HEAD on that branch); cache layer, four screens, tests, evidence and docs.
-- Docs: `docs/android-ownership-20261122` commit `3624a40` pushed.
+- Android: `opencode/android-readonly-insights` pushed; cache layer, four screens, tests, evidence,
+  device results and the period-filter fix.
+- Android review PR: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/81 (base
+  `opencode/android-1.0.9-audit`), OPEN/UNMERGED. Windows review PR: #80, OPEN/UNMERGED.
+- Docs: `docs/android-ownership-20261122` pushed.
 - PR #74: untouched, OPEN/UNRELEASED.
 
 ## Genuine limitations
 
-- New screens were verified in headless Edge against real Windows server code, **not** on the
-  physical Vivo for this feature. Production Android pairing/sync remains owner-HOLD.
-- Only an **unsigned debug APK** was compiled for these changes (compile verification); it was never installed, signed or released. No publish or release.
+- Physical-device testing is now complete for the four new read-only screens with **disposable**
+  data only. Production Android pairing/sync remains owner-HOLD and was not exercised.
+- Only an **unsigned debug test package** was installed for verification; it is not a release
+  artifact. No signing, publish or release was done.
 - Professional accountant review of real books is still pending; simulated review flags are not
   approval. Tax and multi-currency remain owner-deferred (`T-No`, `M-No`).
 - Existing Android 1.0.9 released APK remains byte-for-byte unchanged.
