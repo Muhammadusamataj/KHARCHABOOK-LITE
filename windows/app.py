@@ -903,6 +903,20 @@ class Handler(BaseHTTPRequestHandler):
     done.add(s['id']);a=attachments.get(c,s['bill_id']) if s.get('bill_id') else None
     if a and not a.get('deleted_at') and a['sha256'] not in seen:
      att.append((x,a));seen.add(a['sha256'])
+   # A fully unpaid supplier bill owns its receipt via `bill:<id>` until the first
+   # real payment moves it onto an entry. That receipt is still evidence, so the
+   # register export must include it (dedup by sha against the entries above).
+   if not ids:
+    where='ledger_id=? AND archived_at IS NULL';params=[lid]
+    if q.get('from'):where+=' AND invoice_date>=?';params.append(q['from'])
+    if q.get('to'):where+=' AND invoice_date<=?';params.append(q['to'])
+    for b in c.execute('SELECT id,invoice_date,reference,description,party FROM payable_bills WHERE '+where+
+                       ' ORDER BY invoice_date,rowid',params):
+     stub={'date':b['invoice_date'],'voucher':b['reference'] or '',
+           'description':b['description'] or b['party'] or ''}
+     for a in payables.bill_receipts(c,b['id']):
+      if a['sha256'] in seen:continue
+      seen.add(a['sha256']);att.append((stub,a))
   if not att:raise store.Invalid('There are no receipts attached in this selection.')
   out=WORK/f'receipts-{uuid.uuid4().hex}.zip';used=set()
   with zipfile.ZipFile(out,'w',zipfile.ZIP_STORED,allowZip64=True) as z:

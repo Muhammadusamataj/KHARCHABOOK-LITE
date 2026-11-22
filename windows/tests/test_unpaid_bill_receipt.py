@@ -193,6 +193,80 @@ class UnpaidBillReceipt(unittest.TestCase):
         self.assertEqual(items[0]['name'], 'new.jpg')
         self.assertEqual(items[0]['owner'] if 'owner' in items[0] else items[0]['expense_id'], 'bill:' + bill)
 
+    # ---------------------------------------------------------------- corrections keep evidence
+    def test_reversal_keeps_receipt_on_original_payment_and_trace(self):
+        e = self.env('unpaid-reversal'); lid = self.book(e)
+        bill, _ = self.bill(e, lid)
+        _, saved, _ = self.upload(e, bill, name='reversal.jpg')
+        digest = saved['sha256']
+        cash = next(o['id'] for o in e.get('/api/accounting/paid-from')[1]['options']
+                    if o['name'] == 'Cash in Hand')
+        first = self.settlement(e, lid, bill, amount=10000, account=cash)[1]
+        eid = first['expense_id']
+        raw = e.get('/api/attachment/' + saved['id'])[1]
+
+        code, reversed_, _ = e.post('/api/payables/settle?ledger=' + lid, {
+            'op_id': uuid.uuid4().hex, 'bill_id': bill, 'payment_account_id': cash,
+            'reverses': first['settlement_id'],
+            'expense': {'date': '2026-11-22', 'description': 'Payment returned',
+                        'voucher': 'P-REV', 'amount': 4000, 'category': 'Material'}})
+        self.assertEqual(code, 200, reversed_)
+        self.assertNotEqual(reversed_['expense_id'], eid)
+        # The receipt belongs to the real payment, never to the reversing adjustment.
+        self.assertEqual([x['name'] for x in e.get('/api/expense/' + eid + '/attachments')[1]['items']],
+                         ['reversal.jpg'])
+        self.assertEqual(e.get('/api/expense/' + reversed_['expense_id'] + '/attachments')[1]['items'], [])
+        self.assertEqual(e.get('/api/attachment/' + saved['id'])[1], raw)
+        with e.app.connection() as c:
+            journals = [dict(r) for r in c.execute("SELECT * FROM journals WHERE source_kind='settlement'")]
+            self.assertEqual(len(journals), 2)
+            self.assertTrue(any(j['reversal_of'] for j in journals), 'reversal keeps its original link')
+        b = next(x for x in e.get('/api/payables?ledger=' + lid)[1]['items'] if x['id'] == bill)
+        self.assertEqual((b['paid'], b['outstanding']), (6000, 24000))
+
+    def test_unlink_keeps_receipt_and_settlement_history(self):
+        e = self.env('unpaid-unlink'); lid = self.book(e)
+        bill, _ = self.bill(e, lid)
+        _, saved, _ = self.upload(e, bill, name='unlink.jpg')
+        digest = saved['sha256']
+        paid = self.settlement(e, lid, bill, amount=10000)[1]
+        eid = paid['expense_id']
+
+        code, res, _ = e.post('/api/payables/unlink?ledger=' + lid, {
+            'op_id': uuid.uuid4().hex, 'bill_id': bill, 'settlement_id': paid['settlement_id'],
+            'reason': 'Wrong payment entry linked'})
+        self.assertEqual(code, 200, res)
+        # Correcting the link must not delete the evidence that travelled with it.
+        attached = e.get('/api/expense/' + eid + '/attachments')[1]['items']
+        self.assertEqual([a['sha256'] for a in attached], [digest])
+        self.assertEqual(hashlib.sha256(e.get('/api/attachment/' + saved['id'])[1]).hexdigest(), digest)
+        with e.app.connection() as c:
+            link = dict(c.execute('SELECT * FROM payable_settlements WHERE id=?',
+                                  (paid['settlement_id'],)).fetchone())
+            self.assertTrue(link['unlinked_at'])
+            self.assertEqual(link['unlink_reason'], 'Wrong payment entry linked')
+            changes = [dict(r) for r in c.execute(
+                "SELECT * FROM history WHERE entity='payable_settlement' AND action='unlink'")]
+            self.assertTrue(any(r['entity_id'] == paid['settlement_id'] for r in changes))
+        b = next(x for x in e.get('/api/payables?ledger=' + lid)[1]['items'] if x['id'] == bill)
+        self.assertEqual((b['status'], b['paid'], b['outstanding']), ('unpaid', 0, 30000))
+
+    # ---------------------------------------------------------------- accountant handover
+    def test_unpaid_bill_receipt_is_included_in_register_receipt_export(self):
+        """An unpaid bill's receipt is evidence: the accountant ZIP export must include it.
+
+        Before the fix, the ZIP builder looked only at expense/group owners, so a bill-owned
+        receipt was silently missing until a payment moved it.
+        """
+        e = self.env('unpaid-export'); lid = self.book(e)
+        bill, _ = self.bill(e, lid)
+        rid = self.upload(e, bill, name='unpaid_bill_scan.jpg')[1]['id']
+        st, zbytes, _ = e.get('/export.receipts.zip?ledger=' + lid)
+        self.assertEqual(st, 200)
+        names = zipfile.ZipFile(io.BytesIO(zbytes)).namelist()
+        self.assertEqual(len(names), 1, names)
+        self.assertTrue(any('unpaid_bill_scan' in n for n in names), names)
+
     # ---------------------------------------------------------------- backup / merge
     def test_backup_replace_keeps_unpaid_receipt(self):
         a = self.env('unpaid-backup-a'); lid = self.book(a)
