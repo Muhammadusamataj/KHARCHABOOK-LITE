@@ -50,7 +50,7 @@ and `Last synced` and is labelled stale; disposable data only. PR #74 stays OPEN
 
 ## Verification
 
-Windows focused **4/4**, full Python **233 OK / 4 skipped**, Android integration **25/25**,
+Windows focused **4/4**, full Python **233 OK / 4 skipped**, Android integration **26/26** (including old-Windows `unknown_route` backward-compat),
 headless-Edge UI **20/20**, `node --check` and `npm run bundle` OK. Compile verification:
 `npm run sync` + unsigned `gradlew assembleDebug` **BUILD SUCCESSFUL** (JDK 21 / SDK 36,
 SHA-256 `AF498AF7A7B7B117B88CE34AC83E3476CFE6D4CF4DCEFF0F1B51726A1CF46103`) — never installed,

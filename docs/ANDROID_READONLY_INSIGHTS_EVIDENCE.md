@@ -43,6 +43,11 @@ control in screens me nahi hai; global Add tab in screens par disabled hai.
 - `android/www/app.css:386-405` — mobile grid, hero, period controls, 360px breakpoint; existing
   light/dark CSS variables reuse hote hain.
 
+Backward compatibility: purana Android 1.0.9 nayi route call hi nahi karta; `PROTOCOL=1` aur
+`ROW_FIELDS` parity wire drift-guard test me assert hain. Route na rakhne wala purana Windows PC
+`unknown_route` bhejta hai — phone last verified figures rakhta hai, unhe stale label karta hai aur
+koi guessed number nahi banata (`android/test/run.mjs` me regression).
+
 Unknown facts: `payables` ke non-verified/archived bills me `paid`/`remaining` `null` bheja jata hai;
 Cash/Bank accounts par `needs_review` preserved; `easyaccounting` ke review checks `flags` me aate
 hain; `projectreport` ke `review_required`/`unclassified` phone par dikhaye jate hain. Missing
@@ -54,7 +59,7 @@ opening balance ya payment source ko zero ya cash nahi banaya jata.
 |---|---|---|
 | Windows focused snapshot contract | **4/4 OK** | `windows/tests/test_insights_snapshot.py`: sealed wire leakage, paid/remaining `30000/12000/18000`, period filter matches Windows `project-report`, unpaired device rejected, unknown view/missing party refused, no register/schema/history mutation. |
 | Windows full Python suite | **233 OK / 4 skipped** | `python -m unittest discover -s windows/tests -v` (4 legacy V1 tests skipped: original source unavailable). |
-| Android logic + sync integration | **ALL 25 PASSED** | `node test/run.mjs python <windows>` includes `issue 79: sealed Windows snapshots, offline stale cache and no local mutation`. |
+| Android logic + sync integration | **ALL 26 PASSED** | `node test/run.mjs python <windows>` includes `issue 79: sealed Windows snapshots, offline stale cache and no local mutation` and `issue 79: old Windows without the insights route keeps verified figures and never guesses` (old-PC `unknown_route` returns stale cached figures, empty/unknown result when nothing cached, no overwrite of good snapshots). |
 | Android real-browser UI | **ALL 20 PASSED** | `node test/screens.mjs python <windows> <playwright>` with headless Edge, including `issue #79: read-only Mera Hisaab, Udhaar, Party Ledger and Project Summary from Windows facts`. |
 | Syntax/bundle | `node --check` OK, `npm run bundle` OK | `www/app.js` regenerated from source. |
 | Compile verification (unsigned) | `npm run sync` + `gradlew assembleDebug` — **BUILD SUCCESSFUL** | JDK 21 / SDK 36; unsigned `app-debug.apk` SHA-256 `AF498AF7A7B7B117B88CE34AC83E3476CFE6D4CF4DCEFF0F1B51726A1CF46103`. Compile check only — never installed, signed or released. |
@@ -85,7 +90,7 @@ Reproduce: set `KB_ANDROID_INSIGHT_CAPTURE_DIR=<dir>` and run the `screens.mjs` 
 ## Branch/PR state
 
 - Windows: `opencode/windows-readonly-insights` commit `7eb1b29` pushed; new route + focused tests.
-- Android: `opencode/android-readonly-insights` commit `7656165` pushed; cache layer, four screens, tests, evidence and docs.
+- Android: `opencode/android-readonly-insights` pushed (current HEAD on that branch); cache layer, four screens, tests, evidence and docs.
 - Docs: `docs/android-ownership-20261122` commit `3624a40` pushed.
 - PR #74: untouched, OPEN/UNRELEASED.
 

@@ -6,7 +6,7 @@ and voucher/type filters. One additive sealed `insights_snapshot` route on the e
 `/api/sync` channel (Windows branch `opencode/windows-readonly-insights` commit `7eb1b29`, pushed).
 No phone-side accounting, posting, settle/edit/delete, schema change, signing, release or live-data
 change; PR #74 untouched. Disposable-data gates: Windows focused **4/4**, full Python **233 OK / 4 skipped**,
-Android integration **25/25**, headless-Edge UI **20/20**, `node --check`/`npm run bundle` OK.
+Android integration **26/26** (adds old-Windows `unknown_route` backward-compat regression), headless-Edge UI **20/20**, `node --check`/`npm run bundle` OK.
 Unsigned `assembleDebug` compile check **BUILD SUCCESSFUL** (JDK 21/SDK 36, APK SHA-256
 `AF498AF7A7B7B117B88CE34AC83E3476CFE6D4CF4DCEFF0F1B51726A1CF46103`) — never installed/signed/released.
 18 working light/dark screenshots in `docs/evidence/issue-79/`. Details/limits:

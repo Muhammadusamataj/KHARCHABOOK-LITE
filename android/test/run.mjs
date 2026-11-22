@@ -358,6 +358,39 @@ test('rate basis, rounding, and confirmation agree across both apps', async () =
   }
 });
 
+test('issue 79: old Windows without the insights route keeps verified figures and never guesses', async () => {
+  net.up = true; net.dropReplies = 0; net.failAfter = Infinity;
+  const fresh = await refreshSnapshot(store, engine, 'hisab');
+  assert.ok(fresh.data && typeof fresh.data.register_total === 'number');
+
+  // A pre-route Windows PC seals back {error:'unknown_route'} (sync.py::_route on old builds);
+  // SyncEngine surfaces that as Error('unknown_route'). Reproduce that reply without faking money.
+  const realCall = engine.call.bind(engine);
+  const oldPc = new SyncEngine({ store, http, files, deviceName: 'Test phone' });
+  oldPc.call = async (route, body, opts) => {
+    if (route === 'insights_snapshot') throw new Error('unknown_route');
+    return realCall(route, body, opts);
+  };
+
+  const stale = await readSnapshot(store, oldPc, 'hisab', { refresh: true });
+  assert.equal(stale.cached, true);
+  assert.equal(stale.stale, true);
+  assert.match(stale.error, /unknown_route/);
+  assert.equal(stale.data.register_total, fresh.data.register_total, 'last verified figures must be retained');
+
+  // A view with no saved snapshot yields an empty, clearly-marked result — never a crash or a guessed number.
+  const never = await readSnapshot(store, oldPc, 'party_detail', { refresh: true, body: { party_key: 'missing-' + Date.now() } });
+  assert.equal(never.data, null);
+  assert.equal(never.stale, true);
+  assert.match(never.error, /unknown_route/);
+
+  // Sync-time refresh reports all four views but never overwrites a good saved snapshot.
+  assert.equal((await refreshAllSnapshots(store, oldPc)).length, 4);
+  const stillGood = await readSnapshot(store, engine, 'hisab');
+  assert.equal(stillGood.data.register_total, fresh.data.register_total);
+  assert.equal(stillGood.error, '', 'a transient old-PC error must not be stored as a financial value');
+});
+
 test('Android offline multiline, restart, older PC safeguard, sync and edit', async () => {
   const register = (await pc('POST', '/api/ledgers', { name:'Rate basis test', type:'plot' })).data.id;
   await openPhone();
