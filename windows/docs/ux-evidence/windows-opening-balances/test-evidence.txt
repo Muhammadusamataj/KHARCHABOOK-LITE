@@ -1,0 +1,39 @@
+Windows reviewed opening balances — focused verification (2026-11-19)
+Branch: codex/windows-opening-balances
+Base: codex/windows-accounting-ledgers @ 81f2c47 (schema 7)
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-opening-balances-e2e and kb-ob-migrate-*
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile accounting.py app.py backup.py store.py payables.py tests/test_accounting.py tests/test_payables.py
+PASS python -m unittest discover -s tests -p test_accounting.py -v
+  Ran 7 tests, OK
+  - automatic codes, rename, inactive references, concurrent creation
+  - account ledger opening/backdated rows/exports
+  - party master, reviewed mapping, running balance, advances
+  - unpaid bill -> payment link -> retry -> edit -> unlink, no double count
+  - backup Verify/Replace/Merge, receipt SHA-256, repeated Merge idempotency
+  - reviewed opening balance posts one balanced journal, idempotent Save, correction reverses the prior review
+  - v7 -> v8 upgrade writes a recovery point, aborts on backup failure, preserves history
+PASS python -m unittest discover -s tests -p test_payables.py -v
+  Ran 8 tests, OK
+PASS node --check static/accounting.js static/features.js static/app.js static/payables.js
+PASS QP_DISPOSABLE=1 node tests/e2e_accounting.cjs
+  PASS Edge Accounting UI: stable COA codes, reviewed opening balances with correction,
+  category review, account ledger/export, party master, payment source selector,
+  party ledger and reviewed Merge
+
+Migration and rollback drill on disposable data:
+  - Built a genuine schema-7 database (one plot register, voucher BK-MIG-7, Rs 2,200).
+  - Opened it with the v8 app: migrated 7 -> 8, wrote
+    Backups/Safety/Before migration from data v7 *.kbackup, verified identity.
+  - Post-migration schema = 8, opening_balances table and offset account present,
+    original expense id/date/voucher/description/amount unchanged.
+  - Raw snapshot inside the .kbackup: schema 7, quick_check ok, no opening_balances
+    table, BK-MIG-7 Rs 2,200 intact (proves the recovery point predates migration).
+  - Restored/inspected path brought the temp copy to schema 8 and preserved the
+    original expense byte-for-byte.
+
+This batch is source-level private review only. No package, signing, new version,
+release publication, live installation, production-data change or merge was performed.
+Schema version is now 8 on this isolated branch; the published 2.6.14 release and
+Android remain unchanged and outside this draft. Android acceptance stays with Kiro.

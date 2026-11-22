@@ -94,6 +94,7 @@ def list_documents(c,lid):
 
 BUDGET_PREFIX='plot_budget:'
 PROJECT_BUDGET_PREFIX='plot_total_budget:'
+HEAD_BUDGET_PREFIX='head_budget:'
 ACQUISITION='Plot acquisition'
 COMMITMENT_PREFIX='plot_commitments:'
 
@@ -161,7 +162,7 @@ def save_commitment(c,lid,data,source='desktop'):
              'Contractor agreement saved: '+vendor,before=previous or None,after=item,source=source)
  return commitments(c,lid)
 
-def budget(c,lid):
+def budget(c,lid,from_date=None,to_date=None):
  ledger=store.get_ledger(c,lid)
  if not ledger or ledger['type']!='plot':raise store.Invalid('Choose a Plot register.')
  saved=store.get_meta(c,BUDGET_PREFIX+lid,{})
@@ -188,9 +189,114 @@ def budget(c,lid):
  return {'items':items,'actual':total,'target':target,'remaining':None if target is None else target-total,
          'used_percent':None if not target else total*100/target,
          'purchase_price':ledger['opening'],'acquisition_fees':fees,'plot_cost':ledger['opening']+fees,
-         'construction_cost':total-ledger['opening']-fees} 
+         'construction_cost':total-ledger['opening']-fees,'head_budgets':head_budget_report(c,lid,from_date,to_date)} 
+
+def head_budgets(c,lid):
+ if not store.get_ledger(c,lid):raise store.Invalid('Register not found.')
+ saved=store.get_meta(c,HEAD_BUDGET_PREFIX+lid,{})
+ if not isinstance(saved,dict):return {}
+ out={}
+ for aid,amount in saved.items():
+  if isinstance(aid,str) and type(amount) is int and 0<=amount<=1_000_000_000_000:
+   out[aid]=amount
+ return out
+
+
+def head_budget_spent(c,lid,from_date=None,to_date=None):
+ import accounting
+ ledger=store.get_ledger(c,lid)
+ if not ledger:raise store.Invalid('Register not found.')
+ filters={'ledger_id':lid}
+ if from_date:filters['from']=from_date
+ if to_date:filters['to']=to_date
+ data=accounting.ledger(c,filters)
+ accts={row['id']:dict(row) for row in c.execute('SELECT * FROM accounts')}
+ return _head_budget_spent_from_rows(data['rows'], accts), data.get('review_required',0)
+
+
+def _head_budget_spent_from_rows(rows, accts, unclassified_id=None):
+ unclassified_id=unclassified_id or next((a['id'] for a in accts.values() if a.get('system_key')=='unresolved_classification'), None)
+ spent={}
+ for row in rows:
+  account=accts.get(row['account_id'])
+  if not account or account.get('grouping'):continue
+  if account['account_type']!='expense':continue
+  if unclassified_id and row['account_id']==unclassified_id:continue
+  amount=row['debit']-row['credit']
+  if not amount:continue
+  item=spent.setdefault(account['id'],{'account_id':account['id'],'code':account.get('code',''),'name':account.get('name',''),'spent':0,'entries':0})
+  item['spent']+=amount
+  item['entries']+=1
+ return spent
+
+
+def head_budget_report(c,lid,from_date=None,to_date=None, *, _ledger=None, _rows=None, _accts=None, _review_required=None):
+ import accounting
+ ledger=_ledger or store.get_ledger(c,lid)
+ if not ledger:raise store.Invalid('Register not found.')
+ budgets=head_budgets(c,lid)
+ accts=_accts or {row['id']:dict(row) for row in c.execute('SELECT * FROM accounts')}
+ if _rows is None:
+  spent_map,review_required=head_budget_spent(c,lid,from_date,to_date)
+ else:
+  spent_map=_head_budget_spent_from_rows(_rows, accts)
+  review_required=_review_required if _review_required is not None else 0
+ items=[]
+ for aid,budget in budgets.items():
+  account=accts.get(aid)
+  if not account or account.get('grouping'):continue
+  spent_info=spent_map.get(aid,{})
+  spent=int(spent_info.get('spent',0))
+  left=budget-spent
+  pct=None if not budget else round(spent*100/budget,1)
+  items.append({'account_id':aid,'code':account.get('code',''),'name':account.get('name',''),
+                'budget':budget,'spent':spent,'left':left,'percent':pct,'entries':int(spent_info.get('entries',0)),
+                'over':spent>budget,'near':bool(budget and spent<=budget and spent*100>=90)})
+ items.sort(key=lambda r:(str(r['code']),r['name']))
+ total_budget=sum(r['budget'] for r in items)
+ total_spent=sum(r['spent'] for r in items)
+ return {'ledger_id':lid,'ledger_name':ledger['name'],'ledger_type':ledger.get('type'),
+         'from':from_date,'to':to_date,'items':items,
+         'totals':{'budget':total_budget,'spent':total_spent,'left':total_budget-total_spent},
+         'set_count':len(items),'review_required':review_required}
+
+
+def save_head_budgets(c,lid,changes,source='desktop'):
+ import accounting
+ if not store.get_ledger(c,lid):raise store.Invalid('Register not found.')
+ if not isinstance(changes,dict):raise store.Invalid('Enter a valid head budget.')
+ key=HEAD_BUDGET_PREFIX+lid
+ saved=head_budgets(c,lid)
+ before=dict(saved)
+ updated=False
+ for aid,value in changes.items():
+  if not isinstance(aid,str) or not aid:raise store.Invalid('Choose an account head.')
+  account=accounting.get_account(c,aid)
+  if not account or account.get('grouping'):raise store.Invalid('Choose a posting account head.')
+  if value in (None,''):
+   if aid in saved:
+    del saved[aid];updated=True
+   continue
+  if type(value) is not int or not 0<=value<=1_000_000_000_000:
+   raise store.Invalid('Enter a whole rupee budget from zero to one trillion.')
+  if saved.get(aid)!=value:
+   saved[aid]=value;updated=True
+ if updated:
+  store.set_meta(c,key,saved)
+  store.hist(c,'update','head_budget',lid,lid,'Head budgets updated',before=before,after=saved,source=source)
+ return head_budget_report(c,lid)
+
 
 def save_budget(c,lid,data,source='desktop'):
+ # Head budgets are additive and work for any register.
+ if data.get('scope')=='head' or 'head_budgets' in data:
+  changes=data.get('head_budgets') if isinstance(data.get('head_budgets'),dict) else {data.get('account_id'):data.get('budget')}
+  result=save_head_budgets(c,lid,changes,source)
+  if store.get_ledger(c,lid).get('type')=='plot':
+   out=budget(c,lid)
+   out['head_budgets']=result
+   return out
+  return {'head_budgets':result}
  budget(c,lid)
  if data.get('scope')=='project':
   target=data.get('target')
@@ -235,6 +341,8 @@ def needs_attention(c,lid):
  if not ledger:raise KeyError('Project/register not found.')
  expenses=[dict(row) for row in c.execute(
   "SELECT id,date,voucher,description,amount,direction FROM expenses WHERE ledger_id=? ORDER BY date DESC,rowid DESC",(lid,))]
+ import purchase_groups
+ shared=purchase_groups.by_register(c,lid)
  receipts={}
  for row in c.execute("""SELECT a.* FROM attachments a JOIN expenses e ON e.id=a.expense_id
                          WHERE e.ledger_id=? AND a.deleted_at IS NULL""",(lid,)):
@@ -251,11 +359,14 @@ def needs_attention(c,lid):
  items=[];optional=[]
  for row in expenses:
   bills=receipts.get(row['id'],[])
+  s=shared.get(row['id'])
+  group_bill=attachments.get(c,s['bill_id']) if s and s.get('bill_id') else None
+  shown=bills+([group_bill] if group_bill and not group_bill.get('deleted_at') else [])
   not_required=bool(store.get_meta(c,RECEIPT_OPTIONAL_PREFIX+row['id'],False))
   if not_required:optional.append({**row,'flags':['Receipt not required']})
   flags=[]
-  if not bills and row['direction']=='expense' and not not_required:flags.append('No receipt attached')
-  if any(not attachment_available(a) for a in bills):flags.append('Receipt file missing or damaged')
+  if not shown and row['direction']=='expense' and not not_required:flags.append('No receipt attached')
+  if any(not attachment_available(a) for a in shown):flags.append('Receipt file missing or damaged')
   if row['id'] in duplicates:flags.append('Possible duplicate expense')
   if row['id'] in reused:flags.append('Same receipt file linked to another entry')
   if ledger['type']=='plot' and not (row['voucher'] or '').strip():flags.append('No voucher assigned')

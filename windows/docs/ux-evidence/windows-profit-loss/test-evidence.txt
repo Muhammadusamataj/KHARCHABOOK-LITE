@@ -1,0 +1,39 @@
+Windows profit and loss — focused verification (2026-11-19)
+Branch: codex/windows-profit-loss
+Base: codex/windows-trial-balance @ ef8368d (schema 12, unchanged)
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-profitloss-e2e
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile profitloss.py trialbalance.py app.py
+PASS node --check static/accounting.js static/app.js static/features.js static/bankrecon.js static/cashbank.js static/credits.js static/receivables.js
+PASS python -m unittest test_profitloss test_trialbalance test_accounting test_payables test_receivables test_credits test_cashbank test_bankrecon -v
+  Ran 51 tests, OK (~53s)
+  - test_profitloss.py 6/6: revenue from posted invoices less credit notes;
+    expenses from reviewed register classifications only; an unreviewed
+    classification is disclosed as unclassified and never guessed as an
+    expense; no cash, capital or balancing figure is inferred from expenses;
+    period filters and invalid/ranged dates are handled; each P&L figure
+    reconciles line for line with its account ledger and the report posts no
+    journal and is deterministic.
+  - test_trialbalance.py 5/5, test_accounting.py 7/7, test_payables.py 8/8,
+    test_receivables.py 8/8, test_credits.py 6/6, test_cashbank.py 5/5,
+    test_bankrecon.py 6/6 unchanged.
+PASS QP_DISPOSABLE=1 node tests/e2e_profitloss.cjs
+  PASS Edge Profit & Loss UI: journal-sourced revenue, reviewed expense, net
+  profit, register-menu reachability, period filters, no-register-change and
+  narrow-window layout
+  - seeded one Rs 5,000 customer invoice (income journal credit) and one
+    Rs 1,200 register expense classified to a reviewed Material account;
+    report showed revenue Rs 5,000, expenses Rs 1,200, net profit Rs 3,800
+  - no cash, capital or balancing entry inferred from register totals; the
+    register view itself changed only by capturing the expense, not by
+    applying the report
+  - no page errors were observed; the 480px narrow-window layout had zero
+    horizontal page overflow
+
+No schema change: this is a read-only report over the account-ledger row source
+(journals plus reviewed derived classifications). No migration or rollback drill
+was required. No package, signing, new version, release publication, live
+installation, production-data change or merge was performed. Schema remains 12
+on this isolated branch; the published 2.6.14 release and Android remain
+unchanged and outside this draft. Android acceptance stays with Kiro.

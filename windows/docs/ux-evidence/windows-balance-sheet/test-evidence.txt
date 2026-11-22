@@ -1,0 +1,41 @@
+Windows balance sheet — focused verification (2026-11-19)
+Branch: codex/windows-balance-sheet
+Base: codex/windows-profit-loss @ ad87008 (schema 12, unchanged)
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-balancesheet-e2e
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile balancesheet.py profitloss.py trialbalance.py app.py
+PASS node --check static/accounting.js static/app.js static/features.js static/bankrecon.js static/cashbank.js static/credits.js static/receivables.js
+PASS python -m unittest test_balancesheet test_profitloss test_trialbalance test_accounting test_payables test_receivables test_credits test_cashbank test_bankrecon
+  Ran 61 tests, OK (~60s)
+  - test_balancesheet.py 10/10: empty books balance at zero; an invoice creates a
+    receivable asset and equal retained earnings; a bill creates an asset and an
+    equal liability without touching retained earnings; a reviewed opening balance
+    is balanced with its offset disclosed; a reviewed expense reduces retained
+    earnings with no invented cash or capital; an unreviewed classification is
+    disclosed, never guessed as an expense; retained earnings tie to P&L net; the
+    as-of date is cumulative and point-in-time; each account balance reconciles
+    with its account ledger; the report posts no journal, is deterministic and
+    validates dates.
+  - test_profitloss.py 6/6, test_trialbalance.py 5/5, test_accounting.py 7/7,
+    test_payables.py 8/8, test_receivables.py 8/8, test_credits.py 6/6,
+    test_cashbank.py 5/5, test_bankrecon.py 6/6 unchanged.
+PASS QP_DISPOSABLE=1 node tests/e2e_balancesheet.cjs
+  PASS Edge Balance Sheet UI: journal-sourced balances, retained earnings tied to
+  P&L, balanced equation, review disclosure, register-menu reachability, as-of
+  filter, no-register-change and narrow-window layout
+  - seeded one Rs 5,000 customer invoice, one Rs 1,200 register expense classified
+    to a reviewed Material account and one reviewed Rs 10,000 opening cash balance;
+    the equation balanced (difference 0), retained earnings were Rs 3,800 tied to
+    P&L net, and the opening offset was disclosed as Rs -10,000
+  - no cash, capital or balancing entry inferred from register totals; applying the
+    report never changed the register
+  - no page errors were observed; the 480px narrow-window layout had zero
+    horizontal page overflow
+
+No schema change: this is a read-only report over the shared account-ledger row
+source (journals plus reviewed derived classifications). No migration or rollback
+drill was required. No package, signing, new version, release publication, live
+installation, production-data change or merge was performed. Schema remains 12 on
+this isolated branch; the published 2.6.14 release and Android remain unchanged and
+outside this draft. Android acceptance stays with Kiro.

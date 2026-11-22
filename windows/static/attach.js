@@ -30,9 +30,9 @@ async function req(path, opts = {}){
   return d;
 }
 const list = id => req('expense/' + encodeURIComponent(id) + '/attachments').then(d => d.items || []);
-function send(path, file, name){
+function send(path, file, name, extra = {}){
   if (MOCK) return MOCK.api(path, {method:'POST', body: JSON.stringify({name, size: file.size, type: file.type, preview: URL.createObjectURL(file)})});
-  return req(path, {method:'POST', body: file, headers: {'Content-Type': file.type || 'application/octet-stream', 'X-Filename': encodeURIComponent(name)}});
+  return req(path, {method:'POST', body: file, headers: {'Content-Type': file.type || 'application/octet-stream', 'X-Filename': encodeURIComponent(name), ...extra}});
 }
 const fileUrl = (a, dl) => MOCK ? (a.preview || '') : '/api/attachment/' + encodeURIComponent(a.id) + (dl ? '?download=1' : '');
 const thumbUrl = a => MOCK ? (a.preview || '') : '/api/attachment/' + encodeURIComponent(a.id) + '/thumb';
@@ -67,19 +67,22 @@ async function removeOne(a, after){
   try { const r = await req('attachment/' + encodeURIComponent(a.id), {method:'DELETE'});
     K.toast({text: 'Receipt removed', sub: a.name, action: r.history_id ? 'Undo' : null, onAction: async () => { try { await req('history/' + r.history_id + '/restore', {method:'POST'}); K.toast({text: 'Receipt restored'}); after && after(); K.refreshAtt && K.refreshAtt(); } catch(e){ K.toast({text: e.message, err: true}); } }});
     after && after(); K.refreshAtt && K.refreshAtt();
-  } catch(e){ K.toast({text: e.message, err: true}); }
+    return true;
+  } catch(e){ K.toast({text: e.message, err: true}); return false; }
 }
 
 /* ---------------- Expense sheet section ---------------- */
-K.attachSection = function(host, {expenseId} = {}){
+K.attachSection = function(host, {expenseId, groupId, single = false, label, autoUpload = false, afterUpload = null} = {}){
   const multi = touch();
+  const shared = !!groupId;
   // Phone camera photos are compressed by default (they are large); files added on the PC keep their
   // original bytes unless the user ticks the box.
-  const st = {items: [], pending: [], compress: multi, confirm: null, busy: false};
-  host.innerHTML = `<div class="att" aria-label="Bills and receipts">
-    <div class="att-head"><span class="lbl">Bills &amp; Receipts <span class="att-count" hidden></span></span><span class="spacer"></span>
-      ${multi ? `<label class="btn sm att-btn">${ico.cam}<span>Take Photo</span><input type="file" accept="image/*" capture="environment" hidden data-pick></label>` : ''}
-      <label class="btn sm att-btn">${multi ? ico.file : ico.clip}<span>${multi ? 'Choose File' : 'Add Bill or Receipt'}</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" multiple hidden data-pick></label></div>
+  const st = {items: [], pending: [], compress: multi, confirm: null, busy: false,
+    aid: shared ? (crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'') : Math.random().toString(16).slice(2)+Math.random().toString(16).slice(2)) : null};
+  host.innerHTML = `<div class="att" aria-label="${shared ? 'Shared bill or receipt' : 'Bills and receipts'}">
+    <div class="att-head"><span class="lbl">${label ? esc(label) : (shared ? 'Shared Bill / Receipt' : 'Bills &amp; Receipts')} <span class="att-count" hidden></span></span><span class="spacer"></span>
+      ${multi && !single ? `<button type="button" class="btn sm att-btn" data-open-picker="camera">${ico.cam}<span>Take Photo</span></button><input type="file" accept="image/*" capture="environment" hidden data-pick="camera">` : ''}
+      <button type="button" class="btn sm att-btn" data-open-picker="files">${multi ? ico.file : ico.clip}<span>${shared ? (multi ? 'Choose Bill' : 'Add Shared Bill') : (multi ? 'Choose File' : 'Add Bill or Receipt')}</span></button><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" ${single ? '' : 'multiple'} hidden data-pick="files"></div>
     <div class="att-grid" role="list"></div>
     <div class="att-foot" hidden><label class="check"><input type="checkbox" data-compress ${multi ? 'checked' : ''}> <span>Compress photos <span class="muted">— smaller files, receipt stays readable</span></span></label><span class="muted att-note"></span></div>
     <div class="att-drop" hidden>Drop bills or receipts here</div></div>`;
@@ -99,21 +102,23 @@ K.attachSection = function(host, {expenseId} = {}){
     if (!pend && st.confirm === a.id) return `<div class="att-tile confirm" role="listitem"><div class="att-q">Remove “${esc(name)}”?<small>You can restore it from Recently Deleted.</small></div><div class="att-qa"><button type="button" class="btn sm" data-keep>Keep</button><button type="button" class="btn sm danger" data-rm-yes="${esc(a.id)}">Remove</button></div></div>`;
     return `<div class="att-tile ${pend ? 'pending' : ''}" role="listitem">
       <button type="button" class="att-thumb" data-view="${key}" aria-label="View ${esc(name)}">${img ? `<img alt="" loading="lazy" src="${pend ? a.url : thumbUrl(a)}">` : `<span class="att-pdf">${ico.pdf}</span>`}${pend ? '<span class="att-new">New</span>' : ''}</button>
-      <div class="att-meta"><div class="att-name" title="${esc(name)}">${esc(name)}</div><div class="att-size">${size(sz)}${pend && a.err ? ` · <span class="att-err">${esc(a.err)}</span>` : ''}</div></div>
+      <div class="att-meta"><div class="att-name" title="${esc(name)}">${esc(name)}${!pend && a.shared_group ? '<span class="att-shared">Shared</span>' : ''}</div><div class="att-size">${size(sz)}${pend && a.err ? ` · <span class="att-err">${esc(a.err)}</span>` : ''}</div></div>
       <div class="att-acts">${pend ? `<button type="button" class="icon-btn sm" data-drop="${i}" aria-label="Don’t attach ${esc(name)}" title="Don’t attach">${ico.x}</button>`
         : `<button type="button" class="icon-btn sm" data-dl="${i}" aria-label="Download ${esc(name)}" title="Download">${ico.dl}</button><button type="button" class="icon-btn sm" data-rm="${i}" aria-label="Remove ${esc(name)}" title="Remove">${ico.trash}</button>`}</div></div>`;
   };
   const add = files => {
     for (const f of files){
+      if (single && st.items.length + st.pending.length >= 1){ K.toast({text: 'This purchase has one shared bill. Remove it first to replace it.', err: true}); continue; }
       const bad = check(f); if (bad){ K.toast({text: bad, err: true}); continue; }
       if (f.size > MAX && !f.type.startsWith('image/')){ K.toast({text: `“${f.name}” is larger than 25 MB.`, err: true}); continue; }
       st.pending.push({file: f, url: f.type.startsWith('image/') ? URL.createObjectURL(f) : ''});
     }
     draw();
   };
-  host.addEventListener('change', e => { if (e.target.matches('[data-pick]')){ add([...e.target.files]); e.target.value = ''; } if (e.target.matches('[data-compress]')) st.compress = e.target.checked; });
-  host.addEventListener('click', e => {
+  host.onchange = e => { if (e.target.matches('[data-pick]')){ add([...e.target.files]); e.target.value = ''; if (autoUpload && api.pendingCount) api.upload(groupId); } if (e.target.matches('[data-compress]')) st.compress = e.target.checked; };
+  host.onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.openPicker){ $(`[data-pick="${t.dataset.openPicker}"]`, host).click(); return; }
     if (t.dataset.view){ const all = [...st.items, ...st.pending.map(p => ({id: null, name: p.file.name, size: p.file.size, mime: p.file.type || (/\.pdf$/i.test(p.file.name) ? 'application/pdf' : 'image/jpeg'), local: p.url || URL.createObjectURL(p.file)}))];
       const idx = t.dataset.view[0] === 'a' ? +t.dataset.view.slice(1) : st.items.length + +t.dataset.view.slice(1);
       K.viewAttachments(all, idx, {onChange: reload}); }
@@ -122,42 +127,55 @@ K.attachSection = function(host, {expenseId} = {}){
     if (t.dataset.rm != null){ st.confirm = st.items[+t.dataset.rm].id; draw(); $('[data-keep]', grid)?.focus(); }
     if (t.hasAttribute('data-keep')){ st.confirm = null; draw(); }
     if (t.dataset.rmYes){ const a = st.items.find(x => x.id === t.dataset.rmYes); st.confirm = null; removeOne(a, reload); }
-  });
+  };
   // drag & drop onto the sheet section (desktop)
-  host.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')){ e.preventDefault(); e.stopPropagation(); host.classList.add('drag'); } });
-  host.addEventListener('dragleave', e => { if (!host.contains(e.relatedTarget)) host.classList.remove('drag'); });
-  host.addEventListener('drop', e => { if (e.dataTransfer.files.length){ e.preventDefault(); e.stopPropagation(); host.classList.remove('drag'); add([...e.dataTransfer.files]); } });
-  async function reload(){ if (!expenseId) return draw(); try { st.items = await list(expenseId); } catch(e){} draw(); }
+  host.ondragover = e => { if ([...e.dataTransfer.types].includes('Files')){ e.preventDefault(); e.stopPropagation(); host.classList.add('drag'); } };
+  host.ondragleave = e => { if (!host.contains(e.relatedTarget)) host.classList.remove('drag'); };
+  host.ondrop = e => { if (e.dataTransfer.files.length){ e.preventDefault(); e.stopPropagation(); host.classList.remove('drag'); add([...e.dataTransfer.files]); } };
+  async function reload(){
+    try {
+      if (shared){
+        const d = await req('purchase-group/' + encodeURIComponent(groupId) + '/bill');
+        st.items = d.items || [];
+      } else if (expenseId) st.items = await list(expenseId);
+    } catch(e){}
+    draw();
+  }
   reload();
-  return {
+  const api = {
     get pendingCount(){ return st.pending.length; },
-    /* Upload what was added, after the expense is saved. Returns {ok, failed}. */
+    /* Upload what was added, after the expense/voucher is saved. Returns {ok, failed}. */
     async upload(eid){
       if (!st.pending.length) return {ok: 0, failed: 0};
       const todo = st.pending.slice(); let ok = 0; const failed = [];
-      const t = K.toast({text: `Uploading ${todo.length} receipt${todo.length > 1 ? 's' : ''}…`, spinner: true, duration: 0});
+      const t = K.toast({text: `Uploading ${shared ? 'shared bill' : `${todo.length} receipt${todo.length > 1 ? 's' : ''}`}…`, spinner: true, duration: 0});
       for (const p of todo){
         try {
           let f = st.compress ? await compress(p.file) : p.file;
           if (f.size > MAX) throw new Error(`“${p.file.name}” is larger than 25 MB${f.type.startsWith('image/') && !st.compress ? ' — turn on Compress photos' : ''}.`);
-          await send('expense/' + encodeURIComponent(eid) + '/attachments', f, f.name);
+          if (shared) await send('purchase-group/' + encodeURIComponent(groupId) + '/bill', f, f.name, {'X-Attachment-Id': st.aid});
+          else await send('expense/' + encodeURIComponent(eid) + '/attachments', f, f.name);
           ok++; st.pending.splice(st.pending.indexOf(p), 1); p.url && URL.revokeObjectURL(p.url);
         } catch(e){ p.err = e.message; failed.push(e.message); }
       }
-      if (failed.length) t.update({text: `Entry saved · ${ok} attached, ${failed.length} not attached`, sub: failed[0], err: true, icon: 'alert', duration: 10000,
-        action: 'Open Entry', onAction: () => { const it = K.S.items && K.S.items.find(x => x.id === eid); if (it) K.openExpense({item: it, focusAtt: true}); }});
-      else t.update({text: `${ok} receipt${ok > 1 ? 's' : ''} attached`, icon: 'check', duration: 3000});
+      if (failed.length) t.update({text: shared ? 'Items saved · shared bill not attached yet' : `Entry saved · ${ok} attached, ${failed.length} not attached`,
+        sub: failed[0], err: true, icon: 'alert', duration: 12000,
+        action: shared ? 'Retry bill' : 'Open Entry',
+        onAction: shared ? () => this.upload(groupId) : () => { const it = K.S.items && K.S.items.find(x => x.id === eid); if (it) K.openExpense({item: it, focusAtt: true}); }});
+      else t.update({text: shared ? 'Shared bill attached to all items' : `${ok} receipt${ok > 1 ? 's' : ''} attached`, icon: 'check', duration: 3000});
       expenseId = eid; await reload();
+      if (ok && afterUpload) afterUpload();
       return {ok, failed: failed.length};
     }
   };
+  return api;
 };
 
 /* ---------------- Viewer ---------------- */
 K.viewAttachments = function(items, start = 0, {onChange, readOnly = false} = {}){
   if (!items.length) return;
   $('.viewer')?.remove();
-  let i = Math.max(0, Math.min(start, items.length - 1)), zoom = false, confirm = false;
+  let i = Math.max(0, Math.min(start, items.length - 1)), zoom = false, confirm = false, busy = false;
   const v = document.createElement('div'); v.className = 'viewer'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Receipt viewer'); v.tabIndex = -1;
   const ret = document.activeElement;
   const close = () => { document.removeEventListener('keydown', key, true); v.classList.add('closing'); setTimeout(() => v.remove(), 160); ret && document.contains(ret) && ret.focus(); };
@@ -169,7 +187,7 @@ K.viewAttachments = function(items, start = 0, {onChange, readOnly = false} = {}
         <div class="vw-acts">
           ${img ? `<button type="button" class="vw-btn" data-zoom title="${zoom ? 'Fit to screen' : 'View original size'}">${ico.expand}<span>${zoom ? 'Fit' : 'Original'}</span></button>` : `<a class="vw-btn" href="${esc(src)}" target="_blank" rel="noopener" title="Open the PDF">${ico.expand}<span>Open</span></a>`}
           ${saved ? `<button type="button" class="vw-btn" data-dl title="Download the original">${ico.dl}<span>Download</span></button>
-          ${readOnly ? '' : `<label class="vw-btn" title="Replace with another file">${ico.swap}<span>Replace</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" hidden data-replace></label>
+          ${readOnly ? '' : `<button type="button" class="vw-btn" data-replace-picker aria-label="Replace receipt">${ico.swap}<span>Replace</span></button><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" hidden data-replace>
           <button type="button" class="vw-btn danger" data-rm title="Remove">${ico.trash}<span>Remove</span></button>`}` : ''}
           <button type="button" class="vw-btn icon" data-x aria-label="Close" title="Close (Esc)">${ico.x}</button></div></div>
       <div class="vw-stage ${zoom ? 'zoom' : ''}">
@@ -184,40 +202,198 @@ K.viewAttachments = function(items, start = 0, {onChange, readOnly = false} = {}
   const go = d => { i = (i + d + items.length) % items.length; zoom = false; confirm = false; draw(); };
   const key = e => {
     if (!document.contains(v)) return;
+    if (busy && ['Escape','ArrowLeft','ArrowRight'].includes(e.key)){ e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); confirm ? (confirm = false, draw()) : close(); }
     else if (e.key === 'ArrowLeft' && items.length > 1){ e.preventDefault(); e.stopPropagation(); go(-1); }
     else if (e.key === 'ArrowRight' && items.length > 1){ e.preventDefault(); e.stopPropagation(); go(1); }
   };
   document.addEventListener('keydown', key, true);
   v.addEventListener('click', async e => {
-    const t = e.target.closest('[data-x],[data-prev],[data-next],[data-zoom],[data-dl],[data-rm],[data-keep],[data-rm-yes]');
+    if (busy) return;
+    const t = e.target.closest('[data-x],[data-prev],[data-next],[data-zoom],[data-dl],[data-rm],[data-keep],[data-rm-yes],[data-replace-picker]');
     if (!t){ if (e.target === v || e.target.classList.contains('vw-stage')) close(); return; }
     if (t.hasAttribute('data-x')) close();
     else if (t.hasAttribute('data-prev')) go(-1);
     else if (t.hasAttribute('data-next')) go(1);
     else if (t.hasAttribute('data-zoom')){ zoom = !zoom; draw(); }
     else if (t.hasAttribute('data-dl')) saveOne(items[i]);
+    else if (t.hasAttribute('data-replace-picker')) $('[data-replace]', v).click();
     else if (t.hasAttribute('data-rm')){ confirm = true; draw(); }
     else if (t.hasAttribute('data-keep')){ confirm = false; draw(); }
-    else if (t.hasAttribute('data-rm-yes')){ const a = items[i]; await removeOne(a, onChange); items.splice(i, 1); confirm = false; if (!items.length) close(); else { i = Math.min(i, items.length - 1); draw(); } }
+    else if (t.hasAttribute('data-rm-yes')){
+      busy = true;
+      try {
+        if (!await removeOne(items[i], onChange)) return;
+        items.splice(i, 1); confirm = false;
+        if (!items.length) close();
+        else { i = Math.min(i, items.length - 1); draw(); v.focus(); }
+      } finally { busy = false; }
+    }
   });
   v.addEventListener('change', async e => {
-    if (!e.target.matches('[data-replace]')) return;
-    const f = e.target.files[0]; if (!f) return; const bad = check(f); if (bad) return K.toast({text: bad, err: true});
+    if (busy || !e.target.matches('[data-replace]')) return;
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; const bad = check(f); if (bad) return K.toast({text: bad, err: true});
     const old = items[i];
-    try { const g = touch() ? await compress(f) : f; const a = await send('attachment/' + encodeURIComponent(old.id) + '/replace', g, g.name);
-      items[i] = a; K.toast({text: 'Receipt replaced', sub: 'The old file is in Recently Deleted', icon: 'check'}); draw(); onChange && onChange(); K.refreshAtt && K.refreshAtt(); }
+    busy = true;
+    try { const a = await send('attachment/' + encodeURIComponent(old.id) + '/replace', f, f.name);
+      items[i] = a; K.toast({text: 'Receipt replaced', sub: 'The old file is in Recently Deleted', icon: 'check'}); draw(); $('[data-replace-picker]', v)?.focus(); onChange && onChange(); K.refreshAtt && K.refreshAtt(); }
     catch(err){ K.toast({text: err.message, err: true}); }
+    finally { busy = false; }
   });
   document.body.appendChild(v); draw(); v.focus();
+};
+
+/* ---------------- Group previously saved entries under one bill ---------------- */
+const newGid = () => {
+  try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, ''); } catch(e){}
+  let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s;
+};
+async function receiptsFor(ids){
+  const out = [];
+  await Promise.all(ids.map(async id => {
+    try { for (const a of (await req('expense/' + encodeURIComponent(id) + '/attachments')).items || []) out.push({aid: a.id, name: a.name, size: a.size, mime: a.mime, item: id}); } catch(e){}
+  }));
+  return out;
+}
+K.groupSelectedAsBill = async function(ids){
+  if (!K.S.led){ K.toast({text: 'Open a register first.', err: true}); return; }
+  ids = [...new Set(ids || [])];
+  if (ids.length < 2){ K.toast({text: 'Select two or more saved items first.', err: true}); return; }
+  const byId = new Map((K.S.items || []).map(x => [x.id, x]));
+  const items = ids.map(id => byId.get(id)).filter(Boolean);
+  if (items.length !== ids.length){ K.toast({text: 'Refresh the register and select the items again.', err: true}); return; }
+  K.selClear && K.selClear();   // the bar must not cover the sheet's buttons; ids are already captured
+  const cash = K.money || (n => String(n));
+  const lines = items.map(x => `<tr><td>${esc(x.description || '—')}</td><td class="r money">${cash(K.signed ? K.signed(x) : x.amount)}</td></tr>`).join('');
+  const atts = await receiptsFor(ids);
+  const receiptOpts = atts.map((a, i) => `<label class="grp-opt"><input type="radio" name="grpBill" value="${esc(a.aid)}"><span><b>${esc(a.name)}</b><small>Receipt saved on ${esc((byId.get(a.item) || {}).description || a.item)} · ${size(a.size)}</small></span></label>`).join('');
+  const sheet = K.openSheet(`
+    <div class="sheet group-bill-sheet" role="dialog" aria-modal="true" aria-labelledby="grpT">
+      <div class="sheet-head"><div><h2 id="grpT">Group Under One Bill</h2>
+        <div class="muted" style="font-size:13px;margin-top:3px">${items.length} saved items · one physical receipt</div></div>
+        <button type="button" class="icon-btn" data-close aria-label="Close">${ico.x}</button></div>
+      <div class="sheet-body">
+        <div class="sb-original"><span class="muted">These are already saved entries. Grouping only links them — their IDs, amounts, vouchers, quantities and history stay exactly as they are, and nothing is counted twice.</span></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th class="r">Amount</th></tr></thead><tbody>${lines}</tbody></table></div>
+        <div class="field" style="margin-top:12px"><label for="grpName">Bill name (optional)</label><input class="input" id="grpName" maxlength="60" value="One shared bill"></div>
+        <div class="sb-items-head" style="margin-top:12px"><b>Choose the one original receipt</b><span class="muted">optional — you can add it later</span></div>
+        <label class="grp-opt"><input type="radio" name="grpBill" value="" checked><span><b>No receipt yet</b><small>Link a saved receipt later from the shared bill</small></span></label>
+        ${receiptOpts}
+      </div>
+      <div class="sheet-foot"><span class="muted">No expense, payment or journal is created by grouping.</span><span class="spacer"></span>
+        <button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="grpCreate">Create Shared Bill</button></div>
+    </div>`);
+  $('#grpCreate', sheet).onclick = async () => {
+    const btn = $('#grpCreate', sheet); btn.disabled = true;
+    try {
+      const gid = newGid();
+      const voucher = ($('#grpName', sheet).value || '').trim() || 'One shared bill';
+      const made = await K.api('purchase-group/from-existing', {method: 'POST', body: JSON.stringify({id: gid, ledger_id: K.S.led.id, expense_ids: ids, voucher})});
+      const aid = $('input[name="grpBill"]:checked', sheet)?.value;
+      if (aid) await K.api('purchase-group/' + gid + '/reuse-bill', {method: 'POST', body: JSON.stringify({attachment_id: aid})});
+      K.closeSheet && K.closeSheet(); K.selClear && K.selClear(); K.refreshAtt && K.refreshAtt();
+      K.toast({text: 'Saved items grouped under one bill', sub: 'Amounts and entries are unchanged'});
+      K.openSharedBill && K.openSharedBill(gid);
+      return made;
+    } catch(e){ btn.disabled = false; K.toast({text: e.message || 'Could not create the shared bill.', err: true}); }
+  };
+};
+
+async function pickReceiptForGroup(gid, items){
+  const atts = await receiptsFor(items);
+  if (!atts.length){ K.toast({text: 'None of these items has a saved receipt yet. Add one to an item first.'}); return; }
+  const opts = atts.map((a, i) => `<label class="grp-opt"><input type="radio" name="pickBill" value="${esc(a.aid)}" ${i === 0 ? 'checked' : ''}><span><b>${esc(a.name)}</b><small>Saved on ${esc(a.item)} · ${size(a.size)}</small></span></label>`).join('');
+  const sheet = K.openSheet(`
+    <div class="sheet group-bill-sheet" role="dialog" aria-modal="true" aria-labelledby="pickT">
+      <div class="sheet-head"><div><h2 id="pickT">Choose One Original Receipt</h2><div class="muted" style="font-size:13px;margin-top:3px">The file is stored once and shared by every item</div></div>
+        <button type="button" class="icon-btn" data-close aria-label="Close">${ico.x}</button></div>
+      <div class="sheet-body">${opts}</div>
+      <div class="sheet-foot"><span class="muted">No file is copied or changed for the individual item.</span><span class="spacer"></span>
+        <button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="pickUse">Use This Receipt</button></div>
+    </div>`);
+  $('#pickUse', sheet).onclick = async () => {
+    const btn = $('#pickUse', sheet); btn.disabled = true;
+    try {
+      await K.api('purchase-group/' + gid + '/reuse-bill', {method: 'POST', body: JSON.stringify({attachment_id: $('input[name="pickBill"]:checked', sheet).value})});
+      K.closeSheet && K.closeSheet(); K.refreshAtt && K.refreshAtt(); K.openSharedBill && K.openSharedBill(gid);
+    } catch(e){ btn.disabled = false; K.toast({text: e.message || 'Could not link that receipt.', err: true}); }
+  };
+}
+
+/* ---------------- One shared bill, reachable from any member item ---------------- */
+K.openSharedBill = async function(gid){
+  if (!gid) return;
+  let g;
+  try { g = await req('purchase-group/' + encodeURIComponent(gid)); }
+  catch(err){ K.toast({text: err.message, err: true}); return; }
+  const cash = K.money || (n => String(n)), day = K.fdate || (s => s);
+  const rows = (g.items || []).map(x => `<tr>
+      <td><button type="button" class="link" data-open-item="${esc(x.id)}">${esc(x.description)}</button></td>
+      <td>${esc(x.category || '—')}</td><td class="r money">${cash(x.amount)}</td></tr>`).join('');
+  const bill = g.bill;
+  const sheet = K.openSheet(`
+    <div class="sheet shared-bill-sheet" role="dialog" aria-modal="true" aria-labelledby="sbTitle">
+      <div class="sheet-head"><div><h2 id="sbTitle">Shared Bill / Receipt</h2>
+        <div class="muted" style="font-size:13px;margin-top:3px">Voucher ${esc(g.voucher || '—')} · ${esc(day(g.date))} · ${g.item_count || 0} items</div></div>
+        <button type="button" class="icon-btn" data-close aria-label="Close">${ico.x}</button></div>
+      <div class="sheet-body">
+        <div class="sb-total"><div><div class="faint" style="font-size:12px">Purchase group total</div>
+          <div class="vtotal money">${cash(g.total || 0)}</div></div>
+          <span class="muted">Recorded once as the individual items below. No second expense was posted.</span></div>
+        <div class="sb-original">
+          ${bill ? `<button type="button" class="sb-thumb" id="sbView" aria-label="View original bill">
+              ${bill.mime && bill.mime.startsWith('image/') ? `<img alt="" src="${thumbUrl(bill)}">` : `<span class="att-pdf">${ico.pdf}</span>`}
+              <span><b>${esc(bill.name)}</b><small>${size(bill.size)} · original file</small></span></button>`
+            : `<div class="sb-missing">No original bill is attached yet.
+                 <button type="button" class="btn sm" id="sbPick" style="margin-top:8px">Use a receipt from these items</button>
+                 <div class="muted" style="font-size:12px;margin-top:10px">or upload a new one for this shared bill:</div>
+                 <div id="sbAddBill" style="margin-top:6px"></div></div>`}
+        </div>
+        <div class="sb-items-head"><b>Items in this purchase</b><span class="muted">open any line to view or edit it</span></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Category</th><th class="r">Amount</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="3">No active items in this group.</td></tr>'}</tbody>
+          <tfoot><tr><td colspan="2">Group total</td><td class="r money">${cash(g.total || 0)}</td></tr></tfoot></table></div>
+      </div>
+      <div class="sheet-foot"><span class="muted">One original bill · shared by ${g.item_count || 0} items · stored once</span>
+        <span class="spacer"></span><button type="button" class="btn sm" id="sbUngroup">Ungroup</button><button type="button" class="btn" data-close>Close</button></div>
+    </div>`);
+  const view = $('#sbView', sheet);
+  if (view) view.onclick = () => K.viewAttachments([bill], 0, {readOnly: true});
+  const pick = $('#sbPick', sheet);
+  if (pick) pick.onclick = () => pickReceiptForGroup(gid, (g.items || []).map(x => x.id));
+  const addHost = $('#sbAddBill', sheet);
+  if (addHost && K.attachSection) K.attachSection(addHost, {groupId: gid, single: true, autoUpload: true, label: 'Add Shared Bill',
+    afterUpload: () => { K.closeSheet && K.closeSheet(true); K.refreshAtt && K.refreshAtt();
+      // Wait for the sheet-close animation before reopening, otherwise the viewer re-renders stale.
+      setTimeout(() => K.openSharedBill && K.openSharedBill(gid), 250); }});
+  const ungroup = $('#sbUngroup', sheet);
+  if (ungroup) ungroup.onclick = async () => {
+    if (!window.confirm('Ungroup these items? Every entry, amount and the receipt stays exactly as it is — only the shared link is removed.')) return;
+    ungroup.disabled = true;
+    try {
+      await K.api('purchase-group/' + encodeURIComponent(gid) + '/ungroup', {method: 'POST', body: '{}'});
+      K.closeSheet && K.closeSheet(); K.refreshAtt && K.refreshAtt();
+      K.toast({text: 'Items ungrouped', sub: 'All entries and the receipt are unchanged'});
+    } catch(e){ ungroup.disabled = false; K.toast({text: e.message || 'Could not ungroup these items.', err: true}); }
+  };
+  $$('[data-open-item]', sheet).forEach(b => b.onclick = () => {
+    const it = K.S.items && K.S.items.find(x => x.id === b.dataset.openItem);
+    if (it) { K.closeSheet && K.closeSheet(); K.openExpense({item: it}); }
+    else K.toast({text: 'Refresh the register and try again.', err: true});
+  });
+  $('.qp-preview-body, .sheet-body', sheet)?.focus?.({preventScroll: true});
 };
 
 /* ---------------- Register: paperclip opens the receipts of that entry ---------------- */
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-att]'); if (!b) return;
   e.preventDefault(); e.stopPropagation();
-  try { const items = await list(b.dataset.att); if (!items.length) return K.toast({text: 'No receipts attached'});
-    K.viewAttachments(items, 0, {onChange: () => K.refreshAtt && K.refreshAtt()}); }
+  try {
+    const item = K.S.items && K.S.items.find(x => x.id === b.dataset.att);
+    if (item && item.shared_group && item.shared_group.id) return K.openSharedBill(item.shared_group.id);
+    const items = await list(b.dataset.att); if (!items.length) return K.toast({text: 'No receipts attached'});
+    K.viewAttachments(items, 0, {onChange: () => K.refreshAtt && K.refreshAtt()});
+  }
   catch(err){ K.toast({text: err.message, err: true}); }
 }, true);
 

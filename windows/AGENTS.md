@@ -5,7 +5,11 @@
 ## The product in one paragraph
 KharchaBook Lite is a **private, offline-first Windows expense register** built to replace the owner's daily construction Plot/project and General/Home Excel bookkeeping workflow, **not** to replicate Microsoft Excel or grow into an ERP. It also offers optional same-Wi-Fi phone access, receipt photo/PDF attachments, professional PDF statements, original-format Excel import/export, backups and signed installer updates. The owner is a non-developer; favor reliable, fast, familiar workflows and Roman Urdu explanations over new modules. Keep it separate from the unrelated **Construction Brain** project.
 
+## Current direction and where to start (2026-11-20)
+The owner now wants QuickBooks-like accounting coverage that stays easy for a non-accountant (see the repository-root `docs/MASTER_GOAL.md`). Before any work, read the repository-root `docs/TRACKER.md` (task status: update it after every step) and, for any release, follow the repository-root `docs/RELEASE_RUNBOOK.md` exactly.
+
 ## Non-negotiable rules
+0. **Don't break what already works.** New work must not break the existing UI/UX or any feature that is already built: no redesign, no moved, renamed or removed controls, no changed behaviour of existing features. Add new things beside them in the existing style. Every test that passed before must still pass.
 1. **Audit the existing code first.** Different AIs have repeatedly proposed already-built features. Confirm presence/absence by looking at code and tests; cite the relevant module/function in reports. No speculative rewrites.
 2. **Do not change user data without explicit approval.** Work on isolated test databases. Never rewrite existing amounts, quantities, dates, voucher numbers, descriptions or attachments; do not remove suspected demo/test expenses on your own.
 3. **Financial correctness over cosmetics.** Preserve debit/credit adjustment signs, true running balances, period brought-forward and closing amounts, and the *unchanged original full-register Excel layouts*. Never sum cumulative running-balance cells as spending.

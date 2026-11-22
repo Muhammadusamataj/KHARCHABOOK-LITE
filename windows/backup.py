@@ -12,6 +12,8 @@ import store,attachments
 
 FORMAT='kharchabook-backup';FORMAT_VERSION=2      # 2 = may contain attachments/ (v2.3)
 MAX_UPLOAD=300*1024*1024
+# Accounting tables counted in a backup manifest and in restore inspection (same list for both).
+ACCOUNTING_COUNT_TABLES=('accounts','parties','journals','opening_balances','receivable_invoices','receivable_receipts','credit_notes','cash_bank_accounts','cash_bank_transfers','bank_statement_lines','bank_recon_matches')
 
 class BackupError(Exception):pass
 class PasswordRequired(BackupError):pass
@@ -118,6 +120,10 @@ def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_roo
    if msg!='ok':raise BackupError('The database failed its integrity check, backup not written: '+msg)
    if not store.is_kharchabook_db(c):raise BackupError('The selected database is not a KharchaBook database.')
    s=summarize(c);schema=c.execute('PRAGMA user_version').fetchone()[0]
+   acct={}
+   for table in ACCOUNTING_COUNT_TABLES:
+    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+     acct[table]=c.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
    dbid=store.get_meta(c,'db_id','') if store.cols(c,'app_meta') else ''
    refs=attachments.referenced(c)
    ndocs=c.execute('SELECT count(*) FROM project_documents WHERE deleted_at IS NULL').fetchone()[0] if store.cols(c,'project_documents') else 0
@@ -154,7 +160,7 @@ def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_roo
      if h.hexdigest()!=r['sha256']:raise BackupError(f'A receipt file has changed or is damaged ({r["sha256"][:12]}…), so the backup was not written. Open Settings › Data & History › Check Receipts.')
      files.append({'sha256':r['sha256'],'ext':r['ext'],'size':n});total+=n
     manifest={'format':FORMAT,'format_version':FORMAT_VERSION,'app_version':app_version,'schema_version':schema,'db_id':dbid,
-              'created_at':store.now(),'reason':reason,'computer':socket.gethostname(),'counts':{'ledgers':s['ledgers'],'expenses':s['expenses'],'attachments':nrows},
+              'created_at':store.now(),'reason':reason,'computer':socket.gethostname(),'counts':{'ledgers':s['ledgers'],'expenses':s['expenses'],'attachments':nrows,**acct},
               'registers':s['registers'],'sha256':sha256(snap),'size':snap.stat().st_size,
               'attachments':{'count':nrows,'files':len(files),'bytes':total,'list':files}}
     if ndocs:manifest['counts']['documents']=ndocs
@@ -259,7 +265,11 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
   if manifest and manifest.get('counts') and manifest['counts'].get('expenses')!=s['expenses']:
    raise BackupError('This backup is incomplete: it should contain %s entries but has %s.'%(manifest['counts'].get('expenses'),s['expenses']))
   info=manifest or {'format':'raw-sqlite','created_at':datetime.datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec='seconds'),'computer':'','app_version':'older version'}
-  info=dict(info);info['counts']={'ledgers':s['ledgers'],'expenses':s['expenses']};info['registers']=s['registers']
+  acct={}
+  for table in ACCOUNTING_COUNT_TABLES:
+   if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+    acct[table]=c.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
+  info=dict(info);info['counts']={'ledgers':s['ledgers'],'expenses':s['expenses'],**acct};info['registers']=s['registers']
   info['db_id']=store.get_meta(c,'db_id','') if not manifest else manifest.get('db_id','')
   info['branding']=store.get_meta(c,'branding',None);info['prefs']=store.get_meta(c,'prefs',None)
   info.pop('attachments',None)
@@ -371,7 +381,7 @@ def merge_categories(cur,inc,source='restore'):
   cur.execute('INSERT INTO categories(id,scope,name,parent_id,sort,active,builtin,created_at) VALUES (?,?,?,?,?,?,?,?)',(r['id'],r['scope'],r['name'],parent,r['sort'],r['active'],r['builtin'],r['created_at']));n+=1
  return n
 
-def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_deleted=False,source='restore',conflicts_default='keep',inc_att_root=None,live_att_root=None):
+def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_deleted=False,source='restore',conflicts_default='keep',inc_att_root=None,live_att_root=None,include_payables=False,include_accounting=False,include_receivables=False,include_credits=False,include_cashbank=False,include_bankrecon=False,include_recurring=False,include_purchase_groups=False):
  """conflicts: 'keep' | 'theirs' | {entry_id: 'keep'|'theirs'} (per entry, default keep)."""
  batch='merge-'+uuid.uuid4().hex[:10];full=plan['_full'];lmap=dict(plan['_lmap']);added=0;updated=0;new_regs=0
  cats=merge_categories(cur,inc,source)
@@ -430,6 +440,23 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   if amount is not None:
    store.set_meta(cur,key,amount)
    store.hist(cur,'import','plot_budget',target,target,'Overall project budget brought in from backup',after={'target':amount},batch=batch,source=source)
+ # Head budgets per account head (additive: keep local values, bring in missing heads)
+ for incoming,target in lmap.items():
+  if not target:continue
+  key=project_file.HEAD_BUDGET_PREFIX+target
+  local=store.get_meta(cur,key)
+  incoming_heads=store.get_meta(inc,project_file.HEAD_BUDGET_PREFIX+incoming)
+  if not isinstance(incoming_heads,dict):continue
+  if not isinstance(local,dict):local={}
+  added={}
+  for aid,amount in incoming_heads.items():
+   if not isinstance(aid,str):continue
+   if type(amount) is not int or not 0<=amount<=1_000_000_000_000:continue
+   if aid in local:continue
+   local[aid]=amount;added[aid]=amount
+  if added:
+   store.set_meta(cur,key,local)
+   store.hist(cur,'import','head_budget',target,target,'Head budgets brought in from backup',after=added,batch=batch,source=source)
  for incoming,target in lmap.items():
   if not target:continue
   key=project_file.COMMITMENT_PREFIX+target
@@ -451,8 +478,55 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
    store.set_meta(cur,key,{**saved,**added_agreements})
    store.hist(cur,'import','plot_commitment',target,target,'Contractor agreements brought in from backup',
               after=added_agreements,batch=batch,source=source)
+ payable_result={}
+ if include_payables:
+  import payables
+  payable_result=payables.merge(cur,inc,lmap,expense_map,batch,source)
+ receivables_result={}
+ accounting_result={}
+ if include_accounting:
+  import accounting
+  accounting_result=accounting.merge(cur,inc,batch,source)
+ if include_receivables:
+  import receivables
+  receivables_result=receivables.merge(cur,inc,lmap,batch,source)
+ credits_result={}
+ if include_credits:
+  import credits
+  credits_result=credits.merge(cur,inc,lmap,batch,source)
+ cashbank_result={}
+ if include_cashbank:
+  import cashbank
+  cashbank_result=cashbank.merge(cur,inc,lmap,batch,source)
+ bankrecon_result={}
+ if include_bankrecon:
+  import bankrecon
+  bankrecon_result=bankrecon.merge(cur,inc,lmap,batch,source)
  docs=project_file.merge(cur,plan.get('_documents',{'new':[]}),lmap,expense_map,batch,source)
- att=merge_attachments(cur,inc,inc_att_root,live_att_root or attachments.STORE,batch,source,expense_map) if inc_att_root else 0
+ # Merge group metadata before receipt rows so a shared bill keeps its stable
+ # attachment id and is recognised as a group-owned receipt.
+ group_result={};group_owners={}
+ if include_purchase_groups:
+  import purchase_groups
+  group_plan=purchase_groups.merge_plan(cur,inc,lmap,expense_map)
+  group_result=purchase_groups.merge(cur,inc,group_plan,source)
+  group_owners={purchase_groups.OWNER+g['id']:g['ledger_id'] for g in group_plan['add'] if g.get('attachment_id')}
+ att=merge_attachments(cur,inc,inc_att_root,live_att_root or attachments.STORE,batch,source,expense_map,group_owners) if inc_att_root else 0
+ # Copy "Paid from" choices (expense/register). Map merged targets; keep local choices when set.
+ import accounting as _acct
+ for incoming_lid,target_lid in lmap.items():
+  if not target_lid: continue
+  dkey=_acct.PAID_DEFAULT_PREFIX+target_lid
+  if store.get_meta(cur,dkey) is None:
+   val=store.get_meta(inc,_acct.PAID_DEFAULT_PREFIX+incoming_lid)
+   if val is not None: store.set_meta(cur,dkey,val)
+ for row in inc.execute('SELECT id FROM expenses'):
+  incoming_eid=row['id']; target_eid=expense_map.get(incoming_eid,incoming_eid)
+  if not store.get_expense(cur,target_eid): continue
+  ekey=_acct.PAID_FROM_PREFIX+target_eid
+  if store.get_meta(cur,ekey) is None:
+   val=store.get_meta(inc,_acct.PAID_FROM_PREFIX+incoming_eid)
+   if val is not None: store.set_meta(cur,ekey,val)
  # Merge only previously unseen milestones/diary entries; never overwrite local corrections.
  import kb_schedule
  for incoming,target in lmap.items():
@@ -476,9 +550,21 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   if added_schedule:
    store.set_meta(cur,kb_schedule.PREFIX+target,local)
    store.hist(cur,'import','construction_schedule',target,target,'Construction timeline brought in from backup',after=added_schedule,batch=batch,source=source)
+ recurring_result={}
+ if include_recurring:
+  import recurring
+  rec=recurring.merge_plan(cur,inc,lmap)
+  add=[]
+  for item in rec.get('add',[]):
+   lid=item.get('ledger_id')
+   if lid and store.get_ledger(cur,lid): add.append(item)
+  if add:
+   store.set_meta(cur,recurring.KEY,recurring.read(cur)+add)
+  recurring_result={'recurring_added':len(add),'recurring_conflicts':len(rec.get('conflicts',[])),
+                   'recurring_at_limit':rec.get('at_limit',0),'recurring_unreadable':rec.get('unreadable',False)}
  c=plan['counts']
  store.hist(cur,'import','backup',batch,None,f'Merged backup: {new_regs} registers and {added} entries added, {updated} updated'+(f', {att} receipts' if att else ''),batch=batch,source=source)
- return {'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
+ return {**payable_result,**accounting_result,**receivables_result,**credits_result,**cashbank_result,**bankrecon_result,**recurring_result,**group_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
          'skipped_same':c['same'],'skipped_duplicates':0 if include_duplicates else c['duplicate'],
          'skipped_deleted':0 if include_deleted else c['deleted_here'],'conflicts_kept':kept,'attachments_added':att,'documents_added':docs,'document_conflicts_kept':plan.get('document_conflicts',0)}
 
@@ -496,17 +582,19 @@ def import_attachment_files(inc,inc_root,live_root,only=None,lenient=False):
   attachments.put_file(src,r['ext'],live_root,expect_sha=r['sha256']);n+=1
  return n
 
-def merge_attachments(cur,inc,inc_root,live_root,batch,source='restore',expense_map=None):
+def merge_attachments(cur,inc,inc_root,live_root,batch,source='restore',expense_map=None,group_owners=None):
  """Add incoming attachment records (matched by permanent id: a second merge adds nothing)
- for entries that exist here after the merge. Files are copied first, then rows inserted."""
+ for entries that exist here after the merge. Files are copied first, then rows inserted.
+ group_owners maps `group:<id>` -> ledger id for opt-in purchase-group merges."""
  if not (attachments.has_table(cur) and attachments.has_table(inc)):return 0
  have={r[0] for r in cur.execute('SELECT id FROM attachments')}
  avail=lambda r:attachments.file_path(r['sha256'],r['ext'],inc_root).exists() or attachments.file_path(r['sha256'],r['ext'],live_root).exists()
- todo=[];expense_map=expense_map or {}
+ todo=[];expense_map=expense_map or {};group_owners=group_owners or {}
  for raw in inc.execute('SELECT * FROM attachments ORDER BY created_at,rowid'):
   r=dict(raw);r['expense_id']=expense_map.get(r['expense_id'],r['expense_id'])
   doc_owner=r['expense_id'].startswith('document:') and cur.execute('SELECT 1 FROM project_documents WHERE id=? AND attachment_id=?',(r['expense_id'][9:],r['id'])).fetchone()
-  if r['id'] not in have and (store.get_expense(cur,r['expense_id']) or doc_owner) and avail(r):todo.append(r)
+  group_ledger=group_owners.get(r['expense_id'])
+  if r['id'] not in have and (store.get_expense(cur,r['expense_id']) or doc_owner or group_ledger) and avail(r):todo.append(r)
  if not todo:return 0
  import_attachment_files(inc,inc_root,live_root,{r['sha256'] for r in todo},lenient=True)
  for r in todo:
@@ -514,7 +602,8 @@ def merge_attachments(cur,inc,inc_root,live_root,batch,source='restore',expense_
               (r['id'],r['expense_id'],r['sha256'],r['ext'],r['name'],r['mime'],r['size'],r['width'],r['height'],r['created_at'],r['deleted_at'],r.get('source') or 'restore',batch))
   if not r['deleted_at'] and not r['expense_id'].startswith('document:'):
    x=store.get_expense(cur,r['expense_id'])
-   store.hist(cur,'create','attachment',r['id'],x['ledger_id'],f"Receipt “{r['name']}” added from backup",after={'id':r['id'],'expense_id':r['expense_id'],'name':r['name']},batch=batch,source=source)
+   lid=x['ledger_id'] if x else group_owners.get(r['expense_id'])
+   if lid:store.hist(cur,'create','attachment',r['id'],lid,f"Receipt “{r['name']}” added from backup",after={'id':r['id'],'expense_id':r['expense_id'],'name':r['name']},batch=batch,source=source)
  return sum(1 for r in todo if not r['deleted_at'])
 
 def drop_rows_without_files(c,live_root,source='restore'):

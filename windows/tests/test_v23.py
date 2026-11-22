@@ -96,7 +96,14 @@ class V23(unittest.TestCase):
   h=[x for x in e.get('/api/deleted')[1]['items'] if x['entity']=='expense'][0];e.post(f"/api/history/{h['id']}/restore")
   self.assertEqual({x['id']:x['att'] for x in e.get('/api/ledger/'+lid)[1]['items']}[a],2)
   # restart (new process on the same data folder)
-  home=e.home;e.close();self.envs.remove(e)
+  keep=os.environ.get('KB_KEEP_TEST_HOME')
+  os.environ['KB_KEEP_TEST_HOME']='1'
+  try:e.close()
+  finally:
+   if keep is None:os.environ.pop('KB_KEEP_TEST_HOME',None)
+   else:os.environ['KB_KEEP_TEST_HOME']=keep
+  home=e.home;self.envs.remove(e)
+  self.addCleanup(lambda h=home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True))
   os.environ['KHARCHABOOK_HOME']=str(home);e2=Env.__new__(Env);e2.home=home
   for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book'):sys.modules.pop(m,None)
   import app;e2.app=app;app.setup();e2.start();self.envs.append(e2)
@@ -263,13 +270,21 @@ class V23(unittest.TestCase):
 
  def test_migration_v3_to_v4_keeps_everything(self):
   e=self.env();lid,a,b=self.setup_book(e)
-  db=e.home/'kharchabook.sqlite3';e.close();self.envs.remove(e)
+  keep=os.environ.get('KB_KEEP_TEST_HOME')
+  os.environ['KB_KEEP_TEST_HOME']='1'
+  try:e.close()
+  finally:
+   if keep is None:os.environ.pop('KB_KEEP_TEST_HOME',None)
+   else:os.environ['KB_KEEP_TEST_HOME']=keep
+  self.envs.remove(e)
+  self.addCleanup(lambda h=e.home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True))
+  db=e.home/'kharchabook.sqlite3'
   c=sqlite3.connect(db);c.execute('DROP TABLE attachments');c.execute('PRAGMA user_version=3');c.commit()
   before=c.execute('SELECT * FROM expenses ORDER BY id').fetchall();c.close()
   os.environ['KHARCHABOOK_HOME']=str(e.home)
   for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates'):sys.modules.pop(m,None)
   import app;app.setup();self.assertIsNone(app.SAFE_MODE)
-  c=sqlite3.connect(db);self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],5)
+  c=sqlite3.connect(db);self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],app.store.SCHEMA_VERSION)
   self.assertEqual(c.execute('SELECT * FROM expenses ORDER BY id').fetchall(),before)
   self.assertTrue(list((e.home/'Backups'/'Safety').glob('Before upgrade (data v3)*')))
 

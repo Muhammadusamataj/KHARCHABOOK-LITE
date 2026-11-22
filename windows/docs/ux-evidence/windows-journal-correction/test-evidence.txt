@@ -1,0 +1,52 @@
+Windows journal correction — focused verification (2026-11-19)
+Branch: codex/windows-journal-correction
+Base: codex/windows-project-reporting @ 3f09f5d (schema 12, unchanged)
+Data: disposable loopback SQLite under C:/Users/abc/AppData/Local/Temp/opencode/kb-journalcorrection-e2e
+Browser: installed Microsoft Edge, headless, 1280x720 and 480x620
+
+PASS python -m py_compile journalcorrection.py projectreport.py balancesheet.py profitloss.py trialbalance.py app.py
+PASS node --check static/accounting.js static/app.js static/features.js static/bankrecon.js static/cashbank.js static/credits.js static/receivables.js
+PASS python -m unittest test_journalcorrection test_projectreport test_balancesheet test_profitloss test_trialbalance test_accounting test_payables test_receivables test_credits test_cashbank test_bankrecon
+  Ran 82 tests, OK (~75s)
+  - test_journalcorrection.py 11/11: an empty register lists no journals; an
+    invoice journal is listed with its exact two posted lines; ledger, date,
+    source-kind and review filters select the right journals; a reversal posts
+    compensating lines with every debit and credit swapped, is marked for
+    review and leaves the original journal lines untouched; the account ledger
+    reconciles back to zero (equal debit/credit totals) once reversed; a bill
+    journal reverses without touching the bill; the same operation ID replays
+    without a second reversal; a second reversal with a new ID is rejected; a
+    reversal cannot itself be reversed; the register is read-only and validates
+    dates, IDs and reason length; and no figure is invented or inferred.
+  - test_projectreport.py 10/10, test_balancesheet.py 10/10, test_profitloss.py
+    6/6, test_trialbalance.py 5/5, test_accounting.py 7/7, test_payables.py 8/8,
+    test_receivables.py 8/8, test_credits.py 6/6, test_cashbank.py 5/5,
+    test_bankrecon.py 6/6 unchanged.
+PASS QP_DISPOSABLE=1 node tests/e2e_journalcorrection.cjs
+  The Edge workflow script is committed at windows/tests/e2e_journalcorrection.cjs
+  and was re-run from that committed path against a fresh disposable database to
+  produce the screenshot below (node --check on the committed script also clean).
+  PASS Edge Journal Correction UI: exact journal lines, compensating reversal,
+  review flag, original untouched, account ledger reconciles to zero,
+  register-menu reachability, sheet reversal, no-register-change and
+  narrow-window layout
+  - seeded a Rs 5,000 customer invoice, reversed it and proved the account
+    ledger returned to zero; seeded a Rs 3,000 invoice and a Rs 1,200 supplier
+    bill for the UI test
+  - register-menu entry reaches the screen for the current register; corrected
+    journals are flagged and their Reverse action is disabled; an uncorrected
+    journal offers an enabled Reverse action
+  - the reversal sheet requires a review reason, posts a compensating reversal
+    and flags the journal corrected; a corrected journal cannot be reversed
+    again
+  - reversing journals never changed the expense register; no page errors were
+    observed; the 480px narrow-window layout had zero horizontal page overflow
+
+No schema change: the journals table already carries source kind, source ID,
+op ID, needs_review and reversal_of. This is a read-only register plus an
+append-only compensating journal over the existing journal source; no migration
+or rollback drill was required. No package, signing, new version, release
+publication, live installation, production-data change or merge was performed.
+Schema remains 12 on this isolated branch; the published 2.6.14 release and
+Android remain unchanged and outside this draft. Android acceptance stays with
+Kiro.
