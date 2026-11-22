@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-import store,attachments
+import store,attachments,insights_snapshot
 
 PROTOCOL=1;MIN_PROTOCOL=1
 PAIR_SECONDS=600
@@ -36,6 +36,7 @@ PIN_ATTEMPTS=5
 CHUNK_MAX=600_000              # bytes of receipt data per request (before base64)
 RESERVE_MAX=10                 # unused reserved voucher numbers per register per phone
 MAX_OPS=200
+MAX_INSIGHTS_BYTES=2_500_000      # keep sealed snapshots below the phone-access body limit
 
 class SyncError(Exception):
  def __init__(self,code,http=400,msg=''):
@@ -319,7 +320,16 @@ class Engine:
   if route=='file_chunk':return self._file_chunk(b)
   if route=='apk_manifest':return self._apk_manifest()
   if route=='apk_chunk':return self._apk_chunk(b)
+  if route=='insights_snapshot':return self._insights_snapshot(b)
   raise SyncError('unknown_route')
+ def _insights_snapshot(self,b):
+  # Additive, authenticated, read-only. Old phones never call it; old Windows returns unknown_route.
+  view=str(b.get('view') or '')
+  with self.connect() as c:
+   out=insights_snapshot.build(c,view,b,self.version,self.server_id(),self.epoch(),PROTOCOL)
+  raw=json.dumps(out,ensure_ascii=False,separators=(',',':')).encode()
+  if len(raw)>MAX_INSIGHTS_BYTES:raise SyncError('snapshot_too_large',413,'The phone snapshot is too large; narrow the report on Windows first.')
+  return out
  def _files_list(self,b):
   lid=str(b.get('ledger_id') or '')
   eid=str(b.get('expense_id') or '')
