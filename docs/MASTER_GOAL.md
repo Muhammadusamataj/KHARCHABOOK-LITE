@@ -17,7 +17,9 @@ This is a verified release and owner-confirmation update, not a claim that the e
 | Released | **Windows 2.7.10**, signed sequence **37**, schema 12; Android 1.0.9 unchanged byte-for-byte. Existing accounting foundation and professional reports remain present. 2.7.8 shipped Shared Bill (multi-line + safe post-hoc group/ungroup), per-entry Cash/Bank review and simple unpaid/partial-purchase entry; 2.7.9 fixed no-receipt Shared Bill clip/viewer (PR #70); 2.7.10 fixed the false "1 receipt" export count for bill-less Shared Bills (PR #73). |
 | Owner-confirmed | On **2026-11-22**, owner confirmed **2.7.10 installed and daily use working** ("Haan, confirm hai") — scope limited to install + daily use. Earlier 2.7.9 confirmation covered install + Shared Bill clip/viewer only. Neither covers every upload workflow, all reports, Android sync or full accountant review. |
 | Still to resolve / verify | **Fully unpaid supplier bill with a pending receipt** is addressed in **PR #74, tested but open/unreleased** (`ff6bd19` + `96a4b35`): bill-owned receipt + auto-attach on first real payment, receipts-ZIP export fix, reversal/unlink trace and accountant handover tests. Do not merge/publish until owner lifts the hold. Real-phone Android sync and real-books accountant review are not independently confirmed — see `docs/ANDROID_SYNC_ACCEPTANCE.md`. Missing payment sources, classification or opening balances must remain reviewable. Optional accounting-header tooltips are low priority. |
-| Deferred or separate scope | Full item-master/valuation, purchase orders, desktop multi-user roles, Android accountant summaries (Kiro) not completed as part of this daily-entry release. Tax and multi-currency explicitly owner-deferred. No claims of full QuickBooks coverage. |
+| Deferred or separate scope | Full item-master/valuation, purchase orders, desktop multi-user roles, Android accountant summaries (not completed; OpenCode owns future Android implementation) as part of this daily-entry release. Tax and multi-currency explicitly owner-deferred. No claims of full QuickBooks coverage. |
+
+**Current development ownership (2026-11-22): OpenCode alone owns all Windows and Android engineering.** The owner explicitly said 'kiro ni opencode kry ga sb'. This supersedes all earlier Android/Kiro assignment notes in dated sections. Ownership does not imply Android 1.0.9 has been updated, real-phone sync is verified, or any deferred feature is approved.
 
 ## Mission
 
@@ -25,7 +27,7 @@ After completing the current approved update, develop KharchaBook into a fuller 
 
 ## Current delivery comes first
 
-Complete and verify the existing approved Windows integration and account/party ledger update before starting the expanded roadmap. Reconcile the current branch, PR and release status from actual source. Preserve the original feature branches and work in progress. OpenCode is handling account/party ledger development and Kiro owns Android acceptance and Android-specific fixes. Coordinate through the handoff before touching their work.
+Complete and verify the existing approved Windows integration and account/party ledger update before starting the expanded roadmap. Reconcile the current branch, PR and release status from actual source. Preserve the original feature branches and work in progress. OpenCode owns both Windows and Android development, including account/party ledgers, Android sync/feature work, acceptance coordination and fixes, per the owner's 2026-11-22 reassignment. Prior Kiro ownership is historical only. Follow the current handoff and independently verified release/compatibility gates.
 
 ## Accounting roadmap
 

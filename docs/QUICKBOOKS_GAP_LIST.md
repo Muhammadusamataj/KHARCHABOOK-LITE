@@ -2,6 +2,8 @@
 
 > **Current release reconciliation — 2026-11-22:** main Windows **2.7.10**, signed seq **37**, schema 12, **owner-confirmed for installation and daily use only**. 2.7.9 was owner-confirmed for install + Shared Bill paperclip/viewer; that does not cover every receipt or professional-accountant workflow. PR #74 (unpaid-bill receipt) is tested but **open/unreleased**. The dated 2026-11-20 / 2.7.1 table below remains historical; use the reconciled status table here.
 
+**Updated engineering ownership (2026-11-22): OpenCode handles BOTH Android and Windows.** Earlier Kiro references are dated history, not active assignments. Android 1.0.9 has no newly verified APK; real-phone sync test still pending. PR #74 release hold remains unchanged.
+
 ## Reconciled per-area status — 2026-11-22
 
 | Area | Status now | Evidence / note |
@@ -17,7 +19,7 @@
 | Bank statement CSV import | **released 2.7.3** | Preview/confirm, evidence-only, no auto-match/posting (F3), PR #40. |
 | User roles/permissions + audit log view | **audit log released 2.7.5; roles/permissions missing** | Read-only audit log over existing history, PR #45. No desktop multi-user/role model. |
 | Multi-currency | **missing (deferred by owner)** | Owner choice M-No (2026-11-21). Do not build without new explicit approval. |
-| Android read-only summaries | **missing / coordinate with Kiro** | Not in this repo scope. Reuse existing read-only Windows summary APIs; Android owned by Kiro. |
+| Android read-only summaries | **missing / OpenCode Android owner** | Not yet implemented/verified in Android 1.0.9. Owner reassigned all Windows/Android development to OpenCode on 2026-11-22; scope still follows product approvals. Reuse existing read-only Windows summary APIs where appropriate, without inventing accounting facts. |
 | Per-entry "paid from" review in Summary | **released 2.7.8** | PR #61 merged: Mera Hisaab lets owner confirm unresolved Cash/Bank sources one by one; unresolved details are not guessed. |
 | Shared bill (multiple items, one physical receipt + grouping saved entries) | **released 2.7.8, viewer fix 2.7.9; limited owner-confirmed** | PRs #60/#62/#65 support exact group membership and safe ungroup; PR #70 fixes paperclip/viewer and upload for groups with no receipt yet. Owner confirmed clip/viewer in 2.7.9, not all uploads. |
 

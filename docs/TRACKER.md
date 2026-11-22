@@ -10,6 +10,14 @@ Status words: `todo` · `doing` · `done (tested)` · `released` · `owner-confi
 3. Never touch live data (`I:/KharchaBook_Data`, the installed app in `I:\KharchaBook Lite`). Use disposable data only.
 4. Releases follow `docs/RELEASE_RUNBOOK.md`. **Standing publish approval (2026-11-21):** publish automatically only when every runbook check passes (all tests, Sandbox upgrade PASS, live-feed sequence = live+1, version consistent). If any check fails, do not sign/publish; stop and report. After publish erify_public_release.py must PASS or report at once.
 
+## Owner instruction — 2026-11-22: OpenCode owns ALL KharchaBook development
+
+Owner explicitly corrected the assignment: **'kiro ni opencode kry ga sb'** — Kiro is not the Android owner. **OpenCode is the single responsible developer for both Windows and Android**: code, cross-platform compatibility, security, tests, bug fixes, packaging/release evidence and documentation. Existing dated Kiro assignments below are HISTORICAL and superseded.
+
+**Immediate Android priority:** audit the actual Android 1.0.9 source/build pipeline and current functionality, fix verified sync/entry/receipt defects, prepare a compatible Android candidate using disposable data, run regression + bidirectional sync/retry/idempotency/security tests, and produce real-phone acceptance steps/evidence. Work from the current Windows 2.7.10 signed baseline. Phone hardware evidence is PENDING until actually obtained; do not pretend OpenCode can physically test an unavailable device.
+
+**Safety:** Windows remains authoritative; never duplicate financial postings or invent Cash/Bank/balances. Preserve signed releases, original IDs/vouchers/receipt bytes/backup history. No live-data or installed-app modification without separate permission. PR #74 remains OPEN/UNRELEASED on explicit owner hold; do not merge, sign or publish it. Tax and multi-currency remain owner-deferred. Work autonomously on independent safe tasks without repetitive approvals, but do not broaden product scope solely from this ownership change.
+
 ## Current state
 
 > **Current status refreshed 2026-11-22:** main has Windows **2.7.10**, signed seq **37**, schema 12, owner-confirmed for install + daily use. Docs-only PR #75 is merged (`f50c9f2`); PR #74 remains open/unreleased. The old 2.7.7/2.7.9 alignment snapshots below are historical. The binding product direction remains simple owner entries with professional accounting in the background.
