@@ -267,6 +267,35 @@ class UnpaidBillReceipt(unittest.TestCase):
         self.assertEqual(len(names), 1, names)
         self.assertTrue(any('unpaid_bill_scan' in n for n in names), names)
 
+    def test_export_date_range_filters_bill_receipt_and_never_duplicates_after_payment(self):
+        """The bill's invoice date drives the range filter; after payment the same
+        bytes appear exactly once (sha dedup between bill owner and payment entry)."""
+        e = self.env('unpaid-export-range'); lid = self.book(e)
+        bill, _ = self.bill(e, lid)  # invoice_date 2026-11-20
+        saved = self.upload(e, bill, name='range_scan.jpg')[1]
+        raw = e.get('/api/attachment/' + saved['id'])[1]
+        digest = hashlib.sha256(raw).hexdigest()
+
+        def digests(query):
+            st, zbytes, _ = e.get('/export.receipts.zip?' + query)
+            if st == 400 and 'no receipts attached' in str(zbytes).lower():
+                return []  # the route rejects an empty selection with a plain message
+            self.assertEqual(st, 200, zbytes)
+            with zipfile.ZipFile(io.BytesIO(zbytes)) as z:
+                return [hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist()]
+
+        base = 'ledger=' + lid
+        self.assertEqual(digests(base + '&from=2026-11-01&to=2026-11-30'), [digest])
+        self.assertEqual(digests(base + '&from=2026-12-01&to=2026-12-31'), [],
+                         'an out-of-range unpaid bill must not leak its receipt')
+        self.assertEqual(digests(base + '&from=2026-11-20&to=2026-11-20'), [digest],
+                         'invoice date is inclusive at both ends')
+
+        self.settlement(e, lid, bill)  # moves receipt onto the real payment entry
+        self.assertEqual(digests(base + '&from=2026-11-01&to=2026-11-30'), [digest],
+                         'receipt must not be exported twice after it moves to the payment')
+        self.assertEqual(saved['sha256'], digest)
+
     # ---------------------------------------------------------------- backup / merge
     def test_backup_replace_keeps_unpaid_receipt(self):
         a = self.env('unpaid-backup-a'); lid = self.book(a)
