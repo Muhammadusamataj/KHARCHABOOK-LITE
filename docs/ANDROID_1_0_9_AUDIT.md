@@ -57,6 +57,26 @@ Baseline before this branch was `ALL 21 PASSED` on the same Windows source. The 
 `{"ok":false,"code":"error","error":"too_many"}` before the push batching fix. Full logs: `kb_voucher_gap_before.txt`
 and `kb_voucher_fix_after.txt` in the temp evidence folder. No signed build, publish, merge or release was performed.
 
+## Additional automated suites (disposable data, no device)
+
+```
+node --no-warnings test/update.mjs              -> ALL 7 PASSED (signed manifest, rollback, APK/certificate checks)
+node --no-warnings test/relay_receipt_order.mjs -> PASS  Android queues receipt chunks in confirmed order
+node --no-warnings test/relay_retry.mjs         -> PASS  sealed request and file result survive lost responses
+node --no-warnings test/relay_selection.mjs     -> PASS  direct reads preferred; refusals preserved on fallback
+
+node --no-warnings test/screens.mjs <python.exe> J:/kb-unpaid-receipt/windows <playwright-core dir>
+                                                -> ALL 19 PASSED
+KB_ANDROID_PHOTO_ONLY=1 node --no-warnings test/screens.mjs ...
+                                                -> ALL 3 PASSED
+```
+
+The screen suite drove the shipped app source in headless Edge against the real Windows server code with disposable
+data; native plugins are substituted by `test/platform.web.js`. It covered pairing/PIN, grouped registers, search,
+multi-line entry, reserved vouchers, offline edit/voucher/delete, read-only confirmed rows and byte-exact photo-first
+receipt sync. These are browser-engine checks, **not** native-plugin or real-phone evidence. Full log:
+`kb_android_screens.txt` and `kb_android_extra_suites.txt` in the temp evidence folder.
+
 ## Build status (unsigned debug only)
 
 ```
@@ -89,6 +109,5 @@ No pairing, sync, data entry, receipt, setting, install or uninstall was perform
 - Real-phone Android 1.0.9 sync with Windows 2.7.10 remains **pending**; see `docs/ANDROID_SYNC_ACCEPTANCE.md`. A PC logic suite or a read-only APK hash check does not replace a device run.
 - Emulator automation was **not run**: `android/AGENTS.md` rule 10 forbids starting the emulator on this PC; `adb devices` shows no emulator, only the physical Vivo on port 5038.
 - USB plugin harness `tools/device.mjs` cannot be used on the production app: it needs a debuggable WebView and no isolated test package is installed. Installing a test APK or changing pairing needs an explicit owner-supervised disposable run.
-- PR #74 stays open/unreleased under the owner's hold; signing/publishing is out of scope here.
 - PR #74 stays open/unreleased under the owner's hold; signing/publishing is out of scope here.
 - The four `KB_V1_APP` migration/Excel tests remain SKIPPED: an authentic original v1/v2.0 `app.py` was not found. The available 2.5.0 candidate is not that fixture and produced inconsistent results, so it was not used as fake evidence.
