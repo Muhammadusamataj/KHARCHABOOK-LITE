@@ -1245,9 +1245,22 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   let dir = v.direction || 'expense', catTouched = !!v.category;
   let automaticVoucher = null, voucherTouched = false, ledgerRequest = 0;
   const setDirection = value => {
+    const wasAdjustment = dir === 'adjustment';
     dir = value;
     $$('button[data-v]', F('exDir')).forEach(button => button.setAttribute('aria-pressed', button.dataset.v === dir));
+    if (!F('exPayMode')) return;
+    const isAdjustment = value === 'adjustment';
+    $$('button[data-v]', F('exPayMode')).forEach(b => { b.disabled = isAdjustment; });
+    if (isAdjustment || wasAdjustment){
+      // Adjustment is always paid now. Force/restore the paid UI; never touch pay UI on a normal expense->expense click.
+      $$('button[data-v]', F('exPayMode')).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === 'paid')));
+      if (F('exPayNowF')) F('exPayNowF').hidden = true;
+      if (F('exPayHint')) F('exPayHint').textContent = isAdjustment
+        ? 'Adjustment (subtract) is always paid now; udhaar/part payment is not available.'
+        : 'Paid at the time of purchase. Supplier name is optional.';
+    }
   };
+  if (dir === 'adjustment') setDirection('adjustment');   // drafts/templates that open as adjustment start in the safe paid state
   F('exDraftX') && (F('exDraftX').onclick = () => { store.set('draft', null); F('exDraft').remove(); ['exDesc','exAmt','exCat','exVch','exRate','exBasis'].forEach(id => F(id).value = ''); automaticVoucher = null; voucherTouched = true; F('exQty').value = '1'; clearSupplierFields(); setDirection('expense'); F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); F('exDate').value = defaultDate(); F('exDesc').focus(); });
   const voucher = F('exVch');
   voucher.addEventListener('input', () => { automaticVoucher = null; voucherTouched = true; });
@@ -1471,10 +1484,15 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       : 'Supplier bill is saved for the full amount. Only the amount entered here is paid now.';
   };
   let busy = false;
+  let payOps = null;   // one stable operation per save session; retries must not mint new bills/payments
+  const purchaseOps = () => payOps || (payOps = {bill: crypto.randomUUID().replaceAll('-',''), settle: crypto.randomUUID().replaceAll('-','')});
   const submit = async again => {
     if (busy) return;                       // Enter / Ctrl+Enter twice must not save twice
     const body = collect(); if (!body) return;
     const mode = payMode();
+    if (mode !== 'paid' && body.direction === 'adjustment'){
+      toast({text:'Adjustment (subtract) ke saath udhaar ya part payment nahi hota. Type Expense chunain.', err:true}); return;
+    }
     if (mode === 'unpaid' && att && att.pendingCount){
       toast({text:'Fully unpaid bill ke saath receipt abhi nahi jod sakte. Pehli payment ke saath receipt jodein, ya file hata kar bill save karein.', err:true});
       return;
@@ -1491,7 +1509,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       ok = await saveExpense(body, edit ? item.id : null, {again});
       uploadId = edit ? item.id : ok;
     } else {
-      const result = await saveSupplierPurchase(body, mode, payNow, paidFrom, {again});
+      const result = await saveSupplierPurchase(body, mode, payNow, paidFrom, {again, ops: purchaseOps()});
       ok = result.ok; uploadId = result.expenseId;
     }
     if (ok && att && att.pendingCount && uploadId){ await att.upload(uploadId); invalidate(lid); await refreshView({again}); }
@@ -1506,6 +1524,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       resetSupplierPicker();
       F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); if (F('exPartyPick')) F('exPartyPick').value = ''; if (F('exAccountPick')) F('exAccountPick').value = ''; F('exDesc').focus(); invalidate(lid); setLedger(); att = K.attachSection ? K.attachSection(F('exAtt'), {}) : null; saved = false; F('exDraft')?.remove();
       loadSupplierPicker();
+      payOps = null;   // new entry gets fresh bill/payment operation IDs
     } else closeSheet();
   };
   if (F('exPayMode')) F('exPayMode').addEventListener('click', e => {
@@ -1593,12 +1612,16 @@ async function saveWithDuplicateReview(path, method, body){
 
 async function saveSupplierPurchase(body, mode, payNow, paidFrom, opts = {}){
   try {
+    if (body.direction === 'adjustment'){
+      toast({text:'Adjustment (subtract) ke saath udhaar ya part payment nahi hota. Type Expense chunain.', err:true}); return {ok:false};
+    }
     const supplierName = (body.supplier?.name || '').trim();
     if (!supplierName){ toast({text:'Udhaar/part payment ke liye supplier ka naam likhein (Supplier and purchase details).', err:true}); return {ok:false}; }
     const total = Math.round(body.amount);
     if (!(total > 0)) throw Error('Bill amount 0 se bada hona chahiye.');
+    const ops = opts.ops || {bill: crypto.randomUUID().replaceAll('-',''), settle: crypto.randomUUID().replaceAll('-','')};
     const bill = await api('payables?ledger=' + encodeURIComponent(body.ledger_id), {method:'POST', body:JSON.stringify({
-      op_id: crypto.randomUUID().replaceAll('-',''), party: supplierName,
+      op_id: ops.bill, party: supplierName,
       reference: body.voucher || '', description: body.description, invoice_date: body.date, amount: total,
       party_id: body.party_id || null, account_id: body.account_id || null,
     })});
@@ -1606,7 +1629,7 @@ async function saveSupplierPurchase(body, mode, payNow, paidFrom, opts = {}){
     if (mode === 'partial'){
       const source = body.paid_from || paidFrom?.defaults?.[body.ledger_id] || null;
       const payload = {
-        op_id: crypto.randomUUID().replaceAll('-',''), bill_id: bill.bill_id, payment_account_id: source,
+        op_id: ops.settle, bill_id: bill.bill_id, payment_account_id: source,
         expense: {date: body.date, voucher: body.voucher ? 'P-' + body.voucher : 'PAY',
                   description: body.description + ' — payment', amount: Math.round(payNow),
                   category: body.category, subcategory: body.subcategory, supplier: body.supplier},
