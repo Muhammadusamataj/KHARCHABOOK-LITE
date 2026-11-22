@@ -584,6 +584,9 @@ async function offerUpdate(manifest, sig, getApk, say, online = false) {
   try {
     store = new Store(await openDb()); await store.init(); info = await appInfo();
     engine = new SyncEngine({ store, http, files, appVersion: info.version, deviceName: 'Android phone', onChange: refreshBar });
+    // USB acceptance harness only. Enabled by the debug test package after an explicit
+    // session flag; normal launches (including release builds) never create this object.
+    if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml };
     window.addEventListener('error', e => toast(e.message || 'Something went wrong', true));
     App.addListener('resume', autoSync); App.addListener('backButton', () => { if ($('#layer').firstChild) return closeSheet(); if (route.name === 'entry') return $('#eBack')?.click(); if (route.name !== 'home') return go(route.name === 'ledger' || route.name === 'settings' ? 'home' : 'home'); App.minimizeApp(); });
     setInterval(() => { if (!document.hidden) autoSync(); }, 60000);
