@@ -1,11 +1,11 @@
-## Latest handoff — 2026-11-22 (Windows 2.7.9 owner confirmation)
+## Latest handoff — 2026-11-22 (Windows 2.7.10 owner-confirmed; PR #74 tested-unreleased)
 
-Read this before historical checkpoints. Windows **2.7.9** (signed seq **36**, schema 12) is published and **owner-confirmed only for installation and working Shared Bill paperclip/viewer**. Owner's exact message: "KharchaBook 2.7.9: Install status Haan, install ho gayi; Shared Bill paperclip/viewer status Haan, dono kaam kar rahe hain." This does not confirm all receipt uploads, professional reports or Android sync.
+Read this before historical checkpoints. Windows **2.7.10** (signed seq **37**, schema 12) is published and **owner-confirmed for installation and daily use only** ("Haan, confirm hai"). 2.7.9 was separately confirmed for install + Shared Bill paperclip/viewer. Neither answer confirms all receipt paths, professional reports or Android sync.
 
-- Core shipped: Windows 2.7.8 Shared Bill, post-hoc group/ungroup, per-entry Cash/Bank review, simple unpaid/part payment; Windows 2.7.9 fixes missing paperclip/viewer on bill-less Shared Bill groups (PR #70). Preserve Excel-like daily entry and the single verified background accounting engine.
-- Remaining immediate owner gap: fully unpaid supplier bill cannot attach a pending invoice in ordinary expense form (Windows app.js unpaid/attachment guard); implement separate safe receipt-to-payable link without fabricated payment or duplicate postings. This is not the Shared Bill viewer bug.
-- Pending verification: Android 1.0.9 real-phone sync (Kiro); professional review of real records and unresolved classifications/payment sources/opening balances as applicable. Optional accounting-header tooltips low priority; PO, full inventory valuation, roles, Android summaries separate/deferred; tax and multi-currency owner-deferred.
-- This is documentation only, no code/data/schema/release/signing changes or new tests. Earlier 2.7.7 snapshot below remains dated history, not current status.
+- Core shipped: Windows 2.7.8 Shared Bill, post-hoc group/ungroup, per-entry Cash/Bank review, simple unpaid/part payment; 2.7.9 bill-less Shared Bill clip/viewer; 2.7.10 bill-less Shared Bill export count accuracy. Preserve Excel-like daily entry and the single verified background accounting engine.
+- PR #74 (feature/unpaid-bill-receipt, `ff6bd19` + `96a4b35`) fixes the ordinary-form unpaid-bill receipt gap with owner `bill:<id>` + auto-attach on first real payment, plus receipts-ZIP/date-range export fix and accountant handover traceability tests. **Open and unreleased by owner instruction** — do not merge, sign, publish or release.
+- Pending verification: Android 1.0.9 real-phone sync (Kiro) — checklist in `docs/ANDROID_SYNC_ACCEPTANCE.md`; professional review of real records and unresolved classifications/payment sources/opening balances as applicable. Optional accounting-header tooltips low priority; PO, full inventory valuation, roles, Android summaries separate/deferred; tax and multi-currency owner-deferred (`T-No`, `M-No`).
+- This handoff is documentation only; no code/data/schema/release/signing changes. Earlier 2.7.9/2.7.7 snapshots below remain dated history, not current status.
 
 ## Historical reconciled handoff — 2026-11-22 (documentation alignment, branch `docs/opencode-goal-alignment`)
 
