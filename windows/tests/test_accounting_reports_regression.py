@@ -12,6 +12,11 @@ import store, accounting, easyaccounting, trialbalance, profitloss, balancesheet
 
 VOLATILE = {'created_at', 'updated_at', 'reviewed_at'}
 
+# Additive provenance/UI metadata added after this fixture was generated. Every
+# previously captured field is still compared exactly; these keys are verified
+# explicitly below, and any other new key still fails the baseline.
+ADDITIVE_SUMMARY_FIELDS = {'paid_from_entries', 'paid_from_entries_shown', 'recurring'}
+
 def strip(x):
     if isinstance(x, dict):
         return {k: strip(v) for k, v in x.items() if k not in VOLATILE}
@@ -65,6 +70,37 @@ class TestAccountingReportsRegression(unittest.TestCase):
     def _canon(self, x):
         return strip(json.loads(json.dumps(x, sort_keys=True, default=str)))
 
+    def _assert_baseline(self, out, expected):
+        expected_summary = expected['summary']
+        actual_summary = out['summary']
+        missing = set(expected_summary) - set(actual_summary)
+        self.assertEqual(missing, set(), 'baseline summary fields missing from output')
+        extras = set(actual_summary) - set(expected_summary)
+        self.assertTrue(extras <= ADDITIVE_SUMMARY_FIELDS,
+                        'unexpected additive summary fields: ' + ', '.join(sorted(extras - ADDITIVE_SUMMARY_FIELDS)))
+        if 'paid_from_entries' in extras or 'paid_from_entries_shown' in extras:
+            self.assertTrue({'paid_from_entries', 'paid_from_entries_shown'} <= set(actual_summary),
+                            'paid-from metadata must be added as a pair')
+            entries = actual_summary['paid_from_entries']
+            self.assertIsInstance(entries, list)
+            self.assertEqual(actual_summary['paid_from_entries_shown'], len(entries))
+            required = {'id', 'ledger', 'ledger_id', 'date', 'voucher',
+                        'description', 'amount', 'choice', 'needs_review'}
+            for entry in entries:
+                self.assertTrue(required <= set(entry), 'paid-from entry missing keys: ' + repr(entry))
+                self.assertIsInstance(entry['choice'], str)
+                self.assertIsInstance(entry['needs_review'], bool)
+        if 'recurring' in extras:
+            rec = actual_summary['recurring']
+            self.assertIsInstance(rec, dict)
+            self.assertEqual(set(rec), {'count', 'due'})
+            self.assertEqual(rec['count'], len(rec['due']))
+            # The fixture seeds no recurring templates, so due stays empty on any date.
+            self.assertEqual(rec, {'count': 0, 'due': []})
+        stable = dict(out)
+        stable['summary'] = {k: v for k, v in actual_summary.items() if k in expected_summary}
+        self.assertEqual(stable, expected)
+
     def test_full_outputs_match_baseline(self):
         expected = self.fixture['out']
         db, lids = self._seed()
@@ -80,7 +116,7 @@ class TestAccountingReportsRegression(unittest.TestCase):
             out['bs'] = self._canon(balancesheet.report(c))
             out['projects'] = {lid: self._canon(projectreport.report(c, lid)) for lid in lids}
             out['party_ledger_all'] = self._canon(accounting.party_ledger(c, {}))
-        self.assertEqual(out, expected)
+        self._assert_baseline(out, expected)
 
 
 if __name__ == '__main__':
