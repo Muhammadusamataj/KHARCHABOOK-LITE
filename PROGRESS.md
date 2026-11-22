@@ -1,3 +1,7 @@
+## Android 1.0.9 source audit — 2026-11-22 (tested, unreleased)
+
+OpenCode now owns Android development. Isolated branch `opencode/android-1.0.9-audit` from `15a190d`: audited the real Capacitor/JDK21/SDK36 source, aligned package/Gradle metadata from 1.0.8/108 to the shipped 1.0.9/109, added a build-metadata guard and a 200-entry Windows 2.7.10 `MAX_OPS` regression. Disposable PC logic suite against `J:/kb-unpaid-receipt/windows`: **ALL 22 PASSED** (baseline 21), including `200-entry push + refresh 502 ms`. No emulator, device, live data, installed app, signing key, publish or release. Details and pending blockers: `docs/ANDROID_1_0_9_AUDIT.md`.
+
 ## Stable shared feed — Android 1.0.9 and Windows 2.6.13
 
 The owner reported the Vivo post-update checks were okay after manually installing the exact 1.0.9 build 109 APK. The already issued Android sequence 10 was promoted to the [shared GitHub Latest release](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/android-v1.0.9) alongside the exact Windows 2.6.13 sequence-25 assets. Older versioned releases and manual downloads remain available.

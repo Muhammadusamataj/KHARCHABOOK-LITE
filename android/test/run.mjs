@@ -22,6 +22,12 @@ const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
 const next = async () => JSON.parse((await lines.next()).value);
 const { port } = await next();
 const PC = `http://127.0.0.1:${port}`;
+// Build metadata must describe the shipped 1.0.9 build 109. Release builds still pass explicit -P values.
+const gradle = readFileSync(join(here, '..', 'android', 'app', 'build.gradle'), 'utf8');
+assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '109'\) as Integer\)/, 'default versionCode must be 109');
+assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.9'\)/, 'default versionName must be 1.0.9');
+const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
+assert.equal(pkg.version, '1.0.9', 'npm package version must match the shipped Android release');
 const pc = async (method, path, body, raw) => {
   const r = await fetch(PC + path, { method, headers: { 'X-KB': '1', 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...(raw ? { 'X-Filename': raw.name } : {}) }, body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body) });
   const ct = r.headers.get('content-type') || ''; return { status: r.status, data: ct.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
@@ -276,6 +282,20 @@ test('realistic size: 3,000-entry register and 150 queued entries', async () => 
   t = Date.now(); assert.equal((await sync()).ok, true); const push = Date.now() - t;
   assert.equal((await pcLedger(big)).items.length, 3150); assert.equal((await store.view(big)).totals.unsynced_count, 0);
   console.log(`      3,000-entry pull ${pull} ms; 150-entry push + refresh ${push} ms`);
+});
+test('200 queued entries fit Windows 2.7.10 MAX_OPS without loss', async () => {
+  const limit = (await pc('POST', '/api/ledgers', { name: 'Bulk limit plot', type: 'plot', opening: 0 })).data.id;
+  for (let i = 0; i < 200; i++) await store.saveGroup({ ledger_id: limit, date: '2026-11-16', lines: [{ description: `Limit ${i}`, amount: i + 1 }] });
+  const t = Date.now();
+  assert.equal((await sync()).ok, true);
+  const ms = Date.now() - t;
+  const server = (await pcLedger(limit)).items;
+  const view = await store.view(limit);
+  assert.equal(server.length, 200, 'Windows received all 200 entries');
+  assert.equal(view.totals.computer, 200 * 201 / 2, 'phone total matches the exact sum');
+  assert.equal(view.totals.unsynced_count, 0, 'nothing was left queued');
+  assert.equal(new Set(server.map(x => x.id)).size, 200, 'every entry has a distinct id');
+  console.log(`      200-entry push + refresh ${ms} ms`);
 });
 
 import { readBasis, purchaseGross, reviewAmount } from '../src/core/rate_basis.js';
