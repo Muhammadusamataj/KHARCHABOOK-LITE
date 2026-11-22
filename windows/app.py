@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -317,6 +317,9 @@ def inspect_backup_file(path,name,password=None):
    plan['expense_templates']={k:v for k,v in templates.items() if k!='add'}|{'new':len(templates['add'])}
    rec=recurring.merge_plan(cur,inc,plan.get('_lmap'))
    plan['recurring']={k:v for k,v in rec.items() if k!='add'}|{'new':len(rec['add'])}
+   import purchase_groups
+   pg=purchase_groups.merge_plan(cur,inc,plan.get('_lmap'),plan.get('_expense_map'))
+   plan['purchase_groups']={k:v for k,v in pg.items() if k!='add'}|{'new':len(pg['add'])}
   finally:cur.close();inc.close()
  info['file']=name
  tok=pend('restore',dir=str(d),db=str(dbp),info=info)
@@ -332,7 +335,7 @@ def inspect_backup_file(path,name,password=None):
 # HTTP
 # ---------------------------------------------------------------------------
 PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
-LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/attachments/','/api/receipts/')
+LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/purchase-group','/api/attachments/','/api/receipts/')
 
 class Handler(BaseHTTPRequestHandler):
  server_version='KharchaBook'
@@ -493,10 +496,12 @@ class Handler(BaseHTTPRequestHandler):
     items=rows(c,lid);total=sum(x['amount'] if x['direction']=='expense' else -x['amount'] for x in items)
     ac=attachments.counts(c)
     acquisition=store.acquisition_ids(c) if l['type']=='plot' else set()
+    shared=purchase_groups.by_register(c,lid)
     for x in items:
-     x['att']=ac.get(x['id'],0)
+     x['att']=ac.get(x['id'],0)+(1 if x['id'] in shared else 0)
      x['plot_acquisition']=x['id'] in acquisition
      x['discount']=store.get_meta(c,store.DISCOUNT_PREFIX+x['id'])
+     if x['id'] in shared:x['shared_group']=shared[x['id']]
    return self.send(200,{'ledger':l,'items':items,'expenses':total,'total':l['opening']+total})
   if p=='/api/construction-schedule':
    with connection() as c:
@@ -545,11 +550,32 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     c.execute('BEGIN');data=project_file.project(c,q.get('ledger'),q.get('q',''),q.get('offset',0))
    return self.send(200,data)
+  group_bill=re.fullmatch(r'/api/purchase-group/([^/]+)/bill',p)
+  if group_bill:
+   with connection() as c:
+    a=purchase_groups.bill(c,unquote(group_bill[1]))
+    return self.send(200,{'items':[attachments.public(a)] if a else []})
+  group_expense=re.fullmatch(r'/api/expense/([^/]+)/purchase-group',p)
+  if group_expense:
+   with connection() as c:
+    gid=purchase_groups.for_expense(c,unquote(group_expense[1]))
+    return self.send(200,{'group':purchase_groups.summary(c,gid) if gid else None})
+  group_read=re.fullmatch(r'/api/purchase-group/([^/]+)',p)
+  if group_read:
+   with connection() as c:
+    s=purchase_groups.summary(c,unquote(group_read[1]),include_deleted=q.get('include_deleted')=='1')
+    if not s:raise KeyError('This purchase group no longer exists.')
+    return self.send(200,s)
   if p.startswith('/api/expense/') and p.endswith('/attachments'):
    eid=unquote(p[len('/api/expense/'):-len('/attachments')])
    with connection() as c:
     if not store.get_expense(c,eid):raise KeyError('This entry no longer exists.')
-    return self.send(200,{'items':attachments.list_for(c,eid)})
+    items=attachments.list_for(c,eid)
+    gid=purchase_groups.for_expense(c,eid)
+    a=purchase_groups.bill(c,gid) if gid else None
+    if a and a['id'] not in {x['id'] for x in items}:
+     items.append({**attachments.public(a),'shared_group':gid})
+    return self.send(200,{'items':items})
   if p.startswith('/api/attachment/'):return self.serve_attachment(p,q)
   if p=='/api/attachments/check':
    with connection() as c:return self.send(200,{'problems':attachments.check(c,deep=q.get('deep')=='1'),**attachments.stats(c)})
@@ -748,8 +774,8 @@ class Handler(BaseHTTPRequestHandler):
    if added_filter:items=[x for x in items if matches_created(x)]
    if direction:items=[x for x in items if x['direction']==direction]
    if q.get('receipts')=='1':
-    ac=attachments.counts(c)
-    for x in items:x['att']=ac.get(x['id'],0)
+    ac=attachments.counts(c);shared_all=purchase_groups.by_register(c,lid)
+    for x in items:x['att']=ac.get(x['id'],0)+(1 if x['id'] in shared_all else 0)
   import report_pdf
   opts={'summary':q.get('summary','1')!='0','vouchers':q.get('vouchers')=='1','signatures':brand.get('signatures',True) if q.get('signatures') is None else q.get('signatures')=='1',
         'mode':'summary' if q.get('mode')=='summary' else 'full','notes':str(q.get('notes') or '')[:600],'receipts':q.get('receipts')=='1','match':(q.get('q') or '').strip()[:100],'created_filter':added_filter,'direction_filter':direction}
@@ -781,6 +807,14 @@ class Handler(BaseHTTPRequestHandler):
    matcher=store.search_matcher((q.get('q') or '').strip()[:100])
    items=[x for x in allitems if (not ids or x['id'] in ids) and (not dfrom or x['date']>=dfrom) and (not dto or x['date']<=dto) and matcher(x)]
    linked={x['id']:attachments.list_for(c,x['id']) for x in items}
+   # Every item points at the same original; the Bill Book prints its pages once.
+   shared=purchase_groups.by_register(c,lid)
+   for x in items:
+    s=shared.get(x['id'])
+    if not s:continue
+    a=attachments.get(c,s['bill_id'])
+    if a and not a.get('deleted_at') and a['id'] not in {b['id'] for b in linked[x['id']]}:
+     linked[x['id']]=linked[x['id']]+[attachments.public(a)]
    brand=store.get_meta(c,'branding',{}) or {}
    documents=project_file.list_documents(c,lid) if q.get('book')=='handover' else []
    all_document_count=len(documents)
@@ -855,6 +889,14 @@ class Handler(BaseHTTPRequestHandler):
    if not l:raise KeyError('This register no longer exists.')
    items=[x for x in rows(c,lid,{k:q[k] for k in('from','to') if q.get(k)}) if not ids or x['id'] in ids]
    att=[(x,a) for x in items for a in attachments.list_for(c,x['id'])]
+   # One shared bill exported once per purchase group, never once per item.
+   shared=purchase_groups.by_register(c,lid);seen={a['sha256'] for _,a in att};done=set()
+   for x in items:
+    s=shared.get(x['id'])
+    if not s or s['id'] in done:continue
+    done.add(s['id']);a=attachments.get(c,s['bill_id'])
+    if a and not a.get('deleted_at') and a['sha256'] not in seen:
+     att.append((x,a));seen.add(a['sha256'])
   if not att:raise store.Invalid('There are no receipts attached in this selection.')
   out=WORK/f'receipts-{uuid.uuid4().hex}.zip';used=set()
   with zipfile.ZipFile(out,'w',zipfile.ZIP_STORED,allowZip64=True) as z:
@@ -996,6 +1038,15 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body();lines=d.get('lines') or []
    if not lines:raise store.Invalid('Add at least one line.')
    if len(lines)>500:raise store.Invalid('Too many lines (500 max).')
+   group_id=(d.get('group') or {}).get('id') if isinstance(d.get('group'),dict) else None
+   request_sig=purchase_groups.request_signature(d) if group_id else None
+   if group_id:
+    with connection() as c:
+     old=purchase_groups.get(c,group_id)
+     if old and old.get('status')=='active' and old.get('expense_ids'):
+      if old.get('request_sig')!=request_sig:
+       raise store.Invalid('This voucher was already saved with different details. Refresh and start a new voucher.')
+      return self.send(200,{'ids':list(old['expense_ids']),'batch':old.get('batch'),'group':old,'replayed':True})
    batch='voucher-'+uuid.uuid4().hex[:10];ids=[]
    payloads=[{**ln,'ledger_id':d.get('ledger_id'),'date':d.get('date'),'voucher':d.get('voucher','')} for ln in lines]
    with connection() as c:
@@ -1004,7 +1055,11 @@ class Handler(BaseHTTPRequestHandler):
     for i,ln in enumerate(payloads,1):
      try:ids.append(store.add_expense(c,ln,self.source(),batch=batch))
      except store.Invalid as e:raise store.Invalid(f'Line {i}: {e}')
-   return self.send(200,{'ids':ids,'batch':batch})
+    group=None
+    if group_id:
+     group=purchase_groups.create(c,{'id':group_id,'ledger_id':d.get('ledger_id'),'date':d.get('date'),
+                                     'voucher':d.get('voucher',''),'expense_ids':ids,'batch':batch,'request_sig':request_sig},self.source())['group']
+   return self.send(200,{'ids':ids,'batch':batch,'group':group})
   m=re.fullmatch(r'/api/history/(\d+)/restore',p)
   if m:
    with connection() as c:r=store.restore_history(c,int(m.group(1)),self.source())
@@ -1013,6 +1068,7 @@ class Handler(BaseHTTPRequestHandler):
   if m:
    with connection() as c:
     c.execute('BEGIN IMMEDIATE');n=store.undo_batch(c,m.group(1),self.source())
+    purchase_groups.undo_batch(c,m.group(1),self.source())
    return self.send(200,{'removed':n})
   if p=='/api/sample/load':
    with connection() as c:store.load_sample(c)
@@ -1116,6 +1172,19 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,{'items':items,'opening':opening,'preview_id':preview_id,'counts':{s:sum(1 for i in items if i['status']==s) for s in('new','possible','duplicate','error')}})
   if p=='/api/import/apply':return self.import_apply(self.body())
   # --- settings helpers (desktop only)
+  group_bill=re.fullmatch(r'/api/purchase-group/([^/]+)/bill',p)
+  if group_bill:
+   gid=unquote(group_bill[1]);aid=self.headers.get('X-Attachment-Id') or None
+   path,name,info=self.receive_attachment()
+   try:
+    with connection() as c:
+     purchase_groups.active(c,gid)
+     current=purchase_groups.bill(c,gid)
+     if current and attachments.sha256_file(path)==current['sha256']:
+      return self.send(200,{**attachments.public(current),'group_id':gid,'replayed':True})
+     a=purchase_groups.add_bill(c,gid,path,name,self.source(),info=info,aid=aid)
+     return self.send(201,{**a,'group_id':gid})
+   finally:shutil.rmtree(path.parent,ignore_errors=True)
   if p.startswith('/api/expense/') and p.endswith('/attachments'):
    eid=unquote(p[len('/api/expense/'):-len('/attachments')])
    path,name,info=self.receive_attachment()
@@ -1130,10 +1199,14 @@ class Handler(BaseHTTPRequestHandler):
     with connection() as c:
      old_=attachments.get(c,aid)
      if not old_:raise KeyError('This attachment was already removed.')
-     b='replace-'+uuid.uuid4().hex[:8]
-     a=attachments.add(c,old_['expense_id'],path,name,self.source(),batch=b,info=info);attachments.remove(c,aid,self.source(),batch=b)
+     group=str(old_['expense_id']).startswith(purchase_groups.OWNER)
+     if group:
+      a=purchase_groups.add_bill(c,old_['expense_id'][len(purchase_groups.OWNER):],path,name,self.source(),info=info,replace=True)
+     else:
+      b='replace-'+uuid.uuid4().hex[:8]
+      a=attachments.add(c,old_['expense_id'],path,name,self.source(),batch=b,info=info);attachments.remove(c,aid,self.source(),batch=b)
    finally:shutil.rmtree(path.parent,ignore_errors=True)
-   return self.send(201,a)
+   return self.send(201,{**a,'group_id':old_['expense_id'][len(purchase_groups.OWNER):] if group else None})
   if p.startswith('/api/attachment/') and p.endswith('/save'):
    if self.remote:return self.error('Use Download on this device.',403)
    aid=unquote(p[len('/api/attachment/'):-len('/save')])
@@ -1490,7 +1563,7 @@ class Handler(BaseHTTPRequestHandler):
     with cur:
      cur.execute('BEGIN IMMEDIATE')
      plan=backup.plan_merge(cur,inc)   # re-plan under the write lock
-     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True,include_credits=d.get('include_credits') is True,include_cashbank=d.get('include_cashbank') is True,include_bankrecon=d.get('include_bankrecon') is True,include_recurring=d.get('include_recurring') is True)
+     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True,include_credits=d.get('include_credits') is True,include_cashbank=d.get('include_cashbank') is True,include_bankrecon=d.get('include_bankrecon') is True,include_recurring=d.get('include_recurring') is True,include_purchase_groups=d.get('include_purchase_groups') is True)
      if d.get('include_expense_templates') is True:
       templates=expense_templates.merge_plan(cur,inc)
       if templates['add']:
@@ -1770,7 +1843,10 @@ class Handler(BaseHTTPRequestHandler):
   if p.startswith('/api/attachment/'):
    aid=unquote(p[len('/api/attachment/'):])
    with connection() as c:
-    attachments.remove(c,aid,self.source())
+    a=attachments.get(c,aid,include_deleted=True)
+    if a and str(a.get('expense_id') or '').startswith(purchase_groups.OWNER):
+     purchase_groups.remove_bill(c,aid,self.source())
+    else:attachments.remove(c,aid,self.source())
     hid=c.execute("SELECT max(id) FROM history WHERE entity='attachment' AND entity_id=? AND action='delete'",(aid,)).fetchone()[0]
    return self.send(200,{'deleted':True,'history_id':hid})
   if p.startswith('/api/categories/manage/'):

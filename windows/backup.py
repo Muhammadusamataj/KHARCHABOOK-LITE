@@ -381,7 +381,7 @@ def merge_categories(cur,inc,source='restore'):
   cur.execute('INSERT INTO categories(id,scope,name,parent_id,sort,active,builtin,created_at) VALUES (?,?,?,?,?,?,?,?)',(r['id'],r['scope'],r['name'],parent,r['sort'],r['active'],r['builtin'],r['created_at']));n+=1
  return n
 
-def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_deleted=False,source='restore',conflicts_default='keep',inc_att_root=None,live_att_root=None,include_payables=False,include_accounting=False,include_receivables=False,include_credits=False,include_cashbank=False,include_bankrecon=False,include_recurring=False):
+def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_deleted=False,source='restore',conflicts_default='keep',inc_att_root=None,live_att_root=None,include_payables=False,include_accounting=False,include_receivables=False,include_credits=False,include_cashbank=False,include_bankrecon=False,include_recurring=False,include_purchase_groups=False):
  """conflicts: 'keep' | 'theirs' | {entry_id: 'keep'|'theirs'} (per entry, default keep)."""
  batch='merge-'+uuid.uuid4().hex[:10];full=plan['_full'];lmap=dict(plan['_lmap']);added=0;updated=0;new_regs=0
  cats=merge_categories(cur,inc,source)
@@ -503,7 +503,15 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   import bankrecon
   bankrecon_result=bankrecon.merge(cur,inc,lmap,batch,source)
  docs=project_file.merge(cur,plan.get('_documents',{'new':[]}),lmap,expense_map,batch,source)
- att=merge_attachments(cur,inc,inc_att_root,live_att_root or attachments.STORE,batch,source,expense_map) if inc_att_root else 0
+ # Merge group metadata before receipt rows so a shared bill keeps its stable
+ # attachment id and is recognised as a group-owned receipt.
+ group_result={};group_owners={}
+ if include_purchase_groups:
+  import purchase_groups
+  group_plan=purchase_groups.merge_plan(cur,inc,lmap,expense_map)
+  group_result=purchase_groups.merge(cur,inc,group_plan,source)
+  group_owners={purchase_groups.OWNER+g['id']:g['ledger_id'] for g in group_plan['add'] if g.get('attachment_id')}
+ att=merge_attachments(cur,inc,inc_att_root,live_att_root or attachments.STORE,batch,source,expense_map,group_owners) if inc_att_root else 0
  # Copy "Paid from" choices (expense/register). Map merged targets; keep local choices when set.
  import accounting as _acct
  for incoming_lid,target_lid in lmap.items():
@@ -556,7 +564,7 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
                    'recurring_at_limit':rec.get('at_limit',0),'recurring_unreadable':rec.get('unreadable',False)}
  c=plan['counts']
  store.hist(cur,'import','backup',batch,None,f'Merged backup: {new_regs} registers and {added} entries added, {updated} updated'+(f', {att} receipts' if att else ''),batch=batch,source=source)
- return {**payable_result,**accounting_result,**receivables_result,**credits_result,**cashbank_result,**bankrecon_result,**recurring_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
+ return {**payable_result,**accounting_result,**receivables_result,**credits_result,**cashbank_result,**bankrecon_result,**recurring_result,**group_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
          'skipped_same':c['same'],'skipped_duplicates':0 if include_duplicates else c['duplicate'],
          'skipped_deleted':0 if include_deleted else c['deleted_here'],'conflicts_kept':kept,'attachments_added':att,'documents_added':docs,'document_conflicts_kept':plan.get('document_conflicts',0)}
 
@@ -574,17 +582,19 @@ def import_attachment_files(inc,inc_root,live_root,only=None,lenient=False):
   attachments.put_file(src,r['ext'],live_root,expect_sha=r['sha256']);n+=1
  return n
 
-def merge_attachments(cur,inc,inc_root,live_root,batch,source='restore',expense_map=None):
+def merge_attachments(cur,inc,inc_root,live_root,batch,source='restore',expense_map=None,group_owners=None):
  """Add incoming attachment records (matched by permanent id: a second merge adds nothing)
- for entries that exist here after the merge. Files are copied first, then rows inserted."""
+ for entries that exist here after the merge. Files are copied first, then rows inserted.
+ group_owners maps `group:<id>` -> ledger id for opt-in purchase-group merges."""
  if not (attachments.has_table(cur) and attachments.has_table(inc)):return 0
  have={r[0] for r in cur.execute('SELECT id FROM attachments')}
  avail=lambda r:attachments.file_path(r['sha256'],r['ext'],inc_root).exists() or attachments.file_path(r['sha256'],r['ext'],live_root).exists()
- todo=[];expense_map=expense_map or {}
+ todo=[];expense_map=expense_map or {};group_owners=group_owners or {}
  for raw in inc.execute('SELECT * FROM attachments ORDER BY created_at,rowid'):
   r=dict(raw);r['expense_id']=expense_map.get(r['expense_id'],r['expense_id'])
   doc_owner=r['expense_id'].startswith('document:') and cur.execute('SELECT 1 FROM project_documents WHERE id=? AND attachment_id=?',(r['expense_id'][9:],r['id'])).fetchone()
-  if r['id'] not in have and (store.get_expense(cur,r['expense_id']) or doc_owner) and avail(r):todo.append(r)
+  group_ledger=group_owners.get(r['expense_id'])
+  if r['id'] not in have and (store.get_expense(cur,r['expense_id']) or doc_owner or group_ledger) and avail(r):todo.append(r)
  if not todo:return 0
  import_attachment_files(inc,inc_root,live_root,{r['sha256'] for r in todo},lenient=True)
  for r in todo:
@@ -592,7 +602,8 @@ def merge_attachments(cur,inc,inc_root,live_root,batch,source='restore',expense_
               (r['id'],r['expense_id'],r['sha256'],r['ext'],r['name'],r['mime'],r['size'],r['width'],r['height'],r['created_at'],r['deleted_at'],r.get('source') or 'restore',batch))
   if not r['deleted_at'] and not r['expense_id'].startswith('document:'):
    x=store.get_expense(cur,r['expense_id'])
-   store.hist(cur,'create','attachment',r['id'],x['ledger_id'],f"Receipt “{r['name']}” added from backup",after={'id':r['id'],'expense_id':r['expense_id'],'name':r['name']},batch=batch,source=source)
+   lid=x['ledger_id'] if x else group_owners.get(r['expense_id'])
+   if lid:store.hist(cur,'create','attachment',r['id'],lid,f"Receipt “{r['name']}” added from backup",after={'id':r['id'],'expense_id':r['expense_id'],'name':r['name']},batch=batch,source=source)
  return sum(1 for r in todo if not r['deleted_at'])
 
 def drop_rows_without_files(c,live_root,source='restore'):

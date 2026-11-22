@@ -672,7 +672,11 @@ def restore_history(c,hid,source='desktop'):
   import project_file
   return project_file.restore(c,h['entity_id'],source) if h['action']=='delete' else project_file.revert(c,h['entity_id'],before,source)
  if h['action']=='delete' and h['entity']=='attachment':
-  import attachments;return attachments.restore(c,h['entity_id'],source)
+  import attachments,purchase_groups
+  a=attachments.get(c,h['entity_id'],include_deleted=True)
+  if a and str(a.get('expense_id') or '').startswith(purchase_groups.OWNER):
+   return purchase_groups.restore_bill(c,h['entity_id'],source)
+  return attachments.restore(c,h['entity_id'],source)
  raise Invalid('This change can’t be undone automatically.')
 
 def undo_batch(c,batch,source='desktop'):

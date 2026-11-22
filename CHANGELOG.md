@@ -1,3 +1,12 @@
+## Unreleased — Windows shared bill / receipt for a multi-line Voucher (schema unchanged)
+
+- Add a clearly labelled Shared Bill / Receipt section to New Voucher. JPG, PNG, WebP and PDF files are validated and previewed locally before saving; one original bill is attached after the item rows are saved and can be retried safely if that upload fails.
+- Keep every item as an ordinary expense with its existing register, date, voucher, category, rate calculation, amount and timestamp. Add only metadata (`purchase_groups_v1` in `app_meta`) with a stable group id and the exact member expense ids; never infer membership from a voucher number and never post a group-total expense.
+- Open the same original bill from every related item (register paperclip or Entry Preview). The shared-bill viewer lists all current group items and the group total, and states that no second expense was posted. Replace/delete/undo keeps history and file ownership intact; ordinary Single Expense entries are unchanged.
+- Reuse immutable content-addressed attachment storage: the original bytes are stored once under `group:<gid>` and exported once in receipts/Bill Book, while every item is indexed to those pages. Needs Attention counts the shared bill for each item without duplicate-receipt warnings.
+- Make backup Replace/Verify preserve group identity, exact membership and exact receipt SHA-256. Restore/Merge of groups is explicit opt-in (`include_purchase_groups`), previewed and idempotent; ordinary Merge never adds groups silently.
+- Add focused Python and Edge coverage plus 1280/480 light/dark screenshots under `windows/docs/ux-evidence/shared-bill/`. No version bump, package, signing, publish, release, live-data change or Android change.
+
 ## Unreleased — Windows journal correction (schema unchanged)
 
 - Add a Journal Corrections tab in the Accounting workspace and a register-menu entry that lists every posted journal with its exact debit/credit lines, source, date, register, party and review status from the journal source only.
