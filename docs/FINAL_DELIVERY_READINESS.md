@@ -16,7 +16,7 @@
 
 ## 2. Android development status — READY (review-only)
 
-- Chaar read-only financial screens: Mera Hisaab, Udhaar, Party Ledger, Project Summary. Source `opencode/android-readonly-insights` @ **`d44e2d4`** (device-tested code `9f53320` se byte-identical — merge ne koi `android/` file nahi badli).
+- Chaar read-only financial screens: Mera Hisaab, Udhaar, Party Ledger, Project Summary. Source `opencode/android-readonly-insights` @ **`114e1a6`** (aakhri commit docs-only hai; code `d44e2d4` aur device-tested `9f53320` se byte-identical — merge ne koi `android/` file nahi badli).
 - Naya module `android/src/core/insights.js` (blob `addb371b4a6c2e8e6aa317559613eb92fb5de570`); UI `android/src/main.js` (blob `6ab66116ea2dd9d9eb8166921c07f57eac7a5590`) aur `android/www/app.css`.
 - Period-filter bug fix (`9f53320`): jab period snapshot cache me na ho to Apply par phone Windows se on-demand fetch karta hai; har render par force refresh nahi. Regression `android/test/screens.mjs` me hai.
 - Version `1.0.9 / versionCode 109` unchanged. Production package `com.kharchabook.lite` untouched; isolated test package `com.kharchabook.lite.pairingtest` hi install hua tha.
@@ -44,7 +44,7 @@ PR #74  feature/unpaid-bill-receipt -> main  =  HOLD, is order ka hissa nahi
 | PR | Base ← Head | Commits / Files | State |
 |---|---|---|---|
 | [#80](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/80) | `main` ← `windows-readonly-insights` | 1 / 3 | OPEN, UNMERGED, MERGEABLE |
-| [#81](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/81) | `android-1.0.9-audit` ← `android-readonly-insights` | 6 / 36 | OPEN, UNMERGED, MERGEABLE |
+| [#81](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/81) | `android-1.0.9-audit` ← `android-readonly-insights` | 7 / 36 | OPEN, UNMERGED, MERGEABLE |
 | [#82](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/82) | `main` ← `android-1.0.9-audit` | 45 / 41 | OPEN, UNMERGED, MERGEABLE (review-only dependency) |
 | [#74](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/74) | `main` ← `feature/unpaid-bill-receipt` | 4 / 9 | OPEN, UNRELEASED, HOLD |
 
@@ -64,6 +64,8 @@ Sab tests disposable data par chalaye gaye — real books aur production pairing
 | Offline / stale / recovery (device) | **4/4 + 3/3 PASS** | reverse tunnel remove/restore |
 | Merge conflict simulations | **0 conflicts** | `git merge-tree --write-tree --name-only` × 4 |
 | Whitespace / patch sanity | **PASS** | `git diff --check` teeno PR diffs par, exit 0 |
+
+**Test-harness notes (product defects nahi):** combined integration tree me `node_modules` na hone ki wajah se ek `screens.mjs` attempt `ERR_MODULE_NOT_FOUND` par ruka; doosri attempt me galat (purana, insights-route-ke-baghair) Windows source diya gaya to issue #79 check timeout hua. Dono invocation errors the. Correct Windows insights source (`kb-windows-readonly/windows`, hashes ooper locked) ke saath dobara chalane par **ALL 20 PASSED**. Koi product code change nahi kiya gaya — sirf command/source correct kiya gaya, aur dono attempts ka record yahan hai.
 
 **SKIPPED (honest):** 4 legacy V1 Python tests — original V1 source unavailable. Real-books accountant review pending; tax (`T-No`) aur multi-currency (`M-No`) owner-deferred; camera/QR scanner is run me exercise nahi hue. Inhe kabhi PASS nahi kaha gaya.
 
