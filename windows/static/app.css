@@ -694,6 +694,10 @@ details.trouble ol{margin:8px 0 2px;padding-left:20px;font-size:13px;color:var(-
 .sb-items-head{display:flex;align-items:baseline;gap:10px;margin:16px 0 6px}
 .sb-items-head .muted{font-size:12px}
 .shared-bill-sheet .tbl tfoot td{font-weight:700}
+.grp-opt{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:var(--r);margin:6px 0;cursor:pointer}
+.grp-opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.grp-opt input{flex:0 0 auto}
+.grp-opt b{display:block;font-size:13px}.grp-opt small{display:block;color:var(--text-3);margin-top:2px;font-size:12px}
 /* viewer */
 .viewer{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;background:rgba(12,12,14,.92);color:#f5f5f7;animation:vwIn .18s var(--ease-out);outline:0}
 .viewer.closing{animation:vwOut .16s ease forwards}

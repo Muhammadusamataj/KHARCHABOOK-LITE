@@ -196,6 +196,84 @@ def undo_batch(c,batch,source='desktop'):
  if n:_write(c,groups)
  return n
 
+def group_existing(c,payload,source='desktop'):
+  """Group previously saved entries under one bill; no expense or posting is created."""
+  if not isinstance(payload,dict):raise store.Invalid('Invalid purchase group.')
+  gid=_gid(payload.get('id'));lid=_text(payload.get('ledger_id') or '',80,'register',True)
+  ids=payload.get('expense_ids') or []
+  if not isinstance(ids,list) or not 1<len(ids)<=MAX_MEMBERS or any(not isinstance(x,str) for x in ids):
+   raise store.Invalid('Choose at least two saved items for one bill.')
+  if len(set(ids))!=len(ids):raise store.Invalid('An item can appear only once in a purchase.')
+  if not store.get_ledger(c,lid):raise store.Invalid('This register no longer exists.')
+  marks=','.join('?' for _ in ids)
+  rows={r['id']:r for r in c.execute('SELECT id,ledger_id,date FROM expenses WHERE id IN ('+marks+')',tuple(ids))}
+  for eid in ids:
+   if eid not in rows or rows[eid]['ledger_id']!=lid:
+    raise store.Invalid('Choose saved entries from this register only.')
+  # The purchase date is derived from the entries themselves - never invented.
+  date=min(rows[eid]['date'] for eid in ids)
+  voucher=_text(payload.get('voucher') or '',60,'bill name')
+  old=get(c,gid)
+  if old and old.get('status')=='active' and old.get('expense_ids')==ids and \
+     old.get('signature')==_signature({'id':gid,'ledger_id':lid,'date':date,'voucher':voucher,'expense_ids':ids}):
+   return {'group':old,'replayed':True}
+  for eid in ids:
+   if for_expense(c,eid):raise store.Invalid('One of these entries is already in a shared bill.')
+  batch='group-existing-'+uuid.uuid4().hex[:10]
+  return create(c,{'id':gid,'ledger_id':lid,'date':date,'voucher':voucher,'expense_ids':ids,
+                   'batch':batch,'request_sig':_text(payload.get('request_sig') or '',16,'request')},source)
+
+def reuse_bill(c,gid,aid,source='desktop'):
+  """Link one existing item receipt as the group's single bill. Bytes are stored once."""
+  g=active(c,gid);aid=_gid(aid)
+  a=attachments.get(c,aid)
+  if not a or a.get('deleted_at') or a.get('expense_id') not in g['expense_ids']:
+   raise store.Invalid('Choose a receipt attached to one of these items.')
+  current=bill(c,gid)
+  if current:raise store.Invalid('This purchase already has a shared bill. Replace it from the viewer.')
+  src=attachments.file_path(a['sha256'],a['ext'])
+  if not src.exists():raise store.Invalid('That receipt file is missing from the Attachments folder.')
+  info={k:a.get(k) for k in ('ext','mime','size','width','height')}
+  new=attachments.create_reference(c,OWNER+gid,src,a['name'],source,info=info)
+  batch='reuse-bill-'+uuid.uuid4().hex[:8]
+  store.hist(c,'create','attachment',new['id'],g['ledger_id'],'Shared bill reused from item '+a['expense_id'],
+             after={**new,'group_id':gid},batch=batch,source=source)
+  link=attach_bill(c,gid,new['id'],source)
+  return {**new,'group_id':gid,'replayed':False,'group':link['group']}
+
+def ungroup(c,gid,source='desktop'):
+  """Undo the grouping only. Entries, their amounts and the original receipt survive."""
+  g=active(c,gid);groups=_read(c)
+  kept=None
+  a=bill(c,gid)
+  if a:
+   ids=list(g['expense_ids']);marks=','.join('?' for _ in ids)
+   # If an item still owns the original bytes, the group-only reference would be a
+   # duplicate row. Keep the original and retire the reference instead.
+   original=c.execute('SELECT expense_id FROM attachments WHERE expense_id IN ('+marks+
+                      ') AND sha256=? AND deleted_at IS NULL AND id<>? LIMIT 1',
+                      (*ids,a.get('sha256'),a['id'])).fetchone()
+   if original:
+    kept=original[0]
+    c.execute('UPDATE attachments SET deleted_at=? WHERE id=?',(store.now(),a['id']))
+    store.hist(c,'delete','attachment',a['id'],g['ledger_id'],
+               'Shared-bill reference retired; original kept on item '+str(kept),
+               before={'expense_id':OWNER+gid},after={'deleted_at':store.now()},source=source)
+   else:
+    for eid in ids:
+     if store.get_expense(c,eid):
+      c.execute('UPDATE attachments SET expense_id=? WHERE id=?',(eid,a['id']))
+      kept=eid;break
+    store.hist(c,'update','attachment',a['id'],g['ledger_id'],
+               'Shared bill kept on item '+str(kept),before={'expense_id':OWNER+gid},
+               after={'expense_id':kept},source=source)
+  groups[gid]={**g,'status':'ungrouped','ungrouped_at':store.now(),'updated_at':store.now(),
+               'attachment_id':None if kept else g.get('attachment_id')}
+  _write(c,groups)
+  store.hist(c,'update','purchase_group',gid,g['ledger_id'],'Purchase ungrouped; items kept as they were',
+             before={'status':'active'},after={'status':'ungrouped','expense_ids':g['expense_ids']},source=source)
+  return {'group_id':gid,'expense_ids':list(g['expense_ids']),'receipt_kept_on':kept}
+
 def merge_plan(cur,inc,lmap,expense_map=None):
  """Metadata-only merge plan; local groups always win. Stable group ids are preserved."""
  incoming=_read(inc);local=_read(cur);expense_map=expense_map or {};add=[];conflicts=[]
