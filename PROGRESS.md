@@ -1,10 +1,19 @@
+## 2026-11-22 — Windows 2.7.10 released (branch `fix/billless-export-receipt-count`, sequence 37)
+
+Audit ke dauran ek accuracy bug mila: 2.7.9 me bill-less Shared Bill group ke liye `/api/ledger` par `att=1` aa raha tha, aur PDF/Excel statement (`?receipts=1`) me "Saved item 0 · 1 receipt" likha jata tha — jabki receipt mojood hi nahi thi. Fix: export route me shared group ka count tabhi add hota hai jab `bill_id` ho; `project_file.py` me bhi explicit guard. Register clip aur viewer 2.7.9 jaisa hi rehte hain (missing bill mark rehta hai). Koi schema/data-format change nahi (12).
+
+- **Evidence:** bug pehle reproduce hua (PDF text me "1 receipt"), phir fix ke baad `test_shared_bill_retro` **6/6 OK**; wider `test_shared_bill + test_shared_bill_retro + test_projectreport + test_kb22_rate_basis + test_register_edits` **26/26 OK**; full Python suite **167 OK/4 skipped**; sync subset **37 OK**; 6 fresh-disposable Edge e2e **PASS** (`e2e_shared_bill_noreceipt`, `e2e_shared_bill`, `e2e_shared_bill_retro`, `e2e_easyaccounting`, `e2e_accounting`, `e2e_windows_daily_integration`); `py_compile` OK; `check_build_version.py 2.7.10` OK.
+- **Release:** PyInstaller + NSIS EXIT 0; installer SHA-256 `79b74be3aee6b0d0aee172c76788ab23578a576a97da731d39cbcf683918cf02` (20,810,420 bytes); NEW Sandbox 2.7.9→2.7.10 **PASS**; live seq 36 → signed 37; `windows-v2.7.10` 7 assets; `verify_public_release.py --expect-version 2.7.10 --expect-sequence 37 --from-version 2.7.9 --from-schema 12` **PASS**; Android 1.0.9 byte-for-byte. Signing key sirf path se; live data/installed app untouched.
+- **Status:** **released** (owner-confirmed nahi). 2.7.10 ke liye owner se install/use confirmation abhi nahi mili; 2.7.9 install + Shared Bill paperclip/viewer ke liye owner-confirmed hai (neeche 2026-11-22 entry).
+
 ## 2026-11-22 — Windows 2.7.9 owner-confirmed; remaining issues reconciled (docs only)
 
 Owner exact confirmation: "KharchaBook 2.7.9: Install status Haan, install ho gayi; Shared Bill paperclip/viewer status Haan, dono kaam kar rahe hain." Update 2.7.9 signed seq 36 from 'released' to **owner-confirmed for install and Shared Bill paperclip/viewer only**. The earlier clip/viewer bug is now confirmed fixed in actual owner use; no claim about all receipt upload paths, professional reports or phone sync.
 
 Remaining: (1) ordinary form for a fully unpaid supplier bill still refuses a pending receipt ('windows/static/app.js' guard) — separate work needed for an invoice-to-payable attachment without inventing payment or double posting; (2) Android 1.0.9 real-phone sync check with 2.7.x pending (Kiro); (3) professional review of actual accounting records and unresolved account/payment/opening-balance facts as applicable pending (Sandbox and report tests already passed); (4) optional accounting column tooltips low priority. PO, full inventory costing, roles and Android accounting summaries deferred/out of immediate approved simple-entry scope; tax and multi-currency owner-deferred.
 
-Documentation-only status update: no application code, schema, financial data, signed release, installation or new tests changed.
+Documentation-only status update: no application code, schema, financial data, signed release, installation or new tests changed by that confirmation.
+
 
 ## 2026-11-22 — Windows 2.7.9 released (branch `fix/shared-bill-noreceipt-clip`, sequence 36)
 

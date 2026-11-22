@@ -15,7 +15,7 @@ import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.9'
+VERSION='2.7.10'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -775,7 +775,7 @@ class Handler(BaseHTTPRequestHandler):
    if direction:items=[x for x in items if x['direction']==direction]
    if q.get('receipts')=='1':
     ac=attachments.counts(c);shared_all=purchase_groups.by_register(c,lid)
-    for x in items:x['att']=ac.get(x['id'],0)+(1 if x['id'] in shared_all else 0)
+    for x in items:x['att']=ac.get(x['id'],0)+(1 if x['id'] in shared_all and shared_all[x['id']].get('bill_id') else 0)
   import report_pdf
   opts={'summary':q.get('summary','1')!='0','vouchers':q.get('vouchers')=='1','signatures':brand.get('signatures',True) if q.get('signatures') is None else q.get('signatures')=='1',
         'mode':'summary' if q.get('mode')=='summary' else 'full','notes':str(q.get('notes') or '')[:600],'receipts':q.get('receipts')=='1','match':(q.get('q') or '').strip()[:100],'created_filter':added_filter,'direction_filter':direction}
