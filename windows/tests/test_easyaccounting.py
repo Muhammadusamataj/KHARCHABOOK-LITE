@@ -173,6 +173,67 @@ class EasyAccounting(unittest.TestCase):
                                                          'account_id': self.money('Cash in Hand')[:-1] + 'x'})
         self.assertNotEqual(bad[0], 200)
 
+    def test_summary_lists_unresolved_entries_one_by_one_bounded_and_read_only(self):
+        self.seed()
+        self.approve_all()
+        before = self.snapshot()
+        s = self.summary()
+        self.assertEqual(s['paid_from_unknown'], 5)
+        entries = s['paid_from_entries']
+        self.assertEqual(len(entries), 5)
+        self.assertEqual(s['paid_from_entries_shown'], 5)
+        by_desc = {e['description']: e for e in entries}
+        self.assertEqual(set(by_desc), {'Cement', 'Mason', 'Plot registry', 'Cement returned', 'Electricity'})
+        self.assertEqual(by_desc['Cement']['amount'], 72500)
+        self.assertEqual(by_desc['Cement returned']['amount'], 2500)
+        self.assertEqual(by_desc['Cement']['ledger_id'], self.plot)
+        self.assertEqual(by_desc['Cement']['ledger'], 'Synthetic plot')
+        self.assertEqual(by_desc['Cement']['date'], '2026-11-01')
+        self.assertEqual(by_desc['Cement']['choice'], '')
+        self.assertTrue(all(set(e) >= {'id', 'date', 'description', 'voucher', 'amount',
+                                       'ledger_id', 'ledger', 'needs_review', 'choice'} for e in entries))
+        self.assertEqual(self.snapshot(), before, 'the review list changes no entry and posts no journal')
+
+    def test_per_entry_review_sets_mixed_cash_bank_and_clears_to_unknown(self):
+        self.seed()
+        self.approve_all()
+        cash, bank = self.money('Cash in Hand'), self.money('Bank Account')
+        before_rows, before_journals = self.snapshot()
+        entries = self.summary()['paid_from_entries']
+        ids = {e['description']: e['id'] for e in entries}
+        # Two plain choices, including a different bank, in one saved batch each.
+        self.post('/api/accounting/paid-from', {'expense_ids': [ids['Cement']], 'account_id': cash})
+        self.post('/api/accounting/paid-from', {'expense_ids': [ids['Mason'], ids['Electricity']], 'account_id': bank})
+        s = self.summary()
+        self.assertEqual(s['paid_from_unknown'], 2, 'Cement returned and plot registry stay unknown')
+        self.assertEqual({e['description']: e['choice'] for e in s['paid_from_entries']},
+                         {'Cement returned': '', 'Plot registry': ''})
+        self.assertEqual(self.balance(cash), -72500)
+        self.assertEqual(self.balance(bank), -(36000 + 18450))
+        self.assertTrue(s['reconciles'], s)
+        self.assertTrue(self.get('/api/accounting/trial-balance?register=1')['balanced'])
+        # Blank means "Not sure yet": clearing returns the entry to the unknown list.
+        self.post('/api/accounting/paid-from', {'expense_ids': [ids['Mason']], 'account_id': ''})
+        s = self.summary()
+        self.assertEqual(s['paid_from_unknown'], 3)
+        self.assertEqual(self.balance(bank), -18450)
+        self.assertIn('Mason', {e['description'] for e in s['paid_from_entries']})
+        after_rows, after_journals = self.snapshot()
+        self.assertEqual(after_rows, before_rows, 'vouchers, dates, amounts and timestamps unchanged')
+        self.assertEqual(after_journals, before_journals, 'no new journal was posted')
+
+    def test_per_entry_review_list_is_bounded(self):
+        for n in range(60):
+            add(self.pc, self.home, 'Sand ' + str(n), 100 + n, date='2026-11-%02d' % ((n % 28) + 1),
+                voucher='V' + str(n), category='Material')
+        self.approve_all()
+        s = self.summary()
+        self.assertEqual(s['paid_from_unknown'], 60)
+        self.assertEqual(len(s['paid_from_entries']), 50)
+        self.assertEqual(s['paid_from_entries_shown'], 50)
+        self.assertEqual(len({e['id'] for e in s['paid_from_entries']}), 50, 'no duplicate rows')
+        self.assertTrue(s['reconciles'])
+
     def test_negative_cash_asks_for_opening_balance(self):
         self.seed()
         self.approve_all()
