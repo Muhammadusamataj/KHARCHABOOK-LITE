@@ -1,8 +1,10 @@
 # Windows 2.7.10 vs Android 1.0.9 — source-backed feature matrix
 
-Date: 2026-11-22. Branch: `opencode/android-1.0.9-audit`.
-Evidence is source inspection, disposable-data integration tests and an unsigned debug build.
-It is **not** real-phone sync acceptance and **not** a release approval.
+Date: 2026-11-22. Base branch: `opencode/android-1.0.9-audit` @ `e288829`; development
+continues on `opencode/android-readonly-insights` for issue #79.
+Evidence is source inspection, disposable-data integration tests, an unsigned debug build and
+a recorded isolated-package USB sync run (`docs/ANDROID_1_0_9_DEVICE_ACCEPTANCE.md`). It is
+**not** a release approval; the released APK and production pairing remain untouched.
 
 ## Legend
 
@@ -38,7 +40,11 @@ It is **not** real-phone sync acceptance and **not** a release approval.
 | Tax, multi-currency | owner-deferred (`T-No`) | owner-deferred (`M-No`) | PENDING — deferred | no implementation touched in either app |
 | Signed OTA update installation | signed Windows installer | `KbUpdatePlugin.java` + `src/core/update.js` | BOTH | `test/update.mjs`, `test/staged.mjs` |
 | Emulator / native plugin automation | n/a | **not run** | BLOCKED by project rule | `android/AGENTS.md` rule 10 forbids starting the emulator on this PC |
-| Real-phone sync acceptance with 2.7.10 | release published | release identity verified read-only; sync not run | PENDING | `docs/ANDROID_SYNC_ACCEPTANCE.md`; device identity evidence in the audit doc |
+| Real-phone sync acceptance with 2.7.10 | release published | sync path PASS on isolated debug package; released APK/owner production pairing still unverified | PARTIAL PASS | `docs/ANDROID_1_0_9_DEVICE_ACCEPTANCE.md` (`9baa3f7`); checklist `docs/ANDROID_SYNC_ACCEPTANCE.md` |
+| Mera Hisaab (expenses, cash/bank, verified balances) | `accounting.py`, `cashbank.py`, dashboard | no phone view; only local register totals | GAP (issue #79, read-only, not implemented yet) | this matrix + `android/AGENTS.md` rules 1-3; Windows engine stays authoritative |
+| Udhaar (supplier bills, paid/unpaid/remaining) | `payables.py::settle` + party ledger | not exposed; phone must not settle | GAP (issue #79, read-only, not implemented yet) | `windows/payables.py`; phone-side posting prohibited |
+| Party / Supplier Ledger | `accounting.py` party-ledger + journals | not exposed | GAP (issue #79, read-only, not implemented yet) | `docs/ACCOUNTANT_HANDOVER_CHECKLIST.md` read-only route list |
+| Project Summary | project report / budgets from same engine | local register totals only, no project grouping | GAP (issue #79, read-only, not implemented yet) | `windows/project_file.py`; `store.js::view().totals` |
 
 ## Compatibility defects found in this audit
 
