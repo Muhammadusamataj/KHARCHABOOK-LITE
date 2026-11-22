@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { Store, signed } from '../src/core/store.js';
-import { SyncEngine } from '../src/core/sync.js';
+import { SyncEngine, PROTOCOL } from '../src/core/sync.js';
 import { sha256Hex } from '../src/core/crypto.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -296,6 +296,35 @@ test('200 queued entries fit Windows 2.7.10 MAX_OPS without loss', async () => {
   assert.equal(view.totals.unsynced_count, 0, 'nothing was left queued');
   assert.equal(new Set(server.map(x => x.id)).size, 200, 'every entry has a distinct id');
   console.log(`      200-entry push + refresh ${ms} ms`);
+});
+test('Windows 2.7.10 wire protocol and row fields have not drifted from the phone', async () => {
+  const w = readFileSync(join(win, 'sync.py'), 'utf8').replace(/\r\n/g, '\n');
+  const a = readFileSync(join(here, '..', 'src', 'core', 'sync.js'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(w, /^PROTOCOL=1;MIN_PROTOCOL=1$/m, 'Windows protocol must stay 1');
+  assert.match(w, /^MAX_OPS=200$/m, 'Windows operation limit must stay 200');
+  assert.match(w, /^CHUNK_MAX=600_000\b/m, 'Windows receipt chunk limit must stay 600000');
+  assert.equal(w.match(/^ROW_FIELDS=\((.*)\)$/m)?.[1], "'id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis'", 'pulled row fields must match exactly');
+  assert.equal(PROTOCOL, 1, 'phone protocol must stay 1');
+  assert.match(a, /const CHUNK = 256 \* 1024/, 'phone receipt chunks must stay below the Windows limit');
+});
+test('201 provisional voucher numbers reach Windows in bounded batches, none lost', async () => {
+  const bulk = (await pc('POST', '/api/ledgers', { name: 'Voucher batch plot', type: 'plot', opening: 0 })).data.id;
+  const ids = [];
+  for (let i = 0; i < 201; i++) ids.push((await store.saveGroup({ ledger_id: bulk, date: '2026-11-17', provisional: true, lines: [{ description: `Provisional ${i}`, amount: 7 }] })).ids[0]);
+  assert.equal((await sync()).ok, true, 'entries reach Windows with the voucher still blank');
+  for (const [i, id] of ids.entries()) await store.assignVoucher(id, `B${1000 + i}`);
+  const t = Date.now();
+  const result = await sync();
+  assert.equal(result.ok, true, 'assignment must not be rejected by the Windows 200-op limit: ' + JSON.stringify(result));
+  const ms = Date.now() - t;
+  const rows = (await pcLedger(bulk)).items;
+  assert.equal(rows.length, 201, 'Windows still has exactly one row per entry');
+  for (const [i, id] of ids.entries()) assert.equal(rows.find(x => x.id === id)?.voucher, `B${1000 + i}`, 'original entry id keeps its assigned voucher');
+  assert.equal(new Set(rows.map(x => x.voucher)).size, 201, 'every voucher is distinct');
+  assert.equal((await db.query('SELECT count(*) n FROM local WHERE voucher_op IS NOT NULL'))[0].n, 0, 'no assignment is left queued');
+  assert.equal((await sync()).ok, true, 'a second sync is harmless');
+  assert.equal((await pcLedger(bulk)).items.length, 201, 'no duplicate rows');
+  console.log(`      201-voucher assignment + refresh ${ms} ms`);
 });
 
 import { readBasis, purchaseGross, reviewAmount } from '../src/core/rate_basis.js';

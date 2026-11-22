@@ -32,8 +32,9 @@ This is source/build/logic evidence only. It is **not** real-phone confirmation.
 
 - `android/package.json`, `android/package-lock.json`: version `1.0.8` -> `1.0.9`.
 - `android/android/app/build.gradle`: default `versionCode` `108` -> `109`, `versionName` `1.0.8` -> `1.0.9`; comment clarifies that new releases must still pass explicit `-P` values.
-- `android/test/run.mjs`: guard asserting the metadata above, plus a regression that queues 200 entries and verifies exact count, total and unique IDs after sync with Windows 2.7.10.
-- This audit document and handoff/progress notes.
+- `android/test/run.mjs`: guard asserting the metadata above, a 200-entry push regression, a Windows/Android protocol-and-row-field drift guard, and a 201-provisional-voucher batch regression.
+- `android/src/core/sync.js`: bounded `PUSH_BATCH=40` for entry pushes, registered edits and `assign_voucher` pushes; unknown op ids are rejected instead of silently applied.
+- This audit document, `docs/ANDROID_FEATURE_MATRIX.md`, and handoff/progress notes.
 
 ## Test evidence (disposable data, no emulator)
 
@@ -41,19 +42,53 @@ This is source/build/logic evidence only. It is **not** real-phone confirmation.
 cd <worktree>/android
 node --no-warnings test/run.mjs <python.exe> J:/kb-unpaid-receipt/windows
 ...
-      3,000-entry pull 345 ms; 150-entry push + refresh 717 ms
+      3,000-entry pull 266 ms; 150-entry push + refresh 444 ms
 PASS  realistic size: 3,000-entry register and 150 queued entries
-      200-entry push + refresh 502 ms
+      200-entry push + refresh 387 ms
 PASS  200 queued entries fit Windows 2.7.10 MAX_OPS without loss
+PASS  Windows 2.7.10 wire protocol and row fields have not drifted from the phone
+      201-voucher assignment + refresh 376 ms
+PASS  201 provisional voucher numbers reach Windows in bounded batches, none lost
 ...
-ALL 22 PASSED
+ALL 24 PASSED
 ```
 
-Baseline before this branch was `ALL 21 PASSED` on the same Windows source. No signed build, publish, merge or release was performed.
+Baseline before this branch was `ALL 21 PASSED` on the same Windows source. The new voucher regression first failed with
+`{"ok":false,"code":"error","error":"too_many"}` before the push batching fix. Full logs: `kb_voucher_gap_before.txt`
+and `kb_voucher_fix_after.txt` in the temp evidence folder. No signed build, publish, merge or release was performed.
+
+## Build status (unsigned debug only)
+
+```
+npm ci                       -> added 125 packages, 0 vulnerabilities
+npm run sync                 -> bundle (1.3 MB www/app.js) + cap sync android, 5 Capacitor plugins found
+node --check                 -> src/main.js, src/core/sync.js, src/core/store.js, test/run.mjs, www/app.js: all OK
+gradlew assembleDebug        -> BUILD SUCCESSFUL in 7m 48s (250 tasks), JDK 21.0.13.1 temp toolchain, SDK 36
+aapt dump badging            -> package=com.kharchabook.lite versionCode=109 versionName=1.0.9, minSdk 26, targetSdk 36
+app-debug.apk                -> 48,368,587 bytes, SHA-256 004170d5c4431314130a7696b1d51b3235d910b5de6d496a3abac657dc2726ea
+```
+
+This is an **unsigned debug build for compile verification only**. It was never installed, published or signed; no keystore or signing key content was read. A release build still requires the owner's authorized signing environment and explicit `-PkbVersionCode/-PkbVersionName`.
+
+## Physical device — read-only identity evidence (not sync acceptance)
+
+The owner connected a Vivo V2427 over USB debugging. ADB is authorized on server port **5038** (port 5037 has a stale, unauthorized server). Read-only queries confirmed:
+
+```
+model=V2427  brand=vivo  Android 16  SDK 36
+package=com.kharchabook.lite  versionCode=109  versionName=1.0.9
+installed base.apk SHA-256=f287564afaeb0fc7679a5e76ec0bbc0cab4fa5ac35e66519d80d55b533562067
+= published 1.0.9 build 109 hash recorded in Android PROGRESS.md
+only com.kharchabook.lite installed; flags=0x0 (not debuggable); no app process running
+```
+
+No pairing, sync, data entry, receipt, setting, install or uninstall was performed. The phone was not left in an app screen.
 
 ## Pending blockers / non-claims
 
-- Real-phone Android 1.0.9 sync with Windows 2.7.10 remains **pending**; see `docs/ANDROID_SYNC_ACCEPTANCE.md`. A PC logic suite does not replace a device run.
-- USB plugin tests (native Back, permission-controlled editing, DocumentsUI receipt delivery) remain pending until the owner's phone is connected.
+- Real-phone Android 1.0.9 sync with Windows 2.7.10 remains **pending**; see `docs/ANDROID_SYNC_ACCEPTANCE.md`. A PC logic suite or a read-only APK hash check does not replace a device run.
+- Emulator automation was **not run**: `android/AGENTS.md` rule 10 forbids starting the emulator on this PC; `adb devices` shows no emulator, only the physical Vivo on port 5038.
+- USB plugin harness `tools/device.mjs` cannot be used on the production app: it needs a debuggable WebView and no isolated test package is installed. Installing a test APK or changing pairing needs an explicit owner-supervised disposable run.
+- PR #74 stays open/unreleased under the owner's hold; signing/publishing is out of scope here.
 - PR #74 stays open/unreleased under the owner's hold; signing/publishing is out of scope here.
 - The four `KB_V1_APP` migration/Excel tests remain SKIPPED: an authentic original v1/v2.0 `app.py` was not found. The available 2.5.0 candidate is not that fixture and produced inconsistent results, so it was not used as fake evidence.
