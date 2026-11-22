@@ -738,6 +738,9 @@ async function summaryHtml(params){
         '<label class="ac-paid-row"><span>' + esc(r.name) + '</span><select class="input" data-ac-paid-register="' + esc(r.id) + '">' +
         '<option value="">Choose…</option>' + s.paid_from_options.map(o => '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>').join('') +
         '</select></label>').join('') + '<button type="button" class="btn primary sm" data-ac-paid-save>Save</button></div>' : '') +
+      ((c.key === 'paid_from' && s.paid_from_entries && s.paid_from_entries.length)
+        ? '<div class="ac-paid-review"><button type="button" class="btn sm" data-ac-paid-review>Check one by one</button>' +
+          '<span class="faint">' + nf.format(s.paid_from_unknown) + ' to check</span></div>' : '') +
       '</li>').join('') + '</ul>'
       : '<p class="faint">Nothing needs your attention right now.</p>') + '</div>';
   const cards = summaryCards([
@@ -802,6 +805,63 @@ async function summaryHtml(params){
         '<td data-label="Suggested">' + esc(p.suggested_account || 'Choose on Mapping Review') + '</td></tr>').join(''),
         'Categories to check') + '</div>' : '') +
     recurringSummaryCard(s.recurring, s.registers || []);
+}
+
+function paidFromReviewSheet(summary){
+  const options = summary.paid_from_options || [];
+  const entries = summary.paid_from_entries || [];
+  const choosing = choice => options.map(o => '<option value="' + esc(o.id) + '"' +
+    (o.id === choice ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('');
+  const rows = entries.map(e => {
+    const label = e.description || e.voucher || e.id;
+    const sub = [e.date, e.voucher && e.voucher !== e.id ? 'Voucher ' + e.voucher : '', e.ledger].filter(Boolean).join(' · ');
+    return '<tr data-ac-pf-row="' + esc(e.id) + '"><td data-label="Entry"><b>' + esc(label) + '</b><small>' + esc(sub) +
+      '</small></td><td class="r" data-label="Amount">' + money(e.amount) + '</td>' +
+      '<td data-label="Paid from"><select class="input" data-ac-pf-pick="' + esc(e.id) + '">' +
+      '<option value="">Not sure yet</option>' + choosing(e.choice) + '</select></td></tr>';
+  }).join('');
+  const more = summary.paid_from_unknown > entries.length
+    ? '<p class="faint">Showing ' + nf.format(entries.length) + ' of ' + nf.format(summary.paid_from_unknown) +
+      ' entries. Choose a register default above, or refresh after saving, to see the rest.</p>' : '';
+  const form = openSheet('<div class="sheet qp-accounting-sheet" role="dialog" aria-modal="true" aria-labelledby="acPfTitle">' +
+    '<div class="sheet-head"><div><h2 id="acPfTitle">Check paid from, one by one</h2>' +
+    '<p class="muted">Only entries where the payment source is not known yet</p></div>' +
+    '<button type="button" class="icon-btn" data-close aria-label="Close">' + K.I.x + '</button></div>' +
+    '<div class="sheet-body" tabindex="0"><form id="acPfForm">' +
+    '<p class="hint">Leave "Not sure yet" where you do not know. Pick Cash or a bank where you do. ' +
+    'Nothing is guessed, and saved choices can be changed later from History.</p>' +
+    '<div class="tbl-wrap"><table class="tbl ac-table"><thead><tr><th>Entry</th><th class="r">Amount</th><th>Paid from</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table></div>' + more +
+    '<p id="acPfError" class="err" role="alert" tabindex="-1"></p></form></div>' +
+    '<div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button>' +
+    '<button type="submit" class="btn primary" form="acPfForm">Save checked entries</button></div></div>');
+  $('#acPfForm', form).onsubmit = async event => {
+    event.preventDefault();
+    const picks = $$('[data-ac-pf-pick]', form);
+    let byAccount = {}, cleared = 0;
+    picks.forEach(sel => {
+      if (sel.value) (byAccount[sel.value] = byAccount[sel.value] || []).push(sel.dataset.acPfPick);
+      else cleared++;
+    });
+    const groups = Object.entries(byAccount);
+    const submit = $('[type=submit]', form), err = $('#acPfError', form);
+    err.textContent = '';
+    if (!groups.length) {
+      toast({text: 'Nothing to save — leave "Not sure yet" for unknown sources'});
+      closeSheet(); return;
+    }
+    submit.disabled = true;
+    try {
+      let saved = 0;
+      for (const [accountId, expenseIds] of groups) {
+        await api('accounting/paid-from', POST({expense_ids: expenseIds, account_id: accountId}));
+        saved += expenseIds.length;
+      }
+      toast({text: 'Saved ' + nf.format(saved) + ' entr' + (saved === 1 ? 'y' : 'ies') +
+        '. ' + nf.format(cleared) + ' left for later.'});
+      closeSheet(); K.render();
+    } catch(e){ err.textContent = e.message; err.focus(); submit.disabled = false; }
+  };
 }
 
 function recurringSummaryCard(rec, registers){
@@ -974,6 +1034,12 @@ function bindAccountingActions(){
       toast({text: saved ? 'Saved. New entries in these registers follow it automatically.' : 'Nothing changed'});
       K.render();
     } catch(e){ b.disabled = false; toast({text:e.message, err:true}); }
+  });
+  $$('[data-ac-paid-review]', page).forEach(b => b.onclick = () => {
+    b.disabled = true;
+    api('accounting/summary?' + qs({from:new URLSearchParams(location.search).get('from') || '',
+      to:new URLSearchParams(location.search).get('to') || ''})).then(s => paidFromReviewSheet(s))
+      .catch(e => toast({text:e.message, err:true})).finally(() => { b.disabled = false; });
   });
   $$('[data-ac-tb-register]', page).forEach(b => b.onclick = () => {
     const p = new URLSearchParams(location.search);

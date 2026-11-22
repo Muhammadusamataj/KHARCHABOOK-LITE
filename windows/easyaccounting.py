@@ -23,6 +23,8 @@ import receivables
 import recurring
 import store
 
+PAID_FROM_REVIEW_LIMIT = 50       # bound the read-only per-entry list in the Summary API
+
 
 def _signed(expense):
     return expense['amount'] if expense['direction'] == 'expense' else -expense['amount']
@@ -144,6 +146,7 @@ def report(conn, from_date=None, to_date=None):
     unchecked_amount = 0
     unchecked_entries = set()
     no_source_entries = set()
+    no_source_details = {}          # entry id -> plain facts for the per-entry review sheet
     counted_entries = set()
     counted_total = 0
     money_used = set()
@@ -160,6 +163,14 @@ def report(conn, from_date=None, to_date=None):
             money_used.add(row['account_id'])
             if row['account_id'] == source_id:
                 no_source_entries.add(row['source_id'])
+                # Same ledger row, no new lookup: dates/amounts stay exactly as the books see them.
+                no_source_details[row['source_id']] = {
+                    'id': row['source_id'], 'date': row['date'],
+                    'description': row['description'], 'voucher': row.get('reference') or '',
+                    'amount': abs(row['debit'] - row['credit']),
+                    'ledger_id': row['ledger_id'], 'ledger': row['ledger'],
+                    'needs_review': bool(row.get('needs_review')),
+                }
             continue                                # the paying side of the same entry
         amount = row['debit'] - row['credit']
         counted_entries.add(row['source_id'])
@@ -234,6 +245,13 @@ def report(conn, from_date=None, to_date=None):
     unset_registers = [r for r in registers.values()
                        if r['entries'] and not paid_state['defaults'].get(r['id'])]
 
+    # Bounded, read-only detail so the owner can check entries one by one.
+    # Current saved choice (if any) comes from the same paid_state the books use.
+    choices = paid_state['entries']
+    paid_from_entries = []
+    for entry in sorted(no_source_details.values(), key=lambda e: (e['date'], e['description'], e['id']))[:PAID_FROM_REVIEW_LIMIT]:
+        paid_from_entries.append({**entry, 'choice': choices.get(entry['id']) or ''})
+
     if no_source_entries:
         checks.append({'key': 'paid_from', 'count': len(no_source_entries),
                        'registers': [{'id': r['id'], 'name': r['name']} for r in unset_registers],
@@ -275,6 +293,8 @@ def report(conn, from_date=None, to_date=None):
         'owed_by_customers': owed_by_customers, 'open_invoices': open_invoices,
         'pending_categories': pending,
         'paid_from_unknown': len(no_source_entries),
+        'paid_from_entries': paid_from_entries,
+        'paid_from_entries_shown': len(paid_from_entries),
         'money_accounts': money,
         'paid_from_options': paid_state['options'],
         'paid_from_defaults': paid_state['defaults'],

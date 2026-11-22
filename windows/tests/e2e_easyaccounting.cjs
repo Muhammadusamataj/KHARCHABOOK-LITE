@@ -105,6 +105,41 @@ async function run() {
     await page.getByText('Everything adds up').waitFor();
     assert.equal(await page.getByText('Cash in Hand shows minus').count(), 0, 'starting balance clears the question');
 
+    // Per-entry paid-from review: list the still-unknown entries and choose one by one.
+    const beforeReview = await api('accounting/summary');
+    assert.ok(beforeReview.paid_from_unknown > 0);
+    assert.ok(beforeReview.paid_from_entries.length > 0);
+    await page.locator('[data-ac-paid-review]').first().click();
+    const pfSheet = page.locator('.sheet[aria-labelledby="acPfTitle"]');
+    await pfSheet.waitFor();
+    assert.match(await pfSheet.innerText(), /Check paid from, one by one/);
+    assert.match(await pfSheet.innerText(), /Not sure yet/);
+    assert.equal(await pfSheet.locator('[data-ac-pf-pick]').count(), beforeReview.paid_from_entries.length);
+    await page.screenshot({path: path.join(root, 'paid-from-review-sheet-light.png'), animations: 'disabled'});
+    await page.emulateMedia({colorScheme: 'dark'});
+    await page.screenshot({path: path.join(root, 'paid-from-review-sheet-dark.png'), animations: 'disabled'});
+    await page.emulateMedia({colorScheme: 'light'});
+    const defaultBank = (await api('accounting/paid-from')).options.find(o => o.name === 'Bank Account').id;
+    const firstPick = pfSheet.locator('[data-ac-pf-pick]').first();
+    const chosenId = await firstPick.getAttribute('data-ac-pf-pick');
+    await firstPick.selectOption(defaultBank);   // not cash: keeps the later cash-balance assertion intact
+    await pfSheet.locator('[type=submit]').click();
+    await page.getByText(/Saved 1 entry/).waitFor();
+    const afterReview = await api('accounting/summary');
+    assert.equal(afterReview.paid_from_unknown, beforeReview.paid_from_unknown - 1);
+    assert.equal((afterReview.paid_from_entries.find(e => e.id === chosenId) || {}).choice, undefined,
+      'the classified entry leaves the unknown list');
+    assert.equal(afterReview.reconciles, true, 'still reconciles after a per-entry choice');
+    if (afterReview.paid_from_unknown) {
+      await page.goto(base + '/?view=accounting&section=summary');
+      await page.getByText('Everything adds up').waitFor();
+      assert.equal(await page.locator('[data-ac-paid-review]').count(), 1,
+        'the check stays visible while entries are still unknown');
+    } else {
+      assert.equal(await page.locator('[data-ac-paid-review]').count(), 0,
+        'the check disappears once every paid-from source is known');
+    }
+
     // Entry form: follows the register by default; a different account can be picked or added on the spot.
     await page.goto(base + '/?view=new&id=' + plot);
     await page.locator('#exPaidFrom').waitFor();
@@ -143,6 +178,7 @@ async function run() {
   assert.equal(registerAfter[1].total, registerBefore[1].total);
   console.log('PASS easy accounting: Summary default, health card, one-click suggested accounts with confirm, ' +
     'reconciled totals (plot purchase as property), trial balance with/without register entries, register paid-from default, ' +
+    'per-entry paid-from review sheet (light/dark) with cash/bank choice and no double-posting, ' +
     'negative cash question cleared by starting balance, entry form paid-from with new bank, dark theme, 480px layout, existing entries unchanged');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
