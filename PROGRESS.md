@@ -1,3 +1,12 @@
+## 2026-11-22 — PR #74 financial review follow-up (tested source, OPEN / UNRELEASED)
+
+PR #74 (`feature/unpaid-bill-receipt`) par financial review me ek real evidence gap mila: fully-unpaid bill par staged receipt (`bill:<id>`) accountant receipts ZIP me nahi aati thi jab tak pehli payment usse expense par move na kare. Reproduce: naya test pehle `400 != 200` fail hua. Fix `windows/app.py::build_receipts()` me: non-archived bills ko invoice-date range se include kiya, SHA se dedup, taake payment ke baad receipt do baar na aaye. Commit `96a4b35` push hua; PR #74 **OPEN hi hai**, koi merge/sign/publish/release nahi.
+
+- **Naye tests:** export date-range filter + post-payment dedup; reversal/unlink receipt trace (bytes SHA unchanged, settlement history + `unlinked_at` preserved); naya `windows/tests/test_accountant_handover.py` — bill → staged receipt → first part payment → account/party ledger, TB, P&L, BS → original voucher/date → receipt SHA-256 → review flags, aur unknown facts disclosed-not-guessed.
+- **Gates:** focused unpaid-receipt **15/15 OK**, handover **2/2 OK**, full Python suite **245 OK/4 skipped** (date-range test se pehle; baad me clean re-run neeche note), sync **41/41 OK**, `py_compile` + `node --check` OK, focused Edge e2e **PASS**, 4 regression Edge e2e **ALL PASS**. Sab disposable data; live data/installed app/signing key untouched.
+- **Evidence PR #74 par:** https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/74#issuecomment-7080817220
+- **Pending external verification:** real-phone Android 1.0.9 sync (`docs/ANDROID_SYNC_ACCEPTANCE.md`, Kiro) aur real books ka professional accountant review. Tax/multi-currency owner-deferred (`T-No`, `M-No`). Is kisi se bhi owner-verified ya released claim nahi kiya gaya.
+
 ## 2026-11-22 — Windows 2.7.10 released (branch `fix/billless-export-receipt-count`, sequence 37)
 
 Audit ke dauran ek accuracy bug mila: 2.7.9 me bill-less Shared Bill group ke liye `/api/ledger` par `att=1` aa raha tha, aur PDF/Excel statement (`?receipts=1`) me "Saved item 0 · 1 receipt" likha jata tha — jabki receipt mojood hi nahi thi. Fix: export route me shared group ka count tabhi add hota hai jab `bill_id` ho; `project_file.py` me bhi explicit guard. Register clip aur viewer 2.7.9 jaisa hi rehte hain (missing bill mark rehta hai). Koi schema/data-format change nahi (12).

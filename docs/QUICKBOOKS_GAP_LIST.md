@@ -1,6 +1,6 @@
 # QuickBooks-style gap list (Phase 2 planning)
 
-> **Current release reconciliation — 2026-11-22:** main Windows **2.7.9**, signed seq **36**, schema 12. Owner confirmed 2.7.9 installed and Shared Bill paperclip/viewer working, not every receipt or professional-accountant workflow. The dated 2026-11-20 / 2.7.1 table below remains historical; use the reconciled status table here.
+> **Current release reconciliation — 2026-11-22:** main Windows **2.7.10**, signed seq **37**, schema 12, **owner-confirmed for installation and daily use only**. 2.7.9 was owner-confirmed for install + Shared Bill paperclip/viewer; that does not cover every receipt or professional-accountant workflow. PR #74 (unpaid-bill receipt) is tested but **open/unreleased**. The dated 2026-11-20 / 2.7.1 table below remains historical; use the reconciled status table here.
 
 ## Reconciled per-area status — 2026-11-22
 
@@ -22,8 +22,8 @@
 | Shared bill (multiple items, one physical receipt + grouping saved entries) | **released 2.7.8, viewer fix 2.7.9; limited owner-confirmed** | PRs #60/#62/#65 support exact group membership and safe ungroup; PR #70 fixes paperclip/viewer and upload for groups with no receipt yet. Owner confirmed clip/viewer in 2.7.9, not all uploads. |
 
 | Simple unpaid/part-paid supplier purchases | **released 2.7.8** | PR #63 reuses the existing payable-bill and settlement engine, with only actual payments as register evidence; no automatic invented liability from historical expenses. |
-| Original receipt when supplier bill is fully unpaid | **missing in ordinary form** | Windows 2.7.9 still blocks a pending receipt on fully unpaid supplier purchase; requires a safe bill-owned invoice attachment path, separate from the fixed Shared Bill group viewer. |
-| Accountant handover / Android phone verification | **partial** | Owner confirmed 2.7.9 install and Shared Bill clip/viewer; professional reports have release Sandbox evidence but have not been professionally reviewed on real data; Android 1.0.9 real-phone sync remains pending. |
+| Original receipt when supplier bill is fully unpaid | **addressed in PR #74 — tested, OPEN / UNRELEASED** | Windows 2.7.10 still has the ordinary-form guard; PR #74 (`ff6bd19` + `96a4b35`) stores the receipt with owner `bill:<id>` and auto-attaches it on the first real payment. No fake expense/payment/journal. Receipts ZIP export + date-range filter and reversal/unlink trace covered by focused tests. Not in any released build; owner said keep in PR. |
+| Accountant handover / Android phone verification | **partial** | `test_accountant_handover.py` (disposable) ties one bill → receipt → part payment → ledger/TB/P&L/BS → voucher/date → receipt SHA → review flags; professional reports have release Sandbox evidence but have not been professionally reviewed on real data. Android 1.0.9 real-phone sync remains pending — see `docs/ANDROID_SYNC_ACCEPTANCE.md` (Kiro). |
 
 Design rule unchanged: the owner keeps making simple entries; the app builds accounting automatically and asks in plain words only when essential; full accountant detail stays available for professionals. The central principle is recorded in `docs/MASTER_GOAL.md`. This document is planning only — do **not** build from it until the owner picks items.
 
