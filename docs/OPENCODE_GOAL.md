@@ -2,6 +2,16 @@
 
 Written 2026-11-20. Owner direction: KharchaBook should grow into a fuller accounting app (QuickBooks-like coverage), but the owner is **not an accountant**. The accounting released in Windows 2.7.0 works and reconciles, but it is hard for the owner to read and check. This goal comes first. QuickBooks-style new modules come after it (Phase 2).
 
+## Reconciled status — 2026-11-22 (supersedes the dated 2026-11-20 wording below)
+
+This section reflects the latest verified source, merged PRs and release records. The 2026-11-20 sections below it are preserved as history.
+
+- **Central product principle (owner clarification 2026-11-22):** "Simple entries for the owner, automatic accounting in the background, professional accounting access for an accountant." Owner has zero accounting knowledge and keeps an Excel-like register (Date, Description, Amount and, when relevant, Voucher, Project, Qty, Rate, Supplier, Receipt); one database and one accounting engine serve simple daily entry and full accountant access.
+- **Phase 1 is not a draft any more — it is released.** Easy accounting (health card, Summary, one-click category review, Trial Balance with register rows, plain labels/help, paid-from cash/bank) shipped in **2.7.1**; the Backup **Merge** paid-from gap listed below was closed in **2.7.2**. The "tested but not released" and "Remaining for you: Merge gap" statements in the 2026-11-20 table are now historical.
+- **Live source:** `main` @ `91db0b9` (PR #58), `VERSION='2.7.7'`, `SCHEMA_VERSION=12`. **Live release:** Windows 2.7.7, signed seq 34, installed/updated by owner through signed updates. The "main @ 40100fa / live 2.7.0" statement below is historical.
+- **Phase 2 in this repo is largely shipped, not pending selection:** budget-vs-actual, aging/statements, bank-import (2.7.3); recurring, estimates→invoices, audit-log view (2.7.5); inventory (2.7.6); payroll (2.7.7). See `docs/QUICKBOOKS_GAP_LIST.md` for the reconciled per-area status.
+- **Still a real gap for this goal:** per-entry owner review of unresolved "paid from" sources (Summary shows only a count). Shared Bill (one receipt across multiple items + grouping existing entries) is implemented locally on another agent's uncommitted `feature/shared-bill` branch, not released — do not duplicate it. Tax and multi-currency are explicitly deferred by the owner; Android read-only summaries belong to Kiro.
+
 ## Status update (2026-11-20, later): part of Phase 1 is already built
 
 Claude built part of Phase 1 on branch **`claude/windows-easy-accounting`** (draft PR into `main`). It is tested but not released. **Start from `main`** (this branch is being merged and released as 2.7.1), and don't redo these items:

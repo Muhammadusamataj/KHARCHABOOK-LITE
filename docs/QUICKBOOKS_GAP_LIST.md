@@ -1,6 +1,27 @@
 # QuickBooks-style gap list (Phase 2 planning)
 
-Source-verified draft for Windows `main` line `a06e534` (2.7.1, data format 12) on branch `codex/windows-2.7.2-candidate` (includes tested-source Backup Merge paid-from fix for this cycle). This is **planning only**: do **not** build anything from this list until the owner picks items.
+> **Status reconciliation — 2026-11-22 (documentation alignment, branch `docs/opencode-goal-alignment`):** the table below is the dated 2026-11-20 source-verified draft (base `a06e534`, 2.7.1) and is preserved as history. Several "Missing"/"unreleased" labels there are now stale. Latest verified source is `main` @ `91db0b9`, `VERSION='2.7.7'`, `SCHEMA_VERSION=12`, live Windows 2.7.7 (seq 34). Updated per-area status is in the reconciliation table directly below; it supersedes the dated table's status column, not its evidence.
+
+## Reconciled per-area status — 2026-11-22
+
+| Area | Status now | Evidence / note |
+| --- | --- | --- |
+| Items and inventory (stock count, in/used/adjust/left) | **released 2.7.6 (partial vs full inventory)** | Simple Stock Count only: `windows/inventory.py`, `app_meta inventory_stock_v1`, PR #49, seq 33. No item master, avg/FIFO valuation or accounting posting. Full item/valuation inventory remains **missing**; owner choice I-OK, no scope expansion without explicit choice. |
+| Purchase orders and supplier bills from POs | **missing** | No PO objects/workflow/conversion found. Reuse `windows/payables.py` when chosen. |
+| Estimates/quotations converted to invoices | **released 2.7.5** | `windows/estimates.py`, PR #44 (merged), release-note log 2026-11-21 08:34:21Z. Non-posting drafts, explicit convert via existing receivable/accounting flow. |
+| Recurring entries | **released 2.7.5** | `windows/recurring.py`, PR #43 (merged), same release-note log. Explicit-confirm Post/Skip, no silent auto-post. |
+| Sales tax / GST / withholding tax | **missing (deferred by owner)** | Owner choice T-No (2026-11-21). Do not build without new explicit approval. |
+| Payroll / staff salary register | **released 2.7.7 (simple scope)** | `windows/payroll.py`, PR #52, seq 34. Salary + payment + advance/loan deduction; no attendance/overtime/tax, no accounting posting. |
+| Budget vs actual per project | **released 2.7.3** | Head budgets per register, ledger-row actuals (F1), PR #38. |
+| Aging and statements | **released 2.7.3** | Read-only derived aging + statements (F2), PR #39. |
+| Bank statement CSV import | **released 2.7.3** | Preview/confirm, evidence-only, no auto-match/posting (F3), PR #40. |
+| User roles/permissions + audit log view | **audit log released 2.7.5; roles/permissions missing** | Read-only audit log over existing history, PR #45. No desktop multi-user/role model. |
+| Multi-currency | **missing (deferred by owner)** | Owner choice M-No (2026-11-21). Do not build without new explicit approval. |
+| Android read-only summaries | **missing / coordinate with Kiro** | Not in this repo scope. Reuse existing read-only Windows summary APIs; Android owned by Kiro. |
+| Per-entry "paid from" review in Summary | **missing (newly identified gap)** | Summary exposes only an unresolved count; `POST /api/accounting/paid-from` supports per-entry set/clear. Additive, no schema change — candidate for a focused owner-facing fix. |
+| Shared bill (multiple items, one physical receipt + grouping saved entries) | **partially implemented, not released** | Local uncommitted work on another agent's `feature/shared-bill` branch (`windows/purchase_groups.py`), not committed/pushed/PR'd/merged. Do not duplicate. |
+
+Design rule unchanged: the owner keeps making simple entries; the app builds accounting automatically and asks in plain words only when essential; full accountant detail stays available for professionals. The central principle is recorded in `docs/MASTER_GOAL.md`. This document is planning only — do **not** build from it until the owner picks items.
 
 **Design rule for every future item (Rule 2):** the owner keeps making simple entries; the app builds the accounting automatically and only asks, in plain words, when something is truly needed. Full accountant detail stays available for professionals (for example via a Settings/advanced view), without changing existing simple flows.
 
