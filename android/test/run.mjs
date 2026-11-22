@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { Store, signed } from '../src/core/store.js';
 import { SyncEngine, PROTOCOL } from '../src/core/sync.js';
 import { sha256Hex } from '../src/core/crypto.js';
+import { readSnapshot, refreshSnapshot, refreshAllSnapshots } from '../src/core/insights.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [py, win] = process.argv.slice(2);
@@ -437,6 +438,45 @@ test('Windows register permission, offline edit restart, old server and Windows 
   assert.equal((await sync()).ok,true);
   assert.equal((await store.committedEdit(exp.id)).status,'conflict');
   assert.equal((await pcLedger(lid)).items[0].description,'Windows newer edit');
+});
+
+test('issue 79: sealed Windows snapshots, offline stale cache and no local mutation', async () => {
+  net.up = true; net.dropReplies = 0; net.failAfter = Infinity;
+  const opId = (await import('node:crypto')).randomUUID().replaceAll('-', '');
+  const insightLedger = (await pc('POST', '/api/ledgers', { name: 'Insights Test Ledger', type: 'plot', opening: 0 })).data.id;
+  const made = await pc('POST', '/api/payables?ledger=' + insightLedger, {
+    op_id: opId, party: 'Integrity Suppliers', reference: 'INS-1',
+    description: 'Test timber bill', invoice_date: '2026-11-13', amount: 18000,
+  });
+  assert.equal(made.status, 200, JSON.stringify(made.data));
+  const before = (await pc('GET', '/api/ledger/' + insightLedger)).data;
+  const summary = (await pc('GET', '/api/accounting/summary')).data;
+  assert.deepEqual(await refreshAllSnapshots(store, engine), []);
+
+  const hisab = await readSnapshot(store, engine, 'hisab');
+  assert.equal(hisab.data.register_total, summary.register_total);
+  assert.equal(hisab.data.reconciles, summary.reconciles);
+  const udhaar = await readSnapshot(store, engine, 'udhaar');
+  const bill = udhaar.data.bills.find(b => b.id === made.data.bill_id);
+  assert.deepEqual([bill.party, bill.amount, bill.remaining], ['Integrity Suppliers', 18000, 18000]);
+  const parties = await readSnapshot(store, engine, 'parties');
+  const party = parties.data.parties.find(p => p.name === 'Integrity Suppliers');
+  assert.ok(party, 'supplier from Windows payables must be listed');
+  const detail = await refreshSnapshot(store, engine, 'party_detail', { party_key: party.id });
+  assert.ok(detail.data.rows.some(r => r.kind === 'bill' && r.reference === 'INS-1'));
+  const projects = await readSnapshot(store, engine, 'projects');
+  assert.ok(projects.data.projects.some(p => p.id === insightLedger && typeof p.expenses === 'number'));
+  assert.ok(!net.seen.join('').includes('Integrity Suppliers'), 'sealed wire must not expose a supplier name');
+
+  net.up = false;
+  const cached = await readSnapshot(store, engine, 'hisab', { refresh: true });
+  assert.equal(cached.stale, true); assert.equal(cached.offline, true);
+  assert.equal(cached.data.register_total, summary.register_total);
+  await restartPhone();
+  const persisted = await readSnapshot(store, engine, 'hisab');
+  assert.equal(persisted.cached, true); assert.equal(persisted.data.register_total, summary.register_total);
+  net.up = true;
+  assert.deepEqual((await pc('GET', '/api/ledger/' + insightLedger)).data, before, 'snapshots never touched the Windows register');
 });
 
 const selected = process.argv.includes('--register-edits') ? tests.slice(-3)

@@ -1,3 +1,16 @@
+## Issue #79 — read-only Mera Hisaab, Udhaar, Party Ledger, Project Summary — 2026-11-22 (development-complete, UNRELEASED)
+
+Four Windows-derived read-only screens implemented on branch `opencode/android-readonly-insights`:
+Home tiles, provenance/`Last synced`, stale/offline cached figures, period filters, supplier search
+and voucher/type filters. One additive sealed `insights_snapshot` route on the existing paired
+`/api/sync` channel (Windows branch `opencode/windows-readonly-insights` commit `7eb1b29`, pushed).
+No phone-side accounting, posting, settle/edit/delete, schema change, signing, release or live-data
+change; PR #74 untouched. Disposable-data gates: Windows focused **4/4**, full Python **233 OK / 4 skipped**,
+Android integration **25/25**, headless-Edge UI **20/20**, `node --check`/`npm run bundle` OK.
+18 working light/dark screenshots in `docs/evidence/issue-79/`. Details/limits:
+`docs/ANDROID_READONLY_INSIGHTS_EVIDENCE.md`. Physical-device run for these new screens, production
+pairing/sync and accountant review of real books remain pending; released APK unchanged.
+
 ## Android 1.0.9 source audit — 2026-11-22 (tested, unreleased)
 
 OpenCode now owns Android development. Isolated branch `opencode/android-1.0.9-audit` from `15a190d`: audited the real Capacitor/JDK21/SDK36 source, aligned metadata to shipped 1.0.9/109, added protocol/row-field drift guard, a 200-entry push regression, and fixed unbounded voucher assignment (`too_many` at 201 ops) with `PUSH_BATCH=40`. Disposable PC logic suite against `J:/kb-unpaid-receipt/windows`: **ALL 24 PASSED** (baseline 21), including `201-voucher assignment + refresh 376 ms`. Extra disposable suites: signed-update verifier **7/7**, relay adapters **3/3**, headless-Edge screen suite **19/19** plus photo-first **3/3** (browser substitutes, not native/device evidence). `npm ci`, `npm run sync`, `node --check`, and unsigned `assembleDebug` **BUILD SUCCESSFUL** (`com.kharchabook.lite` 109/1.0.9, SDK 36, APK SHA-256 `004170d5...dc2726ea`). Physical Vivo V2427 checked read-only on ADB 5038: installed 1.0.9/109 hash `f287564a...562067` matches published release; no pairing/sync/data change. No emulator, signing key, publish or release. Details and blockers: `docs/ANDROID_1_0_9_AUDIT.md`, matrix: `docs/ANDROID_FEATURE_MATRIX.md`.
