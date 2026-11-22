@@ -360,7 +360,7 @@ def needs_attention(c,lid):
  for row in expenses:
   bills=receipts.get(row['id'],[])
   s=shared.get(row['id'])
-  group_bill=attachments.get(c,s['bill_id']) if s else None
+  group_bill=attachments.get(c,s['bill_id']) if s and s.get('bill_id') else None
   shown=bills+([group_bill] if group_bill and not group_bill.get('deleted_at') else [])
   not_required=bool(store.get_meta(c,RECEIPT_OPTIONAL_PREFIX+row['id'],False))
   if not_required:optional.append({**row,'flags':['Receipt not required']})

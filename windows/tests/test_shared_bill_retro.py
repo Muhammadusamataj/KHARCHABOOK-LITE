@@ -3,7 +3,7 @@
 Extends PR #60's metadata-only purchase_groups.py. No new expense, journal or
 schema row is created for the group itself. Disposable homes only.
 """
-import hashlib, unittest, uuid
+import hashlib, io, unittest, uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -170,6 +170,30 @@ class RetroSharedBill(unittest.TestCase):
                          'one shared bill, never one per item')
         self.assertEqual(self.rows(e, lid), before_rows)
         self.assertEqual(self.counts(e), before_counts, 'attaching a bill posts nothing')
+
+    def test_export_does_not_claim_a_receipt_for_a_bill_less_group(self):
+        # The register clip must show for a bill-less group, but an accountant PDF
+        # must not say "1 receipt" until a bill actually exists.
+        e = self.env(); lid = self.book(e); ids = self.make_entries(e, lid)
+        gid = uuid.uuid4().hex
+        self.assertEqual(self.group_existing(e, lid, ids, gid)[0], 200)
+        before_counts = self.counts(e)
+        st, pdf_bytes, _ = e.get('/export.pdf?ledger=' + lid + '&receipts=1')
+        self.assertEqual(st, 200)
+        self.assertTrue(pdf_bytes.startswith(b'%PDF'))
+        from pypdf import PdfReader
+        text = '\n'.join(p.extract_text() or '' for p in PdfReader(io.BytesIO(pdf_bytes)).pages)
+        self.assertTrue(text.strip(), 'sanity: PDF text extracted')
+        self.assertNotIn('1 receipt', text, 'no bill yet: the PDF must not claim a receipt')
+
+        raw = jpeg(seed=31)
+        st, _, _ = e.req('POST', '/api/purchase-group/' + gid + '/bill', raw=raw,
+                         headers={'Content-Type': 'application/octet-stream', 'X-Filename': 'later.jpg'})
+        self.assertIn(st, (200, 201))
+        st, pdf_bytes, _ = e.get('/export.pdf?ledger=' + lid + '&receipts=1')
+        text = '\n'.join(p.extract_text() or '' for p in PdfReader(io.BytesIO(pdf_bytes)).pages)
+        self.assertIn('1 receipt', text.replace('\n', ' '), 'with a bill: the PDF may show the receipt count')
+        self.assertEqual(self.counts(e), before_counts, 'attaching a bill still posts nothing')
 
     def test_backup_restore_and_opt_in_merge_keep_the_retro_group(self):
         e = self.env(); folder = str(e.home / 'backups')
