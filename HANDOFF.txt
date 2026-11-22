@@ -1,4 +1,13 @@
-## Current reconciled handoff — 2026-11-22 (documentation alignment, branch `docs/opencode-goal-alignment`)
+## Latest handoff — 2026-11-22 (Windows 2.7.9 owner confirmation)
+
+Read this before historical checkpoints. Windows **2.7.9** (signed seq **36**, schema 12) is published and **owner-confirmed only for installation and working Shared Bill paperclip/viewer**. Owner's exact message: "KharchaBook 2.7.9: Install status Haan, install ho gayi; Shared Bill paperclip/viewer status Haan, dono kaam kar rahe hain." This does not confirm all receipt uploads, professional reports or Android sync.
+
+- Core shipped: Windows 2.7.8 Shared Bill, post-hoc group/ungroup, per-entry Cash/Bank review, simple unpaid/part payment; Windows 2.7.9 fixes missing paperclip/viewer on bill-less Shared Bill groups (PR #70). Preserve Excel-like daily entry and the single verified background accounting engine.
+- Remaining immediate owner gap: fully unpaid supplier bill cannot attach a pending invoice in ordinary expense form (Windows app.js unpaid/attachment guard); implement separate safe receipt-to-payable link without fabricated payment or duplicate postings. This is not the Shared Bill viewer bug.
+- Pending verification: Android 1.0.9 real-phone sync (Kiro); professional review of real records and unresolved classifications/payment sources/opening balances as applicable. Optional accounting-header tooltips low priority; PO, full inventory valuation, roles, Android summaries separate/deferred; tax and multi-currency owner-deferred.
+- This is documentation only, no code/data/schema/release/signing changes or new tests. Earlier 2.7.7 snapshot below remains dated history, not current status.
+
+## Historical reconciled handoff — 2026-11-22 (documentation alignment, branch `docs/opencode-goal-alignment`)
 
 Read this first. The dated checkpoint sections below are preserved as history; their "unreleased" labels are from their own time and are superseded by the verified status here.
 
