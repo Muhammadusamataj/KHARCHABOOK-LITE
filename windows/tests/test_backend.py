@@ -33,7 +33,7 @@ class Env:
  def __init__(self,name):
   self.home=Path(tempfile.mkdtemp(prefix=f'kb-{name}-'))
   os.environ['KHARCHABOOK_HOME']=str(self.home)
-  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery','expense_templates','payables','accounting'):sys.modules.pop(m,None)
+  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery','expense_templates','payables','accounting','purchase_groups'):sys.modules.pop(m,None)
   import app;self.app=app
   app.setup()
   self.start()

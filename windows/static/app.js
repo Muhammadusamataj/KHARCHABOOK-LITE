@@ -2180,6 +2180,10 @@ async function openEntryPreview(item){
       api('expense/'+encodeURIComponent(item.id)+'/attachments'),
       api('expense/'+encodeURIComponent(item.id)+'/history')
     ]);
+    let shared=null;
+    if (item.shared_group && item.shared_group.id){
+      try { shared=await api('purchase-group/'+encodeURIComponent(item.shared_group.id)); } catch(err){}
+    }
     const details=item.supplier||{};
     const fields=[['Supplier',details.name],['Contact',details.contact],['Mobile',details.mobile],
       ['WhatsApp',details.whatsapp],['Market / location',details.market],['Address',details.address],
@@ -2229,6 +2233,10 @@ async function openEntryPreview(item){
             <div class="qp-preview-section-head"><div><h4>Receipts & documents</h4><p>${receipts.items.length} attached ${receipts.items.length===1?'receipt':'receipts'}</p></div>
               <button class="btn sm" id="entryPreviewReceipts" ${receipts.items.length?'':'disabled'}>View receipts</button></div>
           </section>
+          ${shared ? `<section class="qp-preview-section">
+            <div class="qp-preview-section-head"><div><h4>Shared bill · one purchase</h4><p>${shared.item_count || 0} items · group total ${money(shared.total || 0)} · no second expense posted</p></div>
+              <button class="btn sm" id="entryPreviewShared">Open bill &amp; items</button></div>
+          </section>` : ''}
           <section class="qp-preview-section">
             <h4>Change history</h4>
             <ol class="qp-preview-history">${historyRows}</ol>
@@ -2237,6 +2245,7 @@ async function openEntryPreview(item){
         <div class="sheet-foot qp-preview-foot"><span class="qp-preview-readonly">Read-only preview · no changes made</span><button class="btn" data-close>Close</button></div>
       </div>`);
     $('#entryPreviewReceipts',sheet).onclick=()=>K.viewAttachments(receipts.items,0,{readOnly:true});
+    if (shared) $('#entryPreviewShared',sheet).onclick=()=>K.openSharedBill && K.openSharedBill(shared.id);
     $('.qp-preview-body',sheet).focus({preventScroll:true});
   } catch(err) { toast({text:err.message,err:true}); }
 }

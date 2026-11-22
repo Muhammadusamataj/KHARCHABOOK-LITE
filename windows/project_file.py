@@ -341,6 +341,8 @@ def needs_attention(c,lid):
  if not ledger:raise KeyError('Project/register not found.')
  expenses=[dict(row) for row in c.execute(
   "SELECT id,date,voucher,description,amount,direction FROM expenses WHERE ledger_id=? ORDER BY date DESC,rowid DESC",(lid,))]
+ import purchase_groups
+ shared=purchase_groups.by_register(c,lid)
  receipts={}
  for row in c.execute("""SELECT a.* FROM attachments a JOIN expenses e ON e.id=a.expense_id
                          WHERE e.ledger_id=? AND a.deleted_at IS NULL""",(lid,)):
@@ -357,11 +359,14 @@ def needs_attention(c,lid):
  items=[];optional=[]
  for row in expenses:
   bills=receipts.get(row['id'],[])
+  s=shared.get(row['id'])
+  group_bill=attachments.get(c,s['bill_id']) if s else None
+  shown=bills+([group_bill] if group_bill and not group_bill.get('deleted_at') else [])
   not_required=bool(store.get_meta(c,RECEIPT_OPTIONAL_PREFIX+row['id'],False))
   if not_required:optional.append({**row,'flags':['Receipt not required']})
   flags=[]
-  if not bills and row['direction']=='expense' and not not_required:flags.append('No receipt attached')
-  if any(not attachment_available(a) for a in bills):flags.append('Receipt file missing or damaged')
+  if not shown and row['direction']=='expense' and not not_required:flags.append('No receipt attached')
+  if any(not attachment_available(a) for a in shown):flags.append('Receipt file missing or damaged')
   if row['id'] in duplicates:flags.append('Possible duplicate expense')
   if row['id'] in reused:flags.append('Same receipt file linked to another entry')
   if ledger['type']=='plot' and not (row['voucher'] or '').strip():flags.append('No voucher assigned')

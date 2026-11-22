@@ -30,9 +30,9 @@ async function req(path, opts = {}){
   return d;
 }
 const list = id => req('expense/' + encodeURIComponent(id) + '/attachments').then(d => d.items || []);
-function send(path, file, name){
+function send(path, file, name, extra = {}){
   if (MOCK) return MOCK.api(path, {method:'POST', body: JSON.stringify({name, size: file.size, type: file.type, preview: URL.createObjectURL(file)})});
-  return req(path, {method:'POST', body: file, headers: {'Content-Type': file.type || 'application/octet-stream', 'X-Filename': encodeURIComponent(name)}});
+  return req(path, {method:'POST', body: file, headers: {'Content-Type': file.type || 'application/octet-stream', 'X-Filename': encodeURIComponent(name), ...extra}});
 }
 const fileUrl = (a, dl) => MOCK ? (a.preview || '') : '/api/attachment/' + encodeURIComponent(a.id) + (dl ? '?download=1' : '');
 const thumbUrl = a => MOCK ? (a.preview || '') : '/api/attachment/' + encodeURIComponent(a.id) + '/thumb';
@@ -72,15 +72,17 @@ async function removeOne(a, after){
 }
 
 /* ---------------- Expense sheet section ---------------- */
-K.attachSection = function(host, {expenseId} = {}){
+K.attachSection = function(host, {expenseId, groupId, single = false, label} = {}){
   const multi = touch();
+  const shared = !!groupId;
   // Phone camera photos are compressed by default (they are large); files added on the PC keep their
   // original bytes unless the user ticks the box.
-  const st = {items: [], pending: [], compress: multi, confirm: null, busy: false};
-  host.innerHTML = `<div class="att" aria-label="Bills and receipts">
-    <div class="att-head"><span class="lbl">Bills &amp; Receipts <span class="att-count" hidden></span></span><span class="spacer"></span>
-      ${multi ? `<button type="button" class="btn sm att-btn" data-open-picker="camera">${ico.cam}<span>Take Photo</span></button><input type="file" accept="image/*" capture="environment" hidden data-pick="camera">` : ''}
-      <button type="button" class="btn sm att-btn" data-open-picker="files">${multi ? ico.file : ico.clip}<span>${multi ? 'Choose File' : 'Add Bill or Receipt'}</span></button><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" multiple hidden data-pick="files"></div>
+  const st = {items: [], pending: [], compress: multi, confirm: null, busy: false,
+    aid: shared ? (crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'') : Math.random().toString(16).slice(2)+Math.random().toString(16).slice(2)) : null};
+  host.innerHTML = `<div class="att" aria-label="${shared ? 'Shared bill or receipt' : 'Bills and receipts'}">
+    <div class="att-head"><span class="lbl">${label ? esc(label) : (shared ? 'Shared Bill / Receipt' : 'Bills &amp; Receipts')} <span class="att-count" hidden></span></span><span class="spacer"></span>
+      ${multi && !single ? `<button type="button" class="btn sm att-btn" data-open-picker="camera">${ico.cam}<span>Take Photo</span></button><input type="file" accept="image/*" capture="environment" hidden data-pick="camera">` : ''}
+      <button type="button" class="btn sm att-btn" data-open-picker="files">${multi ? ico.file : ico.clip}<span>${shared ? (multi ? 'Choose Bill' : 'Add Shared Bill') : (multi ? 'Choose File' : 'Add Bill or Receipt')}</span></button><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" ${single ? '' : 'multiple'} hidden data-pick="files"></div>
     <div class="att-grid" role="list"></div>
     <div class="att-foot" hidden><label class="check"><input type="checkbox" data-compress ${multi ? 'checked' : ''}> <span>Compress photos <span class="muted">— smaller files, receipt stays readable</span></span></label><span class="muted att-note"></span></div>
     <div class="att-drop" hidden>Drop bills or receipts here</div></div>`;
@@ -100,12 +102,13 @@ K.attachSection = function(host, {expenseId} = {}){
     if (!pend && st.confirm === a.id) return `<div class="att-tile confirm" role="listitem"><div class="att-q">Remove “${esc(name)}”?<small>You can restore it from Recently Deleted.</small></div><div class="att-qa"><button type="button" class="btn sm" data-keep>Keep</button><button type="button" class="btn sm danger" data-rm-yes="${esc(a.id)}">Remove</button></div></div>`;
     return `<div class="att-tile ${pend ? 'pending' : ''}" role="listitem">
       <button type="button" class="att-thumb" data-view="${key}" aria-label="View ${esc(name)}">${img ? `<img alt="" loading="lazy" src="${pend ? a.url : thumbUrl(a)}">` : `<span class="att-pdf">${ico.pdf}</span>`}${pend ? '<span class="att-new">New</span>' : ''}</button>
-      <div class="att-meta"><div class="att-name" title="${esc(name)}">${esc(name)}</div><div class="att-size">${size(sz)}${pend && a.err ? ` · <span class="att-err">${esc(a.err)}</span>` : ''}</div></div>
+      <div class="att-meta"><div class="att-name" title="${esc(name)}">${esc(name)}${!pend && a.shared_group ? '<span class="att-shared">Shared</span>' : ''}</div><div class="att-size">${size(sz)}${pend && a.err ? ` · <span class="att-err">${esc(a.err)}</span>` : ''}</div></div>
       <div class="att-acts">${pend ? `<button type="button" class="icon-btn sm" data-drop="${i}" aria-label="Don’t attach ${esc(name)}" title="Don’t attach">${ico.x}</button>`
         : `<button type="button" class="icon-btn sm" data-dl="${i}" aria-label="Download ${esc(name)}" title="Download">${ico.dl}</button><button type="button" class="icon-btn sm" data-rm="${i}" aria-label="Remove ${esc(name)}" title="Remove">${ico.trash}</button>`}</div></div>`;
   };
   const add = files => {
     for (const f of files){
+      if (single && st.items.length + st.pending.length >= 1){ K.toast({text: 'This purchase has one shared bill. Remove it first to replace it.', err: true}); continue; }
       const bad = check(f); if (bad){ K.toast({text: bad, err: true}); continue; }
       if (f.size > MAX && !f.type.startsWith('image/')){ K.toast({text: `“${f.name}” is larger than 25 MB.`, err: true}); continue; }
       st.pending.push({file: f, url: f.type.startsWith('image/') ? URL.createObjectURL(f) : ''});
@@ -129,26 +132,37 @@ K.attachSection = function(host, {expenseId} = {}){
   host.ondragover = e => { if ([...e.dataTransfer.types].includes('Files')){ e.preventDefault(); e.stopPropagation(); host.classList.add('drag'); } };
   host.ondragleave = e => { if (!host.contains(e.relatedTarget)) host.classList.remove('drag'); };
   host.ondrop = e => { if (e.dataTransfer.files.length){ e.preventDefault(); e.stopPropagation(); host.classList.remove('drag'); add([...e.dataTransfer.files]); } };
-  async function reload(){ if (!expenseId) return draw(); try { st.items = await list(expenseId); } catch(e){} draw(); }
+  async function reload(){
+    try {
+      if (shared){
+        const d = await req('purchase-group/' + encodeURIComponent(groupId) + '/bill');
+        st.items = d.items || [];
+      } else if (expenseId) st.items = await list(expenseId);
+    } catch(e){}
+    draw();
+  }
   reload();
   return {
     get pendingCount(){ return st.pending.length; },
-    /* Upload what was added, after the expense is saved. Returns {ok, failed}. */
+    /* Upload what was added, after the expense/voucher is saved. Returns {ok, failed}. */
     async upload(eid){
       if (!st.pending.length) return {ok: 0, failed: 0};
       const todo = st.pending.slice(); let ok = 0; const failed = [];
-      const t = K.toast({text: `Uploading ${todo.length} receipt${todo.length > 1 ? 's' : ''}…`, spinner: true, duration: 0});
+      const t = K.toast({text: `Uploading ${shared ? 'shared bill' : `${todo.length} receipt${todo.length > 1 ? 's' : ''}`}…`, spinner: true, duration: 0});
       for (const p of todo){
         try {
           let f = st.compress ? await compress(p.file) : p.file;
           if (f.size > MAX) throw new Error(`“${p.file.name}” is larger than 25 MB${f.type.startsWith('image/') && !st.compress ? ' — turn on Compress photos' : ''}.`);
-          await send('expense/' + encodeURIComponent(eid) + '/attachments', f, f.name);
+          if (shared) await send('purchase-group/' + encodeURIComponent(groupId) + '/bill', f, f.name, {'X-Attachment-Id': st.aid});
+          else await send('expense/' + encodeURIComponent(eid) + '/attachments', f, f.name);
           ok++; st.pending.splice(st.pending.indexOf(p), 1); p.url && URL.revokeObjectURL(p.url);
         } catch(e){ p.err = e.message; failed.push(e.message); }
       }
-      if (failed.length) t.update({text: `Entry saved · ${ok} attached, ${failed.length} not attached`, sub: failed[0], err: true, icon: 'alert', duration: 10000,
-        action: 'Open Entry', onAction: () => { const it = K.S.items && K.S.items.find(x => x.id === eid); if (it) K.openExpense({item: it, focusAtt: true}); }});
-      else t.update({text: `${ok} receipt${ok > 1 ? 's' : ''} attached`, icon: 'check', duration: 3000});
+      if (failed.length) t.update({text: shared ? 'Items saved · shared bill not attached yet' : `Entry saved · ${ok} attached, ${failed.length} not attached`,
+        sub: failed[0], err: true, icon: 'alert', duration: 12000,
+        action: shared ? 'Retry bill' : 'Open Entry',
+        onAction: shared ? () => this.upload(groupId) : () => { const it = K.S.items && K.S.items.find(x => x.id === eid); if (it) K.openExpense({item: it, focusAtt: true}); }});
+      else t.update({text: shared ? 'Shared bill attached to all items' : `${ok} receipt${ok > 1 ? 's' : ''} attached`, icon: 'check', duration: 3000});
       expenseId = eid; await reload();
       return {ok, failed: failed.length};
     }
@@ -227,12 +241,60 @@ K.viewAttachments = function(items, start = 0, {onChange, readOnly = false} = {}
   document.body.appendChild(v); draw(); v.focus();
 };
 
+/* ---------------- One shared bill, reachable from any member item ---------------- */
+K.openSharedBill = async function(gid){
+  if (!gid) return;
+  let g;
+  try { g = await req('purchase-group/' + encodeURIComponent(gid)); }
+  catch(err){ K.toast({text: err.message, err: true}); return; }
+  const cash = K.money || (n => String(n)), day = K.fdate || (s => s);
+  const rows = (g.items || []).map(x => `<tr>
+      <td><button type="button" class="link" data-open-item="${esc(x.id)}">${esc(x.description)}</button></td>
+      <td>${esc(x.category || '—')}</td><td class="r money">${cash(x.amount)}</td></tr>`).join('');
+  const bill = g.bill;
+  const sheet = K.openSheet(`
+    <div class="sheet shared-bill-sheet" role="dialog" aria-modal="true" aria-labelledby="sbTitle">
+      <div class="sheet-head"><div><h2 id="sbTitle">Shared Bill / Receipt</h2>
+        <div class="muted" style="font-size:13px;margin-top:3px">Voucher ${esc(g.voucher || '—')} · ${esc(day(g.date))} · ${g.item_count || 0} items</div></div>
+        <button type="button" class="icon-btn" data-close aria-label="Close">${ico.x}</button></div>
+      <div class="sheet-body">
+        <div class="sb-total"><div><div class="faint" style="font-size:12px">Purchase group total</div>
+          <div class="vtotal money">${cash(g.total || 0)}</div></div>
+          <span class="muted">Recorded once as the individual items below. No second expense was posted.</span></div>
+        <div class="sb-original">
+          ${bill ? `<button type="button" class="sb-thumb" id="sbView" aria-label="View original bill">
+              ${bill.mime && bill.mime.startsWith('image/') ? `<img alt="" src="${thumbUrl(bill)}">` : `<span class="att-pdf">${ico.pdf}</span>`}
+              <span><b>${esc(bill.name)}</b><small>${size(bill.size)} · original file</small></span></button>`
+            : '<div class="sb-missing">No original bill is attached yet. Reopen the voucher to retry the upload.</div>'}
+        </div>
+        <div class="sb-items-head"><b>Items in this purchase</b><span class="muted">open any line to view or edit it</span></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Category</th><th class="r">Amount</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="3">No active items in this group.</td></tr>'}</tbody>
+          <tfoot><tr><td colspan="2">Group total</td><td class="r money">${cash(g.total || 0)}</td></tr></tfoot></table></div>
+      </div>
+      <div class="sheet-foot"><span class="muted">One original bill · shared by ${g.item_count || 0} items · stored once</span>
+        <span class="spacer"></span><button type="button" class="btn" data-close>Close</button></div>
+    </div>`);
+  const view = $('#sbView', sheet);
+  if (view) view.onclick = () => K.viewAttachments([bill], 0, {readOnly: true});
+  $$('[data-open-item]', sheet).forEach(b => b.onclick = () => {
+    const it = K.S.items && K.S.items.find(x => x.id === b.dataset.openItem);
+    if (it) { K.closeSheet && K.closeSheet(); K.openExpense({item: it}); }
+    else K.toast({text: 'Refresh the register and try again.', err: true});
+  });
+  $('.qp-preview-body, .sheet-body', sheet)?.focus?.({preventScroll: true});
+};
+
 /* ---------------- Register: paperclip opens the receipts of that entry ---------------- */
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-att]'); if (!b) return;
   e.preventDefault(); e.stopPropagation();
-  try { const items = await list(b.dataset.att); if (!items.length) return K.toast({text: 'No receipts attached'});
-    K.viewAttachments(items, 0, {onChange: () => K.refreshAtt && K.refreshAtt()}); }
+  try {
+    const item = K.S.items && K.S.items.find(x => x.id === b.dataset.att);
+    if (item && item.shared_group && item.shared_group.id) return K.openSharedBill(item.shared_group.id);
+    const items = await list(b.dataset.att); if (!items.length) return K.toast({text: 'No receipts attached'});
+    K.viewAttachments(items, 0, {onChange: () => K.refreshAtt && K.refreshAtt()});
+  }
   catch(err){ K.toast({text: err.message, err: true}); }
 }, true);
 
