@@ -83,7 +83,7 @@ Sab tests disposable data par chalaye gaye — real books aur production pairing
 **Already validated (signing/live data ke baghair):**
 - [x] Windows 2.7.10 source locked @ `7eb1b29`; full suite 233 OK / 4 skipped.
 - [x] Android 1.0.9/109 source locked @ `d44e2d4`; integration 26/26, UI 20/20, device 26/26.
-- [x] JDK 21 / SDK 36 compile verification: `npm run sync` + `gradlew assembleDebug` — BUILD SUCCESSFUL; unsigned debug APK SHA-256 `AF498AF7A7B7B117B88CE34AC83E3476CFE6D4CF4DCEFF0F1B51726A1CF46103` (compile-only, never installed/signed/released).
+- [x] JDK 21 (Temurin 21.0.13.1) / SDK 36 compile verification on integrated tip `d44e2d4`: `npm run sync` + `android/gradlew.bat -p android clean assembleDebug --offline` — BUILD SUCCESSFUL; unsigned debug APK SHA-256 `4A77B98546CB090D47C7A415030B56207EBC86A895F55B6494F5E14BAF227F26`. Clean rebuild produced the identical hash (reproducible). Requires `JAVA_HOME=<jdk21>` and `ANDROID_HOME=C:\Users\abc\AppData\Local\Android\Sdk` in the shell. Compile-only — never installed, signed or released.
 - [x] Version sequence: Windows 2.7.10 → owner decides next bump; Android 109/1.0.9 → owner decides next bump with `-PkbVersionCode/-PkbVersionName`. No version changed in PRs.
 - [x] Compatibility matrix: Windows 2.7.10 + Android 1.0.9 = full insights; older Windows without route = phone keeps last verified figures + stale warning, no guessed numbers; protocol 1 / min 1; sealed snapshots ≤ 2.5 MB.
 - [x] Cross-platform protocol, security, backward compatibility, no-duplicate-transaction, no-unauthorized-access, no-mutation-from-read-only, original-ID preservation — covered by focused/integration/device suites above.
