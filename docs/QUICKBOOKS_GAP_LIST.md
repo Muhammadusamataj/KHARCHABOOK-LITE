@@ -18,7 +18,7 @@
 | User roles/permissions + audit log view | **audit log released 2.7.5; roles/permissions missing** | Read-only audit log over existing history, PR #45. No desktop multi-user/role model. |
 | Multi-currency | **missing (deferred by owner)** | Owner choice M-No (2026-11-21). Do not build without new explicit approval. |
 | Android read-only summaries | **missing / coordinate with Kiro** | Not in this repo scope. Reuse existing read-only Windows summary APIs; Android owned by Kiro. |
-| Per-entry "paid from" review in Summary | **missing (newly identified gap)** | Summary exposes only an unresolved count; `POST /api/accounting/paid-from` supports per-entry set/clear. Additive, no schema change — candidate for a focused owner-facing fix. |
+| Per-entry "paid from" review in Summary | **implemented, not merged/released** | Reviewed draft PR #61 (`opencode/windows-paid-from-review`) lets the owner set/clear each unresolved source from the health card; uses existing `POST /api/accounting/paid-from`, additive, no schema change. Released 2.7.7 still exposes only a count. Not merged or released. |
 | Shared bill (multiple items, one physical receipt + grouping saved entries) | **partially implemented, not released** | Local uncommitted work on another agent's `feature/shared-bill` branch (`windows/purchase_groups.py`), not committed/pushed/PR'd/merged. Do not duplicate. |
 
 Design rule unchanged: the owner keeps making simple entries; the app builds accounting automatically and asks in plain words only when essential; full accountant detail stays available for professionals. The central principle is recorded in `docs/MASTER_GOAL.md`. This document is planning only — do **not** build from it until the owner picks items.
