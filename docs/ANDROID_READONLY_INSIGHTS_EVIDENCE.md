@@ -57,6 +57,7 @@ opening balance ya payment source ko zero ya cash nahi banaya jata.
 | Android logic + sync integration | **ALL 25 PASSED** | `node test/run.mjs python <windows>` includes `issue 79: sealed Windows snapshots, offline stale cache and no local mutation`. |
 | Android real-browser UI | **ALL 20 PASSED** | `node test/screens.mjs python <windows> <playwright>` with headless Edge, including `issue #79: read-only Mera Hisaab, Udhaar, Party Ledger and Project Summary from Windows facts`. |
 | Syntax/bundle | `node --check` OK, `npm run bundle` OK | `www/app.js` regenerated from source. |
+| Compile verification (unsigned) | `npm run sync` + `gradlew assembleDebug` — **BUILD SUCCESSFUL** | JDK 21 / SDK 36; unsigned `app-debug.apk` SHA-256 `AF498AF7A7B7B117B88CE34AC83E3476CFE6D4CF4DCEFF0F1B51726A1CF46103`. Compile check only — never installed, signed or released. |
 
 UI test assertions cover: exact Windows totals, supplier name/voucher/paid/remaining, party search
 and voucher/type filters, project totals, period filters, no posting controls, offline stale banner
@@ -84,14 +85,15 @@ Reproduce: set `KB_ANDROID_INSIGHT_CAPTURE_DIR=<dir>` and run the `screens.mjs` 
 ## Branch/PR state
 
 - Windows: `opencode/windows-readonly-insights` commit `7eb1b29` pushed; new route + focused tests.
-- Android: `opencode/android-readonly-insights`; cache layer, four screens, tests, evidence and docs.
+- Android: `opencode/android-readonly-insights` commit `7656165` pushed; cache layer, four screens, tests, evidence and docs.
+- Docs: `docs/android-ownership-20261122` commit `3624a40` pushed.
 - PR #74: untouched, OPEN/UNRELEASED.
 
 ## Genuine limitations
 
 - New screens were verified in headless Edge against real Windows server code, **not** on the
   physical Vivo for this feature. Production Android pairing/sync remains owner-HOLD.
-- No signed/debug APK built for these changes; no install, publish or release.
+- Only an **unsigned debug APK** was compiled for these changes (compile verification); it was never installed, signed or released. No publish or release.
 - Professional accountant review of real books is still pending; simulated review flags are not
   approval. Tax and multi-currency remain owner-deferred (`T-No`, `M-No`).
 - Existing Android 1.0.9 released APK remains byte-for-byte unchanged.

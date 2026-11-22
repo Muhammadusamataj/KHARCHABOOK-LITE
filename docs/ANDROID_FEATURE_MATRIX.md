@@ -3,14 +3,18 @@
 Date: 2026-11-22. Base branch: `opencode/android-1.0.9-audit` @ `e288829`; development
 continues on `opencode/android-readonly-insights` for issue #79.
 Evidence is source inspection, disposable-data integration tests, an unsigned debug build and
-a recorded isolated-package USB sync run (`docs/ANDROID_1_0_9_DEVICE_ACCEPTANCE.md`). It is
-**not** a release approval; the released APK and production pairing remain untouched.
+a recorded isolated-package USB sync run (`docs/ANDROID_1_0_9_DEVICE_ACCEPTANCE.md`). Issue #79
+read-only views were also compiled into an **unsigned debug APK** (`assembleDebug`, BUILD
+SUCCESSFUL, SHA-256 `AF498AF7A7B7B117B88CE34AC83E3476CFE6D4CF4DCEFF0F1B51726A1CF46103`) for
+compile verification only — never installed, signed or released. It is **not** a release approval;
+the released APK and production pairing remain untouched.
 
 ## Legend
 
 - **BOTH** — implemented on both sides and exercised by the shared protocol/logic tests.
 - **PC ONLY (by design)** — the phone is a read-only copy plus entry/receipt capture; adding it on the phone would break the Windows-authority rule in `android/AGENTS.md`.
 - **GAP FIXED** — real incompatibility found and repaired in this branch.
+- **IMPLEMENTED (issue #79, read-only)** — phone shows a sealed Windows-derived snapshot with provenance and stale/offline labels; no posting, settle, edit or delete. Tested with disposable data, UNRELEASED; no physical-device run for these views.
 - **PENDING** — cannot be evidenced without a physical-phone run, a named accountant, or owner-deferred scope.
 
 ## Matrix
@@ -41,10 +45,10 @@ a recorded isolated-package USB sync run (`docs/ANDROID_1_0_9_DEVICE_ACCEPTANCE.
 | Signed OTA update installation | signed Windows installer | `KbUpdatePlugin.java` + `src/core/update.js` | BOTH | `test/update.mjs`, `test/staged.mjs` |
 | Emulator / native plugin automation | n/a | **not run** | BLOCKED by project rule | `android/AGENTS.md` rule 10 forbids starting the emulator on this PC |
 | Real-phone sync acceptance with 2.7.10 | release published | sync path PASS on isolated debug package; released APK/owner production pairing still unverified | PARTIAL PASS | `docs/ANDROID_1_0_9_DEVICE_ACCEPTANCE.md` (`9baa3f7`); checklist `docs/ANDROID_SYNC_ACCEPTANCE.md` |
-| Mera Hisaab (expenses, cash/bank, verified balances) | `accounting.py`, `cashbank.py`, dashboard | no phone view; only local register totals | GAP (issue #79, read-only, not implemented yet) | this matrix + `android/AGENTS.md` rules 1-3; Windows engine stays authoritative |
-| Udhaar (supplier bills, paid/unpaid/remaining) | `payables.py::settle` + party ledger | not exposed; phone must not settle | GAP (issue #79, read-only, not implemented yet) | `windows/payables.py`; phone-side posting prohibited |
-| Party / Supplier Ledger | `accounting.py` party-ledger + journals | not exposed | GAP (issue #79, read-only, not implemented yet) | `docs/ACCOUNTANT_HANDOVER_CHECKLIST.md` read-only route list |
-| Project Summary | project report / budgets from same engine | local register totals only, no project grouping | GAP (issue #79, read-only, not implemented yet) | `windows/project_file.py`; `store.js::view().totals` |
+| Mera Hisaab (expenses, cash/bank, verified balances) | `accounting.py`, `cashbank.py`, dashboard | read-only Windows snapshot: totals, spending heads, Cash/Bank + review flags, period filter | IMPLEMENTED (issue #79, read-only) | `main.js::Hisab`, `core/insights.js`, `insights_snapshot.py::hisab`; UI 20/20, integration 25/25; `AGENTS.md` rules 1-3 |
+| Udhaar (supplier bills, paid/unpaid/remaining) | `payables.py::settle` + party ledger | read-only snapshot: bill/paid/remaining + statuses; no settle control | IMPLEMENTED (issue #79, read-only) | `main.js::Udhaar`, `insights_snapshot.py::udhaar`, `windows/payables.py`; unknown bills `Not known`, phone-side posting prohibited |
+| Party / Supplier Ledger | `accounting.py` party-ledger + journals | read-only supplier list/detail: original dates, vouchers, running balance, search + type filter | IMPLEMENTED (issue #79, read-only) | `main.js::PartyLedger`, `insights_snapshot.py::parties/party_detail`, `docs/ACCOUNTANT_HANDOVER_CHECKLIST.md` read-only route list |
+| Project Summary | project report / budgets from same engine | read-only per-project totals, category breakdown, review flags, period filter | IMPLEMENTED (issue #79, read-only) | `main.js::ProjectSummary`, `insights_snapshot.py::projects`, `windows/projectreport.py`; no phone-side grouping |
 
 ## Compatibility defects found in this audit
 

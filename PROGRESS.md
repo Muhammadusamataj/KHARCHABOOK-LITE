@@ -7,6 +7,8 @@ and voucher/type filters. One additive sealed `insights_snapshot` route on the e
 No phone-side accounting, posting, settle/edit/delete, schema change, signing, release or live-data
 change; PR #74 untouched. Disposable-data gates: Windows focused **4/4**, full Python **233 OK / 4 skipped**,
 Android integration **25/25**, headless-Edge UI **20/20**, `node --check`/`npm run bundle` OK.
+Unsigned `assembleDebug` compile check **BUILD SUCCESSFUL** (JDK 21/SDK 36, APK SHA-256
+`AF498AF7A7B7B117B88CE34AC83E3476CFE6D4CF4DCEFF0F1B51726A1CF46103`) — never installed/signed/released.
 18 working light/dark screenshots in `docs/evidence/issue-79/`. Details/limits:
 `docs/ANDROID_READONLY_INSIGHTS_EVIDENCE.md`. Physical-device run for these new screens, production
 pairing/sync and accountant review of real books remain pending; released APK unchanged.

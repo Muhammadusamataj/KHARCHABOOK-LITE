@@ -51,11 +51,15 @@ and `Last synced` and is labelled stale; disposable data only. PR #74 stays OPEN
 ## Verification
 
 Windows focused **4/4**, full Python **233 OK / 4 skipped**, Android integration **25/25**,
-headless-Edge UI **20/20**, `node --check` and `npm run bundle` OK.
+headless-Edge UI **20/20**, `node --check` and `npm run bundle` OK. Compile verification:
+`npm run sync` + unsigned `gradlew assembleDebug` **BUILD SUCCESSFUL** (JDK 21 / SDK 36,
+SHA-256 `AF498AF7A7B7B117B88CE34AC83E3476CFE6D4CF4DCEFF0F1B51726A1CF46103`) — never installed,
+signed or released.
 
 ## Still not done / genuine limits
 
-No physical-device run for these new screens, no signed build, no production pairing/sync, no
-owner verification, no accountant review of real books, no release, and PR #74 untouched. Tax and
+No physical-device run for these new screens, no signed build (only an unsigned debug compile),
+no production pairing/sync, no owner verification, no accountant review of real books, no release,
+and PR #74 untouched. Tax and
 multi-currency remain owner-deferred (`T-No`, `M-No`). Legacy V1 tests stay SKIPPED because the
 original source is unavailable.
