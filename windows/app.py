@@ -1172,6 +1172,20 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,{'items':items,'opening':opening,'preview_id':preview_id,'counts':{s:sum(1 for i in items if i['status']==s) for s in('new','possible','duplicate','error')}})
   if p=='/api/import/apply':return self.import_apply(self.body())
   # --- settings helpers (desktop only)
+  if p=='/api/purchase-group/from-existing':
+   d=self.body()
+   with connection() as c:r=purchase_groups.group_existing(c,d,self.source())
+   return self.send(200,r)
+  reuse_group=re.fullmatch(r'/api/purchase-group/([^/]+)/reuse-bill',p)
+  if reuse_group:
+   d=self.body()
+   with connection() as c:
+    a=purchase_groups.reuse_bill(c,unquote(reuse_group[1]),d.get('attachment_id'),self.source())
+   return self.send(200,a)
+  ungroup_group=re.fullmatch(r'/api/purchase-group/([^/]+)/ungroup',p)
+  if ungroup_group:
+   with connection() as c:r=purchase_groups.ungroup(c,unquote(ungroup_group[1]),self.source())
+   return self.send(200,r)
   group_bill=re.fullmatch(r'/api/purchase-group/([^/]+)/bill',p)
   if group_bill:
    gid=unquote(group_bill[1]);aid=self.headers.get('X-Attachment-Id') or None

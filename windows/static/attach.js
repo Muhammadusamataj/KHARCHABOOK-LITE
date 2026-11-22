@@ -241,6 +241,83 @@ K.viewAttachments = function(items, start = 0, {onChange, readOnly = false} = {}
   document.body.appendChild(v); draw(); v.focus();
 };
 
+/* ---------------- Group previously saved entries under one bill ---------------- */
+const newGid = () => {
+  try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, ''); } catch(e){}
+  let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s;
+};
+async function receiptsFor(ids){
+  const out = [];
+  await Promise.all(ids.map(async id => {
+    try { for (const a of (await req('expense/' + encodeURIComponent(id) + '/attachments')).items || []) out.push({aid: a.id, name: a.name, size: a.size, mime: a.mime, item: id}); } catch(e){}
+  }));
+  return out;
+}
+K.groupSelectedAsBill = async function(ids){
+  if (!K.S.led){ K.toast({text: 'Open a register first.', err: true}); return; }
+  ids = [...new Set(ids || [])];
+  if (ids.length < 2){ K.toast({text: 'Select two or more saved items first.', err: true}); return; }
+  const byId = new Map((K.S.items || []).map(x => [x.id, x]));
+  const items = ids.map(id => byId.get(id)).filter(Boolean);
+  if (items.length !== ids.length){ K.toast({text: 'Refresh the register and select the items again.', err: true}); return; }
+  K.selClear && K.selClear();   // the bar must not cover the sheet's buttons; ids are already captured
+  const cash = K.money || (n => String(n));
+  const lines = items.map(x => `<tr><td>${esc(x.description || '—')}</td><td class="r money">${cash(K.signed ? K.signed(x) : x.amount)}</td></tr>`).join('');
+  const atts = await receiptsFor(ids);
+  const receiptOpts = atts.map((a, i) => `<label class="grp-opt"><input type="radio" name="grpBill" value="${esc(a.aid)}"><span><b>${esc(a.name)}</b><small>Receipt saved on ${esc((byId.get(a.item) || {}).description || a.item)} · ${size(a.size)}</small></span></label>`).join('');
+  const sheet = K.openSheet(`
+    <div class="sheet group-bill-sheet" role="dialog" aria-modal="true" aria-labelledby="grpT">
+      <div class="sheet-head"><div><h2 id="grpT">Group Under One Bill</h2>
+        <div class="muted" style="font-size:13px;margin-top:3px">${items.length} saved items · one physical receipt</div></div>
+        <button type="button" class="icon-btn" data-close aria-label="Close">${ico.x}</button></div>
+      <div class="sheet-body">
+        <div class="sb-original"><span class="muted">These are already saved entries. Grouping only links them — their IDs, amounts, vouchers, quantities and history stay exactly as they are, and nothing is counted twice.</span></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th class="r">Amount</th></tr></thead><tbody>${lines}</tbody></table></div>
+        <div class="field" style="margin-top:12px"><label for="grpName">Bill name (optional)</label><input class="input" id="grpName" maxlength="60" value="One shared bill"></div>
+        <div class="sb-items-head" style="margin-top:12px"><b>Choose the one original receipt</b><span class="muted">optional — you can add it later</span></div>
+        <label class="grp-opt"><input type="radio" name="grpBill" value="" checked><span><b>No receipt yet</b><small>Link a saved receipt later from the shared bill</small></span></label>
+        ${receiptOpts}
+      </div>
+      <div class="sheet-foot"><span class="muted">No expense, payment or journal is created by grouping.</span><span class="spacer"></span>
+        <button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="grpCreate">Create Shared Bill</button></div>
+    </div>`);
+  $('#grpCreate', sheet).onclick = async () => {
+    const btn = $('#grpCreate', sheet); btn.disabled = true;
+    try {
+      const gid = newGid();
+      const voucher = ($('#grpName', sheet).value || '').trim() || 'One shared bill';
+      const made = await K.api('purchase-group/from-existing', {method: 'POST', body: JSON.stringify({id: gid, ledger_id: K.S.led.id, expense_ids: ids, voucher})});
+      const aid = $('input[name="grpBill"]:checked', sheet)?.value;
+      if (aid) await K.api('purchase-group/' + gid + '/reuse-bill', {method: 'POST', body: JSON.stringify({attachment_id: aid})});
+      K.closeSheet && K.closeSheet(); K.selClear && K.selClear(); K.refreshAtt && K.refreshAtt();
+      K.toast({text: 'Saved items grouped under one bill', sub: 'Amounts and entries are unchanged'});
+      K.openSharedBill && K.openSharedBill(gid);
+      return made;
+    } catch(e){ btn.disabled = false; K.toast({text: e.message || 'Could not create the shared bill.', err: true}); }
+  };
+};
+
+async function pickReceiptForGroup(gid, items){
+  const atts = await receiptsFor(items);
+  if (!atts.length){ K.toast({text: 'None of these items has a saved receipt yet. Add one to an item first.'}); return; }
+  const opts = atts.map((a, i) => `<label class="grp-opt"><input type="radio" name="pickBill" value="${esc(a.aid)}" ${i === 0 ? 'checked' : ''}><span><b>${esc(a.name)}</b><small>Saved on ${esc(a.item)} · ${size(a.size)}</small></span></label>`).join('');
+  const sheet = K.openSheet(`
+    <div class="sheet group-bill-sheet" role="dialog" aria-modal="true" aria-labelledby="pickT">
+      <div class="sheet-head"><div><h2 id="pickT">Choose One Original Receipt</h2><div class="muted" style="font-size:13px;margin-top:3px">The file is stored once and shared by every item</div></div>
+        <button type="button" class="icon-btn" data-close aria-label="Close">${ico.x}</button></div>
+      <div class="sheet-body">${opts}</div>
+      <div class="sheet-foot"><span class="muted">No file is copied or changed for the individual item.</span><span class="spacer"></span>
+        <button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="pickUse">Use This Receipt</button></div>
+    </div>`);
+  $('#pickUse', sheet).onclick = async () => {
+    const btn = $('#pickUse', sheet); btn.disabled = true;
+    try {
+      await K.api('purchase-group/' + gid + '/reuse-bill', {method: 'POST', body: JSON.stringify({attachment_id: $('input[name="pickBill"]:checked', sheet).value})});
+      K.closeSheet && K.closeSheet(); K.refreshAtt && K.refreshAtt(); K.openSharedBill && K.openSharedBill(gid);
+    } catch(e){ btn.disabled = false; K.toast({text: e.message || 'Could not link that receipt.', err: true}); }
+  };
+}
+
 /* ---------------- One shared bill, reachable from any member item ---------------- */
 K.openSharedBill = async function(gid){
   if (!gid) return;
@@ -265,7 +342,8 @@ K.openSharedBill = async function(gid){
           ${bill ? `<button type="button" class="sb-thumb" id="sbView" aria-label="View original bill">
               ${bill.mime && bill.mime.startsWith('image/') ? `<img alt="" src="${thumbUrl(bill)}">` : `<span class="att-pdf">${ico.pdf}</span>`}
               <span><b>${esc(bill.name)}</b><small>${size(bill.size)} · original file</small></span></button>`
-            : '<div class="sb-missing">No original bill is attached yet. Reopen the voucher to retry the upload.</div>'}
+            : `<div class="sb-missing">No original bill is attached yet.
+                 <button type="button" class="btn sm" id="sbPick" style="margin-top:8px">Use a receipt from these items</button></div>`}
         </div>
         <div class="sb-items-head"><b>Items in this purchase</b><span class="muted">open any line to view or edit it</span></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Category</th><th class="r">Amount</th></tr></thead>
@@ -273,10 +351,22 @@ K.openSharedBill = async function(gid){
           <tfoot><tr><td colspan="2">Group total</td><td class="r money">${cash(g.total || 0)}</td></tr></tfoot></table></div>
       </div>
       <div class="sheet-foot"><span class="muted">One original bill · shared by ${g.item_count || 0} items · stored once</span>
-        <span class="spacer"></span><button type="button" class="btn" data-close>Close</button></div>
+        <span class="spacer"></span><button type="button" class="btn sm" id="sbUngroup">Ungroup</button><button type="button" class="btn" data-close>Close</button></div>
     </div>`);
   const view = $('#sbView', sheet);
   if (view) view.onclick = () => K.viewAttachments([bill], 0, {readOnly: true});
+  const pick = $('#sbPick', sheet);
+  if (pick) pick.onclick = () => pickReceiptForGroup(gid, (g.items || []).map(x => x.id));
+  const ungroup = $('#sbUngroup', sheet);
+  if (ungroup) ungroup.onclick = async () => {
+    if (!window.confirm('Ungroup these items? Every entry, amount and the receipt stays exactly as it is — only the shared link is removed.')) return;
+    ungroup.disabled = true;
+    try {
+      await K.api('purchase-group/' + encodeURIComponent(gid) + '/ungroup', {method: 'POST', body: '{}'});
+      K.closeSheet && K.closeSheet(); K.refreshAtt && K.refreshAtt();
+      K.toast({text: 'Items ungrouped', sub: 'All entries and the receipt are unchanged'});
+    } catch(e){ ungroup.disabled = false; K.toast({text: e.message || 'Could not ungroup these items.', err: true}); }
+  };
   $$('[data-open-item]', sheet).forEach(b => b.onclick = () => {
     const it = K.S.items && K.S.items.find(x => x.id === b.dataset.openItem);
     if (it) { K.closeSheet && K.closeSheet(); K.openExpense({item: it}); }
