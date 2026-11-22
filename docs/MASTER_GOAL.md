@@ -2,6 +2,24 @@
 
 Owner direction recorded on 2026-11-19.
 
+## Central product principle (owner clarification, 2026-11-22)
+
+> **Simple entries for the owner, automatic accounting in the background, professional accounting access for an accountant.**
+
+The owner has zero accounting knowledge and previously recorded daily expenses in Excel. He keeps that Excel-like workflow — Date, Description, Amount, and when relevant Voucher, Project, Quantity, Rate, Supplier and Receipt. He must never have to learn debit/credit, journals or account codes. One database and one verified accounting engine serve two experiences: fast simple daily entry, and full professional accountant access. Missing financial facts (cash vs bank, unpaid/partial, category) are asked in plain words only when essential, or marked for later review — never invented.
+
+## Current verified status (reconciled 2026-11-22 from source, branches, merged PRs and release records)
+
+This is a documentation reconciliation, not a completion claim. Dated sections below remain as history; this section supersedes their older "current" wording.
+
+| Category | Verified state (evidence) |
+| --- | --- |
+| Already implemented and released | Windows **2.7.7** is live (signed seq 34, data format 12; `windows/app.py` `VERSION='2.7.7'`, `windows/store.py` `SCHEMA_VERSION=12`, merged PR #52). Released line: accounting foundation 2.7.0; easy accounting + paid-from 2.7.1; Backup **Merge** copies paid-from 2.7.2; budget-vs-actual, aging/statements, bank-import 2.7.3; speed/N+1 2.7.4; recurring entries, estimates→invoices, audit-log view 2.7.5 (merged PRs #43/#44/#45); stock-count inventory 2.7.6 (#49); simple payroll 2.7.7 (#52). Android 1.0.9 unchanged. |
+| Implemented but not released | None confirmed on the verified `main` line: every feature merged from PR #31 onward is in a published release. Older "unreleased" labels for F4/F5/F6 in `PROGRESS.md` and `docs/TRACKER.md` are stale and are reconciled here and there. |
+| Partially implemented | **Shared Bill** (multiple items under one physical receipt + safe grouping of previously saved entries): implemented locally but uncommitted on `J:/kb-shared-bill`, branch `feature/shared-bill`, owned by another agent. Not committed, pushed, PR'd, merged, release-gated or released. Do not duplicate or rebuild it. |
+| Missing | Optional tooltips on accounting column headers. Real-phone sync confirmation with 2.7.x (owner action). Per-entry "paid from" review is no longer missing: implemented on reviewed draft PR #61 (`opencode/windows-paid-from-review`), not merged or released — released 2.7.7 still shows only a count. |
+| Newly approved requirements (2026-11-22, not yet built) | The central principle above as the binding product goal; explicit support for Cash / different Bank accounts / partly paid / unpaid (udhaar) / unknown payment source without inventing facts; one shared bill across multiple items plus grouping of existing entries while retaining original IDs, quantities, categories, vouchers and history. These are requirements, not completed work. |
+
 ## Mission
 
 After completing the current approved update, develop KharchaBook into a fuller accounting application with QuickBooks-like functional coverage. Keep KharchaBook's own Quiet Precision interface and improve usability as needed. Prioritize working accounting functionality before further visual redesign.

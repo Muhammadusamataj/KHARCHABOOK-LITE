@@ -1,3 +1,14 @@
+## 2026-11-22 — Documentation alignment only (branch `docs/opencode-goal-alignment`)
+
+Documentation-only task: reconcile the six goal/status docs to the latest verified source, branches, merged PRs and release records. No application code, schema, version, installer, signing key or production data touched; no release/install/merge.
+
+- **Verified evidence used:** `main` @ `91db0b9` (PR #58), `windows/app.py` `VERSION='2.7.7'`, `windows/store.py` `SCHEMA_VERSION=12`. Merged PRs inspected via `gh pr list --state merged --base main` (latest #52 payroll → #58 owner closure); live Windows 2.7.7 seq 34 confirmed in `docs/RELEASE_RUNBOOK.md` and prior release logs. Shared Bill inspected as uncommitted local work on `J:/kb-shared-bill` `feature/shared-bill` (`windows/purchase_groups.py`), not merged/released.
+- **Central principle recorded verbatim (owner 2026-11-22):** "Simple entries for the owner, automatic accounting in the background, professional accounting access for an accountant." Added to `docs/MASTER_GOAL.md`, `docs/OPENCODE_GOAL.md`, `docs/TRACKER.md`, `docs/QUICKBOOKS_GAP_LIST.md`.
+- **Docs updated:** `docs/MASTER_GOAL.md`, `docs/OPENCODE_GOAL.md`, `docs/TRACKER.md`, `docs/QUICKBOOKS_GAP_LIST.md`, `PROGRESS.md` (this entry), `HANDOFF.txt`. Dated historical records preserved; stale "current" statements superseded with dated notes, not silently rewritten.
+- **Categorisation added:** released (2.7.0 accounting → 2.7.7 payroll), implemented-but-not-released (per-entry paid-from review on reviewed draft PR #61; none of this work is merged on verified `main`), partial (Shared Bill on draft PRs #60/#62; simple stock count vs full inventory), missing (POs, tax/multi-currency deferred, roles, Android summaries, full inventory valuation), newly approved requirements (the central principle + real-world payment differences + shared-bill direction, not yet built).
+- **Correction flagged, not acted on:** `docs/RELEASE_RUNBOOK.md` release log skips the 2.7.5 row (2.7.4→2.7.6) although 2.7.5 shipped F4/F5/F6 (release-note log 2026-11-21 08:34:21Z, seq 32). Left unchanged here (not in this task's file list); noted in `docs/TRACKER.md` for a later docs-only fix.
+- **Status of this task:** documentation changed and committed on an isolated branch, private reviewable PR opened to `github/main`, **not merged**. No tests run (no code change); no packaging/signing/publishing.
+
 ## Windows 2.7.7 released - 2026-11-21
 
 Windows 2.7.7 (data format 12 unchanged) published as latest stable in KHARCHABOOK-LITE-UPDATES (windows-v2.7.7, signed update sequence 34, live+1 from 2.7.6/seq 33). Simple Payroll only; no UI/UX regression, no accounting posting, no attendance/overtime/tax, no live data touched.
