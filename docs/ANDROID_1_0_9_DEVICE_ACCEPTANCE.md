@@ -10,8 +10,9 @@ paired, or given any new data. Its APK hash was re-read after the run and was un
 ## Device
 
 - Vivo V2427, Android 16, SDK 36, serial `10FF3H02QE0004Y`, ADB over `tcp:5038`.
-- WebView devtools reachable over USB; real Capacitor SQLite, camera/file, pairing-discovery
-  and HTTP plugins ran on the phone. No emulator was started.
+- WebView devtools reachable over USB; the real Capacitor SQLite, Filesystem and HTTP plugins
+  ran on the phone. No emulator was started. The camera and QR scanner were not exercised
+  (see "Not covered" below).
 
 ## Disposable backend
 
@@ -67,7 +68,8 @@ ALL_PHONE_ACCEPTANCE_CHECKS_PASSED
 
 Checks covered:
 
-1. QR pairing through the app's real Settings screen, one-time code consumed.
+1. Pairing through the app's real Settings screen and one-time code path; the code was
+   injected by the harness, not read by the device camera.
 2. Push of 3 phone entries (single-line with receipt + two-line voucher + provisional line),
    totals `106000 → 107173`, all confirmed on phone, correct IDs/vouchers/qty/rate on Windows.
 3. JPEG receipt uploaded byte-for-byte: phone and Windows SHA-256 identical, status `synced`,
@@ -77,6 +79,18 @@ Checks covered:
 5. 600 Windows rows pulled over USB in 582 ms; phone rows 606, no pending/failed entries.
 6. Force-stop and relaunch: pairing and all 606 rows survived, no duplicates.
 7. Production APK hash unchanged after the entire run.
+
+## Not covered (do not claim as verified)
+
+- The **official released APK 109** was not used for this run: it is non-debuggable, so the
+  USB harness cannot attach. Only the isolated debug package from this audit branch was used.
+  Its sync/store code is the same source, but the released binary itself was not exercised.
+- The **device camera QR scanner**, alternate scanner and PIN discovery (`KbPairing.discover`)
+  were not exercised; the one-time code and computer list were injected through test hooks.
+- Native photo capture (`takePhoto`) was not exercised; the JPEG was generated on Windows and
+  stored through the real `files.keep()` plugin path, then uploaded byte-for-byte.
+- Production pairing, live registers, real receipts, vouchers and signing keys were untouched.
+  This is not owner confirmation of production phone use.
 
 This is native-plugin, real-device evidence for the sync path. It does not replace the
 accountant review of real books, and does not change PR #74's OPEN/UNRELEASED hold.
