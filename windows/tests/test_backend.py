@@ -33,7 +33,7 @@ class Env:
  def __init__(self,name):
   self.home=Path(tempfile.mkdtemp(prefix=f'kb-{name}-'))
   os.environ['KHARCHABOOK_HOME']=str(self.home)
-  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery'):sys.modules.pop(m,None)
+  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery','expense_templates','payables','accounting','purchase_groups'):sys.modules.pop(m,None)
   import app;self.app=app
   app.setup()
   self.start()
@@ -68,6 +68,8 @@ class Env:
  def close(self):
   self.srv.shutdown();self.srv.server_close();self.app.stop_lan()
   if self.app.AUTO.t:self.app.AUTO.stop.set()
+  if os.environ.get('KB_KEEP_TEST_HOME')!='1':
+   shutil.rmtree(self.home,ignore_errors=True)
 
 def add(env,lid,desc,amount,date='2026-11-01',voucher='',**kw):
  st,r,_=env.post('/api/expenses',{'ledger_id':lid,'date':date,'description':desc,'amount':amount,'voucher':voucher,**kw});assert st==200,r;return r['id']
@@ -117,6 +119,7 @@ class T(unittest.TestCase):
   eid=add(e,lid,'Water',150,date='2026-11-11',voucher='V3')
   e.put('/api/expense/'+eid,{'ledger_id':lid,'description':'Water','amount':200,'date':'2026-11-11','voucher':'V3'})
   e.delete('/api/expense/'+eid)
+  app.flush_change_recovery()
   files=sorted(app.RECOVERY.glob('Change *.kbackup'),key=lambda p:p.stat().st_mtime_ns)
   self.assertEqual(len(files),1)
   predelete=list(app.SAFETY.glob('Before deletion *.kbackup'))
@@ -130,9 +133,36 @@ class T(unittest.TestCase):
   with patch.object(app.backup,'make_backup',side_effect=OSError('fixture disk failure')):
    status,saved,headers=e.post('/api/expenses',{'ledger_id':lid,'description':'Saved despite disk warning','amount':50,'date':'2026-11-11'})
   self.assertEqual(status,200)
-  self.assertEqual(headers['X-KB-Recovery-Warning'],'1')
-  self.assertEqual(e.get('/api/ledger/'+lid)[1]['items'][0]['id'],saved['id'])
+  app.flush_change_recovery()
   self.assertIn('fixture disk failure',e.get('/api/backups')[1]['change_recovery']['error'])
+  # failure still shows the warning on a subsequent mutating response
+  self.assertEqual(e.post('/api/expenses',{'ledger_id':lid,'description':'Warn check','amount':1,'date':'2026-11-12'})[2].get('X-KB-Recovery-Warning'),'1')
+  self.assertIn(saved['id'],[x['id'] for x in e.get('/api/ledger/'+lid)[1]['items']])
+
+
+ def test_after_save_recovery_coalesces_rapid_saves_and_shutdown_flushes(self):
+  e=self.env('recovery-coalesce');app=e.app
+  lid=e.post('/api/ledgers',{'name':'Home','type':'general'})[1]['id']
+  app.PROTECT_CHANGES=True
+  for i in range(8):
+   add(e,lid,f'Item {i}',100+i,date='2026-11-11',voucher=f'V{i+1}')
+  app.flush_change_recovery()
+  files=sorted(app.RECOVERY.glob('Change *.kbackup'))
+  self.assertEqual(len(files),1)
+  with tempfile.TemporaryDirectory() as temp:
+   db,_=app.backup.inspect(files[0],temp)
+   with app.store.connect(db) as c:
+    rows=c.execute('SELECT amount FROM expenses ORDER BY voucher').fetchall()
+  self.assertEqual([r[0] for r in rows],[100+i for i in range(8)])
+  # shutdown/clean exit flushes pending recovery
+  eid=e.post('/api/expenses',{'ledger_id':lid,'description':'Last','amount':999,'date':'2026-11-11'})[1]['id']
+  app.shutdown_quick()
+  files=sorted(app.RECOVERY.glob('Change *.kbackup'))
+  self.assertEqual(len(files),1)
+  with tempfile.TemporaryDirectory() as temp:
+   db,_=app.backup.inspect(files[0],temp)
+   with app.store.connect(db) as c:
+    self.assertEqual(c.execute('SELECT count(*) FROM expenses WHERE id=?',(eid,)).fetchone()[0],1)
 
  def test_plot_acquisition_selection_keeps_vouchers_totals_and_undo(self):
   e=self.env('plot-cost')
@@ -176,13 +206,13 @@ class T(unittest.TestCase):
  # ---------------------------------------------------------------- migrations
  @unittest.skipUnless(V1,'set KB_V1_APP to the original app.py')
  def test_migrate_v1_database_preserves_everything(self):
-  home=Path(tempfile.mkdtemp());os.environ['KHARCHABOOK_HOME']=str(home)
+  home=Path(tempfile.mkdtemp());self.addCleanup(lambda h=home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True));os.environ['KHARCHABOOK_HOME']=str(home)
   spec=importlib.util.spec_from_file_location('v1app',V1);v1=importlib.util.module_from_spec(spec);spec.loader.exec_module(v1)
   v1.setup()
   with v1.connection() as c:c.execute("INSERT INTO expenses(id,ledger_id,date,voucher,description,amount,category,qty) VALUES('real1','plot883','2026-11-05','V3','Real steel',87500,'Material',2)")
   before=sqlite3.connect(home/'kharchabook.sqlite3').execute('SELECT * FROM expenses ORDER BY id').fetchall()
   e=Env.__new__(Env);e.home=home
-  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery'):sys.modules.pop(m,None)
+  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery','expense_templates'):sys.modules.pop(m,None)
   import app;app.setup();self.assertIsNone(app.SAFE_MODE)
   c=sqlite3.connect(home/'kharchabook.sqlite3')
   import store;self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0],store.SCHEMA_VERSION)
@@ -195,9 +225,9 @@ class T(unittest.TestCase):
 
  @unittest.skipUnless(V1,'set KB_V1_APP')
  def test_untouched_legacy_seed_is_flagged_not_deleted(self):
-  home=Path(tempfile.mkdtemp());os.environ['KHARCHABOOK_HOME']=str(home)
+  home=Path(tempfile.mkdtemp());self.addCleanup(lambda h=home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True));os.environ['KHARCHABOOK_HOME']=str(home)
   spec=importlib.util.spec_from_file_location('v1app2',V1);v1=importlib.util.module_from_spec(spec);spec.loader.exec_module(v1);v1.setup()
-  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery'):sys.modules.pop(m,None)
+  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery','expense_templates'):sys.modules.pop(m,None)
   import app;app.setup()
   c=sqlite3.connect(home/'kharchabook.sqlite3')
   self.assertEqual(c.execute("SELECT count(*) FROM ledgers WHERE is_sample=2").fetchone()[0],2)
@@ -213,13 +243,20 @@ class T(unittest.TestCase):
  def test_corrupt_database_enters_recovery_mode_and_restores(self):
   a=self.env('a');lid=a.post('/api/ledgers',{'name':'Plot','type':'plot'})[1]['id'];add(a,lid,'cement',5000)
   bk=a.post('/api/backup/save',{'folder':str(a.home/'out')})[1]['path']
-  a.close();self.envs.remove(a)
+  keep=os.environ.get('KB_KEEP_TEST_HOME')
+  os.environ['KB_KEEP_TEST_HOME']='1'
+  try:a.close()
+  finally:
+   if keep is None:os.environ.pop('KB_KEEP_TEST_HOME',None)
+   else:os.environ['KB_KEEP_TEST_HOME']=keep
+  self.envs.remove(a)
+  self.addCleanup(lambda h=a.home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True))
   db=a.home/'kharchabook.sqlite3'
   for ext in('-wal','-shm'):Path(str(db)+ext).unlink(missing_ok=True)
   data=bytearray(db.read_bytes());data[100:3000]=b'\x07'*2900;db.write_bytes(bytes(data))
   os.environ['KHARCHABOOK_HOME']=str(a.home)
   b=Env.__new__(Env)
-  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery'):sys.modules.pop(m,None)
+  for m in('app','store','backup','importer','lan','report_pdf','ledger_excel','attachments','updates','project_file','bill_book','sync','recovery','expense_templates'):sys.modules.pop(m,None)
   import app;b.app=app;b.home=a.home;app.setup()
   self.assertTrue(app.SAFE_MODE,'damaged DB detected')
   b.start();self.envs.append(b)
@@ -306,11 +343,11 @@ class T(unittest.TestCase):
 
  # ---------------------------------------------------------------- backup / transfer
  def setup_pc(self,e):
-  p=e.post('/api/ledgers',{'name':'Plot No. 883','type':'plot','address':'Top City-1','opening':19100000})[1]['id']
+  p=e.post('/api/ledgers',{'name':'Example plot','type':'plot','address':'12 Example Road','opening':12000000})[1]['id']
   h=e.post('/api/ledgers',{'name':'Home','type':'general'})[1]['id']
-  e.post('/api/expenses/batch',{'ledger_id':p,'date':'2026-11-02','voucher':'V2','lines':[{'description':'GERA 3 DUMPER','amount':132000,'qty':1800,'category':'Material'},{'description':'WATER BOUZER','amount':3400,'category':'Water'}]})
-  add(e,h,'School fee',46500,date='2026-11-10',category='Education')
-  e.put('/api/settings',{'theme':'dark'});e.post('/api/branding/set',{'name':'Taj Associates','prepared_by':'Faheem'})
+  e.post('/api/expenses/batch',{'ledger_id':p,'date':'2026-11-02','voucher':'V2','lines':[{'description':'Gravel delivery','amount':123450,'qty':1600,'category':'Material'},{'description':'Water delivery','amount':2750,'category':'Water'}]})
+  add(e,h,'School fee',41250,date='2026-11-10',category='Education')
+  e.put('/api/settings',{'theme':'dark'});e.post('/api/branding/set',{'name':'Example Builders','prepared_by':'Example Reviewer'})
   return p,h
 
  def test_transfer_to_new_pc_replace_is_exact(self):
@@ -319,7 +356,11 @@ class T(unittest.TestCase):
   self.assertTrue(zipfile.is_zipfile(f))
   b=self.env('b')
   st,ins,_=b.upload('/api/restore/inspect',f);self.assertEqual(st,200,ins)
-  self.assertEqual(ins['info']['counts'],{'ledgers':2,'expenses':3,'attachments':0})
+  counts=dict(ins['info']['counts'])
+  self.assertEqual({k:counts.pop(k) for k in('ledgers','expenses','attachments')},{'ledgers':2,'expenses':3,'attachments':0})
+  src=sqlite3.connect(a.home/'kharchabook.sqlite3')
+  self.assertEqual(counts,{t:src.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in counts},'accounting counts match the source database')
+  src.close()
   st,r,_=b.post('/api/restore/apply',{'token':ins['token'],'mode':'replace'});self.assertEqual(st,200,r)
   for t in('ledgers','expenses','app_meta'):
    q={'ledgers':'SELECT id,name,type,address,opening,created_at FROM ledgers ORDER BY id','expenses':'SELECT id,ledger_id,date,voucher,description,category,qty,amount,direction,created_at FROM expenses ORDER BY id','app_meta':"SELECT key,value FROM app_meta WHERE key IN ('branding','prefs','db_id') ORDER BY key"}[t]
@@ -333,13 +374,13 @@ class T(unittest.TestCase):
   f1=a.post('/api/backup/save',{'folder':str(a.home/'x')})[1]['path']
   b=self.env('b');tok=b.upload('/api/restore/inspect',f1)[1]['token'];b.post('/api/restore/apply',{'token':tok,'mode':'replace'})
   # both PCs now diverge
-  items=b.get('/api/ledger/'+p)[1]['items'];water=[i for i in items if i['description']=='WATER BOUZER'][0];gera=items[0]
+  items=b.get('/api/ledger/'+p)[1]['items'];water=[i for i in items if i['description']=='Water delivery'][0];gera=items[0]
   b.put('/api/expense/'+water['id'],{**water,'amount':3600})          # edited on B  -> conflict
   b.delete('/api/expense/'+gera['id'])                                  # deleted on B -> must not come back
   add(b,h,'Electricity bill',8000,date='2026-11-12')                    # new on B
   add(a,h,'Electricity bill',8000,date='2026-11-12')                    # same entry typed on A -> duplicate
   add(a,p,'Steel',250000,date='2026-11-15',voucher='V3')                # new on A
-  a.post('/api/ledgers',{'name':'Plot No. 884','type':'plot'})          # new register on A
+  a.post('/api/ledgers',{'name':'Second example plot','type':'plot'})          # new register on A
   f2=a.post('/api/backup/save',{'folder':str(a.home/'x')})[1]['path']
   ins=b.upload('/api/restore/inspect',f2)[1];c=ins['plan']['counts']
   self.assertEqual(c['new'],1,ins['plan']);self.assertEqual(c['duplicate'],1);self.assertEqual(c['conflict'],1);self.assertEqual(c['deleted_here'],1);self.assertEqual(c['same'],1)
@@ -347,17 +388,17 @@ class T(unittest.TestCase):
   st,r,_=b.post('/api/restore/apply',{'token':ins['token'],'mode':'merge'});self.assertEqual(st,200,r)
   self.assertEqual((r['added'],r['updated'],r['new_registers']),(1,0,1))
   items=b.get('/api/ledger/'+p)[1]['items']
-  self.assertEqual(sorted(i['description'] for i in items),['Steel','WATER BOUZER'])
-  self.assertEqual([i for i in items if i['description']=='WATER BOUZER'][0]['amount'],3600,'kept this PC’s version by default')
+  self.assertEqual(sorted(i['description'] for i in items),['Steel','Water delivery'])
+  self.assertEqual([i for i in items if i['description']=='Water delivery'][0]['amount'],3600,'kept this PC’s version by default')
   self.assertEqual(len([i for i in b.get('/api/ledger/'+h)[1]['items'] if i['description']=='Electricity bill']),1,'duplicate not imported twice')
   # merging the same file again changes nothing
   ins=b.upload('/api/restore/inspect',f2)[1];self.assertEqual(ins['plan']['counts']['new'],0);self.assertEqual(ins['plan']['new_registers'],0)
   # conflict resolution: use theirs
   st,r,_=b.post('/api/restore/apply',{'token':ins['token'],'mode':'merge','conflicts':'theirs'})
-  self.assertEqual([i for i in b.get('/api/ledger/'+p)[1]['items'] if i['description']=='WATER BOUZER'][0]['amount'],3400)
+  self.assertEqual([i for i in b.get('/api/ledger/'+p)[1]['items'] if i['description']=='Water delivery'][0]['amount'],2750)
   # undo restore via safety copy
   st,_,_=b.post('/api/restore/undo',{'path':r['safety']});self.assertEqual(st,200)
-  self.assertEqual([i for i in b.get('/api/ledger/'+p)[1]['items'] if i['description']=='WATER BOUZER'][0]['amount'],3600)
+  self.assertEqual([i for i in b.get('/api/ledger/'+p)[1]['items'] if i['description']=='Water delivery'][0]['amount'],3600)
 
  def test_same_register_name_on_two_pcs_is_merged(self):
   a=self.env('a');la=a.post('/api/ledgers',{'name':'Plot 9','type':'plot'})[1]['id'];add(a,la,'A item',1)
@@ -387,7 +428,7 @@ class T(unittest.TestCase):
 
  @unittest.skipUnless(V1,'set KB_V1_APP')
  def test_restore_raw_v1_database_file(self):
-  home=Path(tempfile.mkdtemp());os.environ['KHARCHABOOK_HOME']=str(home)
+  home=Path(tempfile.mkdtemp());self.addCleanup(lambda h=home: os.environ.get('KB_KEEP_TEST_HOME')=='1' or shutil.rmtree(h,ignore_errors=True));os.environ['KHARCHABOOK_HOME']=str(home)
   spec=importlib.util.spec_from_file_location('v1app3',V1);v1=importlib.util.module_from_spec(spec);spec.loader.exec_module(v1);v1.setup()
   c=v1.connection();c.execute("INSERT INTO expenses(id,ledger_id,date,description,amount) VALUES('r9','plot883','2026-11-09','Old PC entry',777)");c.commit();c.close()
   import gc;gc.collect()   # v1 leaves connections open; closing them checkpoints the WAL like quitting the app does
@@ -426,15 +467,15 @@ class T(unittest.TestCase):
    det=ins['detected'];self.assertIn('description',det['mapping'])
    st,pv,_=b.post('/api/import/preview',{'token':ins['token'],'header_row':det['header_row'],'mapping':det['mapping'],'ledger_id':''})
    self.assertEqual(pv['counts']['new'],expect,pv)
-   if typ=='plot':self.assertEqual(pv['opening'],19100000,'"Plot" opening row recognised')
+   if typ=='plot':self.assertEqual(pv['opening'],12000000,'"Plot" opening row recognised')
    st,r,_=b.post('/api/import/apply',{'token':ins['token'],'header_row':det['header_row'],'mapping':det['mapping'],'new_ledger':{'name':det['title'] or typ,'type':typ},'preview_id':pv['preview_id'],'rows':[i['row'] for i in pv['items']]})
    self.assertEqual(st,200,r);self.assertEqual(r['added'],expect)
    # importing the same file into the same register again -> all duplicates
    st,pv2,_=b.post('/api/import/preview',{'token':ins['token'],'header_row':det['header_row'],'mapping':det['mapping'],'ledger_id':r['ledger_id']})
    self.assertEqual(pv2['counts'],{'new':0,'possible':0,'duplicate':expect,'error':0})
   led=[l for l in b.get('/api/dashboard')[1]['ledgers'] if l['type']=='plot'][0]
-  self.assertEqual(led['opening'],19100000);items=b.get('/api/ledger/'+led['id'])[1]['items']
-  self.assertEqual([(i['voucher'],i['qty']) for i in items[:2]],[('V2',1800),('V2',1)])
+  self.assertEqual(led['opening'],12000000);items=b.get('/api/ledger/'+led['id'])[1]['items']
+  self.assertEqual([(i['voucher'],i['qty']) for i in items[:2]],[('V2',1600),('V2',1)])
   st,r,_=b.post(f"/api/batch/{r['batch']}/undo");self.assertEqual(r['removed'],1)
 
  def test_excel_import_messy_sheet(self):

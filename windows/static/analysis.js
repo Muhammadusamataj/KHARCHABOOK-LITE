@@ -45,6 +45,7 @@ K.selHas = (id, col) => sel.col === col && sel.ids.has(id);
 K.selMode = false;
 const clear = () => { sel.col = null; sel.ids.clear(); sel.anchor = null; sel.drag = null; update(); };
 K.selClear = clear;
+K.selectedIds = () => ({col: sel.col, ids: [...sel.ids]});
 const renderedIds = () => $$('#tbody tr[data-id]').map(tr => tr.dataset.id);
 function range(a, b){ const ids = renderedIds(); let i = ids.indexOf(a), j = ids.indexOf(b); if (i < 0 || j < 0) return [b]; if (i > j) [i, j] = [j, i]; return ids.slice(i, j + 1); }
 function setCol(col){ if (sel.col !== col){ sel.ids.clear(); sel.col = col; } }
@@ -78,6 +79,7 @@ function bar(){
       if (a === 'all') selectAll();
       if (a === 'summary') openSummary(true);
       if (a === 'delete') K.openBulkDelete(K.S.led.id,[...sel.ids]);
+      if (a === 'group-bill') K.groupSelectedAsBill && K.groupSelectedAsBill([...sel.ids]);
       if (a === 'bills'){ const qs = new URLSearchParams({ledger: K.S.led.id, ids: [...sel.ids].join(','), book: 'bills', inline: '1'}); window.open('/export.pdf?' + qs, '_blank'); }
       if (a === 'list') copy(listText(), `${sel.ids.size} values`);
     }); }
@@ -119,7 +121,7 @@ function update(){
   }
   b.innerHTML = `<div class="sb-in">${body}${offscreen ? `<span class="sb-note">${nf.format(offscreen)} not on screen</span>` : ''}<span class="sb-sp"></span>
     ${K.selMode ? `<button type="button" class="btn sm" data-act="all">All</button>` : ''}
-    ${n ? `<button type="button" class="btn sm danger" data-act="delete" title="Review an exact deletion preview before confirming">Delete Selected…</button>${K.info.remote ? '' : `<button type="button" class="btn sm" data-act="bills" title="Open a printable PDF of receipts for these selected entries">Print Bills</button>`}<button type="button" class="btn sm" data-act="summary" title="Summary by category of the selected entries">Summary</button><button type="button" class="btn sm" data-act="list" title="Copy the selected values, one per line (Ctrl+C) — paste into Excel">Copy</button>` : ''}
+    ${n ? `<button type="button" class="btn sm" data-act="group-bill" title="Put these saved items under one shared bill — no amount is changed">Group Under One Bill</button><button type="button" class="btn sm danger" data-act="delete" title="Review an exact deletion preview before confirming">Delete Selected…</button>${K.info.remote ? '' : `<button type="button" class="btn sm" data-act="bills" title="Open a printable PDF of receipts for these selected entries">Print Bills</button>`}<button type="button" class="btn sm" data-act="summary" title="Summary by category of the selected entries">Summary</button><button type="button" class="btn sm" data-act="list" title="Copy the selected values, one per line (Ctrl+C) — paste into Excel">Copy</button>` : ''}
     <button type="button" class="btn sm ${K.selMode ? 'primary' : 'icon-only'}" data-act="clear" aria-label="${K.selMode ? 'Done' : 'Clear selection'}" title="${K.selMode ? 'Done' : 'Clear selection (Esc)'}">${K.selMode ? 'Done' : '✕'}</button></div>`;
   b.classList.add('on');
 }

@@ -1,0 +1,143 @@
+# KharchaBook Windows release runbook
+
+This is the exact process used for Windows 2.7.0 and 2.7.1. Follow it step by step. **Stop at the first failed check** and report it; never skip or "fix forward" a failed check.
+
+## Rule zero: do not break what already works
+
+The owner's standing rule: **new work must not break the existing UI/UX or any feature that is already built.**
+- Don't redesign or restyle existing screens, rename existing buttons or labels, move existing controls, or remove features. Add new things beside them, in the existing Quiet Precision style.
+- Existing behaviour stays the same: fast expense capture, Plot/General registers, vouchers, qty/rate basis, discounts, receipts, documents, search, exports, backup/restore/merge, offline use, phone sync, signed updates.
+- Every test that passed before must still pass (step 2). If an existing test fails, fix your change, not the test. Change an old test only when it asserted an exact old count or text that your new feature legitimately extends, and explain that in the PR.
+- Live data is never test data: `I:/KharchaBook_Data` (also reached through `C:/Users/abc/KharchaBookLite`) and the installed app in `I:\KharchaBook Lite` must not be touched. Use disposable `KHARCHABOOK_HOME` folders only.
+
+## Paths on this PC
+
+| What | Where |
+|---|---|
+| Source repo (private) | `Muhammadusamataj/KHARCHABOOK-LITE`, branch `main`. Worktrees live under `J:\kb-windows-combined\` |
+| Public update repo | `Muhammadusamataj/KHARCHABOOK-LITE-UPDATES` (latest release = live update feed) |
+| Signing key | `I:\kharchabook-release-signing-key.pem` (Ed25519, not passphrase-protected) |
+| Playwright for Edge/Sandbox tests | `J:\KharchaBook_Dev\QA\sandbox-tools\playwright` (`node.exe` + `package`) |
+| QA folders, one per candidate | `J:\KharchaBook_Dev\QA\Windows-<version>-Candidate` |
+| Previous installers | inside the previous candidate's `release\public-ready\` folder, or download them from the public release |
+
+**Signing key rules:** never open, print, copy, move, upload or commit the key file. Only ever pass its path to `packaging/release_tool.py publish`. If the key is missing, stop and ask the owner.
+
+## Disk space and cleanup (owner rule, 2026-11-21)
+
+C: once filled up to 0 bytes from test and build leftovers. Every agent must:
+- **Keep temporary work off C:.** Before tests or builds, set `TEMP` and `TMP` to a folder on J:, for example `J:\KharchaBook_Dev\tmp\<agent>\temp`. Put PyInstaller `--workpath`/`--distpath`, disposable `KHARCHABOOK_HOME` folders and QA folders on J:.
+- **Check space first.** Before a build or a Windows Sandbox run, C: must have at least 3 GB free. Sandbox stores its data on C: under `C:\ProgramData\Microsoft\Windows\Containers`. If there is less, stop and tell the owner. Never delete anything on C: that you did not create yourself.
+- **Clean up after yourself** when the work is done or abandoned:
+  - delete your disposable test homes, temp folders and download checks,
+  - delete `build/` and `dist/` folders you no longer need,
+  - delete leftover `_MEI*` folders you created in `%TEMP%`,
+  - remove finished git worktrees (`git worktree remove`).
+- **Keep** the QA evidence (`J:\KharchaBook_Dev\QA\Windows-<version>-Candidate`: Sandbox result, test log, screenshots and the published files) and anything the owner created.
+- **Report** in the tracker log what you cleaned and how much C:/J: space is free.
+
+## Steps
+
+### 1. Branch and version
+1. Create a branch from `main`: `codex/windows-<version>-candidate`.
+2. Bump the version in exactly three places, keeping the files' CRLF line endings. Do this with a byte-level replace, not `sed` (it rewrites whole files):
+   - `windows/app.py` (`VERSION='X.Y.Z'`),
+   - `windows/packaging/KharchaBook.nsi` (`!define VERSION   "X.Y.Z"`),
+   - `windows/packaging/version_info.txt` (`filevers`/`prodvers` `(X,Y,Z,0)` and both `'X.Y.Z'` strings).
+3. Check:
+   - `python windows/packaging/check_build_version.py X.Y.Z` prints "Build version consistent".
+   - `git show --stat HEAD` shows only a few changed lines per file.
+- Use a patch bump (2.7.1 → 2.7.2) for fixes and small features, and a minor bump (2.7 → 2.8) for big features or a data-format change.
+
+### 2. Full tests on disposable data
+Run these from `windows/tests` with a free `KHARCHABOOK_PORT`, for example 18780.
+1. Python suites:
+   ```
+   python -m unittest test_easyaccounting test_accounting test_payables test_receivables test_credits test_cashbank test_bankrecon test_trialbalance test_profitloss test_balancesheet test_projectreport test_journalcorrection test_backend test_v23 test_register_edits test_template_durability test_kb22_rate_basis test_kb_discounts
+   ```
+   - Expect OK. `test_backend.T.test_csrf_and_dns_rebinding_blocked` is known to be flaky (about 1 in 10); rerun it alone. `test_performance_large_book` can miss its 1.5 s limit under full-suite load; rerun it alone.
+2. Phone sync suites:
+   ```
+   python -m unittest test_sync.Sync test_sync.SyncReadFiles test_sync.SyncCommittedEdit test_sync.VoucherAuditOwnership
+   ```
+   - **Never run the `Relay*` classes.** The one known error is `test_amount_search...`, which needs a missing helper `test_v24`.
+3. Edge tests: start `python app.py --server` with a **new empty** `KHARCHABOOK_HOME` and its own port for each test, then run the test with these environment variables:
+   - `QP_DISPOSABLE=1`, `QP_URL=http://127.0.0.1:<port>`, `QP_EXPECT_DB=<home>\kharchabook.sqlite3`,
+   - `QP_EVIDENCE_DIR=<folder>`, `QP_PLAYWRIGHT=J:/KharchaBook_Dev/QA/sandbox-tools/playwright/package`,
+   - `QP_RECEIPT=windows/packaging/sandbox/receipt.png`.
+   - The tests are `e2e_easyaccounting.cjs`, `e2e_accounting.cjs` and `e2e_windows_daily_integration.cjs`, plus the e2e file of any area you changed. All must print PASS.
+
+### 3. Build
+1. From `windows`, run `python -m PyInstaller --noconfirm --clean --distpath dist --workpath build packaging/KharchaBook.spec`.
+2. Then run NSIS **from PowerShell** (Git Bash mangles `/V2`): `& "C:\Program Files (x86)\NSIS\makensis.exe" /V2 /DVERSION=X.Y.Z packaging\KharchaBook.nsi`.
+3. Check: `dist\KharchaBook-Lite-Setup-X.Y.Z.exe` exists (about 20 MB). Record its SHA-256.
+
+### 4. Data-format check (only if `SCHEMA_VERSION` changed)
+- Upgrade a **copy** of a disposable older database with `store.migrate(db, safety_dir, version)`.
+- Check:
+  - all old rows are unchanged,
+  - `PRAGMA integrity_check` is ok,
+  - the "Before upgrade (data vN)" safety copy matches the original,
+  - a second run makes no new backup.
+- Never use live data, even read-only copies, without the owner's approval.
+
+### 5. Windows Sandbox upgrade test (required)
+1. From `windows`, run:
+   ```
+   python packaging/prepare_sandbox.py --old-installer <installer users have now> --old-version <that version> --old-schema <its SCHEMA_VERSION> --out J:/KharchaBook_Dev/QA/Windows-X.Y.Z-Candidate
+   ```
+2. Start the printed `.wsb` with `WindowsSandbox.exe`. A window opens and closes by itself in about 5 minutes.
+3. Check: `sandbox-evidence\result.txt` says PASS, and `test.log` has all PASS lines (data, vouchers, receipt hashes, safety backup, rollback binary, Summary/paid-from checks, dialogs).
+- The test installs the old version, adds synthetic data, then runs the new installer over it.
+
+### 6. Sign/publish approval (standing approval recorded 2026-11-21)
+Report the test results, the installer SHA-256 and the planned sequence number. **Standing owner approval (2026-11-21):** do not ask before publishing. Publish automatically **only when every check passes**: all tests pass, the Sandbox upgrade test is PASS, the live-feed sequence matches (live + 1), and the version is consistent. If **any** check fails, do not sign or publish; stop and report what failed. Right after publishing, erify_public_release.py must PASS; if it fails, report at once.
+
+### 7. Sign
+1. Download the current live feed from the latest public release into `release\current-latest`: `kharchabook-updates.json`, `.sig`, both Android json/sig files, the Android APK and its update ZIP.
+2. Check that its sequence matches the last recorded release; check this file's release log below.
+3. Copy the manifest and its `.sig` into `release\signed-seq<N>` and sign:
+   ```
+   python packaging/release_tool.py publish --key "I:/kharchabook-release-signing-key.pem" --installer dist/KharchaBook-Lite-Setup-X.Y.Z.exe --version X.Y.Z --channel stable --notes <notes.txt> --dest <signed-seq folder>
+   ```
+4. Check: it prints "Manifest sequence N written".
+- **A sequence number can never be reused.** If signing happens but publishing is abandoned, record that sequence as used and don't reuse it.
+
+### 8. Publish
+1. Put exactly these 7 files in `release\public-ready`:
+   - `kharchabook-updates.json` and its `.sig` (the new ones),
+   - `KharchaBook-Lite-Setup-X.Y.Z.exe`,
+   - `kharchabook-android-updates.json` and its `.sig`, the Android APK and its signed update ZIP, **byte-for-byte from the previous release**. Android discovery needs them in every latest release.
+2. Run `gh release create windows-vX.Y.Z --repo Muhammadusamataj/KHARCHABOOK-LITE-UPDATES --target main --latest --title "KharchaBook Lite Windows X.Y.Z" --notes-file - <7 files>`.
+   - The upload takes several minutes, and the release stays a draft until every file is up.
+   - Write the notes in plain language, with the sequence and Setup SHA-256, as in `windows-v2.7.1`.
+
+### 9. Verify the public release
+1. Run:
+   ```
+   python packaging/verify_public_release.py --expect-version X.Y.Z --expect-sequence N --from-version <previous> --from-schema <previous schema> --out <QA>\release\anonymous-download
+   ```
+2. Check: it prints PASS.
+
+### 10. Finish
+1. Open a PR from the candidate branch into `main` and merge it after the release is verified.
+2. Add the release to the log below and a short entry at the top of `PROGRESS.md`.
+3. Tell the owner to update the installed app from Settings → Software Updates → Check for Updates.
+4. Clean up per "Disk space and cleanup" above: delete temporary test and build files, remove finished worktrees, keep the QA evidence. Record free disk space in the tracker.
+
+## Release log
+
+| Version | Sequence | Setup SHA-256 | Notes |
+|---|---|---|---|
+| 2.6.14 | 26 | `3c7662e4…3a402f` | |
+| 2.7.0 | 27 | `c9534b37…9355f4f` | accounting foundation, data format 5 → 12 |
+| 2.7.1 | 28 | `f3cd3ca2…962bc6d` | easy accounting, paid-from |
+| 2.7.2 | 29 | `49aa1277f2e0615e1fccf82abc14b754af6da539170d784d0bb75e7a87d6e485` | Backup Merge copies paid-from choices; QuickBooks gap list (planning) |
+| 2.7.3 | 30 | `6288d7ff538bdfbbf13f5c5392143cf7d3b4af7903f89554c2ad1eff63a8e4a6` | Budget vs actual (F1), receivable/payable aging and statements (F2), bank statement CSV/Excel import (F3); NEW Sandbox 2.7.2->2.7.3 PASS; verify_public_release PASS (Android 1.0.9 byte-for-byte) |
+| 2.7.4 | 31 | `9cd2aef3047ed52cb381390e052c8300069b0dae51d9792783dc551f1df5b4c3` | Speed: coalesced after-save recovery backups (Task A) and removed accounting/report N+1 with identical outputs (Task B); save/Accounts screens under targets on 5k. NEW Sandbox 2.7.3->2.7.4 PASS; verify_public_release PASS (Android 1.0.9 byte-for-byte). PR #42 merged. |
+| 2.7.5 | 32 | `4a77a08989b8c7d97b535b31f3b26130e1a1462cbc8795745754d7665a753688` | F4 recurring entries (explicit-confirm post/skip, batch undo), F5 estimates->invoices (non-posting until explicit convert), F6 read-only audit-log view. No schema bump (data format 12). Required gates + NEW Sandbox PASS; verify_public_release PASS (Android 1.0.9 byte-for-byte). PRs #43/#44/#45 merged. Row added 2026-11-22 from the signed seq-35 feed manifest and TRACKER release-note log (original log row was missing). |
+| 2.7.6 | 33 | `d487dee7141cf8834e8e4ad5aeaf2b762f0f70d778a29ee53e189f545cf7a230` | Simple Stock Count (Inventory): per-register in/used/adjust/left, optional linked expense same register; app_meta `inventory_stock_v1`, no schema bump, no avg/FIFO, no accounting posting. Step-2 153 OK/4 skipped; sync subset 37 OK; changed+3 core Edge e2e PASS; NEW Sandbox 2.7.5->2.7.6 PASS (schema 12); verify_public_release PASS (Android 1.0.9 byte-for-byte). PR #49 merged. |
+| 2.7.7 | 34 | `f1fecb50892bd910280062aa703725842130a7f6dda4737220c6964408efcf88` | Simple Payroll: monthly salary + payment + advance/loan deduction per employee; app_meta `payroll_v1`, no schema bump, no attendance/overtime/tax, no accounting posting. Step-2 159 OK/4 skipped; sync subset 37 OK; changed+3 core Edge e2e PASS (daily integration clean rerun, known flaky first timeout); NEW Sandbox 2.7.6->2.7.7 PASS (schema 12); verify_public_release PASS (Android 1.0.9 byte-for-byte). PR #52 merged. |
+| 2.7.8 | 35 | `c3eff397bd4968af66b6de52a7b99ae6c124a1cc6b8167d149f8fc8d50f584c0` | Shared Bill (multi-line + retro grouping of saved entries), simple unpaid/part payment from the ordinary expense form, per-entry paid-from review, adjustment hard-gate, stale accounting baseline fixture fix. No schema change (data format 12). Combined verified tree `828f966e`: 227 tests OK/4 skipped, 8/8 key Edge e2e PASS, sync 41/41, backup/restore/merge 4/4. Candidate 2.7.8: 227 tests OK/4 skipped; NEW Sandbox 2.7.7->2.7.8 PASS (schema 12, data/vouchers/receipt hashes/backup/rollback/summary/dialogs); verify_public_release PASS (Android 1.0.9 byte-for-byte). PRs #64/#59/#61/#60/#62/#63 + topology repair #65 merged. |
+| 2.7.9 | 36 | `14c4be3ac33ccd201cc42f9eec4e2b19939b8b7bd08d3c0ef414452233db41cd` | Fix: a bill-less ("No receipt yet") Shared Bill again shows the clip and opens the viewer on every member entry, and a new receipt can be uploaded straight from the viewer. No schema change (data format 12). Branch `fix/shared-bill-noreceipt-clip`: focused Python 5/5, new + 2 existing Shared Bill Edge e2e PASS (light/dark), 3 required core Edge e2e PASS, full Python suite 166 OK/4 skipped, sync 37 OK; PyInstaller + NSIS PASS; NEW Sandbox 2.7.8->2.7.9 PASS (schema 12, data/vouchers/receipt hashes/backup/rollback/summary/dialogs); verify_public_release PASS (Android 1.0.9 byte-for-byte). PRs #70/#71 merged. |
+| 2.7.10 | 37 | `79b74be3aee6b0d0aee172c76788ab23578a576a97da731d39cbcf683918cf02` | Accuracy fix: PDF/Excel statement export no longer claims "1 receipt" for a bill-less Shared Bill group; the register clip still shows so the missing bill stays visible, and the count returns once a bill is attached. `project_file.py` guards a bill-less shared reference explicitly. No schema change (data format 12). Branch `fix/billless-export-receipt-count`: regression reproduced before fix (PDF text contained "Saved item 0 · 1 receipt"), then focused `test_shared_bill_retro` 6/6 OK; full Python suite 167 OK/4 skipped; sync 37 OK; 6 Edge e2e PASS (bill-less + 2 shared-bill + 3 required core); PyInstaller + NSIS PASS; NEW Sandbox 2.7.9->2.7.10 PASS; verify_public_release PASS (Android 1.0.9 byte-for-byte). |

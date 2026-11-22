@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=5
+SCHEMA_VERSION=12
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -126,6 +126,13 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<3:migrate_v3(c)
    if v<4:migrate_v4(c)
    if v<5:migrate_v5(c)
+   if v<6:migrate_v6(c)
+   if v<7:migrate_v7(c)
+   if v<8:migrate_v8(c)
+   if v<9:migrate_v9(c)
+   if v<10:migrate_v10(c)
+   if v<11:migrate_v11(c)
+   if v<12:migrate_v12(c)
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -173,6 +180,163 @@ def migrate_v5(c):
  c.execute("CREATE TABLE IF NOT EXISTS project_documents(id TEXT PRIMARY KEY,ledger_id TEXT NOT NULL,attachment_id TEXT NOT NULL UNIQUE,title TEXT NOT NULL,kind TEXT NOT NULL DEFAULT 'other',paper_ref TEXT DEFAULT '',expense_id TEXT,created_at TEXT NOT NULL,updated_at TEXT,deleted_at TEXT)")
  c.execute('CREATE INDEX IF NOT EXISTS idx_project_documents_ledger ON project_documents(ledger_id,deleted_at)')
 
+
+def migrate_v6(c):
+ # Add separate payable storage without updating any ledger or attachment row.
+ c.execute("CREATE TABLE IF NOT EXISTS payable_bills(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+           " party TEXT NOT NULL, reference TEXT NOT NULL, description TEXT NOT NULL, invoice_date TEXT NOT NULL,"
+           " due_date TEXT, amount INTEGER NOT NULL CHECK(amount>0), agreement_id TEXT, created_at TEXT NOT NULL,"
+           " revision INTEGER NOT NULL DEFAULT 1, archived_at TEXT)")
+ c.execute("CREATE INDEX IF NOT EXISTS idx_payable_bills_ledger ON payable_bills(ledger_id,invoice_date)")
+ c.execute("CREATE TABLE IF NOT EXISTS payable_settlements(id TEXT PRIMARY KEY, bill_id TEXT NOT NULL REFERENCES payable_bills(id),"
+           " expense_id TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount<>0), expense_created_at TEXT,"
+           " reverses_id TEXT REFERENCES payable_settlements(id), created_at TEXT NOT NULL,"
+           " unlinked_at TEXT, unlink_reason TEXT)")
+ c.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_payable_active_expense ON payable_settlements(expense_id) WHERE unlinked_at IS NULL")
+ c.execute("CREATE INDEX IF NOT EXISTS idx_payable_settlements_bill ON payable_settlements(bill_id)")
+ c.execute("CREATE TABLE IF NOT EXISTS payable_operations(id TEXT PRIMARY KEY, bill_id TEXT NOT NULL REFERENCES payable_bills(id),"
+           " digest TEXT NOT NULL, result TEXT NOT NULL)")
+ c.execute("CREATE INDEX IF NOT EXISTS idx_payable_operations_bill ON payable_operations(bill_id)")
+
+
+def migrate_v7(c):
+  """Automatic accounts, parties, reviewed mappings and balanced derived journals.
+
+  Additive and idempotent. No historical amount, date, voucher, timestamp or
+  attachment is rewritten; historical classification remains proposed until reviewed.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+
+
+def migrate_v8(c):
+  """Reviewed opening balances with balanced, reversible journal sources.
+
+  Additive only: existing entries, vouchers, timestamps, balances and receipt
+  bytes are untouched. Opening balances are posted only after explicit review.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+
+
+def migrate_v9(c):
+  """Customer invoices, receipts, refunds and reversible link corrections.
+
+  Additive only: existing expenses, vouchers, timestamps, balances, payables and
+  attachment bytes are untouched. Revenue is posted only from an explicit
+  invoice document and cash only from an explicit receipt — never inferred from
+  expense-register totals. Corrections reverse prior journals instead of editing.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+  c.execute("CREATE TABLE IF NOT EXISTS receivable_invoices(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " party TEXT NOT NULL, reference TEXT NOT NULL, description TEXT NOT NULL, invoice_date TEXT NOT NULL,"
+            " due_date TEXT, amount INTEGER NOT NULL CHECK(amount>0), income_account_id TEXT,"
+            " created_at TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, archived_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_receivable_invoices_ledger ON receivable_invoices(ledger_id,invoice_date)")
+  c.execute("CREATE TABLE IF NOT EXISTS receivable_receipts(id TEXT PRIMARY KEY,"
+            " invoice_id TEXT NOT NULL REFERENCES receivable_invoices(id), amount INTEGER NOT NULL CHECK(amount<>0),"
+            " receipt_date TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', payment_account_id TEXT,"
+            " reverses_id TEXT REFERENCES receivable_receipts(id), created_at TEXT NOT NULL,"
+            " unlinked_at TEXT, unlink_reason TEXT)")
+  c.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_receivable_receipt_reverse ON receivable_receipts(reverses_id)"
+            " WHERE reverses_id IS NOT NULL AND unlinked_at IS NULL")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_receivable_receipts_invoice ON receivable_receipts(invoice_id)")
+  c.execute("CREATE TABLE IF NOT EXISTS receivable_operations(id TEXT PRIMARY KEY,"
+            " invoice_id TEXT NOT NULL REFERENCES receivable_invoices(id), digest TEXT NOT NULL, result TEXT NOT NULL)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_receivable_operations_invoice ON receivable_operations(invoice_id)")
+
+
+def migrate_v10(c):
+  """Customer credit notes applied to one or more invoices.
+
+  Additive only: a credit note reduces a reviewed receivable against a reviewed
+  income account with a balanced journal and no cash movement. No existing
+  expense, voucher, timestamp, balance, receivable or attachment byte is
+  rewritten. Every credit is counted once by stable ID and replay digest, and
+  a correction posts a compensating reversal instead of editing history.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+  c.execute("CREATE TABLE IF NOT EXISTS credit_notes(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " party TEXT NOT NULL, reference TEXT NOT NULL, description TEXT NOT NULL, credit_date TEXT NOT NULL,"
+            " amount INTEGER NOT NULL CHECK(amount>0), income_account_id TEXT, created_at TEXT NOT NULL,"
+            " revision INTEGER NOT NULL DEFAULT 1, reversed_at TEXT, archived_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_credit_notes_ledger ON credit_notes(ledger_id,credit_date)")
+  c.execute("CREATE TABLE IF NOT EXISTS credit_allocations(id TEXT PRIMARY KEY,"
+            " credit_id TEXT NOT NULL REFERENCES credit_notes(id),"
+            " invoice_id TEXT NOT NULL REFERENCES receivable_invoices(id), amount INTEGER NOT NULL CHECK(amount>0),"
+            " created_at TEXT NOT NULL, reversed_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_credit_allocations_credit ON credit_allocations(credit_id)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_credit_allocations_invoice ON credit_allocations(invoice_id)")
+  c.execute("CREATE TABLE IF NOT EXISTS credit_operations(id TEXT PRIMARY KEY,"
+            " credit_id TEXT NOT NULL REFERENCES credit_notes(id), digest TEXT NOT NULL, result TEXT NOT NULL)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_credit_operations_credit ON credit_operations(credit_id)")
+
+
+def migrate_v11(c):
+  """Reviewed cash/bank accounts and transfers between them.
+
+  Additive only: a transfer moves money between two explicitly reviewed
+  cash/bank GL accounts through one balanced journal and never touches a
+  register expense, voucher, timestamp, balance or attachment byte. Each
+  transfer is counted once by stable ID and replay digest, and a correction
+  posts a compensating reversal instead of rewriting posted history. No cash
+  movement is inferred from expense-register totals.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+  c.execute("CREATE TABLE IF NOT EXISTS cash_bank_accounts(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " reference TEXT NOT NULL, name TEXT NOT NULL, account_type TEXT NOT NULL CHECK(account_type IN ('cash','bank')),"
+            " account_id TEXT NOT NULL, created_at TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,"
+            " archived_at TEXT, UNIQUE(ledger_id,reference))")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_cash_bank_accounts_ledger ON cash_bank_accounts(ledger_id)")
+  c.execute("CREATE TABLE IF NOT EXISTS cash_bank_transfers(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " from_account_id TEXT NOT NULL REFERENCES cash_bank_accounts(id),"
+            " to_account_id TEXT NOT NULL REFERENCES cash_bank_accounts(id),"
+            " amount INTEGER NOT NULL CHECK(amount>0), transfer_date TEXT NOT NULL,"
+            " reference TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',"
+            " created_at TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, reversed_at TEXT, archived_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_cash_bank_transfers_ledger ON cash_bank_transfers(ledger_id,transfer_date)")
+  c.execute("CREATE TABLE IF NOT EXISTS cash_bank_operations(id TEXT PRIMARY KEY,"
+            " transfer_id TEXT NOT NULL REFERENCES cash_bank_transfers(id), digest TEXT NOT NULL, result TEXT NOT NULL)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_cash_bank_operations_transfer ON cash_bank_operations(transfer_id)")
+
+def migrate_v12(c):
+  """Bank reconciliation over reviewed cash/bank postings.
+
+  Additive only: a bank statement line is external evidence that never posts
+  to the books. Clearing is an explicit, replay-protected match between one
+  statement line and one journal line on the reviewed GL account of an active
+  cash/bank account; the amount and direction must agree exactly. No existing
+  expense, voucher, timestamp, balance, journal, attachment byte or historical
+  financial record is rewritten, and no cash movement is inferred from
+  expense-register totals.
+  """
+  import accounting
+  accounting.install(c)
+  accounting.ensure_defaults(c)
+  c.execute("CREATE TABLE IF NOT EXISTS bank_statement_lines(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " cash_account_id TEXT NOT NULL REFERENCES cash_bank_accounts(id), statement_date TEXT NOT NULL,"
+            " description TEXT NOT NULL DEFAULT '', reference TEXT NOT NULL DEFAULT '',"
+            " amount INTEGER NOT NULL CHECK(amount>0), direction TEXT NOT NULL CHECK(direction IN ('money_in','money_out')),"
+            " statement_ref TEXT NOT NULL DEFAULT '', cleared INTEGER NOT NULL DEFAULT 0,"
+            " created_at TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, archived_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_bank_statement_lines_account ON bank_statement_lines(ledger_id,cash_account_id,statement_date)")
+  c.execute("CREATE TABLE IF NOT EXISTS bank_recon_matches(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL,"
+            " statement_line_id TEXT NOT NULL REFERENCES bank_statement_lines(id), journal_line_id TEXT NOT NULL,"
+            " amount INTEGER NOT NULL CHECK(amount>0), direction TEXT NOT NULL CHECK(direction IN ('money_in','money_out')),"
+            " created_at TEXT NOT NULL, reversed_at TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_bank_recon_matches_line ON bank_recon_matches(statement_line_id)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_bank_recon_matches_journal ON bank_recon_matches(journal_line_id)")
+  c.execute("CREATE TABLE IF NOT EXISTS bank_recon_operations(id TEXT PRIMARY KEY, subject_id TEXT NOT NULL,"
+            " digest TEXT NOT NULL, result TEXT NOT NULL)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_bank_recon_operations_subject ON bank_recon_operations(subject_id)")
 
 LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
 LEGACY_ROW_DIGESTS={'plot883': '9da377735eb81f6db4f7482b7baf53026bce86885ad9f929e00df274ac91552e', 'home2026': '95e1551fa118c7dfdc9557d75ce91b85d79396ef7163a48c58d2ef1c669d87ee'}
@@ -508,7 +672,11 @@ def restore_history(c,hid,source='desktop'):
   import project_file
   return project_file.restore(c,h['entity_id'],source) if h['action']=='delete' else project_file.revert(c,h['entity_id'],before,source)
  if h['action']=='delete' and h['entity']=='attachment':
-  import attachments;return attachments.restore(c,h['entity_id'],source)
+  import attachments,purchase_groups
+  a=attachments.get(c,h['entity_id'],include_deleted=True)
+  if a and str(a.get('expense_id') or '').startswith(purchase_groups.OWNER):
+   return purchase_groups.restore_bill(c,h['entity_id'],source)
+  return attachments.restore(c,h['entity_id'],source)
  raise Invalid('This change can’t be undone automatically.')
 
 def undo_batch(c,batch,source='desktop'):

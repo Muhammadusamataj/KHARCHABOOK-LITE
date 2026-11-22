@@ -14,7 +14,7 @@ Unsigned preview build: `J:/KharchaBook_Archive/Disposable_Test_Work/Android-Qui
 
 The isolated KharchaBook Pairing Test package on Vivo V2427 passed real QR pairing, Photo first, keyboard, offline save, force-stop persistence, debug in-place build 108 to 109, and automatic Wi-Fi sync with the packaged Windows candidate. The same voucher, entry ID, creation timestamp and photo bytes reached Windows. A second authenticated native sync preserved exactly one copy of the expense and receipt and the same Rs 15,125 total. See the latest PROGRESS.md checkpoint for data reconciliation and remaining device checks. Reuse the existing pairing and disposable Vivo Review Plot fixture on port 19056 for any follow-up. Keep the QR, phone snapshots and photos local. The production-signed Android and Windows upgrades for these branches remain separate release checks. The unsigned Android 1.0.9 (109) candidate and hash are tracked in PROGRESS.md.
 
-## Latest checkpoint — Windows native backup folder picker
+## Latest checkpoint ΓÇö Windows native backup folder picker
 
 Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Actual 125% display scaling passed on the packaged app and native picker. Windows-only GO for release-candidate preparation. Actual 150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. See windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md for evidence and local screenshots.
 
@@ -24,7 +24,7 @@ Draft search branch `codex/android-register-search-parity` builds on draft PR #3
 
 Latest Android source verification: fixed a reproducible search focus error when leaving a register during typing. The search draft passed 18/18 and the integrated candidate passed 20/20 browser checks. The owner approved the separate `com.kharchabook.lite.quietprecisiontest` package. The updated APK was installed on the vivo and matched the built SHA-256. Resume native QR pairing and register workflows with that test app in the foreground. Windows Gate C passed in the Windows checkpoint. PRs remain draft.
 
-## Latest checkpoint — Quiet Precision Android register refinement — 2026-11-15
+## Latest checkpoint ΓÇö Quiet Precision Android register refinement ΓÇö 2026-11-15
 
 Current UX branch: `ux/quiet-precision-2026-11`; this work began at PR #2 head `af96a0f0415445b1c4f3eeacc800bc79eada2a54` and is reconciled through UX commit `933c8efce88485b8d0054196115b41e603d9f846`. The real Android register now presents its existing sort and entry-creation-date selectors together in a compact, always-visible toolbar. No handlers or accounting/sync behavior changed. The local web bundle was rebuilt from source for verification; no APK was built.
 
@@ -36,16 +36,16 @@ Before/after screenshots: `docs/ux-evidence/quiet-precision/android-register-bef
 Windows stable sequence 18 and Android testing prerelease build 108 sequence 9 are published in KHARCHABOOK-LITE-UPDATES. The populated Windows 2.6.4 signed Settings upgrade passed. Packaged Windows single-device authorization and disposable Android client offline, conflict, and direct-sync tests passed. Android release certificate continuity and signed ZIP verification passed. No disposable Android device was attached, so signed APK in-place preservation and on-device Edit UI remain pending.
 Anonymous Windows signed feed discovery and installer digest verified. Android APK and ZIP public downloads verified. Windows full offline ZIP remains local because its historical setup binaries contain private examples. No live installs.
 
-## Windows-origin expense editing — Windows 2.6.7 / Android 1.0.8 (108)
+## Windows-origin expense editing ΓÇö Windows 2.6.7 / Android 1.0.8 (108)
 
-Implemented and tested against disposable data. In Windows Settings → Phone Access, choose **Allow register edits** for the specific paired phone and sync the phone once. Android can then queue edits for confirmed register entries offline. Windows still checks permissions, the backup epoch and the ledger revision before posting. The confirmed total stays in place while an edit is pending. Older servers leave the edit queued. Windows-origin edits use direct sync.
+Implemented and tested against disposable data. In Windows Settings ΓåÆ Phone Access, choose **Allow register edits** for the specific paired phone and sync the phone once. Android can then queue edits for confirmed register entries offline. Windows still checks permissions, the backup epoch and the ledger revision before posting. The confirmed total stays in place while an edit is pending. Older servers leave the edit queued. Windows-origin edits use direct sync.
 
 Focused checks cover permissions, old-server behavior, offline restart, Windows conflict, backup-epoch mismatch, retries, phone-origin edits, original vouchers and timestamps, receipt hashes and KB-22 amounts.
 
 Release status: development candidate. Windows 2.6.6 sequence 17 and Android 1.0.7 sequence 8 remain the published versions. Signed disposable upgrades and physical Android verification are still required before publication.
 
 
-Windows 2.6.6 / Android 1.0.7 (107) — coordinated release checkpoint
+Windows 2.6.6 / Android 1.0.7 (107) ΓÇö coordinated release checkpoint
 
 Windows sequence 17 and Android sequence 8 have been issued. Preserve the exact signed payloads. Never sign different content with either sequence.
 
@@ -65,11 +65,11 @@ Release instructions: [RELEASE_GUIDE.md](RELEASE_GUIDE.md).
 
 ## Quiet Precision development acceptance
 The UX branch includes current development history. The attached prototype and PR design specification guided platform CSS changes. Figma was rate-limited. The source inventory captured 1,208 template and handler references before changes. The count is not a functional pass count.
-Unsigned packaged Windows Edge checks passed 18 targeted assertions at 1280×720, 1366×768 and 1440×900 across light and dark themes. Overview, exact amount search, register, entry preview, edit form, reachable Save, Cancel and General settings were exercised. Original ledger rows and totals matched. Packaged project suite passed supplier, filters, overall budget, contractor, receipt review, document list and milestone workflows.
+Unsigned packaged Windows Edge checks passed 18 targeted assertions at 1280├ù720, 1366├ù768 and 1440├ù900 across light and dark themes. Overview, exact amount search, register, entry preview, edit form, reachable Save, Cancel and General settings were exercised. Original ledger rows and totals matched. Packaged project suite passed supplier, filters, overall budget, contractor, receipt review, document list and milestone workflows.
 Android shares the revised surfaces and Inter font, with source-level browser checks using simulated Android plugins. Full control-by-control acceptance, Windows scaling, native Android keyboard and device workflows remain open. Never ship this as fully verified. No production install or signing.
-[Parity matrix](UI_FEATURE_PARITY_MATRIX.md) · [before and after evidence](windows/docs/quiet-precision-evidence)
+[Parity matrix](UI_FEATURE_PARITY_MATRIX.md) ┬╖ [before and after evidence](windows/docs/quiet-precision-evidence)
 
-Acceptance evidence: packaged Windows project and schedule suites both passed, including supplier, contractor advances, budget, receipt review, document listing, milestone, photo and correction history flows. The Android browser suite passed 15/15 at 360×760 with simulated native plugins. Stale status assertions were aligned with current text and the denied-edit case now targets a Windows-origin entry.
+Acceptance evidence: packaged Windows project and schedule suites both passed, including supplier, contractor advances, budget, receipt review, document listing, milestone, photo and correction history flows. The Android browser suite passed 15/15 at 360├ù760 with simulated native plugins. Stale status assertions were aligned with current text and the denied-edit case now targets a Windows-origin entry.
 
 ## Quiet Precision remaining parity acceptance
 Baseline: Windows source 2.6.8 (issued stable sequence 19), Android 1.0.8. No application code changes in this acceptance checkpoint.
@@ -86,10 +86,259 @@ Five additional redesigned packaged Windows workflows passed: (1) manual encrypt
 Windows NO-GO remains: redesigned device grant/revoke and denied UI after revocation, signed feed save/check/download/ready cancellation, backup destination and password settings, and receipt recovery through Recently Deleted still need direct UI evidence. Native Windows scaling and native Android checks remain separate unverified gates. No application code, live data or published releases changed.
 
 
-## Development checkpoint — Android register amount sorting
+## Development checkpoint ΓÇö Android register amount sorting
 
 On branch `codex/android-register-amount-sort`, added a descending Amount option to the Android register while preserving Expense Date and Recently Added First. Search and creation-date filters still apply before sorting. Ties use known creation time. No database, sync, totals, voucher or accounting code changed.
 
 The focused Android browser screen test passed 15/15 after `npm ci` from the existing lockfile. The new case verifies descending amount order, amount-sorted text/OR search, Last 7 Days filtering, and unchanged ledger IDs, vouchers, creation timestamps, amounts and signed totals. The test uses browser substitutes for Android plugins. Native Android interaction remains unverified.
 
 After reconciling PR #3 with the updated Quiet Precision base, the combined Android screen suite passed 16/16, including Amount sorting and the grouped responsive controls. The merge was non-rewriting; PR #3 remains a separate draft.
+
+===== MAIN HISTORY PRESERVED (integrated from current main) =====
+## LATEST OWNER ASSIGNMENT ΓÇö 2026-11-22 (supersedes Kiro references)
+
+Owner: **"kiro ni opencode kry ga sb"**. All KharchaBook Windows AND Android implementation, maintenance, acceptance coordination, sync compatibility, bug fixes, tests, builds, release evidence and docs are assigned to **OpenCode alone**. Prior references to Kiro are historical and are NOT active blockers, ownership or routing.
+
+Priority: inspect Android 1.0.9 actual source/build pipeline and feature parity, implement/test Windows 2.7.10 compatible mobile workflows, preserve PC-as-authoritative AES-GCM encrypted sync, idempotent writes, vouchers and receipt bytes, prepare Android release candidate with proper gating. Real physical phone acceptance remains unverified until recorded; arrange an evidence-based run with owner when needed. Use isolated disposable worktrees, never mutate live financial data or installed apps.
+
+Keep PR #74 tested but open/unreleased until the owner's explicit release-hold lift. Never silently ship it in an Android or Windows package. Tax/multi-currency remain deferred; advanced modules still require their separate scope decisions. Existing accountant handover external review is pending.
+
+Docs-only assignment change, not Android code/release progress.
+
+## Latest handoff ΓÇö 2026-11-22 (Windows 2.7.10 owner-confirmed; PR #74 tested-unreleased)
+
+Read this before historical checkpoints. Windows **2.7.10** (signed seq **37**, schema 12) is published and **owner-confirmed for installation and daily use only** ("Haan, confirm hai"). 2.7.9 was separately confirmed for install + Shared Bill paperclip/viewer. Neither answer confirms all receipt paths, professional reports or Android sync.
+
+- Core shipped: Windows 2.7.8 Shared Bill, post-hoc group/ungroup, per-entry Cash/Bank review, simple unpaid/part payment; 2.7.9 bill-less Shared Bill clip/viewer; 2.7.10 bill-less Shared Bill export count accuracy. Preserve Excel-like daily entry and the single verified background accounting engine.
+- PR #74 (feature/unpaid-bill-receipt, `ff6bd19` + `96a4b35`) fixes the ordinary-form unpaid-bill receipt gap with owner `bill:<id>` + auto-attach on first real payment, plus receipts-ZIP/date-range export fix and accountant handover traceability tests. **Open and unreleased by owner instruction** ΓÇö do not merge, sign, publish or release.
+- Pending verification: Android 1.0.9 real-phone sync (Kiro) ΓÇö checklist in `docs/ANDROID_SYNC_ACCEPTANCE.md`; professional review of real records and unresolved classifications/payment sources/opening balances as applicable (`docs/ACCOUNTANT_HANDOVER_CHECKLIST.md`). Optional accounting-header tooltips low priority; PO, full inventory valuation, roles, Android summaries separate/deferred; tax and multi-currency owner-deferred (`T-No`, `M-No`).
+- This handoff is documentation only; no code/data/schema/release/signing changes. Earlier 2.7.9/2.7.7 snapshots below remain dated history, not current status.
+
+## Historical reconciled handoff ΓÇö 2026-11-22 (documentation alignment, branch `docs/opencode-goal-alignment`)
+
+Read this first. The dated checkpoint sections below are preserved as history; their "unreleased" labels are from their own time and are superseded by the verified status here.
+
+- **Central product principle (owner, 2026-11-22):** "Simple entries for the owner, automatic accounting in the background, professional accounting access for an accountant." Zero accounting knowledge; keep the Excel-like register (Date, Description, Amount, Voucher, Project, Qty, Rate, Supplier, Receipt). One database + one verified accounting engine for Simple and Professional views. Never force debit/credit, journals or account codes; never invent cash, bank, income, capital, tax or opening balances; ask plain questions only when essential; mark unknown facts for review.
+- **Verified source:** `main` @ `91db0b9` (PR #58), `VERSION='2.7.7'`, `SCHEMA_VERSION=12`, data format 12. Live Windows 2.7.7, signed seq 34 (Simple Payroll). Merged PRs #52-#58 verified via `gh pr list`. Android 1.0.9 unchanged (owned by Kiro). This task changed documentation only ΓÇö no code/schema/version/installer/signing/live-data/merge.
+- **Released (evidence in `docs/RELEASE_RUNBOOK.md`, `PROGRESS.md`, `docs/TRACKER.md`):** accounting foundation 2.7.0; easy accounting + paid-from 2.7.1; Merge paid-from 2.7.2; budget-vs-actual, aging/statements, bank CSV import 2.7.3; speed/N+1 2.7.4; recurring, estimatesΓåÆinvoices, audit-log view 2.7.5 (release-note log 2026-11-21 08:34:21Z); inventory 2.7.6; payroll 2.7.7. No merged feature currently unreleased.
+- **In progress ΓÇö another agent, do not touch or duplicate:** Shared Bill (multiple items under one physical receipt + grouping previously saved entries, retaining original IDs/qty/category/voucher/history). Local uncommitted work on `J:/kb-shared-bill` branch `feature/shared-bill` (`windows/purchase_groups.py` and related files). Not committed, pushed, PR'd, merged, release-gated or released.
+- **Gaps still open:** full item-master/valuation inventory (only simple stock count released); PO workflow; desktop roles/permissions; Android read-only summaries (Kiro). Per-entry "paid from" review is no longer a build gap: implemented on reviewed draft PR #61 (`opencode/windows-paid-from-review`, owner sets/clears each unresolved source from Mera Hisaab), not merged or released ΓÇö released 2.7.7 still shows only a count. Deferred by explicit owner choice: tax (T-No), multi-currency (M-No) ΓÇö do not build without new approval.
+- **Docs follow-up flagged, not done:** `docs/RELEASE_RUNBOOK.md` release log has no 2.7.5 row (jumps 2.7.4ΓåÆ2.7.6) though 2.7.5 shipped F4/F5/F6. Not changed in this task (outside file list); correct in a later docs-only commit.
+- **Rules that never change:** disposable data only; never touch `I:/KharchaBook_Data` or `I:\KharchaBook Lite` without explicit authorization; preserve original IDs/dates/vouchers/timestamps/attachment bytes/recovery archives/signing keys; additive schema with backup/recovery test; distinguish implemented/tested/packaged/signed/published/installed/owner-confirmed; follow `docs/RELEASE_RUNBOOK.md`; no merge or publish from this task.
+
+## Windows journal correction checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/journal-correction on codex/windows-journal-correction, based on codex/windows-project-reporting at 3f09f5d. A Journal Corrections tab in the Accounting workspace and a register-menu entry list every posted journal with its exact lines, source, date, register, party and review status from the journal source only. A reversal posts one compensating balanced journal with every original line's debit and credit swapped, marked needs_review, with reversal_of set to the original and replay-protected by operation ID. The original journal and lines are untouched in append-only history, ledgers reconcile because both versions stay visible, a journal cannot be reversed twice or be a reversal itself, and no revenue, cash, capital or balancing figure is inferred or invented. No schema change was needed (journals already carries source_kind/source_id/op_id/needs_review/reversal_of).
+
+Focused proof: eleven journal-correction backend tests plus the prior ten project-report, ten balance-sheet, six P&L, five trial-balance, seven accounting, eight payables, eight receivables, six credits, five cash/bank and six bank-reconciliation tests (82 total), seven `node --check` files and one disposable Microsoft Edge workflow all passed. Screenshots and commands are in windows/docs/ux-evidence/windows-journal-correction. Before this batch docs/ACCOUNTING_GAP_ANALYSIS.md was reconciled again, the project-reporting row marked implemented and the generic-journal-correction gap recorded. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge.
+
+The intended draft PR is base codex/windows-project-reporting, head codex/windows-journal-correction ΓÇö keep it separate from draft PRs #19/#20/#21/#22/#23/#24/#25/#26/#27/#28. This completes the audit-safe correction set; do not start another batch without owner direction. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress. Android acceptance and Android-specific fixes remain with Kiro.
+
+## Windows project report checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/project-reporting on codex/windows-project-reporting, based on codex/windows-balance-sheet at 2a26814. A read-only Project Report tab in the Accounting workspace scopes the same account-ledger rows the P&L and balance sheet use to one register: income from posted invoice journals, expenses from reviewed register classifications and posted bill journals, and outstanding contractor advances from the reviewed advances account, with per-account detail, line/review counts, a register selector and from/to validation. Every figure reconciles with that project's account ledger; unreviewed classifications are disclosed, not guessed, and no cash, capital, revenue or balancing figure is inferred from expense-register totals. No endpoint, screen or migration changes financial records; no schema change was needed.
+
+Focused proof: ten project-report, ten balance-sheet, six P&L, five trial-balance, seven accounting, eight payables, eight receivables, six credits, five cash/bank and six bank-reconciliation tests (71 total), seven `node --check` files and one disposable Microsoft Edge workflow all passed. Screenshots and commands are in windows/docs/ux-evidence/windows-project-report. Before this batch docs/ACCOUNTING_GAP_ANALYSIS.md was reconciled again, the balance-sheet row marked implemented and the stale "no balance-sheet report exists" wording corrected. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge.
+
+The intended draft PR is base codex/windows-balance-sheet, head codex/windows-project-reporting ΓÇö keep it separate from draft PRs #19/#20/#21/#22/#23/#24/#25/#26/#27. This completes the read-only reporting set (trial balance, P&L, balance sheet, project reporting); do not start another batch without owner direction. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress. Android acceptance and Android-specific fixes remain with Kiro.
+
+## Windows balance sheet checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/balance-sheet on codex/windows-balance-sheet, based on codex/windows-profit-loss at ad87008. A read-only Balance Sheet tab in the Accounting workspace presents assets, liabilities and equity as of a date from the same account-ledger rows the P&L uses: per-account detail, section totals, a balance difference, as-of-date validation and review counts. Retained earnings are cumulative reviewed income less expenses and tie to P&L net. The equation balances only because every posted journal and derived reviewed row balances; no plug, cash, capital or balancing figure is inferred from expense-register totals, and unreviewed classifications and the opening-balance offset are disclosed, not guessed. No endpoint, screen or migration changes financial records; no schema change was needed.
+
+Focused proof: ten balance-sheet backend tests, six P&L, five trial balance, seven accounting, eight payables, eight receivables, six credits, five cash/bank and six bank-reconciliation tests (61 total), seven `node --check` files and one disposable Microsoft Edge workflow all passed. Screenshots and commands are in windows/docs/ux-evidence/windows-balance-sheet. Before this batch docs/ACCOUNTING_GAP_ANALYSIS.md was reconciled again, the P&L row marked implemented and the stale "no P&L report exists" wording corrected. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge.
+
+The intended draft PR is base codex/windows-profit-loss, head codex/windows-balance-sheet ΓÇö keep it separate from draft PRs #19/#20/#21/#22/#23/#24/#25/#26. Next roadmap item after review is project reporting. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress. Android acceptance and Android-specific fixes remain with Kiro.
+
+## Windows profit and loss checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/profit-loss on codex/windows-profit-loss, based on codex/windows-trial-balance at ef8368d. A read-only Profit & Loss tab in the Accounting workspace reports revenue and expenses for a period from the same account-ledger row source the account ledgers use: revenue and expense accounts, per-account detail, line/review counts, totals, net profit/loss and disclosure of unclassified register lines. Revenue comes only from posted income journals (invoices less credit notes); expenses come from posted bill journals plus reviewed register classifications. No cash, capital, revenue or balancing figure is inferred from expense-register totals; ambiguous classifications are disclosed, not guessed. No endpoint, screen or migration changes financial records; no schema change was needed.
+
+Focused proof: six P&L backend tests, five trial balance, seven accounting, eight payables, eight receivables, six credits, five cash/bank and six bank-reconciliation tests (51 total), seven `node --check` files and one disposable Microsoft Edge workflow all passed. Screenshots and commands are in windows/docs/ux-evidence/windows-profit-loss. Before this batch docs/ACCOUNTING_GAP_ANALYSIS.md was reconciled again and the stale "income accounts have no posting source yet" wording was corrected. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge.
+
+The intended draft PR is base codex/windows-trial-balance, head codex/windows-profit-loss ΓÇö keep it separate from draft PRs #19/#20/#21/#22/#23/#24/#25. Next roadmap item after review is the balance sheet. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress. Android acceptance and Android-specific fixes remain with Kiro.
+
+## Windows trial balance checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/trial-balance on codex/windows-trial-balance, based on codex/windows-bank-reconciliation at bb18524. A read-only Trial Balance tab in the Accounting workspace sums debits and credits by account for a period from reviewed journal lines only, with balanced totals, a difference, posting/review counts and per-account reconciliation against the account ledger. No endpoint, screen or migration changes financial records; no figure is inferred from expense-register totals.
+
+Focused proof: five trial-balance backend tests, seven accounting, eight payables, eight receivables, six credits, five cash/bank and six bank-reconciliation tests (45 total), seven `node --check` files and one disposable Microsoft Edge workflow all passed. No schema change was needed. Screenshots and commands are in windows/docs/ux-evidence/windows-trial-balance. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge.
+
+The intended draft PR is base codex/windows-bank-reconciliation, head codex/windows-trial-balance ΓÇö keep it separate from draft PRs #19/#20/#21/#22/#23/#24. Next roadmap items after review are P&L, balance sheet and project reporting. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress. Android acceptance and Android-specific fixes remain with Kiro.
+
+## Windows bank reconciliation checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/bank-recon on codex/windows-bank-reconciliation, based on codex/windows-cash-bank-transfers at 5ce2599. Schema 12 adds bank statement lines as external evidence on a reviewed cash/bank account, explicit replay-protected clearing against one reviewed GL posting with the same amount and direction, reversal and confirmed archive, and a reconciliation report. Recording, clearing, reversing and archiving never post a journal, change a register expense or infer cash from expense-register totals; a transfer is never silently reconciled. Bank Reconciliation is reached from the register menu with a Quiet Precision statement/clearing sheet; corrections reverse instead of overwriting.
+
+Backup Restore/Merge is bank-reconciliation opt-in with stable IDs/digests, added/already-here/conflict/unmatched counters and no duplicates on a second restore.
+
+Focused proof: six bank-reconciliation backend tests, seven accounting, eight payables, eight receivables, six credits and five cash/bank tests (40 total), six `node --check` files and one disposable Microsoft Edge workflow all passed. A migration/rollback drill on disposable data confirmed the v11 -> v12 upgrade preserves the original voucher/amount, reviewed opening balance, cash/bank accounts and transfer; that the raw stored snapshot is genuine v11 with no reconciliation table; and that restore preserves expense and transfer history byte-for-byte. Screenshots and commands are in windows/docs/ux-evidence/windows-bank-reconciliation. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge.
+
+The intended draft PR is base codex/windows-cash-bank-transfers, head codex/windows-bank-reconciliation ΓÇö keep it separate from draft PRs #19/#20/#21/#22/#23. Next roadmap items after review are trial balance, P&L, balance sheet and project reporting. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress. Android acceptance and Android-specific fixes remain with Kiro.
+
+## Windows cash/bank accounts and transfers checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/cash-bank on codex/windows-cash-bank-transfers, based on codex/windows-credits at f38763e. Schema 11 adds reviewed cash/bank accounts tied to an active asset posting account and transfers between two distinct reviewed accounts. Each transfer posts one balanced journal (debit destination, credit source) counted once by stable operation ID and replay digest. No register expense, voucher, amount or balance is rewritten and no cash is inferred from expense-register totals. Reversal posts a compensating journal that restores both balances; archive requires confirmation and keeps history. Corrections reverse journals, retries replay stable IDs, and the `needs_review` notice is non-blocking.
+
+Backup Restore/Merge is cash/bank opt-in with stable IDs/digests, added/already-here/conflict/unmatched counters and no duplicates on a second restore. Cash & Bank is reached from the register menu with a Quiet Precision account list, transfer sheet and detail.
+
+Focused proof: five cash/bank backend tests, seven accounting tests, eight payables tests, eight receivables tests, six credits tests, five `node --check` files and one disposable Microsoft Edge workflow all passed. A migration/rollback drill on disposable data confirmed the v10 -> v11 upgrade preserves the original voucher/amount, reviewed opening balance, invoice, receipt and credit; that the raw stored snapshot is genuine v10 with no cash/bank table; and that restore preserves expense, receivables and credit history byte-for-byte. Screenshots and commands are in windows/docs/ux-evidence/windows-cash-bank-transfers. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge.
+
+The intended draft PR is base codex/windows-credits, head codex/windows-cash-bank-transfers ΓÇö keep it separate from draft PRs #19/#20/#21/#22. Next roadmap items after review are bank reconciliation, trial balance, P&L, balance sheet and project reporting. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress. Android acceptance and Android-specific fixes remain with Kiro.
+
+## Windows customer credit notes checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/credits on codex/windows-credits, based on codex/windows-receivables at 3785f8f. Schema 10 adds explicit customer credit notes applied to one or more customer invoices. A credit debits a reviewed income account and credits Accounts Receivable with no cash movement; no revenue or cash is inferred from expense-register totals. Allocations must add up to the credit amount and fit each invoice's credit-adjusted outstanding, so a later receipt cannot over-collect. Reversal posts a compensating journal and releases allocations; archive requires confirmation and keeps history. Corrections reverse journals, retries replay stable IDs, and the Plot/General registers, vouchers, amounts, balances and receipt bytes are untouched.
+
+Backup Restore/Merge is credits opt-in with stable IDs/digests and no duplicates on a second restore. Credit Notes is reached from the register menu; the `needs_review` notice is non-blocking. Credit rows and reversals appear in the party ledger.
+
+Focused proof: six credits backend tests, seven accounting tests, eight payables tests, eight receivables tests, five `node --check` files and one disposable Microsoft Edge workflow all passed. A migration/rollback drill on disposable data confirmed the v9 -> v10 upgrade preserves the original voucher/amount, reviewed opening balance, invoice and receipt; that the raw stored snapshot is genuine v9 with no credit table; and that restore preserves history byte-for-byte. Screenshots and commands are in windows/docs/ux-evidence/windows-credits. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge.
+
+The intended draft PR is base codex/windows-receivables, head codex/windows-credits ΓÇö keep it separate from draft PRs #19/#20/#21. Next roadmap items after review are cash/bank accounts and transfers, bank reconciliation, trial balance, P&L, balance sheet and project reporting. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress. Android acceptance and Android-specific fixes remain with Kiro.
+
+## Windows customer invoices and receipts checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/receivables on codex/windows-receivables, based on codex/windows-opening-balances at fe49ee2. Schema 9 adds explicit customer invoices and receipts with partial allocation, reversing refunds and reversible receipt-link corrections. An invoice posts a receivable debit and a reviewed income credit; a receipt reduces the receivable against a reviewed deposit account. Revenue is recognised only from the invoice document and cash only from the explicit receipt ΓÇö never inferred from expense-register totals. A blank deposit account stays unresolved for review and is never assumed to be Cash. Corrections reverse prior journals, retries replay stable IDs and the Plot/General registers, vouchers, amounts, balances and receipt bytes are untouched.
+
+Backup Restore/Merge is receivables opt-in with stable IDs/digests and no duplicates on a second restore. Receivables is reached from the register menu; the `needs_review` notice is non-blocking and keeps Record receipt/Edit/Reverse available.
+
+Focused proof: eight receivables backend tests, seven accounting tests, eight payables tests, four `node --check` files and one disposable Microsoft Edge workflow all passed. A migration/rollback drill on disposable data confirmed the v8 -> v9 upgrade preserves the original voucher/amount and reviewed opening balance, that the raw stored snapshot is genuine v8 with no receivables table, and that restore preserves history byte-for-byte. Screenshots and commands are in windows/docs/ux-evidence/windows-receivables. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge.
+
+The intended draft PR is base codex/windows-opening-balances, head codex/windows-receivables ΓÇö keep it separate from draft PRs #19/#20. Next roadmap items after review are credits/credit notes, cash/bank accounts and transfers, bank reconciliation, trial balance, P&L, balance sheet and project reporting. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress. Android acceptance and Android-specific fixes remain with Kiro.
+
+## Windows reviewed opening balances checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/opening-balances on codex/windows-opening-balances, based on codex/windows-accounting-ledgers at 81f2c47. Schema 8 adds reviewed account opening balances with a dedicated visible reconciliation counterpart and a balanced, reversible journal per review. Corrections reverse the earlier review instead of overwriting it; saves are idempotent by operation ID; repeated backup Restore/Merge add no duplicate opening-balance journals. No cash, capital or balancing entry is inferred from expense totals. Nothing in the original registers, vouchers, dates, timestamps, balances or receipts is rewritten.
+
+The Quiet Precision Accounts workspace now has an Opening Balances section with visible Save/Cancel, bounded scrolling and light/dark support. An account ledger shows a reviewed balance as brought-forward and reconciles with its journal source.
+
+Focused proof: seven accounting backend tests, eight payables backend tests, four `node --check` files and one disposable Microsoft Edge workflow all passed. A migration/rollback drill on disposable data confirmed the verified pre-upgrade `.kbackup` is a genuine v7 snapshot, that the v7 -> v8 upgrade preserves the original voucher/amount/receipt, and that the restore path adds no change to history. Screenshots and commands are in windows/docs/ux-evidence/windows-opening-balances. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge. Android acceptance and Android-specific fixes remain with Kiro.
+
+The next roadmap items after review are customer invoices/receipts, credits, cash/bank transfers and reconciliation, then trial balance, P&L, balance sheet and project reporting. Update docs/ACCOUNTING_GAP_ANALYSIS.md before each new batch. Do not treat the master goal as a completion percentage or touch preserved branches and work in progress.
+
+## Windows accounting and ledgers checkpoint ΓÇö tested source, unreleased
+
+Use J:/kb-windows-combined/accounting on codex/windows-accounting-ledgers, based on codex/windows-payables at aaf3683. Schema 7 adds an automatic Chart of Accounts, party master, reviewed category/party mappings, balanced journals and account/party ledgers without rewriting the original ledgers, vouchers, amounts, dates, timestamps or receipts. Ordinary register spending stays derived and unresolved payment sources are never assumed to be Cash or Owner Capital. Same-name parties are only proposals until a person reviews them.
+
+The Quiet Precision workspace is reached from the Accounts sidebar item or a register's Project Tools menu. It includes COA create/rename/deactivate, account ledger with brought-forward and running balance, party master/ledger, mapping review, Excel/PDF reuse, receipt and original-entry links, payment-source selectors on new bills/payments, and optional accounting links on new expenses. Dialogs keep Save/Cancel visible, scroll their bodies, support Escape and work in light/dark themes. Backup Verify previews accounting records; Replace/Merge includes them only with the explicit Include parties/journals checkbox, and repeated restores add no duplicates.
+
+Focused proof: five accounting backend tests twice, eight payables backend tests, four `node --check` files and one disposable Microsoft Edge workflow all passed. Screenshots and commands are in windows/docs/ux-evidence/windows-accounting-ledgers. This is source-level private review only: no package, signing, new version, release publication, live installation, production-data change or merge has been performed. Android acceptance and Android-specific fixes remain with Kiro.
+
+The active owner direction is recorded in docs/MASTER_GOAL.md. docs/ACCOUNTING_GAP_ANALYSIS.md separates implemented functionality from the next missing foundation item, reviewed opening balances. Do not treat the master goal as a completion percentage or touch the preserved branches and work in progress.
+
+## Windows Payables UI and recovery checkpoint
+
+Use J:/kb-windows-combined/payables on codex/windows-payables, based on combined draft PR #17. Open the Windows register menu and choose Payables. Create the bill first, then link a same-register expense or explicitly post a new payment. An adjustment can reverse a specific payment. Corrections and archive preserve the original ledger and append audit. Backup Merge is opt-in and preserves local conflicts.
+
+See PROGRESS.md and windows/docs/PAYABLES_ACCEPTANCE.md for evidence and remaining gates. Keep this source in private review. A fresh combined package, schema-6 recovery drill, signed upgrade/rollback and owner acceptance are separate. Leave Android with Kiro.
+
+## Windows Payables backend checkpoint
+
+Worktree J:/kb-windows-combined/payables, branch codex/windows-payables. The schema 6 draft has isolated tests for unpaid/partial/paid bills, linked payments, atomic posting, duplicate review, reversal, retry, migration backup failure and encrypted Replace. Continue with audit-safe bill correction/archive and payable Merge before wiring the Windows UI. Reconcile stable bill and settlement IDs and ledger expense associations under the same transaction. Preserve independent PR #17 and existing Contractor Agreements. Android remains assigned to Kiro.
+
+## Combined Windows daily workflow checkpoint
+
+Use J:/kb-windows-combined/worktree, branch codex/windows-daily-workflow-integration, over the Windows Quiet Precision integration base. The branch includes PRs #11, #13, #14, #15 and #16. Preserve the original drafts and apply the template backup layer only on top of the template feature. The combined Edge workflow and eight focused backend checks passed with disposable data. See PROGRESS.md for proof, feature limitations and what has yet to be packaged and approved for release.
+
+Next Windows scope is unpaid and partially paid bills. Reuse Contractor Agreements for linked payments, advances and outstanding, and Supplier History for recorded expense lookup. Keep unpaid balances separate from posted ledger spending. Write test cases for partial payment, reversal, retry, deletion/correction and Replace/Merge recovery before enabling. Kiro owns Android acceptance and Android-specific fixes.
+
+## Current release ΓÇö Windows 2.6.14 and Android 1.0.9
+
+Shared GitHub Latest is https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.14 . Windows sequence 26 is issued. Android build 109 and sequence 10 are unchanged. Signed disposable Settings upgrade and both hosted feed checks passed. Exact Windows source is b9e555af66e78533127c4c9d0f54540da735a0bd. The private five-file set and test evidence are staged under J:/kb2614-candidate. Keep historical Windows signed ZIPs and combined source off the public repository. Owner should update through Windows Settings and check the four repaired dialogs. Keep prior releases and protected archives.
+
+## Current Windows checkpoint ΓÇö 2.6.14 candidate passes disposable Setup
+
+Unsigned scroll-fix Setup and exact candidate evidence are in J:/kb2614-candidate. The disposable test preserved financial data and both attachment hashes, verified the pre-upgrade backup, and passed eight installed-app scroll cases. The next release action needs authorization for signing, then the actual signed Settings upgrade and the shared feed retaining exact Android 1.0.9 assets. See PROGRESS.md. The production 2.6.13 release and its sequence 25 remain unchanged.
+
+## Current Windows checkpoint ΓÇö project dialog scrolling
+
+Owner reported four affected entry points in Windows 2.6.13. The fix and regression test are on the Windows UX review branch. Eight baseline failures became eight passes in a patched copy of the exact 2.6.13 package on J:. See PROGRESS.md and J:/kb2613-scroll-check for checks and screenshots. The issued 2.6.13 / sequence 25 release remains unchanged. Do not rebuild it with different bytes under the same version/sequence. A separately authorized and versioned signed update is needed to deliver this fix to the installed app.
+
+## Current Windows-first checkpoint
+
+Use the private review checkout at J:/KharchaBook_Dev/GitHub-Review. Keep current review source, staging and tests on J:. The transferred legacy project remains separate. The shared Latest release serves the exact Windows 2.6.13 sequence 25 and Android 1.0.9 sequence 10 feeds. The notification correction and signed Settings upgrade passed. Use J:/KharchaBook_Dev/release-2.6.13 for the verified release and evidence. See PROGRESS.md for focused test evidence and use short disposable data paths for backup verification.
+
+## Windows Quiet Precision integration candidate
+
+Continue from `codex/windows-quiet-precision-integration`; the published baseline remains Windows 2.6.9 sequence 20. The redesign from drafts #6 and #7 was applied selectively to the published source. The affected UI workflows and evidence are in `PROGRESS.md` and `docs/ux-evidence/windows-quiet-precision-integration/README.md`. The review uses disposable data. Keep new release numbers, signing and installation separate from these preview builds.
+
+Unsigned packaged candidate: `J:/KharchaBook_Archive/Disposable_Test_Work/Windows-Quiet-Precision-Integration/unsigned-packaged-ecbd62ac/dist/KharchaBook/KharchaBook.exe`. It passed the focused packaged workflows and restart preservation with review fixture `packaged-check-031ce428`. The candidate retained the 2.6.9 display version for testing. No new signed version or sequence is assigned.
+
+For the receipt viewer follow-up, use the separate portable folder `J:/KharchaBook_Archive/Disposable_Test_Work/Windows-Quiet-Precision-Integration/unsigned-viewer-fa4a977/KharchaBook`. It reuses the verified executable and contains the two checked frontend files from `fa4a977`. The focused packaged viewer check passed in `receipt-check-4010e418`.
+
+The versioned unsigned Setup 2.6.10 candidate passed an actual Windows Sandbox Setup upgrade from a populated 2.6.9 install. Use the staged files and reconciliation evidence recorded in PROGRESS.md. Preserve the known Setup hash. Confirm signing authorization and issuance before signing, then test the actual Settings signed upgrade separately.
+
+## Windows 2.6.9 stable ΓÇö published
+
+Windows 2.6.9 sequence 20 was published as [Latest stable](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/tag/windows-v2.6.9) on 2026-11-15 from frozen source commit `dc055a40f93f6348203d0e6d63bb8bef43438d51`. Preserve the existing signed payload and its issuance record. All five focused workflows in `windows/tests/e2e_daily_expense_windows.cjs` passed against both source and the exact packaged candidate.
+
+On 2026-11-15, the 2.6.8 ΓåÆ 2.6.9 Settings signed upgrade passed in Windows Sandbox with a populated disposable Plot and General fixture. Settings verified the download before installing. The restarted app used the original SQLite path, matched the expected executable and frontend SHA-256, retained two expense rows with their original IDs, dates, vouchers and creation timestamps, and preserved the Rs 11,050 closing balance. Receipt and Supporting Document associations and file hashes, preferences, backup settings and the manual backup hash matched. The pre-upgrade backup verified with both entries. Settings then reported up to date.
+
+The existing repository address still expands to `/releases/latest/download`. The anonymous Windows updater verified the hosted signature, offered 2.6.9 to 2.6.8, downloaded the installer with SHA-256 `8e1e996900189b1e07a6be16f8b5b317b26da0e9018399b2a2e8b12fba309558`, and offered no update to 2.6.9. The tagged Setup URL returned HTTP 200. The existing Android 1.0.8 build 108, sequence 9 manifest, signature and APK were carried over byte for byte and verified through that same public feed.
+
+The private staging directory on J: contains the Setup EXE, frozen source ZIP, signed offline ZIP, issuance record, `settings-verification/sequence20.*` logs and `github-publication/anonymous-hosted-verification.json`. The complete offline ZIP retains signed history and is for private delivery. Final delivery files and live installations were left untouched. No Android build or device test was performed.
+
+## Latest checkpoint ΓÇö Windows native backup folder picker
+
+Gate C passed through the real Browse For Folder dialog in the packaged 2.6.8 app. Folder A persisted, Cancel preserved it, and Folder B persisted. Actual 125% display scaling passed on the packaged app and native picker. Windows-only GO for release-candidate preparation. Actual 150% scaling, native Android and 480 static controls remain unverified. PR #2 remains draft. See windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md for evidence and local screenshots.
+
+## Quiet Precision Android register refinement ΓÇö 2026-11-15
+
+Current UX branch: `ux/quiet-precision-2026-11`, starting from PR #2 head `af96a0f0415445b1c4f3eeacc800bc79eada2a54`. The real Android register now presents its existing sort and entry-creation-date selectors together in a compact, always-visible toolbar. No handlers or accounting/sync behavior changed. The local web bundle was rebuilt from source for verification; no APK was built.
+
+Focused verification: `npm ci` (locked dependencies), `npm run bundle`, `node --check` on source, test and generated bundle, and Android screen suite **16/16 passed**. The new layout check exercised 360/392/412 px widths and confirmed no horizontal overflow, both controls reachable, Last 7 Days + Recently Added First behavior, and unchanged rows and Rs 352,500 filtered ledger total after clearing. Data was synthetic and disposable; Android plugins were browser substitutes. Native phone appearance/behavior is not verified.
+
+Before/after screenshots: `docs/ux-evidence/quiet-precision/android-register-before.png` and `android-register-after.png`. PR #2 stays draft; no signing, release, installation or production data changes. Gate C and actual Windows DPI remain deferred/unverified. Recommended next UI batch: the approved Android Home prototype includes recent entries, while the current `Home()` screen only groups registers. Review that hierarchy and add the read-only recent-entry section if it remains useful in the real app.
+
+## Released Windows 2.6.7 and Android 1.0.8
+Windows stable sequence 18 and Android testing prerelease build 108 sequence 9 are published in KHARCHABOOK-LITE-UPDATES. The populated Windows 2.6.4 signed Settings upgrade passed. Packaged Windows single-device authorization and disposable Android client offline, conflict, and direct-sync tests passed. Android release certificate continuity and signed ZIP verification passed. No disposable Android device was attached, so signed APK in-place preservation and on-device Edit UI remain pending.
+Anonymous Windows signed feed discovery and installer digest verified. Android APK and ZIP public downloads verified. Windows full offline ZIP remains local because its historical setup binaries contain private examples. No live installs.
+
+## Windows-origin expense editing ΓÇö Windows 2.6.7 / Android 1.0.8 (108)
+
+Implemented and tested against disposable data. In Windows Settings ΓåÆ Phone Access, choose **Allow register edits** for the specific paired phone and sync the phone once. Android can then queue edits for confirmed register entries offline. Windows still checks permissions, the backup epoch and the ledger revision before posting. The confirmed total stays in place while an edit is pending. Older servers leave the edit queued. Windows-origin edits use direct sync.
+
+Focused checks cover permissions, old-server behavior, offline restart, Windows conflict, backup-epoch mismatch, retries, phone-origin edits, original vouchers and timestamps, receipt hashes and KB-22 amounts.
+
+Release status: development candidate. Windows 2.6.6 sequence 17 and Android 1.0.7 sequence 8 remain the published versions. Signed disposable upgrades and physical Android verification are still required before publication.
+
+
+Windows 2.6.6 / Android 1.0.7 (107) ΓÇö coordinated release checkpoint
+
+Windows sequence 17 and Android sequence 8 have been issued. Preserve the exact signed payloads. Never sign different content with either sequence.
+
+Windows Settings signed upgrade from 2.6.4 passed in a disposable Windows Sandbox. Financial records, original database path, balances, voucher IDs, backups and attachment hashes survived. Android signature and manifest verification passed. The Android source-level migration and Windows packaged sync checks passed. A real disposable Android signed APK upgrade remains pending until a test device is available. Preserve live installations and data.
+
+Build instructions are in BUILD_INSTRUCTIONS.txt. Use the existing private development branch for tested logical changes. Commit code with PROGRESS.md, CHANGELOG.md and HANDOFF.txt updates. Never include private data, credentials, signing keys, or test databases. Keep software releases separate from source commits.
+
+The repository remains private. Do not embed GitHub credentials in applications. Android currently supports signed update ZIPs and the paired Windows computer. See PROGRESS.md for evidence and the remaining release gates.
+
+Windows startup fix (development): Start with Windows now recognizes Setup-registered custom install paths. Four focused checks passed. Packaged upgrade and Windows sign-in verification pending.
+
+Windows 2.6.8 (signed sequence 19): custom install startup verified in Windows Sandbox. Signed 2.6.7 upgrade preserved the disposable database and attachment hashes. Enabled Start with Windows from General and verified tray launch with --tray. Android remains 1.0.8.
+
+Hosted Android checks: the existing Android 1.0.8 saved repository URL uses /releases/latest/download. Keep the exact Android signed manifest, signature and advertised APK on every new latest Windows release of the shared public updates repository. Verified the public downloads and Android trusted signature, code selection and APK SHA-256. Device install was not performed.
+
+Release instructions: [RELEASE_GUIDE.md](RELEASE_GUIDE.md).
+
+## Quiet Precision development acceptance
+The UX branch includes current development history. The attached prototype and PR design specification guided platform CSS changes. Figma was rate-limited. The source inventory captured 1,208 template and handler references before changes. The count is not a functional pass count.
+Unsigned packaged Windows Edge checks passed 18 targeted assertions at 1280├ù720, 1366├ù768 and 1440├ù900 across light and dark themes. Overview, exact amount search, register, entry preview, edit form, reachable Save, Cancel and General settings were exercised. Original ledger rows and totals matched. Packaged project suite passed supplier, filters, overall budget, contractor, receipt review, document list and milestone workflows.
+Android shares the revised surfaces and Inter font, with source-level browser checks using simulated Android plugins. Full control-by-control acceptance, Windows scaling, native Android keyboard and device workflows remain open. Never ship this as fully verified. No production install or signing.
+[Parity matrix](UI_FEATURE_PARITY_MATRIX.md) ┬╖ [before and after evidence](windows/docs/quiet-precision-evidence)
+
+Acceptance evidence: packaged Windows project and schedule suites both passed, including supplier, contractor advances, budget, receipt review, document listing, milestone, photo and correction history flows. The Android browser suite passed 15/15 at 360├ù760 with simulated native plugins. Stale status assertions were aligned with current text and the denied-edit case now targets a Windows-origin entry.
+
+## Quiet Precision remaining parity acceptance
+Baseline: Windows source 2.6.8 (issued stable sequence 19), Android 1.0.8. No application code changes in this acceptance checkpoint.
+The static matrix consolidates repeated markup into template controls and retains the old source occurrences for traceability. Runtime-generated choices and all permission/validation branches are still incomplete. See the matrix for explicit evidence rather than inferring a pass from unchanged markup.
+Packaged Windows: all eight Settings tabs navigated; Back Up Now and Verify passed; Merge and confirmation-gated Replace preserved disposable register/entry IDs, vouchers, timestamps, total and receipt/supporting-document SHA-256. The separate filtered export test exercised Excel and PDF save, then opened both files independently and verified the in-period Rs 144,900 entry and exclusion of out-of-period entries.
+Packaged Windows Edge layout checks at 125% and 150% emulation passed on a 19-entry fixture with long text, large amounts, focus and reduced motion. The narrow register uses its existing compact entry action. Actual Windows display scaling remains unverified.
+Source-backed Edge checks passed Bill Book PDF, Project File file upload/reuse/linking/removal and handover, authenticated LAN upload/view, import and bulk delete with History undo, and numeric validation. Prior packaged project and schedule passes reused. No application regression demonstrated. A zoom test locator initially targeted the hidden desktop table below the existing responsive breakpoint; corrected the check to target the visible entry action.
+Android browser evidence remains 15/15 from prior acceptance. No disposable Android phone was available. Native keyboard, picker, camera, QR, installation, back navigation and on-device edit confirmation remain unverified. Advanced Settings actions, manual transfer UI, all export variants, shortcut coverage and all remaining matrix items are pending. PR stays draft.
+
+- Quiet Precision draft: 14 additional risk-based workflows passed. [Evidence and remaining gates](windows/docs/QUIET_PRECISION_RISK_ACCEPTANCE.md).
+
+## Release-critical follow-up
+Five additional redesigned packaged Windows workflows passed: (1) manual encrypted transfer, password validation, cancelled unlock, correct unlock, Merge and Undo; (2) report logo upload, reload persistence and removal; (3) category rename cancellation/save and reorder; (4) receipt viewer invalid replacement rejection, successful replacement, cancelled removal and confirmed removal; (5) slash, Q, V, N and Escape with an unsaved draft restored on reopen and no posted transaction. Scripts: e2e_quiet_precision_critical.cjs and e2e_quiet_precision_critical_follow.cjs. IDs, vouchers, amounts, creation timestamps and totals were unchanged where checked. Prior attachment hash and API recovery results remain the evidence for byte integrity and recovery; viewer removal recovery was not exercised through the UI.
+Windows NO-GO remains: redesigned device grant/revoke and denied UI after revocation, signed feed save/check/download/ready cancellation, backup destination and password settings, and receipt recovery through Recently Deleted still need direct UI evidence. Native Windows scaling and native Android checks remain separate unverified gates. No application code, live data or published releases changed.

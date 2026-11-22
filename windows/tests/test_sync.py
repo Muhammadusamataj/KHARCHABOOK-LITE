@@ -197,11 +197,23 @@ class Sync(unittest.TestCase):
   add(self.e,self.plot,'Manual expense',25000,date='2026-11-06',voucher='25000')
   add(self.e,self.plot,'Notes mention 25000',2500,date='2026-11-05')
   add(self.e,self.home,'Different register',25000,date='2026-11-05')
-  from test_v24 import rows_of,sheet
+  import io,openpyxl
+  def sheet(workbook):
+   if isinstance(workbook,(bytes,bytearray)): workbook=openpyxl.load_workbook(io.BytesIO(workbook))
+   for n in ('Expenses','Ledger','Register'):
+    if n in workbook.sheetnames: return workbook[n]
+   return workbook.active
+  def rows_of(ws,start):
+   rows=[]
+   for r in range(start,ws.max_row+1):
+    row=[ws.cell(r,c) for c in range(1,ws.max_column+1)]
+    if all((c.value is None or str(c.value).strip()=='') for c in row): continue
+    rows.append(row)
+   return rows
   def search(query,filters=''):
-   status,workbook,_=self.e.get(f'/export.xlsx?ledger={self.plot}&q={quote(query)}{filters}')
+   status,body,_=self.e.get(f'/export.xlsx?ledger={self.plot}&q={quote(query)}{filters}')
    self.assertEqual(status,200)
-   return {r[2].value for r in rows_of(sheet(workbook),3)}
+   return {r[2].value for r in rows_of(sheet(body),3)}
   self.assertEqual(search('25,000.00'),{'Phone expense','Manual expense'})
   self.assertEqual(search('25000','&to=2026-11-05'),{'Phone expense'})
   self.assertEqual(search('voucher:25000'),{'Manual expense'})
@@ -212,6 +224,7 @@ class Sync(unittest.TestCase):
   op=self.p.create(self.plot,'Phone fixture',25000,voucher='V33')
   self.assertEqual(self.p.push([op])[0]['status'],'ok')
   self.assertTrue(self.p.push([op])[0]['replayed'])
+  self.app.flush_change_recovery()
   files=list(self.app.RECOVERY.glob('Change *.kbackup'));self.assertEqual(len(files),1)
   manifest=self.app.backup.read_manifest(files[0])
   self.assertEqual(manifest['counts']['expenses'],1)
@@ -370,9 +383,68 @@ class Sync(unittest.TestCase):
   t=time.time();r=self.p.call('pull',{})[1];took=time.time()-t
   self.assertEqual(len(r['changed'][self.plot]),5000);self.assertEqual(next(l for l in r['ledgers'] if l['id']==self.plot)['total'],100000+sum(100+i for i in range(5000)))
   self.assertLess(took,20);print(f'  5000-entry register pull: {took*1000:.0f} ms')
-  ops=[self.p.create(self.home,f'Bulk {i}',i+1) for i in range(200)];t=time.time();res=self.p.push(ops)
-  self.assertTrue(all(x['status']=='ok' for x in res));print(f'  200 queued entries pushed: {(time.time()-t)*1000:.0f} ms')
-  self.assertEqual(self.ledger(self.home)['total'],sum(range(1,201)))
+  from unittest.mock import patch
+  self.app.PROTECT_CHANGES=True
+  ops=[self.p.create(self.home,f'Bulk {i}',i+1,voucher=f'V{i+1}') for i in range(200)]
+  t=time.time()
+  with patch.object(self.app,'record_change',wraps=self.app.record_change) as recovered:
+   res=self.p.push(ops)
+   self.assertGreaterEqual(recovered.call_count,1)
+   replay=self.p.push(ops)
+   replay_calls=recovered.call_count
+  self.app.flush_change_recovery()
+  backups=list(self.app.RECOVERY.glob('Change *.kbackup'))
+  self.assertEqual(len(backups),1,'rapid synced saves coalesce to one recovery backup')
+  self.assertEqual([x['status'] for x in res],['ok']*200)
+  self.assertEqual([x['replayed'] for x in replay],[True]*200)
+  # replay is read-only and must not schedule another recovery backup
+  self.assertEqual(recovered.call_count,replay_calls)
+  print(f'  200 entries and exact replay with recovery: {(time.time()-t)*1000:.0f} ms')
+  ledger=self.ledger(self.home)
+  self.assertEqual(ledger['total'],sum(range(1,201)))
+  self.assertEqual({r['id']:r['voucher'] for r in ledger['items']},
+                   {op['expense']['id']:op['expense']['voucher'] for op in ops})
+  self.assertEqual(self.db("SELECT count(*) FROM sync_ops WHERE kind='create'"),[(200,)])
+  backups=list(self.app.RECOVERY.glob('Change *.kbackup'))
+  self.assertEqual(len(backups),1)
+  status,verified,_=self.e.post('/api/backup/verify',{'path':str(backups[0])})
+  self.assertEqual(status,200);self.assertEqual(verified['ok'],True)
+  self.assertEqual(verified['counts']['expenses'],5200)
+
+ def test_batch_validation_failure_after_write_rolls_back_only_its_operation(self):
+  from unittest.mock import patch
+  ops=[self.p.create(self.home,f'Test {i}',amount) for i,amount in enumerate((100,200,300))]
+  original=self.app.SYNC._create
+  def fail_after_write(c,dev,expense):
+   result=original(c,dev,expense)
+   if expense['id']==ops[1]['expense']['id']:raise self.app.store.Invalid('Synthetic validation failure')
+   return result
+  with patch.object(self.app.SYNC,'_create',side_effect=fail_after_write):
+   results=self.p.push(ops)
+  self.assertEqual([r['status'] for r in results],['ok','failed','ok'])
+  self.assertEqual(self.ledger(self.home)['total'],400)
+  rejected=ops[1]['expense']['id']
+  self.assertEqual(self.db('SELECT count(*) FROM history WHERE entity_id=?',(rejected,)),[(0,)])
+  results=self.p.push(ops)
+  self.assertEqual([bool(r.get('replayed')) for r in results],[True,False,True])
+  self.assertEqual(len(self.ledger(self.home)['items']),3)
+  self.assertEqual(self.ledger(self.home)['total'],600)
+
+ def test_batch_unexpected_write_failure_rolls_back_rows_and_operation_ids(self):
+  from unittest.mock import patch
+  ops=[self.p.create(self.home,f'Test {i}',amount) for i,amount in enumerate((100,200))]
+  original=self.app.SYNC._create
+  def fail_after_write(c,dev,expense):
+   result=original(c,dev,expense)
+   if expense['id']==ops[1]['expense']['id']:raise RuntimeError('Synthetic database write failure')
+   return result
+  with patch.object(self.app.SYNC,'_create',side_effect=fail_after_write):
+   status,_=self.p.call('push',{'ops':ops})
+  self.assertEqual(status,500)
+  self.assertEqual(self.ledger(self.home)['items'],[])
+  self.assertEqual(self.db('SELECT count(*) FROM sync_ops'),[(0,)])
+  self.assertEqual([row['status'] for row in self.p.push(ops)],['ok','ok'])
+  self.assertEqual(self.ledger(self.home)['total'],300)
 
 if __name__=='__main__':unittest.main()
 

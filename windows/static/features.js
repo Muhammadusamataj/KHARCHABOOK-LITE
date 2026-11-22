@@ -23,10 +23,33 @@ async function viewSettings(r){
   const allowed = REMOTE() ? ['general','phone','about'] : SECTIONS.map(s => s[0]);
   if (!allowed.includes(sec)) sec = 'general';
   const body = await SECTION[sec].html();
-  return `<div class="page-head"><div><div class="eyebrow">Preferences</div><h1 class="title">Settings</h1></div></div>
-  <div class="settings-layout">
-    <nav class="settings-nav" aria-label="Settings sections">${SECTIONS.filter(s => allowed.includes(s[0])).map(([k,t,ic]) => `<button class="side-item ${k===sec?'active':''}" data-sec="${k}" ${k===sec?'aria-current="page"':''}>${ic}<span>${t}</span></button>`).join('')}</nav>
-    <div class="settings-body" id="secBody" data-current="${sec}">${body}</div>
+  const title = SECTIONS.find(s => s[0] === sec)?.[1] || 'General';
+  const descriptions = {
+    general: 'Appearance and everyday entry preferences.',
+    categories: 'Keep expense categories clear and consistent.',
+    backup: 'Protect your books and manage recovery options.',
+    phone: 'Manage companion access and trusted connections.',
+    branding: 'Control how your reports are presented.',
+    data: 'Review the history of your financial records.',
+    updates: 'Check signed software updates and their status.',
+    about: 'Details about this KharchaBook installation.'
+  };
+  return `<div class="qp-settings-page">
+    <div class="page-head qp-settings-heading">
+      <div><div class="qp-settings-overline">YOUR WORKSPACE / PREFERENCES</div><h1 class="title">Settings<span class="qp-title-accent">.</span></h1>
+        <div class="subtitle">Personalize your experience without changing your financial records.</div></div>
+    </div>
+    <div class="settings-layout qp-settings-layout">
+      <nav class="settings-nav qp-settings-nav" aria-label="Settings sections">
+        <div class="qp-settings-nav-label">PREFERENCES</div>
+        ${SECTIONS.filter(s => allowed.includes(s[0])).map(([k,t,ic]) => `<button class="side-item ${k===sec?'active':''}" data-sec="${k}" ${k===sec?'aria-current="page"':''}>${ic}<span>${t}</span></button>`).join('')}
+      </nav>
+      <section class="qp-settings-main" aria-label="${esc(title)} settings">
+        <div class="qp-settings-section-heading"><div><div class="qp-settings-eyebrow">SETTINGS / ${esc(title.toUpperCase())}</div>
+          <h2>${esc(title)}</h2><p>${esc(descriptions[sec] || '')}</p></div></div>
+        <div class="settings-body" id="secBody" data-current="${sec}">${body}</div>
+      </section>
+    </div>
   </div>`;
 }
 viewSettings.after = () => {
@@ -260,7 +283,7 @@ function openRestoreSheet(res){
           <div class="s">Adds what’s new from the backup. Nothing on this computer is removed.</div>
           <div class="counts">${!c.new && !plan.new_registers && !c.conflict && !c.duplicate && !c.deleted_here ? '<b>Everything in this backup is already here.</b> ' : ''}<b>${nf.format(c.new)}</b> new ${c.new === 1 ? 'entry' : 'entries'}${plan.new_registers ? ` · <b>${plan.new_registers}</b> new ${plan.new_registers === 1 ? 'register' : 'registers'}` : ''} · ${nf.format(c.same)} already here${c.duplicate ? ` · ${nf.format(c.duplicate)} possible ${c.duplicate === 1 ? 'duplicate' : 'duplicates'}` : ''}${c.conflict ? ` · ${nf.format(c.conflict)} changed on both` : ''}${c.deleted_here ? ` · ${nf.format(c.deleted_here)} deleted here` : ''}</div></div></label>
         <label class="mode-card"><input type="radio" name="rsMode" value="replace"><div><div class="t">Replace everything</div>
-          <div class="s">This computer will match the backup exactly${cur ? ` — the current ${plural(cur.expenses, 'entry', 'entries')} are replaced` : ''}.</div></div></label>
+          <div class="s">This computer will match the backup exactly${cur ? ` — the current ${plural(cur.expenses, 'entry', 'entries')} are replaced` : ''}. Expense templates and payables are also replaced.</div></div></label>
       </div>
       <div id="rsMergeOpts" class="opts">
         ${c.duplicate ? `<label class="check"><input type="checkbox" id="rsDup"> Also add the ${plural(c.duplicate, 'possible duplicate')} <span class="faint">(same date, description and amount already here)</span></label>` : ''}
@@ -271,6 +294,22 @@ function openRestoreSheet(res){
         ${plan && plan.documents_if_restoring_projects ? `<div class="faint">${plan.documents_if_restoring_projects} supporting documents belong to deleted projects and return only if you choose to bring those projects back.</div>` : ''}
         ${plan && plan.document_conflicts ? `<div class="notice warn">${plan.document_conflicts} supporting-document records differ. This computer’s details will be kept; the original incoming records remain in the backup.</div>` : ''}
         ${plan && plan.categories_new ? `<div class="faint" style="font-size:12.5px">${plural(plan.categories_new, 'category', 'categories')} from the backup will be added to your lists.</div>` : ''}
+        ${plan?.payables?.bills ? `<label class="check"><input type="checkbox" id="rsPayables"> Include ${plural(plan.payables.bills,'payable bill')} with ${plural(plan.payables.links,'payment link')} <span class="faint">(local changes are kept and unmatched bills stay in the backup)</span></label>` : ''}
+        ${(plan?.accounting?.parties || plan?.accounting?.journals || plan?.accounting?.opening_balances) ? `<label class="check"><input type="checkbox" id="rsAccounting"> Include ${plural(plan.accounting.parties,'party')}, ${plural(plan.accounting.journals,'journal')} and ${plural(plan.accounting.opening_balances,'reviewed opening balance')} <span class="faint">(stable IDs; repeated restores never add the same event twice)</span></label>` : ''}
+        ${plan?.receivables?.invoices ? `<label class="check"><input type="checkbox" id="rsReceivables"> Include ${plural(plan.receivables.invoices,'customer invoice')} with ${plural(plan.receivables.receipts,'receipt')} <span class="faint">(stable IDs; repeated restores never add the same event twice)</span></label>` : ''}
+        ${plan?.credits?.credit_notes ? `<label class="check"><input type="checkbox" id="rsCredits"> Include ${plural(plan.credits.credit_notes,'credit note')} with ${plural(plan.credits.credit_allocations,'invoice allocation')} <span class="faint">(stable IDs; repeated restores never add the same event twice)</span></label>` : ''}
+        ${plan?.cashbank?.cash_bank_transfers ? `<label class="check"><input type="checkbox" id="rsCashBank"> Include ${plural(plan.cashbank.cash_bank_accounts,'cash/bank account')} with ${plural(plan.cashbank.cash_bank_transfers,'transfer')} <span class="faint">(stable IDs; repeated restores never add the same event twice)</span></label>` : ''}
+        ${plan?.bankrecon?.bank_statement_lines ? `<label class="check"><input type="checkbox" id="rsBankRecon"> Include ${plural(plan.bankrecon.bank_statement_lines,'bank statement line')} with ${plural(plan.bankrecon.bank_recon_matches,'reconciliation match')} <span class="faint">(stable IDs; repeated restores never add the same event twice)</span></label>` : ''}
+        ${plan?.expense_templates?.new ? `<label class="check"><input type="checkbox" id="rsTemplates"> Add ${plural(plan.expense_templates.new,'expense template')} from the backup</label>` : ''}
+        ${plan?.expense_templates?.conflicts?.length ? `<div class="notice warn">Same-name templates kept on this computer: ${esc(plan.expense_templates.conflicts.join(', '))}.</div>` : ''}
+        ${plan?.expense_templates?.at_limit ? `<div class="faint">${plural(plan.expense_templates.at_limit,'expense template')} excluded by the 20-template limit.</div>` : ''}
+        ${plan?.expense_templates?.unreadable ? '<div class="notice warn">Expense templates could not be read. They will be skipped during Merge.</div>' : ''}
+        ${plan?.recurring?.new ? `<label class="check"><input type="checkbox" id="rsRecurring"> Add ${plural(plan.recurring.new,'recurring entry')} from the backup</label>` : ''}
+        ${plan?.recurring?.conflicts?.length ? `<div class="notice warn">Same-name recurring entries kept on this computer: ${esc(plan.recurring.conflicts.join(', '))}.</div>` : ''}
+        ${plan?.recurring?.at_limit ? `<div class="faint">${plural(plan.recurring.at_limit,'recurring entry')} excluded by the 20-entry limit.</div>` : ''}
+        ${plan?.recurring?.unreadable ? '<div class="notice warn">Recurring entries could not be read. They will be skipped during Merge.</div>' : ''}
+        ${plan?.purchase_groups?.new ? `<label class="check"><input type="checkbox" id="rsPurchaseGroups"> Add ${plural(plan.purchase_groups.new,'shared bill group')} from the backup <span class="faint">(stable group ID and exact items; local groups are kept)</span></label>` : ''}
+        ${plan?.purchase_groups?.conflicts?.length ? `<div class="faint">${plan.purchase_groups.conflicts.length} shared bill group${plan.purchase_groups.conflicts.length === 1 ? '' : 's'} already here or unmatched; local details are kept.</div>` : ''}
         ${inf.branding || inf.prefs ? `<label class="check"><input type="checkbox" id="rsSet"> Also use the backup’s theme and report branding</label>` : ''}
       </div>
       <label class="check danger-check" id="rsConfirmRow" hidden><input type="checkbox" id="rsConfirm"> I understand the current data on this computer will be replaced</label>`}
@@ -288,15 +327,16 @@ function openRestoreSheet(res){
     try {
       let conflicts = conf;
       if ($$('.cf', sheet).length){ conflicts = {}; $$('.cf', sheet).forEach(cf => { conflicts[cf.dataset.cf] = $('input:checked', cf).value; }); }
-      const r = await api('restore/apply', {method:'POST', body: JSON.stringify({token: res.token, mode, conflicts, conflicts_default: conf, include_duplicates: !!$('#rsDup', sheet)?.checked, include_deleted: !!$('#rsDel', sheet)?.checked, apply_settings: !!$('#rsSet', sheet)?.checked})});
+      const r = await api('restore/apply', {method:'POST', body: JSON.stringify({token: res.token, mode, conflicts, conflicts_default: conf, include_duplicates: !!$('#rsDup', sheet)?.checked, include_deleted: !!$('#rsDel', sheet)?.checked, include_expense_templates: !!$('#rsTemplates', sheet)?.checked, include_recurring: !!$('#rsRecurring', sheet)?.checked, include_purchase_groups: !!$('#rsPurchaseGroups', sheet)?.checked, include_payables: !!$('#rsPayables', sheet)?.checked, include_accounting: !!$('#rsAccounting', sheet)?.checked, include_receivables: !!$('#rsReceivables', sheet)?.checked, include_credits: !!$('#rsCredits', sheet)?.checked, include_cashbank: !!$('#rsCashBank', sheet)?.checked, include_bankrecon: !!$('#rsBankRecon', sheet)?.checked, apply_settings: !!$('#rsSet', sheet)?.checked})});
       closeSheet(true); S.meta = {};
+      if (K.accountingState) K.accountingState(true).catch(() => {});
       showRestoreDone(r);
     } catch(err){ btn.disabled = false; btn.textContent = mode === 'merge' ? 'Merge' : 'Replace'; toast({text: err.message, err: true, duration: 7000}); }
   };
 }
 function showRestoreDone(r){
   const txt = r.mode === 'merge' ? `${plural(r.added, 'entry', 'entries')} added${r.new_registers ? `, ${plural(r.new_registers, 'new register')}` : ''}${r.updated ? `, ${nf.format(r.updated)} updated` : ''}.` : r.counts ? `This computer now has ${plural(r.counts.ledgers, 'register')} and ${plural(r.counts.expenses, 'entry', 'entries')}.` : 'Your data has been recovered.';
-  const rows = r.mode === 'merge' ? [['Added', r.added], ['Updated (you chose the backup’s version)', r.updated], ['Already here — skipped', r.skipped_same], ['Possible duplicates — skipped', r.skipped_duplicates], ['Deleted on this computer — skipped', r.skipped_deleted], ['Changed on both — kept this computer’s', r.conflicts_kept], ['New registers', r.new_registers], ['Categories added', r.categories_added], ['Receipts attached', r.attachments_added]].filter(x => x[1]) : [];
+  const rows = r.mode === 'merge' ? [['Added', r.added], ['Updated (you chose the backup’s version)', r.updated], ['Already here — skipped', r.skipped_same], ['Possible duplicates — skipped', r.skipped_duplicates], ['Deleted on this computer — skipped', r.skipped_deleted], ['Changed on both — kept this computer’s', r.conflicts_kept], ['New registers', r.new_registers], ['Categories added', r.categories_added], ['Receipts attached', r.attachments_added], ['Expense templates added', r.templates_added], ['Same-name templates kept', r.templates_conflicts], ['Templates at capacity — skipped', r.templates_at_limit], ['Recurring entries added', r.recurring_added], ['Same-name recurring entries kept', r.recurring_conflicts], ['Recurring entries at capacity — skipped', r.recurring_at_limit], ['Shared bill groups added', r.purchase_groups_added], ['Shared bill groups kept local', r.purchase_group_conflicts], ['Payable bills added', r.payables_added], ['Payable payment links added', r.payable_links_added], ['Payable bills already here', r.payables_already_here], ['Payable conflicts kept local', r.payables_conflicted], ['Payable bills skipped — unmatched register or payment', r.payables_unmatched], ['Customer invoices added', r.receivables_added], ['Customer receipts added', r.receivable_receipts_added], ['Customer invoices already here', r.receivables_already_here], ['Receivable conflicts kept local', r.receivables_conflicted], ['Receivable invoices skipped — unmatched register or receipt', r.receivables_unmatched], ['Credit notes added', r.credits_added], ['Credit allocations added', r.credit_allocations_added], ['Credit notes already here', r.credits_already_here], ['Credit conflicts kept local', r.credits_conflicted], ['Credit notes skipped — unmatched register or invoice', r.credits_unmatched], ['Cash/bank accounts added', r.cash_bank_accounts_added], ['Cash/bank transfers added', r.cash_bank_transfers_added], ['Cash/bank accounts already here', r.cash_bank_accounts_already_here], ['Cash/bank transfers already here', r.cash_bank_transfers_already_here], ['Cash/bank conflicts kept local', r.cash_bank_accounts_conflicted + r.cash_bank_transfers_conflicted], ['Cash/bank entries skipped — unmatched register or account', r.cash_bank_accounts_unmatched + r.cash_bank_transfers_unmatched], ['Bank statement lines added', r.bank_statement_lines_added], ['Bank reconciliation matches added', r.bank_recon_matches_added], ['Bank statement lines already here', r.bank_statement_lines_already_here], ['Bank reconciliation matches already here', r.bank_recon_matches_already_here], ['Bank reconciliation conflicts kept local', r.bank_statement_lines_conflicted + r.bank_recon_matches_conflicted], ['Bank reconciliation entries skipped — unmatched register, account or posting', r.bank_statement_lines_unmatched + r.bank_recon_matches_unmatched], ['Accounts added', r.accounts_added], ['Accounts already here', r.accounts_already_here], ['Parties added', r.parties_added], ['Parties already here', r.parties_already_here], ['Mappings added', r.mappings_added], ['Mappings already here', r.mappings_already_here], ['Journals added', r.journals_added], ['Journals already here', r.journals_already_here], ['Opening balances added', r.opening_balances_added], ['Opening balances already here', r.opening_balances_already_here], ['Advances added', r.advances_added], ['Advances already here', r.advances_already_here], ['Accounting conflicts kept local', (r.accounts_conflicted || 0)+(r.parties_conflicted || 0)+(r.mappings_conflicted || 0)+(r.journals_conflicted || 0)+(r.advances_conflicted || 0)+(r.opening_balances_conflicted || 0)]].filter(x => x[1]) : [];
   const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rdTitle">
     <div class="sheet-body done"><div class="done-ic">${I.check}</div><h2 id="rdTitle">${r.mode === 'merge' ? 'Merge complete' : 'Restore complete'}</h2><p>${txt}</p>
     ${rows.length ? `<div class="result-table">${rows.map(([k, v]) => `<div><span>${k}</span><b>${nf.format(v)}</b></div>`).join('')}</div>` : ''}
@@ -704,12 +744,21 @@ async function openVoucher({ledgerId} = {}){
         <div class="field c2"><label for="vcNo">Voucher no.</label><input class="input" id="vcNo" maxlength="60"></div><div class="c2"></div></div>
       <div class="lines" role="table" aria-label="Voucher lines"><div class="line head" role="row"><span>Description</span><span>Category</span><span class="qcol">Qty</span><span class="qcol r">Rate</span><span class="r">Amount</span><span></span></div><datalist id="vcBasisOptions"><option value="1"><option value="10"><option value="100"><option value="1000"></datalist><div id="vcLines"></div></div>
       <button type="button" class="btn plain sm" id="vcAdd" style="align-self:flex-start">${I.plus} Add line</button>
+      <div class="shared-bill-section" id="vcSharedSection">
+        <div class="group-label">SHARED BILL / RECEIPT</div>
+        <div class="muted" style="font-size:12px;margin:4px 0 8px">One original bill for every item in this voucher. Choose it now or after saving — nothing is posted twice.</div>
+        <div id="vcSharedAtt"></div>
+      </div>
     </div>
     <div class="sheet-foot"><div><div class="faint" style="font-size:12px">Voucher total</div><div class="vtotal money" id="vcTotal">Rs 0</div></div><span class="spacer"></span>
       <span class="faint hide-m" style="font-size:12px"><span class="kbd">↵</span> next line · <span class="kbd">${MOD}</span><span class="kbd">↵</span> save</span>
       <button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="vcSave">Save Voucher</button></div>
   </form>`);
   const F = id => $('#' + id, sheet);
+  // One stable id per voucher attempt makes a repeated Save/retry attach to the exact
+  // same purchase group instead of creating a second set of expense rows.
+  const groupId = crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'') : Math.random().toString(16).slice(2).padEnd(32,'0').slice(0,32);
+  const sharedAtt = K.attachSection ? K.attachSection(F('vcSharedAtt'), {groupId, single: true}) : null;
   let plot = true;
   const total = () => { let t = 0; $$('.line[data-l]', sheet).forEach(l => { const a = parseAmount($('.l-amt', l).value); if (a > 0) t += a; }); F('vcTotal').textContent = money(t); };
   const addLine = (focus) => {
@@ -759,11 +808,26 @@ async function openVoucher({ledgerId} = {}){
     try { if(!lines.every(line=>KBRateBasis.reviewAmount(line.qty,line.rate,line.rate_basis,line.amount,approvedAmounts,money)))return; } catch(err){toast({text:err.message,err:true});return;}
     F('vcSave').disabled = true; busy = true;
     try {
-      const r = await K.saveWithDuplicateReview('expenses/batch', 'POST', {ledger_id: lid, date: F('vcDate').value, voucher: F('vcNo').value.trim(), lines});
+      const r = await K.saveWithDuplicateReview('expenses/batch', 'POST', {ledger_id: lid, date: F('vcDate').value, voucher: F('vcNo').value.trim(), lines, group: {id: groupId}});
       if (!r) return;
-      K.setLastDate(F('vcDate').value); invalidate(lid); closeSheet();
-      toast({text: `Voucher ${F('vcNo').value || ''} saved`, sub: `${plural(lines.length, 'item')} · ${money(lines.reduce((a, l) => a + l.amount, 0))}`, action: 'Undo', duration: 6000, onAction: async () => { await api(`batch/${r.batch}/undo`, {method:'POST'}); invalidate(lid); render(); toast({text:'Voucher removed'}); }});
-      if (route().view === 'ledger' && route().id === lid){ S.highlight = r.ids[r.ids.length - 1]; render(); } else go('ledger', lid);
+      K.setLastDate(F('vcDate').value); invalidate(lid);
+      const gid = (r.group && r.group.id) || groupId;
+      const hadBill = !!(sharedAtt && sharedAtt.pendingCount);
+      const announce = () => {
+        closeSheet();
+        toast({text: `Voucher ${F('vcNo').value || ''} saved`, sub: `${plural(lines.length, 'item')} · ${money(lines.reduce((a, l) => a + l.amount, 0))}${hadBill ? ' · 1 shared bill' : ''}`, action: 'Undo', duration: 6000, onAction: async () => { await api(`batch/${r.batch}/undo`, {method:'POST'}); invalidate(lid); render(); toast({text:'Voucher removed'}); }});
+        if (route().view === 'ledger' && route().id === lid){ S.highlight = r.ids[r.ids.length - 1]; render(); } else go('ledger', lid);
+      };
+      if (sharedAtt && sharedAtt.pendingCount){
+        const up = await sharedAtt.upload(gid);
+        if (up.failed){
+          if (route().view === 'ledger' && route().id === lid){ S.highlight = r.ids[r.ids.length - 1]; render(); }
+          toast({text: 'Voucher saved · shared bill not attached yet', sub: `${up.failed} file could not be uploaded. Your items are safe; retry the bill below.`, err: true, icon: 'alert', duration: 12000,
+            action: 'Retry bill', onAction: async () => { try { const again = await sharedAtt.upload(gid); if (!again.failed) announce(); } catch(e){ toast({text: e.message, err: true}); } }});
+          return;
+        }
+      }
+      announce();
     } catch(e){ toast({text: e.message, err: true}); }
     finally { F('vcSave').disabled = false; busy = false; }
   };

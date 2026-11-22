@@ -128,7 +128,8 @@ def index_pdf(ledger, records, counts, offset, scope, section='bills'):
     story = [Paragraph(('Supporting documents index · ' if section=='supporting' else 'Bill index · ')+esc(ledger['name']), ParagraphStyle('title', fontName=F['s'], fontSize=19, leading=24)),
              Spacer(1, 12), p(scope), Spacer(1, 8),
              p(f"{counts['included']} included references · {counts['failed']} missing/unreadable references · "
-               +(f"{counts['duplicates']} repeated content references (all retained)." if section=='supporting' else f"{counts['without']} entries without receipts · {counts['duplicates']} repeated content references (all retained).")),
+               +(f"{counts['duplicates']} repeated content references (all retained)." if section=='supporting' else f"{counts['without']} entries without receipts · {counts['duplicates']} repeated content references (all retained).")
+               +(f" {counts['shared']} shared bill references (one original file each)." if counts.get('shared') else '')),
              Spacer(1, 8), p('WARNING: Missing or unreadable files have a warning page. Check every failed reference before handover.' if counts['failed'] else 'All referenced files were included.'),
              Spacer(1, 8), p(('No supporting documents selected or recorded.' if section=='supporting' else 'No receipts are attached in this selection.') if not counts['included'] and not counts['failed'] else 'Original file references are listed below.'),
              Spacer(1, 8), p('Independent project records. Added dates show when the files were stored. Financial amounts apply to the expense ledger. Every selected reference is retained, including files also printed with bills. Very long images continue across overlapping pages.' if section=='supporting' else 'Amounts identify ledger entries, not attachment totals. An entry amount repeats for each of its attachments. Bills are grouped by voucher in natural numeric order; entries without a voucher follow by date. No references are deduplicated. Very long images continue across overlapping pages.'), Spacer(1, 12)]
@@ -164,14 +165,23 @@ def build(ledger, entries, linked, prefix=(), scope='Full register', fontdir='st
     # Stable sort retains the ledger's rowid tie-break for same-date/time entries.
     appendix = PdfWriter(); records = []
     repeated_pages = {}; cached_bytes = 0
-    hashes = Counter(a['sha256'] for aa in linked.values() for a in aa)
-    counts = dict(included=0, failed=0, without=0, duplicates=sum(n-1 for n in hashes.values()), prefix=0)
+    # A shared bill is one attachment id linked to several items. Count the original
+    # once for repeated-content purposes, but point every item at its appendix pages.
+    unique_refs = {a['id']: a for a in refs}
+    shared_refs = len(refs)-len(unique_refs)
+    hashes = Counter(a['sha256'] for a in unique_refs.values())
+    counts = dict(included=0, failed=0, without=0, duplicates=sum(n-1 for n in hashes.values()), prefix=0, shared=shared_refs)
+    rendered = {}
     for x in entries:
         aa = linked.get(x['id'], [])
         if not aa:
             counts['without'] += 1
             records.append(dict(entry=x, attachment=None, start=0, count=0, status='No receipt attached'))
         for a in aa:
+            if a['id'] in rendered:
+                start, count = rendered[a['id']]
+                records.append(dict(entry=x, attachment=a, start=start, count=count, status='Shared bill · one original file'))
+                continue
             if time.monotonic()-started > MAX_SECONDS:
                 raise BookLimitError('Bill book exceeded the 120-second processing budget. Choose a smaller date range.')
             start = len(appendix.pages)
@@ -208,6 +218,7 @@ def build(ledger, entries, linked, prefix=(), scope='Full register', fontdir='st
                 page = appendix.add_page(page)
                 index_name = 'supporting documents index' if x.get('is_supporting') else 'bill index'
                 page.merge_page(overlay(label, f'Original attachment · see {index_name}'))
+            rendered[a['id']] = (start, len(pages))
             records.append(dict(entry=x, attachment=a, start=start, count=len(pages), status=status))
     writer = PdfWriter()
     for data in prefix:

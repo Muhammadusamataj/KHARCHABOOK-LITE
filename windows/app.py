@@ -11,11 +11,11 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule
+import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.6.8'
+VERSION='2.7.10'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -28,6 +28,7 @@ LOCATION=(Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'KharchaBookLite' if os
 PROTECT_CHANGES=False
 MUTATION_LOCK=threading.RLock()
 CHANGE_STATE={}
+_CHANGE_RECOVERY={'pending':False,'dirty':False,'running':False,'thread':None,'cond':threading.Condition(),'seq':0,'done_seq':0,'quiet':0.3}
 WORK=ROOT/'.work'
 UPDATES_DIR=ROOT/'Updates'
 ATTACH=ROOT/'Attachments'          # bill/receipt files (content-addressed, app-managed)
@@ -52,20 +53,61 @@ def alternative_databases(install=INSTALL_DIR):
  if os.environ.get('KHARCHABOOK_HOME'):return ()
  return tuple(Path(x)/'KharchaBookLite'/DB.name for x in (os.environ.get('LOCALAPPDATA'),os.environ.get('APPDATA')) if x)+(install/DB.name,)
 
-def record_change():
- if not PROTECT_CHANGES or SAFE_MODE:return
- with attachments.LOCK:
+def _run_change_recovery():
+ st=_CHANGE_RECOVERY
+ while True:
+  with st['cond']:
+   if not st['dirty']:return
+   st['dirty']=False;target=st['seq'];st['running']=True
   try:
    path=recovery.change_path(RECOVERY)
-   backup.make_backup(DB,path,VERSION,'after committed change',ATTACH,object_root=RECOVERY/'Attachment Objects')
-   recovery.write_location(DB,LOCATION)
-   recovery.prune_changes(RECOVERY)
+   with attachments.LOCK:
+    backup.make_backup(DB,path,VERSION,'after committed change',ATTACH,object_root=RECOVERY/'Attachment Objects')
+    recovery.write_location(DB,LOCATION)
+    recovery.prune_changes(RECOVERY)
    CHANGE_STATE.update(last_ok=store.now(),last_path=str(path),error=None)
   except Exception as e:
    CHANGE_STATE['error']=str(e)[:250]
    log(f'After-save recovery failed: {e}')
   try:update_settings(lambda s:s.update(change_recovery=dict(CHANGE_STATE)))
   except OSError as e:log(f'Could not save recovery status: {e}')
+  with st['cond']:
+   st['done_seq']=target
+   if st['dirty']:
+    st['cond'].wait(st['quiet'])
+    continue
+   st['running']=False;st['pending']=False;st['thread']=None
+   st['cond'].notify_all()
+   return
+
+def flush_change_recovery(timeout=None):
+ st=_CHANGE_RECOVERY
+ if not PROTECT_CHANGES or SAFE_MODE:
+  with st['cond']:
+   st['dirty']=False;st['pending']=False
+  return True
+ deadline=None if timeout is None else time.time()+timeout
+ with st['cond']:
+  while st['dirty'] or st['running']:
+   if (st['thread'] is None or not st['thread'].is_alive()) and st['dirty']:
+    st['thread']=threading.Thread(target=_run_change_recovery,daemon=True,name='after-save')
+    st['thread'].start()
+   if deadline is not None:
+    remain=deadline-time.time()
+    if remain<=0:return False
+    st['cond'].wait(remain)
+   else:st['cond'].wait(0.5)
+ return True
+
+def record_change():
+ if not PROTECT_CHANGES or SAFE_MODE:return
+ st=_CHANGE_RECOVERY
+ with st['cond']:
+  st['seq']+=1;st['dirty']=True;st['pending']=True
+  if st['thread'] is None or not st['thread'].is_alive():
+   st['thread']=threading.Thread(target=_run_change_recovery,daemon=True,name='after-save')
+   st['thread'].start()
+  st['cond'].notify_all()
 
 def connection():
  c=store.connect(DB)
@@ -192,7 +234,13 @@ def dashboard(c):
   months.append(f'{y:04d}-{m:02d}');m-=1
   if m==0:y,m=y-1,12
  months.reverse()
- bym={r['m']:r['t'] for r in c.execute(f"SELECT substr(date,1,7) m,sum({store.NET}) t FROM expenses WHERE date>=? GROUP BY m",(months[0]+'-01',))}
+ bym={}
+ today_total=0
+ for row in c.execute(f"""SELECT substr(date,1,7) m, sum({store.NET}) t,
+                         sum(CASE WHEN date=? THEN ({store.NET}) ELSE 0 END) today_total
+                         FROM expenses WHERE date>=? GROUP BY m""",(today.isoformat(),months[0]+'-01')):
+  bym[row['m']]=row['t']
+  if row['m']==month:today_total=row['today_total']
  recent=[dict(r) for r in c.execute('SELECT e.*,l.name ledger_name,l.type ledger_type,l.is_sample FROM expenses e JOIN ledgers l ON l.id=e.ledger_id ORDER BY e.date DESC,e.created_at DESC,e.rowid DESC LIMIT 8')]
  real=[l for l in ledgers if not l.get('is_sample')]
  return {'ledgers':ledgers,'recent':recent,'monthly':[{'month':k,'total':bym.get(k,0)} for k in months],
@@ -200,7 +248,7 @@ def dashboard(c):
          'totals':{'expenses':sum(l['expenses'] for l in ledgers),'entries':sum(l['count'] for l in ledgers),
                    'project':sum(l['expenses'] for l in ledgers if l['type']=='plot'),
                    'general':sum(l['expenses'] for l in ledgers if l['type']=='general'),
-                   'this_month':bym.get(month,0),'last_month':bym.get(prev,0)}}
+                   'today_expenses':today_total,'this_month':bym.get(month,0),'last_month':bym.get(prev,0)}}
 
 def next_voucher(vs):
  best=None
@@ -245,6 +293,7 @@ def pending(tok,kind):
  return p
 
 def safety_backup(reason):
+ flush_change_recovery()
  return recovery.preflight(DB,SAFETY,VERSION,reason,ATTACH)
 
 def inspect_backup_file(path,name,password=None):
@@ -256,7 +305,21 @@ def inspect_backup_file(path,name,password=None):
  plan=None
  if not SAFE_MODE:
   cur=connection();inc=store.connect(dbp)
-  try:plan=backup.plan_merge(cur,inc)
+  try:
+   plan=backup.plan_merge(cur,inc)
+   plan['payables']=payables.merge_preview(cur,inc)
+   plan['receivables']=receivables.merge_preview(cur,inc)
+   plan['credits']=credits.merge_preview(cur,inc)
+   plan['cashbank']=cashbank.merge_preview(cur,inc)
+   plan['bankrecon']=bankrecon.merge_preview(cur,inc)
+   plan['accounting']=accounting.merge_preview(cur,inc)
+   templates=expense_templates.merge_plan(cur,inc)
+   plan['expense_templates']={k:v for k,v in templates.items() if k!='add'}|{'new':len(templates['add'])}
+   rec=recurring.merge_plan(cur,inc,plan.get('_lmap'))
+   plan['recurring']={k:v for k,v in rec.items() if k!='add'}|{'new':len(rec['add'])}
+   import purchase_groups
+   pg=purchase_groups.merge_plan(cur,inc,plan.get('_lmap'),plan.get('_expense_map'))
+   plan['purchase_groups']={k:v for k,v in pg.items() if k!='add'}|{'new':len(pg['add'])}
   finally:cur.close();inc.close()
  info['file']=name
  tok=pend('restore',dir=str(d),db=str(dbp),info=info)
@@ -272,7 +335,7 @@ def inspect_backup_file(path,name,password=None):
 # HTTP
 # ---------------------------------------------------------------------------
 PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
-LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/attachments/','/api/receipts/')
+LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/purchase-group','/api/attachments/','/api/receipts/')
 
 class Handler(BaseHTTPRequestHandler):
  server_version='KharchaBook'
@@ -383,7 +446,7 @@ class Handler(BaseHTTPRequestHandler):
    if method in ('POST','PUT','DELETE'):
     with MUTATION_LOCK:
      if PROTECT_CHANGES and not SAFE_MODE and method=='DELETE' and p.startswith(('/api/expense/','/api/ledger/','/api/project-file/')):
-      safety_backup('deletion')
+      flush_change_recovery();safety_backup('deletion')
      r=fn(p,q)
    else:r=fn(p,q)
    if r is False:self.error('Not found',404)
@@ -433,10 +496,12 @@ class Handler(BaseHTTPRequestHandler):
     items=rows(c,lid);total=sum(x['amount'] if x['direction']=='expense' else -x['amount'] for x in items)
     ac=attachments.counts(c)
     acquisition=store.acquisition_ids(c) if l['type']=='plot' else set()
+    shared=purchase_groups.by_register(c,lid)
     for x in items:
-     x['att']=ac.get(x['id'],0)
+     x['att']=ac.get(x['id'],0)+(1 if x['id'] in shared else 0)
      x['plot_acquisition']=x['id'] in acquisition
      x['discount']=store.get_meta(c,store.DISCOUNT_PREFIX+x['id'])
+     if x['id'] in shared:x['shared_group']=shared[x['id']]
    return self.send(200,{'ledger':l,'items':items,'expenses':total,'total':l['opening']+total})
   if p=='/api/construction-schedule':
    with connection() as c:
@@ -465,7 +530,16 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/plot-budget':
    with connection() as c:
     c.execute('BEGIN')
-    result=project_file.budget(c,q.get('ledger',''))
+    lid=q.get('ledger','')
+    dfrom=q.get('from') or None
+    dto=q.get('to') or None
+    if q.get('scope')=='head':
+     result=project_file.head_budget_report(c,lid,dfrom,dto)
+    else:
+     try:
+      result=project_file.budget(c,lid,dfrom,dto)
+     except store.Invalid:
+      result={'head_budgets':project_file.head_budget_report(c,lid,dfrom,dto)}
    return self.send(200,result)
   if p=='/api/needs-attention':
    with connection() as c:
@@ -476,11 +550,32 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     c.execute('BEGIN');data=project_file.project(c,q.get('ledger'),q.get('q',''),q.get('offset',0))
    return self.send(200,data)
+  group_bill=re.fullmatch(r'/api/purchase-group/([^/]+)/bill',p)
+  if group_bill:
+   with connection() as c:
+    a=purchase_groups.bill(c,unquote(group_bill[1]))
+    return self.send(200,{'items':[attachments.public(a)] if a else []})
+  group_expense=re.fullmatch(r'/api/expense/([^/]+)/purchase-group',p)
+  if group_expense:
+   with connection() as c:
+    gid=purchase_groups.for_expense(c,unquote(group_expense[1]))
+    return self.send(200,{'group':purchase_groups.summary(c,gid) if gid else None})
+  group_read=re.fullmatch(r'/api/purchase-group/([^/]+)',p)
+  if group_read:
+   with connection() as c:
+    s=purchase_groups.summary(c,unquote(group_read[1]),include_deleted=q.get('include_deleted')=='1')
+    if not s:raise KeyError('This purchase group no longer exists.')
+    return self.send(200,s)
   if p.startswith('/api/expense/') and p.endswith('/attachments'):
    eid=unquote(p[len('/api/expense/'):-len('/attachments')])
    with connection() as c:
     if not store.get_expense(c,eid):raise KeyError('This entry no longer exists.')
-    return self.send(200,{'items':attachments.list_for(c,eid)})
+    items=attachments.list_for(c,eid)
+    gid=purchase_groups.for_expense(c,eid)
+    a=purchase_groups.bill(c,gid) if gid else None
+    if a and a['id'] not in {x['id'] for x in items}:
+     items.append({**attachments.public(a),'shared_group':gid})
+    return self.send(200,{'items':items})
   if p.startswith('/api/attachment/'):return self.serve_attachment(p,q)
   if p=='/api/attachments/check':
    with connection() as c:return self.send(200,{'problems':attachments.check(c,deep=q.get('deep')=='1'),**attachments.stats(c)})
@@ -508,10 +603,109 @@ class Handler(BaseHTTPRequestHandler):
    scope=q.get('scope','plot')
    if scope not in('plot','general'):raise store.Invalid('Unknown register type.')
    with connection() as c:return self.send(200,{'scope':scope,'categories':store.list_categories(c,scope),'fixed':store.get_prefs(c)['entry']['fixed_categories']})
+  if p=='/api/payables/aging':
+   with connection() as c:result=payables.aging(c,q.get('ledger',''),q.get('as_of') or None)
+   return self.send(200,result)
+  if p=='/api/payables/statement-parties':
+   with connection() as c:result=payables.statement_parties(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/payables/statement':
+   c=connection()
+   try:data,name,typ=payables.statement_export(c,q.get('ledger',''),q.get('party',''),q.get('format') or 'xlsx',STATIC/'fonts',q.get('from') or None,q.get('to') or None)
+   finally:c.close()
+   return self.send(200,data,typ,name)
+  if p=='/api/payables':
+   with connection() as c:result=payables.bills(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/receivables/aging':
+   with connection() as c:result=receivables.aging(c,q.get('ledger',''),q.get('as_of') or None)
+   return self.send(200,result)
+  if p=='/api/receivables/statement-parties':
+   with connection() as c:result=receivables.statement_parties(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/receivables/statement':
+   c=connection()
+   try:data,name,typ=receivables.statement_export(c,q.get('ledger',''),q.get('party',''),q.get('format') or 'xlsx',STATIC/'fonts',q.get('from') or None,q.get('to') or None)
+   finally:c.close()
+   return self.send(200,data,typ,name)
+  if p=='/api/receivables/estimates':
+   with connection() as c:result=estimates.state(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/receivables':
+   with connection() as c:result=receivables.invoices(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/credits':
+   with connection() as c:result=credits.credits(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/cashbank/accounts':
+   with connection() as c:result=cashbank.accounts(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/cashbank/transfers':
+   with connection() as c:result=cashbank.transfers(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/bankrecon/statements':
+   with connection() as c:result=bankrecon.lines(c,q.get('ledger',''),q.get('account_id') or None,q.get('from') or None,q.get('to') or None)
+   return self.send(200,result)
+  if p=='/api/bankrecon/report':
+   with connection() as c:result=bankrecon.report(c,q.get('ledger',''),q.get('account_id',''),q.get('from') or None,q.get('to') or None)
+   return self.send(200,result)
+  if p=='/api/accounting/trial-balance':
+   with connection() as c:result=trialbalance.report(c,q.get('from') or None,q.get('to') or None,q.get('register')=='1')
+   return self.send(200,result)
+  if p=='/api/accounting/summary':
+   with connection() as c:result=easyaccounting.report(c,q.get('from') or None,q.get('to') or None)
+   return self.send(200,result)
+  if p=='/api/accounting/paid-from':
+   with connection() as c:result=accounting.paid_from_state(c)
+   return self.send(200,result)
+  if p=='/api/accounting/checks':
+   with connection() as c:result=easyaccounting.quick_checks(c)
+   return self.send(200,result)
+  if p=='/api/accounting/profit-loss':
+   with connection() as c:result=profitloss.report(c,q.get('from') or None,q.get('to') or None)
+   return self.send(200,result)
+  if p=='/api/accounting/balance-sheet':
+   with connection() as c:result=balancesheet.report(c,q.get('as_of') or None)
+   return self.send(200,result)
+  if p=='/api/accounting/project-report':
+   with connection() as c:result=projectreport.report(c,q.get('ledger') or q.get('ledger_id') or None,q.get('from') or None,q.get('to') or None)
+   return self.send(200,result)
+  if p=='/api/accounting/journals':
+   with connection() as c:result=journalcorrection.journals(c,q)
+   return self.send(200,result)
+  if p=='/api/accounting/audit-log':
+   with connection() as c:result=auditlog.log(c,q)
+   return self.send(200,result)
+  if p=='/api/accounting/state':
+   with connection() as c:return self.send(200,accounting.state(c))
+  if p in('/api/accounting/ledger','/api/accounting/party-ledger','/api/accounting/export'):
+   f={k:q[k] for k in ('account_id','party_id','from','to','ledger_id','kind') if q.get(k)}
+   if p=='/api/accounting/export':
+    c=connection()
+    try:data,name,typ=accounting.export_ledger(c,f,q.get('format') or 'xlsx',STATIC/'fonts')
+    finally:c.close()
+    return self.send(200,data,typ,name)
+   with connection() as c:
+    result=accounting.party_ledger(c,f) if p.endswith('party-ledger') else accounting.ledger(c,f)
+   return self.send(200,result)
+  if p=='/api/inventory':
+   with connection() as c:result=inventory.state(c,q.get('ledger',''))
+   return self.send(200,result)
+  if p=='/api/payroll':
+   with connection() as c:result=payroll.state(c)
+   return self.send(200,result)
+  if p=='/api/expense-templates':
+   with connection() as c:r=expense_templates.state(expense_templates.read(c))
+   return self.send(200,r)
+  if p=='/api/recurring':
+   with connection() as c:
+    st=recurring.state(c);ch=recurring.checks(c)
+    r={'items':st['items'],'revision':st['revision'],'due':ch.get('items',[]),'due_count':ch.get('count',0)}
+   return self.send(200,r)
   if p=='/api/prefs':
    with connection() as c:return self.send(200,store.get_prefs(c))
   if p=='/api/backup':
-   out=WORK/f'dl-{uuid.uuid4().hex}.kbackup';backup.make_backup(DB,out,VERSION,'download')
+   flush_change_recovery();out=WORK/f'dl-{uuid.uuid4().hex}.kbackup';backup.make_backup(DB,out,VERSION,'download')
    data=out.read_bytes();out.unlink()
    return self.send(200,data,'application/octet-stream',backup.backup_name())
   if p in('/export.xlsx','/export.pdf'):
@@ -580,8 +774,8 @@ class Handler(BaseHTTPRequestHandler):
    if added_filter:items=[x for x in items if matches_created(x)]
    if direction:items=[x for x in items if x['direction']==direction]
    if q.get('receipts')=='1':
-    ac=attachments.counts(c)
-    for x in items:x['att']=ac.get(x['id'],0)
+    ac=attachments.counts(c);shared_all=purchase_groups.by_register(c,lid)
+    for x in items:x['att']=ac.get(x['id'],0)+(1 if x['id'] in shared_all and shared_all[x['id']].get('bill_id') else 0)
   import report_pdf
   opts={'summary':q.get('summary','1')!='0','vouchers':q.get('vouchers')=='1','signatures':brand.get('signatures',True) if q.get('signatures') is None else q.get('signatures')=='1',
         'mode':'summary' if q.get('mode')=='summary' else 'full','notes':str(q.get('notes') or '')[:600],'receipts':q.get('receipts')=='1','match':(q.get('q') or '').strip()[:100],'created_filter':added_filter,'direction_filter':direction}
@@ -613,6 +807,14 @@ class Handler(BaseHTTPRequestHandler):
    matcher=store.search_matcher((q.get('q') or '').strip()[:100])
    items=[x for x in allitems if (not ids or x['id'] in ids) and (not dfrom or x['date']>=dfrom) and (not dto or x['date']<=dto) and matcher(x)]
    linked={x['id']:attachments.list_for(c,x['id']) for x in items}
+   # Every item points at the same original; the Bill Book prints its pages once.
+   shared=purchase_groups.by_register(c,lid)
+   for x in items:
+    s=shared.get(x['id'])
+    if not s:continue
+    a=attachments.get(c,s['bill_id']) if s.get('bill_id') else None
+    if a and not a.get('deleted_at') and a['id'] not in {b['id'] for b in linked[x['id']]}:
+     linked[x['id']]=linked[x['id']]+[attachments.public(a)]
    brand=store.get_meta(c,'branding',{}) or {}
    documents=project_file.list_documents(c,lid) if q.get('book')=='handover' else []
    all_document_count=len(documents)
@@ -687,6 +889,14 @@ class Handler(BaseHTTPRequestHandler):
    if not l:raise KeyError('This register no longer exists.')
    items=[x for x in rows(c,lid,{k:q[k] for k in('from','to') if q.get(k)}) if not ids or x['id'] in ids]
    att=[(x,a) for x in items for a in attachments.list_for(c,x['id'])]
+   # One shared bill exported once per purchase group, never once per item.
+   shared=purchase_groups.by_register(c,lid);seen={a['sha256'] for _,a in att};done=set()
+   for x in items:
+    s=shared.get(x['id'])
+    if not s or s['id'] in done:continue
+    done.add(s['id']);a=attachments.get(c,s['bill_id']) if s.get('bill_id') else None
+    if a and not a.get('deleted_at') and a['sha256'] not in seen:
+     att.append((x,a));seen.add(a['sha256'])
   if not att:raise store.Invalid('There are no receipts attached in this selection.')
   out=WORK/f'receipts-{uuid.uuid4().hex}.zip';used=set()
   with zipfile.ZipFile(out,'w',zipfile.ZIP_STORED,allowZip64=True) as z:
@@ -786,7 +996,23 @@ class Handler(BaseHTTPRequestHandler):
     d=self.body()
     review=self.review_manual_expenses(c,d,[d])
     if review:return self.send(200,review)
+    party_id=d.get('party_id') or None
+    account_id=d.get('account_id') or None
+    if party_id and not accounting.get_party(c,party_id):raise store.Invalid('Choose a valid party.')
+    paid_from=(d.get('paid_from') or None) if not self.remote else None
+    if paid_from:accounting._paid_account(c,paid_from)
+    if account_id:
+     account=accounting.get_account(c,account_id)
+     if not account or account['grouping'] or not account['active']:raise store.Invalid('Choose an active posting account.')
     eid=store.add_expense(c,d,self.source())
+    if paid_from:accounting.set_paid_from(c,[eid],paid_from,self.source())
+    if party_id and (d.get('supplier') or {}).get('name'):
+     accounting.link_party(c,{'source_value':d['supplier']['name'],'party_id':party_id},self.source())
+    if account_id:
+     register=store.get_ledger(c,d.get('ledger_id'))
+     accounting.review_mapping(c,{'source_kind':'category','scope':register['type'] if register else 'general',
+       'source_value':json.dumps([d.get('category') or '',d.get('subcategory') or '',bool(d.get('plot_acquisition'))],ensure_ascii=False),
+       'account_id':account_id},self.source())
     sim=store.similar_expense(c,eid)
    return self.send(200,{'id':eid,'success':True,**({'similar':sim} if sim else {})})
   if p=='/api/project-file/upload':
@@ -812,6 +1038,15 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body();lines=d.get('lines') or []
    if not lines:raise store.Invalid('Add at least one line.')
    if len(lines)>500:raise store.Invalid('Too many lines (500 max).')
+   group_id=(d.get('group') or {}).get('id') if isinstance(d.get('group'),dict) else None
+   request_sig=purchase_groups.request_signature(d) if group_id else None
+   if group_id:
+    with connection() as c:
+     old=purchase_groups.get(c,group_id)
+     if old and old.get('status')=='active' and old.get('expense_ids'):
+      if old.get('request_sig')!=request_sig:
+       raise store.Invalid('This voucher was already saved with different details. Refresh and start a new voucher.')
+      return self.send(200,{'ids':list(old['expense_ids']),'batch':old.get('batch'),'group':old,'replayed':True})
    batch='voucher-'+uuid.uuid4().hex[:10];ids=[]
    payloads=[{**ln,'ledger_id':d.get('ledger_id'),'date':d.get('date'),'voucher':d.get('voucher','')} for ln in lines]
    with connection() as c:
@@ -820,7 +1055,11 @@ class Handler(BaseHTTPRequestHandler):
     for i,ln in enumerate(payloads,1):
      try:ids.append(store.add_expense(c,ln,self.source(),batch=batch))
      except store.Invalid as e:raise store.Invalid(f'Line {i}: {e}')
-   return self.send(200,{'ids':ids,'batch':batch})
+    group=None
+    if group_id:
+     group=purchase_groups.create(c,{'id':group_id,'ledger_id':d.get('ledger_id'),'date':d.get('date'),
+                                     'voucher':d.get('voucher',''),'expense_ids':ids,'batch':batch,'request_sig':request_sig},self.source())['group']
+   return self.send(200,{'ids':ids,'batch':batch,'group':group})
   m=re.fullmatch(r'/api/history/(\d+)/restore',p)
   if m:
    with connection() as c:r=store.restore_history(c,int(m.group(1)),self.source())
@@ -829,6 +1068,7 @@ class Handler(BaseHTTPRequestHandler):
   if m:
    with connection() as c:
     c.execute('BEGIN IMMEDIATE');n=store.undo_batch(c,m.group(1),self.source())
+    purchase_groups.undo_batch(c,m.group(1),self.source())
    return self.send(200,{'removed':n})
   if p=='/api/sample/load':
    with connection() as c:store.load_sample(c)
@@ -843,12 +1083,12 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/backup/now':
    d=self.body()
    if d.get('wait'):
-    r=BACKUP.run('manual',force=True,only=d.get('only'))
+    flush_change_recovery();r=BACKUP.run('manual',force=True,only=d.get('only'))
     if not r:return self.error('No backup destination is turned on. Turn one on below.')
     if r.get('busy'):return self.error(r['error'])
     return self.send(200 if r.get('ok') else 400,{**r,'status':BACKUP.status()} if r.get('ok') else {'error':r.get('error') or 'Backup failed.','results':r.get('results'),'status':BACKUP.status()})
    if not any(x['enabled'] for x in BACKUP.config()['destinations']):return self.error('No backup destination is turned on. Turn one on below.')
-   started=BACKUP.run_async('manual',True,d.get('only'))
+   flush_change_recovery();started=BACKUP.run_async('manual',True,d.get('only'))
    return self.send(200,{'started':started,'running':True})
   if p=='/api/backup/password':
    d=self.body();pw=d.get('password')
@@ -861,6 +1101,7 @@ class Handler(BaseHTTPRequestHandler):
     update_settings(lambda s:(s.pop('backup_password',None),s.update(backup=cfg)))
    return self.send(200,self.backups_state())
   if p=='/api/backup/save':
+   flush_change_recovery()
    d=self.body();folder=d.get('folder') or str(downloads_dir())
    ok,folder=backup.check_folder(folder)
    if not ok:raise store.Invalid(folder)
@@ -903,7 +1144,7 @@ class Handler(BaseHTTPRequestHandler):
    inc=store.connect(dbp)
    try:backup.import_attachment_files(inc,dd/'attachments',ATTACH,lenient=True)
    finally:inc.close()
-   backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')
+   flush_change_recovery();backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')
    with connection() as c:
     store.protect_history(c)
     backup.drop_rows_without_files(c,ATTACH)
@@ -931,6 +1172,33 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,{'items':items,'opening':opening,'preview_id':preview_id,'counts':{s:sum(1 for i in items if i['status']==s) for s in('new','possible','duplicate','error')}})
   if p=='/api/import/apply':return self.import_apply(self.body())
   # --- settings helpers (desktop only)
+  if p=='/api/purchase-group/from-existing':
+   d=self.body()
+   with connection() as c:r=purchase_groups.group_existing(c,d,self.source())
+   return self.send(200,r)
+  reuse_group=re.fullmatch(r'/api/purchase-group/([^/]+)/reuse-bill',p)
+  if reuse_group:
+   d=self.body()
+   with connection() as c:
+    a=purchase_groups.reuse_bill(c,unquote(reuse_group[1]),d.get('attachment_id'),self.source())
+   return self.send(200,a)
+  ungroup_group=re.fullmatch(r'/api/purchase-group/([^/]+)/ungroup',p)
+  if ungroup_group:
+   with connection() as c:r=purchase_groups.ungroup(c,unquote(ungroup_group[1]),self.source())
+   return self.send(200,r)
+  group_bill=re.fullmatch(r'/api/purchase-group/([^/]+)/bill',p)
+  if group_bill:
+   gid=unquote(group_bill[1]);aid=self.headers.get('X-Attachment-Id') or None
+   path,name,info=self.receive_attachment()
+   try:
+    with connection() as c:
+     purchase_groups.active(c,gid)
+     current=purchase_groups.bill(c,gid)
+     if current and attachments.sha256_file(path)==current['sha256']:
+      return self.send(200,{**attachments.public(current),'group_id':gid,'replayed':True})
+     a=purchase_groups.add_bill(c,gid,path,name,self.source(),info=info,aid=aid)
+     return self.send(201,{**a,'group_id':gid})
+   finally:shutil.rmtree(path.parent,ignore_errors=True)
   if p.startswith('/api/expense/') and p.endswith('/attachments'):
    eid=unquote(p[len('/api/expense/'):-len('/attachments')])
    path,name,info=self.receive_attachment()
@@ -945,10 +1213,14 @@ class Handler(BaseHTTPRequestHandler):
     with connection() as c:
      old_=attachments.get(c,aid)
      if not old_:raise KeyError('This attachment was already removed.')
-     b='replace-'+uuid.uuid4().hex[:8]
-     a=attachments.add(c,old_['expense_id'],path,name,self.source(),batch=b,info=info);attachments.remove(c,aid,self.source(),batch=b)
+     group=str(old_['expense_id']).startswith(purchase_groups.OWNER)
+     if group:
+      a=purchase_groups.add_bill(c,old_['expense_id'][len(purchase_groups.OWNER):],path,name,self.source(),info=info,replace=True)
+     else:
+      b='replace-'+uuid.uuid4().hex[:8]
+      a=attachments.add(c,old_['expense_id'],path,name,self.source(),batch=b,info=info);attachments.remove(c,aid,self.source(),batch=b)
    finally:shutil.rmtree(path.parent,ignore_errors=True)
-   return self.send(201,a)
+   return self.send(201,{**a,'group_id':old_['expense_id'][len(purchase_groups.OWNER):] if group else None})
   if p.startswith('/api/attachment/') and p.endswith('/save'):
    if self.remote:return self.error('Use Download on this device.',403)
    aid=unquote(p[len('/api/attachment/'):-len('/save')])
@@ -1038,6 +1310,212 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body()
    with connection() as c:store.reorder_categories(c,d.get('scope'),d.get('ids') or [])
    return self.send(200,{'ok':True})
+  if p in ('/api/payables','/api/payables/settle','/api/payables/edit','/api/payables/archive','/api/payables/unlink'):
+   data=self.body(40_000)
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    if p=='/api/payables':
+     result=payables.create(c,q.get('ledger',''),data,self.source())
+    elif p=='/api/payables/settle':
+     def review(details):
+      return self.review_manual_expenses(c,{**data,'review_duplicates':True},[details])
+     result=payables.settle(c,q.get('ledger',''),data,review,self.source())
+    else:
+     result=payables.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
+   return self.send(200,result)
+  if p in ('/api/credits','/api/credits/reverse','/api/credits/archive'):
+   data=self.body(40_000)
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    if p=='/api/credits':
+     result=credits.create(c,q.get('ledger',''),data,self.source())
+    else:
+     result=credits.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
+   return self.send(200,result)
+  if p in ('/api/cashbank/accounts','/api/cashbank/transfers','/api/cashbank/transfers/reverse','/api/cashbank/transfers/archive'):
+   data=self.body(40_000)
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    if p=='/api/cashbank/accounts':
+     result=cashbank.create_account(c,q.get('ledger',''),data,self.source())
+    elif p=='/api/cashbank/transfers':
+     result=cashbank.create(c,q.get('ledger',''),data,self.source())
+    else:
+     result=cashbank.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
+   return self.send(200,result)
+  if p.startswith('/api/bankrecon/import/'):
+   # Bank statement CSV/Excel import (evidence only): preview + mapping + confirm, duplicate-safe, no auto-posting.
+   if p=='/api/bankrecon/import/inspect':
+    pathf,name=self.upload()
+    tbl,sheets=importer.read_table(pathf,name)
+    if not tbl:raise store.Invalid('This file is empty.')
+    det=bankrecon.detect_statement_mapping(tbl)
+    tok=pend('bankrecon_import',dir=str(pathf.parent),path=str(pathf),rows=tbl,name=name,sheets=sheets)
+    return self.send(200,{'token':tok,'detected':det,'sheets':sheets,'rows':len(tbl),'name':name,
+     'sheet':getattr(tbl,'sheet','CSV'),
+     'preview_rows':[[str(v) if v is not None else '' for v in r[:12]] for r in tbl[max(0,det['header_row']):max(0,det['header_row'])+6]]})
+   if p=='/api/bankrecon/import/sheet':
+    d=self.body();pd=pending(d.get('token'),'bankrecon_import')
+    tbl,sheets=importer.read_table(pd['path'],pd['name'],d.get('sheet'))
+    pd.update(rows=tbl,sheets=sheets);pd.pop('preview',None)
+    det=bankrecon.detect_statement_mapping(tbl)
+    return self.send(200,{'detected':det,'sheet':getattr(tbl,'sheet','CSV'),'rows':len(tbl),
+     'preview_rows':[[str(v) if v is not None else '' for v in r[:12]] for r in tbl[:6]]})
+   if p=='/api/bankrecon/import/preview':
+    d=self.body();pd=pending(d.get('token'),'bankrecon_import')
+    hdr=int(d.get('header_row',-1));mapping={k:int(v) for k,v in (d.get('mapping') or {}).items() if v not in(None,'',-1)}
+    date_order=d.get('date_order') or 'auto'
+    with connection() as c:
+     result=bankrecon.statement_import_preview(c,q.get('ledger',''),d.get('account_id') or '',pd['rows'],hdr,mapping,date_order)
+    preview_id=secrets.token_urlsafe(18)
+    pd['preview']={'id':preview_id,'ledger_id':q.get('ledger',''),'account_id':d.get('account_id') or '',
+     'header_row':hdr,'mapping':mapping,'date_order':date_order,'items':{i['row']:i for i in result['items']}}
+    return self.send(200,{**result,'preview_id':preview_id})
+   if p=='/api/bankrecon/import/apply':
+    d=self.body(40_000);pd=pending(d.get('token'),'bankrecon_import')
+    preview=pd.get('preview') or {}
+    if not d.get('preview_id') or d['preview_id']!=preview.get('id'):
+     raise store.Invalid('Preview changed or expired. Refresh the preview and review the rows again.')
+    if preview.get('ledger_id')!=q.get('ledger','') or preview.get('account_id')!=(d.get('account_id') or ''):
+     raise store.Invalid('Preview changed or expired. Refresh the preview and review the rows again.')
+    want=[int(x) for x in d.get('rows') or []]
+    reviewed=set(int(x) for x in d.get('reviewed_rows') or [])
+    if not want: raise store.Invalid('Select statement lines to import.')
+    with connection() as c:
+     c.execute('BEGIN IMMEDIATE')
+     items = bankrecon.parse_statement_rows(pd['rows'],preview['header_row'],preview['mapping'],preview.get('date_order') or 'auto')
+     existing = bankrecon.existing_statement_lines(c,q.get('ledger',''),preview.get('account_id') or '')
+     bankrecon.mark_statement_duplicates(items, existing)
+     result=bankrecon.statement_import_apply(c,q.get('ledger',''),d,items,set(want),reviewed,self.source())
+    return self.send(200,result)
+   raise store.Invalid('Unknown request.')
+  if p.startswith('/api/bankrecon/'):
+   data=self.body(40_000)
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    if p=='/api/bankrecon/statements':
+     result=bankrecon.create(c,q.get('ledger',''),data,self.source())
+    elif p=='/api/bankrecon/match':
+     result=bankrecon.match(c,q.get('ledger',''),data,self.source())
+    else:
+     result=bankrecon.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
+   return self.send(200,result)
+  if p in ('/api/receivables','/api/receivables/settle','/api/receivables/edit','/api/receivables/archive','/api/receivables/unlink'):
+   data=self.body(40_000)
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    if p=='/api/receivables':
+     result=receivables.create(c,q.get('ledger',''),data,self.source())
+    elif p=='/api/receivables/settle':
+     result=receivables.settle(c,q.get('ledger',''),data,self.source())
+    else:
+     result=receivables.correct(c,q.get('ledger',''),p.rsplit('/',1)[1],data,self.source())
+   return self.send(200,result)
+  if p in ('/api/receivables/estimates','/api/receivables/estimates/edit','/api/receivables/estimates/archive','/api/receivables/estimates/convert'):
+   data=self.body(40_000)
+   if not isinstance(data,dict):raise store.Invalid('Enter valid estimate details.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    if p=='/api/receivables/estimates':
+     result=estimates.create(c,q.get('ledger',''),data,self.source())
+    elif p=='/api/receivables/estimates/edit':
+     result=estimates.update(c,q.get('ledger',''),data,self.source())
+    elif p=='/api/receivables/estimates/archive':
+     result=estimates.archive(c,q.get('ledger',''),data,self.source())
+    else:
+     result=estimates.convert(c,q.get('ledger',''),data,self.source())
+   return self.send(200,result)
+  if p.startswith('/api/accounting/'):
+   data=self.body(40_000)
+   if not isinstance(data,dict):raise store.Invalid('Enter valid accounting details.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    if p=='/api/accounting/accounts':
+     result,_=accounting.replay_operation(c,data,'create account',lambda:accounting.create_account(c,data,self.source()))
+    elif p=='/api/accounting/paid-from':
+     result=accounting.set_paid_from(c,data.get('expense_ids'),data.get('account_id') or None,self.source())
+    elif p=='/api/accounting/paid-from/default':
+     result=accounting.set_register_paid_from(c,data.get('ledger_id'),data.get('account_id') or None,self.source())
+    elif p=='/api/accounting/paid-from/new':
+     result,_=accounting.replay_operation(c,data,'create money account',lambda:accounting.create_money_account(c,data,self.source()))
+    elif p=='/api/accounting/accounts/update':
+     result=accounting.update_account(c,data.get('id'),data,self.source())
+    elif p=='/api/accounting/parties':
+     result,_=accounting.replay_operation(c,data,'create party',lambda:accounting.create_party(c,data,self.source()))
+    elif p=='/api/accounting/parties/update':
+     result=accounting.update_party(c,data.get('id'),data,self.source())
+    elif p=='/api/accounting/parties/link':
+     result,_=accounting.replay_operation(c,data,'review party name',lambda:accounting.link_party(c,data,self.source()))
+    elif p=='/api/accounting/mappings/review':
+     result,_=accounting.replay_operation(c,data,'review account mapping',lambda:accounting.review_mapping(c,data,self.source()))
+    elif p=='/api/accounting/advances':
+     result,_=accounting.replay_operation(c,data,'record advance',lambda:accounting.create_advance(c,data,self.source()))
+    elif p=='/api/accounting/opening-balances':
+     result,_=accounting.replay_operation(c,data,'review opening balance',lambda:accounting.set_opening_balance(c,data,self.source()))
+    elif p=='/api/accounting/backfill':
+     result={'posted':accounting.ensure_missing_journals(c),'state':accounting.state(c)}
+    elif p=='/api/accounting/journals/reverse':
+     result,_=accounting.replay_operation(c,data,'reverse journal',lambda:journalcorrection.reverse(c,data,self.source()))
+    else:
+     raise store.Invalid('Unknown accounting action.')
+   return self.send(200,result)
+  if p=='/api/inventory/save':
+   data=self.body(512_000)
+   if not isinstance(data,dict):raise store.Invalid('Invalid stock data.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=inventory.save(c,q.get('ledger',''),data,self.source())
+   return self.send(200,result)
+  if p=='/api/payroll/save':
+   data=self.body(512_000)
+   if not isinstance(data,dict):raise store.Invalid('Invalid payroll data.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=payroll.save(c,data,self.source())
+   return self.send(200,result)
+  if p=='/api/expense-templates':
+   data=self.body(384_000)
+   if not isinstance(data,dict):raise store.Invalid('Invalid expense templates request.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    current=expense_templates.state(expense_templates.read(c))
+    if data.get('revision')!=current['revision']:
+     return self.error('Expense templates changed. Reload and try again.',409)
+    items=expense_templates.clean(data.get('items'))
+    if items!=current['items']:store.set_meta(c,expense_templates.KEY,items)
+   return self.send(200,expense_templates.state(items))
+  if p=='/api/recurring':
+   data=self.body(384_000)
+   if not isinstance(data,dict):raise store.Invalid('Invalid recurring request.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    current=recurring.state(c)
+    if data.get('revision')!=current['revision']:
+     return self.error('Recurring entries changed. Reload and try again.',409)
+    result=recurring.save(c,data.get('items'),self.source())
+    ch=recurring.checks(c)
+    out={'items':result['items'],'revision':result['revision'],'due':ch.get('items',[]),'due_count':ch.get('count',0)}
+   return self.send(200,out)
+  if p=='/api/recurring/post':
+   data=self.body()
+   rid=str(data.get('id') or '')
+   period=data.get('period')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=recurring.post(c,rid,period,self.source())
+    st=recurring.state(c);ch=recurring.checks(c)
+    out={'items':st['items'],'revision':st['revision'],'due':ch.get('items',[]),'due_count':ch.get('count',0),'posted':result}
+   return self.send(200,out)
+  if p=='/api/recurring/skip':
+   data=self.body()
+   rid=str(data.get('id') or '')
+   period=data.get('period')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=recurring.skip(c,rid,period,self.source())
+    st=recurring.state(c);ch=recurring.checks(c)
+    out={'items':st['items'],'revision':st['revision'],'due':ch.get('items',[]),'due_count':ch.get('count',0),'skipped':result}
+   return self.send(200,out)
   # --- preferences that travel with the data
   if p=='/api/prefs/set':
    with connection() as c:r=store.set_prefs(c,self.body())
@@ -1085,7 +1563,7 @@ class Handler(BaseHTTPRequestHandler):
    inc=store.connect(pd['db'])
    try:backup.import_attachment_files(inc,Path(pd['dir'])/'attachments',ATTACH,lenient=lenient)   # files first, then the data that refers to them
    finally:inc.close()
-   backup.replace_database(DB,pd['db']);SYNC.bump_epoch('restore')
+   flush_change_recovery();backup.replace_database(DB,pd['db']);SYNC.bump_epoch('restore')
    with connection() as c:store.protect_history(c)
    if lenient:
     with connection() as c:backup.drop_rows_without_files(c,ATTACH)
@@ -1099,7 +1577,13 @@ class Handler(BaseHTTPRequestHandler):
     with cur:
      cur.execute('BEGIN IMMEDIATE')
      plan=backup.plan_merge(cur,inc)   # re-plan under the write lock
-     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH)
+     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True,include_credits=d.get('include_credits') is True,include_cashbank=d.get('include_cashbank') is True,include_bankrecon=d.get('include_bankrecon') is True,include_recurring=d.get('include_recurring') is True,include_purchase_groups=d.get('include_purchase_groups') is True)
+     if d.get('include_expense_templates') is True:
+      templates=expense_templates.merge_plan(cur,inc)
+      if templates['add']:
+       store.set_meta(cur,expense_templates.KEY,expense_templates.read(cur)+templates['add'])
+      r.update(templates_added=len(templates['add']),templates_conflicts=len(templates['conflicts']),
+               templates_at_limit=templates['at_limit'],templates_unreadable=templates['unreadable'])
      if d.get('apply_settings'):
       for k in('branding','prefs'):
        v=store.get_meta(inc,k,None)
@@ -1108,7 +1592,7 @@ class Handler(BaseHTTPRequestHandler):
    res={'ok':True,'mode':'merge','safety':safety,**r}
   ok,msg=store.integrity(DB)
   if not ok:   # should never happen; put the data back
-   dd=Path(tempfile.mkdtemp(dir=WORK));dbp,_=backup.inspect(safety,dd,VERSION);backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')   # its receipt files are already here (nothing is deleted)
+   flush_change_recovery();dd=Path(tempfile.mkdtemp(dir=WORK));dbp,_=backup.inspect(safety,dd,VERSION);backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')   # its receipt files are already here (nothing is deleted)
    raise store.Invalid('The restored data failed verification, so your previous data was put back. ('+msg+')')
   PENDING.pop(d.get('token'),None)
   return self.send(200,res)
@@ -1232,6 +1716,7 @@ class Handler(BaseHTTPRequestHandler):
   threading.Timer(0.6,lambda:(shutdown_quick(),os._exit(0))).start()
 
  def rollback(self):
+  flush_change_recovery()
   st=self.update_state()
   if not st['can_rollback']:raise store.Invalid('There is no previous version to go back to.')
   script=Path(tempfile.gettempdir())/f'kharchabook-rollback-{uuid.uuid4().hex[:6]}.cmd'
@@ -1244,7 +1729,7 @@ class Handler(BaseHTTPRequestHandler):
  def review_manual_expenses(self,c,data,payloads,exclude='',batch=False):
   # The older API saves as before. The current entry forms request a before-save review.
   if data.get('review_duplicates') is not True:return None
-  c.execute('BEGIN IMMEDIATE')
+  if not c.in_transaction:c.execute('BEGIN IMMEDIATE')
   matches=[]
   for line,payload in enumerate(payloads,1):
    try:expense=store.clean_expense(payload)
@@ -1305,7 +1790,10 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     review=self.review_manual_expenses(c,d,[d],exclude=eid)
     if review:return self.send(200,review)
+    paid_given='paid_from' in d and not self.remote
+    if paid_given and d.get('paid_from'):accounting._paid_account(c,d['paid_from'])
     store.update_expense(c,eid,d,self.source())
+    if paid_given:accounting.set_paid_from(c,[eid],d.get('paid_from') or None,self.source())
    return self.send(200,{'success':True})
   if p.startswith('/api/ledger/'):
    lid=unquote(p[12:])
@@ -1369,7 +1857,10 @@ class Handler(BaseHTTPRequestHandler):
   if p.startswith('/api/attachment/'):
    aid=unquote(p[len('/api/attachment/'):])
    with connection() as c:
-    attachments.remove(c,aid,self.source())
+    a=attachments.get(c,aid,include_deleted=True)
+    if a and str(a.get('expense_id') or '').startswith(purchase_groups.OWNER):
+     purchase_groups.remove_bill(c,aid,self.source())
+    else:attachments.remove(c,aid,self.source())
     hid=c.execute("SELECT max(id) FROM history WHERE entity='attachment' AND entity_id=? AND action='delete'",(aid,)).fetchone()[0]
    return self.send(200,{'deleted':True,'history_id':hid})
   if p.startswith('/api/categories/manage/'):
@@ -1720,8 +2211,10 @@ def main(argv):
  finally:shutdown(srv)
 
 def shutdown(srv):
- """Close cleanly: finish the on-exit backup, stop listeners, checkpoint the database journal."""
+ """Close cleanly: flush recovery, finish the on-exit backup, stop listeners, checkpoint the database journal."""
  STOP.set()
+ try:flush_change_recovery()
+ except Exception as e:log(f'recovery flush on close: {e!r}')
  try:
   if not SAFE_MODE:BACKUP.on_exit()
  except Exception as e:log(f'backup on close: {e!r}')
@@ -1732,6 +2225,8 @@ def shutdown(srv):
  log('stop')
 
 def shutdown_quick():
+ try:flush_change_recovery(30)
+ except Exception:pass
  try:
   if not SAFE_MODE:
    c=store.connect(DB);c.execute('PRAGMA wal_checkpoint(TRUNCATE)');c.close()
