@@ -174,13 +174,17 @@ def for_expense(c,eid):
  return None
 
 def by_register(c,lid):
- """Expense-id -> shared-bill reference, for read-only register/attention views."""
+ """Expense-id -> shared-bill reference, for read-only register/attention views.
+
+ A group made with "No receipt yet" is still a real shared bill: its member items
+ must keep the clip and reach the viewer so a bill can be linked later. bill_id is
+ None until a receipt exists; callers that dereference it must check it first.
+ """
  out={}
  for gid,g in _read(c).items():
-  if g.get('status')!='active' or g.get('ledger_id')!=lid or not g.get('attachment_id'):continue
+  if g.get('status')!='active' or g.get('ledger_id')!=lid:continue
   a=bill(c,gid)
-  if not a:continue
-  for eid in g.get('expense_ids',[]):out[eid]={'id':gid,'bill_id':a['id']}
+  for eid in g.get('expense_ids',[]):out[eid]={'id':gid,'bill_id':a['id'] if a else None}
  return out
 
 def undo_batch(c,batch,source='desktop'):

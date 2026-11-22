@@ -15,7 +15,7 @@ import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.8'
+VERSION='2.7.9'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -812,7 +812,7 @@ class Handler(BaseHTTPRequestHandler):
    for x in items:
     s=shared.get(x['id'])
     if not s:continue
-    a=attachments.get(c,s['bill_id'])
+    a=attachments.get(c,s['bill_id']) if s.get('bill_id') else None
     if a and not a.get('deleted_at') and a['id'] not in {b['id'] for b in linked[x['id']]}:
      linked[x['id']]=linked[x['id']]+[attachments.public(a)]
    brand=store.get_meta(c,'branding',{}) or {}
@@ -894,7 +894,7 @@ class Handler(BaseHTTPRequestHandler):
    for x in items:
     s=shared.get(x['id'])
     if not s or s['id'] in done:continue
-    done.add(s['id']);a=attachments.get(c,s['bill_id'])
+    done.add(s['id']);a=attachments.get(c,s['bill_id']) if s.get('bill_id') else None
     if a and not a.get('deleted_at') and a['sha256'] not in seen:
      att.append((x,a));seen.add(a['sha256'])
   if not att:raise store.Invalid('There are no receipts attached in this selection.')

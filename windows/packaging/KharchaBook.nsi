@@ -9,7 +9,7 @@ ManifestDPIAware true
 !define APPNAME     "KharchaBook Lite"
 !define EXENAME     "KharchaBook.exe"
 !ifndef VERSION
-  !define VERSION   "2.7.8"
+  !define VERSION   "2.7.9"
 !endif
 !define PUBLISHER   "KharchaBook"
 !define UNINSTKEY   "Software\Microsoft\Windows\CurrentVersion\Uninstall\KharchaBookLite"

@@ -72,7 +72,7 @@ async function removeOne(a, after){
 }
 
 /* ---------------- Expense sheet section ---------------- */
-K.attachSection = function(host, {expenseId, groupId, single = false, label} = {}){
+K.attachSection = function(host, {expenseId, groupId, single = false, label, autoUpload = false, afterUpload = null} = {}){
   const multi = touch();
   const shared = !!groupId;
   // Phone camera photos are compressed by default (they are large); files added on the PC keep their
@@ -115,7 +115,7 @@ K.attachSection = function(host, {expenseId, groupId, single = false, label} = {
     }
     draw();
   };
-  host.onchange = e => { if (e.target.matches('[data-pick]')){ add([...e.target.files]); e.target.value = ''; } if (e.target.matches('[data-compress]')) st.compress = e.target.checked; };
+  host.onchange = e => { if (e.target.matches('[data-pick]')){ add([...e.target.files]); e.target.value = ''; if (autoUpload && api.pendingCount) api.upload(groupId); } if (e.target.matches('[data-compress]')) st.compress = e.target.checked; };
   host.onclick = e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.openPicker){ $(`[data-pick="${t.dataset.openPicker}"]`, host).click(); return; }
@@ -142,7 +142,7 @@ K.attachSection = function(host, {expenseId, groupId, single = false, label} = {
     draw();
   }
   reload();
-  return {
+  const api = {
     get pendingCount(){ return st.pending.length; },
     /* Upload what was added, after the expense/voucher is saved. Returns {ok, failed}. */
     async upload(eid){
@@ -164,9 +164,11 @@ K.attachSection = function(host, {expenseId, groupId, single = false, label} = {
         onAction: shared ? () => this.upload(groupId) : () => { const it = K.S.items && K.S.items.find(x => x.id === eid); if (it) K.openExpense({item: it, focusAtt: true}); }});
       else t.update({text: shared ? 'Shared bill attached to all items' : `${ok} receipt${ok > 1 ? 's' : ''} attached`, icon: 'check', duration: 3000});
       expenseId = eid; await reload();
+      if (ok && afterUpload) afterUpload();
       return {ok, failed: failed.length};
     }
   };
+  return api;
 };
 
 /* ---------------- Viewer ---------------- */
@@ -343,7 +345,9 @@ K.openSharedBill = async function(gid){
               ${bill.mime && bill.mime.startsWith('image/') ? `<img alt="" src="${thumbUrl(bill)}">` : `<span class="att-pdf">${ico.pdf}</span>`}
               <span><b>${esc(bill.name)}</b><small>${size(bill.size)} · original file</small></span></button>`
             : `<div class="sb-missing">No original bill is attached yet.
-                 <button type="button" class="btn sm" id="sbPick" style="margin-top:8px">Use a receipt from these items</button></div>`}
+                 <button type="button" class="btn sm" id="sbPick" style="margin-top:8px">Use a receipt from these items</button>
+                 <div class="muted" style="font-size:12px;margin-top:10px">or upload a new one for this shared bill:</div>
+                 <div id="sbAddBill" style="margin-top:6px"></div></div>`}
         </div>
         <div class="sb-items-head"><b>Items in this purchase</b><span class="muted">open any line to view or edit it</span></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Category</th><th class="r">Amount</th></tr></thead>
@@ -357,6 +361,11 @@ K.openSharedBill = async function(gid){
   if (view) view.onclick = () => K.viewAttachments([bill], 0, {readOnly: true});
   const pick = $('#sbPick', sheet);
   if (pick) pick.onclick = () => pickReceiptForGroup(gid, (g.items || []).map(x => x.id));
+  const addHost = $('#sbAddBill', sheet);
+  if (addHost && K.attachSection) K.attachSection(addHost, {groupId: gid, single: true, autoUpload: true, label: 'Add Shared Bill',
+    afterUpload: () => { K.closeSheet && K.closeSheet(true); K.refreshAtt && K.refreshAtt();
+      // Wait for the sheet-close animation before reopening, otherwise the viewer re-renders stale.
+      setTimeout(() => K.openSharedBill && K.openSharedBill(gid), 250); }});
   const ungroup = $('#sbUngroup', sheet);
   if (ungroup) ungroup.onclick = async () => {
     if (!window.confirm('Ungroup these items? Every entry, amount and the receipt stays exactly as it is — only the shared link is removed.')) return;

@@ -139,6 +139,38 @@ class RetroSharedBill(unittest.TestCase):
         self.assertEqual(self.rows(e, lid), before_rows)
         self.assertEqual(self.counts(e), before_counts, 'ungrouping posts nothing')
 
+    def test_bill_less_group_stays_visible_in_register_and_takes_a_bill_later(self):
+        # Regression: by_register() skipped groups without attachment_id, so a group
+        # made with "No receipt yet" lost its clip and the viewer was unreachable.
+        e = self.env(); lid = self.book(e); ids = self.make_entries(e, lid)
+        gid = uuid.uuid4().hex
+        self.assertEqual(self.group_existing(e, lid, ids, gid)[0], 200)
+        before_rows, before_counts = self.rows(e, lid), self.counts(e)
+        g = self.group(e, gid)
+        self.assertIsNone(g['bill'], 'no receipt yet')
+        st, led, _ = e.get('/api/ledger/' + lid)
+        self.assertEqual(st, 200, led)
+        self.assertEqual({x['id']: x['att'] for x in led['items']}, {x: 1 for x in ids},
+                         'clip must show even before a receipt exists')
+        self.assertTrue(all(x['shared_group']['id'] == gid for x in led['items']),
+                        'every member reaches the shared-bill viewer')
+        st, ref, _ = e.get('/api/expense/' + ids[0] + '/purchase-group')
+        self.assertEqual((st, ref['group']['id']), (200, gid))
+        st, summary, _ = e.get('/api/purchase-group/' + gid)
+        self.assertEqual((st, summary['bill']), (200, None))
+        # Upload a brand-new bill straight into the group (what the viewer now offers).
+        raw = jpeg(seed=23); digest = hashlib.sha256(raw).hexdigest()
+        st, added, _ = e.req('POST', '/api/purchase-group/' + gid + '/bill', raw=raw,
+                             headers={'Content-Type': 'application/octet-stream', 'X-Filename': 'later.jpg'})
+        self.assertIn(st, (200, 201), added)
+        g = self.group(e, gid)
+        self.assertEqual(g['bill']['sha256'], digest)
+        st, led, _ = e.get('/api/ledger/' + lid)
+        self.assertEqual({x['id']: x['att'] for x in led['items']}, {x: 1 for x in ids},
+                         'one shared bill, never one per item')
+        self.assertEqual(self.rows(e, lid), before_rows)
+        self.assertEqual(self.counts(e), before_counts, 'attaching a bill posts nothing')
+
     def test_backup_restore_and_opt_in_merge_keep_the_retro_group(self):
         e = self.env(); folder = str(e.home / 'backups')
         baseline = e.post('/api/backup/save', {'folder': folder})[1]['path']
