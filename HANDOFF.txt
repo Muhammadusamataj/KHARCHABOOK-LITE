@@ -1,3 +1,13 @@
+## LATEST OWNER ASSIGNMENT — 2026-11-22 (supersedes Kiro references)
+
+Owner: **"kiro ni opencode kry ga sb"**. All KharchaBook Windows AND Android implementation, maintenance, acceptance coordination, sync compatibility, bug fixes, tests, builds, release evidence and docs are assigned to **OpenCode alone**. Prior references to Kiro are historical and are NOT active blockers, ownership or routing.
+
+Priority: inspect Android 1.0.9 actual source/build pipeline and feature parity, implement/test Windows 2.7.10 compatible mobile workflows, preserve PC-as-authoritative AES-GCM encrypted sync, idempotent writes, vouchers and receipt bytes, prepare Android release candidate with proper gating. Real physical phone acceptance remains unverified until recorded; arrange an evidence-based run with owner when needed. Use isolated disposable worktrees, never mutate live financial data or installed apps.
+
+Keep PR #74 tested but open/unreleased until the owner's explicit release-hold lift. Never silently ship it in an Android or Windows package. Tax/multi-currency remain deferred; advanced modules still require their separate scope decisions. Existing accountant handover external review is pending.
+
+Docs-only assignment change, not Android code/release progress.
+
 ## Latest handoff — 2026-11-22 (Windows 2.7.10 owner-confirmed; PR #74 tested-unreleased)
 
 Read this before historical checkpoints. Windows **2.7.10** (signed seq **37**, schema 12) is published and **owner-confirmed for installation and daily use only** ("Haan, confirm hai"). 2.7.9 was separately confirmed for install + Shared Bill paperclip/viewer. Neither answer confirms all receipt paths, professional reports or Android sync.
