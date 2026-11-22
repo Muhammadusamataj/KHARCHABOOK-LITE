@@ -5,7 +5,7 @@ PR #74 (`feature/unpaid-bill-receipt`) par financial review me ek real evidence 
 - **Naye tests:** export date-range filter + post-payment dedup; reversal/unlink receipt trace (bytes SHA unchanged, settlement history + `unlinked_at` preserved); naya `windows/tests/test_accountant_handover.py` — bill → staged receipt → first part payment → account/party ledger, TB, P&L, BS → original voucher/date → receipt SHA-256 → review flags, aur unknown facts disclosed-not-guessed.
 - **Gates:** focused unpaid-receipt **15/15 OK**, handover **2/2 OK**, final full Python suite **246 OK/4 skipped** (date-range test ke baad), sync **41/41 OK**, `py_compile` + `node --check` OK, focused Edge e2e **PASS**, 4 regression Edge e2e **ALL PASS**. Sab disposable data; live data/installed app/signing key untouched.
 - **Evidence PR #74 par:** https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/74#issuecomment-7080817220
-- **Pending external verification:** real-phone Android 1.0.9 sync (`docs/ANDROID_SYNC_ACCEPTANCE.md`, Kiro) aur real books ka professional accountant review. Tax/multi-currency owner-deferred (`T-No`, `M-No`). Is kisi se bhi owner-verified ya released claim nahi kiya gaya.
+- **Pending external verification:** real-phone Android 1.0.9 sync (`docs/ANDROID_SYNC_ACCEPTANCE.md`, Kiro) aur real books ka professional accountant review (`docs/ACCOUNTANT_HANDOVER_CHECKLIST.md`). Tax/multi-currency owner-deferred (`T-No`, `M-No`). Is kisi se bhi owner-verified ya released claim nahi kiya gaya.
 
 ## 2026-11-22 — Windows 2.7.10 released (branch `fix/billless-export-receipt-count`, sequence 37)
 
