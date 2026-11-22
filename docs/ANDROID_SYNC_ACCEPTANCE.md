@@ -1,55 +1,73 @@
-# Android 1.0.9 real-phone sync acceptance (pending external verification)
+# Android 1.0.9 sync acceptance — sync path PASS on isolated device
 
-**Status: PENDING — not tested on a real phone, not owner-confirmed.** This is the device
-acceptance checklist for OpenCode-owned Android work; Kiro is not a required blocker. It is
-not evidence that sync works. No phone, live data or installed app has been touched.
+**Status (2026-11-22): PARTIAL PASS.** The real Windows 2.7.10 ⇄ Android 1.0.9 sync path
+passed on a physical phone using an isolated debug test package. This is recorded native-plugin
+evidence, not an owner confirmation and not a test of the released APK itself. The official
+release asset on a real phone, camera QR scan, native photo capture and failure/retry remain
+outside this run. Full evidence: `docs/ANDROID_1_0_9_DEVICE_ACCEPTANCE.md` in branch
+`opencode/android-1.0.9-audit` commit `9baa3f7`.
 
-## Verified baseline (source/release evidence only)
+## Verified baseline
 
 - Windows **2.7.10** is published (signed sequence **37**, data format **12**, tag
   `windows-v2.7.10`) and **owner-confirmed for installation and daily use only**
   (owner: "Haan, confirm hai"). No claim about phone sync follows from that answer.
-- Android **1.0.9** assets were carried **byte-for-byte** in the 2.7.10 release and in the
-  earlier 2.7.8/2.7.9 releases (`verify_public_release.py` PASS). The APK itself is unchanged.
-- PR #74 (unpaid supplier-bill receipt) is **tested but open/unreleased**; it is not part of
-  any installed build. Do not include PR #74 behaviour in this acceptance run.
-- All tests below are Windows-side disposable-data tests. None of them substitutes for a
-  real-phone run.
-- OpenCode source/build audit is in Android branch `opencode/android-1.0.9-audit` commit
-  `fdfe86a` (`docs/ANDROID_1_0_9_AUDIT.md` in that repo). Metadata was aligned to shipped
-  1.0.9/build 109 and a 200-entry Windows 2.7.10 compatibility regression was added; the PC
-  logic suite is **22/22 PASS**. This still does not replace the device run below.
+- Android **1.0.9** assets were carried **byte-for-byte** in 2.7.10/2.7.9/2.7.8
+  (`verify_public_release.py` PASS). The installed APK hash `f287564a...2067` matches the
+  published build 109 and was unchanged before and after the device run.
+- PR #74 (unpaid supplier-bill receipt) is **tested but OPEN/UNRELEASED**; it was not part of
+  the device run. Its schema parity evidence is comment `7082385793` on PR #74
+  (`user_version=12`, 110 objects, identical `sqlite_master` SHA-256 `3fffabcf...10d99`).
+- OpenCode audit branch `opencode/android-1.0.9-audit` commit `9baa3f7`: metadata aligned to
+  1.0.9/109, `PUSH_BATCH=40` fix for the Windows `MAX_OPS=200` `too_many` failure, PC logic
+  suite **24/24 PASS**, unsigned debug build **BUILD SUCCESSFUL**.
+- Device: Vivo V2427, Android 16, SDK 36, serial `10FF3H02QE0004Y`, ADB `tcp:5038`.
+  Backend: disposable Windows 2.7.10 server with fresh temp home, reached by `adb reverse`.
+  No emulator, live data, production pairing or signing key was touched.
 
-## Checklist for OpenCode / owner (tick only with recorded evidence)
+## Checklist (tick only with recorded evidence)
 
-1. [ ] Use only the official release asset for Android 1.0.9; record its version/hash and the
-   phone model + OS version. Do not sideload an unknown build.
-2. [ ] Pair/sync with Windows 2.7.10 using the **existing** sync flow and existing credentials;
-   no new server, account or schema is introduced for this check.
-3. [ ] Make one simple Windows entry (Date, Description, Amount + voucher/receipt if normally
-   used). Sync on the phone. Verify the phone shows exactly what 1.0.9 already supports, with
-   the same date, description, amount and voucher, and **no duplicate row**.
-4. [ ] If the 1.0.9 workflow supports creating/editing on the phone, make one entry there,
-   sync back to Windows, and verify **one** register row with the original voucher/date and
-   **no extra expense, bill, payment or journal posting** in Windows Accounts.
-5. [ ] Run sync a second time with no new data: no duplicate rows, no changed totals, no
-   receipt duplication and no new review flags. Record before/after counts.
-6. [ ] Compare any read-only phone summary that 1.0.9 actually exposes against the corresponding
-   Windows 2.7.10 summary for the same register/period. Unresolved "paid from",
-   classification or opening-balance review items must stay visible as unresolved — never
-   silently resolved on the phone.
-7. [ ] Trigger a normal failure/retry path (offline then online, or interrupted sync as
-   supported by the existing flow). After recovery, IDs, dates, vouchers, amounts and receipt
-   hashes must still match Windows; no invented or dropped fact.
-8. [ ] Save evidence: screenshots, before/after counts, any error text, and the exact commands
-   or UI steps. Append a dated entry to `PROGRESS.md` with the result.
+1. [ ] **Official release asset on the phone.** Not done. The released APK is non-debuggable,
+   so the USB harness cannot attach. Its identity/hash was verified read-only; the run used an
+   isolated debug package built from the same source. Do not relabel this as released-APK
+   device evidence.
+2. [x] **Pair/sync with Windows 2.7.10 using the existing sync flow.** PASS on the isolated
+   package: Settings screen, one-time code, real `SyncEngine` and Capacitor HTTP/SQLite plugins.
+   The one-time code was injected by the harness, not read by the camera. No new server,
+   account or schema was introduced for the check.
+3. [x] **Windows → phone rows.** PASS. Three seeded vouchers `V1..V3` and 600 bulk rows pulled
+   to the phone (606 total rows in 582 ms); date/amount/voucher matched, no duplicate rows.
+4. [x] **Phone → Windows rows.** PASS for register entries: three synthetic entries (one
+   single-line + JPG receipt, one two-line voucher, one provisional line assigned reserved
+   voucher `V4`) produced exactly three Windows rows with matching IDs, amounts,
+   vouchers, qty and rate. No register total double count (`106000 → 107173`). The accounting
+   journal/no-extra-posting assertion remains covered by the focused Windows suites, not by a
+   device-side journal query.
+5. [x] **Second sync with no new data.** PASS. Later syncs in phases 2/3 kept counts at zero
+   pending/failed/attention and did not re-upload the receipt (one Windows attachment item,
+   SHA-256 `d93f0c7f...0227f` on both sides).
+6. [~] **Read-only summaries and unresolved flags.** Partial. Phone and Windows register
+   totals matched, but the synthetic book had no unresolved source/classification/opening
+   items, so device behaviour for those flags is not proven here.
+7. [ ] **Failure/retry on the device.** Not run on the phone. Offline, dropped-reply and
+   interrupted-sync cases are covered by `test/run.mjs` on Windows with disposable data.
+8. [x] **Evidence saved.** PASS: dated entry in `PROGRESS.md`, full device transcript in
+   `docs/ANDROID_1_0_9_DEVICE_ACCEPTANCE.md`, commits pushed to both branches. The isolated
+   test package was uninstalled afterwards; only `com.kharchabook.lite` remains installed.
+
+## Scope limits
+
+- Camera QR scanner, alternate scanner, PIN discovery and native photo capture are **not
+  device-verified**; they were bypassed with test-only hooks or Windows-generated bytes.
+- The released APK and production pairing are untouched. This does not close owner use
+  acceptance for the installed app.
 
 ## Stop rules
 
 - Any duplicate posting, missing/altered receipt hash, changed original ID/date/voucher,
-  invented cash/bank/payment fact, or silently resolved review item → **stop**, report the
+  invented cash/bank/payment fact, or silently resolved review item ⇒ **stop**, report the
   exact mismatch, and do not mark acceptance PASS.
-- Do not relabel this checklist as passed from Windows tests, Sandbox tests or owner
-  confirmation of installation/daily use. Only a recorded real-phone run can do that.
+- Do not relabel the unchecked items as passed from Windows tests, Sandbox tests, owner
+  confirmation of installation/daily use, or the isolated debug run.
 - Tax and multi-currency remain owner-deferred (`T-No`, `M-No`); PR #74 remains unreleased.
   Neither is in scope here.
