@@ -1,3 +1,11 @@
+## 2026-11-22 — Owner reassigns Windows + Android to OpenCode (docs-only)
+
+Exact owner direction: **"kiro ni opencode kry ga sb"**. Effective immediately, OpenCode owns both Windows and Android development, sync, bug fixing, testing, build/release preparation and handoff. All prior Kiro-ownership notes remain dated history only; no further Kiro coordination is required. Prepare a source-grounded Android development plan instead of stopping at the real-phone checklist.
+
+Android 1.0.9 still remains the latest verified APK; there is no new Android build or real-device PASS claimed by this documentation change. Start by locating its actual source and reproducible build, then identify compatibility/UX gaps and implement in isolated worktrees. Preserve the existing Windows-authoritative encrypted sync, no duplicate expenses/journals, exact receipt SHA/IDs/vouchers, and run Windows + Android regressions. External real-phone verification and professional accountant review remain pending. PR #74 stays open/unreleased under owner's hold; existing release gates and tax/multi-currency deferral unchanged.
+
+Documentation-only update. No source, APK, installer, schema, financial data, signing key or app installation changed.
+
 ## 2026-11-22 — PR #74 financial review follow-up (tested source, OPEN / UNRELEASED)
 
 PR #74 (`feature/unpaid-bill-receipt`) par financial review me ek real evidence gap mila: fully-unpaid bill par staged receipt (`bill:<id>`) accountant receipts ZIP me nahi aati thi jab tak pehli payment usse expense par move na kare. Reproduce: naya test pehle `400 != 200` fail hua. Fix `windows/app.py::build_receipts()` me: bills ko (archived bills bhi, kyunki archive soft flag hai) invoice-date range se include kiya, SHA se dedup, taake payment ke baad receipt do baar na aaye. Commits `96a4b35` + `298e5a5` + `2b92d18` push hue; PR #74 **OPEN hi hai**, koi merge/sign/publish/release nahi.
