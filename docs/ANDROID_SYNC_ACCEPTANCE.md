@@ -1,9 +1,15 @@
 # Android 1.0.9 real-phone sync acceptance (pending external verification)
 
-**Status: PENDING — not tested on a real phone, not owner-confirmed.** This is a coordination
-checklist for Kiro (who owns Android work), not evidence that sync works. OpenCode does not
-edit Android code and has not touched a phone, live data or the installed app.
+**Status: PENDING — not tested on a real phone, not owner-confirmed.** The owner reassigned all Windows and Android work to **OpenCode** on 2026-11-22 ('kiro ni opencode kry ga sb'). OpenCode now owns Android implementation, sync, build/test/release engineering and acceptance coordination. No Android source/release changes or physical-phone testing are claimed from this documentation update.
 
+## OpenCode-owned Android workstream (new assignment, not completed)
+
+1. Inspect the actual Android 1.0.9 project source, dependencies and reproducible signed/unsigned build process. If source, toolchain, device or credentials are missing, document the exact blocker rather than inventing completion.
+2. Compare mobile day-to-day entry, receipt attachment/viewer, voucher, register and sync flows with the currently released Windows 2.7.10; make a scoped gap matrix distinguishing existing Android 1.0.9 capabilities from missing ones. Keep advanced modules deferred unless separately approved.
+3. Implement safe Android fixes in isolated branches with disposable databases and test phones/emulators. Preserve the Windows-authoritative sync protocol, authenticated encrypted pairing, replay protection, immutable receipt bytes, operation IDs, exact vouchers and no double journal/expense.
+4. Run Android build/unit/instrumented/UI tests and Windows sync regression before preparing a candidate. Ensure retries/offline/second sync do not duplicate any row. Never use live financial data for testing.
+5. Use the real-phone checklist below for external owner-device acceptance, record device model, OS, app/build hash, screenshots and before/after counts. Do not call this step PASS until actually run.
+6. Keep existing PR #74 open/unreleased. The Android deliverable must not silently incorporate the held Windows feature; respect Windows/Android release runbooks and signing gates.
 ## Verified baseline (source/release evidence only)
 
 - Windows **2.7.10** is published (signed sequence **37**, data format **12**, tag
@@ -16,7 +22,7 @@ edit Android code and has not touched a phone, live data or the installed app.
 - All tests below are Windows-side disposable-data tests. None of them substitutes for a
   real-phone run.
 
-## Checklist for Kiro / owner (tick only with recorded evidence)
+## Checklist for OpenCode / owner (tick only with recorded evidence)
 
 1. [ ] Use only the official release asset for Android 1.0.9; record its version/hash and the
    phone model + OS version. Do not sideload an unknown build.
