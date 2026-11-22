@@ -1,10 +1,18 @@
+## 2026-11-22 — Windows 2.7.9 owner-confirmed; remaining issues reconciled (docs only)
+
+Owner exact confirmation: "KharchaBook 2.7.9: Install status Haan, install ho gayi; Shared Bill paperclip/viewer status Haan, dono kaam kar rahe hain." Update 2.7.9 signed seq 36 from 'released' to **owner-confirmed for install and Shared Bill paperclip/viewer only**. The earlier clip/viewer bug is now confirmed fixed in actual owner use; no claim about all receipt upload paths, professional reports or phone sync.
+
+Remaining: (1) ordinary form for a fully unpaid supplier bill still refuses a pending receipt ('windows/static/app.js' guard) — separate work needed for an invoice-to-payable attachment without inventing payment or double posting; (2) Android 1.0.9 real-phone sync check with 2.7.x pending (Kiro); (3) professional review of actual accounting records and unresolved account/payment/opening-balance facts as applicable pending (Sandbox and report tests already passed); (4) optional accounting column tooltips low priority. PO, full inventory costing, roles and Android accounting summaries deferred/out of immediate approved simple-entry scope; tax and multi-currency owner-deferred.
+
+Documentation-only status update: no application code, schema, financial data, signed release, installation or new tests changed.
+
 ## 2026-11-22 — Windows 2.7.9 released (branch `fix/shared-bill-noreceipt-clip`, sequence 36)
 
 Owner ki current complaint: "group viewer ni khul rha koi clip ni" — "No receipt yet" ke saath banaye gaye Shared Bill group me clip aur viewer dono gayab the. Root cause `windows/purchase_groups.py::by_register()` tha: ye sirf un groups ko return karta tha jinke paas `attachment_id` ho. Fix me bill-less groups bhi `bill_id=None` ke saath register me aate hain; `app.py` me `attachments.get()` calls guard hue; viewer me naya receipt upload section aur auto-upload add hua. Koi nayi table, expenses column, journal code ya schema change nahi — data format 12 hi hai.
 
 - **Gates (sab disposable data par):** focused `test_shared_bill_retro` **5/5 OK** (naya bill-less group test: clip, viewer reference, upload, rows/counts unchanged); naya `e2e_shared_bill_noreceipt.cjs` **PASS** (clip → viewer → upload, 1280 light/dark screenshots); purane `e2e_shared_bill.cjs` + `e2e_shared_bill_retro.cjs` **PASS**; required core e2e `e2e_easyaccounting.cjs`, `e2e_accounting.cjs`, `e2e_windows_daily_integration.cjs` **PASS**; full Python suite **166 OK/4 skipped**; sync subset **37 OK**; `py_compile` + `node --check` OK; `check_build_version.py 2.7.9` OK.
 - **Build/Sandbox/Publish:** PyInstaller 6.22.3 + NSIS EXIT 0; installer SHA-256 `14c4be3ac33ccd201cc42f9eec4e2b19939b8b7bd08d3c0ef414452233db41cd` (20,811,511 bytes). NEW Sandbox 2.7.8→2.7.9 **PASS** (`J:\KharchaBook_Dev\QA\Windows-2.7.9-Candidate\sandbox-evidence\result.txt` + test.log: data/IDs/vouchers/Rs 11,050/receipt+document SHA/backup/rollback/trial balance/P&L/BS/journal/summary/dialogs). Live feed seq 35 confirm, next 36; signed seq 36; `windows-v2.7.9` 7 files ke saath publish; `verify_public_release.py --expect-version 2.7.9 --expect-sequence 36 --from-version 2.7.8 --from-schema 12` **PASS**. Signing key sirf path se pass hua; live data/installed app touch nahi hue; Android 1.0.9 byte-for-byte carry hua.
-- **Status:** **released** (abhi owner-confirmed nahi). Owner se is 2.7.9 fix ki install/use confirmation abhi nahi mili; confirmation milne par hi `owner-confirmed` likhna hai. Fix + docs **PR #70** merge ho gaye (`c965d46`, 2026-11-22).
+- **Status:** Initially released; **owner-confirmed (2026-11-22)** for installation and Shared Bill paperclip/viewer as recorded in the latest entry above. Fix + docs PR #70 merged (c965d46, 2026-11-22).
 
 ## 2026-11-22 — Windows 2.7.8 released (branch `codex/windows-2.7.8-candidate`, sequence 35)
 
