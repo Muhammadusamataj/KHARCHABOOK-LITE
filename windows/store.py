@@ -676,6 +676,9 @@ def restore_history(c,hid,source='desktop'):
   a=attachments.get(c,h['entity_id'],include_deleted=True)
   if a and str(a.get('expense_id') or '').startswith(purchase_groups.OWNER):
    return purchase_groups.restore_bill(c,h['entity_id'],source)
+  if a and str(a.get('expense_id') or '').startswith('bill:'):
+   import payables
+   return payables.restore_bill_receipt(c,h['entity_id'],source)  # bill-owned receipt undo
   return attachments.restore(c,h['entity_id'],source)
  raise Invalid('This change can’t be undone automatically.')
 
