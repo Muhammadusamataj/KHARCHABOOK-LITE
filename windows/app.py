@@ -906,8 +906,9 @@ class Handler(BaseHTTPRequestHandler):
    # A fully unpaid supplier bill owns its receipt via `bill:<id>` until the first
    # real payment moves it onto an entry. That receipt is still evidence, so the
    # register export must include it (dedup by sha against the entries above).
+    # Archive is a soft flag, not deletion: archived bills keep their receipt too.
    if not ids:
-    where='ledger_id=? AND archived_at IS NULL';params=[lid]
+    where='ledger_id=?';params=[lid]
     if q.get('from'):where+=' AND invoice_date>=?';params.append(q['from'])
     if q.get('to'):where+=' AND invoice_date<=?';params.append(q['to'])
     for b in c.execute('SELECT id,invoice_date,reference,description,party FROM payable_bills WHERE '+where+

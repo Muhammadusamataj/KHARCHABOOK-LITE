@@ -267,6 +267,23 @@ class UnpaidBillReceipt(unittest.TestCase):
         self.assertEqual(len(names), 1, names)
         self.assertTrue(any('unpaid_bill_scan' in n for n in names), names)
 
+    def test_archived_unpaid_bill_receipt_still_exports(self):
+        """Archive is a soft flag, not deletion: an unpaid bill's receipt stays evidence."""
+        e = self.env('unpaid-export-archive'); lid = self.book(e)
+        bill, _ = self.bill(e, lid)
+        saved = self.upload(e, bill, name='archived_bill_scan.jpg')[1]
+        digest = hashlib.sha256(e.get('/api/attachment/' + saved['id'])[1]).hexdigest()
+        st, result, _ = e.post('/api/payables/archive?ledger=' + lid,
+                               {'op_id': uuid.uuid4().hex, 'bill_id': bill, 'confirmed': True})
+        self.assertEqual(st, 200, result)
+        b = next(x for x in e.get('/api/payables?ledger=' + lid)[1]['items'] if x['id'] == bill)
+        self.assertEqual(b['status'], 'archived')
+        st, zbytes, _ = e.get('/export.receipts.zip?ledger=' + lid)
+        self.assertEqual(st, 200, zbytes)
+        with zipfile.ZipFile(io.BytesIO(zbytes)) as z:
+            exported = [hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist()]
+        self.assertEqual(exported, [digest], 'archive must not hide the original bill receipt')
+
     def test_export_date_range_filters_bill_receipt_and_never_duplicates_after_payment(self):
         """The bill's invoice date drives the range filter; after payment the same
         bytes appear exactly once (sha dedup between bill owner and payment entry)."""
