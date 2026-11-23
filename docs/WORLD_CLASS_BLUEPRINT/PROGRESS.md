@@ -85,3 +85,7 @@
 ### P00-M05-N02 — evidence commit 6b57a083b19c85a3ffe25fc87e2a5a66a43c1d58
 - Sealed sync, stable op IDs, voucher reservation and epoch traced; 37 sync tests OK (exit 0), no release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N02.md
+
+### P00-M05-N03 — evidence commit 72e56f1b924fdaa53ef2acf5fcab0b3fe8d55aa7
+- Camera/file/SHA receipt and signed updater adapters traced; parse check 0 bad, update checks 7/7 PASS after dependency-aware rerun, no release action
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N03.md
