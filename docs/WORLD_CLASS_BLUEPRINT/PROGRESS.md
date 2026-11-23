@@ -285,3 +285,7 @@
 ### P01-M03-N04 — evidence commit 59bb4bc3388c47bfd503e60f3135c6a153f0eba0
 - receipt SHA exact served and stored through payment reversal unlink history rows reversal_of balanced journals
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N04.md
+
+### P01-M04-N01 — evidence commit e1ac0a46a3243a732a6c996497c5b6226a95fbee
+- zero and negative rejected 400 zero changes partial 10000 full 20000 overpayment rejected balances recomputed journals balanced
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M04/P01-M04-N01.md
