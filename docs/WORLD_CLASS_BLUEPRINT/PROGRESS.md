@@ -261,3 +261,7 @@
 ### P01-M02-N02 — evidence commit a8b2366ffb51069ca450a248de2e106240a11abd
 - JPG PDF stored bill owner exact SHA bytes immutable replay idempotent zero ghost money
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N02.md
+
+### P01-M02-N03 — evidence commit 9ca6983757bfcc7516c9e0bdcf10d8029ae7ae9b
+- restart same home original JPG PDF byte identical inline viewer CSP thumbnail zero ghost money
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N03.md

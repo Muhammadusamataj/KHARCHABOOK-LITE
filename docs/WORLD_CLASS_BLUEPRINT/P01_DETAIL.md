@@ -27,7 +27,7 @@
 
 - [x] **P01-M02-N01:** Create unpaid synthetic supplier bill. Dependency: `P01-M01-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N01.md`.
 - [x] **P01-M02-N02:** Store JPG/PDF with bill-owned immutable bytes. Dependency: `P01-M02-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N02.md`.
-- [ ] **P01-M02-N03:** Restart and open original receipt in viewer. Dependency: `P01-M02-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N03.md`.
+- [x] **P01-M02-N03:** Restart and open original receipt in viewer. Dependency: `P01-M02-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N03.md`.
 - [ ] **P01-M02-N04:** Assert no fake expense/payment/journal. Dependency: `P01-M02-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
