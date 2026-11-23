@@ -81,3 +81,7 @@
 ### P00-M05-N01 — evidence commit ccfaae07bffb43a528cf9ddde89a653ad4e74a8c
 - Android rows/local store separation traced; integration 26/26 PASS (exit 0), no device or release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N01.md
+
+### P00-M05-N02 — evidence commit 6b57a083b19c85a3ffe25fc87e2a5a66a43c1d58
+- Sealed sync, stable op IDs, voucher reservation and epoch traced; 37 sync tests OK (exit 0), no release action
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N02.md
