@@ -9,6 +9,7 @@
 | D06 | Tax, multicurrency | Owner deferred | Do not implement without new choice |
 | D07 | Full inventory/PO/desktop roles | Outside currently approved core | Separate decision |
 | D08 | Every installed product increment | Existing updater + manual OS consent | Signed release gates and owner check |
+| D09 | Team ownership split (owner directive 2026-11-24) | Codex owns P02 UI/UX audit, P03 Quiet Precision 2.0 design and P04 UI implementation (only after owner-approved design and P01 gates PASS). OpenCode owns P00/P01/P05 engineering and P04 integration review, financial regression, Windows/Android compatibility and release verification. Separate branches/PRs; no overwrite; no cross-credit. | Respect boundaries; OpenCode issues marked `OPENCODE` in Issue #91; Codex tasks stay unclaimed by OpenCode |
 | R01 | Duplicate postings/invented payment | Financial corruption | HARD STOP |
 | R02 | Broken receipt SHA or missing voucher | Evidence loss | HARD STOP |
 | R03 | Update/signature/certificate mismatch | Security and update breakage | HARD STOP |
