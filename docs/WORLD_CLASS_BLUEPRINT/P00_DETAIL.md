@@ -25,7 +25,7 @@
 **Micro PASS condition:** No inferred permission  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P00-M02-N01:** Inspect full dated approval/hold-lift timeline. Dependency: `P00-M01-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N01.md`.
+- [x] **P00-M02-N01:** Inspect full dated approval/hold-lift timeline. Dependency: `P00-M01-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N01.md`.
 - [ ] **P00-M02-N02:** Compare older HOLD and latest PR state. Dependency: `P00-M02-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N02.md`.
 - [ ] **P00-M02-N03:** Separate merge/sign/publish/install authorities. Dependency: `P00-M02-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N03.md`.
 - [ ] **P00-M02-N04:** Log explicit authorization or BLOCKED_OWNER. Dependency: `P00-M02-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N04.md`.

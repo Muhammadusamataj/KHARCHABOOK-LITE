@@ -29,3 +29,7 @@
 ### P00-M01-N04 — evidence commit 6a2d51183b4905d7818a1b29f0a576a129de2a46
 - PASS: baseline pinned; 7 current disagreements recorded; release gate NOT PASS (full suite 1 error).
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N04.md
+
+### P00-M02-N01 — evidence commit cbd0f28292c29383978bc12d9a4d7b4e9643d8f8
+- PASS: latest binding decision = hold lifted 2026-11-23T05:53:45Z; permission is not proof of merge/release.
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N01.md
