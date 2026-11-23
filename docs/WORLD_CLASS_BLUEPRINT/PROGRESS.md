@@ -93,3 +93,7 @@
 ### P00-M05-N04 — evidence commit 558f2f698f03a8f7ce6648b0678343d263901a8e
 - Four read-only insight routes traced; 4 insights tests OK (exit 0), device acceptance and release remain external
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N04.md
+
+### P00-M06-N01 — evidence commit d2678500dc04f187d3f1d839ad62ee424cdbbf64
+- Stale hold/release lines identified in 5 current-status docs; read-only checker PASS (8 hold lines, 0 missing current facts), no doc correction yet
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N01.md
