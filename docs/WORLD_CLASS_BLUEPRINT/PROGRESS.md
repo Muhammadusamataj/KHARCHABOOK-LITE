@@ -269,3 +269,7 @@
 ### P01-M02-N04 — evidence commit 8a91302ca67ab2f8db3dbf38d2a2619f6f7aa33b
 - bill receipts zero ghost stages real payments preserved voucher date amount balanced journals needs-review idempotent
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N04.md
+
+### P01-M03-N01 — evidence commit b9dc547fe302e52caa9591ef47bace8a12aa8f72
+- first real part payment one settlement one expense receipt moved once original facts preserved balanced needs-review journal
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N01.md
