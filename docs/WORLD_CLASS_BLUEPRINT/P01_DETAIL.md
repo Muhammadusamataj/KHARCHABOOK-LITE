@@ -65,7 +65,7 @@
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
 - [x] **P01-M05-N01:** Reverse linked payment with receipt. Dependency: `P01-M04-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N01.md`.
-- [ ] **P01-M05-N02:** Unlink/relink through authorized correction. Dependency: `P01-M05-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N02.md`.
+- [x] **P01-M05-N02:** Unlink/relink through authorized correction. Dependency: `P01-M05-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N02.md`.
 - [ ] **P01-M05-N03:** Archive/unarchive unpaid and paid bills. Dependency: `P01-M05-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N03.md`.
 - [ ] **P01-M05-N04:** Compare original IDs/dates/hashes/history. Dependency: `P01-M05-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N04.md`.
 
