@@ -121,3 +121,7 @@
 ### P00-M07-N03 — evidence commit 7bf7927e96ac8e72665035bdd85aad213911738c
 - Read-only sensitive scan: 296 repo/2028 QA texts, 235 images; 0 EXIF, 0 image verify failures; 288 hits classified as pre-existing path/key-device/amount references; draft comments clean
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N03.md
+
+### P00-M07-N04 — evidence commit ec36dea16eb9cfb10460607aa7132f5a2fff4044
+- Hard-stop policy documented with 4 STOP triggers, sanitization-before-commit, release gates unchanged; guard forbidden-root FAIL exit 1 and scanner PASS smoke verified
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N04.md
