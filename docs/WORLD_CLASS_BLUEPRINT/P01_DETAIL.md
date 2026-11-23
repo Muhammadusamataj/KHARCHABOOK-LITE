@@ -53,7 +53,7 @@
 
 - [x] **P01-M04-N01:** Exercise zero/partial/full/overpayment cases. Dependency: `P01-M03-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M04/P01-M04-N01.md`.
 - [x] **P01-M04-N02:** Independently recompute paid/remaining. Dependency: `P01-M04-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M04/P01-M04-N02.md`.
-- [ ] **P01-M04-N03:** Check debit and credit postings balance. Dependency: `P01-M04-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M04/P01-M04-N03.md`.
+- [x] **P01-M04-N03:** Check debit and credit postings balance. Dependency: `P01-M04-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M04/P01-M04-N03.md`.
 - [ ] **P01-M04-N04:** Ensure invalid inputs cause zero changes. Dependency: `P01-M04-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M04/P01-M04-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
