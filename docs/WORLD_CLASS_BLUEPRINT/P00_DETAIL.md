@@ -38,7 +38,7 @@
 **Micro PASS condition:** Authoritative contract documented  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P00-M03-N01:** Read full current rules and master goal. Dependency: `P00-M02-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N01.md`.
+- [x] **P00-M03-N01:** Read full current rules and master goal. Dependency: `P00-M02-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N01.md`.
 - [ ] **P00-M03-N02:** Rank instructions by verified recency and explicitness. Dependency: `P00-M03-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N02.md`.
 - [ ] **P00-M03-N03:** Log contradictions against historical docs. Dependency: `P00-M03-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N03.md`.
 - [ ] **P00-M03-N04:** Publish no-regression/stop conditions. Dependency: `P00-M03-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N04.md`.
