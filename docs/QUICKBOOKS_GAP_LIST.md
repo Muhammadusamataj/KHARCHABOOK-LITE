@@ -1,10 +1,10 @@
 # QuickBooks-style gap list (Phase 2 planning)
 
-> **Current release reconciliation — 2026-11-22:** main Windows **2.7.10**, signed seq **37**, schema 12, **owner-confirmed for installation and daily use only**. 2.7.9 was owner-confirmed for install + Shared Bill paperclip/viewer; that does not cover every receipt or professional-accountant workflow. PR #74 (unpaid-bill receipt) is tested but **open/unreleased**. The dated 2026-11-20 / 2.7.1 table below remains historical; use the reconciled status table here.
+> **Current release reconciliation — 2026-11-24:** main Windows **2.7.11** (signed seq **38**) and Android **1.0.10** (code 110, signed seq **11**), both published 2026-11-23 to `KHARCHABOOK-LITE-UPDATES` and upgraded in place on the production PC and Vivo phone. Status is `released` + device-verified by OpenCode, not a blanket owner confirmation of accountant workflows. Windows 2.7.10 remains `owner-confirmed` for install + daily use only (historical). PR #74 (unpaid-bill receipt) is tested but **open/unreleased** on explicit owner hold. The four `KB_V1_APP` legacy migration tests remain SKIPPED because genuine V1 source is unavailable. The dated 2026-11-20 / 2.7.1 table below remains historical; use the reconciled status table here.
 
-**Updated engineering ownership (2026-11-22): OpenCode handles BOTH Android and Windows.** Earlier Kiro references are dated history, not active assignments. Android 1.0.9 has no newly verified APK; real-phone sync test still pending. PR #74 release hold remains unchanged.
+**Engineering ownership (confirmed 2026-11-22): OpenCode handles BOTH Android and Windows.** Earlier Kiro references are dated history, not active assignments. Android 1.0.10 has a verified signed APK on the Vivo, with read-only/controlled sync checked on-device; the full `ANDROID_SYNC_ACCEPTANCE.md` bidirectional pass is still pending. PR #74 release hold remains unchanged.
 
-## Reconciled per-area status — 2026-11-22
+## Reconciled per-area status — 2026-11-24
 
 | Area | Status now | Evidence / note |
 | --- | --- | --- |
@@ -19,19 +19,21 @@
 | Bank statement CSV import | **released 2.7.3** | Preview/confirm, evidence-only, no auto-match/posting (F3), PR #40. |
 | User roles/permissions + audit log view | **audit log released 2.7.5; roles/permissions missing** | Read-only audit log over existing history, PR #45. No desktop multi-user/role model. |
 | Multi-currency | **missing (deferred by owner)** | Owner choice M-No (2026-11-21). Do not build without new explicit approval. |
-| Android read-only summaries | **missing / OpenCode Android owner** | Not yet implemented/verified in Android 1.0.9. Owner reassigned all Windows/Android development to OpenCode on 2026-11-22; scope still follows product approvals. Reuse existing read-only Windows summary APIs where appropriate, without inventing accounting facts. |
+| Android read-only summaries | **released 1.0.10 (device-verified)** | Issue #79: Mera Hisaab, Udhaar, Party Ledger and Project Summary are READ ONLY on the Vivo, sourced from the existing encrypted Windows snapshot; no new postings or invented balances. Windows counterpart released in 2.7.11. OpenCode owns both platforms; full bidirectional/retry sync acceptance is still pending an owner-run pass. Evidence: `docs/ANDROID_READONLY_INSIGHTS_EVIDENCE.md`, issue #83 comment `7107688391`. |
 | Per-entry "paid from" review in Summary | **released 2.7.8** | PR #61 merged: Mera Hisaab lets owner confirm unresolved Cash/Bank sources one by one; unresolved details are not guessed. |
 | Shared bill (multiple items, one physical receipt + grouping saved entries) | **released 2.7.8, viewer fix 2.7.9; limited owner-confirmed** | PRs #60/#62/#65 support exact group membership and safe ungroup; PR #70 fixes paperclip/viewer and upload for groups with no receipt yet. Owner confirmed clip/viewer in 2.7.9, not all uploads. |
 
 | Simple unpaid/part-paid supplier purchases | **released 2.7.8** | PR #63 reuses the existing payable-bill and settlement engine, with only actual payments as register evidence; no automatic invented liability from historical expenses. |
 | Original receipt when supplier bill is fully unpaid | **addressed in PR #74 — tested, OPEN / UNRELEASED** | Windows 2.7.10 still has the ordinary-form guard; PR #74 (`ff6bd19` + `96a4b35`) stores the receipt with owner `bill:<id>` and auto-attaches it on the first real payment. No fake expense/payment/journal. Receipts ZIP export + date-range filter and reversal/unlink trace covered by focused tests. Not in any released build; owner said keep in PR. |
-| Accountant handover / Android phone verification | **partial** | `test_accountant_handover.py` (disposable) ties one bill → receipt → part payment → ledger/TB/P&L/BS → voucher/date → receipt SHA → review flags; professional reports have release Sandbox evidence but have not been professionally reviewed on real data. Android 1.0.9 real-phone sync remains pending — see `docs/ANDROID_SYNC_ACCEPTANCE.md` (Kiro). |
+| Accountant handover / Android phone verification | **partial** | `test_accountant_handover.py` (disposable) ties one bill → receipt → part payment → ledger/TB/P&L/BS → voucher/date → receipt SHA → review flags; professional reports have release Sandbox evidence but have not been professionally reviewed on real data. Android 1.0.10 read-only/controlled sync passed on the Vivo on 2026-11-23; the full checklist in `docs/ANDROID_SYNC_ACCEPTANCE.md` still needs an owner-run pass. |
 
 Design rule unchanged: the owner keeps making simple entries; the app builds accounting automatically and asks in plain words only when essential; full accountant detail stays available for professionals. The central principle is recorded in `docs/MASTER_GOAL.md`. This document is planning only — do **not** build from it until the owner picks items.
 
 **Design rule for every future item (Rule 2):** the owner keeps making simple entries; the app builds the accounting automatically and only asks, in plain words, when something is truly needed. Full accountant detail stays available for professionals (for example via a Settings/advanced view), without changing existing simple flows.
 
 Status meanings: **Exists** = implemented and usable in source; **Partial** = some building blocks exist but the full QuickBooks-style capability is not complete; **Missing** = no feature implementation found in source.
+
+> **Historical 2026-11-20 inventory below.** It was written before F1–F6, Shared Bill, read-only insights and the Android 1.0.10 release; the reconciled table above is authoritative. In particular, its "Kiro"/"not in this repo scope" notes are superseded by the owner's 2026-11-22 OpenCode ownership direction.
 
 | Area | Status | Code evidence (file / function or surface) | Suggested order (fits Rule 2) / notes |
 |---|---|---|---|
@@ -57,7 +59,7 @@ Status meanings: **Exists** = implemented and usable in source; **Partial** = so
 5. **Estimates/quotations → invoices** implemented/tested on `codex/windows-estimates-to-invoices` (unreleased).
 6. **Audit log view** (read-only over existing history) — implemented/tested on `codex/windows-audit-log-view` (unreleased) before any broader roles/permissions.
 7. **Larger/decision-heavy areas** (inventory & POs, tax, payroll, multi-currency) — only with owner choices and separate additive plans.
-8. **Android read-only summaries** — coordinate with Kiro.
+8. **Android read-only summaries** — released in 1.0.10 and device-verified; only the formal bidirectional sync acceptance remains. Items 1–7 above are all released (F1–F6 and Shared Bill lineage); this numbered list is a historical build order, not a current to-do queue.
 
 ## Verification notes
 
