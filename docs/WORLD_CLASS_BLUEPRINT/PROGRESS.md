@@ -245,3 +245,7 @@
 ### P01-M01-N02 — evidence commit 6e4200b0064f05a027ff78d8702e4cbdc66dddb5
 - hold-lift=final review+conditional inclusion not proof of merge/release; fresh isolated worktree kb-p01-m01-pr74 @93eaff01 clean; PR74 not merged (N03); prior integration worktree observe-only; 3 harness self-FAILs recorded
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N02.md
+
+### P01-M01-N03 — evidence commit 9a677c02aeb776c855ea35dbe6d68f06567d201d
+- local review merge d50294e tree 907170b0 equals N01 clean prediction; 0 conflicts; 9 PR-authored files only; no push/PR-merge/release; 2 harness self-FAILs recorded
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N03.md
