@@ -257,3 +257,7 @@
 ### P01-M02-N01 — evidence commit de8ecd572a4f47a0a284f48df0cd954ba13698be
 - unpaid synthetic bill owner exact zero expenses payments extra journals balanced liability one op-id retry idempotent
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N01.md
+
+### P01-M02-N02 — evidence commit a8b2366ffb51069ca450a248de2e106240a11abd
+- JPG PDF stored bill owner exact SHA bytes immutable replay idempotent zero ghost money
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N02.md
