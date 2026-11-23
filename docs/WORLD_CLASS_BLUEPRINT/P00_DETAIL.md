@@ -105,7 +105,7 @@
 
 - [x] **P00-M08-N01:** Run full Python suites on disposable new database. Dependency: `P00-M07-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N01.md`.
 - [x] **P00-M08-N02:** Run no-Relay phone sync regression tests. Dependency: `P00-M08-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N02.md`.
-- [ ] **P00-M08-N03:** Save commands/exits/counts and genuine V1 skip reasons. Dependency: `P00-M08-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N03.md`.
+- [x] **P00-M08-N03:** Save commands/exits/counts and genuine V1 skip reasons. Dependency: `P00-M08-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N03.md`.
 - [ ] **P00-M08-N04:** Log existing failures before making changes. Dependency: `P00-M08-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.

@@ -133,3 +133,7 @@
 ### P00-M08-N02 — evidence commit cf1e909be5309dd432ce41746f22c86325d045be
 - No-Relay sync subset on fresh disposable home: 37 tests OK, exit 0; guard PASS; Relay classes never run
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N02.md
+
+### P00-M08-N03 — evidence commit bf90051f7c423e938883d889cf27271f9679a893
+- Baseline checker 12/12 PASS after 2 recorded harness bugs: 233/4-skips full, 37 sync, 4 genuine KB_V1_APP skip reasons matched source
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N03.md
