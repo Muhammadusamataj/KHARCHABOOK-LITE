@@ -205,3 +205,7 @@
 ### P00-M12-N04 — evidence commit cc28f5df03ba2b21a53bc0f30bf9b7c880e20af9
 - 12 allowlisted disposable dirs/51 files removed; 7 evidence fixtures SHA-stable; no out-of-scope deletion; C 24.441/J 112.688 GiB free; repo clean
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N04.md
+
+### P00-M13-N01 — evidence commit b13e1c5ba12182f699a7ee1ebf4023acbd37bcba
+- 26 claims source-matched across 9 docs+app.py; 22 modules present; 5 deferrals confirmed; Win2.7.11 seq38/Android1.0.10 seq11 released+device-verified, owner-confirmed only 2.7.10
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N01.md
