@@ -185,3 +185,7 @@
 ### P00-M11-N03 — evidence commit befebbde12adbc6a7219193b62ee53ce9755f12b
 - Real restore + fresh merge + overlap merge PASS: 5/2/2 records, stable fields, receipt SHA exact, idempotent, local row preserved, no duplicate posting
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N03.md
+
+### P00-M11-N04 — evidence commit 282d5cff2d05910433afcdf92066033e7251f06a
+- Source-backed rollback procedure; real preflight->bad-change->undo drill exact rows+SHA, empty-DB guard, 10/10 doc claims; version rollback documented only, not run
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N04.md
