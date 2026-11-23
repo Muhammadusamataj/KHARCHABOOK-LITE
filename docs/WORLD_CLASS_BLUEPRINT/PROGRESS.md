@@ -73,3 +73,7 @@
 ### P00-M04-N03 — evidence commit 40d1b53219d5c8a5caa0d0871cf040745745df94
 - Receipt/project attachment owners and backup/sync hash integrity traced; 30 attachment/history tests OK (exit 0), no release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N03.md
+
+### P00-M04-N04 — evidence commit c590506aa38c9030b0f4ae852bc6aa53a94b2f61
+- Exact 29 unit/38 e2e ownership mapped; roadmap full suite 233 tests OK (skipped 4, exit 0), no release action
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N04.md
