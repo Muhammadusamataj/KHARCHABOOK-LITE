@@ -25,3 +25,7 @@
 ### P00-M01-N03 — evidence commit aa294b8748fa2c179a49607910d87d5f13d6bf2c
 - PASS: installed evidence recorded separately; no owner confirmation inferred for 2.7.11; no device touched.
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N03.md
+
+### P00-M01-N04 — evidence commit 6a2d51183b4905d7818a1b29f0a576a129de2a46
+- PASS: baseline pinned; 7 current disagreements recorded; release gate NOT PASS (full suite 1 error).
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N04.md
