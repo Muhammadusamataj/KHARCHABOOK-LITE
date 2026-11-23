@@ -265,3 +265,7 @@
 ### P01-M02-N03 — evidence commit 9ca6983757bfcc7516c9e0bdcf10d8029ae7ae9b
 - restart same home original JPG PDF byte identical inline viewer CSP thumbnail zero ghost money
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N03.md
+
+### P01-M02-N04 — evidence commit 8a91302ca67ab2f8db3dbf38d2a2619f6f7aa33b
+- bill receipts zero ghost stages real payments preserved voucher date amount balanced journals needs-review idempotent
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N04.md
