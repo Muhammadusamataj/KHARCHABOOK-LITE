@@ -149,3 +149,7 @@
 ### P00-M09-N02 — evidence commit 4f231d04072dfc4cfe9e5c8737f71866c0a0ce00
 - Five synthetic before screenshots (1280x720 light/dark, 480x800) with viewport manifest; 3 harness FAILs recorded; final capture PASS 5/5, 0 page errors
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N02.md
+
+### P00-M09-N03 — evidence commit fe82bc75db50203df3b76527434400dd55c8e0fc
+- Keyboard shortcuts/unsaved draft and Save & New/Quick Entry flows PASS on fresh disposable Edge fixtures; 1 harness fixture-date FAIL recorded and fixed; no source change
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N03.md
