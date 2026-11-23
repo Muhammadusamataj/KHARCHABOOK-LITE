@@ -53,3 +53,7 @@
 ### P00-M03-N02 — evidence commit 1a699f21df0a496037c1b875b63a223bc0b44fe9
 - PASS: latest owner directives rank first; D09 narrows older ownership note; stale statuses demoted.
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N02.md
+
+### P00-M03-N03 — evidence commit 4c734b46df363604c0c6f279a678ff6523b9156c
+- PASS: 12 contradictions logged with exact lines; no historical doc overwritten.
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N03.md
