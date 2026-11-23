@@ -49,3 +49,7 @@
 ### P00-M03-N01 — evidence commit 7f2b96da7de4baf0a75bf960d0c3e4e6b4d807fe
 - PASS: AGENTS and MASTER_GOAL read in full with SHA; stale sections flagged for ranking.
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N01.md
+
+### P00-M03-N02 — evidence commit 1a699f21df0a496037c1b875b63a223bc0b44fe9
+- PASS: latest owner directives rank first; D09 narrows older ownership note; stale statuses demoted.
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N02.md
