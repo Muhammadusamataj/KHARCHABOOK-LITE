@@ -78,7 +78,7 @@
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
 - [x] **P00-M06-N01:** Identify dated status lines stale versus latest releases. Dependency: `P00-M05-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N01.md`.
-- [ ] **P00-M06-N02:** Record released/device/owner/accountant evidence separately. Dependency: `P00-M06-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N02.md`.
+- [x] **P00-M06-N02:** Record released/device/owner/accountant evidence separately. Dependency: `P00-M06-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N02.md`.
 - [ ] **P00-M06-N03:** Prepare additive correction without deleting history. Dependency: `P00-M06-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N03.md`.
 - [ ] **P00-M06-N04:** Link conflicts to decision register. Dependency: `P00-M06-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N04.md`.
 

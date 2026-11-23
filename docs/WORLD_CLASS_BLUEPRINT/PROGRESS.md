@@ -97,3 +97,7 @@
 ### P00-M06-N01 — evidence commit d2678500dc04f187d3f1d839ad62ee424cdbbf64
 - Stale hold/release lines identified in 5 current-status docs; read-only checker PASS (8 hold lines, 0 missing current facts), no doc correction yet
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N01.md
+
+### P00-M06-N02 — evidence commit 784393120c639182453a7eae2e402eada48bf300
+- Released/device/owner/accountant evidence separated; 10/10 classification checks PASS, no status upgrade or release action
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N02.md
