@@ -117,3 +117,7 @@
 ### P00-M07-N02 — evidence commit 09cd468fc691385d40415ae55165a489a4fd231a
 - Fail-closed path guard added with 9 aliases/home/device/signing checks; matrix 16/16 PASS, 1 reparse SKIP, first harness bug FAIL recorded
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N02.md
+
+### P00-M07-N03 — evidence commit 7bf7927e96ac8e72665035bdd85aad213911738c
+- Read-only sensitive scan: 296 repo/2028 QA texts, 235 images; 0 EXIF, 0 image verify failures; 288 hits classified as pre-existing path/key-device/amount references; draft comments clean
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N03.md
