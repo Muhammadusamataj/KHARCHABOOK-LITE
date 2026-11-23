@@ -1,0 +1,80 @@
+{
+  "schema": "kharchabook-world-class-roadmap-v1",
+  "authoring_date": "2026-11-24",
+  "base_sha": "a7e40b2249c23a95ea760719957df1cfb89e3be3",
+  "total_micro": 112,
+  "total_nano": 448,
+  "verified_nano": 0,
+  "next_task": "P00-M01-N01",
+  "status_options": [
+    "TODO",
+    "IN_PROGRESS",
+    "VERIFIED",
+    "FAILED",
+    "BLOCKED_OWNER",
+    "BLOCKED_ENV"
+  ],
+  "phases": [
+    {
+      "phase": "P00",
+      "name": "Verified baseline, inventory, decisions and execution safety",
+      "micro_total": 14,
+      "nano_total": 56,
+      "verified": 0,
+      "blocked": 0,
+      "status": "TODO",
+      "last_evidence": null
+    },
+    {
+      "phase": "P01",
+      "name": "Financial safety, PR #74, Android sync and accountant readiness",
+      "micro_total": 18,
+      "nano_total": 72,
+      "verified": 0,
+      "blocked": 0,
+      "status": "TODO",
+      "last_evidence": null
+    },
+    {
+      "phase": "P02",
+      "name": "Exhaustive screen, task, accessibility and market UX audit",
+      "micro_total": 18,
+      "nano_total": 72,
+      "verified": 0,
+      "blocked": 0,
+      "status": "TODO",
+      "last_evidence": null
+    },
+    {
+      "phase": "P03",
+      "name": "Quiet Precision 2.0 full design system and reviewable prototypes",
+      "micro_total": 18,
+      "nano_total": 72,
+      "verified": 0,
+      "blocked": 0,
+      "status": "TODO",
+      "last_evidence": null
+    },
+    {
+      "phase": "P04",
+      "name": "Minimal reversible Windows and Android UX implementation",
+      "micro_total": 25,
+      "nano_total": 100,
+      "verified": 0,
+      "blocked": 0,
+      "status": "TODO",
+      "last_evidence": null
+    },
+    {
+      "phase": "P05",
+      "name": "Independent QA, repeated signed releases, owner and accountant signoff",
+      "micro_total": 19,
+      "nano_total": 76,
+      "verified": 0,
+      "blocked": 0,
+      "status": "TODO",
+      "last_evidence": null
+    }
+  ],
+  "note": "Plan creation does not execute or pass any engineering task."
+}

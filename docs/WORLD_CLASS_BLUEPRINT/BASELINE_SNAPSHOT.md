@@ -1,0 +1,4 @@
+# Recorded source evidence, not tests performed by plan creation
+Source head at authoring: `a7e40b2249c23a95ea760719957df1cfb89e3be3`. Tracker records Windows 2.7.11, signed seq38, data format12, public and installed/device-verified. Android 1.0.10, code110, signed seq11, public and installed/device-verified. Four read-only phone insights and one controlled Windows→phone sync check recorded. Full owner-run bidirectional/second-sync/retry acceptance remains pending. PR #74 unpaid bill receipt source tested but open, later hold-lift statement conflicts with old HOLD docs. Qualified accountant real-book sign-off pending. Four authentic V1 migration tests skipped without genuine KB_V1_APP. Tax and multicurrency deferred. Full inventory valuation, PO and desktop roles are separate owner decisions.
+
+Reverify all claims from current `main`, `docs/TRACKER.md`, public signed feed, PR #74, and `docs/ANDROID_SYNC_ACCEPTANCE.md` before code, release or installed-app actions.
