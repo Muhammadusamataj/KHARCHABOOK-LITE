@@ -153,3 +153,7 @@
 ### P00-M09-N03 — evidence commit fe82bc75db50203df3b76527434400dd55c8e0fc
 - Keyboard shortcuts/unsaved draft and Save & New/Quick Entry flows PASS on fresh disposable Edge fixtures; 1 harness fixture-date FAIL recorded and fixed; no source change
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N03.md
+
+### P00-M09-N04 — evidence commit 3ca6c27313703f34aa912d4f5d20138e3d4d5236
+- 3/3 e2e cases PASS: financial guards, simulated 503/attachment recovery, timed task path 1497ms; 0 page errors; no source change
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N04.md
