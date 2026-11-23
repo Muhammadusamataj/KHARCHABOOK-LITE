@@ -41,7 +41,7 @@
 - [x] **P01-M03-N01:** Settle first real part-payment in synthetic book. Dependency: `P01-M02-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N01.md`.
 - [x] **P01-M03-N02:** Check original receipt transfers to right settlement. Dependency: `P01-M03-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N02.md`.
 - [x] **P01-M03-N03:** Replay same op ID without duplicates. Dependency: `P01-M03-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N03.md`.
-- [ ] **P01-M03-N04:** Verify SHA and full audit trail. Dependency: `P01-M03-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N04.md`.
+- [x] **P01-M03-N04:** Verify SHA and full audit trail. Dependency: `P01-M03-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 

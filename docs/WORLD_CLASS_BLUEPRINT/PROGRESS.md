@@ -281,3 +281,7 @@
 ### P01-M03-N03 — evidence commit 5ad7f2264ac77de9a06def2c8cd7187115920ac6
 - same op id replay identical zero changes conflicting id http 400 distinct op one new posting receipt sha unchanged
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N03.md
+
+### P01-M03-N04 — evidence commit 59bb4bc3388c47bfd503e60f3135c6a153f0eba0
+- receipt SHA exact served and stored through payment reversal unlink history rows reversal_of balanced journals
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N04.md
