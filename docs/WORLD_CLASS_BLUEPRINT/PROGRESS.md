@@ -173,3 +173,7 @@
 ### P00-M10-N04 — evidence commit fbe43fd99aef18be349cfce87e5f92d1f9232804
 - Truthful matrix: host 26+7+20 PASS, bundle/capsync PASS; native compile BLOCKED_ENV (JDK21 absent, no source weaken); emulator/device/release SKIP & owner-gated
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N04.md
+
+### P00-M11-N01 — evidence commit 160047c904fe611fa4fa01f25857be7b38aa0329
+- Seeded disposable DB: 2 ledgers/5 expenses/2 receipts, stable IDs/vouchers, qty/rate/discount, exact receipt SHA verified; harness bugs fixed honestly; no live data/keys/devices
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N01.md
