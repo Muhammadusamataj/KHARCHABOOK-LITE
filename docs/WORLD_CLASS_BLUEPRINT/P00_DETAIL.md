@@ -90,7 +90,7 @@
 **Micro PASS condition:** Zero live/test path overlap  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P00-M07-N01:** Document exact excluded production paths and aliases. Dependency: `P00-M06-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N01.md`.
+- [x] **P00-M07-N01:** Document exact excluded production paths and aliases. Dependency: `P00-M06-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N01.md`.
 - [ ] **P00-M07-N02:** Create path-isolation guard for disposable tests. Dependency: `P00-M07-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N02.md`.
 - [ ] **P00-M07-N03:** Inspect artifacts/screenshots/logs for sensitive facts. Dependency: `P00-M07-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N03.md`.
 - [ ] **P00-M07-N04:** Document hard-stop if guard or sanitization fails. Dependency: `P00-M07-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N04.md`.

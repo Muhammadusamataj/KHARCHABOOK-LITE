@@ -109,3 +109,7 @@
 ### P00-M06-N04 — evidence commit d84a1176a8ac56e0f051582d51b44293cf932a51
 - All 12 conflicts and 10 stale lines linked to real D/R register IDs; read-only checker PASS, no history deleted
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N04.md
+
+### P00-M07-N01 — evidence commit 3f6916484e8b00ae952491164012009cbdbf9ba7
+- Exact 9 excluded paths/aliases documented; preflight PASS (3 forbidden paths, junction, synthetic overlap NONE), checker 9/9 aliases PASS after 2 recorded script bugs
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N01.md
