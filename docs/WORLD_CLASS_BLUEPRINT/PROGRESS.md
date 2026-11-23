@@ -189,3 +189,7 @@
 ### P00-M11-N04 — evidence commit 282d5cff2d05910433afcdf92066033e7251f06a
 - Source-backed rollback procedure; real preflight->bad-change->undo drill exact rows+SHA, empty-DB guard, 10/10 doc claims; version rollback documented only, not run
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N04.md
+
+### P00-M12-N01 — evidence commit 440903a4e71baefc83186b7b187dd3284124c604
+- C: 24.441 GiB free (WMI/PSDrive/shutil agree) >=3 GB; J: 112.686 GiB; Sandbox+NSIS present; no cleanup/build/TEMP change
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N01.md
