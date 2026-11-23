@@ -137,3 +137,7 @@
 ### P00-M08-N03 — evidence commit bf90051f7c423e938883d889cf27271f9679a893
 - Baseline checker 12/12 PASS after 2 recorded harness bugs: 233/4-skips full, 37 sync, 4 genuine KB_V1_APP skip reasons matched source
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N03.md
+
+### P00-M08-N04 — evidence commit 35aceb1c59a91a93241d131e2ff1d3ce094cda2f
+- Existing failure baseline logged: 0 current error markers; isolated CSRF, performance and template-durability reruns all PASS; historical issues documented, no source change
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N04.md
