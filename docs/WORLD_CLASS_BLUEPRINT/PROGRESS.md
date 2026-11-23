@@ -249,3 +249,7 @@
 ### P01-M01-N03 — evidence commit 9a677c02aeb776c855ea35dbe6d68f06567d201d
 - local review merge d50294e tree 907170b0 equals N01 clean prediction; 0 conflicts; 9 PR-authored files only; no push/PR-merge/release; 2 harness self-FAILs recorded
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N03.md
+
+### P01-M01-N04 — evidence commit 63ea024c3e18827fdbe76b64f24b98483adb8f3b
+- raw diff-check 47 CRLF artifacts 0 real spaces; cr-at-eal clean with gate selftest teeth proven; 35 pytest pass; no push
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N04.md
