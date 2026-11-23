@@ -181,7 +181,7 @@
 **Micro PASS condition:** Start/resume independently reproducible  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P00-M14-N01:** Validate nano IDs and dependency graph. Dependency: `P00-M13-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M14/P00-M14-N01.md`.
+- [x] **P00-M14-N01:** Validate nano IDs and dependency graph. Dependency: `P00-M13-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M14/P00-M14-N01.md`.
 - [ ] **P00-M14-N02:** Select next unblocked task and ownership. Dependency: `P00-M14-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M14/P00-M14-N02.md`.
 - [ ] **P00-M14-N03:** Document evidence folder naming and PR format. Dependency: `P00-M14-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M14/P00-M14-N03.md`.
 - [ ] **P00-M14-N04:** Publish initial Roman Urdu checkpoint. Dependency: `P00-M14-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M14/P00-M14-N04.md`.

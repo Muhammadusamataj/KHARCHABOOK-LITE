@@ -221,3 +221,7 @@
 ### P00-M13-N04 — evidence commit 1b5962637c3d77c72e636b565a31d0278db2e171
 - 7 deferral claims source-matched; D06 owner deferred no new choice; T-No/M-No 2026-11-21 intact; 37 win py modules no tax impl; out of phone acceptance scope
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N04.md
+
+### P00-M14-N01 — evidence commit f5db275f4ab2d48c0e5c598d2e11c5fdee16bcee
+- 448 unique canonical IDs; linear chain 447 edges; 0 cycles; 112 micros/6 phases; verified prefix 52; next P00-M14-N01; both validators exit 0; harness self-FAIL recorded honestly
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M14/P00-M14-N01.md
