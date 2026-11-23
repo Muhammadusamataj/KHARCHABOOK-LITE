@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process'; import { createInterface } from 'node:readline'; import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url'; import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 const here = dirname(fileURLToPath(import.meta.url)), [py, win, pwDir, srcRoot] = process.argv.slice(2);
 const { chromium } = createRequire(import.meta.url)(resolve(pwDir));
 const root = srcRoot ? resolve(srcRoot) : resolve(here, '..'), port = 18993;
@@ -33,6 +33,18 @@ const offline = on => fetch(`http://127.0.0.1:${port}/offline?on=${on ? 1 : 0}`)
 let n = 0, failed = false, captured = false, photoChecked = false;
 const photoOnly = process.env.KB_ANDROID_PHOTO_ONLY === '1';
 const t = async (name, fn) => { if (failed || photoChecked || (captured && process.env.KB_ANDROID_CAPTURE_ONLY === '1')) return; try { await fn(); assert.deepEqual(errors, [], 'script errors'); n++; console.log('PASS  ' + name); } catch (e) { failed = true; console.log('FAIL  ' + name + '\n      ' + String(e.message || e).split('\n').slice(0, 6).join('\n      ')); } };
+const insightDir = process.env.KB_ANDROID_INSIGHT_CAPTURE_DIR ? resolve(process.env.KB_ANDROID_INSIGHT_CAPTURE_DIR) : '';
+if (insightDir) mkdirSync(insightDir, { recursive: true });
+const shot = async name => { if (insightDir) await page.screenshot({ path: join(insightDir, name + '.png'), animations: 'disabled', fullPage: true }); };
+const captureBoth = async name => {
+  if (!insightDir) return;
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.waitForTimeout(120);
+    await shot(name + '-' + scheme);
+  }
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+};
 
 await page.goto(`http://127.0.0.1:${port}/`); await page.waitForSelector('#hSet');
 await t('start screen when not paired', async () => { assert.match(await text(), /Not paired with a computer/); assert.match(await text(), /No registers yet/); });
@@ -314,5 +326,126 @@ await t('register search: leaving during typing keeps the next screen intact', a
   await page.waitForSelector('#lQ');
   assert.equal(await page.inputValue('#lQ'), '');
 });
+await t('issue #79: read-only Mera Hisaab, Udhaar, Party Ledger and Project Summary from Windows facts', async () => {
+  const rs = n => 'Rs ' + Math.round(Number(n) || 0).toLocaleString('en-PK');
+  const op = () => randomUUID().replaceAll('-', '');
+  if (await page.locator('#lBack').count()) { await page.click('#lBack'); await page.waitForSelector('#hSet'); }
+
+  // Disposable books: one new plot, one expense, one supplier bill with a part payment.
+  const insightLedger = (await pc('POST', '/api/ledgers', { name: 'Insights Demo Plot', type: 'plot', opening: 0 })).id;
+  assert.ok((await pc('POST', '/api/expenses', { ledger_id: insightLedger, date: '2026-11-10', description: 'Demo timber', amount: 45000, voucher: 'V-INS-1', category: 'Material' })).id);
+  const bill = await pc('POST', '/api/payables?ledger=' + insightLedger, {
+    op_id: op(), party: 'Alam Timber', reference: 'BILL-79', description: 'Seasonal timber',
+    invoice_date: '2026-11-11', amount: 30000,
+  });
+  assert.equal(bill.error, undefined, JSON.stringify(bill));
+  const paid = await pc('POST', '/api/payables/settle?ledger=' + insightLedger, {
+    op_id: op(), bill_id: bill.bill_id,
+    expense: { date: '2026-11-12', description: 'Part payment to Alam Timber', amount: 12000, voucher: 'V-INS-2', category: 'Material' },
+  });
+  assert.equal(paid.error, undefined, JSON.stringify(paid));
+
+  const before = await pc('GET', '/api/ledger/' + insightLedger);
+  const summary = await pc('GET', '/api/accounting/summary');
+  const bills = (await pc('GET', '/api/payables?ledger=' + insightLedger)).items;
+  const project = await pc('GET', '/api/accounting/project-report?ledger=' + insightLedger + '&from=2026-11-01&to=2026-11-30');
+  const outstanding = bills.filter(b => b.status === 'partial' || b.status === 'unpaid').reduce((sum, b) => sum + (b.outstanding || 0), 0);
+  assert.equal(outstanding, 18000);
+
+  await page.click('#syncBtn'); await upToDate();
+  await page.waitForSelector('#qbInsightMenu');
+  assert.deepEqual(await page.locator('#qbInsightMenu [data-go]').evaluateAll(els => els.map(e => e.dataset.go)), ['hisab', 'udhaar', 'party', 'projects']);
+  assert.match(await text('#qbInsightMenu'), /Mera Hisaab[\s\S]*Udhaar[\s\S]*Party Ledger[\s\S]*Project Summary/);
+  await captureBoth('01-home-financial-views');
+
+  const refreshCurrent = async expected => {
+    await page.waitForSelector('#iRefresh'); await page.click('#iRefresh');
+    if (expected) await page.waitForFunction(x => (document.querySelector('#app')?.innerText || '').includes(x), expected, { timeout: 20000 });
+    await settle();
+  };
+  const open = async (name, expected) => {
+    await page.click(`[data-go="${name}"]`);
+    await page.waitForSelector('#iRefresh');
+    await refreshCurrent(expected);
+  };
+  const noPostingControls = async () => {
+    const labels = await page.locator('#app button:not([disabled])').evaluateAll(els => els.map(e => e.textContent.trim()));
+    assert.ok(!labels.some(l => /\b(save|settle|post|pay now|edit|delete)\b/i.test(l)), 'read-only screens expose no posting controls: ' + labels.join(' | '));
+  };
+
+  await open('hisab', rs(summary.register_total));
+  const hisabText = await text();
+  assert.match(hisabText, /Mera Hisaab/);
+  assert.match(hisabText, /Read-only Windows snapshot/);
+  assert.match(hisabText, /Last synced/);
+  assert.match(hisabText, /Windows data/);
+  assert.match(hisabText, /cash \/ bank/i);
+  assert.equal(await page.locator('#iFresh').count(), 1);
+  await noPostingControls();
+  await captureBoth('02-mera-hisab');
+  await page.fill('#hFrom', '2026-11-01'); await page.fill('#hTo', '2026-11-30'); await page.click('#hApply');
+  // The filter itself must fetch the period snapshot from Windows; no manual Refresh here.
+  await page.waitForFunction(() => document.querySelector('#hFrom')?.value === '2026-11-01'
+    && /Windows period report/.test(document.querySelector('#app')?.innerText || ''), null, { timeout: 20000 });
+  assert.ok((await text()).includes(rs(project.totals.expenses)));
+  await captureBoth('03-mera-hisab-period');
+  await page.click('#iBack'); await page.waitForSelector('#hSet');
+
+  await open('udhaar', rs(outstanding));
+  const udhaarText = await text();
+  for (const part of ['Alam Timber', 'BILL-79', rs(30000), rs(12000), rs(18000)]) assert.ok(udhaarText.includes(part), part);
+  assert.match(udhaarText, /partial/i);
+  await noPostingControls();
+  await captureBoth('04-udhaar');
+  await page.click('#iBack'); await page.waitForSelector('#hSet');
+
+  await page.click('[data-go="party"]');
+  await refreshCurrent('Alam Timber');
+  await page.fill('#pSearch', 'Alam'); await settle();
+  assert.equal(await page.locator('#pList [data-party]').count(), 1, 'supplier search filters the list');
+  await page.fill('#pSearch', ''); await settle();
+  await captureBoth('05-party-ledger-list');
+  await page.locator('#pList [data-party]').first().click();
+  await page.waitForSelector('#pQ');
+  await page.waitForFunction(() => /BILL-79/.test(document.querySelector('#app')?.innerText || ''), null, { timeout: 20000 });
+  const ledgerText = await text();
+  for (const part of ['Alam Timber', 'BILL-79', 'running']) assert.ok(ledgerText.toLowerCase().includes(part.toLowerCase()), part);
+  assert.ok((await page.locator('#pRows .item').count()) >= 2, 'bill and payment rows are both present');
+  await page.fill('#pQ', 'BILL-79'); await settle();
+  assert.equal(await page.locator('#pRows .item').count(), 1, 'voucher search narrows the history');
+  await page.fill('#pQ', ''); await settle();
+  await page.selectOption('#pKind', 'bill'); await settle();
+  assert.equal(await page.locator('#pRows .item').count(), 1, 'type filter narrows the history');
+  await page.selectOption('#pKind', ''); await settle();
+  await noPostingControls();
+  await captureBoth('06-party-ledger-detail');
+  await page.click('#iBack'); await page.waitForSelector('#hSet');
+
+  await open('projects', rs(project.totals.expenses));
+  const projectsText = await text();
+  assert.match(projectsText, /Project Summary/);
+  assert.match(projectsText, /insights demo plot/i);
+  assert.match(projectsText, /Expenses/);
+  await noPostingControls();
+  await captureBoth('07-project-summary');
+  await page.fill('#jFrom', '2026-11-01'); await page.fill('#jTo', '2026-11-30'); await page.click('#jApply');
+  await page.waitForFunction(() => document.querySelector('#jFrom')?.value === '2026-11-01'
+    && /insights demo plot/i.test(document.querySelector('#app')?.innerText || ''), null, { timeout: 20000 });
+  assert.ok((await text()).includes(rs(project.totals.expenses)));
+  await captureBoth('08-project-summary-period');
+
+  await offline(true);
+  await page.click('#iRefresh');
+  await page.waitForSelector('#iStale');
+  assert.match(await text('#iStale'), /Offline/);
+  assert.ok((await text()).includes(rs(project.totals.expenses)), 'last verified Windows figures stay visible offline');
+  await captureBoth('09-projects-offline-stale');
+  await offline(false);
+  await page.click('#iRefresh');
+  await page.waitForSelector('#iFresh', { timeout: 20000 });
+
+  assert.deepEqual(await pc('GET', '/api/ledger/' + insightLedger), before, 'read-only views never changed Windows records');
+});
+
 console.log(failed ? '\nSTOPPED AT FIRST FAILURE' + (errors.length ? '\n  script errors: ' + errors.join(' | ') : '') : `\nALL ${n} PASSED`);
 await browser.close(); srv.stdin.write('quit\n'); srv.stdin.end(); prev.kill(); setTimeout(() => { try { srv.kill(); } catch (e) {} process.exit(failed ? 1 : 0); }, 400);

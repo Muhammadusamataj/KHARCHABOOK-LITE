@@ -2,6 +2,7 @@ import { purchaseGross, reviewAmount } from './core/rate_basis.js';
 // KharchaBook Lite for Android — screens. All data comes from the phone's own database (src/core/store.js).
 import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
 import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED } from './core/sync.js';
+import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from './core/insights.js';
 import { verifyManifest, selectRelease, checkApk, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
 import { b64, unb64, sha256Hex } from './core/crypto.js';
@@ -11,6 +12,7 @@ import { unzipSync } from 'fflate';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => 'Rs ' + Math.round(Number(n) || 0).toLocaleString('en-PK');
+const moneyOrUnknown = (n, unknown = 'Not known') => n === null || n === undefined ? unknown : money(n);
 const dmy = d => { const [y, m, dd] = String(d || '').split('-'); return y ? `${dd}/${m}/${y}` : ''; };
 const ago = iso => { if (!iso) return 'never'; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return dmy(iso.slice(0, 10)); };
 const I = {
@@ -24,14 +26,17 @@ function sheet(html) { if (previewObjectUrl) { URL.revokeObjectURL(previewObject
 function closeSheet() { if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); $('#cfYes', s).onclick = () => { closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
 const go = (name, p = {}) => { route = { name, ...p }; render(); window.scrollTo(0, 0); };
-async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
+async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
 async function syncNow(manual) {
   const st = await engine.state(); if (!st.paired) { if (manual) toast('Pair this phone with the computer first.', true); return; }
   lastAuto = Date.now(); const p = engine.sync(); refreshBar(); const r = await p;
   if (manual) toast(r.ok ? 'Up to date with the computer' : r.error, !r.ok);
-  if (['home', 'ledger', 'settings'].includes(route.name) && !$('#layer').firstChild) render(); else refreshBar();
+  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects'];
+  const canRender = () => views.includes(route.name) && !$('#layer').firstChild;
+  if (r.ok) refreshAllSnapshots(store, engine).then(() => { if (canRender()) render(); }).catch(() => {});
+  if (canRender()) render(); else refreshBar();
 }
 const autoSync = () => { if (Date.now() - lastAuto > 20000) syncNow(false); };
 async function barHtml() {
@@ -114,6 +119,13 @@ async function Home() {
       <button class="qp-mobile-feature-action" id="hOpenPrimary">Open register <span aria-hidden="true">→</span></button>
     </section>` : ''}
     ${pending ? `<div class="qp-mobile-pending"><strong>${pending} ${pending === 1 ? 'entry' : 'entries'} awaiting sync</strong><span>Saved locally; amounts will be confirmed after syncing with Windows.</span></div>` : ''}
+    <div class="qp-mobile-section-title" id="qpHomeInsights"><div><span class="qp-mobile-kicker">WINDOWS HISAB</span><h3>Financial views</h3></div><span class="qp-mobile-count">READ ONLY</span></div>
+    <div class="qp-insight-grid" id="qbInsightMenu">
+      <button class="qp-insight-tile" data-go="hisab"><span class="qp-insight-icon">∑</span><b>Mera Hisaab</b><span>Expenses, Cash/Bank, balances</span></button>
+      <button class="qp-insight-tile" data-go="udhaar"><span class="qp-insight-icon">₨</span><b>Udhaar</b><span>Supplier bills and remaining</span></button>
+      <button class="qp-insight-tile" data-go="party"><span class="qp-insight-icon">◎</span><b>Party Ledger</b><span>Every supplier transaction</span></button>
+      <button class="qp-insight-tile" data-go="projects"><span class="qp-insight-icon">▦</span><b>Project Summary</b><span>Project-wise spending</span></button>
+    </div>
     <div class="qp-mobile-section-title" id="qpHomeRegisters"><div><span class="qp-mobile-kicker">YOUR REGISTERS</span><h3>All registers</h3></div><span class="qp-mobile-count">${ls.length}</span></div>
     ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<section class="qp-mobile-group"><div class="qp-mobile-group-label">${t}</div><div class="card qp-mobile-registers">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
       <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div></section>`).join('')
@@ -137,6 +149,197 @@ async function Home() {
   });
   bindBar(); bindMobileTabs(ls);
   if(route.focusRegisters) $('#qpHomeRegisters')?.scrollIntoView({block:'start'});
+}
+
+// ---- read-only Windows financial views (issue #79)
+// A refresh can fail while a verified copy still exists. Carry the failed refresh into the
+// next render so the screen shows the cached figures together with the offline/stale warning.
+let forcedInsight = null;
+async function insightSnapshot(view, body = {}, refresh = false) {
+  const key = view + ':' + JSON.stringify(body || {});
+  if (forcedInsight && forcedInsight.key === key) { const snap = forcedInsight.snap; forcedInsight = null; return snap; }
+  return readSnapshot(store, engine, view, { body, refresh });
+}
+
+function insightShell({ title, sub, snap, content }) {
+  const stamp = snap.generated_at ? `Windows data ${dmy(snap.generated_at.slice(0, 10))}` : 'No saved Windows data';
+  const last = snap.last_synced ? `Last synced ${ago(snap.last_synced)}` : 'Never synced on this phone';
+  const notice = snap.stale || snap.offline || snap.error
+    ? `<div class="notice ${snap.offline || snap.error ? 'bad' : ''}" id="iStale"><b>${snap.offline ? 'Offline / no fresh Windows answer' : 'This snapshot may be outdated'}</b><span>${esc(last)} · ${esc(stamp)}. ${snap.error ? esc(snap.error) : 'Figures are the last verified copy from Windows; do not treat them as current until sync succeeds.'}</span></div>`
+    : `<div class="notice" id="iFresh"><b>Read-only Windows snapshot</b><span>${esc(last)} · ${esc(stamp)}. Calculated on the computer, not on this phone.</span></div>`;
+  return `<div class="bar qp-mobile-topbar">
+    <button class="icon-btn" id="iBack" aria-label="Back">${I.back}</button>
+    <h1>${esc(title)}</h1><span class="qp-readonly">READ ONLY</span>
+  </div>
+  <div class="page qp-mobile-home">
+    <div id="syncBar"></div>
+    <div class="qp-insight-head"><div><span class="qp-mobile-kicker">WINDOWS HISAB</span><h2>${esc(sub)}</h2></div><button class="btn sm" id="iRefresh">Refresh</button></div>
+    ${notice}
+    ${content}
+  </div>${mobileTabs('home')}`;
+}
+
+async function bindInsightShell(snap) {
+  $('#iBack').onclick = () => go('home');
+  $('#iRefresh').onclick = async () => {
+    const button = $('#iRefresh'); button.disabled = true; button.textContent = 'Refreshing…';
+    try {
+      forcedInsight = { key: snap.view + ':' + JSON.stringify(snap.body || {}),
+        snap: await readSnapshot(store, engine, snap.view, { body: snap.body || {}, refresh: true }) };
+      render();
+    } catch (error) {
+      forcedInsight = null; toast(error.message || String(error), true);
+      button.disabled = false; button.textContent = 'Refresh';
+    }
+  };
+  await refreshBar(); bindMobileTabs();
+}
+
+function emptyInsight(title, detail) {
+  return `<div class="empty"><b>${esc(title)}</b>${esc(detail)}</div>`;
+}
+
+async function Hisab() {
+  const here = route;
+  const body = route.from || route.to ? { from: route.from || '', to: route.to || '' } : {};
+  // A period filter has its own snapshot key. Fetch it from Windows the first time it is
+  // chosen instead of rendering an empty screen from a key that was never cached.
+  const missingPeriod = Boolean(body.from || body.to) && !(await hasSnapshot(store, 'hisab', body));
+  const snap = await insightSnapshot('hisab', body, Boolean(route.refresh) || missingPeriod);
+  if (route !== here) return;
+  const d = snap.data;
+  let content;
+  if (!d) content = emptyInsight('No Mera Hisaab snapshot yet', 'Pair with the computer and sync once. Unknown balances are never filled in on the phone.');
+  else {
+    const period = d.period_totals || {};
+    const accounts = d.money_accounts || [];
+    const flags = d.flags || [];
+    content = `<section class="qp-insight-hero">
+      <span class="qp-insight-kicker">TOTAL EXPENSES · WINDOWS VERIFIED</span>
+      <div class="qp-insight-total num">${money(d.register_total)}</div>
+      <p>${d.entries || 0} entries ${d.reconciles ? '· totals reconcile' : '· needs review'}</p>
+      <span class="chip ${d.reconciles ? 'ok' : 'bad'}">${d.reconciles ? 'Verified figures' : 'Review needed'}</span>
+    </section>
+    <div class="card"><div class="totals">
+      <div><div class="k">Counted by accounts</div><div class="v num">${money(d.counted_total)}</div></div>
+      <div><div class="k">Difference</div><div class="v num">${money(d.difference)}</div></div>
+      <div><div class="k">Spending heads</div><div class="v num">${money(d.spending_total)}</div></div>
+      <div><div class="k">Income</div><div class="v num">${money(d.income_total)}</div></div>
+      ${d.paid_from_unknown ? `<div class="wide"><div class="k">Payment source unknown</div><div class="v num">${d.paid_from_unknown} entries</div></div>` : ''}
+      ${d.unchecked_entries ? `<div class="wide"><div class="k">Unclassified entries</div><div class="v num">${money(d.unchecked_total)} · ${d.unchecked_entries} entries</div></div>` : ''}
+    </div></div>
+    <div class="card" style="padding:12px"><div class="qp-insight-period"><label>From <input type="date" id="hFrom" value="${esc(body.from || '')}"></label><label>To <input type="date" id="hTo" value="${esc(body.to || '')}"></label><button class="btn sm primary" id="hApply">Apply</button></div>
+      ${body.from || body.to ? `<p class="small muted" style="margin:10px 0 0">Windows period report: expenses ${money(period.expenses)} · income ${money(period.income)} · net ${money(period.net)}</p>` : '<p class="small muted" style="margin:10px 0 0">All-time figures. Choose dates for a Windows period report.</p>'}
+    </div>
+    <div class="label">Cash / Bank</div>
+    ${accounts.length ? `<div class="card">${accounts.map(a => `<div class="item"><div class="m"><b>${esc(a.name || 'Cash/Bank')}</b><span>${esc(a.register || '')}${a.needs_review ? ' · needs review' : ''}</span></div><div class="e"><b class="num">${a.needs_review ? 'Not known' : moneyOrUnknown(a.balance)}</b></div></div>`).join('')}</div>`
+      : '<div class="notice">No verified Cash/Bank balance has been recorded on Windows yet. Nothing is assumed here.</div>'}
+    ${flags.length ? `<div class="label">Needs review</div><div class="card">${flags.map(f => `<div class="item"><div class="m"><b>${esc(f.title || f.key)}</b><span>${esc(f.detail || '')}</span></div><div class="e"><span class="chip pending">${f.count || 1}</span></div></div>`).join('')}</div>` : ''}
+    ${(d.spending_heads || []).length ? `<div class="label">Where money went</div><div class="card">${d.spending_heads.map(h => `<div class="item"><div class="m"><b>${esc(h.name)}</b><span>${h.entries || 0} entries</span></div><div class="e"><b class="num">${money(h.amount)}</b></div></div>`).join('')}</div>` : ''}`;
+  }
+  $('#app').innerHTML = insightShell({ title: 'Mera Hisaab', sub: 'Total expenses and verified balances', snap, content });
+  bindInsightShell(snap);
+  $('#hApply')?.addEventListener('click', () => go('hisab', { from: $('#hFrom').value, to: $('#hTo').value }));
+}
+
+async function Udhaar() {
+  const here = route;
+  const snap = await insightSnapshot('udhaar');
+  if (route !== here) return;
+  const d = snap.data;
+  let content;
+  if (!d) content = emptyInsight('No Udhaar snapshot yet', 'Pair and sync once to see supplier bills from Windows.');
+  else {
+    const bills = d.bills || [];
+    content = `<section class="qp-insight-hero">
+      <span class="qp-insight-kicker">TOTAL REMAINING · WINDOWS PAYABLES</span>
+      <div class="qp-insight-total num">${d.verified ? money(d.total_outstanding) : 'Not known'}</div>
+      <p>${bills.length} supplier bill${bills.length === 1 ? '' : 's'}${d.unknown_count ? ` · ${d.unknown_count} need review` : ''}</p>
+      <span class="chip ${d.verified ? 'ok' : 'bad'}">${d.verified ? 'Windows verified' : 'Some facts unknown'}</span>
+    </section>
+    ${d.unknown_count ? '<div class="notice bad">Some bills are archived or need review. Their paid/remaining figures are intentionally not guessed.</div>' : ''}
+    ${bills.length ? `<div class="label">Supplier bills</div><div class="card" id="uBills">${bills.map(b => `<div class="item"><div class="m"><b>${esc(b.party || 'Unknown supplier')}</b><span>${esc(b.description || b.reference || '')}${b.register ? ` · ${esc(b.register)}` : ''}${b.reference ? ` · ${esc(b.reference)}` : ''}</span><span>${b.invoice_date ? dmy(b.invoice_date) : 'No invoice date'}${b.due_date ? ` · due ${dmy(b.due_date)}` : ''}</span><span>Bill ${money(b.amount)} · paid ${moneyOrUnknown(b.paid, 'review')}</span><span class="chip ${b.status === 'paid' ? 'ok' : b.verified ? 'pending' : 'bad'}">${esc(b.status)}</span></div><div class="e"><b class="num">${b.verified ? money(b.remaining) : 'Not known'}</b><span>${b.verified ? 'remaining' : 'needs review'}</span></div></div>`).join('')}</div>`
+      : emptyInsight('No supplier bills on Windows', 'Bills and part payments will appear here after the next sync.')}`;
+  }
+  $('#app').innerHTML = insightShell({ title: 'Udhaar', sub: 'Who is owed, paid and remaining', snap, content });
+  bindInsightShell(snap);
+}
+
+async function PartyLedger() {
+  const here = route;
+  const detail = Boolean(route.party_key);
+  const body = detail ? { party_key: route.party_key } : {};
+  const missing = detail && !(await hasSnapshot(store, 'party_detail', body));
+  const snap = await insightSnapshot(detail ? 'party_detail' : 'parties', body, Boolean(route.refresh) || missing);
+  if (route !== here) return;
+  const d = snap.data;
+  let content;
+  if (!d) content = emptyInsight('No Party Ledger snapshot yet', 'Pair and sync once to load supplier history from Windows.');
+  else if (!detail) {
+    const list = d.parties || [];
+    content = `<div class="card" style="padding:12px"><input id="pSearch" type="search" placeholder="Search supplier or voucher" aria-label="Search parties"></div>
+      ${list.length ? `<div class="card" id="pList">${list.map(p => `<button class="item" data-party="${esc(p.id)}"><div class="m"><b>${esc(p.name)}</b><span>${p.entries || 0} transaction${p.entries === 1 ? '' : 's'}${p.registered ? '' : ' · name not matched'}</span><span class="chip ${p.verified ? 'ok' : 'bad'}">${p.verified ? 'reviewed' : 'needs review'}</span></div><div class="e"><b class="num">${moneyOrUnknown(p.balance)}</b><span>balance</span></div></button>`).join('')}</div>`
+        : emptyInsight('No parties in the Windows books', 'Bills, payments and invoices will appear here when present.')}`;
+  } else {
+    const rows = d.rows || [];
+    content = `<section class="qp-insight-hero">
+      <span class="qp-insight-kicker">SUPPLIER HISTORY · WINDOWS LEDGER</span>
+      <div class="qp-insight-total num">${moneyOrUnknown(d.closing)}</div>
+      <p>${esc(d.party || 'Party')} · ${rows.length} transaction${rows.length === 1 ? '' : 's'}</p>
+      <span class="chip ${d.verified ? 'ok' : 'bad'}">${d.verified ? 'Windows verified' : 'Needs review'}</span>
+    </section>
+    <div class="card" style="padding:12px"><div class="qp-insight-period"><input id="pQ" type="search" placeholder="Search date, voucher, detail" aria-label="Search transactions"><select id="pKind" aria-label="Filter type"><option value="">All types</option>${[...new Set(rows.map(r => r.kind).filter(Boolean))].map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select></div></div>
+    ${rows.length ? `<div class="card" id="pRows"></div>` : emptyInsight('No transactions for this party', 'The Windows ledger has no rows for this supplier yet.')}`;
+  }
+  $('#app').innerHTML = insightShell({ title: 'Party Ledger', sub: detail ? d.party || 'Supplier history' : 'Supplier-wise transaction history', snap, content });
+  bindInsightShell(snap);
+  if (!detail) {
+    $$('#pList [data-party]').forEach(b => b.onclick = () => go('party', { party_key: b.dataset.party }));
+    $('#pSearch')?.addEventListener('input', event => {
+      const q = event.target.value.toLowerCase();
+      $$('#pList [data-party]').forEach(row => { row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+    });
+  } else if (d && d.rows) {
+    const paint = () => {
+      const q = ($('#pQ')?.value || '').toLowerCase(), kind = $('#pKind')?.value || '';
+      const rows = d.rows.filter(r => (!kind || r.kind === kind) && (!q || [r.date, r.reference, r.description, r.kind, r.ledger].join(' ').toLowerCase().includes(q)));
+      $('#pRows').innerHTML = rows.length ? rows.map(r => `<div class="item"><div class="m"><b>${esc(r.description || r.kind || 'Transaction')}</b><span>${r.date ? dmy(r.date) : 'No date'} · ${esc(r.reference || r.source_id || '')} · ${esc(r.kind || '')}</span><span>${esc(r.ledger || '')}${r.status && r.status !== 'reviewed' ? ` · ${esc(r.status)}` : ''}</span><span class="chip ${r.posted ? 'ok' : 'pending'}">${r.posted ? 'posted' : 'derived'}</span></div><div class="e"><b class="num">${money(r.amount)}</b><span class="num">running ${money(r.running)}</span></div></div>`).join('')
+        : '<div class="empty">No transactions match this filter.</div>';
+    };
+    $('#pQ')?.addEventListener('input', paint); $('#pKind')?.addEventListener('change', paint); paint();
+  }
+}
+
+async function ProjectSummary() {
+  const here = route;
+  const body = route.from || route.to ? { from: route.from || '', to: route.to || '' } : {};
+  const missingPeriod = Boolean(body.from || body.to) && !(await hasSnapshot(store, 'projects', body));
+  const snap = await insightSnapshot('projects', body, Boolean(route.refresh) || missingPeriod);
+  if (route !== here) return;
+  const d = snap.data;
+  let content;
+  if (!d) content = emptyInsight('No Project Summary snapshot yet', 'Pair and sync once to load project totals from Windows.');
+  else {
+    const projects = d.projects || [];
+    content = `<section class="qp-insight-hero">
+      <span class="qp-insight-kicker">ALL PROJECTS · WINDOWS REPORT</span>
+      <div class="qp-insight-total num">${money(d.total_expenses)}</div>
+      <p>${projects.length} project${projects.length === 1 ? '' : 's'} · income ${money(d.total_income)}</p>
+      <span class="chip ${d.unknown_count ? 'bad' : 'ok'}">${d.unknown_count ? `${d.unknown_count} need review` : 'Windows verified'}</span>
+    </section>
+    <div class="card" style="padding:12px"><div class="qp-insight-period"><label>From <input type="date" id="jFrom" value="${esc(body.from || '')}"></label><label>To <input type="date" id="jTo" value="${esc(body.to || '')}"></label><button class="btn sm primary" id="jApply">Apply</button></div></div>
+    ${projects.length ? projects.map(p => `<div class="label">${esc(p.name)}</div><div class="card"><div class="totals">
+      <div><div class="k">Expenses</div><div class="v num">${money(p.expenses)}</div></div>
+      <div><div class="k">Income</div><div class="v num">${money(p.income)}</div></div>
+      <div><div class="k">Net</div><div class="v num">${money(p.net)}</div></div>
+      <div><div class="k">Advances</div><div class="v num">${money(p.advances)}</div></div>
+      ${p.review_required || p.unclassified ? `<div class="wide"><div class="k">Review</div><div class="v small">${p.review_required} rows · ${money(p.unclassified)} unclassified</div></div>` : ''}
+    </div>${(p.expense_heads || []).length ? `<div style="padding:10px 12px">${p.expense_heads.map(h => `<span class="chip">${esc(h.name)} · ${money(h.amount)}</span>`).join('')}</div>` : ''}</div>`).join('')
+      : emptyInsight('No projects on Windows', 'Registers will appear here after the next sync.')}`;
+  }
+  $('#app').innerHTML = insightShell({ title: 'Project Summary', sub: 'Project-wise totals and categories', snap, content });
+  bindInsightShell(snap);
+  $('#jApply')?.addEventListener('click', () => go('projects', { from: $('#jFrom').value, to: $('#jTo').value }));
 }
 
 function createdTime(raw) {
