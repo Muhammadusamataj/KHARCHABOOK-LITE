@@ -51,7 +51,7 @@
 **Micro PASS condition:** All high-risk writes and reads mapped  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P00-M04-N01:** Trace create/edit/correction/undo APIs. Dependency: `P00-M03-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N01.md`.
+- [x] **P00-M04-N01:** Trace create/edit/correction/undo APIs. Dependency: `P00-M03-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N01.md`.
 - [ ] **P00-M04-N02:** Trace journal, payables/receivables and account reports. Dependency: `P00-M04-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N02.md`.
 - [ ] **P00-M04-N03:** Trace receipt and project attachment references. Dependency: `P00-M04-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N03.md`.
 - [ ] **P00-M04-N04:** Map exact unit/end-to-end test ownership. Dependency: `P00-M04-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N04.md`.
