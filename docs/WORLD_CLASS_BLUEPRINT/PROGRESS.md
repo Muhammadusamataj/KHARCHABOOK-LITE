@@ -253,3 +253,7 @@
 ### P01-M01-N04 — evidence commit 63ea024c3e18827fdbe76b64f24b98483adb8f3b
 - raw diff-check 47 CRLF artifacts 0 real spaces; cr-at-eal clean with gate selftest teeth proven; 35 pytest pass; no push
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N04.md
+
+### P01-M02-N01 — evidence commit de8ecd572a4f47a0a284f48df0cd954ba13698be
+- unpaid synthetic bill owner exact zero expenses payments extra journals balanced liability one op-id retry idempotent
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M02/P01-M02-N01.md
