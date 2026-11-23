@@ -1,0 +1,32 @@
+--- a/docs/TRACKER.md
++++ b/docs/TRACKER.md
+@@ -1,2 +1,3 @@
+ # KharchaBook work tracker
++> **LATEST AUTHORITY ADDENDUM — 2026-11-24 (older dated lines are preserved, not deleted):** Windows **2.7.11** (signed seq **38**) and Android **1.0.10** (code **110**, signed seq **11**) are the current released builds. Owner-confirmed status remains only Windows **2.7.10** for install + daily use; 2.7.11/1.0.10 are `released + device-verified by OpenCode`, not separately owner-confirmed. PR #74 is **OPEN/UNMERGED**; the earlier HOLD was lifted by issue #83 comment `7092826250` (`hold hatao`) and direct owner chat (`hold hatao koi msla ni`). Any old `owner hold` / `do not merge or publish` line below is historical and superseded; all release gates still apply. Android bidirectional/retry acceptance items 4–7, real-books accountant review and 4 genuine `KB_V1_APP` source tests remain pending/SKIPPED.
+ 
+--- a/docs/MASTER_GOAL.md
++++ b/docs/MASTER_GOAL.md
+@@ -1,2 +1,3 @@
+ # KharchaBook master goal
++> **LATEST AUTHORITY ADDENDUM — 2026-11-24 (older dated lines are preserved, not deleted):** Windows **2.7.11** (signed seq **38**) and Android **1.0.10** (code **110**, signed seq **11**) are the current released builds. Owner-confirmed status remains only Windows **2.7.10** for install + daily use; 2.7.11/1.0.10 are `released + device-verified by OpenCode`, not separately owner-confirmed. PR #74 is **OPEN/UNMERGED**; the earlier HOLD was lifted by issue #83 comment `7092826250` (`hold hatao`) and direct owner chat (`hold hatao koi msla ni`). Any old `owner hold` / `do not merge or publish` line below is historical and superseded; all release gates still apply. Android bidirectional/retry acceptance items 4–7, real-books accountant review and 4 genuine `KB_V1_APP` source tests remain pending/SKIPPED.
+ 
+--- a/docs/QUICKBOOKS_GAP_LIST.md
++++ b/docs/QUICKBOOKS_GAP_LIST.md
+@@ -1,2 +1,3 @@
+ # QuickBooks-style gap list (Phase 2 planning)
++> **LATEST AUTHORITY ADDENDUM — 2026-11-24 (older dated lines are preserved, not deleted):** Windows **2.7.11** (signed seq **38**) and Android **1.0.10** (code **110**, signed seq **11**) are the current released builds. Owner-confirmed status remains only Windows **2.7.10** for install + daily use; 2.7.11/1.0.10 are `released + device-verified by OpenCode`, not separately owner-confirmed. PR #74 is **OPEN/UNMERGED**; the earlier HOLD was lifted by issue #83 comment `7092826250` (`hold hatao`) and direct owner chat (`hold hatao koi msla ni`). Any old `owner hold` / `do not merge or publish` line below is historical and superseded; all release gates still apply. Android bidirectional/retry acceptance items 4–7, real-books accountant review and 4 genuine `KB_V1_APP` source tests remain pending/SKIPPED.
+ 
+--- a/docs/ACCOUNTING_GAP_ANALYSIS.md
++++ b/docs/ACCOUNTING_GAP_ANALYSIS.md
+@@ -1,2 +1,3 @@
+ # Accounting gap analysis -- source verified 2026-11-19
++> **LATEST AUTHORITY ADDENDUM — 2026-11-24 (older dated lines are preserved, not deleted):** Windows **2.7.11** (signed seq **38**) and Android **1.0.10** (code **110**, signed seq **11**) are the current released builds. Owner-confirmed status remains only Windows **2.7.10** for install + daily use; 2.7.11/1.0.10 are `released + device-verified by OpenCode`, not separately owner-confirmed. PR #74 is **OPEN/UNMERGED**; the earlier HOLD was lifted by issue #83 comment `7092826250` (`hold hatao`) and direct owner chat (`hold hatao koi msla ni`). Any old `owner hold` / `do not merge or publish` line below is historical and superseded; all release gates still apply. Android bidirectional/retry acceptance items 4–7, real-books accountant review and 4 genuine `KB_V1_APP` source tests remain pending/SKIPPED.
+ 
+--- a/docs/ANDROID_SYNC_ACCEPTANCE.md
++++ b/docs/ANDROID_SYNC_ACCEPTANCE.md
+@@ -1,2 +1,5 @@
+ # Android 1.0.10 real-phone sync acceptance (partial device evidence; full checklist pending)
++> **LATEST AUTHORITY ADDENDUM — 2026-11-24 (older dated lines are preserved, not deleted):** Windows **2.7.11** (signed seq **38**) and Android **1.0.10** (code **110**, signed seq **11**) are the current released builds. Owner-confirmed status remains only Windows **2.7.10** for install + daily use; 2.7.11/1.0.10 are `released + device-verified by OpenCode`, not separately owner-confirmed. PR #74 is **OPEN/UNMERGED**; the earlier HOLD was lifted by issue #83 comment `7092826250` (`hold hatao`) and direct owner chat (`hold hatao koi msla ni`). Any old `owner hold` / `do not merge or publish` line below is historical and superseded; all release gates still apply. Android bidirectional/retry acceptance items 4–7, real-books accountant review and 4 genuine `KB_V1_APP` source tests remain pending/SKIPPED.
++>
++> This acceptance run still excludes PR #74 because it is not in the installed build; that is a scope fact, not an owner hold.
+ 
