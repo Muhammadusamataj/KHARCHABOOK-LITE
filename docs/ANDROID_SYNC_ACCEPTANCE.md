@@ -1,57 +1,35 @@
-# Android 1.0.9 real-phone sync acceptance (pending external verification)
+# Android 1.0.10 real-phone sync acceptance (partial device evidence; full checklist pending)
 
-**Status: PENDING — not tested on a real phone, not owner-confirmed.** The owner reassigned all Windows and Android work to **OpenCode** on 2026-11-22 ('kiro ni opencode kry ga sb'). OpenCode now owns Android implementation, sync, build/test/release engineering and acceptance coordination. No Android source/release changes or physical-phone testing are claimed from this documentation update.
+**Status: PARTIAL — signed update + read-only/controlled sync verified on the Vivo on 2026-11-23; full bidirectional/retry acceptance PENDING.** This is not a full PASS and not an owner confirmation of the whole checklist. Owner reassigned all Windows and Android work to **OpenCode** on 2026-11-22 (`kiro ni opencode kry ga sb`); OpenCode owns implementation, build/test/release engineering and acceptance coordination.
 
-## OpenCode-owned Android workstream (new assignment, not completed)
+## Completed on the Vivo (2026-11-23, partial acceptance only)
 
-1. Inspect the actual Android 1.0.9 project source, dependencies and reproducible signed/unsigned build process. If source, toolchain, device or credentials are missing, document the exact blocker rather than inventing completion.
-2. Compare mobile day-to-day entry, receipt attachment/viewer, voucher, register and sync flows with the currently released Windows 2.7.10; make a scoped gap matrix distinguishing existing Android 1.0.9 capabilities from missing ones. Keep advanced modules deferred unless separately approved.
-3. Implement safe Android fixes in isolated branches with disposable databases and test phones/emulators. Preserve the Windows-authoritative sync protocol, authenticated encrypted pairing, replay protection, immutable receipt bytes, operation IDs, exact vouchers and no double journal/expense.
-4. Run Android build/unit/instrumented/UI tests and Windows sync regression before preparing a candidate. Ensure retries/offline/second sync do not duplicate any row. Never use live financial data for testing.
-5. Use the real-phone checklist below for external owner-device acceptance, record device model, OS, app/build hash, screenshots and before/after counts. Do not call this step PASS until actually run.
-6. Keep existing PR #74 open/unreleased. The Android deliverable must not silently incorporate the held Windows feature; respect Windows/Android release runbooks and signing gates.
-## Verified baseline (source/release evidence only)
+- Official release rechecked: `android-v1.0.10` is latest, `draft=false`, `prerelease=false`, 7 assets. APK `com.kharchabook.lite` **1.0.10 / code 110**, SHA-256 `5554c01e8fb6b302ef232f77cc0f410e1f97ae3316da032c2f5b19199d7bf72f`, production certificate `85779dc7…` unchanged. `lastUpdateTime=2026-11-23 21:43:59` (was 1.0.9 / 109).
+- The app's own `Check GitHub` verified the signature and offered 1.0.10. Mobile-data OTA was ~4 KB/s, so with owner approval the exact official release files were packed into a minimal ZIP (SHA-256 `b21be7de8985aacf60088a0d17ebb4c0fdd436fcfe64a605ba7b4bef8a51f0cb`) and selected through **Choose update file**. Android PackageInstaller completed the install. **No `adb install`, no uninstall/clear-data/reset/forced re-pair.**
+- Pairing `Usama-Taj` intact; "Synced to Windows / Last sync just now". `Kotla / Home Expenses Rs 1,067,390` with 27 entries; Plot 883 39 entries / Rs 26,022,050.
+- One controlled Windows entry (`Drawaing Approval Fee Rs 285,000`) synced into Plot 333M, now 3 entries / Rs 17,990,049. No fake row or invented posting. Existing V1 voucher numbers, `Receipts & documents / View Windows receipts`, feed preference and all four Issue #79 read-only screens (Mera Hisaab, Udhaar, Party Ledger, Project Summary) still present; 0 pending/failed/need-review.
+- Evidence: issue #83 comments `7106654261`, `7107688391`; `QA/Windows-2.7.11-Candidate/RELEASE_EXECUTION_2026-11-23.md`. The exact phone model and OS version were not captured in that evidence and must be recorded in the full owner-run pass.
 
-- Windows **2.7.10** is published (signed sequence **37**, data format **12**, tag
-  `windows-v2.7.10`) and **owner-confirmed for installation and daily use only**
-  (owner: "Haan, confirm hai"). No claim about phone sync follows from that answer.
-- Android **1.0.9** assets were carried **byte-for-byte** in the 2.7.10 release and in the
-  earlier 2.7.8/2.7.9 releases (`verify_public_release.py` PASS). The APK itself is unchanged.
-- PR #74 (unpaid supplier-bill receipt) is **tested but open/unreleased**; it is not part of
-  any installed build. Do not include PR #74 behaviour in this acceptance run.
-- All tests below are Windows-side disposable-data tests. None of them substitutes for a
-  real-phone run.
+## Verified baseline (current source/release evidence)
 
-## Checklist for OpenCode / owner (tick only with recorded evidence)
+- Windows **2.7.11** is published (signed sequence **38**, data format **12**, tag `windows-v2.7.11`) and device-verified by OpenCode after an owner-authorized in-place production install. The older 2.7.10 "owner-confirmed for install + daily use only" statement is historical and does not itself prove phone sync.
+- Android **1.0.10** is published (`android-v1.0.10`, sequence **11**) and installed in place on the Vivo as described above. Older 1.0.9 evidence is historical.
+- PR #74 (unpaid supplier-bill receipt) is **tested but open/unreleased** on explicit owner hold; it is not part of the installed build. Do not include PR #74 behaviour in this acceptance run.
+- Windows-side disposable tests and Sandbox upgrades do **not** substitute for the remaining real-phone checklist items.
 
-1. [ ] Use only the official release asset for Android 1.0.9; record its version/hash and the
-   phone model + OS version. Do not sideload an unknown build.
-2. [ ] Pair/sync with Windows 2.7.10 using the **existing** sync flow and existing credentials;
-   no new server, account or schema is introduced for this check.
-3. [ ] Make one simple Windows entry (Date, Description, Amount + voucher/receipt if normally
-   used). Sync on the phone. Verify the phone shows exactly what 1.0.9 already supports, with
-   the same date, description, amount and voucher, and **no duplicate row**.
-4. [ ] If the 1.0.9 workflow supports creating/editing on the phone, make one entry there,
-   sync back to Windows, and verify **one** register row with the original voucher/date and
-   **no extra expense, bill, payment or journal posting** in Windows Accounts.
-5. [ ] Run sync a second time with no new data: no duplicate rows, no changed totals, no
-   receipt duplication and no new review flags. Record before/after counts.
-6. [ ] Compare any read-only phone summary that 1.0.9 actually exposes against the corresponding
-   Windows 2.7.10 summary for the same register/period. Unresolved "paid from",
-   classification or opening-balance review items must stay visible as unresolved — never
-   silently resolved on the phone.
-7. [ ] Trigger a normal failure/retry path (offline then online, or interrupted sync as
-   supported by the existing flow). After recovery, IDs, dates, vouchers, amounts and receipt
-   hashes must still match Windows; no invented or dropped fact.
-8. [ ] Save evidence: screenshots, before/after counts, any error text, and the exact commands
-   or UI steps. Append a dated entry to `PROGRESS.md` with the result.
+## Checklist (tick only with recorded evidence)
+
+1. [x] Use only the official release asset for Android 1.0.10; version and APK SHA-256 recorded above. [ ] Record the exact phone model + OS version in the owner-run pass.
+2. [x] Pair/sync with Windows 2.7.11 using the **existing** sync flow and existing credentials; no new server, account or schema was introduced. Pairing `Usama-Taj` remained intact.
+3. [x] One simple Windows entry (`Drawaing Approval Fee Rs 285,000`) synced to the phone with the same date/description/amount and no duplicate row; Plot 333M now has 3 entries and Rs 17,990,049 total.
+4. [ ] Make one entry on the phone (if the 1.0.10 workflow supports it), sync back to Windows, and verify **one** register row with the original voucher/date and **no extra expense, bill, payment or journal posting** in Windows Accounts.
+5. [ ] Run sync a second time with no new data: no duplicate rows, no changed totals, no receipt duplication and no new review flags. Record before/after counts.
+6. [ ] Side-by-side compare all four read-only phone summaries against the corresponding Windows 2.7.11 summaries for the same register/period. Device totals are recorded above, but the formal Windows-vs-phone comparison is still pending. Unresolved "paid from", classification or opening-balance review items must stay visible as unresolved — never silently resolved on the phone.
+7. [ ] Trigger a normal failure/retry path (offline then online, or interrupted sync as supported by the existing flow). After recovery, IDs, dates, vouchers, amounts and receipt hashes must still match Windows; no invented or dropped fact.
+8. [x] Save evidence for the partial run: issue #83 comments, release execution report and the exact app/UI steps used. The full PASS must append a dated entry to `PROGRESS.md` with screenshots, before/after counts and any error text.
 
 ## Stop rules
 
-- Any duplicate posting, missing/altered receipt hash, changed original ID/date/voucher,
-  invented cash/bank/payment fact, or silently resolved review item → **stop**, report the
-  exact mismatch, and do not mark acceptance PASS.
-- Do not relabel this checklist as passed from Windows tests, Sandbox tests or owner
-  confirmation of installation/daily use. Only a recorded real-phone run can do that.
-- Tax and multi-currency remain owner-deferred (`T-No`, `M-No`); PR #74 remains unreleased.
-  Neither is in scope here.
+- Any duplicate posting, missing/altered receipt hash, changed original ID/date/voucher, invented cash/bank/payment fact, or silently resolved review item → **stop**, report the exact mismatch, and do not mark acceptance PASS.
+- Do not relabel this checklist as fully passed from the partial device check, Windows tests, Sandbox tests or owner confirmation of installation/daily use. Only a recorded run of items 4–7 can do that.
+- Tax and multi-currency remain owner-deferred (`T-No`, `M-No`); PR #74 remains unreleased. Neither is in scope here.
