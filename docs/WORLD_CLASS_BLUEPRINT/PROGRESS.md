@@ -37,3 +37,7 @@
 ### P00-M02-N02 — evidence commit 37533f5c192ac2fc7e57df048b93284172eba53e
 - PASS: hold lifted twice (issue #83 + direct owner chat); PR still open/mergeable-clean; stale wording in 13 files logged; gates still mandatory.
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N02.md
+
+### P00-M02-N03 — evidence commit 1228593bcd51982d2afd00831b86eb25c4c4f867
+- PASS: merge/sign/publish conditional; install strictly owner-controlled; continuous-work directive recorded.
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N03.md
