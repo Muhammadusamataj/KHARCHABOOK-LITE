@@ -130,7 +130,7 @@
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
 - [x] **P00-M10-N01:** Check JDK/SDK/Node and existing tooling. Dependency: `P00-M09-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N01.md`.
-- [ ] **P00-M10-N02:** Run integration/update tests against correct Windows fixture. Dependency: `P00-M10-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N02.md`.
+- [x] **P00-M10-N02:** Run integration/update tests against correct Windows fixture. Dependency: `P00-M10-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N02.md`.
 - [ ] **P00-M10-N03:** Run browser UI and 4 insights tests. Dependency: `P00-M10-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N03.md`.
 - [ ] **P00-M10-N04:** Separate compile/simulator from authorized physical device proof. Dependency: `P00-M10-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N04.md`.
 

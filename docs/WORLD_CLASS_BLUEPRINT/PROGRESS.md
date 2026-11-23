@@ -161,3 +161,7 @@
 ### P00-M10-N01 — evidence commit 56fedd14f2de09efbb5752fe9e42e6971c8ce9a5
 - Tooling audit PASS: Node22.17/npm10.9.2/JDK17/Gradle8.14.3/SDK34-37/tests present; 3 harness-only FAILs fixed; JBR JDK broken(PATH JDK OK); node_modules+www/app.js missing for N02/N03; no emulator/device/keys
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N01.md
+
+### P00-M10-N02 — evidence commit f0773db05dce00458cdc74f3deee3b1f4af6ad03
+- 26/26 Android integration + 7/7 signed-update tests PASS against roadmap Windows fixture; npm ci gitignored only; lockfile/status clean; disposable J: temp, no phone/emulator/keys
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N02.md
