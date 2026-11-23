@@ -157,3 +157,7 @@
 ### P00-M09-N04 — evidence commit 3ca6c27313703f34aa912d4f5d20138e3d4d5236
 - 3/3 e2e cases PASS: financial guards, simulated 503/attachment recovery, timed task path 1497ms; 0 page errors; no source change
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N04.md
+
+### P00-M10-N01 — evidence commit 56fedd14f2de09efbb5752fe9e42e6971c8ce9a5
+- Tooling audit PASS: Node22.17/npm10.9.2/JDK17/Gradle8.14.3/SDK34-37/tests present; 3 harness-only FAILs fixed; JBR JDK broken(PATH JDK OK); node_modules+www/app.js missing for N02/N03; no emulator/device/keys
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N01.md
