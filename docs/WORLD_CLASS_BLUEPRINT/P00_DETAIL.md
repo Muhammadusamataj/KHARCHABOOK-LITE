@@ -144,7 +144,7 @@
 
 - [x] **P00-M11-N01:** Create seeded synthetic DB with stable original IDs. Dependency: `P00-M10-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N01.md`.
 - [x] **P00-M11-N02:** Create backup and independently verify integrity. Dependency: `P00-M11-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N02.md`.
-- [ ] **P00-M11-N03:** Restore/merge, compare records and SHA-256 values. Dependency: `P00-M11-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N03.md`.
+- [x] **P00-M11-N03:** Restore/merge, compare records and SHA-256 values. Dependency: `P00-M11-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N03.md`.
 - [ ] **P00-M11-N04:** Document safe rollback procedure and expected outcomes. Dependency: `P00-M11-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.

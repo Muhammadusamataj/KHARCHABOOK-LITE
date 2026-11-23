@@ -181,3 +181,7 @@
 ### P00-M11-N02 — evidence commit ec43c4f5d50ef259f57f4c8129813bf5400dca03
 - Real .kbackup created from N01 fixture; ZIP/CRC/manifest/receipt SHA + full logical row equality PASS; tamper rejected on copy; harness byte-identity bug fixed with stronger logical check
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N02.md
+
+### P00-M11-N03 — evidence commit befebbde12adbc6a7219193b62ee53ce9755f12b
+- Real restore + fresh merge + overlap merge PASS: 5/2/2 records, stable fields, receipt SHA exact, idempotent, local row preserved, no duplicate posting
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N03.md
