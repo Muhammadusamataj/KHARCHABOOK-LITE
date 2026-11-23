@@ -156,7 +156,7 @@
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
 - [x] **P00-M12-N01:** Check C: free space >=3 GB before build. Dependency: `P00-M11-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N01.md`.
-- [ ] **P00-M12-N02:** Put TEMP/TMP/disposable homes/build output on J:. Dependency: `P00-M12-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N02.md`.
+- [x] **P00-M12-N02:** Put TEMP/TMP/disposable homes/build output on J:. Dependency: `P00-M12-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N02.md`.
 - [ ] **P00-M12-N03:** Record actual tool versions and test ports. Dependency: `P00-M12-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N03.md`.
 - [ ] **P00-M12-N04:** Clean only owned disposable artifacts. Dependency: `P00-M12-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N04.md`.
 

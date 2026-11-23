@@ -193,3 +193,7 @@
 ### P00-M12-N01 — evidence commit 440903a4e71baefc83186b7b187dd3284124c604
 - C: 24.441 GiB free (WMI/PSDrive/shutil agree) >=3 GB; J: 112.686 GiB; Sandbox+NSIS present; no cleanup/build/TEMP change
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N01.md
+
+### P00-M12-N02 — evidence commit 0a2217297dd7dc87646b3161c0a28ed1dabfb3c3
+- TEMP/TMP/TMPDIR+home+pycache+build output on J: proven by child process; C pollution 0; 11/11 and 23/4 suites PASS; initial CSRF urllib flake FAIL recorded, product gate 20/20
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N02.md
