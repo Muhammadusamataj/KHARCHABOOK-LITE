@@ -12,7 +12,7 @@
 **Micro PASS condition:** Source snapshot with evidence  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P00-M01-N01:** Fetch exact main HEAD and branch topology. Dependency: `none`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N01.md`.
+- [x] **P00-M01-N01:** Fetch exact main HEAD and branch topology. Dependency: `none`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N01.md`.
 - [ ] **P00-M01-N02:** Verify signed public Windows/Android tags and latest sequence. Dependency: `P00-M01-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N02.md`.
 - [ ] **P00-M01-N03:** Compare installed-version evidence separately from source. Dependency: `P00-M01-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N03.md`.
 - [ ] **P00-M01-N04:** Record immutable URLs, SHAs, dates and disagreements. Dependency: `P00-M01-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N04.md`.

@@ -13,3 +13,7 @@
 - Evidence URLs:
 - Released? Signed sequence? Installed by owner? Owner-confirmed? (separate!)
 - Risk, permission and next executable task:
+
+### P00-M01-N01 — evidence commit ed6186c3293c3f063e631322b389e0583b3b2156
+- PASS: live fetch exit 0; main 93eaff0, roadmap 55aaf39, PR #90/#91 open; no source/data touched.
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N01.md
