@@ -33,3 +33,7 @@
 ### P00-M02-N01 — evidence commit cbd0f28292c29383978bc12d9a4d7b4e9643d8f8
 - PASS: latest binding decision = hold lifted 2026-11-23T05:53:45Z; permission is not proof of merge/release.
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N01.md
+
+### P00-M02-N02 — evidence commit 37533f5c192ac2fc7e57df048b93284172eba53e
+- PASS: hold lifted twice (issue #83 + direct owner chat); PR still open/mergeable-clean; stale wording in 13 files logged; gates still mandatory.
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N02.md
