@@ -62,18 +62,18 @@
 - PASS: binding no-regression checklist and STOP rules published; release action remains gate-held.
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N04.md
 
-### P00-M04-N01 — evidence commit 162bf876bd4d80ccb69a8b9ebfecbb4b321292b5
+### P00-M04-N01 — evidence commit 6a9b5a60571befe4fbcecfe338844c2429c22f31
 - 2026-11-23T21:21:00Z
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N01.md
 
-### P00-M04-N02 — evidence commit 505f2a0adbd9052121d4ceae6840454015b2f873
+### P00-M04-N02 — evidence commit c2580ba8403551dd6d1f4673f4c92cbb64cb2dd1
 - Journal, payables/receivables and account reports traced; 107 accounting/report tests OK (exit 0), no release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N02.md
 
-### P00-M04-N03 — evidence commit 40d1b53219d5c8a5caa0d0871cf040745745df94
+### P00-M04-N03 — evidence commit ecc8a5455978bfaa67323c39109e9e411283c321
 - Receipt/project attachment owners and backup/sync hash integrity traced; 30 attachment/history tests OK (exit 0), no release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N03.md
 
-### P00-M04-N04 — evidence commit c590506aa38c9030b0f4ae852bc6aa53a94b2f61
+### P00-M04-N04 — evidence commit 1b0d42dbb2faed5c4038c6b0ab4f73db6b57d030
 - Exact 29 unit/38 e2e ownership mapped; roadmap full suite 233 tests OK (skipped 4, exit 0), no release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N04.md
