@@ -289,3 +289,7 @@
 ### P01-M04-N01 — evidence commit e1ac0a46a3243a732a6c996497c5b6226a95fbee
 - zero and negative rejected 400 zero changes partial 10000 full 20000 overpayment rejected balances recomputed journals balanced
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M04/P01-M04-N01.md
+
+### P01-M04-N02 — evidence commit 93387ea23ec605a526d8210a73be41945484df1d
+- raw settlement recompute matches API bill and aging through partial full negative reversal unlink journals balanced
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M04/P01-M04-N02.md
