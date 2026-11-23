@@ -7,10 +7,10 @@ android {
         applicationId "com.kharchabook.lite"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // Defaults track the shipped 1.0.9 build 109. A new release must still pass explicit -P values.
+        // Defaults track the shipped 1.0.10 build 110. A new release must still pass explicit -P values.
         // gradlew assembleRelease -PkbVersionCode=101 -PkbVersionName=1.0.1
-        versionCode((project.findProperty('kbVersionCode') ?: '109') as Integer)
-        versionName(project.findProperty('kbVersionName') ?: '1.0.9')
+        versionCode((project.findProperty('kbVersionCode') ?: '110') as Integer)
+        versionName(project.findProperty('kbVersionName') ?: '1.0.10')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
