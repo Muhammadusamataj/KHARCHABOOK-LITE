@@ -213,3 +213,7 @@
 ### P00-M13-N02 — evidence commit 8871f4867312d105453bf06f13862b228ca96a54
 - 20 claims source-matched (9 partial+11 pending); Android sync items 4-7 unchecked/owner-run; accountant review+V1 tests+tax/multicurrency pending; no self-approval
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N02.md
+
+### P00-M13-N03 — evidence commit f2b4fa3a2c07cfef005cd5e2e5eba1fa79312cb6
+- 14 claims source-matched (10 optional+4 core); D07 outside core/separate decision; PO later reuse payables; valuation I-OK no scope expansion; roles later must not block daily entry
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N03.md

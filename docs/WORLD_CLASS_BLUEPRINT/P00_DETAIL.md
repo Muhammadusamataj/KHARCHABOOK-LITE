@@ -170,7 +170,7 @@
 
 - [x] **P00-M13-N01:** List implemented and released functionality. Dependency: `P00-M12-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N01.md`.
 - [x] **P00-M13-N02:** List partially done and pending external acceptance. Dependency: `P00-M13-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N02.md`.
-- [ ] **P00-M13-N03:** Separate optional PO/valuation/roles from core. Dependency: `P00-M13-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N03.md`.
+- [x] **P00-M13-N03:** Separate optional PO/valuation/roles from core. Dependency: `P00-M13-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N03.md`.
 - [ ] **P00-M13-N04:** Preserve tax/multi-currency owner deferrals. Dependency: `P00-M13-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
