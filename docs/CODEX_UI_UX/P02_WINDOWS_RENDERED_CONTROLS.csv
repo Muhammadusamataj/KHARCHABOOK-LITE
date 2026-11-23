@@ -1,0 +1,823 @@
+screen_state,element,id,label_hint,action,disabled
+dashboard,button,,Export,export-menu,false
+dashboard,button,,Add Expense N,add,false
+dashboard,button,,Open,,false
+dashboard,button,,Open reports,,false
+dashboard,select,qaLedger,Register,,false
+dashboard,input,qaDesc,Description,,false
+dashboard,input,qaAmt,Amount,,false
+dashboard,input,qaDate,Date,,false
+dashboard,button,,More details…,qa-more,false
+dashboard,button,,Add,,false
+dashboard,button,,See All,,false
+dashboard,button,,Export Synthetic audit plot to Excel,,false
+dashboard,button,,Export Synthetic audit plot to PDF,,false
+dashboard,button,,Export Synthetic audit general to Excel,,false
+dashboard,button,,Export Synthetic audit general to PDF,,false
+dashboard,button,,Review now,,false
+registers,button,,New Register,new-register,false
+registers,button,,Add expense to Synthetic audit plot,,false
+registers,button,,,,false
+registers,button,,,,false
+registers,button,,Add expense to Synthetic audit general,,false
+registers,button,,,,false
+registers,button,,,,false
+registers,button,,New Register,new-register,false
+attention,button,,Overview,,false
+attention,button,,Review checks,,false
+attention,button,,Review checks,,false
+report,select,rpLedger,Register,,false
+report,select,rpPeriod,Period,,false
+report,select,rpOutput,PDF output,,false
+report,button,,Full statement,,false
+report,button,,One-page summary,,false
+report,input,rpSum,Summary by category,,false
+report,input,rpVch,Voucher subtotals,,false
+report,input,rpRcpt,Mark entries that have receipts,,false
+report,button,,"Business name, logo & signatures…",,false
+report,textarea,rpNotes,Notes on this report (optional),,false
+report,button,rpPdf,Download PDF,,false
+report,button,rpXlsx,Excel,,false
+report,button,rpOpen,Open & Print,,false
+history,button,,Recently Deleted,,false
+deleted,button,,Change History,,false
+settings:general,button,,General,general,false
+settings:general,button,,Categories,categories,false
+settings:general,button,,Backup & Recovery,backup,false
+settings:general,button,,Phone Access,phone,false
+settings:general,button,,Reports & Branding,branding,false
+settings:general,button,,Data & History,data,false
+settings:general,button,,Software Updates,updates,false
+settings:general,button,,About,about,false
+settings:general,button,,System,,false
+settings:general,button,,Light,,false
+settings:general,button,,Dark,,false
+settings:general,button,,Comfortable,,false
+settings:general,button,,Compact,,false
+settings:general,button,,Saves,,false
+settings:general,button,,Next field,,false
+settings:general,button,,Last date used,,false
+settings:general,button,,Today,,false
+settings:categories,button,,General,general,false
+settings:categories,button,,Categories,categories,false
+settings:categories,button,,Backup & Recovery,backup,false
+settings:categories,button,,Phone Access,phone,false
+settings:categories,button,,Reports & Branding,branding,false
+settings:categories,button,,Data & History,data,false
+settings:categories,button,,Software Updates,updates,false
+settings:categories,button,,About,about,false
+settings:categories,button,,Plot / Project registers,,false
+settings:categories,button,,General / Home registers,,false
+settings:categories,button,,Move Material up,,true
+settings:categories,button,,Move Material down,,false
+settings:categories,button,,Material,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Material available for new entries,,false
+settings:categories,button,,Cement,,false
+settings:categories,button,,Cement available for new entries,,false
+settings:categories,button,,Remove Cement,,false
+settings:categories,button,,Steel,,false
+settings:categories,button,,Steel available for new entries,,false
+settings:categories,button,,Remove Steel,,false
+settings:categories,button,,Sand,,false
+settings:categories,button,,Sand available for new entries,,false
+settings:categories,button,,Remove Sand,,false
+settings:categories,button,,Crush,,false
+settings:categories,button,,Crush available for new entries,,false
+settings:categories,button,,Remove Crush,,false
+settings:categories,button,,Bricks,,false
+settings:categories,button,,Bricks available for new entries,,false
+settings:categories,button,,Remove Bricks,,false
+settings:categories,button,,Move Labour up,,false
+settings:categories,button,,Move Labour down,,false
+settings:categories,button,,Labour,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Labour available for new entries,,false
+settings:categories,button,,Remove Labour,,false
+settings:categories,button,,Move Excavation up,,false
+settings:categories,button,,Move Excavation down,,false
+settings:categories,button,,Excavation,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Excavation available for new entries,,false
+settings:categories,button,,Remove Excavation,,false
+settings:categories,button,,Move Government Fees up,,false
+settings:categories,button,,Move Government Fees down,,false
+settings:categories,button,,Government Fees,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Government Fees available for new entries,,false
+settings:categories,button,,Remove Government Fees,,false
+settings:categories,button,,Move Registry up,,false
+settings:categories,button,,Move Registry down,,false
+settings:categories,button,,Registry,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Registry available for new entries,,false
+settings:categories,button,,Remove Registry,,false
+settings:categories,button,,Move Commission up,,false
+settings:categories,button,,Move Commission down,,false
+settings:categories,button,,Commission,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Commission available for new entries,,false
+settings:categories,button,,Remove Commission,,false
+settings:categories,button,,Move Professional Fees up,,false
+settings:categories,button,,Move Professional Fees down,,false
+settings:categories,button,,Professional Fees,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Professional Fees available for new entries,,false
+settings:categories,button,,Remove Professional Fees,,false
+settings:categories,button,,Move Utilities up,,false
+settings:categories,button,,Move Utilities down,,false
+settings:categories,button,,Utilities,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Utilities available for new entries,,false
+settings:categories,button,,Electricity,,false
+settings:categories,button,,Electricity available for new entries,,false
+settings:categories,button,,Remove Electricity,,false
+settings:categories,button,,Gas,,false
+settings:categories,button,,Gas available for new entries,,false
+settings:categories,button,,Remove Gas,,false
+settings:categories,button,,Water bill,,false
+settings:categories,button,,Water bill available for new entries,,false
+settings:categories,button,,Remove Water bill,,false
+settings:categories,button,,Internet,,false
+settings:categories,button,,Internet available for new entries,,false
+settings:categories,button,,Remove Internet,,false
+settings:categories,button,,Move Security up,,false
+settings:categories,button,,Move Security down,,false
+settings:categories,button,,Security,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Security available for new entries,,false
+settings:categories,button,,Remove Security,,false
+settings:categories,button,,Move Transport up,,false
+settings:categories,button,,Move Transport down,,false
+settings:categories,button,,Transport,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Transport available for new entries,,false
+settings:categories,button,,Remove Transport,,false
+settings:categories,button,,Move Machinery up,,false
+settings:categories,button,,Move Machinery down,,false
+settings:categories,button,,Machinery,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Machinery available for new entries,,false
+settings:categories,button,,Remove Machinery,,false
+settings:categories,button,,Move Water up,,false
+settings:categories,button,,Move Water down,,false
+settings:categories,button,,Water,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Water available for new entries,,false
+settings:categories,button,,Remove Water,,false
+settings:categories,button,,Move Office up,,false
+settings:categories,button,,Move Office down,,false
+settings:categories,button,,Office,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Office available for new entries,,false
+settings:categories,button,,Remove Office,,false
+settings:categories,button,,Move Miscellaneous up,,false
+settings:categories,button,,Move Miscellaneous down,,true
+settings:categories,button,,Miscellaneous,,false
+settings:categories,button,,Sub,,false
+settings:categories,button,,Miscellaneous available for new entries,,false
+settings:categories,input,ctName,New category name,,false
+settings:categories,button,,Add,,false
+settings:categories,button,ctFixed,Fixed categories only,,false
+settings:backup,button,,General,general,false
+settings:backup,button,,Categories,categories,false
+settings:backup,button,,Backup & Recovery,backup,false
+settings:backup,button,,Phone Access,phone,false
+settings:backup,button,,Reports & Branding,branding,false
+settings:backup,button,,Data & History,data,false
+settings:backup,button,,Software Updates,updates,false
+settings:backup,button,,About,about,false
+settings:backup,button,bkNow,Back Up Now,,false
+settings:backup,button,,Back up to This computer,,false
+settings:backup,button,,Change Folder…,,false
+settings:backup,button,,Open,,false
+settings:backup,select,,Backups to keep,,false
+settings:backup,input,,Password-protect,,false
+settings:backup,button,,Back up to Google Drive,,false
+settings:backup,button,,Choose Folder…,,false
+settings:backup,button,,Use Google Drive,,false
+settings:backup,button,,Use OneDrive,,false
+settings:backup,select,,Backups to keep,,false
+settings:backup,input,,Password-protect,,false
+settings:backup,button,,Hourly,,false
+settings:backup,button,,Daily,,false
+settings:backup,button,,Weekly,,false
+settings:backup,button,,Off,,false
+settings:backup,button,bkExit,Back up when closing,,false
+settings:backup,button,bkPw,Set Password…,,false
+settings:backup,button,bkTransfer,Save Transfer File…,,false
+settings:backup,input,bkFile,Choose File…,,false
+settings:phone,button,,General,general,false
+settings:phone,button,,Categories,categories,false
+settings:phone,button,,Backup & Recovery,backup,false
+settings:phone,button,,Phone Access,phone,false
+settings:phone,button,,Reports & Branding,branding,false
+settings:phone,button,,Data & History,data,false
+settings:phone,button,,Software Updates,updates,false
+settings:phone,button,,About,about,false
+settings:phone,button,phCopy,Copy Address,,false
+settings:phone,button,phPassChg,Change Passcode…,,false
+settings:phone,button,phOff,Turn Off,,false
+settings:phone,button,phTest,Test Connection,,false
+settings:phone,summary,,Phone can’t connect?,,false
+settings:phone,button,syPair,Pair Phone,,false
+settings:branding,button,,General,general,false
+settings:branding,button,,Categories,categories,false
+settings:branding,button,,Backup & Recovery,backup,false
+settings:branding,button,,Phone Access,phone,false
+settings:branding,button,,Reports & Branding,branding,false
+settings:branding,button,,Data & History,data,false
+settings:branding,button,,Software Updates,updates,false
+settings:branding,button,,About,about,false
+settings:branding,input,brName,Business or your name,,false
+settings:branding,input,brDetails,"Address, phone",,false
+settings:branding,input,brPrep,Prepared by,,false
+settings:branding,input,brAppr,Approved by,,false
+settings:branding,input,brHead,Line under the header (optional),,false
+settings:branding,input,brFoot,Note at the end of statements,,false
+settings:branding,input,brLogo,Choose…,,false
+settings:branding,button,brSig,Signature lines,,false
+settings:branding,button,,Preview a Statement,,false
+settings:branding,button,,Save,,false
+settings:data,button,,General,general,false
+settings:data,button,,Categories,categories,false
+settings:data,button,,Backup & Recovery,backup,false
+settings:data,button,,Phone Access,phone,false
+settings:data,button,,Reports & Branding,branding,false
+settings:data,button,,Data & History,data,false
+settings:data,button,,Software Updates,updates,false
+settings:data,button,,About,about,false
+settings:data,button,dtImport,Import…,,false
+settings:data,button,,Open,,false
+settings:data,button,,View,,false
+settings:data,button,,View,,false
+settings:data,button,dtSample,Add Samples,,false
+settings:data,button,dtAttCheck,Check Receipts,,false
+settings:data,button,dtShow,Show in Folder,,false
+settings:updates,button,,General,general,false
+settings:updates,button,,Categories,categories,false
+settings:updates,button,,Backup & Recovery,backup,false
+settings:updates,button,,Phone Access,phone,false
+settings:updates,button,,Reports & Branding,branding,false
+settings:updates,button,,Data & History,data,false
+settings:updates,button,,Software Updates,updates,false
+settings:updates,button,,About,about,false
+settings:updates,button,,Stable,,false
+settings:updates,button,,Beta,,false
+settings:updates,button,upFolder,Choose Folder…,,false
+settings:updates,button,upUrl,Web Address…,,false
+settings:updates,button,upAuto,Check automatically,,false
+settings:updates,button,upCheck,Check for Updates,,true
+settings:about,button,,General,general,false
+settings:about,button,,Categories,categories,false
+settings:about,button,,Backup & Recovery,backup,false
+settings:about,button,,Phone Access,phone,false
+settings:about,button,,Reports & Branding,branding,false
+settings:about,button,,Data & History,data,false
+settings:about,button,,Software Updates,updates,false
+settings:about,button,,About,about,false
+settings:about,button,,Open,,false
+accounts:summary,button,,Mapping Review,review,false
+accounts:summary,button,,New account,,false
+accounts:summary,button,,Summary,summary,false
+accounts:summary,button,,Chart of Accounts,accounts,false
+accounts:summary,button,,Opening Balances,opening,false
+accounts:summary,button,,Account Ledger,account-ledger,false
+accounts:summary,button,,Trial Balance,trial-balance,false
+accounts:summary,button,,Profit & Loss,profit-loss,false
+accounts:summary,button,,Balance Sheet,balance-sheet,false
+accounts:summary,button,,Project Report,project-report,false
+accounts:summary,button,,Journal Corrections,journal-correction,false
+accounts:summary,button,,Stock Count,inventory,false
+accounts:summary,button,,Payroll,payroll,false
+accounts:summary,button,,Party Master,parties,false
+accounts:summary,button,,Party Ledger,party-ledger,false
+accounts:summary,button,,Mapping Review,review,false
+accounts:summary,button,,Audit Log,audit-log,false
+accounts:summary,input,acFrom,From,,false
+accounts:summary,input,acTo,To,,false
+accounts:summary,button,acApply,Apply,,false
+accounts:summary,button,acReset,Reset,,false
+accounts:summary,button,,Use suggested accounts,,false
+accounts:summary,button,,Check one by one,review,false
+accounts:summary,select,,Synthetic audit plotChoose…Cash & BankCash in HandBank Account,,false
+accounts:summary,select,,Synthetic audit generalChoose…Cash & BankCash in HandBank Account,,false
+accounts:summary,button,,Save,,false
+accounts:summary,button,,Check one by one,,false
+accounts:summary,select,,Synthetic audit plotNot setCash & BankCash in HandBank Account,,false
+accounts:summary,select,,Synthetic audit generalNot setCash & BankCash in HandBank Account,,false
+accounts:summary,button,,Save,,false
+accounts:summary,button,acRecurringManage,Manage recurring entries,,false
+accounts:accounts,button,,Mapping Review,review,false
+accounts:accounts,button,,New account,,false
+accounts:accounts,button,,Summary,summary,false
+accounts:accounts,button,,Chart of Accounts,accounts,false
+accounts:accounts,button,,Opening Balances,opening,false
+accounts:accounts,button,,Account Ledger,account-ledger,false
+accounts:accounts,button,,Trial Balance,trial-balance,false
+accounts:accounts,button,,Profit & Loss,profit-loss,false
+accounts:accounts,button,,Balance Sheet,balance-sheet,false
+accounts:accounts,button,,Project Report,project-report,false
+accounts:accounts,button,,Journal Corrections,journal-correction,false
+accounts:accounts,button,,Stock Count,inventory,false
+accounts:accounts,button,,Payroll,payroll,false
+accounts:accounts,button,,Party Master,parties,false
+accounts:accounts,button,,Party Ledger,party-ledger,false
+accounts:accounts,button,,Mapping Review,review,false
+accounts:accounts,button,,Audit Log,audit-log,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:accounts,button,,Ledger,,false
+accounts:accounts,button,,Opening,,false
+accounts:accounts,button,,Edit,,false
+accounts:opening,button,,Mapping Review,review,false
+accounts:opening,button,,Review opening balance,,false
+accounts:opening,button,,Summary,summary,false
+accounts:opening,button,,Chart of Accounts,accounts,false
+accounts:opening,button,,Opening Balances,opening,false
+accounts:opening,button,,Account Ledger,account-ledger,false
+accounts:opening,button,,Trial Balance,trial-balance,false
+accounts:opening,button,,Profit & Loss,profit-loss,false
+accounts:opening,button,,Balance Sheet,balance-sheet,false
+accounts:opening,button,,Project Report,project-report,false
+accounts:opening,button,,Journal Corrections,journal-correction,false
+accounts:opening,button,,Stock Count,inventory,false
+accounts:opening,button,,Payroll,payroll,false
+accounts:opening,button,,Party Master,parties,false
+accounts:opening,button,,Party Ledger,party-ledger,false
+accounts:opening,button,,Mapping Review,review,false
+accounts:opening,button,,Audit Log,audit-log,false
+accounts:account-ledger,button,,Mapping Review,review,false
+accounts:account-ledger,button,,New account,,false
+accounts:account-ledger,button,,Summary,summary,false
+accounts:account-ledger,button,,Chart of Accounts,accounts,false
+accounts:account-ledger,button,,Opening Balances,opening,false
+accounts:account-ledger,button,,Account Ledger,account-ledger,false
+accounts:account-ledger,button,,Trial Balance,trial-balance,false
+accounts:account-ledger,button,,Profit & Loss,profit-loss,false
+accounts:account-ledger,button,,Balance Sheet,balance-sheet,false
+accounts:account-ledger,button,,Project Report,project-report,false
+accounts:account-ledger,button,,Journal Corrections,journal-correction,false
+accounts:account-ledger,button,,Stock Count,inventory,false
+accounts:account-ledger,button,,Payroll,payroll,false
+accounts:account-ledger,button,,Party Master,parties,false
+accounts:account-ledger,button,,Party Ledger,party-ledger,false
+accounts:account-ledger,button,,Mapping Review,review,false
+accounts:account-ledger,button,,Audit Log,audit-log,false
+accounts:account-ledger,button,,Excel,,false
+accounts:account-ledger,button,,PDF,,false
+accounts:account-ledger,select,acAccount,Account,,false
+accounts:account-ledger,input,acFrom,From,,false
+accounts:account-ledger,input,acTo,To,,false
+accounts:account-ledger,select,acLedger,Register,,false
+accounts:account-ledger,button,acApply,Apply,,false
+accounts:account-ledger,button,acReset,Reset,,false
+accounts:trial-balance,button,,Mapping Review,review,false
+accounts:trial-balance,button,,New account,,false
+accounts:trial-balance,button,,Summary,summary,false
+accounts:trial-balance,button,,Chart of Accounts,accounts,false
+accounts:trial-balance,button,,Opening Balances,opening,false
+accounts:trial-balance,button,,Account Ledger,account-ledger,false
+accounts:trial-balance,button,,Trial Balance,trial-balance,false
+accounts:trial-balance,button,,Profit & Loss,profit-loss,false
+accounts:trial-balance,button,,Balance Sheet,balance-sheet,false
+accounts:trial-balance,button,,Project Report,project-report,false
+accounts:trial-balance,button,,Journal Corrections,journal-correction,false
+accounts:trial-balance,button,,Stock Count,inventory,false
+accounts:trial-balance,button,,Payroll,payroll,false
+accounts:trial-balance,button,,Party Master,parties,false
+accounts:trial-balance,button,,Party Ledger,party-ledger,false
+accounts:trial-balance,button,,Mapping Review,review,false
+accounts:trial-balance,button,,Audit Log,audit-log,false
+accounts:trial-balance,button,,With register entries,,false
+accounts:trial-balance,button,,Journals only,,false
+accounts:trial-balance,input,acFrom,From,,false
+accounts:trial-balance,input,acTo,To,,false
+accounts:trial-balance,button,acApply,Apply,,false
+accounts:trial-balance,button,acReset,Reset,,false
+accounts:profit-loss,button,,Mapping Review,review,false
+accounts:profit-loss,button,,New account,,false
+accounts:profit-loss,button,,Summary,summary,false
+accounts:profit-loss,button,,Chart of Accounts,accounts,false
+accounts:profit-loss,button,,Opening Balances,opening,false
+accounts:profit-loss,button,,Account Ledger,account-ledger,false
+accounts:profit-loss,button,,Trial Balance,trial-balance,false
+accounts:profit-loss,button,,Profit & Loss,profit-loss,false
+accounts:profit-loss,button,,Balance Sheet,balance-sheet,false
+accounts:profit-loss,button,,Project Report,project-report,false
+accounts:profit-loss,button,,Journal Corrections,journal-correction,false
+accounts:profit-loss,button,,Stock Count,inventory,false
+accounts:profit-loss,button,,Payroll,payroll,false
+accounts:profit-loss,button,,Party Master,parties,false
+accounts:profit-loss,button,,Party Ledger,party-ledger,false
+accounts:profit-loss,button,,Mapping Review,review,false
+accounts:profit-loss,button,,Audit Log,audit-log,false
+accounts:profit-loss,input,acFrom,From,,false
+accounts:profit-loss,input,acTo,To,,false
+accounts:profit-loss,button,acApply,Apply,,false
+accounts:profit-loss,button,acReset,Reset,,false
+accounts:balance-sheet,button,,Mapping Review,review,false
+accounts:balance-sheet,button,,New account,,false
+accounts:balance-sheet,button,,Summary,summary,false
+accounts:balance-sheet,button,,Chart of Accounts,accounts,false
+accounts:balance-sheet,button,,Opening Balances,opening,false
+accounts:balance-sheet,button,,Account Ledger,account-ledger,false
+accounts:balance-sheet,button,,Trial Balance,trial-balance,false
+accounts:balance-sheet,button,,Profit & Loss,profit-loss,false
+accounts:balance-sheet,button,,Balance Sheet,balance-sheet,false
+accounts:balance-sheet,button,,Project Report,project-report,false
+accounts:balance-sheet,button,,Journal Corrections,journal-correction,false
+accounts:balance-sheet,button,,Stock Count,inventory,false
+accounts:balance-sheet,button,,Payroll,payroll,false
+accounts:balance-sheet,button,,Party Master,parties,false
+accounts:balance-sheet,button,,Party Ledger,party-ledger,false
+accounts:balance-sheet,button,,Mapping Review,review,false
+accounts:balance-sheet,button,,Audit Log,audit-log,false
+accounts:balance-sheet,input,acAsOf,As of,,false
+accounts:balance-sheet,button,acApply,Apply,,false
+accounts:balance-sheet,button,acReset,Reset,,false
+accounts:project-report,button,,Mapping Review,review,false
+accounts:project-report,button,,New account,,false
+accounts:project-report,button,,Summary,summary,false
+accounts:project-report,button,,Chart of Accounts,accounts,false
+accounts:project-report,button,,Opening Balances,opening,false
+accounts:project-report,button,,Account Ledger,account-ledger,false
+accounts:project-report,button,,Trial Balance,trial-balance,false
+accounts:project-report,button,,Profit & Loss,profit-loss,false
+accounts:project-report,button,,Balance Sheet,balance-sheet,false
+accounts:project-report,button,,Project Report,project-report,false
+accounts:project-report,button,,Journal Corrections,journal-correction,false
+accounts:project-report,button,,Stock Count,inventory,false
+accounts:project-report,button,,Payroll,payroll,false
+accounts:project-report,button,,Party Master,parties,false
+accounts:project-report,button,,Party Ledger,party-ledger,false
+accounts:project-report,button,,Mapping Review,review,false
+accounts:project-report,button,,Audit Log,audit-log,false
+accounts:project-report,select,acLedger,Project register,,false
+accounts:project-report,input,acFrom,From,,false
+accounts:project-report,input,acTo,To,,false
+accounts:project-report,button,acApply,Apply,,false
+accounts:project-report,button,acReset,Reset,,false
+accounts:journal-correction,button,,Mapping Review,review,false
+accounts:journal-correction,button,,New account,,false
+accounts:journal-correction,button,,Summary,summary,false
+accounts:journal-correction,button,,Chart of Accounts,accounts,false
+accounts:journal-correction,button,,Opening Balances,opening,false
+accounts:journal-correction,button,,Account Ledger,account-ledger,false
+accounts:journal-correction,button,,Trial Balance,trial-balance,false
+accounts:journal-correction,button,,Profit & Loss,profit-loss,false
+accounts:journal-correction,button,,Balance Sheet,balance-sheet,false
+accounts:journal-correction,button,,Project Report,project-report,false
+accounts:journal-correction,button,,Journal Corrections,journal-correction,false
+accounts:journal-correction,button,,Stock Count,inventory,false
+accounts:journal-correction,button,,Payroll,payroll,false
+accounts:journal-correction,button,,Party Master,parties,false
+accounts:journal-correction,button,,Party Ledger,party-ledger,false
+accounts:journal-correction,button,,Mapping Review,review,false
+accounts:journal-correction,button,,Audit Log,audit-log,false
+accounts:journal-correction,select,acLedger,Register,,false
+accounts:journal-correction,input,acFrom,From,,false
+accounts:journal-correction,input,acTo,To,,false
+accounts:journal-correction,select,acKind,Source,,false
+accounts:journal-correction,input,acReview,Needs review only,,false
+accounts:journal-correction,button,acApply,Apply,,false
+accounts:journal-correction,button,acReset,Reset,,false
+accounts:inventory,button,,Mapping Review,review,false
+accounts:inventory,button,,New account,,false
+accounts:inventory,button,,Summary,summary,false
+accounts:inventory,button,,Chart of Accounts,accounts,false
+accounts:inventory,button,,Opening Balances,opening,false
+accounts:inventory,button,,Account Ledger,account-ledger,false
+accounts:inventory,button,,Trial Balance,trial-balance,false
+accounts:inventory,button,,Profit & Loss,profit-loss,false
+accounts:inventory,button,,Balance Sheet,balance-sheet,false
+accounts:inventory,button,,Project Report,project-report,false
+accounts:inventory,button,,Journal Corrections,journal-correction,false
+accounts:inventory,button,,Stock Count,inventory,false
+accounts:inventory,button,,Payroll,payroll,false
+accounts:inventory,button,,Party Master,parties,false
+accounts:inventory,button,,Party Ledger,party-ledger,false
+accounts:inventory,button,,Mapping Review,review,false
+accounts:inventory,button,,Audit Log,audit-log,false
+accounts:inventory,select,invLedger,Synthetic audit plotSynthetic audit general,,false
+accounts:inventory,input,invNewName,e.g. Cement,,false
+accounts:inventory,input,invNewUnit,bags,,false
+accounts:inventory,button,invAddItem,Add item,,false
+accounts:payroll,button,,Mapping Review,review,false
+accounts:payroll,button,,New account,,false
+accounts:payroll,button,,Summary,summary,false
+accounts:payroll,button,,Chart of Accounts,accounts,false
+accounts:payroll,button,,Opening Balances,opening,false
+accounts:payroll,button,,Account Ledger,account-ledger,false
+accounts:payroll,button,,Trial Balance,trial-balance,false
+accounts:payroll,button,,Profit & Loss,profit-loss,false
+accounts:payroll,button,,Balance Sheet,balance-sheet,false
+accounts:payroll,button,,Project Report,project-report,false
+accounts:payroll,button,,Journal Corrections,journal-correction,false
+accounts:payroll,button,,Stock Count,inventory,false
+accounts:payroll,button,,Payroll,payroll,false
+accounts:payroll,button,,Party Master,parties,false
+accounts:payroll,button,,Party Ledger,party-ledger,false
+accounts:payroll,button,,Mapping Review,review,false
+accounts:payroll,button,,Audit Log,audit-log,false
+accounts:payroll,input,payName,,,false
+accounts:payroll,input,payRole,,,false
+accounts:payroll,input,paySalary,,,false
+accounts:payroll,button,payAddEmp,Add employee,,false
+accounts:payroll,select,payEmp,,,false
+accounts:payroll,select,payKind,Salary duePaymentAdvance/Loan,,false
+accounts:payroll,input,payMonth,,,false
+accounts:payroll,input,payDate,,,false
+accounts:payroll,input,payAmt,,,false
+accounts:payroll,input,payNote,,,false
+accounts:payroll,button,payAddEntry,Add entry,,false
+accounts:parties,button,,Mapping Review,review,false
+accounts:parties,button,,New party,,false
+accounts:parties,button,,Summary,summary,false
+accounts:parties,button,,Chart of Accounts,accounts,false
+accounts:parties,button,,Opening Balances,opening,false
+accounts:parties,button,,Account Ledger,account-ledger,false
+accounts:parties,button,,Trial Balance,trial-balance,false
+accounts:parties,button,,Profit & Loss,profit-loss,false
+accounts:parties,button,,Balance Sheet,balance-sheet,false
+accounts:parties,button,,Project Report,project-report,false
+accounts:parties,button,,Journal Corrections,journal-correction,false
+accounts:parties,button,,Stock Count,inventory,false
+accounts:parties,button,,Payroll,payroll,false
+accounts:parties,button,,Party Master,parties,false
+accounts:parties,button,,Party Ledger,party-ledger,false
+accounts:parties,button,,Mapping Review,review,false
+accounts:parties,button,,Audit Log,audit-log,false
+accounts:party-ledger,button,,Mapping Review,review,false
+accounts:party-ledger,button,,New account,,false
+accounts:party-ledger,button,,Summary,summary,false
+accounts:party-ledger,button,,Chart of Accounts,accounts,false
+accounts:party-ledger,button,,Opening Balances,opening,false
+accounts:party-ledger,button,,Account Ledger,account-ledger,false
+accounts:party-ledger,button,,Trial Balance,trial-balance,false
+accounts:party-ledger,button,,Profit & Loss,profit-loss,false
+accounts:party-ledger,button,,Balance Sheet,balance-sheet,false
+accounts:party-ledger,button,,Project Report,project-report,false
+accounts:party-ledger,button,,Journal Corrections,journal-correction,false
+accounts:party-ledger,button,,Stock Count,inventory,false
+accounts:party-ledger,button,,Payroll,payroll,false
+accounts:party-ledger,button,,Party Master,parties,false
+accounts:party-ledger,button,,Party Ledger,party-ledger,false
+accounts:party-ledger,button,,Mapping Review,review,false
+accounts:party-ledger,button,,Audit Log,audit-log,false
+accounts:party-ledger,button,,Excel,,false
+accounts:party-ledger,button,,PDF,,false
+accounts:party-ledger,button,,Record advance,,false
+accounts:party-ledger,select,acParty,Party,,false
+accounts:party-ledger,input,acFrom,From,,false
+accounts:party-ledger,input,acTo,To,,false
+accounts:party-ledger,select,acLedger,Register,,false
+accounts:party-ledger,select,acKind,Type,,false
+accounts:party-ledger,button,acApply,Apply,,false
+accounts:party-ledger,button,acReset,Reset,,false
+accounts:review,button,,Mapping Review,review,false
+accounts:review,button,,New account,,false
+accounts:review,button,,Summary,summary,false
+accounts:review,button,,Chart of Accounts,accounts,false
+accounts:review,button,,Opening Balances,opening,false
+accounts:review,button,,Account Ledger,account-ledger,false
+accounts:review,button,,Trial Balance,trial-balance,false
+accounts:review,button,,Profit & Loss,profit-loss,false
+accounts:review,button,,Balance Sheet,balance-sheet,false
+accounts:review,button,,Project Report,project-report,false
+accounts:review,button,,Journal Corrections,journal-correction,false
+accounts:review,button,,Stock Count,inventory,false
+accounts:review,button,,Payroll,payroll,false
+accounts:review,button,,Party Master,parties,false
+accounts:review,button,,Party Ledger,party-ledger,false
+accounts:review,button,,Mapping Review,review,false
+accounts:review,button,,Audit Log,audit-log,false
+accounts:review,select,,Choose posting account1100 · Cash & Bank1110 · Cash in Hand1120 · Bank Account1200 · Plot Acquisition1300 · Construction in Progress1400 · Contractor Advances1500 · Accounts Receiv,,false
+accounts:review,button,,Save,,false
+accounts:review,select,,Choose posting account1100 · Cash & Bank1110 · Cash in Hand1120 · Bank Account1200 · Plot Acquisition1300 · Construction in Progress1400 · Contractor Advances1500 · Accounts Receiv,,false
+accounts:review,button,,Save,,false
+accounts:audit-log,button,,Mapping Review,review,false
+accounts:audit-log,button,,New account,,false
+accounts:audit-log,button,,Summary,summary,false
+accounts:audit-log,button,,Chart of Accounts,accounts,false
+accounts:audit-log,button,,Opening Balances,opening,false
+accounts:audit-log,button,,Account Ledger,account-ledger,false
+accounts:audit-log,button,,Trial Balance,trial-balance,false
+accounts:audit-log,button,,Profit & Loss,profit-loss,false
+accounts:audit-log,button,,Balance Sheet,balance-sheet,false
+accounts:audit-log,button,,Project Report,project-report,false
+accounts:audit-log,button,,Journal Corrections,journal-correction,false
+accounts:audit-log,button,,Stock Count,inventory,false
+accounts:audit-log,button,,Payroll,payroll,false
+accounts:audit-log,button,,Party Master,parties,false
+accounts:audit-log,button,,Party Ledger,party-ledger,false
+accounts:audit-log,button,,Mapping Review,review,false
+accounts:audit-log,button,,Audit Log,audit-log,false
+accounts:audit-log,select,acLedger,Register,,false
+accounts:audit-log,input,acFrom,From,,false
+accounts:audit-log,input,acTo,To,,false
+accounts:audit-log,select,acAction,Action,,false
+accounts:audit-log,select,acEntity,Record,,false
+accounts:audit-log,input,acQ,Search,,false
+accounts:audit-log,button,acApply,Apply,,false
+accounts:audit-log,button,acReset,Reset,,false
+ledger:plot,button,,All registers,,false
+ledger:plot,button,,Excel,,false
+ledger:plot,button,,PDF,,false
+ledger:plot,button,,Supporting Documents,supporting-documents,false
+ledger:plot,button,,Construction Schedule,construction-schedule,false
+ledger:plot,button,,Project tools and more actions,ledger-menu,false
+ledger:plot,button,,Add Expense N,add,false
+ledger:plot,input,q,Search entries,,false
+ledger:plot,input,from,From date,,false
+ledger:plot,input,to,To date,,false
+ledger:plot,select,added,Entry creation date,,false
+ledger:plot,select,entryType,Entry type,,false
+ledger:plot,select,entrySort,Sort entries,,false
+ledger:plot,button,savedFilters,Saved filters,,false
+ledger:plot,input,qkDate,Date,,false
+ledger:plot,input,qkVch,Voucher,,false
+ledger:plot,input,qkDesc,Description,,false
+ledger:plot,input,qkCat,Category,,false
+ledger:plot,input,qkQty,"Quantity (number and optional unit, e.g. 50 bags)",,false
+ledger:plot,input,qkRate,Rate per unit,,false
+ledger:plot,input,qkAmt,Amount,,false
+ledger:plot,button,,Add entry,,false
+ledger:plot,button,,Preview,,false
+ledger:plot,button,,Edit,,false
+ledger:plot,button,,More actions,,false
+ledger:plot,button,,Select all,select-all,false
+plot:tools,button,,New Multi-line VoucherV,voucher,false
+plot:tools,button,,Import from Excel…,import,false
+plot:tools,button,,Export ExcelE,x,false
+plot:tools,button,,Export PDFP,p,false
+plot:tools,button,,Project File,project-file,false
+plot:tools,button,,Report & Preview,report,false
+plot:tools,button,,Summary by Category…,summary,false
+plot:tools,button,,Print Bills (PDF),bills,false
+plot:tools,button,,Export Receipts (ZIP),rcpt,false
+plot:tools,button,,Project Budget,budget,false
+plot:tools,button,,Contractor Agreements,contractors,false
+plot:tools,button,,Head Budgets,headbudget,false
+plot:tools,button,,Needs Attention,attention,false
+plot:tools,button,,Supplier History,supplier-history,false
+plot:tools,button,,Payables,payables,false
+plot:tools,button,,Receivables,receivables,false
+plot:tools,button,,Credit Notes,credits,false
+plot:tools,button,,Cash & Bank,cashbank,false
+plot:tools,button,,Bank Reconciliation,bankrecon,false
+plot:tools,button,,Account Ledger,account-ledger,false
+plot:tools,button,,Party Ledger,party-ledger,false
+plot:tools,button,,Trial Balance,trial-balance,false
+plot:tools,button,,Profit & Loss,profit-loss,false
+plot:tools,button,,Balance Sheet,balance-sheet,false
+plot:tools,button,,Project Report,project-report,false
+plot:tools,button,,Journal Corrections,journal-correction,false
+plot:tools,button,,Change History,hist,false
+plot:tools,button,,Edit Register…,edit,false
+plot:tools,button,,Delete Register…,del,false
+plot:row menu,button,,Edit↵,edit,false
+plot:row menu,button,,DuplicateD,dup,false
+plot:row menu,button,,Bills & Receipts…,att,false
+plot:row menu,button,,Delete⌫,del,false
+ledger:general,button,,All registers,,false
+ledger:general,button,,Excel,,false
+ledger:general,button,,PDF,,false
+ledger:general,button,,Supporting Documents,supporting-documents,false
+ledger:general,button,,Project tools and more actions,ledger-menu,false
+ledger:general,button,,Add Expense N,add,false
+ledger:general,input,q,Search entries,,false
+ledger:general,input,from,From date,,false
+ledger:general,input,to,To date,,false
+ledger:general,select,added,Entry creation date,,false
+ledger:general,select,entryType,Entry type,,false
+ledger:general,select,entrySort,Sort entries,,false
+ledger:general,button,savedFilters,Saved filters,,false
+ledger:general,input,qkDate,Date,,false
+ledger:general,input,qkDesc,Description,,false
+ledger:general,input,qkCat,Category,,false
+ledger:general,input,qkAmt,Amount,,false
+ledger:general,button,,Add entry,,false
+ledger:general,button,,Preview,,false
+ledger:general,button,,Edit,,false
+ledger:general,button,,More actions,,false
+ledger:general,button,,Select all,select-all,false
+general:tools,button,,New Multi-line VoucherV,voucher,false
+general:tools,button,,Import from Excel…,import,false
+general:tools,button,,Export ExcelE,x,false
+general:tools,button,,Export PDFP,p,false
+general:tools,button,,Project File,project-file,false
+general:tools,button,,Report & Preview,report,false
+general:tools,button,,Summary by Category…,summary,false
+general:tools,button,,Print Bills (PDF),bills,false
+general:tools,button,,Export Receipts (ZIP),rcpt,false
+general:tools,button,,Head Budgets,headbudget,false
+general:tools,button,,Needs Attention,attention,false
+general:tools,button,,Supplier History,supplier-history,false
+general:tools,button,,Payables,payables,false
+general:tools,button,,Receivables,receivables,false
+general:tools,button,,Credit Notes,credits,false
+general:tools,button,,Cash & Bank,cashbank,false
+general:tools,button,,Bank Reconciliation,bankrecon,false
+general:tools,button,,Account Ledger,account-ledger,false
+general:tools,button,,Party Ledger,party-ledger,false
+general:tools,button,,Trial Balance,trial-balance,false
+general:tools,button,,Profit & Loss,profit-loss,false
+general:tools,button,,Balance Sheet,balance-sheet,false
+general:tools,button,,Project Report,project-report,false
+general:tools,button,,Journal Corrections,journal-correction,false
+general:tools,button,,Change History,hist,false
+general:tools,button,,Edit Register…,edit,false
+general:tools,button,,Delete Register…,del,false
+general:row menu,button,,Edit↵,edit,false
+general:row menu,button,,DuplicateD,dup,false
+general:row menu,button,,Bills & Receipts…,att,false
+general:row menu,button,,Delete⌫,del,false
