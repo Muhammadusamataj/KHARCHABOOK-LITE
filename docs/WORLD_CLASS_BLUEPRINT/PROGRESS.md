@@ -201,3 +201,7 @@
 ### P00-M12-N03 — evidence commit 4b1fbd004b519ad566deb8bd33fcd32cdf2c34c9
 - Python 3.12.10/pytest 9.2.0/git 2.51.0/node 22.17.0/JDK17/NSIS3.13; npm/adb/gradle/emulator absent; ports 8765/8766 and real binds 58727-58730
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N03.md
+
+### P00-M12-N04 — evidence commit cc28f5df03ba2b21a53bc0f30bf9b7c880e20af9
+- 12 allowlisted disposable dirs/51 files removed; 7 evidence fixtures SHA-stable; no out-of-scope deletion; C 24.441/J 112.688 GiB free; repo clean
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N04.md
