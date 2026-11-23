@@ -209,3 +209,7 @@
 ### P00-M13-N01 — evidence commit b13e1c5ba12182f699a7ee1ebf4023acbd37bcba
 - 26 claims source-matched across 9 docs+app.py; 22 modules present; 5 deferrals confirmed; Win2.7.11 seq38/Android1.0.10 seq11 released+device-verified, owner-confirmed only 2.7.10
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N01.md
+
+### P00-M13-N02 — evidence commit 8871f4867312d105453bf06f13862b228ca96a54
+- 20 claims source-matched (9 partial+11 pending); Android sync items 4-7 unchecked/owner-run; accountant review+V1 tests+tax/multicurrency pending; no self-approval
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N02.md
