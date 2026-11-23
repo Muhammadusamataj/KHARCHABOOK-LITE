@@ -41,3 +41,7 @@
 ### P00-M02-N03 — evidence commit 1228593bcd51982d2afd00831b86eb25c4c4f867
 - PASS: merge/sign/publish conditional; install strictly owner-controlled; continuous-work directive recorded.
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N03.md
+
+### P00-M02-N04 — evidence commit 31b7d26bf4c6e179b96e732093c78527c8357ac7
+- PASS: PR #74 merge authorized; sign/publish conditional; install and external reviews BLOCKED_OWNER; full suite gate NOT PASS.
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M02/P00-M02-N04.md
