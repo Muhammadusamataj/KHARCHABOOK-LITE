@@ -69,3 +69,7 @@
 ### P00-M04-N02 — evidence commit 505f2a0adbd9052121d4ceae6840454015b2f873
 - Journal, payables/receivables and account reports traced; 107 accounting/report tests OK (exit 0), no release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N02.md
+
+### P00-M04-N03 — evidence commit 40d1b53219d5c8a5caa0d0871cf040745745df94
+- Receipt/project attachment owners and backup/sync hash integrity traced; 30 attachment/history tests OK (exit 0), no release action
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N03.md
