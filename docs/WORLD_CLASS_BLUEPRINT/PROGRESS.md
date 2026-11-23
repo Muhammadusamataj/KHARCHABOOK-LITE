@@ -165,3 +165,7 @@
 ### P00-M10-N02 — evidence commit f0773db05dce00458cdc74f3deee3b1f4af6ad03
 - 26/26 Android integration + 7/7 signed-update tests PASS against roadmap Windows fixture; npm ci gitignored only; lockfile/status clean; disposable J: temp, no phone/emulator/keys
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N02.md
+
+### P00-M10-N03 — evidence commit 708821b9d1737a517774223d0a8cdce1ee3a123f
+- 20/20 browser UI + 4 read-only insights tests PASS; 18 synthetic Edge screenshots; no script errors; port stopped; git clean; no phone/keys/real data
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N03.md
