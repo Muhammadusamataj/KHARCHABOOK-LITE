@@ -297,3 +297,7 @@
 ### P01-M04-N03 — evidence commit 414ab12f1aef70968feaf7388bf41f610d2818d8
 - every journal debit equals credit positive line xor sides reversal direction swap unlink exact inverse replay no second journal
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M04/P01-M04-N03.md
+
+### P01-M04-N04 — evidence commit ced3c76ff69310534b8da10cdd9b183c363547cd
+- 15 invalid inputs http400 zero changes across 7 tables valid op still posts raw paid 15000
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M04/P01-M04-N04.md
