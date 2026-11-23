@@ -21,3 +21,7 @@
 ### P00-M01-N02 — evidence commit b7128ed50465292a04cc972cbd38a3febe36a7d3
 - PASS: Windows seq 38 / Android seq 11 signatures and SHA verified; no signing or publish.
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N02.md
+
+### P00-M01-N03 — evidence commit aa294b8748fa2c179a49607910d87d5f13d6bf2c
+- PASS: installed evidence recorded separately; no owner confirmation inferred for 2.7.11; no device touched.
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M01/P00-M01-N03.md
