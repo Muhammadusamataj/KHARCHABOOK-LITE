@@ -80,7 +80,7 @@
 - [x] **P00-M06-N01:** Identify dated status lines stale versus latest releases. Dependency: `P00-M05-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N01.md`.
 - [x] **P00-M06-N02:** Record released/device/owner/accountant evidence separately. Dependency: `P00-M06-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N02.md`.
 - [x] **P00-M06-N03:** Prepare additive correction without deleting history. Dependency: `P00-M06-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N03.md`.
-- [ ] **P00-M06-N04:** Link conflicts to decision register. Dependency: `P00-M06-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N04.md`.
+- [x] **P00-M06-N04:** Link conflicts to decision register. Dependency: `P00-M06-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 

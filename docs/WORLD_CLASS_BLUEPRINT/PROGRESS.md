@@ -105,3 +105,7 @@
 ### P00-M06-N03 — evidence commit 4ce9a42a871789bf090863cf223ca16a51a85d91
 - Additive-only docs correction patch prepared (7 additions, 0 deletions); git apply --check PASS on fresh copies, originals unchanged
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N03.md
+
+### P00-M06-N04 — evidence commit d84a1176a8ac56e0f051582d51b44293cf932a51
+- All 12 conflicts and 10 stale lines linked to real D/R register IDs; read-only checker PASS, no history deleted
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N04.md
