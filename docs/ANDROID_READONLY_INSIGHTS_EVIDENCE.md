@@ -1,8 +1,10 @@
 # Issue #79 — Android read-only financial insights: implementation evidence
 
-**Status: development-complete on isolated branches, tested with disposable data, UNRELEASED.**
-Ye production verification, owner confirmation ya released APK ka claim nahi hai. PR #74 OPEN/UNRELEASED
-raha; koi merge, signing, publish, release, production install ya live data change nahi hua.
+**Status at the time of this evidence (2026-11-22): development-complete on isolated branches, tested with disposable data, UNRELEASED.**
+Ye us waqt ki production verification, owner confirmation ya released APK ka claim nahi hai. PR #74 OPEN/UNRELEASED
+raha; us document ke time koi merge, signing, publish, release, production install ya live data change nahi hua.
+
+> **Later release reconciliation (2026-11-24):** the code described below was subsequently merged via PRs #80/#81/#82 and released as Windows **2.7.11** (seq 38) and Android **1.0.10** (code 110, seq 11). The Vivo was upgraded in place through the app's signed GitHub update flow; the four screens and one controlled Windows→phone sync entry were verified on-device (issue #83 comments `7106654261`, `7107688391`). The 1.0.9/OPEN-PR lines below are preserved as dated development history, not current status. PR #74 remains OPEN/HOLD.
 
 ## Kya bana (phone par kya nazar aayega)
 

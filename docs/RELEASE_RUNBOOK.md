@@ -60,7 +60,7 @@ Run these from `windows/tests` with a free `KHARCHABOOK_PORT`, for example 18780
    ```
    python -m unittest test_sync.Sync test_sync.SyncReadFiles test_sync.SyncCommittedEdit test_sync.VoucherAuditOwnership
    ```
-   - **Never run the `Relay*` classes.** The one known error is `test_amount_search...`, which needs a missing helper `test_v24`.
+   - **Never run the `Relay*` classes.** Historically `test_amount_search...` errored on a missing helper `test_v24`; current `main` inlines that xlsx helper in `test_sync.py`, and the no-Relay subset is **37/37 OK**. If the old error reappears, record it as a test-harness issue, not a product failure.
 3. Edge tests: start `python app.py --server` with a **new empty** `KHARCHABOOK_HOME` and its own port for each test, then run the test with these environment variables:
    - `QP_DISPOSABLE=1`, `QP_URL=http://127.0.0.1:<port>`, `QP_EXPECT_DB=<home>\kharchabook.sqlite3`,
    - `QP_EVIDENCE_DIR=<folder>`, `QP_PLAYWRIGHT=J:/KharchaBook_Dev/QA/sandbox-tools/playwright/package`,
