@@ -145,3 +145,7 @@
 ### P00-M09-N01 — evidence commit bc819d88f64deed1eeb0a9d2b2d6ec40dde30c35
 - Three mandatory Edge e2e flows PASS on fresh disposable homes/ports: daily-integration, easyaccounting, accounting; guard PASS each; 15 synthetic browser screenshots
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N01.md
+
+### P00-M09-N02 — evidence commit 4f231d04072dfc4cfe9e5c8737f71866c0a0ce00
+- Five synthetic before screenshots (1280x720 light/dark, 480x800) with viewport manifest; 3 harness FAILs recorded; final capture PASS 5/5, 0 page errors
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N02.md
