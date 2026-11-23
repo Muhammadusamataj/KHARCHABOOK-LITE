@@ -177,3 +177,7 @@
 ### P00-M11-N01 — evidence commit 160047c904fe611fa4fa01f25857be7b38aa0329
 - Seeded disposable DB: 2 ledgers/5 expenses/2 receipts, stable IDs/vouchers, qty/rate/discount, exact receipt SHA verified; harness bugs fixed honestly; no live data/keys/devices
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N01.md
+
+### P00-M11-N02 — evidence commit ec43c4f5d50ef259f57f4c8129813bf5400dca03
+- Real .kbackup created from N01 fixture; ZIP/CRC/manifest/receipt SHA + full logical row equality PASS; tamper rejected on copy; harness byte-identity bug fixed with stronger logical check
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M11/P00-M11-N02.md
