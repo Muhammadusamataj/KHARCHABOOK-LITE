@@ -125,3 +125,7 @@
 ### P00-M07-N04 — evidence commit ec36dea16eb9cfb10460607aa7132f5a2fff4044
 - Hard-stop policy documented with 4 STOP triggers, sanitization-before-commit, release gates unchanged; guard forbidden-root FAIL exit 1 and scanner PASS smoke verified
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N04.md
+
+### P00-M08-N01 — evidence commit c51cedb4786899ad03d271d180556b9ea1dfc391
+- Full unittest discover on fresh disposable J home: 233 tests OK skipped=4, exit 0; guard PASS, app SHA unchanged
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N01.md
