@@ -57,3 +57,7 @@
 ### P00-M03-N03 — evidence commit 4c734b46df363604c0c6f279a678ff6523b9156c
 - PASS: 12 contradictions logged with exact lines; no historical doc overwritten.
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N03.md
+
+### P00-M03-N04 — evidence commit 7034cbcb96f57e254aca2806e68619d407b3576f
+- PASS: binding no-regression checklist and STOP rules published; release action remains gate-held.
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M03/P00-M03-N04.md
