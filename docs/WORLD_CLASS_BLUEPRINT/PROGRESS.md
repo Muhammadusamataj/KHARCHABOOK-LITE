@@ -169,3 +169,7 @@
 ### P00-M10-N03 — evidence commit 708821b9d1737a517774223d0a8cdce1ee3a123f
 - 20/20 browser UI + 4 read-only insights tests PASS; 18 synthetic Edge screenshots; no script errors; port stopped; git clean; no phone/keys/real data
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N03.md
+
+### P00-M10-N04 — evidence commit fbe43fd99aef18be349cfce87e5f92d1f9232804
+- Truthful matrix: host 26+7+20 PASS, bundle/capsync PASS; native compile BLOCKED_ENV (JDK21 absent, no source weaken); emulator/device/release SKIP & owner-gated
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M10/P00-M10-N04.md
