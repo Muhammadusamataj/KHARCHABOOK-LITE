@@ -89,3 +89,7 @@
 ### P00-M05-N03 — evidence commit 72e56f1b924fdaa53ef2acf5fcab0b3fe8d55aa7
 - Camera/file/SHA receipt and signed updater adapters traced; parse check 0 bad, update checks 7/7 PASS after dependency-aware rerun, no release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N03.md
+
+### P00-M05-N04 — evidence commit 558f2f698f03a8f7ce6648b0678343d263901a8e
+- Four read-only insight routes traced; 4 insights tests OK (exit 0), device acceptance and release remain external
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N04.md
