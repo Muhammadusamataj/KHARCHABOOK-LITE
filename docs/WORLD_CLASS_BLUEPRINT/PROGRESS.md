@@ -237,3 +237,7 @@
 ### P00-M14-N04 — evidence commit 8e12c6cc85a81ed7b63942e410b6b11fc0a2a450
 - P00 complete 56/56 nano; 14 micros; sole open N04; 55 evidence files + validators PASS; next P01-M01-N01 OWNER_IF_AMBIGUOUS gate-held; harness timing FAIL recorded honestly
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M14/P00-M14-N04.md
+
+### P01-M01-N01 — evidence commit 3dfbf0cec315ba405e82079c6f569837a37dacf7
+- main 93eaff01 fetched; PR74 head 2b92d18e local==remote; OPEN/MERGEABLE/CLEAN; merge-tree dry-run exit0 clean; HOLD-lift vs main OPEN/HOLD recorded for N02; HEAD+worktree unchanged; harness text-match FAIL recorded
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N01.md

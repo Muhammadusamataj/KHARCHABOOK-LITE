@@ -12,7 +12,7 @@
 **Micro PASS condition:** Only scoped reviewed changes  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P01-M01-N01:** Refresh actual main+PR code and mergeability. Dependency: `P00-M14-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N01.md`.
+- [x] **P01-M01-N01:** Refresh actual main+PR code and mergeability. Dependency: `P00-M14-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N01.md`.
 - [ ] **P01-M01-N02:** Reconcile authorized scope and create isolated worktree. Dependency: `P01-M01-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N02.md`.
 - [ ] **P01-M01-N03:** Fix conflicts without unrelated rewrite. Dependency: `P01-M01-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N03.md`.
 - [ ] **P01-M01-N04:** Run git diff --check and focused smoke tests. Dependency: `P01-M01-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M01/P01-M01-N04.md`.
