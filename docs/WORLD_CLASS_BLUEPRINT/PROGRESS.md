@@ -217,3 +217,7 @@
 ### P00-M13-N03 — evidence commit f2b4fa3a2c07cfef005cd5e2e5eba1fa79312cb6
 - 14 claims source-matched (10 optional+4 core); D07 outside core/separate decision; PO later reuse payables; valuation I-OK no scope expansion; roles later must not block daily entry
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N03.md
+
+### P00-M13-N04 — evidence commit 1b5962637c3d77c72e636b565a31d0278db2e171
+- 7 deferral claims source-matched; D06 owner deferred no new choice; T-No/M-No 2026-11-21 intact; 37 win py modules no tax impl; out of phone acceptance scope
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M13/P00-M13-N04.md
