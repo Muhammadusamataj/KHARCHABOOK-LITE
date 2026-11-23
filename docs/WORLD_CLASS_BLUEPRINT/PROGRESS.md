@@ -197,3 +197,7 @@
 ### P00-M12-N02 — evidence commit 0a2217297dd7dc87646b3161c0a28ed1dabfb3c3
 - TEMP/TMP/TMPDIR+home+pycache+build output on J: proven by child process; C pollution 0; 11/11 and 23/4 suites PASS; initial CSRF urllib flake FAIL recorded, product gate 20/20
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N02.md
+
+### P00-M12-N03 — evidence commit 4b1fbd004b519ad566deb8bd33fcd32cdf2c34c9
+- Python 3.12.10/pytest 9.2.0/git 2.51.0/node 22.17.0/JDK17/NSIS3.13; npm/adb/gradle/emulator absent; ports 8765/8766 and real binds 58727-58730
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M12/P00-M12-N03.md
