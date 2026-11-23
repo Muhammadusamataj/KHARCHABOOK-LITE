@@ -64,7 +64,7 @@
 **Micro PASS condition:** Source-accurate mobile architecture  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P00-M05-N01:** Trace separate local/rows stores. Dependency: `P00-M04-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N01.md`.
+- [x] **P00-M05-N01:** Trace separate local/rows stores. Dependency: `P00-M04-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N01.md`.
 - [ ] **P00-M05-N02:** Trace op IDs, sealed sync, voucher allocation, epoch. Dependency: `P00-M05-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N02.md`.
 - [ ] **P00-M05-N03:** Map camera, file and signed updater adapters. Dependency: `P00-M05-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N03.md`.
 - [ ] **P00-M05-N04:** Map four read-only insight routes and tests. Dependency: `P00-M05-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N04.md`.

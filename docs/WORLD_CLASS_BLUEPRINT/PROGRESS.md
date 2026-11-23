@@ -77,3 +77,7 @@
 ### P00-M04-N04 — evidence commit 1b0d42dbb2faed5c4038c6b0ab4f73db6b57d030
 - Exact 29 unit/38 e2e ownership mapped; roadmap full suite 233 tests OK (skipped 4, exit 0), no release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M04/P00-M04-N04.md
+
+### P00-M05-N01 — evidence commit ccfaae07bffb43a528cf9ddde89a653ad4e74a8c
+- Android rows/local store separation traced; integration 26/26 PASS (exit 0), no device or release action
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M05/P00-M05-N01.md
