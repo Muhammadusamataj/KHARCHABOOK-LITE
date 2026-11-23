@@ -8,6 +8,7 @@ import { nowIso, RETAIN_DAYS } from './store.js';
 
 export const PROTOCOL = 1;
 const CHUNK = 256 * 1024;
+const PUSH_BATCH = 40;                   // Windows MAX_OPS is 200; every push stays well below it
 const RESERVE = 5;                       // unused voucher numbers to hold per Plot register the user works in
 export class SyncUnavailable extends Error {}
 export class SyncStop extends Error { constructor(code, msg) { super(msg || code); this.code = code; } }
@@ -91,10 +92,20 @@ export class SyncEngine {
   async unpair() { for (const k of ['device_key', 'device_id']) await this.store.db.run('DELETE FROM meta WHERE key=?', [k]); this.onChange(); }
 
   // ---- sealed request
+  async _reserveCounters(m, count = 1) {
+    const first = Math.max((this._ctr || 0) + 1, Number(m.ctr || 0) + 1, Date.now());
+    this._ctr = first + count - 1;
+    // Persist the high-water mark before sending any request, including a subnet probe.
+    await this.store.setMeta('ctr', this._ctr);
+    return first;
+  }
   async call(route, body = {}, { base = null, timeout = 30000, m = null } = {}) {
     m = m || await this.store.metaAll();
     if (!m.device_key) throw new SyncStop('not_paired');
-    const ctr = this._ctr = Math.max((this._ctr || 0) + 1, Number(m.ctr || 0) + 1, Date.now()); m.ctr = ctr; await this.store.setMeta('ctr', ctr);   // always increasing, even across restarts and clock changes
+    const ctr = await this._reserveCounters(m);
+    return this._send(route, body, { base, timeout, m, ctr });
+  }
+  async _send(route, body, {base, timeout, m, ctr}) {
     const key = unb64(m.device_key);
     const env = await seal(key, { ctr, protocol: PROTOCOL, route, body }, 'kbsync1|req|' + m.device_id);
     let r;
@@ -117,13 +128,19 @@ export class SyncEngine {
   async connect() {
     const m = await this.store.metaAll();
     if (!m.device_key) throw new SyncStop('not_paired');
-    const check = async (base, timeout) => { const h = await this.call('hello', {}, { base, timeout }); if (h.server_id !== m.server_id) throw new SyncStop('wrong_computer'); return h; };
+    const check = async (base, timeout, ctr) => {
+      const h = ctr === undefined ? await this.call('hello', {}, {base, timeout, m})
+        : await this._send('hello', {}, {base, timeout, m, ctr});
+      if (h.server_id !== m.server_id) throw new SyncStop('wrong_computer');
+      return h;
+    };
     try { return await check(m.base, 5000); } catch (e) { if (e instanceof SyncStop) throw e; }
     const mm = /^http:\/\/(\d+\.\d+\.\d+)\.(\d+):(\d+)$/.exec(m.base || ''); if (!mm) throw new SyncStop('unreachable');
     this.progress = 'Looking for the computer…'; this.onChange();
     const hosts = []; for (let i = 1; i < 255; i++) if (String(i) !== mm[2]) hosts.push(`http://${mm[1]}.${i}:${mm[3]}`);
+    let probeCounter = await this._reserveCounters(m, hosts.length);
     let found = null, stop = null;
-    const worker = async () => { while (hosts.length && !found && !stop) { const base = hosts.shift(); try { const h = await check(base, 1500); found = { base, h }; } catch (e) { if (e instanceof SyncStop && e.code !== 'bad_reply') stop = e; } } };
+    const worker = async () => { while (hosts.length && !found && !stop) { const base = hosts.shift(); try { const h = await check(base, 1500, probeCounter++); found = { base, h }; } catch (e) { if (e instanceof SyncStop && e.code !== 'bad_reply') stop = e; } } };
     await Promise.all(Array.from({ length: 24 }, worker));
     if (stop) throw stop;
     if (!found) throw new SyncStop('unreachable');
@@ -264,7 +281,7 @@ export class SyncEngine {
 
       // 1. entries (oldest first, in small batches). "sent" is recorded before the request so an unanswered entry is never edited.
       for (;;) {
-        const batch = await db.query(`SELECT * FROM local WHERE status='pending' ORDER BY created_at, rowid LIMIT 40`, []);
+        const batch = await db.query(`SELECT * FROM local WHERE status='pending' ORDER BY created_at, rowid LIMIT ${PUSH_BATCH}`, []);
         if (!batch.length) break;
         step(`Sending entries…`);
         if(!hello.rate_basis && batch.some(r=>r.rate_basis!=null))throw new SyncStop('rate_basis','Update Windows to sync entries with a rate basis. Entries remain on this phone.');
@@ -286,7 +303,7 @@ export class SyncEngine {
           await db.run("UPDATE committed_edits SET error=? WHERE op_id=? AND error<>?",
             ['Edit saved on phone. Update Windows and allow register edits for this phone.',edit.op_id,
              'Edit saved on phone. Update Windows and allow register edits for this phone.']);
-        } else if (edits.length<40) edits.push(edit);
+        } else if (edits.length<PUSH_BATCH) edits.push(edit);
       }
       if(!hello.rate_basis && edits.some(e=>Object.hasOwn(JSON.parse(e.patch),'rate_basis')))throw new SyncStop('rate_basis','Update Windows to sync edits with a rate basis. Edits remain on this phone.');
       if (edits.length) {
@@ -301,11 +318,15 @@ export class SyncEngine {
           ? ["UPDATE committed_edits SET status='accepted' WHERE op_id=?",[r.op_id]]
           : ['UPDATE committed_edits SET status=?,error=? WHERE op_id=?',[r.status==='conflict'?'conflict':'failed',r.error||'Edit not accepted',r.op_id]]));
       }
-      // 2. voucher numbers given later to entries that were saved without one
+      // 2. voucher numbers given later to entries that were saved without one.
+      // Each request is batched: Windows rejects a push with more than MAX_OPS operations.
       const assign = await db.query(`SELECT * FROM local WHERE voucher_op IS NOT NULL AND status='synced'`, []);
-      if (assign.length) {
-        const res = await this.call('push', { ops: assign.map(r => ({ op_id: r.voucher_op, kind: 'assign_voucher', id: r.id, voucher: r.voucher_new })) });
-        await db.batch(res.results.map(x => { const r = assign.find(a => a.voucher_op === x.op_id);
+      for (let i = 0; i < assign.length; i += PUSH_BATCH) {
+        const group = assign.slice(i, i + PUSH_BATCH);
+        const res = await this.call('push', { ops: group.map(r => ({ op_id: r.voucher_op, kind: 'assign_voucher', id: r.id, voucher: r.voucher_new })) });
+        if (res.results.length !== group.length) throw new Error('The computer returned an incomplete answer.');
+        await db.batch(res.results.map(x => { const r = group.find(a => a.voucher_op === x.op_id);
+          if (!r) throw new Error('The computer returned an unknown operation id.');
           return x.status === 'ok' ? ['UPDATE local SET voucher=?, provisional=0, voucher_op=NULL, voucher_new=NULL WHERE id=?', [r.voucher_new, r.id]]
             : ['UPDATE local SET voucher_op=NULL, voucher_new=NULL, error=? WHERE id=?', [x.error || 'Voucher number was not accepted', r.id]]; }));
       }

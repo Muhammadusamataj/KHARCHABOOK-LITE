@@ -9,7 +9,12 @@ import { b64, sha256Hex, newId } from './core/crypto.js';
 
 export const KbUpdate = registerPlugin('KbUpdate');
 const KbPairing = registerPlugin('KbPairing');
-export async function discoverPairing() { return (await KbPairing.discover()).computers; }
+// Test-only overrides: the USB harness can supply a loopback computer or a one-time QR
+// string without changing normal app behavior (these globals are absent in normal use).
+export async function discoverPairing() {
+  if (Array.isArray(window.__pairComputers)) return window.__pairComputers;
+  return (await KbPairing.discover()).computers;
+}
 export { App, Capacitor, Filesystem, Directory };
 const DB = 'kharchabook';
 const fix = p => (p || []).map(v => v === undefined ? null : typeof v === 'boolean' ? Number(v) : v);
@@ -70,6 +75,7 @@ export async function takePhoto() {
   return files.keep(bytes, `Bill ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`);
 }
 export async function scanQr(useAlternate = false) {
+  if (window.__pairText) { const text = window.__pairText; window.__pairText = ''; return text; }
   return (await CapacitorBarcodeScanner.scanBarcode({
     hint: CapacitorBarcodeScannerTypeHint.QR_CODE,
     scanInstructions: 'Center the entire KharchaBook QR code in the frame.',

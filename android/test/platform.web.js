@@ -19,7 +19,7 @@ export const files = {
     const mime = pdf ? 'application/pdf' : jpg ? 'image/jpeg' : 'image/png', path = 'mem:' + newId(); blobs.set(path, { bytes, url: URL.createObjectURL(new Blob([bytes], { type: mime })) });
     return { path, name: (name || 'receipt').replace(/\.[^.]*$/, '') + (pdf ? '.pdf' : jpg ? '.jpg' : '.png'), mime, sha256: await sha256Hex(bytes), size: bytes.length }; },
 };
-export async function takePhoto() { const c = document.createElement('canvas'); c.width = 640; c.height = 480; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#111'; g.font = '28px sans-serif'; g.fillText('SAMPLE BILL ' + Date.now(), 40, 120);
+export async function takePhoto() { await window.__kbTestPhotoGate; const c = document.createElement('canvas'); c.width = 640; c.height = 480; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#111'; g.font = '28px sans-serif'; g.fillText('SAMPLE BILL ' + Date.now(), 40, 120);
   const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); return files.keep(new Uint8Array(await b.arrayBuffer()), 'Bill sample'); }
 export async function scanQr() { return window.__pairText || ''; }
 export async function discoverPairing() { return window.__pairComputers || []; }

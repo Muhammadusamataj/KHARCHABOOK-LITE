@@ -51,6 +51,30 @@ export class Store {
     return out.map(l => ({ ...l, pending_count: pm[l.id]?.n || 0, pending_net: pm[l.id]?.net || 0, attention: am[l.id] || 0, combined: l.total + (pm[l.id]?.net || 0) }));
   }
   async ledger(id) { return (await this.ledgers()).find(l => l.id === id) || null; }
+  async recentEntries() {
+    return this.db.query(`
+      WITH entries AS (
+        SELECT r.id, r.ledger_id, r.description, r.date, r.voucher, r.amount, r.direction,
+               r.created_at, 'synced' AS status, 1 AS confirmed, 0 AS sent
+        FROM rows r
+        UNION ALL
+        SELECT l.id, l.ledger_id, l.description, l.date, l.voucher, l.amount, l.direction,
+               l.created_at, l.status, 0, l.sent
+        FROM local l
+        WHERE l.status NOT IN ('discarded','deleted_pc')
+          AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=l.id)
+      ), dated AS (
+        SELECT e.*, ledgers.name AS register_name,
+               CASE WHEN substr(e.created_at,11,1)='T' AND length(e.created_at)=19
+                    THEN julianday(e.created_at,'utc')
+                    ELSE julianday(e.created_at) END AS creation_time
+        FROM entries e JOIN ledgers ON ledgers.id=e.ledger_id
+        WHERE e.created_at GLOB '????-??-??[ T]??:??:??*'
+      )
+      SELECT * FROM dated WHERE creation_time IS NOT NULL
+      ORDER BY creation_time DESC, id LIMIT 5
+    `, []);
+  }
   /** One list for the register screen: computer rows plus phone entries the computer copy does not contain yet. Never double counts. */
   async view(lid, q = '') {
     const pc = await this.db.query('SELECT * FROM rows WHERE ledger_id=? ORDER BY seq', [lid]);
@@ -201,16 +225,38 @@ export function cleanLine(ln, n) {
   return { description, amount, qty, rate, unit, direction, rate_basis, category: String(ln.category || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Other', subcategory: String(ln.subcategory || '').replace(/\s+/g, ' ').trim().slice(0, 80) };
 }
 
-/** Same search rules as the computer: all words must appear; a comma means either; a plain number finds that exact amount. */
+// Keep amount and voucher matching in step with Windows register search and exports.
+const AMOUNT_QUERY = String.raw`(?:rs\.?\s*)?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?`;
+const AMOUNT_ALTERNATIVE = new RegExp(String.raw`\s*(${AMOUNT_QUERY}(?=\s*(?:[,|]|$))|[^,|]+)`, 'g');
+const EXACT_AMOUNT = new RegExp('^' + AMOUNT_QUERY + '$');
+
+function amountKey(raw) {
+  const [mantissa, exponent = '0'] = String(raw).split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const digits = (whole + fraction).replace(/^0+/, '');
+  const significant = digits.replace(/0+$/, '');
+  return significant ? significant + ':' + (+exponent - fraction.length + digits.length - significant.length) : '0';
+}
+
 export function matcher(q) {
   q = String(q || '').replace(/\s+/g, ' ').trim().toLowerCase();
-  const whole = q.replace(/^rs\.?\s*/, '');
-  const alts = /^(\d{1,3}(,\d{3})+|\d+)$/.test(whole) ? [q] : q.split(/[,|]/).map(a => a.trim()).filter(Boolean);
+  const alts = Array.from(q.matchAll(AMOUNT_ALTERNATIVE), match => match[1].trim()).filter(Boolean);
   if (!alts.length) return () => true;
   const tests = alts.map(a => {
-    const num = a.replace(/^rs\.?\s*/, '').replace(/,/g, '');
-    if (/^\d{1,13}$/.test(num)) return (x, t) => Number(x.amount) === Number(num) || t.includes(a);
+    if (EXACT_AMOUNT.test(a)) {
+      const key = amountKey(a.replace(/^rs\.?\s*/, '').replace(/,/g, ''));
+      return x => x.amount != null && amountKey(x.amount) === key;
+    }
+    if (a.startsWith('voucher:')) {
+      const voucher = a.slice(8).trim();
+      return x => String(x.voucher || '').trim().toLowerCase() === voucher;
+    }
     const words = a.split(' '); return (x, t) => words.every(w => t.includes(w));
   });
-  return x => { const t = [x.description, x.voucher, x.category, x.subcategory].map(v => v || '').join(' ').toLowerCase(); return tests.some(f => f(x, t)); };
+  return x => {
+    const date = x.date || '';
+    const text = [x.description, x.voucher, x.category, x.subcategory, date, date.split('-').reverse().join('/')]
+      .join(' ').toLowerCase();
+    return tests.some(test => test(x, text));
+  };
 }

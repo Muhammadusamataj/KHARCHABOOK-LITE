@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { Store, signed } from '../src/core/store.js';
-import { SyncEngine } from '../src/core/sync.js';
+import { SyncEngine, PROTOCOL } from '../src/core/sync.js';
 import { sha256Hex } from '../src/core/crypto.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,6 +22,12 @@ const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
 const next = async () => JSON.parse((await lines.next()).value);
 const { port } = await next();
 const PC = `http://127.0.0.1:${port}`;
+// Build metadata must describe the shipped 1.0.9 build 109. Release builds still pass explicit -P values.
+const gradle = readFileSync(join(here, '..', 'android', 'app', 'build.gradle'), 'utf8');
+assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '109'\) as Integer\)/, 'default versionCode must be 109');
+assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.9'\)/, 'default versionName must be 1.0.9');
+const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
+assert.equal(pkg.version, '1.0.9', 'npm package version must match the shipped Android release');
 const pc = async (method, path, body, raw) => {
   const r = await fetch(PC + path, { method, headers: { 'X-KB': '1', 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...(raw ? { 'X-Filename': raw.name } : {}) }, body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body) });
   const ct = r.headers.get('content-type') || ''; return { status: r.status, data: ct.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
@@ -39,7 +45,14 @@ async function http(url, body, timeout) {
   const u = new URL(url); net.calls++; net.seen.push(JSON.stringify(body));
   if (!net.up || u.hostname !== net.address) throw new Error('network unreachable');
   if (net.calls > net.failAfter) throw new Error('connection lost');
-  const r = await fetch(PC + u.pathname, { method: 'POST', headers: { 'X-KB': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout || 30000) });
+  let r;
+  try {
+    r = await fetch(PC + u.pathname, { method: 'POST', headers: { 'X-KB': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout || 30000) });
+    net.lastReachable = String(r.status);
+  } catch (error) {
+    net.lastReachable = error.name;
+    throw error;
+  }
   const data = await r.json();
   if (net.dropReplies > 0) { net.dropReplies--; throw new Error('reply lost'); }
   return { status: r.status, data };
@@ -157,10 +170,16 @@ test('receipts (JPG and PDF) arrive byte-identical and attach to the right entry
   assert.equal((await sync()).ok, true); assert.equal((await store.filesFor(i2[0]))[0].status, 'failed');
   assert.equal((await pc('GET', `/api/expense/${i2[0]}/attachments`)).data.items.length, 0);
 });
-test('computer address change is followed automatically; a wrong computer is not trusted', async () => {
+test('computer address change follows the same authenticated computer', async () => {
   net.address = '10.0.0.77';
-  const r = await sync(); assert.equal(r.ok, true, r.error); assert.equal(await store.meta('base'), `http://10.0.0.77:${port}`);
+  net.lastReachable = null;
+  const r = await sync(); assert.equal(r.ok, true, `${r.error} (reachable address: ${net.lastReachable || 'never probed'})`); assert.equal(await store.meta('base'), `http://10.0.0.77:${port}`);
   assert.ok(net.calls > 20, 'the subnet was searched');
+  const persisted = await store.meta('ctr');
+  await restartPhone();
+  assert.equal((await sync()).ok, true, 'the paired computer accepts counters after a restart');
+  assert.ok(await store.meta('ctr') > persisted);
+  assert.ok(net.calls < 20, 'restart reused the authenticated address');
 });
 test('desktop edit, delete, undo, bulk delete and import-style inserts all reach the phone', async () => {
   const same = async () => { assert.equal((await sync()).ok, true); const s = await pcLedger(plot), v = await store.view(plot); assert.deepEqual(v.items.filter(x => x.confirmed).map(x => [x.id, x.amount, x.voucher, x.description]), s.items.map(x => [x.id, x.amount, x.voucher, x.description])); assert.equal(v.totals.computer, s.total); return s; };
@@ -263,6 +282,49 @@ test('realistic size: 3,000-entry register and 150 queued entries', async () => 
   t = Date.now(); assert.equal((await sync()).ok, true); const push = Date.now() - t;
   assert.equal((await pcLedger(big)).items.length, 3150); assert.equal((await store.view(big)).totals.unsynced_count, 0);
   console.log(`      3,000-entry pull ${pull} ms; 150-entry push + refresh ${push} ms`);
+});
+test('200 queued entries fit Windows 2.7.10 MAX_OPS without loss', async () => {
+  const limit = (await pc('POST', '/api/ledgers', { name: 'Bulk limit plot', type: 'plot', opening: 0 })).data.id;
+  for (let i = 0; i < 200; i++) await store.saveGroup({ ledger_id: limit, date: '2026-11-16', lines: [{ description: `Limit ${i}`, amount: i + 1 }] });
+  const t = Date.now();
+  assert.equal((await sync()).ok, true);
+  const ms = Date.now() - t;
+  const server = (await pcLedger(limit)).items;
+  const view = await store.view(limit);
+  assert.equal(server.length, 200, 'Windows received all 200 entries');
+  assert.equal(view.totals.computer, 200 * 201 / 2, 'phone total matches the exact sum');
+  assert.equal(view.totals.unsynced_count, 0, 'nothing was left queued');
+  assert.equal(new Set(server.map(x => x.id)).size, 200, 'every entry has a distinct id');
+  console.log(`      200-entry push + refresh ${ms} ms`);
+});
+test('Windows 2.7.10 wire protocol and row fields have not drifted from the phone', async () => {
+  const w = readFileSync(join(win, 'sync.py'), 'utf8').replace(/\r\n/g, '\n');
+  const a = readFileSync(join(here, '..', 'src', 'core', 'sync.js'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(w, /^PROTOCOL=1;MIN_PROTOCOL=1$/m, 'Windows protocol must stay 1');
+  assert.match(w, /^MAX_OPS=200$/m, 'Windows operation limit must stay 200');
+  assert.match(w, /^CHUNK_MAX=600_000\b/m, 'Windows receipt chunk limit must stay 600000');
+  assert.equal(w.match(/^ROW_FIELDS=\((.*)\)$/m)?.[1], "'id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis'", 'pulled row fields must match exactly');
+  assert.equal(PROTOCOL, 1, 'phone protocol must stay 1');
+  assert.match(a, /const CHUNK = 256 \* 1024/, 'phone receipt chunks must stay below the Windows limit');
+});
+test('201 provisional voucher numbers reach Windows in bounded batches, none lost', async () => {
+  const bulk = (await pc('POST', '/api/ledgers', { name: 'Voucher batch plot', type: 'plot', opening: 0 })).data.id;
+  const ids = [];
+  for (let i = 0; i < 201; i++) ids.push((await store.saveGroup({ ledger_id: bulk, date: '2026-11-17', provisional: true, lines: [{ description: `Provisional ${i}`, amount: 7 }] })).ids[0]);
+  assert.equal((await sync()).ok, true, 'entries reach Windows with the voucher still blank');
+  for (const [i, id] of ids.entries()) await store.assignVoucher(id, `B${1000 + i}`);
+  const t = Date.now();
+  const result = await sync();
+  assert.equal(result.ok, true, 'assignment must not be rejected by the Windows 200-op limit: ' + JSON.stringify(result));
+  const ms = Date.now() - t;
+  const rows = (await pcLedger(bulk)).items;
+  assert.equal(rows.length, 201, 'Windows still has exactly one row per entry');
+  for (const [i, id] of ids.entries()) assert.equal(rows.find(x => x.id === id)?.voucher, `B${1000 + i}`, 'original entry id keeps its assigned voucher');
+  assert.equal(new Set(rows.map(x => x.voucher)).size, 201, 'every voucher is distinct');
+  assert.equal((await db.query('SELECT count(*) n FROM local WHERE voucher_op IS NOT NULL'))[0].n, 0, 'no assignment is left queued');
+  assert.equal((await sync()).ok, true, 'a second sync is harmless');
+  assert.equal((await pcLedger(bulk)).items.length, 201, 'no duplicate rows');
+  console.log(`      201-voucher assignment + refresh ${ms} ms`);
 });
 
 import { readBasis, purchaseGross, reviewAmount } from '../src/core/rate_basis.js';
@@ -377,7 +439,10 @@ test('Windows register permission, offline edit restart, old server and Windows 
   assert.equal((await pcLedger(lid)).items[0].description,'Windows newer edit');
 });
 
-const selected = process.argv.includes('--register-edits') ? tests.slice(-3) : process.argv.includes('--kb22') ? tests.slice(-3,-1) : tests;
+const selected = process.argv.includes('--register-edits') ? tests.slice(-3)
+  : process.argv.includes('--kb22') ? tests.slice(-3,-1)
+  : process.argv.includes('--address-move') ? [tests[0], ...tests.filter(([name]) => name.startsWith('computer address change'))]
+  : tests;
 let failed = 0;
 for (const [name, fn] of selected) {
   try { await fn(); console.log('PASS  ' + name); }
