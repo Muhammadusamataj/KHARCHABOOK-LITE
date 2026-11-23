@@ -113,3 +113,7 @@
 ### P00-M07-N01 — evidence commit 3f6916484e8b00ae952491164012009cbdbf9ba7
 - Exact 9 excluded paths/aliases documented; preflight PASS (3 forbidden paths, junction, synthetic overlap NONE), checker 9/9 aliases PASS after 2 recorded script bugs
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N01.md
+
+### P00-M07-N02 — evidence commit 09cd468fc691385d40415ae55165a489a4fd231a
+- Fail-closed path guard added with 9 aliases/home/device/signing checks; matrix 16/16 PASS, 1 reparse SKIP, first harness bug FAIL recorded
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M07/P00-M07-N02.md
