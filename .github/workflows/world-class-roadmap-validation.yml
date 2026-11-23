@@ -1,0 +1,29 @@
+name: World-Class Roadmap Tracking Validation
+
+on:
+  pull_request:
+    paths:
+      - 'docs/WORLD_CLASS_BLUEPRINT/**'
+      - 'OPENCODE_WORLD_CLASS_START_HERE.md'
+      - '.github/workflows/world-class-roadmap-validation.yml'
+  push:
+    branches:
+      - 'docs/opencode-world-class-roadmap-20261124'
+      - 'main'
+    paths:
+      - 'docs/WORLD_CLASS_BLUEPRINT/**'
+      - 'OPENCODE_WORLD_CLASS_START_HERE.md'
+      - '.github/workflows/world-class-roadmap-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-tracker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate nano IDs, dependencies, evidence statuses and mission limit
+        run: python3 docs/WORLD_CLASS_BLUEPRINT/validate_tracker.py
