@@ -273,3 +273,7 @@
 ### P01-M03-N01 — evidence commit b9dc547fe302e52caa9591ef47bace8a12aa8f72
 - first real part payment one settlement one expense receipt moved once original facts preserved balanced needs-review journal
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N01.md
+
+### P01-M03-N02 — evidence commit ddbfd4586fd0765fde198320268fed7a83245a71
+- early receipts to first settlement late receipt stays bill then moves to second settlement no duplicate SHA preserved
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N02.md
