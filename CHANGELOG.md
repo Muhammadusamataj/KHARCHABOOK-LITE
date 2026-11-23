@@ -1,3 +1,13 @@
+## Android 1.0.10 stable (2026-11-23)
+
+- The same four read-only financial insights as Windows (Mera Hisaab, Udhaar, Party Ledger, Project Summary), built from the existing verified Windows snapshot. No new postings and no invented balances.
+- Signed build 110, sequence 11. Vivo upgraded in place through the app's signed GitHub-release flow (no ADB install); pairing, entries, vouchers, receipts, balances and preferences preserved.
+
+## Windows 2.7.11 stable (2026-11-23)
+
+- Encrypted read-only financial snapshot route for Android plus the four read-only financial insights in Windows; daily entry, registers and accounting unchanged.
+- Signed sequence 38, installer SHA-256 `35af4fb86152689f4b0ddae2af36312f92fc2bc33befa4dba7eba2baa7f57850`. Sandbox 2.7.10→2.7.11 and public-release verification PASS; in-place production upgrade PASS after a verified backup.
+
 ## Android 1.0.9 stable
 
 - Quiet Precision Android layout, Photo first, exact amount search, amount sorting and improved Wi-Fi rediscovery.
