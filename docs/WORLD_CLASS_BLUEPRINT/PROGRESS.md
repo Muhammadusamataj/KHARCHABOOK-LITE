@@ -129,3 +129,7 @@
 ### P00-M08-N01 — evidence commit c51cedb4786899ad03d271d180556b9ea1dfc391
 - Full unittest discover on fresh disposable J home: 233 tests OK skipped=4, exit 0; guard PASS, app SHA unchanged
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N01.md
+
+### P00-M08-N02 — evidence commit cf1e909be5309dd432ce41746f22c86325d045be
+- No-Relay sync subset on fresh disposable home: 37 tests OK, exit 0; guard PASS; Relay classes never run
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N02.md
