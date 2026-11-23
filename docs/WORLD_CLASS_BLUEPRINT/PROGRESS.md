@@ -277,3 +277,7 @@
 ### P01-M03-N02 — evidence commit ddbfd4586fd0765fde198320268fed7a83245a71
 - early receipts to first settlement late receipt stays bill then moves to second settlement no duplicate SHA preserved
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N02.md
+
+### P01-M03-N03 — evidence commit 5ad7f2264ac77de9a06def2c8cd7187115920ac6
+- same op id replay identical zero changes conflicting id http 400 distinct op one new posting receipt sha unchanged
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M03/P01-M03-N03.md
