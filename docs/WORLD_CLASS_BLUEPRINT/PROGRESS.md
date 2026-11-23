@@ -101,3 +101,7 @@
 ### P00-M06-N02 — evidence commit 784393120c639182453a7eae2e402eada48bf300
 - Released/device/owner/accountant evidence separated; 10/10 classification checks PASS, no status upgrade or release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N02.md
+
+### P00-M06-N03 — evidence commit 4ce9a42a871789bf090863cf223ca16a51a85d91
+- Additive-only docs correction patch prepared (7 additions, 0 deletions); git apply --check PASS on fresh copies, originals unchanged
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M06/P00-M06-N03.md
