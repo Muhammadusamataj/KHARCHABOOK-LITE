@@ -116,7 +116,7 @@
 **Micro PASS condition:** Baseline browser evidence  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P00-M09-N01:** Run key daily-entry/register/accounting browser flows. Dependency: `P00-M08-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N01.md`.
+- [x] **P00-M09-N01:** Run key daily-entry/register/accounting browser flows. Dependency: `P00-M08-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N01.md`.
 - [ ] **P00-M09-N02:** Capture synthetic before screenshots and viewport. Dependency: `P00-M09-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N02.md`.
 - [ ] **P00-M09-N03:** Exercise keyboard and quick-save flows. Dependency: `P00-M09-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N03.md`.
 - [ ] **P00-M09-N04:** Log errors, failures and timed task path. Dependency: `P00-M09-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N04.md`.

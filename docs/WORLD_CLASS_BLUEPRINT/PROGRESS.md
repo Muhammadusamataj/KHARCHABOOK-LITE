@@ -141,3 +141,7 @@
 ### P00-M08-N04 — evidence commit 35aceb1c59a91a93241d131e2ff1d3ce094cda2f
 - Existing failure baseline logged: 0 current error markers; isolated CSRF, performance and template-durability reruns all PASS; historical issues documented, no source change
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M08/P00-M08-N04.md
+
+### P00-M09-N01 — evidence commit bc819d88f64deed1eeb0a9d2b2d6ec40dde30c35
+- Three mandatory Edge e2e flows PASS on fresh disposable homes/ports: daily-integration, easyaccounting, accounting; guard PASS each; 15 synthetic browser screenshots
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M09/P00-M09-N01.md
