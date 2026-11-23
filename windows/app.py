@@ -576,6 +576,12 @@ class Handler(BaseHTTPRequestHandler):
     if a and a['id'] not in {x['id'] for x in items}:
      items.append({**attachments.public(a),'shared_group':gid})
     return self.send(200,{'items':items})
+  pay_bill_att=re.fullmatch(r'/api/payables/([^/]+)/attachments',p)
+  if pay_bill_att:
+   bid=unquote(pay_bill_att[1])
+   with connection() as c:
+    payables.get_bill_any(c,bid)
+    return self.send(200,{'items':payables.bill_receipts(c,bid)})
   if p.startswith('/api/attachment/'):return self.serve_attachment(p,q)
   if p=='/api/attachments/check':
    with connection() as c:return self.send(200,{'problems':attachments.check(c,deep=q.get('deep')=='1'),**attachments.stats(c)})
@@ -897,6 +903,21 @@ class Handler(BaseHTTPRequestHandler):
     done.add(s['id']);a=attachments.get(c,s['bill_id']) if s.get('bill_id') else None
     if a and not a.get('deleted_at') and a['sha256'] not in seen:
      att.append((x,a));seen.add(a['sha256'])
+   # A fully unpaid supplier bill owns its receipt via `bill:<id>` until the first
+   # real payment moves it onto an entry. That receipt is still evidence, so the
+   # register export must include it (dedup by sha against the entries above).
+    # Archive is a soft flag, not deletion: archived bills keep their receipt too.
+   if not ids:
+    where='ledger_id=?';params=[lid]
+    if q.get('from'):where+=' AND invoice_date>=?';params.append(q['from'])
+    if q.get('to'):where+=' AND invoice_date<=?';params.append(q['to'])
+    for b in c.execute('SELECT id,invoice_date,reference,description,party FROM payable_bills WHERE '+where+
+                       ' ORDER BY invoice_date,rowid',params):
+     stub={'date':b['invoice_date'],'voucher':b['reference'] or '',
+           'description':b['description'] or b['party'] or ''}
+     for a in payables.bill_receipts(c,b['id']):
+      if a['sha256'] in seen:continue
+      seen.add(a['sha256']);att.append((stub,a))
   if not att:raise store.Invalid('There are no receipts attached in this selection.')
   out=WORK/f'receipts-{uuid.uuid4().hex}.zip';used=set()
   with zipfile.ZipFile(out,'w',zipfile.ZIP_STORED,allowZip64=True) as z:
@@ -1199,6 +1220,19 @@ class Handler(BaseHTTPRequestHandler):
      a=purchase_groups.add_bill(c,gid,path,name,self.source(),info=info,aid=aid)
      return self.send(201,{**a,'group_id':gid})
    finally:shutil.rmtree(path.parent,ignore_errors=True)
+  bill_att=re.fullmatch(r'/api/payables/([^/]+)/attachment',p)
+  if bill_att:
+   bid=unquote(bill_att[1])
+   path,name,info=self.receive_attachment()
+   try:
+    with connection() as c:
+     bill=payables.get_bill_any(c,bid)
+     sha=attachments.sha256_file(path)
+     saved=payables.bill_receipts(c,bid)
+     same=next((x for x in saved if x['sha256']==sha),None)
+     if same:return self.send(200,{**same,'replayed':True})
+     return self.send(201,payables.add_bill_receipt(c,bill['ledger_id'],bid,path,name,self.source(),info=info))
+   finally:shutil.rmtree(path.parent,ignore_errors=True)
   if p.startswith('/api/expense/') and p.endswith('/attachments'):
    eid=unquote(p[len('/api/expense/'):-len('/attachments')])
    path,name,info=self.receive_attachment()
@@ -1214,13 +1248,20 @@ class Handler(BaseHTTPRequestHandler):
      old_=attachments.get(c,aid)
      if not old_:raise KeyError('This attachment was already removed.')
      group=str(old_['expense_id']).startswith(purchase_groups.OWNER)
+     bill=str(old_['expense_id']).startswith(payables.OWNER)
      if group:
       a=purchase_groups.add_bill(c,old_['expense_id'][len(purchase_groups.OWNER):],path,name,self.source(),info=info,replace=True)
+     elif bill:
+      bid=old_['expense_id'][len(payables.OWNER):]
+      b='replace-'+uuid.uuid4().hex[:8]
+      a=payables.add_bill_receipt(c,payables.get_bill_any(c,bid)['ledger_id'],bid,path,name,self.source(),info=info,batch=b)
+      payables.remove_bill_receipt(c,aid,self.source(),batch=b)
      else:
       b='replace-'+uuid.uuid4().hex[:8]
       a=attachments.add(c,old_['expense_id'],path,name,self.source(),batch=b,info=info);attachments.remove(c,aid,self.source(),batch=b)
    finally:shutil.rmtree(path.parent,ignore_errors=True)
-   return self.send(201,{**a,'group_id':old_['expense_id'][len(purchase_groups.OWNER):] if group else None})
+   return self.send(201,{**a,'group_id':old_['expense_id'][len(purchase_groups.OWNER):] if group else None,
+                            'bill_id':old_['expense_id'][len(payables.OWNER):] if bill else None})
   if p.startswith('/api/attachment/') and p.endswith('/save'):
    if self.remote:return self.error('Use Download on this device.',403)
    aid=unquote(p[len('/api/attachment/'):-len('/save')])
@@ -1860,6 +1901,8 @@ class Handler(BaseHTTPRequestHandler):
     a=attachments.get(c,aid,include_deleted=True)
     if a and str(a.get('expense_id') or '').startswith(purchase_groups.OWNER):
      purchase_groups.remove_bill(c,aid,self.source())
+    elif a and str(a.get('expense_id') or '').startswith(payables.OWNER):
+     payables.remove_bill_receipt(c,aid,self.source())
     else:attachments.remove(c,aid,self.source())
     hid=c.execute("SELECT max(id) FROM history WHERE entity='attachment' AND entity_id=? AND action='delete'",(aid,)).fetchone()[0]
    return self.send(200,{'deleted':True,'history_id':hid})

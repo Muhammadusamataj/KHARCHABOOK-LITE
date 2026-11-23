@@ -72,9 +72,10 @@ async function removeOne(a, after){
 }
 
 /* ---------------- Expense sheet section ---------------- */
-K.attachSection = function(host, {expenseId, groupId, single = false, label, autoUpload = false, afterUpload = null} = {}){
+K.attachSection = function(host, {expenseId, groupId, billId, single = false, label, autoUpload = false, afterUpload = null} = {}){
   const multi = touch();
   const shared = !!groupId;
+  let currentBillId = billId || null;   // unpaid-bill receipts: owner is `bill:<id>` until first payment
   // Phone camera photos are compressed by default (they are large); files added on the PC keep their
   // original bytes unless the user ticks the box.
   const st = {items: [], pending: [], compress: multi, confirm: null, busy: false,
@@ -137,6 +138,9 @@ K.attachSection = function(host, {expenseId, groupId, single = false, label, aut
       if (shared){
         const d = await req('purchase-group/' + encodeURIComponent(groupId) + '/bill');
         st.items = d.items || [];
+      } else if (currentBillId){
+        const d = await req('payables/' + encodeURIComponent(currentBillId) + '/attachments');
+        st.items = d.items || [];
       } else if (expenseId) st.items = await list(expenseId);
     } catch(e){}
     draw();
@@ -145,24 +149,28 @@ K.attachSection = function(host, {expenseId, groupId, single = false, label, aut
   const api = {
     get pendingCount(){ return st.pending.length; },
     /* Upload what was added, after the expense/voucher is saved. Returns {ok, failed}. */
-    async upload(eid){
+    async upload(eid, bill){
+      if (bill !== undefined) currentBillId = bill || null;   // explicit on each save: null for paid/partial, bill id for unpaid
       if (!st.pending.length) return {ok: 0, failed: 0};
       const todo = st.pending.slice(); let ok = 0; const failed = [];
-      const t = K.toast({text: `Uploading ${shared ? 'shared bill' : `${todo.length} receipt${todo.length > 1 ? 's' : ''}`}…`, spinner: true, duration: 0});
+      const kind = shared ? 'shared bill' : currentBillId ? 'bill receipt' : `${todo.length} receipt${todo.length > 1 ? 's' : ''}`;
+      const t = K.toast({text: `Uploading ${kind}…`, spinner: true, duration: 0});
       for (const p of todo){
         try {
           let f = st.compress ? await compress(p.file) : p.file;
           if (f.size > MAX) throw new Error(`“${p.file.name}” is larger than 25 MB${f.type.startsWith('image/') && !st.compress ? ' — turn on Compress photos' : ''}.`);
           if (shared) await send('purchase-group/' + encodeURIComponent(groupId) + '/bill', f, f.name, {'X-Attachment-Id': st.aid});
+          else if (currentBillId) await send('payables/' + encodeURIComponent(currentBillId) + '/attachment', f, f.name);
           else await send('expense/' + encodeURIComponent(eid) + '/attachments', f, f.name);
           ok++; st.pending.splice(st.pending.indexOf(p), 1); p.url && URL.revokeObjectURL(p.url);
         } catch(e){ p.err = e.message; failed.push(e.message); }
       }
-      if (failed.length) t.update({text: shared ? 'Items saved · shared bill not attached yet' : `Entry saved · ${ok} attached, ${failed.length} not attached`,
+      if (failed.length) t.update({
+        text: bill ? `Bill saved · ${ok} attached, ${failed.length} not attached` : shared ? 'Items saved · shared bill not attached yet' : `Entry saved · ${ok} attached, ${failed.length} not attached`,
         sub: failed[0], err: true, icon: 'alert', duration: 12000,
-        action: shared ? 'Retry bill' : 'Open Entry',
-        onAction: shared ? () => this.upload(groupId) : () => { const it = K.S.items && K.S.items.find(x => x.id === eid); if (it) K.openExpense({item: it, focusAtt: true}); }});
-      else t.update({text: shared ? 'Shared bill attached to all items' : `${ok} receipt${ok > 1 ? 's' : ''} attached`, icon: 'check', duration: 3000});
+        action: bill ? 'Retry' : shared ? 'Retry bill' : 'Open Entry',
+        onAction: bill ? () => this.upload(eid, bill) : shared ? () => this.upload(groupId) : () => { const it = K.S.items && K.S.items.find(x => x.id === eid); if (it) K.openExpense({item: it, focusAtt: true}); }});
+      else t.update({text: bill ? `${ok} bill receipt${ok > 1 ? 's' : ''} saved · will attach to first payment` : shared ? 'Shared bill attached to all items' : `${ok} receipt${ok > 1 ? 's' : ''} attached`, icon: 'check', duration: 3000});
       expenseId = eid; await reload();
       if (ok && afterUpload) afterUpload();
       return {ok, failed: failed.length};

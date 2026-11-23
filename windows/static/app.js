@@ -1493,10 +1493,6 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if (mode !== 'paid' && body.direction === 'adjustment'){
       toast({text:'Adjustment (subtract) ke saath udhaar ya part payment nahi hota. Type Expense chunain.', err:true}); return;
     }
-    if (mode === 'unpaid' && att && att.pendingCount){
-      toast({text:'Fully unpaid bill ke saath receipt abhi nahi jod sakte. Pehli payment ke saath receipt jodein, ya file hata kar bill save karein.', err:true});
-      return;
-    }
     const payNow = mode === 'partial' ? parseAmount(F('exPayNow').value) : null;
     if (mode === 'partial' && (payNow == null || payNow <= 0 || payNow >= Math.round(body.amount))){
       F('exPayNow').classList.add('invalid'); F('exPayNow').focus();
@@ -1504,15 +1500,16 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     }
     busy = true;
     const btn = again ? F('exAgain') : F('exSave'); btn.disabled = true;
-    let ok, uploadId;
+    let ok, uploadId, uploadBill = null;
     if (mode === 'paid'){
       ok = await saveExpense(body, edit ? item.id : null, {again});
       uploadId = edit ? item.id : ok;
     } else {
       const result = await saveSupplierPurchase(body, mode, payNow, paidFrom, {again, ops: purchaseOps()});
-      ok = result.ok; uploadId = result.expenseId;
+      ok = result.ok; uploadId = result.expenseId; uploadBill = result.billId || null;
     }
-    if (ok && att && att.pendingCount && uploadId){ await att.upload(uploadId); invalidate(lid); await refreshView({again}); }
+    // Unpaid bill: receipts are stored against the bill and move to the first real payment later.
+    if (ok && att && att.pendingCount && (uploadId || uploadBill)){ await att.upload(uploadId, uploadBill); invalidate(lid); await refreshView({again}); }
     btn.disabled = false; busy = false;
     if (!ok) return;
     saved = true; if (!edit) store.set('draft', null); setLastDate(body.date); rememberLedger(lid);
@@ -1646,9 +1643,9 @@ async function saveSupplierPurchase(body, mode, payNow, paidFrom, opts = {}){
     invalidate(body.ledger_id);
     const L = findLedger(body.ledger_id);
     toast({text: mode === 'unpaid' ? 'Supplier bill saved as unpaid' : 'Part payment saved',
-      sub: `${money(total)} · ${L ? L.name : ''}`});
+      sub: mode === 'unpaid' ? `${money(total)} · ${L ? L.name : ''} · receipt will attach to the first payment` : `${money(total)} · ${L ? L.name : ''}`});
     await refreshView(opts);
-    return {ok:true, expenseId};
+    return {ok:true, expenseId, billId: mode === 'unpaid' ? bill.bill_id : null};
   } catch(e){ toast({text:e.message, err:true}); return {ok:false}; }
 }
 async function saveExpense(body, id, opts = {}){
