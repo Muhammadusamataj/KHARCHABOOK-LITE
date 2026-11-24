@@ -19,7 +19,7 @@ const I = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00-1.2-2.9H3a2 2 0 110-4h.1a1.7 1.7 0 001.2-2.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 002.9-1.2V3a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 001.2 2.9h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>',
   sync: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0014.5 4.5L20 16m0 4v-4h-4"/></svg>',
 };
-let store, engine, info = { version: '0', build: 0 }, route = { name: 'home' }, lastAuto = 0, previewDownloading = false, previewObjectUrl = null;
+let store, engine, info = { version: '0', build: 0 }, route = { name: 'home' }, lastAuto = 0, previewGeneration = 0, previewObjectUrl = null;
 
 function toast(text, bad) { const t = $('#toast'); t.innerHTML = `<div class="${bad ? 'bad' : ''}">${esc(text)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => { t.innerHTML = ''; }, bad ? 5000 : 2600); }
 function sheet(html) { if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } const l = $('#layer'); l.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; l.onclick = e => { if (e.target === l || e.target.closest('[data-close]')) closeSheet(); }; return l.firstChild; }
@@ -462,10 +462,20 @@ async function openComputerFiles(ledger, expense){
     const {items,relayed} = await engine.requestFile('files_list',{ledger_id:ledger,expense_id:expense});
     const s = sheet(`<h2>${expense ? 'Receipts on Windows' : 'Supporting Documents'}</h2><div class="list">${items.map((item,i) =>
       `<button class="item" data-file-index="${i}">${esc(item.title || item.name)} · ${Math.ceil(item.size/1024)} KB</button>`).join('') || '<p>No files attached.</p>'}</div><p id="pcFileStatus" role="status"></p><div id="pcPreview"></div><button class="btn" data-close>Close</button>`);
+    // Download state belongs to this sheet. Reopening the sheet starts a new
+    // generation: an older download stops at its next chunk and its result is
+    // never shown, so it can't block or overwrite the newer selection.
+    const generation = ++previewGeneration;
+    let busy = false;
+    const current = () => generation === previewGeneration && s.isConnected;
     $$('[data-file-index]',s).forEach(button => button.onclick = async () => {
-      const item=items[Number(button.dataset.fileIndex)], status=$('#pcFileStatus',s);
-      if (previewDownloading){ status.textContent='A file is already downloading.'; return; }
-      previewDownloading = true;
+      const item=items[Number(button.dataset.fileIndex)], status=$('#pcFileStatus',s), target=$('#pcPreview',s);
+      if (busy){ status.textContent='A file is already downloading.'; return; }
+      busy = true;
+      // Clear the previous receipt before anything else, so a failed new
+      // selection can never leave the old image looking like the chosen one.
+      if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl=null; }
+      target.replaceChildren();
       $$('[data-file-index]',s).forEach(b => b.disabled=true);
       try {
         if (!Number.isSafeInteger(item.size) || item.size<=0 || item.size>25*1024*1024) throw new Error('File exceeds the phone viewing limit.');
@@ -473,7 +483,8 @@ async function openComputerFiles(ledger, expense){
         const download = async useRelay => {
           const chunkSize=useRelay ? 384*1024 : 600000, total=Math.ceil(item.size/chunkSize);
           for (let index=0;index<total;index++){
-            status.textContent=`Downloading ${index+1} of ${total}…`;
+            if (!current()) throw new Error('Download stopped.');
+            status.textContent=`${item.title || item.name}: downloading ${index+1} of ${total}…`;
             const request={ledger_id:ledger,id:item.id,index};
             const part=useRelay ? await engine.requestFile('file_chunk',request,true) : await engine.call('file_chunk',request);
             const data=unb64(part.data);
@@ -491,10 +502,15 @@ async function openComputerFiles(ledger, expense){
             await download(true);
           }
         }
-        await showReceiptPreview(item,bytes,$('#pcPreview',s));
-        status.textContent=item.mime.startsWith('image/') ? 'Verified receipt' : 'Verified and opened.';
-      } catch (e) { status.textContent=e.message || String(e); }
-      finally { previewDownloading = false; $$('[data-file-index]',s).forEach(b => b.disabled=false); }
+        if (!current()) return;
+        await showReceiptPreview(item,bytes,target);
+        status.textContent=(item.title || item.name)+': '+(item.mime.startsWith('image/') ? 'verified receipt' : 'verified and opened.');
+      } catch (e) {
+        if (!current()) return;
+        target.replaceChildren();
+        status.textContent=(item.title || item.name)+': '+(e.message || String(e));
+      }
+      finally { busy = false; if (s.isConnected) $$('[data-file-index]',s).forEach(b => b.disabled=false); }
     });
   } catch (e) { toast(e.message || String(e),true); }
 }
