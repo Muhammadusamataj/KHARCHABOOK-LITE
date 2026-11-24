@@ -133,7 +133,7 @@
 "P03-M15-N04","P03-M15-N03","Label browser prototype vs real device.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M16-N01","P03-M15-N04","Write props/states/interaction docs for each component.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M16-N02","P03-M16-N01","Link source selectors and regression test IDs.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
-"P03-M16-N03","P03-M16-N02","Write accessibility and responsive expected results.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
+"P03-M16-N03","P03-M16-N02","Write accessibility and responsive expected results.","TODO","workflows/ACCESSIBILITY_CHECKS.md: 56 Chromium checks; keyboard selector/theme, 320 px reflow and 984 sampled text contrasts.","Provisional prototype only; formal dependencies and full accessibility coverage pending.","c7d9aa9ef4ef7c494994a86d217fea4f789a2864"
 "P03-M16-N04","P03-M16-N03","Document minimal patch and revert strategy.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M17-N01","P03-M16-N04","Review user value and screen comparisons.","TODO","Requires reviewable exact designs and recorded owner approval.","",""
 "P03-M17-N02","P03-M17-N01","Obtain explicit approval for route/label/behavior changes.","TODO","Requires reviewable exact designs and recorded owner approval.","",""
