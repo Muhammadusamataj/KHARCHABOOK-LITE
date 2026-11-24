@@ -38,6 +38,6 @@ The Windows inventory includes [24 screen IDs](P02_WINDOWS_INVENTORY.csv) and [6
 
 [Review the UX-04 Keep editing / Discard draft interaction](prototypes/quiet-precision-2/dirty-back/README.md). The provisional history and focus behavior passed eight browser cases. The final navigation policy remains an owner decision.
 
-[Review the receipt status and viewer proposal](prototypes/quiet-precision-2/receipt-status/README.md). It shows the voucher, owner and source, and separates phone-copy status from a verified Windows original.
+[Review the receipt status and viewer proposal](prototypes/quiet-precision-2/receipt-status/README.md). It shows the voucher, owner and source, and separates phone-copy status from a verified Windows original. The next design acceptance case is clearing the previous image when a subsequent selection fails verification. [UX-06 browser evidence](P02_UX06_ANDROID_RECEIPT_PREVIEW.md).
 
 [Design tool handoff and v0 brief](DESIGN_TOOL_HANDOFF.md) capture the proposed generation and integration workflow for the next design revision.
