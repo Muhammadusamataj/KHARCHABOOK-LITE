@@ -421,3 +421,7 @@
 ### P01-M11-N04 — evidence commit f2244436aa222027a3ad4263d6db7b8e292014eb
 - Windows journals do not double post: focused journal idempotency suites 46 tests OK exit 0; replay operation and backfill post once, balanced journals, no invented posting; source clean, disposable J: root, guard PASS
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N04.md
+
+### P01-M12-N01 — evidence commit 358406351b7b686b266a95b50b94a31d37f6e39f
+- Owner-run test preparation only: exact 5-step phone-to-PC test plus expected-unchanged-backup invariant rehearsed on disposable J: fixture, exit 0 RESULT PASS, guard PASS; pre-test backup SHA byte-identical after verify and second save, post-test differs; no device/live data/owner signoff claimed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N01.md
