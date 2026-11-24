@@ -621,3 +621,7 @@
 ### P02-M06-N02 — evidence commit 99d6d523dc71af24a77afffbf7bce929c5c6a07b
 - OpenCode executed real moneyText/value/pay-hint/payNow guard and full saveSupplierPurchase in Node VM; 39 checks/0 failures; zero vs unknown and unpaid vs partial distinct; UI/accountant/device SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N02.md
+
+### P02-M06-N03 — evidence commit b54d6e86f33e507865155c3e32999b414bd35ce3
+- OpenCode executed real auditSourceLabel/auditActionChip in Node VM and real insights_snapshot._flags/plain in Python; 47 checks/0 failures; review/stale provenance honest; UI/accountant/device SKIP; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N03.md
