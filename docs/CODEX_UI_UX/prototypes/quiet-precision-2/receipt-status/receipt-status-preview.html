@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Precision 2.0 · Receipt status</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:light;--bg:#eef2f6;--surface:#fff;--soft:#f5f8fa;--ink:#16283a;--muted:#52667b;--line:#dce4ed;--accent:#086a61;--accent-ink:#fff;--good:#0e594c;--good-bg:#e2f3ef;--warn:#764c18;--warn-bg:#fff0da;--focus:#3261b9}
+html[data-theme=dark]{color-scheme:dark;--bg:#101824;--surface:#192535;--soft:#202e3e;--ink:#edf5fe;--muted:#b2c2d3;--line:#304356;--accent:#79ddcd;--accent-ink:#0c2c28;--good:#adf0df;--good-bg:#1b3e3c;--warn:#f5d19b;--warn-bg:#483725;--focus:#a8c6ff}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",sans-serif}
+header{padding:13px 20px;border-bottom:1px solid var(--line);background:var(--surface);display:flex;gap:10px;align-items:center;font-weight:760}
+.logo{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--accent);color:var(--accent-ink)}
+main{max-width:980px;margin:auto;padding:23px 18px}.tool{margin:14px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-.7px}h2{font-size:17px}.muted{color:var(--muted)}
+button,select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;padding:6px 9px}
+button{cursor:pointer;font-weight:680}button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:13px;align-items:start}.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}.card+.card{margin:0}
+.label{display:inline-flex;font-size:12px;font-weight:720;padding:4px 7px;border-radius:5px;margin:8px 0;background:var(--warn-bg);color:var(--warn)}.label.good{background:var(--good-bg);color:var(--good)}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:11px}
+dl{margin:8px 0 0}dl div{display:flex;justify-content:space-between;gap:9px;padding:7px 0;border-bottom:1px solid var(--line)}dl div:last-child{border-bottom:0}dd{margin:0;text-align:right;font-weight:680}dt{color:var(--muted)}
+dialog{max-width:calc(100% - 23px);width:460px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:15px}dialog::backdrop{background:#0711249c}
+.sheet{background:var(--soft);margin:10px 0;padding:13px;border-radius:7px}.paper{background:#fffdf6;color:#293945;border-radius:4px;padding:15px}.paper b{font-size:17px}
+.note{min-height:1px;color:var(--muted);margin-top:8px}
+@media(max-width:620px){main{padding:16px 12px}.grid{grid-template-columns:1fr}h1{font-size:27px}}
+</style>
+<header><span class="logo" aria-hidden="true">K</span>KharchaBook Lite</header>
+<main>
+  <h1>Receipt</h1><p class="muted">Plot 08 · Cement delivery · V-1048</p>
+  <div class="tool"><label for="state">Preview state</label><select id="state">
+    <option value="missing">Missing</option><option value="local">On this phone</option><option value="checking">Checking original</option>
+    <option value="verified">Confirmed on Windows</option><option value="corrupt">File check failed</option><option value="offline">Offline</option>
+  </select><button id="theme">Switch theme</button></div>
+  <div id="content"></div><p id="note" class="note" role="status"></p>
+</main>
+<dialog id="viewer" aria-labelledby="view-title"><h2 id="view-title">Receipt preview</h2><p id="view-source" class="muted"></p>
+  <div class="sheet"><div class="paper"><b>Raza Building Supply</b><p>Synthetic document · V-1048</p><p>24 Nov 2026 · Cement delivery</p><p><strong>Rs 38,400</strong></p></div></div>
+  <button id="close-viewer" autofocus>Close preview</button>
+</dialog>
+<dialog id="remove" aria-labelledby="remove-title" aria-describedby="remove-copy"><h2 id="remove-title">Discard phone copy?</h2><p id="remove-copy">This removes the selected unsent copy from this preview. A Windows receipt is unaffected.</p>
+  <div class="row"><button id="cancel-remove" autofocus>Keep copy</button><button id="discard">Discard phone copy</button></div>
+</dialog>
+<script>
+(() => {
+ const states={
+  missing:{label:'No receipt attached',text:'No file is linked to this voucher.',source:'No file',view:false,remove:false},
+  local:{label:'Waiting to sync',text:'This copy is on the phone and has not been confirmed by Windows.',source:'Phone copy',view:true,remove:true},
+  checking:{label:'Checking original',text:'The file is being verified. Open it after the check completes.',source:'Windows',view:false,remove:false},
+  verified:{label:'Original verified',text:'The Windows copy has passed an integrity check.',source:'Windows original',view:true,remove:false},
+  corrupt:{label:'File check failed',text:'This copy could not be verified. It cannot be opened here.',source:'Windows',view:false,remove:false},
+  offline:{label:'Original unavailable offline',text:'Connect to Windows to open its original receipt.',source:'Windows',view:false,remove:false}
+ };
+ const $=id=>document.getElementById(id), query=new URLSearchParams(location.search);
+ let state=Object.hasOwn(states,query.get('state'))?query.get('state'):'missing',returnTo=null;
+ document.documentElement.dataset.theme=query.get('theme')==='dark'?'dark':'light';
+ $('state').value=state;
+ function render(){
+  const item=states[state];
+  $('content').innerHTML='<div class="grid"><section class="card" aria-label="Receipt status"><h2>Receipt status</h2><span class="label '+(state==='verified'?'good':'')+'" id="status-label">'+item.label+'</span><p>'+item.text+'</p>'+
+   '<div class="row">'+(item.view?'<button id="open-viewer" class="primary">View receipt</button>':'')+
+   (item.remove?'<button id="remove-local">Discard phone copy</button>':'')+'</div></section>'+
+   '<section class="card" aria-label="Receipt details"><h2>Receipt details</h2><dl><div><dt>Original voucher</dt><dd>V-1048</dd></div>'+
+   '<div><dt>Receipt owner</dt><dd>Cement delivery</dd></div><div><dt>Source</dt><dd id="source">'+item.source+'</dd></div></dl></section></div>';
+  if($('open-viewer'))$('open-viewer').onclick=()=>{
+   returnTo=$('open-viewer');$('view-source').textContent=item.source+' · V-1048';$('viewer').showModal();
+  };
+  if($('remove-local'))$('remove-local').onclick=()=>{returnTo=$('remove-local');$('remove').showModal()};
+ }
+ function closeDialog(dialog){dialog.close();if(returnTo?.isConnected)returnTo.focus()}
+ for(const id of ['viewer','remove']){
+  const dialog=$(id);
+  dialog.addEventListener('cancel',e=>{e.preventDefault();closeDialog(dialog)});
+ }
+ $('close-viewer').onclick=()=>closeDialog($('viewer'));
+ $('cancel-remove').onclick=()=>closeDialog($('remove'));
+ $('discard').onclick=()=>{$('remove').close();state='missing';$('state').value=state;render();$('state').focus();$('note').textContent='Phone copy discarded in this preview.'};
+ $('state').onchange=()=>{state=$('state').value;$('note').textContent='';render()};
+ $('theme').onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark'};
+ render();
+})();
+</script>
+</html>

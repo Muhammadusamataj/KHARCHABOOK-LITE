@@ -36,3 +36,5 @@ The Windows inventory includes [24 screen IDs](P02_WINDOWS_INVENTORY.csv) and [6
 [Review the new UX-05 interactive correction example](prototypes/quiet-precision-2/expense-validation/README.md). It demonstrates field-linked feedback for Description, Amount and Date and includes 24 browser checks.
 
 [Review the UX-04 Keep editing / Discard draft interaction](prototypes/quiet-precision-2/dirty-back/README.md). The provisional history and focus behavior passed eight browser cases. The final navigation policy remains an owner decision.
+
+[Review the receipt status and viewer proposal](prototypes/quiet-precision-2/receipt-status/README.md). It shows the voucher, owner and source, and separates phone-copy status from a verified Windows original.
