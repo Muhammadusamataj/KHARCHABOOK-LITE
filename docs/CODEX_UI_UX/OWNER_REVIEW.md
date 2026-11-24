@@ -4,6 +4,8 @@
 
 ## Review the designs
 
+[Compact receipt keyboard proposal](prototypes/quiet-precision-2/compact-receipt/README.md) gives each receipt its own named button and returns focus through both viewer layers.
+
 [P02 audit closeout checkpoint](P02_AUDIT_CLOSEOUT.md) links all 72 nano states and the device gate. [Actual report file output](P02_WINDOWS_REPORT_EXPORT_OUTPUT.md) shows UX-07 in PDF and XLSX.
 
 - [Multi-line voucher preview](prototypes/quiet-precision-2/voucher/README.md). Plot and General variants with 16 synthetic Chromium checks and four light/dark captures.
