@@ -461,3 +461,7 @@
 ### P01-M14-N02 — evidence commit 84046dbbf0744e6d1d57b7ed1e74dac507db62fc
 - Verify Hisab/Udhaar/Party/Project figures: 68/68 PASS exit 0 guard PASS; sealed snapshots vs direct windows accounting summary/payables/party-ledger/project-report exact on register_total 69249 difference 0 reconciles true, udhaar outstanding 18000, party balance+detail closing 18000, projects per-register money totals+review flags; read-only rows/history/schema unchanged, sealed wire no leak; six harness fixture errors retained+corrected no product regression; no device proof claimed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N02.md
+
+### P01-M14-N03 — evidence commit dd475e0db1b6312c797a024d753ef084d7cba67e
+- Check unknown/archived and stale/old-PC cases: unknown/archived two-path 44/44 PASS exit 0 (needs_review+archived flagged verified=False paid/remaining=None archived exact, total_outstanding 18000 excludes unknown, unknown_count 2, direct /api/payables exact, read-only rows/history/schema unchanged, sealed wire no leak); canonical Android suite ALL 26 PASSED (old-PC unknown_route keeps verified figures never guesses, offline stale cache retains verified, restore review cases); guard PASS; no device proof claimed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N03.md
