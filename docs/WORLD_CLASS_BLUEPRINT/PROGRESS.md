@@ -601,3 +601,7 @@
 ### P02-M05-N01 — evidence commit cb63b37596a1b3e611d89a72400872e602bb5ae2
 - OpenCode independent read-only exact amount date and OR search audit; executed real Python matcher; UI/device SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N01.md
+
+### P02-M05-N02 — evidence commit 349960c71f879e1e91c7140112a0716419a01575
+- OpenCode executed extracted Windows total/selection source functions on synthetic ledger; UI/device SKIP; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N02.md
