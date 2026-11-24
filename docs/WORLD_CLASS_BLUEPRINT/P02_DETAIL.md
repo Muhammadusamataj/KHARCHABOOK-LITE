@@ -119,7 +119,7 @@
 - [x] **P02-M09-N01:** Inventory text sizes, weights and hierarchy. Dependency: `P02-M08-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N01.md`.
 - [x] **P02-M09-N02:** Test long titles, PKR million values and tabular digits. Dependency: `P02-M09-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N02.md`.
 - [x] **P02-M09-N03:** Test zoom, font scaling, mixed-language terms. Dependency: `P02-M09-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N03.md`.
-- [ ] **P02-M09-N04:** Record clipping with selectors. Dependency: `P02-M09-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N04.md`.
+- [x] **P02-M09-N04:** Record clipping with selectors. Dependency: `P02-M09-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 
