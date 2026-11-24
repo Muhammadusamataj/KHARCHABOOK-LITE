@@ -157,7 +157,7 @@
 
 - [x] **P02-M12-N01:** Test Tab, Shift+Tab, Enter, Escape, shortcuts. Dependency: `P02-M11-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M12/P02-M12-N01.md`.
 - [x] **P02-M12-N02:** Check screen reader labels and modal focus return. Dependency: `P02-M12-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M12/P02-M12-N02.md`.
-- [ ] **P02-M12-N03:** Check mobile touch targets and double-tap risk. Dependency: `P02-M12-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M12/P02-M12-N03.md`.
+- [x] **P02-M12-N03:** Check mobile touch targets and double-tap risk. Dependency: `P02-M12-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M12/P02-M12-N03.md`.
 - [ ] **P02-M12-N04:** Log exact failures with risk ranking. Dependency: `P02-M12-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M12/P02-M12-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.

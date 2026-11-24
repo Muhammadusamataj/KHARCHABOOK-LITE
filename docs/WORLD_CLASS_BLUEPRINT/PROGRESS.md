@@ -722,3 +722,7 @@
 ### P02-M12-N02 — evidence commit c5bf669863ec84adbeda2de0a1da2b3af73a20bd
 - Real CDP Accessibility tree se 13/13 PASS: ledger 52/52, sheet 24/24, menu 29/29, registers 21/21 named controls; Add/row/menu se focus return verify; 4 harness FAIL logs mahfooz
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M12/P02-M12-N02.md
+
+### P02-M12-N03 — evidence commit d2f5a36776306d7bccd47c2254428e333047958e
+- Mobile UA+CDP touch emulation se 8/8 PASS: 132 targets, 3 chote crumb WCAG spacing-exempt, 0 critical overlap, double-tap #q par focus barab raha; pehla FAIL aur uski diagnosis mahfooz
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M12/P02-M12-N03.md
