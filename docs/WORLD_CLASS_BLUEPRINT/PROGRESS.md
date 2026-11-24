@@ -521,3 +521,7 @@
 ### P01-M18-N01 — evidence commit e508a4835685aaf977bf6ffcfbe96c4be068f067
 - real completion/blocker inventory recorded; P01 68/72 VERIFIED; EVIDENCE_MISSING=0; no fake 100 percent; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N01.md
+
+### P01-M18-N02 — evidence commit 2c91514577de0dd6b4a982a19c997e7066a0af72
+- read-only no-live-data and finance-invariant review PASS; protected paths untouched; source clean; NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N02.md
