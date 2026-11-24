@@ -429,3 +429,7 @@
 ### P01-M12-N02 — evidence commit 04688dd4ad8c6ecd1c60170ad6569b3246075040
 - Owner permission request action complete: Roman Urdu [OPENCODE] request posted and API-confirmed on Issue #91 issuecomment-7124489852 2026-11-24T06:58:57Z; no permission granted, no device/ADB action, no owner signoff claimed; N03/N04 remain owner-gated
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N02.md
+
+### P01-M12-N03 — evidence commit a1d325f25a3d9f344e32ba4378de66d077429d42
+- Conditional gate check PASS only: approval absent (only new Issue91 comment is Codex P02 UX-04 evidence 60f2118, not approval); verification branch correctly skipped; SKIP-BLOCKED_OWNER one Windows row+voucher device proof, no signoff, no device/ADB action
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N03.md
