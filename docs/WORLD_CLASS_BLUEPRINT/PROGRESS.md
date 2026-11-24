@@ -706,3 +706,7 @@
 - FAIL - Save/Cancel 49/49 PASS; settings overflow 754px at 360px; OPEN finding for Codex P02; nano not VERIFIED
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N03.md
 - Blocker: Genuine shipped settings overflow (OPEN-P02-SETTINGS-OVERFLOW); Codex-owned P02 visual layer. Rerun after Codex fix; not self-fixed.
+
+### P02-M11-N03 — evidence commit fcdd83eaee1016e62c4e4348c8fa0814b461bc59
+- Owner-authorized 2-line CSS fix ke baad real Chrome CDP audit PASS: 28/28 cases, overflow 0, Save/Cancel 49/49, status 0 fail, sheets 14/14; purana FAIL evidence mahfooz
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N03.md
