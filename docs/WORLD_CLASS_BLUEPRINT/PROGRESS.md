@@ -353,3 +353,7 @@
 ### P01-M08-N01 — evidence commit 475181face399c378118c57cc931fcd3cce2363c
 - divergent homes 5 unique receipt shas shared bytes dedup bill owner links payment move no duplicate rows 16 tests
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N01.md
+
+### P01-M08-N02 — evidence commit 8870de9b76ed3d2b09090fa0bca20700aaf205a5
+- make backup inspect restore replace exact owner links receipt bytes immutable no duplicate 17 tests
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N02.md
