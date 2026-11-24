@@ -129,7 +129,7 @@
 **Micro PASS condition:** Mandatory gates PASS before merge/release  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P01-M10-N01:** Run focused unpaid-bill and accountant-handover suites. Dependency: `P01-M09-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N01.md`.
+- [x] **P01-M10-N01:** Run focused unpaid-bill and accountant-handover suites. Dependency: `P01-M09-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N01.md`.
 - [ ] **P01-M10-N02:** Run full Windows unit + no-Relay sync suites. Dependency: `P01-M10-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N02.md`.
 - [ ] **P01-M10-N03:** Run browser register, payables, backup and export tests. Dependency: `P01-M10-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N03.md`.
 - [ ] **P01-M10-N04:** Capture counts, logs, skips, failing reproduction. Dependency: `P01-M10-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N04.md`.

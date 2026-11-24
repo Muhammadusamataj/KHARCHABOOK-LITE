@@ -381,3 +381,7 @@
 ### P01-M09-N04 — evidence commit 21d29fbf17999032abda480662cb83bd6930dea7
 - Review flags 9100/9200/9300 preserved on two disposable homes; independent model matched ledger TB P&L BS journals and summary; 26 focused tests PASS; zero invented financial facts
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N04.md
+
+### P01-M10-N01 — evidence commit 5c3be4510f3cccd06965730f898bfb1b0da52b4f
+- Focused unpaid-bill receipt simple unpaid partial accountant handover and payables suites 30 tests PASS exit 0 zero skips no source changed no release action
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N01.md
