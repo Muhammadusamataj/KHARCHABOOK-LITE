@@ -509,3 +509,7 @@
 ### P01-M17-N02 — evidence commit 90bbfc46fb36761029448372d59e666d4e5a7118
 - fresh 2.7.10 to 2.7.11 Windows Sandbox upgrade/rollback PASS with result.txt PASS, 34 checks and exit 0; two harness-configuration failures preserved; source unchanged; release NO_GO; no sign/publish/install
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N02.md
+
+### P01-M17-N03 — evidence commit d593eea16b5e91f0fdd53d72bd2d644ae2fcd613
+- read-only publish approval/sign/public-asset gate verification PASS with NO_GO; sign/publish SKIP BLOCKED_OWNER; public feeds unchanged 38/11; 2.7.12 blocked; PRs 74/93 OPEN; no sign/publish/install/feed consumption
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N03.md
