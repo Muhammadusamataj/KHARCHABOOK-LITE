@@ -365,3 +365,7 @@
 ### P01-M08-N04 — evidence commit b000a5b5bbb1f20187d9839a0223b7c7a3f90ef8
 - restore undo exact tables rollback batch undo idempotent receipt bytes immutable history append only 2 tests
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N04.md
+
+### P01-M09-N01 — evidence commit f98c2e557c5ed9e81d5fd30fe566a97c1d29bce6
+- deterministic bill 1000 payment 400 invoice 900 receipt 250 advance 300 two fresh homes canonical identical 5 balanced journals tb 2850/2850 zero opening no banned accounts 25 tests
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N01.md
