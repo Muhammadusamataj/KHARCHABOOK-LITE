@@ -734,3 +734,7 @@
 ### P02-M13-N01 — evidence commit 65b88fab9f4afc9c7c6e923de670bf5d0a1bf861
 - Real Chrome CDP offline/stale-cache 10/10 PASS: honest Can't connect state, no false success, stale V-FX-3 returned silently flagged O-01 for N02
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N01.md
+
+### P02-M13-N02 — evidence commit 5d4af3a93cb93cb95098b5d374e33e267b20e91b
+- Real Chrome CDP status-word audit 18/18 PASS: failed/pending/conflict/last-saved words all rendered; O-01 CONFIRMED_ADVISORY no stale word, not fixed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N02.md
