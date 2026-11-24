@@ -677,3 +677,7 @@
 ### P02-M09-N04 — evidence commit 83d81e988a4619dc2cbfb23e17c1fa68f42a229d
 - OpenCode built source-backed clipping selector register: 6 critical-number selectors with overflow-wrap:anywhere, ledger tabular-nums, 7 intentional label ellipsis rules (not numbers), flex min-width:0 chains, N01 .metric nowrap candidate recorded with media context (no overflow:hidden, pixel effect UNMEASURED); 18 checks/0 failures; render SKIP/BLOCKED_ENV; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N04.md
+
+### P02-M10-N01 — evidence commit 00a4f0775902fcb44e9f18ceb7c6583a10888d06
+- OpenCode measured WCAG 2.1 contrast from real light/dark/QP token hex values (canonical luminance formula, AA 4.5:1): 20 actionable-text pairs, 0 below AA, minimum 4.99:1 (dark danger/hover); QP override parser harness bug found and fixed then re-run; 20 checks/0 failures; rendered-pixel contrast SKIP/BLOCKED_ENV; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N01.md
