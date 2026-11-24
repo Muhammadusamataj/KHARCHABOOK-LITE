@@ -577,3 +577,7 @@
 ### P02-M03-N03 — evidence commit 27c838d896e3fe4cd705e1f522f32a83baa9ed83
 - OpenCode independent read-only Windows/Android date, description, amount and Save & New source audit; runtime/device SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M03/P02-M03-N03.md
+
+### P02-M03-N04 — evidence commit c62b2a07c75bf60576123728396a453d338d59cc
+- OpenCode independent read-only deterministic synthetic date/description/amount sample and repeatable timing plan; app runtime SKIP; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M03/P02-M03-N04.md
