@@ -106,7 +106,7 @@
 - [x] **P02-M08-N01:** Count steps to common entry/find/report actions. Dependency: `P02-M07-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M08/P02-M08-N01.md`.
 - [x] **P02-M08-N02:** Trace safe Back/home paths and breadcrumbs. Dependency: `P02-M08-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M08/P02-M08-N02.md`.
 - [x] **P02-M08-N03:** Find duplicates/hidden functions. Dependency: `P02-M08-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M08/P02-M08-N03.md`.
-- [ ] **P02-M08-N04:** Log any relocation as owner design approval item. Dependency: `P02-M08-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M08/P02-M08-N04.md`.
+- [x] **P02-M08-N04:** Log any relocation as owner design approval item. Dependency: `P02-M08-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M08/P02-M08-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 

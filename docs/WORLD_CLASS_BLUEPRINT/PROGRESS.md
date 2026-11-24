@@ -657,3 +657,7 @@
 ### P02-M08-N03 — evidence commit c1a05cc16a4618fb2a754b4a01050587c72007fa
 - OpenCode scanned all 13 real static JS modules for duplicate/hidden functions: 6 repeated helpers all IIFE-scoped, only rate_basis.js has 4 collision-free global math utilities, KB public exports reachable, no hidden financial mutators; 19 checks/0 failures; interaction SKIP/BLOCKED_ENV; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M08/P02-M08-N03.md
+
+### P02-M08-N04 — evidence commit 07e8c6507d63a4d8993f0a4660139d169480650f
+- OpenCode re-verified all 8 audited source SHAs unchanged, navigation anchors intact, 0 relocations performed in P02-M08, owner approval log empty (truthful, no self-approval), future relocations BLOCKED_OWNER; 16 checks/0 failures; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M08/P02-M08-N04.md
