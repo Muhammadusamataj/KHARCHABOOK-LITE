@@ -105,7 +105,7 @@
 "P03-M08-N04","P03-M08-N03","Prototype duplicate-submit safety feedback.","TODO","Expense pending/retry prototype: 8 scoped Chromium checks. See prototypes/quiet-precision-2/expense-pending/README.md.","Provisional evidence only; separate app harness hit disposable J: fixture startup WinError 5; formal dependencies remain open.","dd939207b2bc49101fb62cd1804178e7d30116ea"
 "P03-M09-N01","P03-M08-N04","Define columns, numeric alignment and long descriptions.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M09-N02","P03-M09-N01","Define selected vs filtered totals visual difference.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
-"P03-M09-N03","P03-M09-N02","Design no-results, grouping and sort UI.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
+"P03-M09-N03","P03-M09-N02","Design no-results, grouping and sort UI.","TODO","40 provisional Windows statement checks across populated, empty and no-results states. See prototypes/quiet-precision-2/report-states/README.md. Formal dependencies remain open.","",""
 "P03-M09-N04","P03-M09-N03","Check 10k rows and mobile alternative.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M10-N01","P03-M09-N04","Design bill/paid/remaining and needs-review cues.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M10-N02","P03-M10-N01","Describe original voucher/date/provenance.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""

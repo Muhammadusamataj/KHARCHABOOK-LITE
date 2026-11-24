@@ -6,6 +6,7 @@
 
 - [Multi-line voucher preview](prototypes/quiet-precision-2/voucher/README.md). Plot and General variants with 16 synthetic Chromium checks and four light/dark captures.
 - [Initial desktop and Android Home gallery](prototypes/quiet-precision-2/README.md). Five views and ten light/dark renders.
+- [Windows report states](prototypes/quiet-precision-2/report-states/README.md). Compare empty and no-result statements while preserving date period and brought-forward figures.
 - [Workflow gallery](prototypes/quiet-precision-2/workflows/README.md). Fourteen views and 28 light/dark renders across the accountant workspace, receipts, reports, registers and Android finance/sync states.
 - The galleries link standalone HTML for navigation and theme switching. Financial actions, saves, sync and attachment operations are illustrative in these previews.
 
