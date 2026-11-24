@@ -401,3 +401,7 @@
 ### P01-M10-N03 — evidence commit df3a7f87eca3ffde40d4bba94241a96a05b6da46
 - Browser register/payables/backup/export Edge suites PASS (4/4); focused export/backup 13 passed with 1 honest V1-source SKIP; harness import FAIL retained and corrected PASS; no source/UI/UX change
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N03.md
+
+### P01-M10-N04 — evidence commit c98a554087074a3d61ced176590456978a07e5c2
+- Read-only P01-M10 evidence integrity audit: 46 checks PASS/0 FAIL rehashing all cited SHAs, counts, honest skips and preserved failure reproductions; no source/UI/UX/release change
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N04.md
