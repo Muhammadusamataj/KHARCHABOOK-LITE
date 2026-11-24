@@ -1113,11 +1113,38 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   const v = item ? {...item, category: catLabel(item.category, item.subcategory)} : draft ? {date: draft.date || defaultDate(), voucher: draft.voucher || '', description: draft.description || '', category: draft.category || '', qty: parseQty(draft.qty).qty || 1, unit: parseQty(draft.qty).unit, rate: draft.rate || '', amount: draft.amount || '', direction: draft.direction || 'expense', plot_acquisition: draft.plot_acquisition, supplier: draft.supplier, rate_basis: draft.rate_basis} : {date: defaultDate(), voucher: '', description: '', category: '', qty: 1, rate: '', amount: '', direction: 'expense', ...(prefill || {})};
   const html = `
   <form class="sheet qp-expense-sheet" id="exForm" novalidate autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="exTitle">
-    <div class="sheet-head qp-expense-sheet-head"><div><h2 id="exTitle">${edit ? 'Edit Expense' : 'New Expense'}</h2>
+    <div class="sheet-head qp-expense-sheet-head"><div><h2 id="exTitle">${edit ? 'Edit Expense' : 'New Expense'}</h2>${edit ? '' : '<div class="qp-expense-lede">Enter the essentials. Add voucher, quantity or bill details when needed.</div>'}
       ${draft ? `<div class="draft-note" id="exDraft">Unsaved entry restored · <button type="button" class="link" id="exDraftX">Discard</button></div>` : ''}
       <div class="muted" style="font-size:13px;margin-top:3px">in <span class="reg-pick"><span id="exLedName"></span>${I.chevD}<select id="exLedger" aria-label="Register">${S.ledgers.map(l => `<option value="${esc(l.id)}" ${l.id === lid ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></span></div></div>
       <button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
     <div class="sheet-body"><div class="form-grid qp-expense-fields">
+      <div class="field ac c6"><label for="exDesc">Description</label><input class="input" id="exDesc" name="description" maxlength="500" placeholder="e.g. Cement 50 bags, School fee" value="${esc(v.description)}" required><div class="ac-list" role="listbox"></div></div>
+      <div class="field c2 m-full qp-amount-field"><label for="exAmt">Amount (Rs)</label><input class="input big money" id="exAmt" name="amount" inputmode="decimal" placeholder="0" value="${v.amount === '' ? '' : esc(v.discount?.gross ?? v.amount)}"><div class="amount-preview" id="exPrev"></div></div>
+      <div class="field c2 m-full"><label for="exCat">Category</label><input class="input" id="exCat" name="category" placeholder="Miscellaneous" value="${esc(v.category)}" style="height:48px"><div class="hint" id="exCatHint"></div></div>
+      <div class="field c2 m-full" id="exDateF"><label for="exDate">Date</label><input class="input" type="date" id="exDate" name="date" value="${esc(v.date)}" required></div>
+      <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
+        <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
+      ${!edit && !K.info.remote ? `<div class="c6" id="exPaymentField"><span class="lbl">Payment</span><div class="seg full" role="group" aria-label="Payment" id="exPayMode">
+        <button type="button" data-v="paid" aria-pressed="true">Paid now</button><button type="button" data-v="unpaid" aria-pressed="false">Unpaid (udhaar)</button><button type="button" data-v="partial" aria-pressed="false">Part payment</button></div>
+        <div class="hint" id="exPayHint">Paid at the time of purchase. Supplier name is optional.</div>
+        <div class="field" id="exPayNowF" hidden><label for="exPayNow">Paying now (Rs)</label><input class="input money" id="exPayNow" inputmode="decimal" placeholder="0"><div class="hint">The rest stays as unpaid balance for this supplier.</div></div>
+      </div>` : ''}
+      <div class="c6" id="exAtt"></div>
+      <details class="c6 qp-expense-more" id="exMore"><summary>Voucher, quantity, rate &amp; discount <span class="faint">(optional)</span></summary><div class="form-grid">
+      <div class="field c2" id="exVchF"><label for="exVch">Voucher</label><input class="input" id="exVch" name="voucher" maxlength="60" placeholder="Optional" value="${esc(v.voucher)}"></div>
+      <div class="field c1" id="exQtyF"><label for="exQty">Qty</label><input class="input" id="exQty" name="qty" value="${esc(draft ? draft.qty : qtyUnitFmt(v.qty, v.unit))}" title="Quantity with an optional unit, e.g. 50 bags" aria-label="Quantity with an optional unit"></div>
+      <div class="field c1" id="exRateF"><label for="exRate">Rate</label><input class="input money" id="exRate" name="rate" inputmode="decimal" placeholder="—" value="${v.rate !== null && v.rate !== undefined ? esc(v.rate) : ''}" title="Qty × Rate fills the amount"></div>
+      <div class="field c2" id="exBasisF"><label for="exBasis">Rate basis</label><input class="input" id="exBasis" list="exBasisOptions" inputmode="numeric" placeholder="Per 1 item" value="${esc(v.rate_basis ?? '')}"><datalist id="exBasisOptions"><option value="1"><option value="10"><option value="100"><option value="1000"></datalist><small>Items covered by the quoted rate</small></div>
+      <div class="c6 chips" id="exChips"></div>
+      <div class="field c3"><label for="exDiscountMode">Discount (optional)</label><select class="input" id="exDiscountMode"><option value="">No discount</option><option value="fixed">Fixed Rs</option><option value="percent">Percentage %</option></select></div>
+      <div class="field c3"><label for="exDiscountValue">Discount value</label><input class="input" id="exDiscountValue" inputmode="decimal" placeholder="0"><div class="hint" id="exDiscountPreview"></div></div>
+      <div class="c6" id="exPlotCostField"><label class="check"><input type="checkbox" id="exPlotCost" ${v.plot_acquisition ? 'checked' : ''}> Include in Plot Cost</label><div class="hint">For acquisition costs such as registry, stamp duty and transfer fees.</div></div>
+      ${paidFrom ? `<div class="field c6" id="exPaidFromF"><label for="exPaidFrom">Paid from</label><select class="input" id="exPaidFrom">
+        <option value="">Same as register</option>${paidFrom.options.map(o => `<option value="${esc(o.id)}"${(edit && paidFrom.entries[item.id] === o.id) ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}
+        <option value="__new">+ Add a bank or cash account…</option></select>
+        <div class="field qp-paid-new" id="exPaidNewF" hidden><input class="input" id="exPaidNew" maxlength="120" placeholder="e.g. Meezan Bank"><button type="button" class="btn sm" id="exPaidNewSave">Add</button></div>
+        <div class="hint" id="exPaidHint"></div></div>` : ''}
+      </div></details>
       ${!K.info.remote ? `<details class="c6 qp-expense-templates" id="exTemplates">
         <summary>Expense templates</summary>
         <div class="form-grid">
@@ -1130,31 +1157,6 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
           <p class="hint c6" id="exTplStatus" role="status"></p>
         </div>
       </details>` : ''}
-      <div class="field ac c6"><label for="exDesc">Description</label><input class="input" id="exDesc" name="description" maxlength="500" placeholder="e.g. Cement 50 bags, School fee" value="${esc(v.description)}" required><div class="ac-list" role="listbox"></div></div>
-      <div class="field c3 m-full qp-amount-field"><label for="exAmt">Gross amount (PKR)</label><input class="input big money" id="exAmt" name="amount" inputmode="decimal" placeholder="0" value="${v.amount === '' ? '' : esc(v.discount?.gross ?? v.amount)}"><div class="amount-preview" id="exPrev"></div></div>
-      <div class="field c3"><label for="exDiscountMode">Discount (optional)</label><select class="input" id="exDiscountMode"><option value="">No discount</option><option value="fixed">Fixed Rs</option><option value="percent">Percentage %</option></select></div>
-      <div class="field c3"><label for="exDiscountValue">Discount value</label><input class="input" id="exDiscountValue" inputmode="decimal" placeholder="0"><div class="hint" id="exDiscountPreview"></div></div>
-      <div class="field c3 m-full"><label for="exCat">Category</label><input class="input" id="exCat" name="category" placeholder="Miscellaneous" value="${esc(v.category)}" style="height:48px"><div class="hint" id="exCatHint"></div></div>
-      <div class="c6" id="exAtt"></div>
-      <div class="qp-form-section-label c6">ENTRY REFERENCE <span>Date, voucher and quantity</span></div><div class="field c2" id="exDateF"><label for="exDate">Date</label><input class="input" type="date" id="exDate" name="date" value="${esc(v.date)}" required></div>
-      <div class="field c2" id="exVchF"><label for="exVch">Voucher</label><input class="input" id="exVch" name="voucher" maxlength="60" placeholder="Optional" value="${esc(v.voucher)}"></div>
-      <div class="field c1" id="exQtyF"><label for="exQty">Qty</label><input class="input" id="exQty" name="qty" value="${esc(draft ? draft.qty : qtyUnitFmt(v.qty, v.unit))}" title="Quantity with an optional unit, e.g. 50 bags" aria-label="Quantity with an optional unit"></div>
-      <div class="field c1" id="exRateF"><label for="exRate">Rate</label><input class="input money" id="exRate" name="rate" inputmode="decimal" placeholder="—" value="${v.rate !== null && v.rate !== undefined ? esc(v.rate) : ''}" title="Qty × Rate fills the amount"></div>
-      <div class="field c2" id="exBasisF"><label for="exBasis">Rate basis</label><input class="input" id="exBasis" list="exBasisOptions" inputmode="numeric" placeholder="Per 1 item" value="${esc(v.rate_basis ?? '')}"><datalist id="exBasisOptions"><option value="1"><option value="10"><option value="100"><option value="1000"></datalist><small>Items covered by the quoted rate</small></div>
-      <div class="c6 chips" id="exChips"></div><div class="qp-form-section-label c6">OPTIONS <span>Entry type, supplier and supporting files</span></div>
-      <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
-        <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
-      ${!edit && !K.info.remote ? `<div class="c6" id="exPaymentField"><span class="lbl">Payment</span><div class="seg full" role="group" aria-label="Payment" id="exPayMode">
-        <button type="button" data-v="paid" aria-pressed="true">Paid now</button><button type="button" data-v="unpaid" aria-pressed="false">Unpaid (udhaar)</button><button type="button" data-v="partial" aria-pressed="false">Part payment</button></div>
-        <div class="hint" id="exPayHint">Paid at the time of purchase. Supplier name is optional.</div>
-        <div class="field" id="exPayNowF" hidden><label for="exPayNow">Paying now (Rs)</label><input class="input money" id="exPayNow" inputmode="decimal" placeholder="0"><div class="hint">The rest stays as unpaid balance for this supplier.</div></div>
-      </div>` : ''}
-      <div class="c6" id="exPlotCostField"><label class="check"><input type="checkbox" id="exPlotCost" ${v.plot_acquisition ? 'checked' : ''}> Include in Plot Cost</label><div class="hint">For acquisition costs such as registry, stamp duty and transfer fees.</div></div>
-      ${paidFrom ? `<div class="field c6" id="exPaidFromF"><label for="exPaidFrom">Paid from</label><select class="input" id="exPaidFrom">
-        <option value="">Same as register</option>${paidFrom.options.map(o => `<option value="${esc(o.id)}"${(edit && paidFrom.entries[item.id] === o.id) ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}
-        <option value="__new">+ Add a bank or cash account…</option></select>
-        <div class="field qp-paid-new" id="exPaidNewF" hidden><input class="input" id="exPaidNew" maxlength="120" placeholder="e.g. Meezan Bank"><button type="button" class="btn sm" id="exPaidNewSave">Add</button></div>
-        <div class="hint" id="exPaidHint"></div></div>` : ''}
       ${!K.info.remote && !edit ? `<details class="c6 qp-expense-accounting" id="exAccountingDetails"><summary>Accounting links (optional)</summary><div class="form-grid">
         <div class="field c6"><label for="exPartyPick">Party master record</label><select class="input" id="exPartyPick">${K.accountingPartyOptions(books?.parties || [], '', 'Choose from the party master')}</select><div class="hint">Selecting a party fills the supplier fields and reviews this saved name when the entry is saved.</div></div>
         <div class="field c6"><label for="exAccountPick">Posting account for this category</label><select class="input" id="exAccountPick">${K.accountingAccountOptions(books?.accounts || [], '', 'Use the reviewed category mapping')}</select><div class="hint">Choosing one reviews this category for matching historical entries. Leave blank to keep the proposal.</div></div>
@@ -1314,9 +1316,19 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
         : 'Optional. Choose once in Accounts › Summary to set it for the whole register.';
     }
     F('exQtyF').style.display = plot ? '' : 'none'; F('exRateF').style.display = plot ? '' : 'none'; F('exBasisF').style.display = plot ? '' : 'none';
-    F('exDateF').className = 'field ' + (plot ? 'c2' : 'c3');
-    F('exVchF').className = 'field ' + (plot ? 'c2' : 'c3');
+    F('exVchF').className = 'field ' + (plot ? 'c2' : 'c6');
     F('exPlotCostField').hidden = !plot;
+    // Optional details (voucher, qty/rate, discount, paid-from) stay folded until needed.
+    // Plot registers open them by default (vouchers and quantities are daily there);
+    // the owner's last choice per register type wins; any filled value opens them.
+    const more = F('exMore');
+    if (more){
+      const filled = !!(F('exVch').value || F('exRate').value || F('exBasis').value || F('exDiscountMode').value ||
+        F('exPlotCost').checked || (F('exPaidFrom') && F('exPaidFrom').value) || (parseQty(F('exQty').value).qty || 1) !== 1);
+      let pref = null; try { pref = localStorage.getItem('kb.exMore.' + L.type); } catch(e){}
+      more.open = filled || (pref === null ? plot : pref === '1');
+      if (!more._kbBound){ more._kbBound = true; more.addEventListener('toggle', () => { if (more._kbAuto) return; try { localStorage.setItem('kb.exMore.' + findLedger(lid).type, more.open ? '1' : '0'); } catch(e){} }); }
+    }
     try {
       const m = await getMeta(selectedLedger);
       if (!sheet.isConnected || request !== ledgerRequest) return;
@@ -1490,6 +1502,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   // Field-linked, screen-reader-announced correction text for an invalid field.
   const fieldError = (id, msg) => {
     const el = F(id); if (!el) return null;
+    const fold = el.closest('details'); if (fold && !fold.open){ fold._kbAuto = true; fold.open = true; setTimeout(() => { fold._kbAuto = false; }, 0); }
     el.classList.add('invalid'); el.setAttribute('aria-invalid', 'true');
     let m = document.getElementById(id + 'Err');
     if (!m){ m = document.createElement('div'); m.id = id + 'Err'; m.className = 'danger field-msg'; m.setAttribute('role', 'alert'); m.style.fontSize = '12px'; m.style.marginTop = '4px'; el.insertAdjacentElement('afterend', m); }
@@ -1507,13 +1520,13 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if (gross == null || Number.isNaN(gross) || gross < 0) return fieldError('exAmt', 'Enter the amount in rupees, e.g. 25000 (you can also type 50*500).');
     let calculated;
     try { calculated = discountCalculation(gross,F('exDiscountMode').value,F('exDiscountValue').value); }
-    catch (err){ F('exDiscountValue').focus(); toast({text:err.message,err:true}); return null; }
+    catch (err){ return fieldError('exDiscountValue', err.message); }
     const amount = calculated.net;
     if (!F('exDate').value) return fieldError('exDate', 'Choose the date of this entry.');
     if (!picker.valid()){ F('exCat').focus(); F('exCatHint').textContent = 'Choose a category from your list (Fixed Categories Only is on).'; return null; }
     const pc = parseCat(F('exCat').value.trim() || F('exCat').placeholder || 'Miscellaneous');
     const plotL = findLedger(lid)?.type === 'plot'; const rate = plotL ? parseRate(F('exRate').value) : null;
-    if(rate!==null&&(!Number.isFinite(rate)||rate<0)){F('exRate').focus();toast({text:'Enter a valid non-negative rate, or leave it blank',err:true});return null;}
+    if(rate!==null&&(!Number.isFinite(rate)||rate<0))return fieldError('exRate','Enter a valid non-negative rate, or leave it blank.');
     let rate_basis;
     try { rate_basis=plotL?KBRateBasis.readBasis(F('exBasis').value):null; if(rate_basis!==null && rate===null)throw Error('Enter the quoted rate.'); if(rate_basis!==null && (!edit || qty!==v.qty || rate!==v.rate || rate_basis!==v.rate_basis || gross!==(v.discount?.gross??v.amount)) && gross!==KBRateBasis.purchaseGross(qty,rate,rate_basis))throw Error('Gross must match quantity × quoted rate ÷ rate basis. Clear the basis to record a manual amount.'); if((!edit || qty!==v.qty || rate!==v.rate || rate_basis!==(v.rate_basis??null) || amount!==v.amount) && !KBRateBasis.reviewAmount(qty,rate,rate_basis,amount,acceptedAmounts,money))return null; } catch(err){toast({text:err.message,err:true});return null;}
     return {rate_basis, ledger_id: lid, date: F('exDate').value, voucher: F('exVch').value.trim(), description, category: pc.category, subcategory: pc.subcategory, qty: plotL ? qty : 1, unit: plotL ? pq.unit : '', rate, amount, discount:calculated.details, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), direction: dir, plot_acquisition: plotL && F('exPlotCost').checked, party_id:!edit ? (F('exPartyPick')?.value || '') : '', account_id:!edit ? (F('exAccountPick')?.value || '') : '',
