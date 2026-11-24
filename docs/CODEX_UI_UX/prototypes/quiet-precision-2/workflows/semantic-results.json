@@ -1,0 +1,867 @@
+{
+  "baselineCommit": "6b7d24897b01e2f973975b39d3a10fa8dd519550",
+  "baseline": [
+    {
+      "screen": "accounts",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": false,
+        "explicitColumnScopes": false
+      },
+      "failed": [
+        "namedTable",
+        "explicitColumnScopes"
+      ],
+      "excerpts": [
+        "- table:",
+        "      - columnheader \"Account\"",
+        "      - columnheader \"Debit\"",
+        "      - columnheader \"Credit\""
+      ],
+      "status": "FAIL"
+    },
+    {
+      "screen": "accounts",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": false,
+        "explicitColumnScopes": false
+      },
+      "failed": [
+        "namedTable",
+        "explicitColumnScopes"
+      ],
+      "excerpts": [
+        "- table:",
+        "      - columnheader \"Account\"",
+        "      - columnheader \"Debit\"",
+        "      - columnheader \"Credit\""
+      ],
+      "status": "FAIL"
+    },
+    {
+      "screen": "report",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": false,
+        "explicitColumnScopes": false
+      },
+      "failed": [
+        "namedTable",
+        "explicitColumnScopes"
+      ],
+      "excerpts": [
+        "- table:",
+        "      - columnheader \"Account\"",
+        "      - columnheader \"Debit\"",
+        "      - columnheader \"Credit\""
+      ],
+      "status": "FAIL"
+    },
+    {
+      "screen": "report",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": false,
+        "explicitColumnScopes": false
+      },
+      "failed": [
+        "namedTable",
+        "explicitColumnScopes"
+      ],
+      "excerpts": [
+        "- table:",
+        "      - columnheader \"Account\"",
+        "      - columnheader \"Debit\"",
+        "      - columnheader \"Credit\""
+      ],
+      "status": "FAIL"
+    },
+    {
+      "screen": "payables",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "payables",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "receipt",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "receipt",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "projects",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "projects",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "search",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": false,
+        "explicitColumnScopes": false,
+        "namedInput": true
+      },
+      "failed": [
+        "namedTable",
+        "explicitColumnScopes"
+      ],
+      "excerpts": [
+        "- table:",
+        "      - columnheader \"Description\"",
+        "      - columnheader \"Voucher\"",
+        "      - columnheader \"Amount\"",
+        "- searchbox \"Description, voucher, date or amount\": cement"
+      ],
+      "status": "FAIL"
+    },
+    {
+      "screen": "search",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": false,
+        "explicitColumnScopes": false,
+        "namedInput": true
+      },
+      "failed": [
+        "namedTable",
+        "explicitColumnScopes"
+      ],
+      "excerpts": [
+        "- table:",
+        "      - columnheader \"Description\"",
+        "      - columnheader \"Voucher\"",
+        "      - columnheader \"Amount\"",
+        "- searchbox \"Description, voucher, date or amount\": cement"
+      ],
+      "status": "FAIL"
+    },
+    {
+      "screen": "settings",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "settings",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "pair",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedInput": true
+      },
+      "failed": [],
+      "excerpts": [
+        "- textbox \"Six-digit PIN\":\n  - /placeholder: \"000000\""
+      ],
+      "status": "PASS"
+    },
+    {
+      "screen": "pair",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedInput": true
+      },
+      "failed": [],
+      "excerpts": [
+        "- textbox \"Six-digit PIN\":\n  - /placeholder: \"000000\""
+      ],
+      "status": "PASS"
+    },
+    {
+      "screen": "offline",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "offline",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "conflict",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "conflict",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "hisab",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "hisab",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "udhaar",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "udhaar",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "party",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "party",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "cases": 28,
+      "pass": 22,
+      "fail": 6
+    }
+  ],
+  "updated": [
+    {
+      "screen": "accounts",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": true,
+        "explicitColumnScopes": true
+      },
+      "failed": [],
+      "excerpts": [
+        "- table \"Account balances\":",
+        "      - columnheader \"Account\"",
+        "      - columnheader \"Debit\"",
+        "      - columnheader \"Credit\""
+      ],
+      "status": "PASS"
+    },
+    {
+      "screen": "accounts",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": true,
+        "explicitColumnScopes": true
+      },
+      "failed": [],
+      "excerpts": [
+        "- table \"Account balances\":",
+        "      - columnheader \"Account\"",
+        "      - columnheader \"Debit\"",
+        "      - columnheader \"Credit\""
+      ],
+      "status": "PASS"
+    },
+    {
+      "screen": "report",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": true,
+        "explicitColumnScopes": true
+      },
+      "failed": [],
+      "excerpts": [
+        "- table \"Trial balance\":",
+        "      - columnheader \"Account\"",
+        "      - columnheader \"Debit\"",
+        "      - columnheader \"Credit\""
+      ],
+      "status": "PASS"
+    },
+    {
+      "screen": "report",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": true,
+        "explicitColumnScopes": true
+      },
+      "failed": [],
+      "excerpts": [
+        "- table \"Trial balance\":",
+        "      - columnheader \"Account\"",
+        "      - columnheader \"Debit\"",
+        "      - columnheader \"Credit\""
+      ],
+      "status": "PASS"
+    },
+    {
+      "screen": "payables",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "payables",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "receipt",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "receipt",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "projects",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "projects",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "search",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": true,
+        "explicitColumnScopes": true,
+        "namedInput": true
+      },
+      "failed": [],
+      "excerpts": [
+        "- table \"Matching entries\":",
+        "      - columnheader \"Description\"",
+        "      - columnheader \"Voucher\"",
+        "      - columnheader \"Amount\"",
+        "- searchbox \"Description, voucher, date or amount\": cement"
+      ],
+      "status": "PASS"
+    },
+    {
+      "screen": "search",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedTable": true,
+        "explicitColumnScopes": true,
+        "namedInput": true
+      },
+      "failed": [],
+      "excerpts": [
+        "- table \"Matching entries\":",
+        "      - columnheader \"Description\"",
+        "      - columnheader \"Voucher\"",
+        "      - columnheader \"Amount\"",
+        "- searchbox \"Description, voucher, date or amount\": cement"
+      ],
+      "status": "PASS"
+    },
+    {
+      "screen": "settings",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "settings",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "pair",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedInput": true
+      },
+      "failed": [],
+      "excerpts": [
+        "- textbox \"Six-digit PIN\":\n  - /placeholder: \"000000\""
+      ],
+      "status": "PASS"
+    },
+    {
+      "screen": "pair",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true,
+        "namedInput": true
+      },
+      "failed": [],
+      "excerpts": [
+        "- textbox \"Six-digit PIN\":\n  - /placeholder: \"000000\""
+      ],
+      "status": "PASS"
+    },
+    {
+      "screen": "offline",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "offline",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "conflict",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "conflict",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "hisab",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "hisab",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "udhaar",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "udhaar",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "party",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "party",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "light",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "dark",
+      "checks": {
+        "oneMain": true,
+        "oneExactHeading": true,
+        "workflowSelector": true,
+        "themeLink": true
+      },
+      "failed": [],
+      "excerpts": [],
+      "status": "PASS"
+    },
+    {
+      "cases": 28,
+      "pass": 28,
+      "fail": 0
+    }
+  ]
+}

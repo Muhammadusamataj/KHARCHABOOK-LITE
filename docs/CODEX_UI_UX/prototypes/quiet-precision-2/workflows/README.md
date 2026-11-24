@@ -45,3 +45,5 @@ Android Mera Hisaab, Udhaar, Party Ledger and Project Summary display read-only 
 [Download the expanded HTML](quiet-precision-workflows.html) · [All 28 render records](render-results.json)
 
 [200% CSS zoom and keyboard focus evidence](FOCUS_ZOOM_CHECKS.md)
+
+[Accessibility tree and table semantics evidence](SEMANTICS_CHECKS.md)

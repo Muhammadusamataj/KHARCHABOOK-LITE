@@ -40,7 +40,14 @@ h1,h2,h3,p{margin:0}h1{font-size:34px;line-height:1.15;letter-spacing:-1px}h2{fo
  const pill=(text,warn=false)=>'<span class="pill '+(warn?'warn':'')+'">'+text+'</span>';
  const notice=(title,text,warn=false)=>'<div class="notice '+(warn?'warn':'')+'"><b>'+title+'</b><p>'+text+'</p></div>';
  const heading=(title,context,info,action='')=>'<div class="header"><div><p class="context">'+context+'</p><h1>'+title+'</h1><p class="subtitle">'+info+'</p></div><div class="actions">'+action+'</div></div>';
- const table=(title,heads,body,foot)=>'<section class="card"><div class="toolbar"><h2>'+title+'</h2><span class="hint">PKR</span></div><div class="table-wrap"><table><thead><tr>'+heads.map((x,i)=>'<th class="'+(i?'num':'')+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+body.map(row=>'<tr>'+row.map((x,i)=>'<td class="'+(i?'num':'')+'">'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><div class="footer">'+foot+'</div></section>';
+ const table=(title,heads,body,foot)=>{
+  const id='table-'+title.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  return '<section class="card"><div class="toolbar"><h2 id="'+id+'">'+title+'</h2><span class="hint">PKR</span></div>'+
+   '<div class="table-wrap"><table aria-labelledby="'+id+'" aria-describedby="'+id+'-scope"><thead><tr>'+
+   heads.map((x,i)=>'<th scope="col" class="'+(i?'num':'')+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+
+   body.map(row=>'<tr>'+row.map((x,i)=>'<td class="'+(i?'num':'')+'">'+x+'</td>').join('')+'</tr>').join('')+
+   '</tbody></table></div><div class="footer" id="'+id+'-scope">'+foot+'</div></section>';
+ };
  const gap=(items)=>'<div class="content">'+items.join('')+'</div>';
  const accounts=()=>heading('Accounts','Windows / Accountant workspace','Local books · November 2026',link('Trial balance','report',true))+
   '<div class="indicators">'+metric('Cash and bank','Rs 288,100',true)+metric('Supplier bills due','Rs 22,400')+metric('Entries awaiting review','3')+'</div>'+
