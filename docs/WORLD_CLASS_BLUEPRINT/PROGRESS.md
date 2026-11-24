@@ -333,3 +333,7 @@
 ### P01-M06-N04 — evidence commit f8f6aadf1a3e2dd98197c93bda24c15dac0b87de
 - four formats jpg png pdf zip stored served bytes equal size traceable names zip stored no recompression
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N04.md
+
+### P01-M07-N01 — evidence commit 6bc6f3e5ae3d19933b12ac270633eb21535fedd1
+- statements before after receipt pdf xlsx tb pl bs semantic determinism transaction tables unchanged proposal mapping audit rows
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N01.md
