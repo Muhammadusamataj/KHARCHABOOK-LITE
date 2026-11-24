@@ -417,3 +417,7 @@
 ### P01-M11-N03 — evidence commit c5a5567bc6ba0be358d371f73cb1e7489e827c35
 - Replay lost reply and 200+ batch cases PASS: Windows focused 6/6 OK exit 0 including 5000 pull/200 replay, Android host logic 26/26 PASS exit 0; no duplicate rows sync_ops or recovery backups; disposable J: roots, guards PASS
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N03.md
+
+### P01-M11-N04 — evidence commit f2244436aa222027a3ad4263d6db7b8e292014eb
+- Windows journals do not double post: focused journal idempotency suites 46 tests OK exit 0; replay operation and backfill post once, balanced journals, no invented posting; source clean, disposable J: root, guard PASS
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N04.md
