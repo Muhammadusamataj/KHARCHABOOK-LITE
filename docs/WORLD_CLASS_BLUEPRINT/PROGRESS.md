@@ -549,3 +549,7 @@
 ### P02-M01-N04 — evidence commit c457c3165d27dbbd84b61e379f5f0843a87d3446
 - OpenCode independent read-only selector/test-ID inventory mapping; visual capture SKIP(Codex); release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N04.md
+
+### P02-M02-N01 — evidence commit 569f9730c8d068cdfd33210c7bf3fc547b48fa72
+- OpenCode independent read-only Android route enumeration; native/device/visual SKIP(Codex/owner); release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M02/P02-M02-N01.md
