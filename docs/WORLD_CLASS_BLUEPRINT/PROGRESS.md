@@ -529,3 +529,7 @@
 ### P01-M18-N03 — evidence commit 11b27f86e31b2114414e9df8636b2ff9959198ca
 - owner phone and accountant external gates separated from OpenCode work; device/accountant not self-certified; NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N03.md
+
+### P01-M18-N04 — evidence commit 9593f1ffba848bd73a5f2e5ad6ae6d98b4786d82
+- Roman Urdu next safe action published; owner phone and accountant gates external; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N04.md
