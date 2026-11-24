@@ -89,7 +89,7 @@ async function main() {
       } else {
         await form.locator('#exSupplierDetails summary').click();
         assert(await form.getByLabel('Supplier or shop').isEditable());
-        assert(await form.getByLabel('Category').isEditable());
+        assert(await form.getByLabel('Category', {exact: true}).isEditable());
         assert(await form.getByLabel('Voucher', {exact: true}).isEditable());
         await amount.fill('321.75');
         assert.equal(await amount.inputValue(), '321.75');
