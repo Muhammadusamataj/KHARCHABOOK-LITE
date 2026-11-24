@@ -413,3 +413,7 @@
 ### P01-M11-N02 — evidence commit 9bce65595247edb3668ae1dfb98ed1fab3c97962
 - Nonce counter and sealed route compatibility PASS: Windows focused 5/5 OK exit 0 and Android host logic engine 26/26 PASS exit 0 against real Windows server; replay/protocol/unknown-route refusal and totals intact; disposable J: roots, guards PASS; retained harness-only first attempt
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N02.md
+
+### P01-M11-N03 — evidence commit c5a5567bc6ba0be358d371f73cb1e7489e827c35
+- Replay lost reply and 200+ batch cases PASS: Windows focused 6/6 OK exit 0 including 5000 pull/200 replay, Android host logic 26/26 PASS exit 0; no duplicate rows sync_ops or recovery backups; disposable J: roots, guards PASS
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N03.md
