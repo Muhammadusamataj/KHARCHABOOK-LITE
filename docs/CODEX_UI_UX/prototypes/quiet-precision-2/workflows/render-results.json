@@ -1,0 +1,142 @@
+[
+  {
+    "screen": "accounts",
+    "theme": "light",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "accounts-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "accounts",
+    "theme": "dark",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "accounts-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "report",
+    "theme": "light",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "report-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "report",
+    "theme": "dark",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "report-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "payables",
+    "theme": "light",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "payables-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "payables",
+    "theme": "dark",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "payables-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "receipt",
+    "theme": "light",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "receipt-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "receipt",
+    "theme": "dark",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "receipt-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "pair",
+    "theme": "light",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "pair-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "pair",
+    "theme": "dark",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "pair-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "offline",
+    "theme": "light",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "offline-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "offline",
+    "theme": "dark",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "offline-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "conflict",
+    "theme": "light",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "conflict-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "conflict",
+    "theme": "dark",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "conflict-dark.png",
+    "status": "PASS"
+  }
+]

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Precision 2.0 · Workflow concepts</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:light;--bg:#eef2f6;--surface:#fff;--soft:#f6f8fa;--line:#dce4ed;--ink:#16283a;--muted:#52667b;--accent:#086a61;--accentInk:#fff;--accentBg:#e2f3ef;--warn:#754d16;--warnBg:#fff0da;--focus:#3261b9}
+html[data-theme=dark]{color-scheme:dark;--bg:#101824;--surface:#192535;--soft:#202e3e;--line:#304356;--ink:#edf5fe;--muted:#b2c2d3;--accent:#79ddcd;--accentInk:#0c2c28;--accentBg:#1b3e3c;--warn:#f5d19b;--warnBg:#483725;--focus:#a8c6ff}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",sans-serif}button,a,select{font:inherit}a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+header{background:var(--surface);border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;padding:14px 24px}.brand{font-weight:750;font-size:16px}.mark{width:32px;height:32px;background:var(--accent);color:var(--accentInk);display:grid;place-items:center;border-radius:8px;font-weight:800}
+select,.btn{color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 11px;min-height:37px;display:inline-flex;align-items:center;justify-content:center;font-weight:650}.btn.primary{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}.switch{margin-left:auto}
+main{max-width:1130px;padding:28px 24px 46px;margin:auto}.phone main{max-width:468px;padding:20px 15px}.phone header{padding:10px 14px;flex-wrap:wrap}.phone header .brand{font-size:14px}.phone .switch{margin-left:0}.phone header select{max-width:155px}
+.header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:19px}.phone .header{align-items:flex-start;flex-direction:column}.context{color:var(--muted);font-size:12px;font-weight:620;margin-bottom:6px}.subtitle{color:var(--muted);margin-top:5px}
+h1,h2,h3,p{margin:0}h1{font-size:34px;line-height:1.15;letter-spacing:-1px}h2{font-size:17px;line-height:1.25}h3{font-size:14px}.phone h1{font-size:29px}
+.grid{display:grid;grid-template-columns:1.65fr 1fr;gap:15px}.indicators{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:15px}.card{background:var(--surface);border:1px solid var(--line);border-radius:11px;min-width:0}.pad{padding:15px}.amount{font-variant-numeric:tabular-nums;font-weight:700}.metric strong{display:block;font-size:23px;letter-spacing:-.6px}.metric span,.hint,.footer{color:var(--muted)}.feature{background:var(--accentBg)}.pill{display:inline-flex;border-radius:5px;padding:3px 7px;font-size:11px;background:var(--accentBg);color:var(--accent);font-weight:700}.pill.warn,.notice.warn{background:var(--warnBg);color:var(--warn)}
+.notice{padding:10px 12px;border-radius:8px;background:var(--accentBg);color:var(--accent);margin-bottom:13px}.notice p{margin-top:3px;font-size:12px}.list>div{padding:10px 13px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}.list>div:first-child{border-top:0}.list small{display:block;color:var(--muted)}.card+.card{margin-top:11px}.content{display:grid;gap:12px}.content .card+.card{margin-top:0}
+.toolbar{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:11px 14px;border-bottom:1px solid var(--line);text-align:left}th{background:var(--soft);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.045em}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}tr:last-child td{border:0}.footer{padding:10px 14px;border-top:1px solid var(--line);font-size:12px}
+.bill{background:#fffdf7;color:#283640;width:min(100%,415px);margin:auto;padding:25px;border-radius:3px;box-shadow:0 8px 24px #07122234}.bill hr{border:0;border-top:1px solid #d7dcd9;margin:14px 0}.paper{background:var(--soft);min-height:360px;display:grid;place-items:center;padding:22px;border-radius:10px}.actions{display:flex;gap:8px;flex-wrap:wrap}.phone .actions{margin-top:8px}.step{display:grid;gap:9px;padding:13px}.step input{font:inherit;min-height:41px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);width:100%}
+@media(max-width:660px){main{padding:18px 12px}.grid{grid-template-columns:1fr}.indicators{grid-template-columns:1fr}.header{align-items:flex-start;flex-direction:column}header{padding:10px 13px;flex-wrap:wrap}.switch{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style>
+<header><span class="mark" aria-hidden="true">K</span><span class="brand">KharchaBook Lite</span><label><span hidden>Concept</span><select id="screen" aria-label="Choose a workflow concept"></select></label><a class="btn switch" id="theme">Switch theme</a></header>
+<main id="main"></main>
+<script>
+(() => {
+ const views={accounts:'Accountant workspace',report:'Trial balance',payables:'Supplier bill',receipt:'Receipt viewer',pair:'Android pairing',offline:'Android offline',conflict:'Android sync conflict'};
+ const query=new URLSearchParams(location.search), screen=views[query.get('screen')]?query.get('screen'):'accounts', dark=query.get('theme')==='dark';
+ const phone=['pair','offline','conflict'].includes(screen);
+ document.documentElement.dataset.theme=dark?'dark':'light'; if(phone) document.body.classList.add('phone');
+ const url=(view,theme=dark?'dark':'light')=>'?screen='+view+'&theme='+theme;
+ const menu=document.querySelector('#screen');
+ menu.innerHTML=Object.entries(views).map(([key,title])=>'<option value="'+key+'" '+(key===screen?'selected':'')+'>'+title+'</option>').join('');
+ menu.onchange=()=>location.href=url(menu.value);
+ document.querySelector('#theme').href=url(screen,dark?'light':'dark');
+ const link=(text,key,primary=false)=>'<a class="btn '+(primary?'primary':'')+'" href="'+url(key)+'">'+text+'</a>';
+ const visual=(text,primary=false)=>'<button type="button" class="btn '+(primary?'primary':'')+'">'+text+'</button>';
+ const metric=(key,value,featured=false)=>'<div class="card pad metric '+(featured?'feature':'')+'"><span>'+key+'</span><strong class="amount">'+value+'</strong></div>';
+ const card=(title,body)=>'<section class="card pad"><h2>'+title+'</h2>'+body+'</section>';
+ const rows=(list)=>'<div class="list">'+list.map(([title,note,right])=>'<div><span><b>'+title+'</b><small>'+note+'</small></span>'+right+'</div>').join('')+'</div>';
+ const pill=(text,warn=false)=>'<span class="pill '+(warn?'warn':'')+'">'+text+'</span>';
+ const notice=(title,text,warn=false)=>'<div class="notice '+(warn?'warn':'')+'"><b>'+title+'</b><p>'+text+'</p></div>';
+ const heading=(title,context,info,action='')=>'<div class="header"><div><p class="context">'+context+'</p><h1>'+title+'</h1><p class="subtitle">'+info+'</p></div><div class="actions">'+action+'</div></div>';
+ const table=(title,heads,body,foot)=>'<section class="card"><div class="toolbar"><h2>'+title+'</h2><span class="hint">PKR</span></div><div class="table-wrap"><table><thead><tr>'+heads.map((x,i)=>'<th class="'+(i?'num':'')+'">'+x+'</th>').join('')+'</tr></thead><tbody>'+body.map(row=>'<tr>'+row.map((x,i)=>'<td class="'+(i?'num':'')+'">'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><div class="footer">'+foot+'</div></section>';
+ const gap=(items)=>'<div class="content">'+items.join('')+'</div>';
+ const accounts=()=>heading('Accounts','Windows / Accountant workspace','Local books · November 2026',link('Trial balance','report',true))+
+  '<div class="indicators">'+metric('Cash and bank','Rs 288,100',true)+metric('Supplier bills due','Rs 22,400')+metric('Entries awaiting review','3')+'</div>'+
+  '<div class="grid">'+table('Account balances',['Account','Debit','Credit'],[['Cash and bank','288,100','—'],['Construction in progress','168,400','—'],['Suppliers payable','—','22,400'],['Capital','—','434,100']],'Period ending 24 Nov 2026')+
+  gap([card('Review queue',rows([['Payment source','2 entries need review',pill('Open',true)],['Category mapping','1 entry needs review',pill('Open',true)]])),
+  card('Shortcuts','<div class="actions" style="margin-top:8px">'+link('Supplier bill','payables')+link('Trial balance','report')+'</div>')])+'</div>';
+ const report=()=>heading('Trial balance','Windows / Accounts','Balances as of 24 Nov 2026',visual('Export PDF')+link('Accounts','accounts'))+
+  notice('Debits and credits balance','3 entries still need review. Review status remains open.',true)+
+  table('Trial balance',['Account','Debit','Credit'],[['Cash and bank','288,100','—'],['Construction in progress','168,400','—'],['Suppliers payable','—','22,400'],['Capital','—','434,100'],['Total','456,500','456,500']],'PKR · all registers · all accounts');
+ const payables=()=>heading('Supplier bill','Windows / Plot 08 · Payables','Raza Building Supply · Original voucher V-1048',link('View original receipt','receipt'))+
+  '<div class="indicators">'+metric('Original bill','Rs 38,400',true)+metric('Paid','Rs 16,000')+metric('Remaining','Rs 22,400')+'</div>'+
+  '<div class="grid">'+card('Activity',rows([['Bill recorded','24 Nov 2026 · V-1048',pill('Original')],['Payment recorded','24 Nov 2026 · Cash',pill('Rs 16,000')]]))+
+  gap([card('Bill details',rows([['Due date','30 Nov 2026',pill('Part paid',true)],['Receipt','V-1048 · 1 original',link('Open','receipt')]])),card('Payment','<div class="actions" style="margin-top:8px">'+visual('Record payment',true)+link('Accounts','accounts')+'</div>')])+'</div>';
+ const receipt=()=>heading('Receipt viewer','Windows / Plot 08 · Voucher V-1048','cement-v1048.pdf · original supplier bill',link('Back to bill','payables')+visual('Download original',true))+
+  '<div class="grid"><section class="card paper"><article class="bill"><h2>Raza Building Supply</h2><p>Synthetic example receipt</p><hr><p>Voucher V-1048 · 24 Nov 2026</p><hr><p>Cement · 24 bags</p><strong class="amount">Rs 38,400</strong></article></section>'+
+  card('Receipt details',rows([['Original voucher','V-1048',pill('Linked')],['Source','Supplier bill',pill('Original')],['File type','PDF · 1 page','']]))+'</div>';
+ const pair=()=>heading('Pair this phone','Android / Settings','Use the code displayed on your Windows computer.')+
+  notice('Phone is unpaired','Keep KharchaBook open on Windows while you pair.')+
+  gap([card('Scan a QR code','<p class="hint">On Windows, open Settings and choose Phone Access → Pair Phone.</p><div class="actions">'+visual('Scan pairing code',true)+'</div>'),
+  card('Pair with PIN','<div class="step"><label>Six-digit PIN <input inputmode="numeric" maxlength="6" placeholder="000000"></label>'+visual('Continue')+'</div>')]);
+ const offline=()=>heading('Saved on this phone','Android / Sync status','Last confirmed Windows snapshot · Today, 9:42 AM',link('Review conflict','conflict'))+
+  notice('Windows is offline','2 entries are saved locally. They are excluded from the confirmed balance.',true)+
+  gap([card('Confirmed Windows total','<p class="amount" style="font-size:24px;margin-top:5px">Rs 211,380</p><p class="hint">Read-only snapshot</p>'),
+  card('Waiting to sync',rows([['Cement delivery','Plot 08 · Today',pill('Waiting',true)],['Office stationery','General · Today',pill('Waiting',true)]])),
+  '<div class="actions">'+visual('Try sync again',true)+link('Pairing settings','pair')+'</div>']);
+ const conflict=()=>heading('Entry needs review','Android / Sync status','Cement delivery · Plot 08 · V-1048',link('Sync status','offline'))+
+  notice('Windows did not accept this change','Your phone copy is retained for review. Windows remains the confirmed record.',true)+
+  gap([card('Confirmed on Windows',rows([['Amount','Rs 38,400',pill('Confirmed')]])),
+  card('Local proposal',rows([['Amount','Rs 39,200',pill('Conflict',true)]])),
+  '<div class="actions">'+visual('Keep for review',true)+visual('Discard local proposal')+'</div>']);
+ document.querySelector('#main').innerHTML={accounts,report,payables,receipt,pair,offline,conflict}[screen]();
+})();
+</script>
+</html>

@@ -13,8 +13,9 @@ Continue Quiet Precision 2.0 Windows and Android work on `codex/quiet-precision-
 
 ## Checkpoint
 
-- Previously verified checkpoint P02-M01-N03, [64 captured register states](P02_M01_N03_WINDOWS_SCREENSHOT_MATRIX.md). Evidence commit `f1efb7288dd053f0ced298eb12842e6c5e4d9868`.
-- N04 Windows route/control trace [evidence](P02_M01_N04_WINDOWS_INVENTORY_TRACE.md). Use TASKS.csv for its verified disposition and evidence commit after the status update.
-- [Owner-review prototypes](prototypes/quiet-precision-2/README.md), previous remote head at resume `2ac348aca4884fe554b1f87ce2651352cae030ae`.
-- Next safe task once N04 is VERIFIED is Android source route enumeration P02-M02-N01; then pair/camera/updater/conflict mapping and environment classification.
-- Blockers: OpenCode P01-M10-N02 attachment response-before-commit failure, Edge launch, and authorized disposable native Android device. UX-04 remains open. P04 has no approved execution scope.
+- P02-M01-N04 verified. [24 Windows inventory rows](P02_WINDOWS_INVENTORY.csv) and [64 register screenshots](P02_M01_N03_WINDOWS_SCREENSHOT_MATRIX.md). Evidence `d1debddafa1cd05837a0ef6d98b2849d3b555637`.
+- P02-M02-N01 through N03 verified. [Android routes](P02_M02_N01_ANDROID_ROUTES.md), [sheets](P02_M02_N02_ANDROID_SHEETS.md), [native versus browser](P02_M02_N03_ANDROID_ENVIRONMENTS.md). Evidence `9bb2350ca413172e7128aa06ad89bd03db15b738`. The 78/78 checks were browser-adapter checks only.
+- Latest verified tracker checkpoint commit `524e5660cc82e661526014f9640f33759d6ad9ee`. [Machine-readable task ledger](TASKS.csv) records per-task evidence commits. Find the current head of `codex/quiet-precision-2-ux` in PR #92 on resume.
+- First formal incomplete task is P02-M02-N04. Resume native route/gesture acceptance when an authorized disposable Android phone is available. Continue independent synthetic expense journey tests and provisional design meanwhile. [Expense journey groundwork](P02_M03_WINDOWS_EXPENSE_PREPARATION.md).
+- Open blockers: OpenCode P01-M10-N02 critical attachment response-before-commit race; Edge browser process launch; authorized native Android system Back, TalkBack, camera and real-device sync. UX-01 through UX-03 remain provisional and UX-04 remains a reproduced Chromium regression. P04 has no approved execution scope.
+- [Initial designs](prototypes/quiet-precision-2/README.md) and [workflow concepts](prototypes/quiet-precision-2/workflows/README.md) have provisional review renders. Design approval remains open.
