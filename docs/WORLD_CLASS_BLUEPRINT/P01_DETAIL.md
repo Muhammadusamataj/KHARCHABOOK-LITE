@@ -103,7 +103,7 @@
 **Micro PASS condition:** No lost/duplicate receipt  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P01-M08-N01:** Create divergent synthetic bills and receipts. Dependency: `P01-M07-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N01.md`.
+- [x] **P01-M08-N01:** Create divergent synthetic bills and receipts. Dependency: `P01-M07-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N01.md`.
 - [ ] **P01-M08-N02:** Backup/verify/restore and compare owner links. Dependency: `P01-M08-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N02.md`.
 - [ ] **P01-M08-N03:** Merge twice with exact idempotency. Dependency: `P01-M08-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N03.md`.
 - [ ] **P01-M08-N04:** Undo and verify hash plus bill/payment history. Dependency: `P01-M08-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N04.md`.

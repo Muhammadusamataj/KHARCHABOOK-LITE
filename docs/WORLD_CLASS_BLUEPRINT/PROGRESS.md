@@ -349,3 +349,7 @@
 ### P01-M07-N04 — evidence commit 61e472cfc43edac66a17f999b3b383259376cfed
 - 26 export report routes strict zero table disk changes cold lazy proposals integrity fk original rows receipt bytes immutable 6 tests
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N04.md
+
+### P01-M08-N01 — evidence commit 475181face399c378118c57cc931fcd3cce2363c
+- divergent homes 5 unique receipt shas shared bytes dedup bill owner links payment move no duplicate rows 16 tests
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N01.md
