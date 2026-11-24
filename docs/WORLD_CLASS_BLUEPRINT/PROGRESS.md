@@ -597,3 +597,7 @@
 ### P02-M04-N04 — evidence commit be470c706c654ecc6e25da033b91429ae4680279
 - OpenCode independent read-only friction and baseline source audit; measured UI/device SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M04/P02-M04-N04.md
+
+### P02-M05-N01 — evidence commit cb63b37596a1b3e611d89a72400872e602bb5ae2
+- OpenCode independent read-only exact amount date and OR search audit; executed real Python matcher; UI/device SKIP; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N01.md
