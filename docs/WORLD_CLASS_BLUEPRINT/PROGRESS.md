@@ -337,3 +337,7 @@
 ### P01-M07-N01 — evidence commit 6bc6f3e5ae3d19933b12ac270633eb21535fedd1
 - statements before after receipt pdf xlsx tb pl bs semantic determinism transaction tables unchanged proposal mapping audit rows
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N01.md
+
+### P01-M07-N02 — evidence commit 8736a3e82fa426013a3bea4b52e3b3f04de40602
+- full period xlsx amounts carry row identity 1000 plus 11000 equals 12000 pdf receipt markers 2 vs 1 nonmutating
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N02.md

@@ -91,7 +91,7 @@
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
 - [x] **P01-M07-N01:** Generate statements before and after receipt change. Dependency: `P01-M06-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N01.md`.
-- [ ] **P01-M07-N02:** Compare amounts/attachment counts and carry forward. Dependency: `P01-M07-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N02.md`.
+- [x] **P01-M07-N02:** Compare amounts/attachment counts and carry forward. Dependency: `P01-M07-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N02.md`.
 - [ ] **P01-M07-N03:** Check original register Excel column layout byte/structural parity. Dependency: `P01-M07-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N03.md`.
 - [ ] **P01-M07-N04:** Ensure export does not mutate database. Dependency: `P01-M07-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N04.md`.
 
