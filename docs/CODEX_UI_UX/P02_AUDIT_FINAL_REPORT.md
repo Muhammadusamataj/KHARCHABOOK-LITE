@@ -64,6 +64,10 @@ This crosswalk is a bounded **audit coverage artifact**. It proves where evidenc
 
 **No production fixes were applied or validated by this audit.** Prototype PASS is not regression PASS in the installed app.
 
+### 3A. UX-09 newly executed Chromium accessibility check
+
+[Executed isolated markup accessibility run](evidence/isolated-label-runtime/README.md) used real Chromium 144.0.7559.96 via Playwright/CDP on Linux, with 12 pinned static field excerpts and 2 synthetic dynamic mapping expansions. **Baseline 0/14** intended accessible-name/label associations and **0/14** label-click focus; 12 empty computed names and two placeholder-only names. A comparison with explicit label associations passed **14/14** name/association checks and **14/14** label-click focus checks. [28 case results](evidence/isolated-label-runtime/results.csv) · [Replay harness](evidence/isolated-label-runtime/test_labels.py). This reproduces UX-09 in isolated source markup, not the full running application, native Windows or a screen reader. No production fix applied. Formal P02 task counters remain unchanged.
+
 ## 4. Existing positives (scoped, not generalized)
 
 - 64/64 Windows screenshot/recovery matrix checks showed expected register states and no document-level overflow in sampled 480/768/1280/1440 layouts. Browser other than Chromium remains untested.
