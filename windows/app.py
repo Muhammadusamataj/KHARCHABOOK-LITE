@@ -1013,29 +1013,32 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:lid=store.add_ledger(c,self.body(),self.source())
    return self.send(201,{'id':lid})
   if p=='/api/expenses':
+   d=self.body()
    with connection() as c:
-    d=self.body()
     review=self.review_manual_expenses(c,d,[d])
-    if review:return self.send(200,review)
-    party_id=d.get('party_id') or None
-    account_id=d.get('account_id') or None
-    if party_id and not accounting.get_party(c,party_id):raise store.Invalid('Choose a valid party.')
-    paid_from=(d.get('paid_from') or None) if not self.remote else None
-    if paid_from:accounting._paid_account(c,paid_from)
-    if account_id:
-     account=accounting.get_account(c,account_id)
-     if not account or account['grouping'] or not account['active']:raise store.Invalid('Choose an active posting account.')
-    eid=store.add_expense(c,d,self.source())
-    if paid_from:accounting.set_paid_from(c,[eid],paid_from,self.source())
-    if party_id and (d.get('supplier') or {}).get('name'):
-     accounting.link_party(c,{'source_value':d['supplier']['name'],'party_id':party_id},self.source())
-    if account_id:
-     register=store.get_ledger(c,d.get('ledger_id'))
-     accounting.review_mapping(c,{'source_kind':'category','scope':register['type'] if register else 'general',
-       'source_value':json.dumps([d.get('category') or '',d.get('subcategory') or '',bool(d.get('plot_acquisition'))],ensure_ascii=False),
-       'account_id':account_id},self.source())
-    sim=store.similar_expense(c,eid)
-   return self.send(200,{'id':eid,'success':True,**({'similar':sim} if sim else {})})
+    if review:
+     out=review
+    else:
+     party_id=d.get('party_id') or None
+     account_id=d.get('account_id') or None
+     if party_id and not accounting.get_party(c,party_id):raise store.Invalid('Choose a valid party.')
+     paid_from=(d.get('paid_from') or None) if not self.remote else None
+     if paid_from:accounting._paid_account(c,paid_from)
+     if account_id:
+      account=accounting.get_account(c,account_id)
+      if not account or account['grouping'] or not account['active']:raise store.Invalid('Choose an active posting account.')
+     eid=store.add_expense(c,d,self.source())
+     if paid_from:accounting.set_paid_from(c,[eid],paid_from,self.source())
+     if party_id and (d.get('supplier') or {}).get('name'):
+      accounting.link_party(c,{'source_value':d['supplier']['name'],'party_id':party_id},self.source())
+     if account_id:
+      register=store.get_ledger(c,d.get('ledger_id'))
+      accounting.review_mapping(c,{'source_kind':'category','scope':register['type'] if register else 'general',
+        'source_value':json.dumps([d.get('category') or '',d.get('subcategory') or '',bool(d.get('plot_acquisition'))],ensure_ascii=False),
+        'account_id':account_id},self.source())
+     sim=store.similar_expense(c,eid)
+     out={'id':eid,'success':True,**({'similar':sim} if sim else {})}
+   return self.send(200,out)
   if p=='/api/project-file/upload':
    path,name=self.upload(attachments.MAX_BYTES)
    try:
@@ -1061,26 +1064,31 @@ class Handler(BaseHTTPRequestHandler):
    if len(lines)>500:raise store.Invalid('Too many lines (500 max).')
    group_id=(d.get('group') or {}).get('id') if isinstance(d.get('group'),dict) else None
    request_sig=purchase_groups.request_signature(d) if group_id else None
+   out=None
    if group_id:
     with connection() as c:
      old=purchase_groups.get(c,group_id)
      if old and old.get('status')=='active' and old.get('expense_ids'):
       if old.get('request_sig')!=request_sig:
        raise store.Invalid('This voucher was already saved with different details. Refresh and start a new voucher.')
-      return self.send(200,{'ids':list(old['expense_ids']),'batch':old.get('batch'),'group':old,'replayed':True})
+      out={'ids':list(old['expense_ids']),'batch':old.get('batch'),'group':old,'replayed':True}
+    if out is not None:return self.send(200,out)
    batch='voucher-'+uuid.uuid4().hex[:10];ids=[]
    payloads=[{**ln,'ledger_id':d.get('ledger_id'),'date':d.get('date'),'voucher':d.get('voucher','')} for ln in lines]
    with connection() as c:
     review=self.review_manual_expenses(c,d,payloads,batch=True)
-    if review:return self.send(200,review)
-    for i,ln in enumerate(payloads,1):
-     try:ids.append(store.add_expense(c,ln,self.source(),batch=batch))
-     except store.Invalid as e:raise store.Invalid(f'Line {i}: {e}')
-    group=None
-    if group_id:
-     group=purchase_groups.create(c,{'id':group_id,'ledger_id':d.get('ledger_id'),'date':d.get('date'),
-                                     'voucher':d.get('voucher',''),'expense_ids':ids,'batch':batch,'request_sig':request_sig},self.source())['group']
-   return self.send(200,{'ids':ids,'batch':batch,'group':group})
+    if review:
+     out=review
+    else:
+     for i,ln in enumerate(payloads,1):
+      try:ids.append(store.add_expense(c,ln,self.source(),batch=batch))
+      except store.Invalid as e:raise store.Invalid(f'Line {i}: {e}')
+     group=None
+     if group_id:
+      group=purchase_groups.create(c,{'id':group_id,'ledger_id':d.get('ledger_id'),'date':d.get('date'),
+                                      'voucher':d.get('voucher',''),'expense_ids':ids,'batch':batch,'request_sig':request_sig},self.source())['group']
+     out={'ids':ids,'batch':batch,'group':group}
+   return self.send(200,out)
   m=re.fullmatch(r'/api/history/(\d+)/restore',p)
   if m:
    with connection() as c:r=store.restore_history(c,int(m.group(1)),self.source())
@@ -1216,10 +1224,12 @@ class Handler(BaseHTTPRequestHandler):
      purchase_groups.active(c,gid)
      current=purchase_groups.bill(c,gid)
      if current and attachments.sha256_file(path)==current['sha256']:
-      return self.send(200,{**attachments.public(current),'group_id':gid,'replayed':True})
-     a=purchase_groups.add_bill(c,gid,path,name,self.source(),info=info,aid=aid)
-     return self.send(201,{**a,'group_id':gid})
+      code,payload=200,{**attachments.public(current),'group_id':gid,'replayed':True}
+     else:
+      a=purchase_groups.add_bill(c,gid,path,name,self.source(),info=info,aid=aid)
+      code,payload=201,{**a,'group_id':gid}
    finally:shutil.rmtree(path.parent,ignore_errors=True)
+   return self.send(code,payload)
   bill_att=re.fullmatch(r'/api/payables/([^/]+)/attachment',p)
   if bill_att:
    bid=unquote(bill_att[1])
@@ -1230,9 +1240,12 @@ class Handler(BaseHTTPRequestHandler):
      sha=attachments.sha256_file(path)
      saved=payables.bill_receipts(c,bid)
      same=next((x for x in saved if x['sha256']==sha),None)
-     if same:return self.send(200,{**same,'replayed':True})
-     return self.send(201,payables.add_bill_receipt(c,bill['ledger_id'],bid,path,name,self.source(),info=info))
+     if same:
+      code,payload=200,{**same,'replayed':True}
+     else:
+      code,payload=201,payables.add_bill_receipt(c,bill['ledger_id'],bid,path,name,self.source(),info=info)
    finally:shutil.rmtree(path.parent,ignore_errors=True)
+   return self.send(code,payload)
   if p.startswith('/api/expense/') and p.endswith('/attachments'):
    eid=unquote(p[len('/api/expense/'):-len('/attachments')])
    path,name,info=self.receive_attachment()
@@ -1830,12 +1843,15 @@ class Handler(BaseHTTPRequestHandler):
    eid=unquote(p[13:]);d=self.body()
    with connection() as c:
     review=self.review_manual_expenses(c,d,[d],exclude=eid)
-    if review:return self.send(200,review)
-    paid_given='paid_from' in d and not self.remote
-    if paid_given and d.get('paid_from'):accounting._paid_account(c,d['paid_from'])
-    store.update_expense(c,eid,d,self.source())
-    if paid_given:accounting.set_paid_from(c,[eid],d.get('paid_from') or None,self.source())
-   return self.send(200,{'success':True})
+    if review:
+     out=review
+    else:
+     paid_given='paid_from' in d and not self.remote
+     if paid_given and d.get('paid_from'):accounting._paid_account(c,d['paid_from'])
+     store.update_expense(c,eid,d,self.source())
+     if paid_given:accounting.set_paid_from(c,[eid],d.get('paid_from') or None,self.source())
+     out={'success':True}
+   return self.send(200,out)
   if p.startswith('/api/ledger/'):
    lid=unquote(p[12:])
    with connection() as c:store.update_ledger(c,lid,self.body(),self.source())
