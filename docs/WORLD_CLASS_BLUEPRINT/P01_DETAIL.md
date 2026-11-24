@@ -207,7 +207,7 @@
 **Micro PASS condition:** Professional review not self-certified  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P01-M16-N01:** Create financial traceability checklist on synthetic books. Dependency: `P01-M15-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M16/P01-M16-N01.md`.
+- [x] **P01-M16-N01:** Create financial traceability checklist on synthetic books. Dependency: `P01-M15-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M16/P01-M16-N01.md`.
 - [ ] **P01-M16-N02:** List real-book source/paid-from/opening balances for review. Dependency: `P01-M16-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M16/P01-M16-N02.md`.
 - [ ] **P01-M16-N03:** Prepare export evidence without committing private data. Dependency: `P01-M16-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M16/P01-M16-N03.md`.
 - [ ] **P01-M16-N04:** Leave final sign-off to qualified accountant. Dependency: `P01-M16-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M16/P01-M16-N04.md`.
