@@ -1,0 +1,151 @@
+{
+  "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+  "cases": [
+    {
+      "id": "NATIVE-01",
+      "title": "Home and register Back",
+      "fixture": "Synthetic Plot and General visible",
+      "steps": "Open each register; press Android Back, first by gesture and then button if available",
+      "expected": "Home appears and no expense is written.",
+      "path": "src/main.js",
+      "line": 137,
+      "marker": "go('ledger'",
+      "evidence": "Browser renderer covered both registers; system Back unverified.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-02",
+      "title": "Register chooser sheet Back",
+      "fixture": "At least two synthetic registers",
+      "steps": "Open global Add; press system Back while chooser is open; reopen chooser",
+      "expected": "Only the chooser closes. Home stays active and the chooser can reopen.",
+      "path": "src/main.js",
+      "line": 87,
+      "marker": "Choose a register",
+      "evidence": "Chooser and native modal precedence require a device.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-03",
+      "title": "Clean entry Back",
+      "fixture": "Disposable register; no values entered",
+      "steps": "Open New entry from the register; use Android Back",
+      "expected": "Return to the originating register without a discard prompt or write.",
+      "path": "src/main.js",
+      "line": 615,
+      "marker": "Discard unsaved changes?",
+      "evidence": "Pinned source delegates Back to entry handler.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-04",
+      "title": "Dirty entry and discard guard",
+      "fixture": "Enter a synthetic description and amount",
+      "steps": "System Back; choose Cancel; verify values; system Back again and choose Discard",
+      "expected": "Cancel retains values and register context; explicit discard navigates to prior register and zero writes occur.",
+      "path": "src/main.js",
+      "line": 615,
+      "marker": "Discard unsaved changes?",
+      "evidence": "Windows UX-04 is different scope; native Android dirty entry unverified.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-05",
+      "title": "System Back while confirmation open",
+      "fixture": "Dirty unsaved synthetic editor",
+      "steps": "Open the discard prompt with system Back, then press system Back again; try opening the prompt again",
+      "expected": "The prompt closes, draft remains, and a later Back still responds. Record actual if it differs.",
+      "path": "src/main.js",
+      "line": 794,
+      "marker": "backButton",
+      "evidence": "Source lead only: sheet close and confirm resolution use different paths.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-06",
+      "title": "Party ledger drilldown Back (UX-01)",
+      "fixture": "Disposable Windows fixture with one synthetic supplier snapshot",
+      "steps": "Open Party Ledger, choose supplier, press system Back, then compare toolbar Back",
+      "expected": "Record exact route and whether supplier list or Home is shown; retain concrete evidence for owner policy.",
+      "path": "src/main.js",
+      "line": 297,
+      "marker": "party_key",
+      "evidence": "Source lead UX-01. Browser covers only uncached Party Ledger in the current run.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-07",
+      "title": "TalkBack dialog name and focus (UX-02)",
+      "fixture": "TalkBack enabled with synthetic register chooser",
+      "steps": "Open chooser and capture spoken name, swipe to controls, dismiss with Back, then note focus",
+      "expected": "Identify modal purpose, verify meaningful control order, and record where focus lands on dismissal.",
+      "path": "src/main.js",
+      "line": 25,
+      "marker": "aria-modal",
+      "evidence": "Chromium structure only; TalkBack behavior unverified.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-08",
+      "title": "Receipt sheet precedence",
+      "fixture": "Authorized synthetic Windows row with test receipt; read-only viewer access",
+      "steps": "Open details and Windows receipt viewer; press Back once, then go back to the register",
+      "expected": "Record which overlay and route each Back affects; no attachment write.",
+      "path": "src/main.js",
+      "line": 464,
+      "marker": "pcPreview",
+      "evidence": "Stub/browser did not download Windows receipts.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-09",
+      "title": "Camera cancellation route",
+      "fixture": "Explicit approval for camera on disposable device; no real photo or capture intended",
+      "steps": "Open capture from synthetic register and cancel using system Back",
+      "expected": "Return to same register; no receipt, entry or queue change.",
+      "path": "src/platform.js",
+      "line": 70,
+      "marker": "takePhoto",
+      "evidence": "Browser camera differs from native adapter.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-10",
+      "title": "QR fallback navigation",
+      "fixture": "Unpaired disposable profile; camera permission is separately authorized",
+      "steps": "Open Scan pairing code and cancel; use fallback close or Back; stay in settings",
+      "expected": "Settings remains reachable and no device is paired.",
+      "path": "src/main.js",
+      "line": 701,
+      "marker": "QR code was not scanned",
+      "evidence": "Browser mocked empty scanner; camera lifecycle unverified.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-11",
+      "title": "Financial snapshot status announcement",
+      "fixture": "TalkBack with synthetic preloaded snapshot or no-cache fixture",
+      "steps": "Open an insight, use its existing Refresh control under authorized synthetic setup, listen to status and observe focus",
+      "expected": "Record actual wording, last-sync/source cues and focus. No confirmed value should change merely because it is being refreshed.",
+      "path": "src/main.js",
+      "line": 168,
+      "marker": "iStale",
+      "evidence": "Prototype AX pass only. Real report/sync needs independent authorization.",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "NATIVE-12",
+      "title": "Settings and Home exit precedence",
+      "fixture": "Disposable device profile; settings available",
+      "steps": "Open Settings; system Back to Home; on Home press system Back once",
+      "expected": "Record whether app minimizes at Home; reopen and verify starting context.",
+      "path": "src/main.js",
+      "line": 794,
+      "marker": "minimizeApp",
+      "evidence": "Physical app lifecycle remains unverified.",
+      "status": "NOT_RUN"
+    }
+  ],
+  "sourceAnchorsMatched": 12,
+  "runs": 0
+}
