@@ -43,3 +43,5 @@ Windows Project File groups voucher-linked bills and independent documents. Sear
 Android Mera Hisaab, Udhaar, Party Ledger and Project Summary display read-only Windows provenance and sync age. Unknown or awaiting-review values stay visibly distinct from zero. The four insight variants are populated illustrative designs; the renderer audit currently covers their uncached states.
 
 [Download the expanded HTML](quiet-precision-workflows.html) · [All 28 render records](render-results.json)
+
+[200% CSS zoom and keyboard focus evidence](FOCUS_ZOOM_CHECKS.md)
