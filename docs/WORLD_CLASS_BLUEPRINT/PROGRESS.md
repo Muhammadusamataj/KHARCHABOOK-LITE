@@ -545,3 +545,7 @@
 ### P02-M01-N03 — evidence commit 9729963494e496569b4f27f9be04797b96846b07
 - OpenCode independent read-only empty/populated/dense/error state renderer audit; visual capture SKIP(Codex); release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N03.md
+
+### P02-M01-N04 — evidence commit c457c3165d27dbbd84b61e379f5f0843a87d3446
+- OpenCode independent read-only selector/test-ID inventory mapping; visual capture SKIP(Codex); release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N04.md
