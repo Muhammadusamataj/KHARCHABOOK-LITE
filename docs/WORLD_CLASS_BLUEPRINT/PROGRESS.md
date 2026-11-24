@@ -433,3 +433,7 @@
 ### P01-M12-N03 — evidence commit a1d325f25a3d9f344e32ba4378de66d077429d42
 - Conditional gate check PASS only: approval absent (only new Issue91 comment is Codex P02 UX-04 evidence 60f2118, not approval); verification branch correctly skipped; SKIP-BLOCKED_OWNER one Windows row+voucher device proof, no signoff, no device/ADB action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N03.md
+
+### P01-M12-N04 — evidence commit b576eff390243f0300a0d35f1c1bf22f569caca4
+- Explicit alternative deliverable recorded: BLOCKED_OWNER for real phone-Windows proof; no owner reply (only Codex P02 UX-04 evidence 7124552548), acceptance items 4-7 still PENDING, source clean/unmerged PRs, validators PASS; no device proof or signoff claimed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N04.md
