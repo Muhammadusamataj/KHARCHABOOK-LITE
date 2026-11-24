@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voucher · KharchaBook Lite design preview</title>
+<style>
+:root{color-scheme:light;--canvas:#eaf0ef;--surface:#ffffff;--soft:#f4f7f7;--nav:#102c2c;--nav-text:#d4e8e5;--line:#ced8d8;--input:#758c8a;--ink:#142e2d;--muted:#49605e;--accent:#086454;--on:#ffffff;--ring:#086aa5;--error:#a02332;--overlay:#112b2a52}
+:root[data-theme=dark]{color-scheme:dark;--canvas:#0d181b;--surface:#192829;--soft:#213435;--nav:#0e2021;--nav-text:#c4ded9;--line:#425656;--input:#819895;--ink:#ecf6f3;--muted:#b2c8c3;--accent:#8addc6;--on:#092c23;--ring:#8acaff;--error:#ffb1b8;--overlay:#07141480}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.5 'Segoe UI',system-ui,sans-serif}button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}button,input,select{border-radius:7px}a{color:inherit}h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-.75px}h2{font-size:22px;letter-spacing:-.35px}small,.muted{color:var(--muted)}[hidden]{display:none!important}:focus-visible{outline:3px solid var(--ring);outline-offset:2px}.money{font-variant-numeric:tabular-nums;text-align:right}
+.shell{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh}.sidebar{background:var(--nav);color:var(--nav-text);padding:26px 16px}.brand{color:#fff;font-size:18px;font-weight:700;display:flex;gap:10px;align-items:center;padding-bottom:30px}.brand span:first-child{background:#84dcc6;color:#103a31;border-radius:9px;width:33px;height:33px;display:grid;place-items:center;font-size:13px}.sidebar a{display:block;border-radius:8px;padding:10px 12px;text-decoration:none;margin-top:6px}.sidebar a[aria-current]{background:#234743;color:#fff}.workspace{min-width:0}.top{background:var(--surface);border-bottom:1px solid var(--line);height:58px;padding:0 25px;display:flex;align-items:center;justify-content:space-between}.page{max-width:1320px;margin:auto;padding:28px}.pagehead,.section-head,.dialog-head,.dialog-foot{display:flex;gap:16px;align-items:center;justify-content:space-between}.pagehead{margin-bottom:24px}.card{background:var(--surface);border:1px solid var(--line);border-radius:12px}.register{padding:20px}.register table{width:100%;border-collapse:collapse;margin-top:14px;text-align:left}.register th,.register td{padding:12px 4px;border-bottom:1px solid var(--line)}.register th{color:var(--muted);font-weight:600}.button{min-height:40px;padding:7px 13px;background:var(--surface);border:1px solid var(--input);font-weight:600;white-space:nowrap}.primary{background:var(--accent);color:var(--on);border-color:var(--accent)}.quiet{border-color:transparent;background:transparent}.icon{width:40px;padding:0;font-size:21px}.add{color:var(--accent)}
+dialog{color:var(--ink);background:var(--surface);width:min(1000px,calc(100% - 40px));max-height:calc(100% - 40px);padding:0;border:1px solid var(--line);border-radius:16px;box-shadow:0 28px 85px #081b1b42;overflow:hidden}dialog::backdrop{background:var(--overlay)}form{display:flex;flex-direction:column;max-height:inherit}.dialog-head,.dialog-foot{padding:17px 23px;background:var(--surface)}.dialog-head{border-bottom:1px solid var(--line)}.dialog-foot{border-top:1px solid var(--line);flex-wrap:wrap}.dialog-body{min-height:0;overflow:auto;padding:20px 23px}.details{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:14px;margin-bottom:22px}.details label,.field{display:grid;gap:4px;min-width:0;font-weight:600}.field span,.details label span{font-size:12px}.details input,.details select,.field input{width:100%;min-width:0;min-height:40px;padding:7px 9px;border:1px solid var(--input);background:var(--surface);font-weight:400}.field input[aria-invalid=true]{border:2px solid var(--error)}.error{color:var(--error);margin-top:8px}.lines{margin:10px 0 12px}.row{display:grid;grid-template-columns:24px minmax(135px,2fr) minmax(105px,1.2fr) minmax(64px,.8fr) minmax(64px,.8fr) minmax(51px,.48fr) minmax(88px,1fr) 40px;gap:7px;align-items:end;margin:0;border:0;border-bottom:1px solid var(--line);padding:8px 0 10px;min-width:0}.row.general{grid-template-columns:24px minmax(135px,2fr) minmax(105px,1.2fr) minmax(88px,1fr) 40px}.line-number{align-self:end;display:grid;place-items:center;height:40px;color:var(--muted);font-weight:600}.footer-actions{display:flex;gap:8px;align-items:center}.total{font-size:22px;font-weight:700;display:block;text-align:left}.keyboard{margin-inline-start:auto}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}.status{margin:10px 0;color:var(--accent);min-height:21px}
+@media(max-width:800px){.shell{grid-template-columns:1fr}.sidebar{display:none}.row,.row.general{grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 10px;margin:7px 0;background:var(--soft);border:1px solid var(--line);border-radius:8px;align-items:end;gap:8px}.line-number{grid-column:1;grid-row:1;justify-content:start;height:27px}.description{grid-column:1 / span 2;grid-row:2}.category{grid-column:3;grid-row:2}.row .remove{grid-column:3;grid-row:1;justify-self:end;min-height:32px}.row.general .amount{grid-column:3}.keyboard{display:none}}
+@media(max-width:540px){dialog{width:calc(100% - 16px);max-height:calc(100% - 16px);border-radius:11px}.dialog-head,.dialog-foot,.dialog-body{padding:12px}.details{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}.details label:first-child{grid-column:1 / -1}.page{padding:15px}.pagehead{flex-wrap:wrap}.register th:first-child,.register td:first-child{display:none}.footer-actions{margin-inline-start:auto}.dialog-foot{gap:8px}.total{font-size:19px}}
+dialog{--gutter:40px;max-height:calc(100dvh - var(--gutter))}form{max-height:calc(100dvh - var(--gutter) - 2px)}
+@media(max-width:540px){dialog{--gutter:16px}}
+</style>
+<div class="shell">
+  <nav aria-label="Registers" class="sidebar">
+    <div class="brand"><span aria-hidden="true">KB</span><span>KharchaBook Lite</span></div>
+    <a href="?register=plot" id="plot-link">Plot 08 · Foundation</a>
+    <a href="?register=general" id="general-link">General · Home &amp; Office</a>
+  </nav>
+  <div class="workspace">
+    <header class="top"><span>Workspace / Registers</span><button class="button" id="theme" type="button">Switch theme</button></header>
+    <main class="page">
+      <div class="pagehead"><div><h1 id="ledger-title"></h1><p class="muted">November 2026 · Synthetic design preview</p></div><button class="button primary" id="open" type="button">New multi-line voucher</button></div>
+      <section class="card register" aria-labelledby="entries"><div class="section-head"><h2 id="entries">Recent entries</h2><span class="muted">Amounts in Rs</span></div>
+        <table><thead><tr><th>Date</th><th>Description</th><th class="money">Amount</th></tr></thead><tbody id="register-rows"></tbody></table>
+      </section>
+      <p class="status" id="result" role="status"></p>
+    </main>
+  </div>
+</div>
+<dialog aria-labelledby="voucher-title" aria-describedby="purpose">
+  <form id="voucher" novalidate autocomplete="off">
+    <header class="dialog-head"><div><h2 id="voucher-title">New multi-line voucher</h2><p class="muted" id="purpose">Record several purchases under one paper voucher number.</p></div><button type="button" class="button quiet icon" data-close aria-label="Close voucher">×</button></header>
+    <div class="dialog-body">
+      <div class="details">
+        <label><span>Register</span><select id="register"><option value="plot">Plot 08 · Foundation</option><option value="general">General · Home &amp; Office</option></select></label>
+        <label><span>Date</span><input id="date" type="date" value="2026-11-24"></label>
+        <label><span>Voucher no.</span><input id="number" maxlength="60"></label>
+      </div>
+      <h2>Voucher lines</h2>
+      <div class="lines" id="lines"></div>
+      <button type="button" class="button quiet add" id="add">+ Add line</button>
+      <p class="error" id="problem" role="alert" hidden></p>
+    </div>
+    <footer class="dialog-foot">
+      <div><small>Draft voucher total</small><output class="money total" id="total" aria-live="off">Rs 0</output></div>
+      <small class="keyboard">Enter advances · Ctrl+Enter saves</small>
+      <div class="footer-actions"><button type="button" class="button" data-close>Cancel</button><button type="submit" class="button primary">Save voucher</button></div>
+    </footer>
+  </form>
+</dialog>
+<script>
+const $ = selector => document.querySelector(selector);
+const params = new URLSearchParams(location.search);
+const initial = params.get('register') === 'general' ? 'general' : 'plot';
+const names = {plot:'Plot 08 · Foundation', general:'General · Home & Office'};
+const numbers = {plot:'V-1049', general:'G-0227'};
+const samples = {
+  plot:[['Cement delivery','Materials','24 bag','1600','','38400'],['Site delivery fee','Transport','1','2600','','2600']],
+  general:[['Printer supplies','Office','','','','1850'],['Local transport','Travel','','','','440']]
+};
+const fields = [['description','Description'],['category','Category'],['qty','Qty'],['rate','Rate (Rs)'],['basis','Per'],['amount','Amount (Rs)']];
+const dialog = $('dialog');
+const lines = $('#lines');
+const register = $('#register');
+const number = $('#number');
+const problem = $('#problem');
+const amount = value => /^\d+(\.\d{1,2})?$/.test(value.trim()) ? Math.round(Number(value)*100) : null;
+const money = cents => 'Rs ' + (cents/100).toLocaleString('en-PK',{minimumFractionDigits:cents % 100 === 0 ? 0 : 2,maximumFractionDigits:2});
+let customNumber = false;
+let previousFocus = null;
+function updateTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('#theme').textContent = theme === 'light' ? 'Dark theme' : 'Light theme';
+  for (const id of Object.keys(names)) $(`#${id}-link`).href = `?register=${id}&theme=${theme}&open=0`;
+}
+updateTheme(params.get('theme') === 'dark' ? 'dark' : 'light');
+$('#theme').onclick = () => updateTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+$('#ledger-title').textContent = names[initial];
+$(`#${initial}-link`).setAttribute('aria-current','page');
+function addRegisterRow(description, cents) {
+  const row = $('#register-rows').insertRow(0);
+  row.insertCell().textContent = '24 Nov';
+  row.insertCell().textContent = description;
+  const cell = row.insertCell();
+  cell.className = 'money';
+  cell.textContent = money(cents);
+}
+for (const sample of samples[initial]) addRegisterRow(sample[0], amount(sample[5]));
+const inputs = row => Array.from(row.querySelectorAll('input'));
+const rows = () => Array.from(lines.children);
+function updateRows() {
+  const general = register.value === 'general';
+  rows().forEach((row,index) => {
+    const line = `Line ${index + 1}`;
+    row.classList.toggle('general',general);
+    row.querySelector('legend').textContent = line;
+    row.querySelector('.line-number').textContent = String(index + 1).padStart(2,'0');
+    row.querySelector('.remove').setAttribute('aria-label',`Remove ${line.toLowerCase()}`);
+    inputs(row).forEach((input,i) => {
+      const [key,label] = fields[i];
+      input.setAttribute('aria-label',`${label}, ${line.toLowerCase()}`);
+      input.parentElement.hidden = general && ['qty','rate','basis'].includes(key);
+    });
+  });
+  $('#total').textContent = money(rows().reduce((total,row) => total + (amount(row.querySelector('.amount input').value) ?? 0),0));
+}
+function addLine(values = [], focus = true) {
+  const row = document.createElement('fieldset');
+  row.className = 'row';
+  row.innerHTML = '<legend class="sr-only"></legend><span class="line-number" aria-hidden="true"></span>' + fields.map(([key,label]) =>
+    `<label class="field ${key}"><span>${label}</span><input ${['amount','rate'].includes(key) ? 'inputmode="decimal" class="money"' : key === 'basis' ? 'inputmode="numeric" placeholder="1"' : ''}></label>`
+  ).join('') + '<button class="button quiet icon remove" type="button">×</button>';
+  inputs(row).forEach((input,index) => { input.value = values[index] ?? ''; });
+  row.querySelector('.remove').onclick = () => {
+    const next = row.nextElementSibling || row.previousElementSibling;
+    if (next) { row.remove(); next.querySelector('.description input').focus(); }
+    else { inputs(row).forEach(input => { input.value = ''; }); row.querySelector('.description input').focus(); }
+    clearError();
+    updateRows();
+  };
+  lines.append(row);
+  updateRows();
+  if (focus) row.querySelector('.description input').focus();
+}
+function clearError() {
+  problem.hidden = true;
+  lines.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid');
+  lines.querySelector('[aria-describedby]')?.removeAttribute('aria-describedby');
+}
+function showError(input, message) {
+  clearError();
+  problem.textContent = message;
+  problem.hidden = false;
+  input.setAttribute('aria-invalid','true');
+  input.setAttribute('aria-describedby','problem');
+  input.focus();
+}
+register.onchange = () => {
+  if (!customNumber) number.value = numbers[register.value];
+  clearError();
+  updateRows();
+};
+number.oninput = () => { customNumber = true; };
+$('#add').onclick = () => addLine();
+lines.addEventListener('input', event => {
+  clearError();
+  const row = event.target.closest('.row');
+  const [, , qty, rate, basis, lineAmount] = inputs(row);
+  if (register.value === 'plot' && [qty,rate,basis].includes(event.target)) {
+    const quantity = Number(qty.value.trim().split(/\s+/)[0]);
+    const divisor = Number(basis.value || 1);
+    const cents = amount(rate.value);
+    if (quantity > 0 && divisor > 0 && cents !== null) lineAmount.value = String(Math.round(quantity*cents/divisor)/100);
+  }
+  updateRows();
+});
+function openVoucher() {
+  previousFocus = $('#open');
+  clearError();
+  lines.replaceChildren();
+  register.value = initial;
+  customNumber = false;
+  number.value = numbers[initial];
+  $('#date').value = '2026-11-24';
+  for (const sample of [...samples[initial], []]) addLine(sample,false);
+  dialog.showModal();
+  lines.querySelector('.description input').focus();
+}
+$('#open').onclick = openVoucher;
+dialog.querySelectorAll('[data-close]').forEach(button => { button.onclick = () => dialog.close(); });
+dialog.addEventListener('close', () => previousFocus?.focus());
+$('#voucher').addEventListener('keydown',event => {
+  if (event.key !== 'Enter') return;
+  if (event.ctrlKey || event.metaKey) { event.preventDefault(); $('#voucher').requestSubmit(); return; }
+  const row = event.target.closest('.row');
+  if (!row || !event.target.matches('input')) return;
+  event.preventDefault();
+  const visible = inputs(row).filter(input => !input.parentElement.hidden);
+  const next = visible[visible.indexOf(event.target)+1];
+  if (next) next.focus();
+  else if (row.nextElementSibling) row.nextElementSibling.querySelector('.description input').focus();
+  else addLine();
+});
+$('#voucher').onsubmit = event => {
+  event.preventDefault();
+  const entries = [];
+  for (const row of rows()) {
+    const [description, , , , , lineAmount] = inputs(row);
+    if (!description.value.trim() && !lineAmount.value.trim()) continue;
+    if (!description.value.trim()) { showError(description,'Enter a description for this line.'); return; }
+    const cents = amount(lineAmount.value);
+    if (cents === null || !Number.isSafeInteger(cents)) { showError(lineAmount,'Enter an amount such as 1250 or 1250.50.'); return; }
+    entries.push({description:description.value.trim(),cents});
+  }
+  if (!entries.length) { showError(lines.querySelector('.description input'),'Add at least one purchase line.'); return; }
+  const total = money(entries.reduce((sum, entry) => sum + entry.cents,0));
+  if (register.value === initial) entries.forEach(entry => addRegisterRow(entry.description,entry.cents));
+  $('#result').textContent = `Preview saved · ${number.value || 'Voucher'} · ${entries.length} ${entries.length === 1 ? 'line' : 'lines'} · ${total} · ${names[register.value]}`;
+  dialog.close();
+};
+if (params.get('open') !== '0') openVoucher();
+</script>
+</html>
