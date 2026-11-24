@@ -317,3 +317,7 @@
 ### P01-M05-N04 — evidence commit af97f704117bc9dfab28c477cf6bb074d2f04367
 - bill identity receipt sha stored served bytes history append only journal ids operation digests identical zero deletion across settle reverse unlink relink archive
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N04.md
+
+### P01-M06-N01 — evidence commit 9ec01596b1cca174bedcb3a34e82e03ea65055a3
+- unpaid bill owned partial payment owned archived bill receipts all exported once sha dedup zip bytes equal stored served bill states truthful
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N01.md
