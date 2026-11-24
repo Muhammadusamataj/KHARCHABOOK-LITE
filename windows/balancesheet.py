@@ -79,6 +79,14 @@ def report(conn, as_of=None):
             income_total += presented
         elif typ == 'expense':
             expense_total += presented
+        elif typ == 'asset' and review_ids.get(aid) == 'opening_balance_offset':
+            # The counterpart of person-reviewed opening balances is the owner's opening
+            # equity. Left inside assets it cancels the opening cash/bank and the report
+            # shows negative assets with no capital. Present it as Opening Balance Equity.
+            review_detail['opening_balance_offset'] = presented
+            record.update({'name': 'Opening Balance Equity', 'balance': -presented,
+                           'presented_as': 'equity'})
+            sections['equity'].append(record)
         elif typ == 'asset':
             sections['asset'].append(record)
             if aid in review_ids:

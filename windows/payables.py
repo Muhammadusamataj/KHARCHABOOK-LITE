@@ -142,6 +142,10 @@ def aging(conn, ledger_id, as_of=None):
                     {'key': 'no_due_date', **no_due},
                     {'key': 'needs_review', **review}],
         'total_outstanding': total,
+        # Aged total above leaves out bills still in review; show them so the owner
+        # always sees the full amount owed.
+        'review_outstanding': review['amount'],
+        'grand_total': total + review['amount'],
         'total_count': sum(b['count'] for b in buckets.values()) + no_due['count'] + review['count'],
         'items': rows,
     }

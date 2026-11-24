@@ -8,6 +8,9 @@ KharchaBook Lite is a **private, offline-first Windows expense register** built 
 ## Current direction and where to start (2026-11-20)
 The owner now wants QuickBooks-like accounting coverage that stays easy for a non-accountant (see the repository-root `docs/MASTER_GOAL.md`). Before any work, read the repository-root `docs/TRACKER.md` (task status: update it after every step) and, for any release, follow the repository-root `docs/RELEASE_RUNBOOK.md` exactly.
 
+## FEATURE FREEZE (owner, 2026-11-24)
+**No new features.** Only bug fixes, verified UI/UX fixes inside existing screens, tests and docs. Read the repository-root `docs/FEATURE_FREEZE.md` before any work: it lists what is allowed, who is fixing what, and which files are reserved.
+
 ## Non-negotiable rules
 0. **Don't break what already works.** New work must not break the existing UI/UX or any feature that is already built: no redesign, no moved, renamed or removed controls, no changed behaviour of existing features. Add new things beside them in the existing style. Every test that passed before must still pass.
 1. **Audit the existing code first.** Different AIs have repeatedly proposed already-built features. Confirm presence/absence by looking at code and tests; cite the relevant module/function in reports. No speculative rewrites.

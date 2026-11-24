@@ -721,6 +721,12 @@ class Handler(BaseHTTPRequestHandler):
    l=store.get_ledger(c,lid)
    if not l:raise KeyError('This register no longer exists.')
    dfrom,dto,sq=q.get('from') or '',q.get('to') or '',(q.get('q') or '').strip()
+   for _d in (dfrom,dto):
+    if _d:
+     try:
+      if datetime.date.fromisoformat(_d).isoformat()!=_d:raise ValueError
+     except ValueError:raise store.Invalid('Enter dates as YYYY-MM-DD.') from None
+   if dfrom and dto and dfrom>dto:raise store.Invalid('From date must be on or before To date.')
    direction=q.get('direction') or ''
    if direction not in ('','expense','adjustment'):raise store.Invalid('Choose a valid entry type.')
    added_from,added_to=q.get('created_from'),q.get('created_to')

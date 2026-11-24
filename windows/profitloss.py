@@ -55,8 +55,10 @@ def report(conn, from_date=None, to_date=None):
         typ = account['account_type']
         # Ambiguous register classifications stay in a review asset account;
         # disclose them rather than guessing them as an expense.
-        if unclassified_key and row['account_id'] == unclassified_key['id'] and row['debit']:
-            unclassified += row['debit']
+        # Net of refunds/adjustments (credit lines), so it agrees with the balance
+        # sheet's unresolved-classification figure.
+        if unclassified_key and row['account_id'] == unclassified_key['id'] and (row['debit'] or row['credit']):
+            unclassified += row['debit'] - row['credit']
             unclassified_lines += 1
         if typ not in ('income', 'expense'):
             continue

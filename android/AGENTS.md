@@ -3,6 +3,9 @@
 Start here. Then read `README.md` and, in the Windows source, `AGENTS.md`, `sync.py` (module docstring) and
 `docs/QUALITY_TRACKER.md` (section "2.6.0 Android companion sync").
 
+## FEATURE FREEZE (owner, 2026-11-24)
+**No new features.** Only bug fixes, verified UI/UX fixes inside existing screens, tests and docs. Read the repository-root `docs/FEATURE_FREEZE.md` before any work: it lists what is allowed, who is fixing what, and which files are reserved.
+
 ## Rules that must not be broken
 
 1. **The PC is the authority.** The phone may create entries and receipts, and fill a blank voucher number once.

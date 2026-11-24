@@ -1256,6 +1256,13 @@ def ledger(c, filters=None):
                              'ledger': register['name'] if register else '',
                              'posted': 1, 'needs_review': journal['needs_review'], 'reversal_of': journal['reversal_of']})
         linked = {row[0] for row in c.execute('SELECT expense_id FROM payable_settlements WHERE unlinked_at IS NULL')}
+        # An entry recorded as a contractor advance is already posted by its advance
+        # journal (Dr advances / Cr payment). Deriving it again from the register would
+        # count the same money twice. A reversal is recorded on a separate entry (the
+        # work done against the advance): its journal clears the advance and that entry
+        # stays an ordinary expense, so only original advance entries are skipped here.
+        linked |= {row[0] for row in c.execute(
+            'SELECT expense_id FROM advances WHERE reverses_id IS NULL')}
         paid, paid_defaults = paid_from_choices(c)
         paid_options = cache['paid_options']
         source = account_by_key(c, 'unresolved_source')

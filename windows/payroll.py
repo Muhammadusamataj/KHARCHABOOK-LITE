@@ -1,7 +1,11 @@
 """Simple payroll: monthly salary, payment, advance/loan deduction.
 
 Additive, schema unchanged (stored in app_meta). No attendance/overtime/tax.
-Payments/advances are recorded as payroll entries; no automatic accounting posting.
+Salary due stays inside payroll (no money moves). A new payment or advance can
+also be added to a register (owner decision 2026-11-24): exactly one ordinary
+register entry is created and linked to the payroll entry, so cash and expenses
+in every report include it once. Linked payroll entries cannot be silently
+changed or removed; the register entry is the money record.
 """
 import hashlib, json, uuid
 from datetime import date
@@ -11,6 +15,8 @@ import store
 KEY = 'payroll_v1'
 LIMIT_EMP = 200
 LIMIT_ENTRIES = 1000
+POSTABLE = ('payment', 'advance')
+LINKED_FIELDS = ('employee_id', 'kind', 'month', 'date', 'amount', 'expense_id', 'ledger_id')
 
 
 def _text(value, limit, label, required=False):
@@ -49,7 +55,7 @@ def _month(value):
     return v
 
 
-def _clean(raw):
+def _clean(raw, requests=None):
     raw = raw if isinstance(raw, dict) else {}
     emps = raw.get('employees') or []
     entries = raw.get('entries') or []
@@ -85,7 +91,14 @@ def _clean(raw):
         d = _d(r.get('date'))
         amount = _money(r.get('amount'), 'amount')
         note = _text(r.get('note'), 200, 'note')
-        out_entries.append({'id': rid, 'employee_id': emp_id, 'kind': kind, 'month': month, 'date': d, 'amount': amount, 'note': note})
+        entry = {'id': rid, 'employee_id': emp_id, 'kind': kind, 'month': month, 'date': d, 'amount': amount, 'note': note}
+        for key in ('expense_id', 'ledger_id'):
+            value = _text(r.get(key) or '', 40, 'linked register entry')
+            if value:
+                entry[key] = value
+        if requests is not None and r.get('post_register') and kind in POSTABLE:
+            requests[rid] = _text(r.get('register_id') or '', 40, 'register', required=True)
+        out_entries.append(entry)
     return {'employees': out_emps, 'entries': out_entries}
 
 
@@ -94,7 +107,8 @@ def _load(conn):
     try:
         return _clean(raw)
     except Exception:
-        return {'employees': [], 'entries': []}
+        # Never present unreadable saved payroll as empty: a save would erase it.
+        return {'employees': [], 'entries': [], 'load_error': True}
 
 
 def _revision(data):
@@ -125,17 +139,71 @@ def _summary(data):
 
 def state(conn):
     data = _load(conn)
-    return {'employees': _summary(data), 'entries': data['entries'], 'revision': _revision(data)}
+    entries = []
+    for entry in data['entries']:
+        if entry.get('expense_id') and not store.get_expense(conn, entry['expense_id']):
+            entry = {**entry, 'register_entry_missing': True}
+        entries.append(entry)
+    out = {'employees': _summary(data), 'entries': entries, 'revision': _revision(data)}
+    if data.get('load_error'):
+        out['load_error'] = True
+    return out
+
+
+def _post_to_register(conn, entry, employee, ledger_id, source):
+    """Create the one ordinary register entry for a new payroll payment/advance."""
+    ledger = store.get_ledger(conn, ledger_id)
+    if not ledger:
+        raise store.Invalid('Choose a register for this payroll payment.')
+    amount = int(round(entry['amount']))
+    if amount <= 0:
+        raise store.Invalid('Enter a payroll amount of at least Rs 1 to add it to a register.')
+    label = 'salary payment' if entry['kind'] == 'payment' else 'salary advance'
+    description = f"{employee['name']} - {label} {entry['month']}"
+    if entry.get('note'):
+        description += ' - ' + entry['note']
+    expense_id = store.add_expense(conn, {
+        'ledger_id': ledger_id, 'date': entry['date'], 'description': description[:500], 'amount': amount,
+        'category': 'Labour' if ledger['type'] == 'plot' else 'Salary', 'direction': 'expense',
+    }, source=source, batch='payroll-' + entry['id'])
+    return {**entry, 'amount': amount, 'expense_id': expense_id, 'ledger_id': ledger_id}
 
 
 def save(conn, payload, source='desktop'):
     if not isinstance(payload, dict):
         raise store.Invalid('Invalid payroll data.')
+    if _load(conn).get('load_error'):
+        raise store.Invalid('Saved payroll data could not be read, so it was not changed. '
+                            'Restore a backup or ask for help before editing payroll.')
     if payload.get('revision') not in (None, ''):
         cur = state(conn)
         if str(payload.get('revision')) != cur['revision']:
             raise store.Invalid('Payroll data changed. Reload and try again.')
-    data = _clean(payload)
+    requests = {}
+    data = _clean(payload, requests)
+    previous = {entry['id']: entry for entry in _load(conn)['entries']}
+    incoming = {entry['id'] for entry in data['entries']}
+    for rid, old in previous.items():
+        if old.get('expense_id') and rid not in incoming:
+            raise store.Invalid('A payroll entry that is in a register cannot be removed here. '
+                                'Change or delete it in the register instead.')
+    employees = {e['id']: e for e in data['employees']}
+    posted = []
+    for index, entry in enumerate(data['entries']):
+        old = previous.get(entry['id'])
+        if old and old.get('expense_id'):
+            if any(entry.get(k) != old.get(k) for k in LINKED_FIELDS):
+                raise store.Invalid('A payroll entry that is in a register cannot be changed here. '
+                                    'Change or delete it in the register instead.')
+            continue
+        if old is None and (entry.get('expense_id') or entry.get('ledger_id')):
+            raise store.Invalid('A new payroll entry cannot carry a register link.')
+        if old is not None and (entry.get('expense_id') or entry.get('ledger_id')):
+            raise store.Invalid('Payroll data changed. Reload and try again.')
+        if old is None and entry['id'] in requests:
+            data['entries'][index] = _post_to_register(conn, entry, employees[entry['employee_id']],
+                                                       requests[entry['id']], source)
+            posted.append(data['entries'][index])
     before = store.get_meta(conn, KEY, {})
     store.set_meta(conn, KEY, data)
     after_state = state(conn)

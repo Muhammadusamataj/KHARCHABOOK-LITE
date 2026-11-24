@@ -107,10 +107,14 @@ class BalanceSheet(unittest.TestCase):
         self.assertTrue(data['balanced'])
         cash = next(r for r in data['assets'] if r['account_id'] == self.account('cash')['id'])
         self.assertEqual(cash['balance'], 50000)
-        offset = next(r for r in data['assets']
-                      if r['account_id'] == self.account('opening_balance_offset')['id'])
-        self.assertEqual(offset['balance'], -50000)
+        # The reviewed opening counterpart is opening equity, not a negative asset.
+        offset_id = self.account('opening_balance_offset')['id']
+        self.assertFalse(any(r['account_id'] == offset_id for r in data['assets']))
+        offset = next(r for r in data['equity'] if r['account_id'] == offset_id)
+        self.assertEqual((offset['name'], offset['balance']), ('Opening Balance Equity', 50000))
         self.assertTrue(offset['review'])
+        self.assertEqual(data['totals']['assets'], 50000)
+        self.assertEqual(data['totals']['contributed_equity'], 50000)
         self.assertEqual(data['review']['opening_balance_offset'], -50000)
 
     def test_reviewed_expense_reduces_retained_earnings_without_cash_or_capital(self):
