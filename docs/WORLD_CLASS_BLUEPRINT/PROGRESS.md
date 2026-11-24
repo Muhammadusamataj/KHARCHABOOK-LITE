@@ -669,3 +669,7 @@
 ### P02-M09-N02 — evidence commit ae439ca080893c6b13e62146d671061decdfff52
 - OpenCode executed real money/moneyParts/signed/qtyFmt/esc helpers in Node VM: PKR million/billion grouping correct, long title escaped, tabular-digit + anti-clip CSS anchors verified; N01 nowrap candidate still logged; 26 checks/0 failures; render SKIP/BLOCKED_ENV; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N02.md
+
+### P02-M09-N03 — evidence commit e14e16bb32928496acc6c27895a981f776d26e06
+- OpenCode verified real zoom/font-scaling/mixed-language source anchors: responsive breakpoints 1100/860px+reduced-motion+print, fluid clamp=11/vw=26/rem, font-stack fallbacks, real esc() preserved Urdu+Roman-Urdu text and escaped markup, tabular-nums kept, N01 nowrap candidate still logged; 21 checks/0 failures; render SKIP/BLOCKED_ENV; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N03.md
