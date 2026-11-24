@@ -738,3 +738,7 @@
 ### P02-M13-N02 — evidence commit 5d4af3a93cb93cb95098b5d374e33e267b20e91b
 - Real Chrome CDP status-word audit 18/18 PASS: failed/pending/conflict/last-saved words all rendered; O-01 CONFIRMED_ADVISORY no stale word, not fixed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N02.md
+
+### P02-M13-N03 — evidence commit b7270d977d64728ad367271c255f181106bf885d
+- Real Chrome CDP safe-recovery and duplicate-guard audit 19/19 PASS; undo wired to safety copy; import/restore exclude duplicates; O-01 still open
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N03.md
