@@ -34,3 +34,5 @@ The Windows inventory includes [24 screen IDs](P02_WINDOWS_INVENTORY.csv) and [6
 [Continuity and next runnable work](CODEX_AUTOPILOT.md) · [Draft PR #92](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/92) · [Issue #91](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/issues/91)
 
 [Review the new UX-05 interactive correction example](prototypes/quiet-precision-2/expense-validation/README.md). It demonstrates field-linked feedback for Description, Amount and Date and includes 24 browser checks.
+
+[Review the UX-04 Keep editing / Discard draft interaction](prototypes/quiet-precision-2/dirty-back/README.md). The provisional history and focus behavior passed eight browser cases. The final navigation policy remains an owner decision.
