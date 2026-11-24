@@ -730,3 +730,7 @@
 ### P02-M12-N04 — evidence commit 1fd36fbf5b2a0e0d3b1acec0c4e8fe3d389dfa47
 - Mazuda N03 artifacts se 19/19 checks PASS: 2 asli FAIL exact record, 5 findings ranked (0 HIGH, 2 MEDIUM, 3 LOW), 0 financial impact; P02-M12 micro audit close
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M12/P02-M12-N04.md
+
+### P02-M13-N01 — evidence commit 65b88fab9f4afc9c7c6e923de670bf5d0a1bf861
+- Real Chrome CDP offline/stale-cache 10/10 PASS: honest Can't connect state, no false success, stale V-FX-3 returned silently flagged O-01 for N02
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N01.md
