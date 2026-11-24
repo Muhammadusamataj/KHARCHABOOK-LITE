@@ -27,3 +27,7 @@ For each case record timestamp, navigation method, actual route, overlay, focus/
 - [Chromium-only live-region follow-up](prototypes/quiet-precision-2/android-snapshot-status/LIVE_STATUS_CHECKS.md)
 
 A read-only Python check matched **12/12 marker and line references** against the pinned Android archive, with all statuses NOT_RUN. The 78 existing renderer cases are independent. UX-01 and UX-02 remain source leads. The confirmation prompt case also traces two different close paths in [main.js:27](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/93eaff01960aaf100a8b33d3d899e3c8eacf5a22/android/src/main.js#L27) and [main.js:794](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/93eaff01960aaf100a8b33d3d899e3c8eacf5a22/android/src/main.js#L794); physical behavior has not been observed. Neither N04 nor its dependent tasks are closed here.
+
+## Connection check
+
+USB debugging was reported enabled. The Android SDK ADB daemon started once network permission was granted. The authorized ADB device list and wireless discovery were empty. A later 35-second probe returned no device. No native case started. Resume once the phone is visible and an isolated profile is confirmed.
