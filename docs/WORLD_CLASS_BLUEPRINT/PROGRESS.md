@@ -617,3 +617,7 @@
 ### P02-M06-N01 — evidence commit a513cfa9cb3e776ba2c4152e46e8b3ed7a71c026
 - OpenCode executed real extracted accounting terminology constants/functions and summary scope in Node VM; 59 checks/0 failures; no fabricated meaning; UI/accountant/device SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N01.md
+
+### P02-M06-N02 — evidence commit 99d6d523dc71af24a77afffbf7bce929c5c6a07b
+- OpenCode executed real moneyText/value/pay-hint/payNow guard and full saveSupplierPurchase in Node VM; 39 checks/0 failures; zero vs unknown and unpaid vs partial distinct; UI/accountant/device SKIP; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N02.md
