@@ -143,7 +143,7 @@
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
 - [x] **P02-M11-N01:** Test each viewport with real app browser fixture. Dependency: `P02-M10-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N01.md`.
-- [ ] **P02-M11-N02:** Find horizontal overflows and sticky nav clashes. Dependency: `P02-M11-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N02.md`.
+- [x] **P02-M11-N02:** Find horizontal overflows and sticky nav clashes. Dependency: `P02-M11-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N02.md`.
 - [ ] **P02-M11-N03:** Verify Save/Cancel and sync indicators reachable. Dependency: `P02-M11-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N03.md`.
 - [ ] **P02-M11-N04:** Capture reproducible viewport screenshots. Dependency: `P02-M11-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N04.md`.
 

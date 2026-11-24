@@ -697,3 +697,7 @@
 ### P02-M11-N01 — evidence commit d56a72ad445431d4fcd9ed0538e76cdde487fd60
 - OpenCode measured real Chrome 158 headless CDP over unmodified shipped static files with synthetic fixture: 7 viewports x 5 routes = 35 cases, 140 primary + 175 nav + 49 Add Expense sheet checks visible/hit-testable, 0 hidden primary, 0 JS exceptions, 0 console errors; <=860px .quick shortcut hide recorded intentional secondary; v1 taxonomy and v2 fixture defects preserved as FAIL; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N01.md
+
+### P02-M11-N02 — evidence commit ed32639d3265480e8a3f227f2b46009678b08fe5
+- OpenCode measured real Chrome 158 overflow and sticky-nav audit over unmodified shipped static files with synthetic fixture: 7 viewports x 5 routes = 35 cases, 0 page overflow, 0 unexpected overflowing elements, 23 raw tabbar overlaps all scroll-recoverable, 0 persistent clashes, 49 Add Expense sheet checks OK, 0 JS exceptions, 0 console errors; 3 harness defects corrected and raw FAIL preserved; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N02.md
