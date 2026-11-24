@@ -102,7 +102,7 @@
 "P03-M08-N01","P03-M07-N04","Specify default form and progressive disclosure.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M08-N02","P03-M08-N01","Define errors, pending, saved, disabled and focus.","TODO","UX-05 prototype: 24 scoped Chromium checks for field-linked errors, validation focus and correction. See prototypes/quiet-precision-2/expense-validation/README.md.","Provisional error/focus slice; formal dependencies and other form states remain open.","d23a02749658f55d8aca1818512c704fa0cdee8f"
 "P03-M08-N03","P03-M08-N02","Preserve keyboard shortcuts, Save & New and multi-line.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
-"P03-M08-N04","P03-M08-N03","Prototype duplicate-submit safety feedback.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
+"P03-M08-N04","P03-M08-N03","Prototype duplicate-submit safety feedback.","TODO","Expense pending/retry prototype: 8 scoped Chromium checks. See prototypes/quiet-precision-2/expense-pending/README.md.","Provisional evidence only; separate app harness hit disposable J: fixture startup WinError 5; formal dependencies remain open.","dd939207b2bc49101fb62cd1804178e7d30116ea"
 "P03-M09-N01","P03-M08-N04","Define columns, numeric alignment and long descriptions.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M09-N02","P03-M09-N01","Define selected vs filtered totals visual difference.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M09-N03","P03-M09-N02","Design no-results, grouping and sort UI.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
