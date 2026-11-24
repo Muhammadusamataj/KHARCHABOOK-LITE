@@ -1,3 +1,10 @@
+## 2.7.12 (sequence 39)
+
+- Accounting audit fixes: stock no longer disappears or gets erased when a linked entry is deleted; contractor advances count once; Cash/Bank balance equals the trial balance; the balance sheet shows opening balances as Opening Balance Equity; aging shows the needs-review amount and an all-outstanding total; P&L unclassified is net of refunds; unreadable stock/payroll data is reported and never overwritten.
+- Payroll: a payment or advance can also be added to a register (ticked by default), as one linked entry that is never counted twice.
+- Screens: reversed report dates are blocked (screen and server), report Register focus is kept, browser Back asks before leaving an unsaved entry, the next voucher number is not stale, expense fields show linked errors, Trial Balance wording is clearer, labels are linked to their fields, and the Trial Balance header fits at 480px.
+- Unpaid supplier bills can keep their receipt until the first real payment (PR #74); success responses are sent only after the database commit (PR #93).
+
 ## Development candidate 2.6.4 — discount draft safety
 
 - Discarding a restored draft clears its discount type and value. Sequence 13 remains assigned to the earlier candidate; this candidate requires a new signed sequence.

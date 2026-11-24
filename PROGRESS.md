@@ -1,3 +1,7 @@
+## Windows 2.7.12 released — 2026-11-25 (sequence 39)
+
+**Windows 2.7.12 released** (sequence 39, `windows-v2.7.12`, Setup `01914afe…486f27`) by Claude from `claude/accounting-audit-fixes`: accounting audit fixes (stock/payroll data loss, advance double count, Cash/Bank balance = trial balance, opening balance as equity, aging review totals, P&L refunds), payroll to register (owner decision), Codex P02 Windows UX fixes (UX-03/04/05/07/08/09, O-01), trial balance 480px overflow, PR #74 + PR #93 merged in. Gates: Python 201 OK/4 skipped, sync 37 OK, 17 Edge e2e PASS, audit scripts 23/23 PASS, Sandbox 2.7.11->2.7.12 PASS, verify_public_release pending at write time. Android UX-06a/b is a separate untested draft PR #94; Android 1.0.10 files carried byte-for-byte. Feature freeze: docs/FEATURE_FREEZE.md.
+
 ## Issue #79 ΓÇö read-only Mera Hisaab, Udhaar, Party Ledger, Project Summary ΓÇö 2026-11-22 (development-complete, UNRELEASED)
 
 Four Windows-derived read-only screens implemented on branch `opencode/android-readonly-insights`:
