@@ -641,3 +641,7 @@
 ### P02-M07-N03 — evidence commit 733974df896b048f5af456cd5ef2d895d418a7b6
 - OpenCode executed real money/parseAmount/discountCalculation/esc functions from source on extreme amounts and long/special text plus real CSS long-text rules in Node VM; 30 checks/0 failures; actual snapshots SKIP/BLOCKED_ENV; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N03.md
+
+### P02-M07-N04 — evidence commit b93fb923c46489fb747ee0302e64d492b979950d
+- OpenCode built source-backed redaction spec from real personal fields/sample-data guard/privacy anchors; 24 checks/0 failures; no auto-redactor in source; 97 Codex images untouched; pixels SKIP/BLOCKED_ENV; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N04.md
