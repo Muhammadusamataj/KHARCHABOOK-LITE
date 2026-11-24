@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Precision 2.0 · Windows receipts on Android</title>
+<style>
+:root{color-scheme:light;--canvas:#eaf1ef;--surface:#fff;--subtle:#f2f6f5;--ink:#17312e;--muted:#49625e;--line:#b4c5c1;--accent:#086454;--on:#fff;--active:#def3ec;--danger:#8b2633;--danger-panel:#fcecef;--focus:#086aa5}
+:root[data-theme=dark]{color-scheme:dark;--canvas:#0d191b;--surface:#17282a;--subtle:#213335;--ink:#ecf6f3;--muted:#b2c8c3;--line:#566f6c;--accent:#90ddca;--on:#0a2822;--active:#22423c;--danger:#ffc2c8;--danger-panel:#442d34;--focus:#94ceff}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.45 'Segoe UI',system-ui,sans-serif}h1,h2,p,figure{margin:0}button{font:inherit;cursor:pointer;color:inherit}button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}.muted{color:var(--muted)}.money{font-variant-numeric:tabular-nums}.bar{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:13px 18px;border-bottom:1px solid var(--line);background:var(--surface)}.brand{display:flex;align-items:center;gap:9px;font-weight:700}.brand span{display:grid;place-items:center;width:31px;height:31px;border-radius:8px;background:var(--accent);color:var(--on);font-size:12px}.button{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--surface);font-weight:650}.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+main{width:min(100%,670px);margin:auto;padding:24px 16px}.entry{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0;display:grid;gap:8px}.entry .money{font-size:23px;font-weight:700}.entry button{justify-self:start;margin-top:5px}h1{font-size:28px;letter-spacing:-.65px}h2{font-size:21px;letter-spacing:-.4px}
+dialog{width:min(540px,calc(100% - 22px));max-height:calc(100dvh - 22px);padding:0;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 22px 65px #081b1b55;overflow:hidden}dialog::backdrop{background:#081b1b8a}.viewer{max-height:calc(100dvh - 24px);display:flex;flex-direction:column}.head,.foot{padding:13px 15px}.head{border-bottom:1px solid var(--line)}.head p{margin-top:3px}.body{padding:13px 15px;overflow:auto;min-height:0}.foot{border-top:1px solid var(--line);display:flex;justify-content:flex-end}.file-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}.file{min-height:48px;width:100%;border:1px solid var(--line);border-radius:8px;text-align:left;padding:8px 10px;background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:8px}.file strong{overflow-wrap:anywhere}.file span{white-space:nowrap;color:var(--muted);font-size:12px}.file[aria-pressed=true]{background:var(--active);border-color:var(--accent)}.file[aria-pressed=true] span{color:var(--ink);font-weight:700}.selection{margin-top:14px;border:1px solid var(--line);border-radius:9px;padding:11px;background:var(--subtle);overflow-wrap:anywhere}.selection[data-state=failed]{background:var(--danger-panel);color:var(--danger)}.selection p{margin-top:4px}.paper{margin-top:12px;background:#fffaf0;color:#223b38;border-radius:6px;padding:14px;border-top:6px solid #24645a}.paper p{margin-top:6px}.paper strong{font-size:17px}.selection-title{font-weight:700}.file:active{transform:translateY(1px)}@media(max-width:480px){dialog{margin:auto auto 6px;max-height:calc(100dvh - 12px);width:calc(100% - 12px)}.viewer{max-height:calc(100dvh - 14px)}}
+</style>
+<header class="bar"><div class="brand"><span aria-hidden="true">KB</span>KharchaBook Lite</div><button id="theme" class="button" type="button">Dark theme</button></header>
+<main>
+  <h1>Entry details</h1>
+  <p class="muted">Plot 08 · Synthetic preview</p>
+  <section class="entry" aria-labelledby="entry-title"><h2 id="entry-title">Synthetic hardware</h2><p class="muted">Voucher SYN-701 · 24 Nov 2026</p><p class="money">Rs 4,800</p><button id="open" class="button primary" type="button">View Windows receipts</button></section>
+</main>
+<dialog id="dialog" aria-labelledby="title" aria-describedby="context">
+  <div class="viewer">
+    <header class="head"><h2 id="title">Receipts on Windows</h2><p id="context" class="muted">Voucher SYN-701 · Synthetic hardware</p></header>
+    <div class="body">
+      <ul class="file-list" aria-label="Windows receipt files">
+        <li><button class="file" type="button" data-file="hardware" aria-pressed="false"><strong>hardware-receipt.png</strong><span aria-hidden="true">10 KB</span></button></li>
+        <li><button class="file" type="button" data-file="delivery" aria-pressed="false"><strong>delivery-slip.png</strong><span aria-hidden="true">8 KB</span></button></li>
+      </ul>
+      <section class="selection" aria-label="Selected receipt" data-state="idle">
+        <div class="selection-title" id="selected-name" hidden></div>
+        <p id="status" role="status" aria-atomic="true">Choose a receipt to check and open it.</p>
+        <div id="preview"></div>
+      </section>
+    </div>
+    <footer class="foot"><button id="close" class="button" type="button">Close</button></footer>
+  </div>
+</dialog>
+<template id="document"><figure class="paper" aria-label="Synthetic hardware receipt"><strong>Synthetic receipt</strong><p>Hardware supplies · SYN-701</p><p class="money">Total&nbsp; Rs 4,800</p></figure></template>
+<script>
+const get = id => document.getElementById(id);
+const dialog = get('dialog');
+const status = get('status');
+const selection = status.closest('.selection');
+const title = get('selected-name');
+const preview = get('preview');
+const files = Array.from(dialog.querySelectorAll('[data-file]'));
+const query = new URLSearchParams(location.search);
+let generation = 0;
+let timer = null;
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  get('theme').textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
+}
+function invalidate() {
+  clearTimeout(timer);
+  timer = null;
+  return ++generation;
+}
+function reset() {
+  invalidate();
+  preview.replaceChildren();
+  title.hidden = true;
+  title.textContent = '';
+  selection.dataset.state = 'idle';
+  status.textContent = 'Choose a receipt to check and open it.';
+  for (const button of files) button.setAttribute('aria-pressed','false');
+}
+function choose(button) {
+  const request = invalidate();
+  const name = button.querySelector('strong').textContent;
+  for (const option of files) option.setAttribute('aria-pressed',String(option === button));
+  preview.replaceChildren();
+  title.textContent = name;
+  title.hidden = false;
+  selection.dataset.state = 'checking';
+  status.textContent = `Checking ${name}…`;
+  timer = setTimeout(() => {
+    if (generation !== request || !dialog.open) return;
+    timer = null;
+    if (button.dataset.file === 'hardware') {
+      selection.dataset.state = 'verified';
+      status.textContent = `${name} verified.`;
+      preview.append(get('document').content.cloneNode(true));
+    } else {
+      selection.dataset.state = 'failed';
+      status.textContent = `Integrity check failed for ${name}. Preview unavailable.`;
+    }
+  },660);
+}
+function open() {
+  reset();
+  dialog.showModal();
+  files[0].focus();
+}
+function close() {
+  reset();
+  dialog.close();
+  get('open').focus();
+}
+for (const button of files) button.addEventListener('click',() => choose(button));
+get('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+get('open').onclick = open;
+get('close').onclick = close;
+dialog.addEventListener('cancel',event => { event.preventDefault(); close(); });
+setTheme(query.get('theme') === 'dark' ? 'dark' : 'light');
+</script>
+</html>

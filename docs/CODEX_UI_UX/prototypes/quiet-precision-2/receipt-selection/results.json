@@ -1,0 +1,280 @@
+{
+  "summary": {
+    "engine": "Chromium 159.0.8154.6",
+    "pass": 24,
+    "fail": 0,
+    "externalRequests": 0
+  },
+  "results": [
+    {
+      "test": "keyboard-verification",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "firstFocus": true,
+      "outlinePx": 3,
+      "liveStatus": "hardware-receipt.png verified."
+    },
+    {
+      "test": "second-selection-clears-first",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "rapid-reselection-ignores-old-completion",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-mid-check-reopen",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "focusReturns": true,
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "keyboard-verification",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "firstFocus": true,
+      "outlinePx": 3,
+      "liveStatus": "hardware-receipt.png verified."
+    },
+    {
+      "test": "second-selection-clears-first",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "rapid-reselection-ignores-old-completion",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-mid-check-reopen",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "focusReturns": true,
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "keyboard-verification",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "firstFocus": true,
+      "outlinePx": 3,
+      "liveStatus": "hardware-receipt.png verified."
+    },
+    {
+      "test": "second-selection-clears-first",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "rapid-reselection-ignores-old-completion",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-mid-check-reopen",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "focusReturns": true,
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "keyboard-verification",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "firstFocus": true,
+      "outlinePx": 3,
+      "liveStatus": "hardware-receipt.png verified."
+    },
+    {
+      "test": "second-selection-clears-first",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "rapid-reselection-ignores-old-completion",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-mid-check-reopen",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "focusReturns": true,
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "keyboard-verification",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "firstFocus": true,
+      "outlinePx": 3,
+      "liveStatus": "hardware-receipt.png verified."
+    },
+    {
+      "test": "second-selection-clears-first",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "rapid-reselection-ignores-old-completion",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-mid-check-reopen",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "focusReturns": true,
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "keyboard-verification",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "firstFocus": true,
+      "outlinePx": 3,
+      "liveStatus": "hardware-receipt.png verified."
+    },
+    {
+      "test": "second-selection-clears-first",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "rapid-reselection-ignores-old-completion",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-mid-check-reopen",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "focusReturns": true,
+      "visiblePreviousReceipts": 0
+    }
+  ]
+}
