@@ -72,6 +72,10 @@ This crosswalk is a bounded **audit coverage artifact**. It proves where evidenc
 - Invalid expense submissions correctly performed zero financial writes in the 22 sampled cases even though explanatory text needs improvement. Original receipt SHA mismatch was rejected in browser adapter despite stale image UX.
 - Safe offline retry, status text and recover/merge duplicate guards are documented in [OpenCode M13-N01](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N01.md) and [M13-N03](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N03.md). These were synthetic browser inspections, not real incident response.
 
+## 4A. Quantitative performance sub-audit — genuinely measured, limited
+
+An independent recomputation of the existing [20 real synthetic Chromium fixture records](P02_PERFORMANCE_EVIDENCE_SNAPSHOT.md) gives the following **5-run** elapsed p50/p95 (milliseconds, linear interpolation): Plot Quick Add **218/253.8**, General Quick Add **227/318.8**, Plot Save & New **711/757.6**, General Save & New **651/726.8**. The raw 20 sample values and formula are included in the linked evidence. This **does not** satisfy full P02-M14: no cold/warm app startup, whole receipt workflow, real PDF/XLSX byte creation, actual phone sync, production machine benchmark or QuickBooks/Xero novice task timings were sampled. See the [45 blank task trials](FIVE_TASK_USABILITY_TRIALS.csv), still all NOT_RUN.
+
 ## 5. Comparable product patterns (public documentation, not live competitive testing)
 
 Reference material rechecked 2026-11-24. Do not claim comparative speed or copy protected visuals.
