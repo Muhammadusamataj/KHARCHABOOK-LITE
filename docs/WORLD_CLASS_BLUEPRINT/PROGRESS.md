@@ -325,3 +325,7 @@
 ### P01-M06-N02 — evidence commit 118065fe61a53aa96fa818351d6fbbe150da3c01
 - invoice date inclusive lower upper bounds one sided inverted ranges no leak sha dedup post payment entry date observation
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N02.md
+
+### P01-M06-N03 — evidence commit 1a69433e1c0af32e1f10d5d587d833f001f8c03e
+- same sha replay one stored file zip dedup across settle archive attachment 404 backup refusal notice export dedicated notice SKIP
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N03.md
