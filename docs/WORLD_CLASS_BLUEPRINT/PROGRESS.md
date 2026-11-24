@@ -629,3 +629,7 @@
 ### P02-M06-N04 — evidence commit f6955910508bf6dda6ef640def3174d21c60db4f
 - OpenCode audited 20 plain-language alternatives anchored to real accounting.js/app.js/insights_snapshot strings; 85 checks/0 failures; truth qualifiers preserved; no UI code changed; documentation only for Codex P04; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N04.md
+
+### P02-M07-N01 — evidence commit 845965d825b5e8be2aa9354098369c27bad91aa7
+- OpenCode built source-backed reproducible capture spec from real routes/theme tokens/38-screen inventory; 34 checks/0 failures; actual pixels SKIP/BLOCKED_ENV (no renderer, Codex owns P02/P03); release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N01.md
