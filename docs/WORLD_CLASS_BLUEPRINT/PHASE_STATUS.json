@@ -51,8 +51,8 @@
       "micro_total": 18,
       "nano_total": 72,
       "verified": 0,
-      "blocked": 0,
-      "status": "TODO",
+      "blocked": 72,
+      "status": "BLOCKED_OWNER",
       "last_evidence": null
     },
     {
@@ -61,8 +61,8 @@
       "micro_total": 25,
       "nano_total": 100,
       "verified": 0,
-      "blocked": 0,
-      "status": "TODO",
+      "blocked": 100,
+      "status": "BLOCKED_OWNER",
       "last_evidence": null
     },
     {
@@ -76,5 +76,6 @@
       "last_evidence": null
     }
   ],
-  "note": "Plan creation does not execute or pass any engineering task. P01-M10-N02 is VERIFIED after the commit-before-response fix and full suite PASS; historical FAIL evidence is retained. Independent review PR 93 remains open/unmerged; release, install, signing and owner/accountant/device gates remain separate."
+  "note": "Plan creation does not execute or pass any engineering task. P01-M10-N02 is VERIFIED after the commit-before-response fix and full suite PASS; historical FAIL evidence is retained. Independent review PR 93 remains open/unmerged; release, install, signing and owner/accountant/device gates remain separate.",
+  "note_2026_11_25": "Windows 2.7.12 (seq 39, PR #95) fixed 4 accounting defects missed by P01 and the Windows P02 findings UX-03/04/05/07/08/09, O-01. Release gate added in RELEASE practice: J:/KharchaBook_Dev/QA/Claude-Accounting-Audit-2026-11-24 audit scripts must PASS (2.7.12: 23/23)."
 }
