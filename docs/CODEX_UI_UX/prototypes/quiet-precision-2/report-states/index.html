@@ -10,6 +10,10 @@
 @media(max-width:1050px){.layout{grid-template-columns:1fr}.rail{display:none}.top .brand{display:flex}}
 @media(max-width:730px){main{padding:16px}.top{padding:8px 16px}.grid{grid-template-columns:1fr;gap:12px}.controls{grid-template-columns:1fr 1fr;gap:8px;padding:12px}.controls h2,.range{grid-column:1/-1}.sheet-head,.figures{padding:12px}.statement{padding:0 12px 12px}.figures{gap:6px}.figures div{padding:7px}.figures dd{font-size:16px}.figures dt{font-size:11px}}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;padding:13px 19px;border-top:1px solid var(--rule)}.actions button:disabled{background:var(--soft);border-color:var(--rule);color:var(--muted);cursor:default}.action-feedback{margin:0 19px 12px;color:var(--muted)}.date-error{grid-column:1/-1;color:#992433;font-size:13px;font-weight:650}html[data-theme=dark] .date-error{color:#ffc0c7}.range input[aria-invalid=true]{border:2px solid #b43a47}html[data-theme=dark] .range input[aria-invalid=true]{border-color:#ffa5b3}
+@media(max-width:730px){.actions{padding:12px}.action-feedback{margin-inline:12px}}
+@media(max-width:460px){.controls{grid-template-columns:1fr}}
+@media(max-width:380px){.range{grid-template-columns:1fr}.figures dd{font-size:14px}}
 </style>
 <div class="layout">
   <aside class="rail"><div class="brand"><span class="mark" aria-hidden="true">KB</span>KharchaBook Lite</div><div class="location">Reports</div></aside>
@@ -22,7 +26,7 @@
           <h2 id="source-heading">Source and period</h2>
           <label class="field">Register<select id="register"><option value="plot">Plot 08 · Foundation</option><option value="general">General · Home &amp; Office</option></select></label>
           <label class="field">Period<select id="period"><option value="nov">November 2026</option><option value="dec">December 2026</option><option value="all">All dates</option><option value="custom">Custom dates</option></select></label>
-          <div id="custom" class="range" hidden><label class="field">From<input id="from" type="date" value="2026-11-01"></label><label class="field">To<input id="to" type="date" value="2026-11-30"></label></div>
+          <div id="custom" class="range" hidden><label class="field">From<input id="from" type="date" value="2026-11-01"></label><label class="field">To<input id="to" type="date" value="2026-11-30"></label><p id="date-error" class="date-error" hidden>From must be on or before To.</p></div>
         </section>
         <section class="card" aria-labelledby="statement-heading">
           <header class="sheet-head"><h2 id="statement-heading">Register statement</h2><p class="muted"><span id="source"></span> · <span id="range-label"></span> · Rs</p></header>
@@ -35,8 +39,9 @@
             <h2>Statement entries</h2>
             <section class="empty" id="empty" aria-labelledby="empty-title" hidden><h3 id="empty-title"></h3><p class="muted" id="empty-body"></p><button id="show-all" type="button" class="primary" hidden>Show all dates</button></section>
             <table id="rows" aria-label="Statement entries"><thead><tr><th class="date" scope="col">Date</th><th scope="col">Description</th><th class="amount" scope="col">Amount (Rs)</th></tr></thead><tbody></tbody></table>
-            <p id="status" class="sr-only" role="status" aria-atomic="true"></p>
           </div>
+          <div class="actions" role="group" aria-label="Statement actions"><button data-export="Download PDF" class="primary" type="button">Download PDF</button><button data-export="Excel" type="button">Excel</button><button data-export="Open &amp; Print" type="button">Open &amp; Print</button></div>
+          <p id="status" class="sr-only" role="status" aria-atomic="true"></p>
         </section>
       </div>
     </main>
@@ -52,10 +57,20 @@ const books = {
 const params = new URLSearchParams(location.search);
 const register = get('register');
 const period = get('period');
+const fromInput = get('from');
+const toInput = get('to');
+const actions = [...document.querySelectorAll('[data-export]')];
 const number = new Intl.NumberFormat('en-PK');
-const formatDate = date => new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(date));
+const dateFormat = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const formatDate = date => dateFormat.format(new Date(date));
 const sum = rows => rows.reduce((total,row)=>total+row[2],0);
 const money = amount => `Rs ${number.format(amount)}`;
+function periodLabel(from,to) {
+  if (from && to) return `${formatDate(from)} – ${formatDate(to)}`;
+  if (from) return `From ${formatDate(from)}`;
+  if (to) return `Through ${formatDate(to)}`;
+  return 'All dates';
+}
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   get('theme').textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
@@ -63,11 +78,17 @@ function setTheme(theme) {
 function render(announce = true) {
   const book = books[register.value];
   const custom = period.value === 'custom';
-  const [from,to] = custom ? [get('from').value,get('to').value] : dates[period.value];
+  const [from,to] = custom ? [fromInput.value,toInput.value] : dates[period.value];
   get('custom').hidden = !custom;
   get('source').textContent = book.name;
-  const boundsValid = !custom || (from && to && from <= to);
-  get('range-label').textContent = boundsValid ? (from ? `${formatDate(from)} – ${formatDate(to)}` : 'All dates') : 'Custom dates';
+  const boundsValid = !from || !to || from <= to;
+  get('date-error').hidden = boundsValid;
+  for (const input of [fromInput,toInput]) {
+    if (boundsValid) { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); }
+    else { input.setAttribute('aria-invalid','true'); input.setAttribute('aria-describedby','date-error'); }
+  }
+  for (const action of actions) action.disabled = !boundsValid;
+  get('range-label').textContent = boundsValid ? periodLabel(from,to) : 'Custom dates';
   const matching = boundsValid ? book.rows.filter(row=>(!from||row[0]>=from)&&(!to||row[0]<=to)) : [];
   const opening = book.opening + sum(book.rows.filter(row=>from&&row[0]<from));
   const total = sum(matching);
@@ -89,12 +110,12 @@ function render(announce = true) {
   }
   get('rows').hidden = !matching.length;
   get('empty').hidden = Boolean(matching.length);
-  get('show-all').hidden = !(boundsValid && book.rows.length && from && !matching.length);
+  get('show-all').hidden = !(boundsValid && book.rows.length && (from || to) && !matching.length);
   let announcement = `${matching.length} ${matching.length === 1 ? 'entry' : 'entries'} in the selected period.`;
   if (!boundsValid) {
     get('empty-title').textContent = 'Check the date range';
-    get('empty-body').textContent = 'Choose both dates and make sure From is on or before To.';
-    announcement = 'Check the date range.';
+    get('empty-body').textContent = 'Correct the date order to see figures and use statement actions.';
+    announcement = 'Check the date range. From must be on or before To.';
   } else if (!book.rows.length) {
     get('empty-title').textContent = 'This register has no entries';
     get('empty-body').textContent = 'The statement still includes the opening amount.';
@@ -104,11 +125,17 @@ function render(announce = true) {
     get('empty-body').textContent = 'The closing total still includes the brought-forward amount.';
     announcement = 'No entries in this period.';
   }
+  get('status').className = 'sr-only';
   get('status').textContent = announce ? announcement : '';
 }
 register.value = params.get('register') === 'general' ? 'general' : 'plot';
 period.value = Object.hasOwn(dates,params.get('period')) ? params.get('period') : 'nov';
-for (const control of [register,period,get('from'),get('to')]) control.addEventListener('change',() => render());
+for (const control of [register,period,fromInput,toInput]) control.addEventListener('change',() => render());
+for (const action of actions) action.addEventListener('click',() => {
+  const status = get('status');
+  status.className = 'action-feedback';
+  status.textContent = `${action.dataset.export} preview · ${get('source').textContent} · ${get('range-label').textContent}`;
+});
 get('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 get('show-all').onclick = () => { period.value = 'all'; render(); period.focus(); };
 setTheme(params.get('theme') === 'dark' ? 'dark' : 'light');
