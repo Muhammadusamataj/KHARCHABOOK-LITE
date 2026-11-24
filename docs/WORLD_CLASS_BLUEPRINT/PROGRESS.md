@@ -714,3 +714,7 @@
 ### P02-M11-N04 — evidence commit 1eaa2649edaa11c46b9b7d6cac6cfa799cc39869
 - Real Chrome se 7 viewports x light/dark x 5 routes = 70/70 asli screenshot capture PASS; overflow 0, theme/dimension mismatch 0, JS/console error 0; manifest aur SHAs commit
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N04.md
+
+### P02-M12-N01 — evidence commit 1cffeef347536e58dd8839afb7ec226d037e8373
+- Real Chrome CDP Input.dispatchKeyEvent se 21/21 keyboard checks PASS: Tab, Shift+Tab, Enter, Escape, n/q//1/2/comma, Ctrl+N/F/S, row aur sheet trap; JS/console error 0
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M12/P02-M12-N01.md
