@@ -445,3 +445,7 @@
 ### P01-M13-N02 — evidence commit 519c1bf97e6a5d7366d593df7ff4862b38f4c358
 - Disconnect lost-reply and retry with same op_ids: 15/15 PASS exit 0 guard PASS; full batch retry all replayed no duplicate, partial 3-of-5 retry first3 replayed last2 new 9 rows/9 unique/9 history/9 ops totals 109066, final retry all replayed snapshot identical; no device proof claimed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N02.md
+
+### P01-M13-N03 — evidence commit a71b4679fea07dbc3652c3f097d776e3e742accc
+- Verify receipts and voucher SHA/identity on disposable J: fixture: 25/25 PASS exit 0 guard PASS; reserved vouchers V4-V8 next V9 nothing renumbered multi-line share V4, blank voucher assigned once V21 immutable conflict voucher_set, receipt bytes byte-identical SHA match cam.jpg/pdf out-of-order repeated idempotent, damaged chunk hash_mismatch rejected no orphan row then honest resend accepted; no device proof claimed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N03.md
