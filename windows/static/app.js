@@ -1129,6 +1129,11 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
         <div class="hint" id="exPayHint">Paid at the time of purchase. Supplier name is optional.</div>
         <div class="field" id="exPayNowF" hidden><label for="exPayNow">Paying now (Rs)</label><input class="input money" id="exPayNow" inputmode="decimal" placeholder="0"><div class="hint">The rest stays as unpaid balance for this supplier.</div></div>
       </div>` : ''}
+      ${paidFrom ? `<div class="field c6" id="exPaidFromF"><label for="exPaidFrom">Paid from</label><select class="input" id="exPaidFrom">
+        <option value="">Same as register</option>${paidFrom.options.map(o => `<option value="${esc(o.id)}"${(edit && paidFrom.entries[item.id] === o.id) ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}
+        <option value="__new">+ Add a bank or cash account…</option></select>
+        <div class="field qp-paid-new" id="exPaidNewF" hidden><input class="input" id="exPaidNew" maxlength="120" placeholder="e.g. Meezan Bank"><button type="button" class="btn sm" id="exPaidNewSave">Add</button></div>
+        <div class="hint" id="exPaidHint"></div></div>` : ''}
       <div class="c6" id="exAtt"></div>
       <details class="c6 qp-expense-more" id="exMore"><summary>Voucher, quantity, rate &amp; discount <span class="faint">(optional)</span></summary><div class="form-grid">
       <div class="field c2" id="exVchF"><label for="exVch">Voucher</label><input class="input" id="exVch" name="voucher" maxlength="60" placeholder="Optional" value="${esc(v.voucher)}"></div>
@@ -1139,11 +1144,6 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       <div class="field c3"><label for="exDiscountMode">Discount (optional)</label><select class="input" id="exDiscountMode"><option value="">No discount</option><option value="fixed">Fixed Rs</option><option value="percent">Percentage %</option></select></div>
       <div class="field c3"><label for="exDiscountValue">Discount value</label><input class="input" id="exDiscountValue" inputmode="decimal" placeholder="0"><div class="hint" id="exDiscountPreview"></div></div>
       <div class="c6" id="exPlotCostField"><label class="check"><input type="checkbox" id="exPlotCost" ${v.plot_acquisition ? 'checked' : ''}> Include in Plot Cost</label><div class="hint">For acquisition costs such as registry, stamp duty and transfer fees.</div></div>
-      ${paidFrom ? `<div class="field c6" id="exPaidFromF"><label for="exPaidFrom">Paid from</label><select class="input" id="exPaidFrom">
-        <option value="">Same as register</option>${paidFrom.options.map(o => `<option value="${esc(o.id)}"${(edit && paidFrom.entries[item.id] === o.id) ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}
-        <option value="__new">+ Add a bank or cash account…</option></select>
-        <div class="field qp-paid-new" id="exPaidNewF" hidden><input class="input" id="exPaidNew" maxlength="120" placeholder="e.g. Meezan Bank"><button type="button" class="btn sm" id="exPaidNewSave">Add</button></div>
-        <div class="hint" id="exPaidHint"></div></div>` : ''}
       </div></details>
       ${!K.info.remote ? `<details class="c6 qp-expense-templates" id="exTemplates">
         <summary>Expense templates</summary>
@@ -1324,7 +1324,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     const more = F('exMore');
     if (more){
       const filled = !!(F('exVch').value || F('exRate').value || F('exBasis').value || F('exDiscountMode').value ||
-        F('exPlotCost').checked || (F('exPaidFrom') && F('exPaidFrom').value) || (parseQty(F('exQty').value).qty || 1) !== 1);
+        F('exPlotCost').checked || (parseQty(F('exQty').value).qty || 1) !== 1);
       let pref = null; try { pref = localStorage.getItem('kb.exMore.' + L.type); } catch(e){}
       more.open = filled || (pref === null ? plot : pref === '1');
       if (!more._kbBound){ more._kbBound = true; more.addEventListener('toggle', () => { if (more._kbAuto) return; try { localStorage.setItem('kb.exMore.' + findLedger(lid).type, more.open ? '1' : '0'); } catch(e){} }); }
@@ -1387,10 +1387,14 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     };
     const reloadTemplates = async () => {
       busy = true; refreshControls();
+      // Keep the owner's current choice: a background refresh must not silently
+      // clear a template that was just selected (it left Load disabled).
+      const chosen = select.value === '' ? null : templates[Number(select.value)];
       try {
         const saved = await api('expense-templates');
         revision = saved.revision; templates = saved.items;
-        refreshTemplates();
+        const keep = chosen ? templates.findIndex(t => t.name === chosen.name) : -1;
+        refreshTemplates(keep >= 0 ? String(keep) : '');
       } catch (err){
         revision = null;
         status.textContent = err.message;

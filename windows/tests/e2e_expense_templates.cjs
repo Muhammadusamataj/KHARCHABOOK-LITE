@@ -36,6 +36,11 @@ async function openTemplates(page) {
   if (!await panel.evaluate(el=>el.open)) await panel.locator('summary').click();
   await page.locator('#exTplSave:enabled').waitFor();
 }
+async function openMore(page) {
+  // Optional details (voucher/qty/discount) are folded in General registers since 2.7.13.
+  const more=page.locator('#exMore');
+  if (!await more.evaluate(el=>el.open)) await more.locator('summary').click();
+}
 async function loadFirst(page){
   await openTemplates(page);
   await page.selectOption('#exTplSelect','0');
@@ -200,6 +205,7 @@ async function run(){
     await openTemplates(page);
     await page.fill('#exDesc','Recovered template draft');
     await page.fill('#exAmt','1200');
+    await openMore(page);
     await page.selectOption('#exDiscountMode','fixed');
     await page.fill('#exDiscountValue','200');
     await page.fill('#exTplName','Restart template');

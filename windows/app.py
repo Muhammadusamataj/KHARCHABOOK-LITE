@@ -218,6 +218,10 @@ def safe_name(name):
  return ''.join(x for x in name if x.isalnum() or x in '-_ ').strip().replace(' ','_') or 'Register'
 
 def downloads_dir():
+ # Tests and disposable servers set KHARCHABOOK_DOWNLOADS so saved files never land in the user's real Downloads.
+ custom=os.environ.get('KHARCHABOOK_DOWNLOADS')
+ if custom:
+  Path(custom).mkdir(parents=True,exist_ok=True);return Path(custom)
  for p in(Path.home()/'Downloads',Path.home()/'Documents',Path.home()):
   if p.is_dir():return p
  return ROOT

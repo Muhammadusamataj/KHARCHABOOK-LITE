@@ -163,6 +163,19 @@ SECTION.backup = {
   },
   bind(){
     const B = SECTION.backup;
+    // A background backup (for example the automatic after-save copy) may be running when
+    // this section opens. Re-enable "Back Up Now" as soon as it finishes instead of leaving
+    // it disabled until the owner leaves and reopens the section.
+    if (B.data && B.data.running){
+      const token = B.pollToken = {};
+      const check = async () => {
+        if (B.pollToken !== token || !document.querySelector('#secBody[data-current="backup"]')) return;
+        let running = true; try { running = !!(await api('backups')).running; } catch(e){}
+        if (B.pollToken !== token) return;
+        if (running) setTimeout(check, 1000); else if (document.querySelector('#secBody[data-current="backup"]')) render();
+      };
+      setTimeout(check, 1000);
+    }
     const save = async (patch, msg) => { try { await api('backup/config', {method:'PUT', body: JSON.stringify(patch)}); if (msg) toast({text: msg}); K.refreshStatus(); render(); } catch(e){ toast({text: e.message, err: true}); render(); } };
     const pickFolder = async (cur, title) => { let path = null;
       try { path = (await api('pick-folder', {method:'POST', body: JSON.stringify({title})})).path; } catch(e){}
@@ -544,7 +557,7 @@ SECTION.categories = {
     </div>`;
     return `<div class="seg" id="ctScope" role="group" aria-label="Register type"><button type="button" data-v="plot" aria-pressed="${sc === 'plot'}">Plot / Project registers</button><button type="button" data-v="general" aria-pressed="${sc === 'general'}">General / Home registers</button></div>
     ${group('Categories', `<div class="cat-list">${d.categories.map((c, i) => row(c, i, d.categories.length) + (c.subs || []).map(sb => row(sb, 0, 1, true)).join('')).join('')}</div>
-      <form class="settings-row" id="ctAdd"><input class="input" id="ctName" placeholder="New category name" maxlength="80" aria-label="New category name" style="flex:1;min-width:180px"><button class="btn sm primary">${I.plus} Add</button></form>`,
+      <form class="settings-row" id="ctAdd"><input class="input" id="ctName" placeholder="New category name" maxlength="80" aria-label="New category name" style="flex:1;min-width:180px" value="${esc((SECTION.categories && SECTION.categories.pendingName) || '')}"><button class="btn sm primary">${I.plus} Add</button></form>`,
       'Turned-off categories disappear from the list when entering expenses, but past entries keep them. Renaming never changes past entries unless you choose to.')}
     ${group('Rules', srow('Fixed categories only', 'New entries must use a category from these lists. Turn off to allow typing a new category while entering (it’s added here automatically).',
       `<button class="switch" role="switch" id="ctFixed" aria-checked="${!!d.fixed}" aria-label="Fixed categories only"></button>`))}`;
@@ -554,8 +567,10 @@ SECTION.categories = {
     const find = id => { for (const c of d.categories){ if (c.id === id) return c; for (const sb of c.subs || []) if (sb.id === id) return {...sb, parent: c}; } };
     const reload = () => { S.meta = {}; render(); };
     $('#ctScope').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ C.scope = b.dataset.v; render(); } });
+    // Keep a name typed while the list re-renders (e.g. right after switching Plot/General).
+    $('#ctName').oninput = e => { C.pendingName = e.target.value; };
     $('#ctAdd').onsubmit = async e => { e.preventDefault(); const n = $('#ctName').value.trim(); if (!n) return $('#ctName').focus();
-      try { await api('categories/manage/add', {method:'POST', body: JSON.stringify({scope: C.scope, name: n})}); toast({text: `“${n}” added`}); reload(); setTimeout(() => $('#ctName')?.focus(), 50); } catch(err){ toast({text: err.message, err: true}); } };
+      try { await api('categories/manage/add', {method:'POST', body: JSON.stringify({scope: C.scope, name: n})}); C.pendingName = ''; toast({text: `“${n}” added`}); reload(); setTimeout(() => $('#ctName')?.focus(), 50); } catch(err){ toast({text: err.message, err: true}); } };
     $('#ctFixed').onclick = async e => { const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
       K.prefs = await api('prefs/set', {method:'POST', body: JSON.stringify({entry: {fixed_categories: on}})}); K.info.prefs = K.prefs; toast({text: on ? 'Only listed categories can be used' : 'New categories can be typed while entering'}); reload(); };
     $$('.cat-row').forEach(rw => { const c = find(rw.dataset.cid);
