@@ -561,3 +561,7 @@
 ### P02-M02-N03 — evidence commit cf0934b861b35c4aaf39fe6ee53672ef88df306d
 - OpenCode independent read-only native vs browser-only state classification; runtime/device SKIP(Codex/owner); release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M02/P02-M02-N03.md
+
+### P02-M02-N04 — evidence commit 583fda550d01e2e865421680fda45799dd75c7cf
+- OpenCode independent read-only Android route/gesture map; native/device/visual SKIP(Codex/owner); release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M02/P02-M02-N04.md
