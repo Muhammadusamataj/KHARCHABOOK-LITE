@@ -609,3 +609,7 @@
 ### P02-M05-N03 — evidence commit 8bc43409b39240fff89ece9ffb8ea660d8497778
 - OpenCode executed real extracted visibleRows/paintTable on 1800 synthetic rows; UI timing SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N03.md
+
+### P02-M05-N04 — evidence commit 7ca66da157d24f69bf590c1068ce8cb3e29a171a
+- OpenCode read-only WCAG contrast computation and keyboard source inventory; UI/device SKIP; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N04.md
