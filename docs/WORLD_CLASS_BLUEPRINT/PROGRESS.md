@@ -397,3 +397,7 @@
 
 ### P01-M10-N03 — IN_PROGRESS 2026-11-24T05:47:49Z
 - Claimed scoped browser register, payables, backup and export E2E rerun on source SHA d4e91ef4f1953327974bab319a6ddeb0d39d7562; no source/UI/UX or release action.
+
+### P01-M10-N03 — evidence commit df3a7f87eca3ffde40d4bba94241a96a05b6da46
+- Browser register/payables/backup/export Edge suites PASS (4/4); focused export/backup 13 passed with 1 honest V1-source SKIP; harness import FAIL retained and corrected PASS; no source/UI/UX change
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N03.md
