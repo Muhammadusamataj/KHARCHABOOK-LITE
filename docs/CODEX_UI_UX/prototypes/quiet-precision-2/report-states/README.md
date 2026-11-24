@@ -25,3 +25,5 @@ The pinned product uses `#rpLedger`, `#rpPeriod`, `#rpFrom`, `#rpTo` and `#rpFig
 | General, December | Rs 12,000 | Rs 0 | Rs 12,000 |
 
 [Per-case results](results.json) · [Playwright harness](check.cjs). This design is preparatory evidence. P03-M09-N03 remains TODO, and approved changes will require the existing production gates.
+
+[Current Windows renderer evidence](../../../P02_WINDOWS_REPORT_PERIOD_EVIDENCE.md) confirms the valid-period figures and records UX-07 validation and UX-08 keyboard focus findings. The PDF/Excel request wiring passed using intercepted routes.

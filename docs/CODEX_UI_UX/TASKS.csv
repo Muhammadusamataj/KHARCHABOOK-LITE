@@ -43,7 +43,7 @@
 "P02-M11-N02","P02-M11-N01","Find horizontal overflows and sticky nav clashes.","TODO","Requires browser runtime at the specified widths.","",""
 "P02-M11-N03","P02-M11-N02","Verify Save/Cancel and sync indicators reachable.","TODO","Requires browser runtime at the specified widths.","",""
 "P02-M11-N04","P02-M11-N03","Capture reproducible viewport screenshots.","TODO","Requires browser runtime at the specified widths.","",""
-"P02-M12-N01","P02-M11-N04","Test Tab, Shift+Tab, Enter, Escape, shortcuts.","TODO","Source lead UX-02 in P02_SOURCE_BASELINE.md; browser, TalkBack and hardware evidence pending.","",""
+"P02-M12-N01","P02-M11-N04","Test Tab, Shift+Tab, Enter, Escape, shortcuts.","TODO","Source lead UX-02 in P02_SOURCE_BASELINE.md; browser, TalkBack and hardware evidence pending. UX-08 report selector focus lost in eight Chromium configurations; see P02_WINDOWS_REPORT_PERIOD_EVIDENCE.md.","",""
 "P02-M12-N02","P02-M12-N01","Check screen reader labels and modal focus return.","TODO","P02_UX04_DIRTY_BACK.md: 8 browser Back failures with retained drafts; 6 dismissals left focus on body; 2 user-triggered saves written only to originating register. UX-05: 22 invalid submissions blocked; 12 full-editor feedback gaps in P02_UX05_EXPENSE_VALIDATION.md.","Preparatory Windows evidence; screen-reader and Android TalkBack coverage pending.","cc75afdf5aee67740eff6682d4bf28c829d32ca8"
 "P02-M12-N03","P02-M12-N02","Check mobile touch targets and double-tap risk.","TODO","Source lead UX-02 in P02_SOURCE_BASELINE.md; browser, TalkBack and hardware evidence pending.","",""
 "P02-M12-N04","P02-M12-N03","Log exact failures with risk ranking.","TODO","Source lead UX-02 in P02_SOURCE_BASELINE.md; browser, TalkBack and hardware evidence pending.","",""
