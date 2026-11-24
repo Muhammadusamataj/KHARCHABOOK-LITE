@@ -341,3 +341,7 @@
 ### P01-M07-N02 — evidence commit 8736a3e82fa426013a3bea4b52e3b3f04de40602
 - full period xlsx amounts carry row identity 1000 plus 11000 equals 12000 pdf receipt markers 2 vs 1 nonmutating
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N02.md
+
+### P01-M07-N03 — evidence commit 8f6a1b24bc9c25b60ce6c5c1f3dade5e375a7c33
+- general plot route xlsx equal sheet bytes exact headers widths freeze orientation receipts layout unchanged V1 skip
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N03.md
