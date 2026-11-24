@@ -329,3 +329,7 @@
 ### P01-M06-N03 — evidence commit 1a69433e1c0af32e1f10d5d587d833f001f8c03e
 - same sha replay one stored file zip dedup across settle archive attachment 404 backup refusal notice export dedicated notice SKIP
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N03.md
+
+### P01-M06-N04 — evidence commit f8f6aadf1a3e2dd98197c93bda24c15dac0b87de
+- four formats jpg png pdf zip stored served bytes equal size traceable names zip stored no recompression
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N04.md

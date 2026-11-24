@@ -80,7 +80,7 @@
 - [x] **P01-M06-N01:** Export unpaid/partial/archived synthetic bills. Dependency: `P01-M05-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N01.md`.
 - [x] **P01-M06-N02:** Check invoice-date range boundaries. Dependency: `P01-M06-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N02.md`.
 - [x] **P01-M06-N03:** Check immutable SHA dedup and missing notices. Dependency: `P01-M06-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N03.md`.
-- [ ] **P01-M06-N04:** Verify exported files equal stored bytes. Dependency: `P01-M06-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N04.md`.
+- [x] **P01-M06-N04:** Verify exported files equal stored bytes. Dependency: `P01-M06-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 
