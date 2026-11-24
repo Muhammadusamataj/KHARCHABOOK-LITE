@@ -235,7 +235,7 @@
 
 - [x] **P01-M18-N01:** Record each real completion/blocker and commit. Dependency: `P01-M17-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N01.md`.
 - [x] **P01-M18-N02:** Review no live-data impact and finance invariants. Dependency: `P01-M18-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N02.md`.
-- [ ] **P01-M18-N03:** Separate owner-run phone and accountant external gates. Dependency: `P01-M18-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N03.md`.
+- [x] **P01-M18-N03:** Separate owner-run phone and accountant external gates. Dependency: `P01-M18-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N03.md`.
 - [ ] **P01-M18-N04:** Publish Roman Urdu next safe action. Dependency: `P01-M18-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.

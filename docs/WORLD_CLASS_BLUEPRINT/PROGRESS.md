@@ -525,3 +525,7 @@
 ### P01-M18-N02 — evidence commit 2c91514577de0dd6b4a982a19c997e7066a0af72
 - read-only no-live-data and finance-invariant review PASS; protected paths untouched; source clean; NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N02.md
+
+### P01-M18-N03 — evidence commit 11b27f86e31b2114414e9df8636b2ff9959198ca
+- owner phone and accountant external gates separated from OpenCode work; device/accountant not self-certified; NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N03.md
