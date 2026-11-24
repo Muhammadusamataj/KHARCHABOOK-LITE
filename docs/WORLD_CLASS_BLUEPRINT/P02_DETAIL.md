@@ -26,7 +26,7 @@
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
 - [x] **P02-M02-N01:** Enumerate Home, ledger, add, details, settings, finance views. Dependency: `P02-M01-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M02/P02-M02-N01.md`.
-- [ ] **P02-M02-N02:** Map pairing, camera, update and conflict sheets. Dependency: `P02-M02-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M02/P02-M02-N02.md`.
+- [x] **P02-M02-N02:** Map pairing, camera, update and conflict sheets. Dependency: `P02-M02-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M02/P02-M02-N02.md`.
 - [ ] **P02-M02-N03:** Classify native vs browser-only states. Dependency: `P02-M02-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M02/P02-M02-N03.md`.
 - [ ] **P02-M02-N04:** Capture current route/gesture map. Dependency: `P02-M02-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M02/P02-M02-N04.md`.
 
