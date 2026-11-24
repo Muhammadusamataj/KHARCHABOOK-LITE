@@ -665,3 +665,7 @@
 ### P02-M09-N01 — evidence commit 82a69cd67fada494340beabcc8d434f011d1d5bd
 - OpenCode inventoried real CSS typography from source: Inter variable 100-900 local woff2, 40 sizes/25 weights, hierarchy hero64>metric38>title36>body14>caption10.5, tabular-nums + overflow-wrap:anywhere on critical numbers; .metric nowrap@<=860px clip candidate logged for N02/N04; 28 checks/0 failures; render SKIP/BLOCKED_ENV; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N01.md
+
+### P02-M09-N02 — evidence commit ae439ca080893c6b13e62146d671061decdfff52
+- OpenCode executed real money/moneyParts/signed/qtyFmt/esc helpers in Node VM: PKR million/billion grouping correct, long title escaped, tabular-digit + anti-clip CSS anchors verified; N01 nowrap candidate still logged; 26 checks/0 failures; render SKIP/BLOCKED_ENV; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N02.md
