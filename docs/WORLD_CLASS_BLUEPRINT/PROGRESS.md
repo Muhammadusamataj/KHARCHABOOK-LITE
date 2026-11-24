@@ -689,3 +689,7 @@
 ### P02-M10-N03 — evidence commit e736fe86357957449b807f7a771fdbe8e8e7c0ea
 - OpenCode source-backed WCAG 2.4.7/1.4.11 audit: focus tokens light+dark, final solid 2px accent outline, input focus, disabled states (CSS + async toggles + aria-label), JS focus management; measured non-text focus-outline contrast light 5.18:1 dark 6.57:1 viewer 10.63:1 (all >=3:1); 21 checks/0 failures; rendered/keyboard SKIP/BLOCKED_ENV; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N03.md
+
+### P02-M10-N04 — evidence commit 64eecb5a799ea34a3b7fb24d66c97f442a7e1d14
+- OpenCode recorded token-level remediation register from real CSS: 9 choices (separate accent-text/on-accent, theme danger/success/focus, QP bg override, dark warn override); measured 18 token pairs all >=AA 4.5 (min dark danger 4.99); HONEST OPEN finding hardcoded light warn chip #a56a00 composited 3.893:1 below AA (Codex P02 visual owner, not self-fixed); 28 checks/0 failures; render SKIP/BLOCKED_ENV; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N04.md
