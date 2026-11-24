@@ -541,3 +541,7 @@
 ### P02-M01-N02 — evidence commit 9014017326cdac742471fe8022572b6cce087646
 - OpenCode independent read-only menus/fields/shortcuts/back-path audit; Codex UX stream separate; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N02.md
+
+### P02-M01-N03 — evidence commit 9729963494e496569b4f27f9be04797b96846b07
+- OpenCode independent read-only empty/populated/dense/error state renderer audit; visual capture SKIP(Codex); release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N03.md
