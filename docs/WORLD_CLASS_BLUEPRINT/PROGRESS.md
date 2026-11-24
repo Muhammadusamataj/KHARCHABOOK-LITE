@@ -425,3 +425,7 @@
 ### P01-M12-N01 — evidence commit 358406351b7b686b266a95b50b94a31d37f6e39f
 - Owner-run test preparation only: exact 5-step phone-to-PC test plus expected-unchanged-backup invariant rehearsed on disposable J: fixture, exit 0 RESULT PASS, guard PASS; pre-test backup SHA byte-identical after verify and second save, post-test differs; no device/live data/owner signoff claimed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N01.md
+
+### P01-M12-N02 — evidence commit 04688dd4ad8c6ecd1c60170ad6569b3246075040
+- Owner permission request action complete: Roman Urdu [OPENCODE] request posted and API-confirmed on Issue #91 issuecomment-7124489852 2026-11-24T06:58:57Z; no permission granted, no device/ADB action, no owner signoff claimed; N03/N04 remain owner-gated
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N02.md

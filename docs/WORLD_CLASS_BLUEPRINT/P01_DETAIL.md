@@ -156,7 +156,7 @@
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
 - [x] **P01-M12-N01:** Prepare exact test and expected unchanged backup. Dependency: `P01-M11-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N01.md`.
-- [ ] **P01-M12-N02:** Request owner permission before production-phone entry. Dependency: `P01-M12-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N02.md`.
+- [x] **P01-M12-N02:** Request owner permission before production-phone entry. Dependency: `P01-M12-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N02.md`.
 - [ ] **P01-M12-N03:** If approved verify one Windows source row and voucher. Dependency: `P01-M12-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N03.md`.
 - [ ] **P01-M12-N04:** Record phone/Windows proof or BLOCKED_OWNER. Dependency: `P01-M12-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N04.md`.
 
