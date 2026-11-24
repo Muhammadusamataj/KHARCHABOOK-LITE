@@ -441,3 +441,7 @@
 ### P01-M13-N01 — evidence commit 757aa06c104875cacf6ae8b7586b902e80480227
 - Repeat same synthetic sync 3x on disposable J: fixture: 16/16 PASS exit 0 guard PASS; row counts Plot 3/Home 1 stable, totals 182000/3250, history/sync_ops 4, all replays replayed=True, second pull no changes; harness id-format FAIL retained+corrected; no device proof claimed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N01.md
+
+### P01-M13-N02 — evidence commit 519c1bf97e6a5d7366d593df7ff4862b38f4c358
+- Disconnect lost-reply and retry with same op_ids: 15/15 PASS exit 0 guard PASS; full batch retry all replayed no duplicate, partial 3-of-5 retry first3 replayed last2 new 9 rows/9 unique/9 history/9 ops totals 109066, final retry all replayed snapshot identical; no device proof claimed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N02.md
