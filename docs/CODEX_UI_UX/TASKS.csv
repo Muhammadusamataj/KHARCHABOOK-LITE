@@ -133,7 +133,7 @@
 "P03-M15-N04","P03-M15-N03","Label browser prototype vs real device.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M16-N01","P03-M15-N04","Write props/states/interaction docs for each component.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M16-N02","P03-M16-N01","Link source selectors and regression test IDs.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
-"P03-M16-N03","P03-M16-N02","Write accessibility and responsive expected results.","TODO","Workflow prototype ACCESSIBILITY_CHECKS.md and FOCUS_ZOOM_CHECKS.md: 56 standard/reflow cases and 28 final CSS zoom cases with uniform 3 px focus on 122 stops.","Provisional evidence; formal P03 and native accessibility acceptance remain pending.","b658e69d7838d8c9f231cd7151ce06a476b9290c"
+"P03-M16-N03","P03-M16-N02","Write accessibility and responsive expected results.","TODO","Workflow prototype evidence: contrast/reflow, CSS zoom/focus, and SEMANTICS_CHECKS.md (22/28 baseline; 28/28 after naming and scoping tables).","Provisional evidence; formal P03 and native accessibility acceptance remain pending.","bb014af021c65c9e60e860acd1db245fdce59acf"
 "P03-M16-N04","P03-M16-N03","Document minimal patch and revert strategy.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M17-N01","P03-M16-N04","Review user value and screen comparisons.","TODO","Requires reviewable exact designs and recorded owner approval.","",""
 "P03-M17-N02","P03-M17-N01","Obtain explicit approval for route/label/behavior changes.","TODO","Requires reviewable exact designs and recorded owner approval.","",""
