@@ -31,3 +31,5 @@ Actual PDF generation, XLSX bytes, downloads on disk, printing, server handling 
 Propose linked date-order validation and a consistent inactive state for export and summary while the custom period is reversed. Restore focus to the named Register field after the report rerenders. Preserve the signed arithmetic, valid zero-entry periods, supported open-ended dates, export parameters and formats. P02-M12-N01 and P03-M09-N03 remain TODO under their formal dependencies. [Provisional statement design](prototypes/quiet-precision-2/report-states/README.md)
 
 The linked report design now demonstrates disabling the three statement actions for reversed dates, preserving valid open-ended ranges and retaining Register focus. These are prototype behaviors with synthetic data.
+
+[Application output follow-up](P02_WINDOWS_REPORT_EXPORT_OUTPUT.md) verifies actual PDF and XLSX bytes and reproduces reversed-period acceptance in both formats.

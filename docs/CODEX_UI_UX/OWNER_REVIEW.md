@@ -4,6 +4,8 @@
 
 ## Review the designs
 
+[P02 audit closeout checkpoint](P02_AUDIT_CLOSEOUT.md) links all 72 nano states and the device gate. [Actual report file output](P02_WINDOWS_REPORT_EXPORT_OUTPUT.md) shows UX-07 in PDF and XLSX.
+
 - [Multi-line voucher preview](prototypes/quiet-precision-2/voucher/README.md). Plot and General variants with 16 synthetic Chromium checks and four light/dark captures.
 - [Initial desktop and Android Home gallery](prototypes/quiet-precision-2/README.md). Five views and ten light/dark renders.
 - [Windows report states](prototypes/quiet-precision-2/report-states/README.md). Compare empty and no-result statements while preserving date period and brought-forward figures. [Pinned report audit](P02_WINDOWS_REPORT_PERIOD_EVIDENCE.md) reproduces reversed-date and register-focus issues. The updated design links date errors to both fields, disables statement actions for reversed ranges and keeps focus on Register after a change.
