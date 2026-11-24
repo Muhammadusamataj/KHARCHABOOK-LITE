@@ -93,7 +93,7 @@
 "P03-M05-N04","P03-M05-N03","Specify reduced-transparency/high-contrast fallback.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M06-N01","P03-M05-N04","Enumerate existing destinations and shortcut keys.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M06-N02","P03-M06-N01","Sketch new grouping in both platforms.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
-"P03-M06-N03","P03-M06-N02","Simulate Back/focus and discoverability tasks.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
+"P03-M06-N03","P03-M06-N02","Simulate Back/focus and discoverability tasks.","TODO","UX-04 provisional Back and focus prototype; 8 Chromium cases. See prototypes/quiet-precision-2/dirty-back/README.md.","Independent prototype evidence; formal acceptance dependencies and owner decision remain open.","8e3dd43105fafebcb7811a5b35a23c8d3482dbc9"
 "P03-M06-N04","P03-M06-N03","Flag relocation/renaming as owner decision.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M07-N01","P03-M06-N04","Specify verified values, date period, source and last sync.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
 "P03-M07-N02","P03-M07-N01","Define empty, unknown, stale and review states.","TODO","P02 exit and upstream gate unverified; design deliverable pending.","",""
