@@ -25,3 +25,5 @@ Opened the visible Add button with Enter after Playwright focused it, inspected 
 | Trial Balance help | Both themes rendered the all-clear wording identified by UX-03. Its effect on user interpretation remains provisional. |
 
 Coverage is partial for P02-M07, M10, M11 and M12. The screen inventory still needs General register capture, accounting states, errors, the full modal matrix, keyboard tab order and zoom, and Android renderer/native evidence. Android system Back and TalkBack reproduction for UX-01 and UX-02 is `BLOCKED_ENV` until an authorized disposable physical device is available. No production financial data, production installation or signing assets were used.
+
+[Windows report typography evidence](P02_WINDOWS_REPORT_TYPOGRAPHY.md) adds long-label truncation, effective-width reflow and tabular numeral measurements for the report builder.

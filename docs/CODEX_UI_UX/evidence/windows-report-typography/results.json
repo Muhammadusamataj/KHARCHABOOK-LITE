@@ -1,0 +1,2237 @@
+{
+  "summary": {
+    "engine": "Chromium 159.0.8154.6",
+    "checks": 56,
+    "pass": 44,
+    "fail": 12,
+    "externalRequests": 0
+  },
+  "results": [
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 211,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": null
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "documentWidth": 320
+      },
+      "actual": {
+        "documentWidth": 320,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "29px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "32.48px",
+            "fontVariantNumeric": "normal",
+            "width": 287,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 254,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 211,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": null
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "documentWidth": 320
+      },
+      "actual": {
+        "documentWidth": 320,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "29px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "32.48px",
+            "fontVariantNumeric": "normal",
+            "width": 287,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 254,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 275,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": null
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "documentWidth": 384
+      },
+      "actual": {
+        "documentWidth": 384,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "29px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "32.48px",
+            "fontVariantNumeric": "normal",
+            "width": 351,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 287,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 275,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": null
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "documentWidth": 384
+      },
+      "actual": {
+        "documentWidth": 384,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "29px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "32.48px",
+            "fontVariantNumeric": "normal",
+            "width": 351,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 287,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 371,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": "report-long-label-480-light.jpg"
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "documentWidth": 480
+      },
+      "actual": {
+        "documentWidth": 480,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "29px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "32.48px",
+            "fontVariantNumeric": "normal",
+            "width": 447,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 287,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 371,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": "report-long-label-480-dark.jpg"
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "documentWidth": 480
+      },
+      "actual": {
+        "documentWidth": 480,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "29px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "32.48px",
+            "fontVariantNumeric": "normal",
+            "width": 447,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 287,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 531,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": true
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "documentWidth": 640
+      },
+      "actual": {
+        "documentWidth": 640,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "29px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "32.48px",
+            "fontVariantNumeric": "normal",
+            "width": 504,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 287,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 531,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": true
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "documentWidth": 640
+      },
+      "actual": {
+        "documentWidth": 640,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "29px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "32.48px",
+            "fontVariantNumeric": "normal",
+            "width": 504,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 287,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 273,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": null
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "documentWidth": 768
+      },
+      "actual": {
+        "documentWidth": 768,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "29px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "32.48px",
+            "fontVariantNumeric": "normal",
+            "width": 504,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 676,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 273,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": null
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "documentWidth": 768
+      },
+      "actual": {
+        "documentWidth": 768,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "29px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "32.48px",
+            "fontVariantNumeric": "normal",
+            "width": 504,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 676,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 306,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": "report-long-label-1280-light.jpg"
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "documentWidth": 1280
+      },
+      "actual": {
+        "documentWidth": 1280,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "38.4px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "43.008px",
+            "fontVariantNumeric": "normal",
+            "width": 504,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 349,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 306,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": "report-long-label-1280-dark.jpg"
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "documentWidth": 1280
+      },
+      "actual": {
+        "documentWidth": 1280,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "38.4px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "43.008px",
+            "fontVariantNumeric": "normal",
+            "width": 504,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 349,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 306,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": null
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": {
+        "documentWidth": 1440
+      },
+      "actual": {
+        "documentWidth": 1440,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "39px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "43.68px",
+            "fontVariantNumeric": "normal",
+            "width": 504,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 349,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "mixed-language-register-label-fit",
+      "selector": "#rpLedger",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "labelFits": true
+      },
+      "actual": {
+        "value": "Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ",
+        "textWidth": 509,
+        "contentWidth": 306,
+        "fontSize": "14px",
+        "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "labelFits": false
+      },
+      "status": "FAIL",
+      "screenshot": null
+    },
+    {
+      "id": "large-rupee-figures",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "insideViewport": true
+      },
+      "actual": {
+        "amounts": [
+          "Rs 987,654,321",
+          "Rs 24,691,356",
+          "Rs 1,012,345,677"
+        ],
+        "figures": [
+          {
+            "text": "Rs 987,654,321",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 100,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 24,691,356",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 92,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          },
+          {
+            "text": "Rs 1,012,345,677",
+            "fontSize": "13px",
+            "fontWeight": "600",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "18.85px",
+            "fontVariantNumeric": "tabular-nums",
+            "width": 112,
+            "insideViewport": true,
+            "narrowDigitsPx": 83,
+            "wideDigitsPx": 83
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "tabular-digits",
+      "selector": "#rpFigs b",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "equalDigitWidths": true
+      },
+      "actual": [
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        },
+        {
+          "narrowDigitsPx": 83,
+          "wideDigitsPx": 83
+        }
+      ],
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "report-typography-reflow",
+      "selector": "html, h1.title, .report-side h2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": {
+        "documentWidth": 1440
+      },
+      "actual": {
+        "documentWidth": 1440,
+        "title": [
+          {
+            "text": "Reports.",
+            "fontSize": "39px",
+            "fontWeight": "730",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "43.68px",
+            "fontVariantNumeric": "normal",
+            "width": 504,
+            "insideViewport": true
+          }
+        ],
+        "sectionHeading": [
+          {
+            "text": "Prepare a statement",
+            "fontSize": "20px",
+            "fontWeight": "720",
+            "fontFamily": "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI Variable Text\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "lineHeight": "29px",
+            "fontVariantNumeric": "normal",
+            "width": 349,
+            "insideViewport": true
+          }
+        ]
+      },
+      "status": "PASS",
+      "screenshot": null
+    }
+  ]
+}

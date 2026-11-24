@@ -7,10 +7,63 @@ const source = '93eaff01960aaf100a8b33d3d899e3c8eacf5a22';
 const staticDir = path.resolve(process.argv[2]);
 const output = process.argv[3];
 const root = 'http://127.0.0.1:19724';
-const ledgers = [{id:'plot',name:'Synthetic Plot',type:'plot',opening:50000},{id:'general',name:'Synthetic General',type:'general',opening:12000}];
-const items = [['2026-10-10','Site preparation',12800,'expense'],['2026-11-04','Cement delivery',38400,'expense'],['2026-11-10','Transport to site',7600,'expense'],['2026-11-21','Materials returned',2500,'adjustment']].map(([date,description,amount,direction])=>({date,description,amount,direction}));
+const typography = process.argv[4] === '--typography';
+const longName = 'Synthetic Plot 08 · Foundation and retaining wall extension — تعمیراتی منصوبہ';
+const ledgers = [{id:'plot',name:typography?longName:'Synthetic Plot',type:'plot',opening:typography?987654321:50000},{id:'general',name:'Synthetic General',type:'general',opening:12000}];
+const rows = typography ? [['2026-11-10','Synthetic high-value expense',24691356,'expense']] : [['2026-10-10','Site preparation',12800,'expense'],['2026-11-04','Cement delivery',38400,'expense'],['2026-11-10','Transport to site',7600,'expense'],['2026-11-21','Materials returned',2500,'adjustment']];
+const items = rows.map(([date,description,amount,direction])=>({date,description,amount,direction}));
 const contentType={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
 fs.mkdirSync(output,{recursive:true});
+
+async function measureTypography(page, viewport, theme, results) {
+  await page.locator('#rpFigs b').last().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const reported = await page.locator('#rpFigs b').allTextContents();
+  const expected = ['Rs 987,654,321','Rs 24,691,356','Rs 1,012,345,677'];
+  assert.deepEqual(reported,expected);
+  const metrics = await page.evaluate(() => {
+    const select=document.querySelector('#rpLedger');
+    const canvas=document.createElement('canvas').getContext('2d');
+    const measure=(node,text)=>{
+      const style=getComputedStyle(node);
+      canvas.font=`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      return Math.ceil(canvas.measureText(text).width);
+    };
+    const renderedDigits=(node,text)=>{
+      const probe=document.createElement('span');
+      probe.style.cssText='position:absolute;visibility:hidden;white-space:nowrap';
+      probe.textContent=text;
+      node.append(probe);
+      const width=Number(probe.getBoundingClientRect().width.toFixed(2));
+      probe.remove();
+      return width;
+    };
+    const sample = (selector, checkDigits=false) => [...document.querySelectorAll(selector)].map(node=>{
+      const style=getComputedStyle(node), box=node.getBoundingClientRect();
+      const type={text:node.textContent.trim(),fontSize:style.fontSize,fontWeight:style.fontWeight,fontFamily:style.fontFamily,
+        lineHeight:style.lineHeight,fontVariantNumeric:style.fontVariantNumeric,width:Math.round(box.width),insideViewport:box.left>=0&&box.right<=innerWidth,
+      };
+      return checkDigits?{...type,narrowDigitsPx:renderedDigits(node,'1111111111'),wideDigitsPx:renderedDigits(node,'8888888888')}:type;
+    });
+    const style=getComputedStyle(select);
+    const textWidth=measure(select,select.selectedOptions[0].textContent);
+    const contentWidth=select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+    return {theme:document.documentElement.dataset.theme,documentWidth:document.documentElement.scrollWidth,
+      select:{value:select.selectedOptions[0].textContent,textWidth,contentWidth,fontSize:style.fontSize,fontFamily:style.fontFamily,labelFits:textWidth<=contentWidth},
+      title:sample('h1.title'),sectionHeading:sample('.report-side h2'),figures:sample('#rpFigs b',true)};
+  });
+  assert.equal(metrics.theme,theme);
+  let screenshot=null;
+  if([480,1280].includes(viewport.width)){
+    screenshot=`report-long-label-${viewport.width}-${theme}.jpg`;
+    await page.locator('.qp-report-side').screenshot({path:path.join(output,screenshot),type:'jpeg',quality:86,animations:'disabled'});
+  }
+  const add=(id,selector,expected,actual,pass,file=null)=>results.push({id,selector,source,viewport,theme,expected,actual,status:pass?'PASS':'FAIL',screenshot:file});
+  add('mixed-language-register-label-fit','#rpLedger',{labelFits:true},metrics.select,metrics.select.labelFits,screenshot);
+  add('large-rupee-figures','#rpFigs b',{amounts:expected,insideViewport:true},{amounts:reported,figures:metrics.figures},metrics.figures.every(item=>item.insideViewport));
+  add('tabular-digits','#rpFigs b',{equalDigitWidths:true},metrics.figures.map(({narrowDigitsPx,wideDigitsPx})=>({narrowDigitsPx,wideDigitsPx})),metrics.figures.every(item=>item.narrowDigitsPx===item.wideDigitsPx));
+  add('report-typography-reflow','html, h1.title, .report-side h2',{documentWidth:viewport.width},{documentWidth:metrics.documentWidth,title:metrics.title,sectionHeading:metrics.sectionHeading},metrics.documentWidth===viewport.width);
+}
 
 async function audit(browser,width,theme,results) {
   const viewport={width,height:900};
@@ -62,6 +115,12 @@ async function audit(browser,width,theme,results) {
   const record=(id,selector,expected,actual,pass=true,screenshot=null)=>results.push({id,source,viewport,theme,selector,expected,actual,status:pass?'PASS':'FAIL',screenshot});
   try {
     await page.goto(`${root}/?view=report&id=plot`);
+    if(typography){
+      await measureTypography(page,viewport,theme,results);
+      assert.deepEqual(unexpected,[]);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     await waitTotal('106,300');
     assert.deepEqual((await figures()).amounts,['Rs 50,000','Rs 56,300','Rs 106,300']);
     await get('rpPeriod').selectOption('custom');
@@ -117,7 +176,8 @@ async function audit(browser,width,theme,results) {
 (async()=>{
   const browser=await chromium.launch(),results=[];
   try {
-    for(const width of [480,768,1280,1440])for(const theme of ['light','dark'])await audit(browser,width,theme,results);
+    const widths=typography?[320,384,480,640,768,1280,1440]:[480,768,1280,1440];
+    for(const width of widths)for(const theme of ['light','dark'])await audit(browser,width,theme,results);
     const pass=results.filter(r=>r.status==='PASS').length;
     const summary={engine:`Chromium ${browser.version()}`,checks:results.length,pass,fail:results.length-pass,externalRequests:0};
     fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({summary,results},null,2)+'\n');
