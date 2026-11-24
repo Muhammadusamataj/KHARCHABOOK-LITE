@@ -517,3 +517,7 @@
 ### P01-M17-N04 — evidence commit ad9b051f349f9d0adac0e2aeaeb2dbb534ca9349
 - read-only publish decision PASS with NO_GO; publish SKIP BLOCKED_OWNER; 13/13 gate checks exit 0; no sign/publish/install/feed consumption
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N04.md
+
+### P01-M18-N01 — evidence commit e508a4835685aaf977bf6ffcfbe96c4be068f067
+- real completion/blocker inventory recorded; P01 68/72 VERIFIED; EVIDENCE_MISSING=0; no fake 100 percent; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N01.md
