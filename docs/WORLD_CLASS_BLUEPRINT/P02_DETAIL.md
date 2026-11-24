@@ -54,7 +54,7 @@
 - [x] **P02-M04-N01:** Create multi-line shared-voucher fixture. Dependency: `P02-M03-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M04/P02-M04-N01.md`.
 - [x] **P02-M04-N02:** Find original by exact V# and open attachment. Dependency: `P02-M04-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M04/P02-M04-N02.md`.
 - [x] **P02-M04-N03:** Check quantity/unit/rate basis and discounts. Dependency: `P02-M04-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M04/P02-M04-N03.md`.
-- [ ] **P02-M04-N04:** Record friction and baseline behavior. Dependency: `P02-M04-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M04/P02-M04-N04.md`.
+- [x] **P02-M04-N04:** Record friction and baseline behavior. Dependency: `P02-M04-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M04/P02-M04-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 

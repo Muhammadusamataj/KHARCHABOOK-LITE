@@ -593,3 +593,7 @@
 ### P02-M04-N03 — evidence commit d1a9707772a80736150a7d5c6fe004db05ad49dc
 - OpenCode independent read-only quantity unit rate basis and discount audit; UI/device SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M04/P02-M04-N03.md
+
+### P02-M04-N04 — evidence commit be470c706c654ecc6e25da033b91429ae4680279
+- OpenCode independent read-only friction and baseline source audit; measured UI/device SKIP; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M04/P02-M04-N04.md
