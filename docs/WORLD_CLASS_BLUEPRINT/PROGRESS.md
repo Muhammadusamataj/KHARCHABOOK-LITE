@@ -625,3 +625,7 @@
 ### P02-M06-N03 — evidence commit b54d6e86f33e507865155c3e32999b414bd35ce3
 - OpenCode executed real auditSourceLabel/auditActionChip in Node VM and real insights_snapshot._flags/plain in Python; 47 checks/0 failures; review/stale provenance honest; UI/accountant/device SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N03.md
+
+### P02-M06-N04 — evidence commit f6955910508bf6dda6ef640def3174d21c60db4f
+- OpenCode audited 20 plain-language alternatives anchored to real accounting.js/app.js/insights_snapshot strings; 85 checks/0 failures; truth qualifiers preserved; no UI code changed; documentation only for Codex P04; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N04.md

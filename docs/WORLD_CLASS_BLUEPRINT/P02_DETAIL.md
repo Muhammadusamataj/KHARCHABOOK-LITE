@@ -80,7 +80,7 @@
 - [x] **P02-M06-N01:** Check non-accountant meanings and unclear labels. Dependency: `P02-M05-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N01.md`.
 - [x] **P02-M06-N02:** Verify zero vs unknown, unpaid vs partial meanings. Dependency: `P02-M06-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N02.md`.
 - [x] **P02-M06-N03:** Check review and stale provenance clarity. Dependency: `P02-M06-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N03.md`.
-- [ ] **P02-M06-N04:** Document plain-language alternatives only. Dependency: `P02-M06-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N04.md`.
+- [x] **P02-M06-N04:** Document plain-language alternatives only. Dependency: `P02-M06-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 
