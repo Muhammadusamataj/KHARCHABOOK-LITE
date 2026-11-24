@@ -321,3 +321,7 @@
 ### P01-M06-N01 — evidence commit 9ec01596b1cca174bedcb3a34e82e03ea65055a3
 - unpaid bill owned partial payment owned archived bill receipts all exported once sha dedup zip bytes equal stored served bill states truthful
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N01.md
+
+### P01-M06-N02 — evidence commit 118065fe61a53aa96fa818351d6fbbe150da3c01
+- invoice date inclusive lower upper bounds one sided inverted ranges no leak sha dedup post payment entry date observation
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M06/P01-M06-N02.md
