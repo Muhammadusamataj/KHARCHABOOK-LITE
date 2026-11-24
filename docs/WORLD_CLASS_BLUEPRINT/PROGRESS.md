@@ -685,3 +685,7 @@
 ### P02-M10-N02 — evidence commit 5d52fce5eb528d57cc9723896bbfb126961facce
 - OpenCode ran source-backed WCAG 1.4.1 audit: every status tone in receivables/payables/credits/bankrecon/import/accounting/cashbank carries text label and/or icon (Needs review/Unpaid/Paid/Active/Invalid), not color alone; 23 checks/0 failures; one harness wrong-file fail found, fixed and re-run; render/AT SKIP/BLOCKED_ENV; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N02.md
+
+### P02-M10-N03 — evidence commit e736fe86357957449b807f7a771fdbe8e8e7c0ea
+- OpenCode source-backed WCAG 2.4.7/1.4.11 audit: focus tokens light+dark, final solid 2px accent outline, input focus, disabled states (CSS + async toggles + aria-label), JS focus management; measured non-text focus-outline contrast light 5.18:1 dark 6.57:1 viewer 10.63:1 (all >=3:1); 21 checks/0 failures; rendered/keyboard SKIP/BLOCKED_ENV; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N03.md
