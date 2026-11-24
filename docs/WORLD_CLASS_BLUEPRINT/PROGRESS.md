@@ -345,3 +345,7 @@
 ### P01-M07-N03 — evidence commit 8f6a1b24bc9c25b60ce6c5c1f3dade5e375a7c33
 - general plot route xlsx equal sheet bytes exact headers widths freeze orientation receipts layout unchanged V1 skip
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N03.md
+
+### P01-M07-N04 — evidence commit 61e472cfc43edac66a17f999b3b383259376cfed
+- 26 export report routes strict zero table disk changes cold lazy proposals integrity fk original rows receipt bytes immutable 6 tests
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M07/P01-M07-N04.md
