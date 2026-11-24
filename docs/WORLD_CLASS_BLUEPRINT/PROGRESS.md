@@ -613,3 +613,7 @@
 ### P02-M05-N04 — evidence commit 7ca66da157d24f69bf590c1068ce8cb3e29a171a
 - OpenCode read-only WCAG contrast computation and keyboard source inventory; UI/device SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N04.md
+
+### P02-M06-N01 — evidence commit a513cfa9cb3e776ba2c4152e46e8b3ed7a71c026
+- OpenCode executed real extracted accounting terminology constants/functions and summary scope in Node VM; 59 checks/0 failures; no fabricated meaning; UI/accountant/device SKIP; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M06/P02-M06-N01.md
