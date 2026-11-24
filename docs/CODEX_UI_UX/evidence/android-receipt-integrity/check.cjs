@@ -8,6 +8,7 @@ const { build } = require(path.join(modules,'esbuild'));
 const source = '93eaff01960aaf100a8b33d3d899e3c8eacf5a22';
 const sourceDir = path.resolve(process.argv[2]);
 const output = process.argv[3];
+const closeOnly = process.argv[4] === '--close';
 const root = 'http://127.0.0.1:19721';
 fs.mkdirSync(output,{recursive:true});
 
@@ -52,7 +53,7 @@ async function boot(page, response, requests) {
     altered[altered.length - 9] ^= 1;
     const metadata = id => ({id,name:`synthetic-${id}.png`,mime:'image/png',size:raw.length,sha256:digest});
     const calls = [];
-    window.__receiptFixture = { ids:[], calls, data, requests:0 };
+    window.__receiptFixture = { ids:[], calls, data };
     engine.requestFile = async (method,args) => {
       calls.push({method,args});
       if (method !== 'files_list') throw Error('Unexpected fixture method.');
@@ -62,11 +63,77 @@ async function boot(page, response, requests) {
       calls.push({method,args});
       if (method !== 'file_chunk') throw Error('Unexpected fixture method.');
       if (args.id === 'offline') throw Error('Synthetic Windows connection unavailable.');
+      if (args.id === 'delayed') await new Promise(resolve => { window.__receiptFixture.release = resolve; });
       const payload = args.id === 'hash' ? altered : args.id === 'short' ? raw.slice(0,-1) : raw;
       return {index:0,total:1,size:raw.length,data:btoa(String.fromCharCode(...payload))};
     };
     go('home');
   });
+}
+
+async function closeDuringDownload(page, viewport, theme) {
+  const status = page.locator('#pcFileStatus');
+  const previews = page.locator('#pcPreview img');
+  const sheet = page.locator('#layer .sheet');
+  const openFiles = async () => {
+    await page.locator('#lList [data-e="synth-row"]').click();
+    await page.locator('#dPcFiles').click();
+    await page.getByRole('heading',{name:'Receipts on Windows'}).waitFor();
+  };
+  const find = id => page.locator('[data-file-index]').filter({hasText:`synthetic-${id}.png`});
+  const statusContains = text => page.waitForFunction(value => document.querySelector('#pcFileStatus')?.textContent.includes(value),text);
+  const capture = async step => {
+    if (viewport.width !== 392) return null;
+    const file = `${step}-${viewport.width}-${theme}.jpg`;
+    await page.screenshot({path:path.join(output,file),type:'jpeg',quality:85,animations:'disabled'});
+    return file;
+  };
+  const result = (id, selector, expected, actual, pass, screenshot = null) => ({id,source,theme,viewport,selector,expected,actual,screenshot,status:pass ? 'PASS' : 'FAIL'});
+  const data = [];
+  await page.evaluate(() => {
+    const fixture = window.__receiptFixture;
+    fixture.ids = ['delayed','valid'];
+    const create = URL.createObjectURL.bind(URL);
+    const revoke = URL.revokeObjectURL.bind(URL);
+    fixture.liveURLs = new Set();
+    URL.createObjectURL = blob => { const url = create(blob); fixture.liveURLs.add(url); return url; };
+    URL.revokeObjectURL = url => { fixture.liveURLs.delete(url); revoke(url); };
+  });
+  await page.locator('[data-l="synth"]').click();
+  await openFiles();
+  await find('delayed').click();
+  await statusContains('Downloading 1 of 1');
+  await page.waitForFunction(() => typeof window.__receiptFixture.release === 'function');
+  await sheet.evaluate(node => { window.__receiptFixture.closedSheet = node; });
+  assert.equal(await find('valid').isDisabled(),true);
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  const dismissed = await sheet.count() === 0;
+  data.push(result('close-hides-pending-sheet','#layer .sheet',{dismissed:true},{dismissed},dismissed));
+  await openFiles();
+  await find('valid').click();
+  await statusContains('already downloading');
+  const reopen = {statusText:await status.innerText(),newChunkRequests:await page.evaluate(() => window.__receiptFixture.calls.filter(call=>call.method==='file_chunk' && call.args.id==='valid').length),visibleImages:await previews.count()};
+  data.push(result('reopen-can-select-another-file','#pcFileStatus, #pcPreview img',{newChunkRequests:1},reopen,reopen.newChunkRequests===1,await capture('reopen-while-first-pending')));
+
+  await page.evaluate(() => window.__receiptFixture.release());
+  await page.waitForFunction(() => window.__receiptFixture.closedSheet.querySelector('#pcFileStatus').textContent !== 'Downloading 1 of 1…');
+  const late = await page.evaluate(() => {
+    const fixture = window.__receiptFixture;
+    return {detachedStatus:fixture.closedSheet.querySelector('#pcFileStatus').textContent,detachedImages:fixture.closedSheet.querySelectorAll('#pcPreview img').length,
+      currentImages:document.querySelectorAll('#layer #pcPreview img').length,activeObjectURLs:fixture.liveURLs.size};
+  });
+  data.push(result('late-completion-stays-out-of-open-viewer','#layer #pcPreview img',{currentImages:0},late,late.currentImages===0));
+  data.push(result('closed-viewer-does-not-create-preview','#pcPreview img (detached sheet)',{detachedImages:0,activeObjectURLs:0},late,late.detachedImages===0&&late.activeObjectURLs===0));
+
+  await find('valid').click();
+  await statusContains('Verified receipt');
+  const alt = await previews.first().getAttribute('alt');
+  const liveCount = await page.evaluate(() => window.__receiptFixture.liveURLs.size);
+  const retry = {statusText:await status.innerText(),previewAlt:alt,activeObjectURLs:liveCount};
+  data.push(result('retry-after-old-download-finishes','#pcFileStatus, #pcPreview img',{previewAlt:'synthetic-valid.png',activeObjectURLs:1},retry,alt==='synthetic-valid.png'&&liveCount===1,await capture('second-file-after-retry')));
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  assert.equal(await page.evaluate(() => window.__receiptFixture.liveURLs.size),0);
+  return data;
 }
 
 async function exercise(page, item, captures, runId) {
@@ -142,13 +209,16 @@ async function exercise(page, item, captures, runId) {
       const errors = [], requests = [];
       page.on('pageerror',error=>errors.push(error.message));
       await boot(page,response,requests);
-      for (const item of cases) {
-        const id = `${item.id}-${width}-${theme}`;
-        const result = {id,source,theme,viewport,selector:item.file ? '#pcFileStatus, #pcPreview img' : '#layer .list',
-          ...await exercise(page,item,width === 392,id)};
-        results.push(result);
-        console.log(JSON.stringify(result));
+      const runs = closeOnly ? await closeDuringDownload(page,viewport,theme) : [];
+      if (!closeOnly) {
+        for (const item of cases) {
+          const id = `${item.id}-${width}-${theme}`;
+          runs.push({id,source,theme,viewport,selector:item.file ? '#pcFileStatus, #pcPreview img' : '#layer .list',
+            ...await exercise(page,item,width === 392,id)});
+        }
       }
+      results.push(...runs);
+      runs.forEach(result => console.log(JSON.stringify(result)));
       assert.deepEqual(errors,[]);
       assert.deepEqual(requests,[]);
       await page.close();

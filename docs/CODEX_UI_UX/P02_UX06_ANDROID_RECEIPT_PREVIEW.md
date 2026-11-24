@@ -36,3 +36,5 @@ Six configurations used a 360, 392 or 412 px viewport, each at 850 px height in 
 Clear the previous visual when the next file starts opening and identify the selected file next to its status. Show a preview only after that selection verifies. Preserve verified byte handling, original-file custody, direct-to-relay retry, URL cleanup and focus when closing the sheet. Retest sequential selections and a close during an in-flight download. Native chooser and gesture behavior remain gated by an authorized physical phone.
 
 Related design acceptance is P03-M11-N04. Formal status remains TODO. P02-M02-N04 remains BLOCKED_ENV. This finding records evidence and changes no production code.
+
+[Follow-up browser evidence](P02_UX06_ANDROID_RECEIPT_CLOSE.md) covers closing and reopening the viewer while a file is pending.
