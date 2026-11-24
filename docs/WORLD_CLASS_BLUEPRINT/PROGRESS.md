@@ -357,3 +357,7 @@
 ### P01-M08-N02 — evidence commit 8870de9b76ed3d2b09090fa0bca20700aaf205a5
 - make backup inspect restore replace exact owner links receipt bytes immutable no duplicate 17 tests
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N02.md
+
+### P01-M08-N03 — evidence commit e361b26233c52033575d0ea6984acf5a72e4677c
+- merge divergent twice second adds zero exact financial table identity 6 receipts no dup bytes rehash 1 test
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N03.md
