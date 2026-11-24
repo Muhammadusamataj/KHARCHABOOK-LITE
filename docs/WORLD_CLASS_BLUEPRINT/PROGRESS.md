@@ -385,3 +385,8 @@
 ### P01-M10-N01 — evidence commit 5c3be4510f3cccd06965730f898bfb1b0da52b4f
 - Focused unpaid-bill receipt simple unpaid partial accountant handover and payables suites 30 tests PASS exit 0 zero skips no source changed no release action
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N01.md
+
+### P01-M10-N02 — FAIL evidence commit f3fb8eac9aaca064ff78167daeb494d0110e145a
+- CRITICAL STOP: full suite FAIL (7 failures, 4 errors, 4 skips; exit 1) from response-before-commit receipt race; fix product routes and rerun full suite before downstream promotion or release.
+- Full suite 251 tests: 7 FAIL, 4 ERROR, 4 SKIP, exit 1. No release gate PASS; next executable task is blocked.
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N02.md
