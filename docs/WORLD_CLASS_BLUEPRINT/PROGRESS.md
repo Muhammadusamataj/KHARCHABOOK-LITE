@@ -313,3 +313,7 @@
 ### P01-M05-N03 — evidence commit e1fdfb65fb1ddea658de249ae8101509827d7227
 - archive requires confirmed rejects paid bills evidence id date voucher amount receipt sha bytes history intact no journal aging excludes replay idempotent unarchive SKIP no code path
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N03.md
+
+### P01-M05-N04 — evidence commit af97f704117bc9dfab28c477cf6bb074d2f04367
+- bill identity receipt sha stored served bytes history append only journal ids operation digests identical zero deletion across settle reverse unlink relink archive
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N04.md

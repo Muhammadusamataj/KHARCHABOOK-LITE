@@ -67,7 +67,7 @@
 - [x] **P01-M05-N01:** Reverse linked payment with receipt. Dependency: `P01-M04-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N01.md`.
 - [x] **P01-M05-N02:** Unlink/relink through authorized correction. Dependency: `P01-M05-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N02.md`.
 - [x] **P01-M05-N03:** Archive/unarchive unpaid and paid bills. Dependency: `P01-M05-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N03.md`.
-- [ ] **P01-M05-N04:** Compare original IDs/dates/hashes/history. Dependency: `P01-M05-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N04.md`.
+- [x] **P01-M05-N04:** Compare original IDs/dates/hashes/history. Dependency: `P01-M05-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 
