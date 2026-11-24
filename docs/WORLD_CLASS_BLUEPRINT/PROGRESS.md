@@ -377,3 +377,7 @@
 ### P01-M09-N03 — evidence commit 35c0cfd3848c03d71e5a9dcb5df939f3fdae3077
 - Independent period totals matched journals ledger TB P&L and BS across both homes; 40 tests PASS; zero invented facts
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N03.md
+
+### P01-M09-N04 — evidence commit 21d29fbf17999032abda480662cb83bd6930dea7
+- Review flags 9100/9200/9300 preserved on two disposable homes; independent model matched ledger TB P&L BS journals and summary; 26 focused tests PASS; zero invented financial facts
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N04.md

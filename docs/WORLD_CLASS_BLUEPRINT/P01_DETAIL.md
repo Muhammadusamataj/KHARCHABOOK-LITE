@@ -119,7 +119,7 @@
 - [x] **P01-M09-N01:** Seed deterministic payable/receivable/advance examples. Dependency: `P01-M08-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N01.md`.
 - [x] **P01-M09-N02:** Compute expected account balances independently. Dependency: `P01-M09-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N02.md`.
 - [x] **P01-M09-N03:** Compare ledger/journal/report period totals. Dependency: `P01-M09-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N03.md`.
-- [ ] **P01-M09-N04:** Preserve unknown opening/source/classification review flags. Dependency: `P01-M09-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N04.md`.
+- [x] **P01-M09-N04:** Preserve unknown opening/source/classification review flags. Dependency: `P01-M09-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 
