@@ -661,3 +661,7 @@
 ### P02-M08-N04 — evidence commit 07e8c6507d63a4d8993f0a4660139d169480650f
 - OpenCode re-verified all 8 audited source SHAs unchanged, navigation anchors intact, 0 relocations performed in P02-M08, owner approval log empty (truthful, no self-approval), future relocations BLOCKED_OWNER; 16 checks/0 failures; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M08/P02-M08-N04.md
+
+### P02-M09-N01 — evidence commit 82a69cd67fada494340beabcc8d434f011d1d5bd
+- OpenCode inventoried real CSS typography from source: Inter variable 100-900 local woff2, 40 sizes/25 weights, hierarchy hero64>metric38>title36>body14>caption10.5, tabular-nums + overflow-wrap:anywhere on critical numbers; .metric nowrap@<=860px clip candidate logged for N02/N04; 28 checks/0 failures; render SKIP/BLOCKED_ENV; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M09/P02-M09-N01.md
