@@ -17,3 +17,5 @@ Provisional review for the Windows-sourced financial views. The preview preserve
 ![Offline cache, first run and older Windows states, light and dark](android-snapshot-states.jpg)
 
 This proposal uses synthetic labels and totals. Windows capability detection, stale thresholds, conflict resolution and TalkBack behavior require separate validation. Native Android N04 stays blocked and P03/P04 approvals remain gated.
+
+[Persistent live-status accessibility check](LIVE_STATUS_CHECKS.md) records the Chromium tree before and during Refresh.
