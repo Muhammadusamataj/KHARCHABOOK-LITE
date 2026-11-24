@@ -361,3 +361,7 @@
 ### P01-M08-N03 — evidence commit e361b26233c52033575d0ea6984acf5a72e4677c
 - merge divergent twice second adds zero exact financial table identity 6 receipts no dup bytes rehash 1 test
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N03.md
+
+### P01-M08-N04 — evidence commit b000a5b5bbb1f20187d9839a0223b7c7a3f90ef8
+- restore undo exact tables rollback batch undo idempotent receipt bytes immutable history append only 2 tests
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M08/P01-M08-N04.md
