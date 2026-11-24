@@ -513,3 +513,7 @@
 ### P01-M17-N03 — evidence commit d593eea16b5e91f0fdd53d72bd2d644ae2fcd613
 - read-only publish approval/sign/public-asset gate verification PASS with NO_GO; sign/publish SKIP BLOCKED_OWNER; public feeds unchanged 38/11; 2.7.12 blocked; PRs 74/93 OPEN; no sign/publish/install/feed consumption
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N03.md
+
+### P01-M17-N04 — evidence commit ad9b051f349f9d0adac0e2aeaeb2dbb534ca9349
+- read-only publish decision PASS with NO_GO; publish SKIP BLOCKED_OWNER; 13/13 gate checks exit 0; no sign/publish/install/feed consumption
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N04.md
