@@ -40,7 +40,7 @@
 
 - [x] **P02-M03-N01:** Trace click/keyboard path from start to saved row. Dependency: `P02-M02-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M03/P02-M03-N01.md`.
 - [x] **P02-M03-N02:** Count inputs/dialogs and unnecessary steps. Dependency: `P02-M03-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M03/P02-M03-N02.md`.
-- [ ] **P02-M03-N03:** Check date, description, amount and Save & New. Dependency: `P02-M03-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M03/P02-M03-N03.md`.
+- [x] **P02-M03-N03:** Check date, description, amount and Save & New. Dependency: `P02-M03-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M03/P02-M03-N03.md`.
 - [ ] **P02-M03-N04:** Record repeatable time/sample with synthetic fixture. Dependency: `P02-M03-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M03/P02-M03-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
