@@ -171,7 +171,7 @@
 - [x] **P01-M13-N01:** Repeat same synthetic sync and compare row count. Dependency: `P01-M12-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N01.md`.
 - [x] **P01-M13-N02:** Disconnect and retry without new op IDs. Dependency: `P01-M13-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N02.md`.
 - [x] **P01-M13-N03:** Verify receipts and voucher SHA/identity. Dependency: `P01-M13-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N03.md`.
-- [ ] **P01-M13-N04:** Record pending/failed/needs-review accurately. Dependency: `P01-M13-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N04.md`.
+- [x] **P01-M13-N04:** Record pending/failed/needs-review accurately. Dependency: `P01-M13-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 

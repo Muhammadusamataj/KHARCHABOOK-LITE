@@ -449,3 +449,7 @@
 ### P01-M13-N03 — evidence commit a71b4679fea07dbc3652c3f097d776e3e742accc
 - Verify receipts and voucher SHA/identity on disposable J: fixture: 25/25 PASS exit 0 guard PASS; reserved vouchers V4-V8 next V9 nothing renumbered multi-line share V4, blank voucher assigned once V21 immutable conflict voucher_set, receipt bytes byte-identical SHA match cam.jpg/pdf out-of-order repeated idempotent, damaged chunk hash_mismatch rejected no orphan row then honest resend accepted; no device proof claimed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N03.md
+
+### P01-M13-N04 — evidence commit 149ad0b382c40003c339a165d753a34e63283ad7
+- Record pending/failed/needs-review accurately: canonical device-free android run.mjs ALL 26 PASSED exit 0 guard PASS node v22.17.0; pending lost-reply revoked, failed damaged receipt bytes, conflict windows-newer-edit restored receipt, missing+attention=2+unsynced_net=0 after restore, deleted_pc, needs-review excluded from totals; no duplicate/lost rows; no device proof claimed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N04.md
