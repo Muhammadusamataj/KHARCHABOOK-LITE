@@ -537,3 +537,7 @@
 ### P02-M01-N01 — evidence commit 719837fb8fa50b6b6f7f86b71813957f894f57ff
 - OpenCode independent read-only Windows route audit; Codex P02 UX/design stream separate and not counted; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N01.md
+
+### P02-M01-N02 — evidence commit 9014017326cdac742471fe8022572b6cce087646
+- OpenCode independent read-only menus/fields/shortcuts/back-path audit; Codex UX stream separate; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N02.md
