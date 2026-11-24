@@ -693,3 +693,7 @@
 ### P02-M10-N04 — evidence commit 64eecb5a799ea34a3b7fb24d66c97f442a7e1d14
 - OpenCode recorded token-level remediation register from real CSS: 9 choices (separate accent-text/on-accent, theme danger/success/focus, QP bg override, dark warn override); measured 18 token pairs all >=AA 4.5 (min dark danger 4.99); HONEST OPEN finding hardcoded light warn chip #a56a00 composited 3.893:1 below AA (Codex P02 visual owner, not self-fixed); 28 checks/0 failures; render SKIP/BLOCKED_ENV; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N04.md
+
+### P02-M11-N01 — evidence commit d56a72ad445431d4fcd9ed0538e76cdde487fd60
+- OpenCode measured real Chrome 158 headless CDP over unmodified shipped static files with synthetic fixture: 7 viewports x 5 routes = 35 cases, 140 primary + 175 nav + 49 Add Expense sheet checks visible/hit-testable, 0 hidden primary, 0 JS exceptions, 0 console errors; <=860px .quick shortcut hide recorded intentional secondary; v1 taxonomy and v2 fixture defects preserved as FAIL; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N01.md
