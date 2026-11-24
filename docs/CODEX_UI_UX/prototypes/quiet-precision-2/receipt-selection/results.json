@@ -1,7 +1,7 @@
 {
   "summary": {
     "engine": "Chromium 159.0.8154.6",
-    "pass": 24,
+    "pass": 36,
     "fail": 0,
     "externalRequests": 0
   },
@@ -52,6 +52,29 @@
       "visiblePreviousReceipts": 0
     },
     {
+      "test": "reopened-queue-advances-without-repeat-selection",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "queuedStatus": "delivery-slip.png will be checked when the previous download finishes.",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-clears-queued-selection",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "visiblePreviousReceipts": 0,
+      "selectionCleared": true
+    },
+    {
       "test": "keyboard-verification",
       "viewport": {
         "width": 360,
@@ -97,6 +120,29 @@
       "visiblePreviousReceipts": 0
     },
     {
+      "test": "reopened-queue-advances-without-repeat-selection",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "queuedStatus": "delivery-slip.png will be checked when the previous download finishes.",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-clears-queued-selection",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "visiblePreviousReceipts": 0,
+      "selectionCleared": true
+    },
+    {
       "test": "keyboard-verification",
       "viewport": {
         "width": 392,
@@ -142,6 +188,29 @@
       "visiblePreviousReceipts": 0
     },
     {
+      "test": "reopened-queue-advances-without-repeat-selection",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "queuedStatus": "delivery-slip.png will be checked when the previous download finishes.",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-clears-queued-selection",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "visiblePreviousReceipts": 0,
+      "selectionCleared": true
+    },
+    {
       "test": "keyboard-verification",
       "viewport": {
         "width": 392,
@@ -187,6 +256,29 @@
       "visiblePreviousReceipts": 0
     },
     {
+      "test": "reopened-queue-advances-without-repeat-selection",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "queuedStatus": "delivery-slip.png will be checked when the previous download finishes.",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-clears-queued-selection",
+      "viewport": {
+        "width": 392,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "visiblePreviousReceipts": 0,
+      "selectionCleared": true
+    },
+    {
       "test": "keyboard-verification",
       "viewport": {
         "width": 412,
@@ -232,6 +324,29 @@
       "visiblePreviousReceipts": 0
     },
     {
+      "test": "reopened-queue-advances-without-repeat-selection",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "queuedStatus": "delivery-slip.png will be checked when the previous download finishes.",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-clears-queued-selection",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "light",
+      "status": "PASS",
+      "visiblePreviousReceipts": 0,
+      "selectionCleared": true
+    },
+    {
       "test": "keyboard-verification",
       "viewport": {
         "width": 412,
@@ -275,6 +390,29 @@
       "status": "PASS",
       "focusReturns": true,
       "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "reopened-queue-advances-without-repeat-selection",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "queuedStatus": "delivery-slip.png will be checked when the previous download finishes.",
+      "liveStatus": "Integrity check failed for delivery-slip.png. Preview unavailable.",
+      "visiblePreviousReceipts": 0
+    },
+    {
+      "test": "close-clears-queued-selection",
+      "viewport": {
+        "width": 412,
+        "height": 850
+      },
+      "theme": "dark",
+      "status": "PASS",
+      "visiblePreviousReceipts": 0,
+      "selectionCleared": true
     }
   ]
 }

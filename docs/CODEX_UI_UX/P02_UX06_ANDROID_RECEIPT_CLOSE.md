@@ -33,3 +33,5 @@ Chromium 159.0.8154.6 with `platform.web.js`, 360/392/412 × 850, light and dark
 ## Review boundary
 
 Scope pending UI state to the open viewer and ignore completions associated with a dismissed sheet. The existing provisional design already tests dismissal and clean reopen with synthetic timers. Extend device acceptance to repeat this sequence over direct and relay routes, and verify native Close/Back focus and exact file bytes. Preserve single active request behavior within a viewer and review transport cancellation with OpenCode before planning integration. P03-M11-N03 remains TODO and P02-M02-N04 remains BLOCKED_ENV. [Receipt selection design](prototypes/quiet-precision-2/receipt-selection/README.md) · [Initial UX-06 evidence](P02_UX06_ANDROID_RECEIPT_PREVIEW.md)
+
+The linked provisional viewer now includes a waiting state that starts a reopened selection automatically after the prior synthetic request settles. The prototype keeps single-file transport and late-completion isolation in the acceptance criteria.

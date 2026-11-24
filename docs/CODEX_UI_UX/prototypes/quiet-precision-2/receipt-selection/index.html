@@ -43,20 +43,19 @@ const title = get('selected-name');
 const preview = get('preview');
 const files = Array.from(dialog.querySelectorAll('[data-file]'));
 const query = new URLSearchParams(location.search);
-let generation = 0;
-let timer = null;
+let viewer = 0;
+let active = null;
+let queued = null;
+let selected = null;
 
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   get('theme').textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
 }
-function invalidate() {
-  clearTimeout(timer);
-  timer = null;
-  return ++generation;
-}
 function reset() {
-  invalidate();
+  viewer++;
+  queued = null;
+  selected = null;
   preview.replaceChildren();
   title.hidden = true;
   title.textContent = '';
@@ -64,27 +63,48 @@ function reset() {
   status.textContent = 'Choose a receipt to check and open it.';
   for (const button of files) button.setAttribute('aria-pressed','false');
 }
+function setStatus(state, message) {
+  selection.dataset.state = state;
+  status.textContent = message;
+}
+function showCompletion(request) {
+  if (request.button.dataset.file === 'hardware') {
+    setStatus('verified',`${request.name} verified.`);
+    preview.append(get('document').content.cloneNode(true));
+  } else {
+    setStatus('failed',`Integrity check failed for ${request.name}. Preview unavailable.`);
+  }
+}
+function start(request) {
+  active = request;
+  setStatus('checking',`Checking ${request.name}…`);
+  setTimeout(() => {
+    active = null;
+    if (dialog.open && selected === request && request.viewer === viewer) showCompletion(request);
+    if (queued) {
+      const next = queued;
+      queued = null;
+      start(next);
+    }
+  },900);
+}
 function choose(button) {
-  const request = invalidate();
   const name = button.querySelector('strong').textContent;
   for (const option of files) option.setAttribute('aria-pressed',String(option === button));
   preview.replaceChildren();
   title.textContent = name;
   title.hidden = false;
-  selection.dataset.state = 'checking';
-  status.textContent = `Checking ${name}…`;
-  timer = setTimeout(() => {
-    if (generation !== request || !dialog.open) return;
-    timer = null;
-    if (button.dataset.file === 'hardware') {
-      selection.dataset.state = 'verified';
-      status.textContent = `${name} verified.`;
-      preview.append(get('document').content.cloneNode(true));
-    } else {
-      selection.dataset.state = 'failed';
-      status.textContent = `Integrity check failed for ${name}. Preview unavailable.`;
-    }
-  },660);
+  if (active?.viewer === viewer && active.button === button) {
+    queued = null;
+    selected = active;
+    setStatus('checking',`Checking ${name}…`);
+    return;
+  }
+  selected = {button,name,viewer};
+  if (active) {
+    queued = selected;
+    setStatus('queued',`${name} will be checked when the previous download finishes.`);
+  } else start(selected);
 }
 function open() {
   reset();
