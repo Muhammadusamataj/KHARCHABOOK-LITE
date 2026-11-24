@@ -309,3 +309,7 @@
 ### P01-M05-N02 — evidence commit 3c1d1b826d0da40dac6d9f3def949ff9dad24ed7
 - unauthorized unlink zero changes authorized unlink reason history journal receipt evidence unchanged relink correct bill replay idempotent
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N02.md
+
+### P01-M05-N03 — evidence commit e1fdfb65fb1ddea658de249ae8101509827d7227
+- archive requires confirmed rejects paid bills evidence id date voucher amount receipt sha bytes history intact no journal aging excludes replay idempotent unarchive SKIP no code path
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M05/P01-M05-N03.md
