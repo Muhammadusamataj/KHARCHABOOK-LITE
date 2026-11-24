@@ -633,3 +633,7 @@
 ### P02-M07-N01 — evidence commit 845965d825b5e8be2aa9354098369c27bad91aa7
 - OpenCode built source-backed reproducible capture spec from real routes/theme tokens/38-screen inventory; 34 checks/0 failures; actual pixels SKIP/BLOCKED_ENV (no renderer, Codex owns P02/P03); release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N01.md
+
+### P02-M07-N02 — evidence commit f6b1ad6d00af6c17e25b6b380cf387918011e9fa
+- OpenCode tagged exact viewport/theme/version/commit SHA from real sources: Windows 2.7.11 consistent across app.py/NSIS/version_info, Android 1.0.10/code 110, real Git HEADs, 38-screen matrix; 24 checks/0 failures; pixels SKIP; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N02.md
