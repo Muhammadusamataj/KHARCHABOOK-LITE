@@ -373,3 +373,7 @@
 ### P01-M09-N02 — evidence commit fd0842553254c1204b856644aa2e99c03905d403
 - Independent fixed-fact model matched TB/P&L/BS/ledger on both N01 homes; 29 report tests PASS; zero invented facts
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N02.md
+
+### P01-M09-N03 — evidence commit 35c0cfd3848c03d71e5a9dcb5df939f3fdae3077
+- Independent period totals matched journals ledger TB P&L and BS across both homes; 40 tests PASS; zero invented facts
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N03.md
