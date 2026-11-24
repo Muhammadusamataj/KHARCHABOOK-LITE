@@ -1,6 +1,6 @@
 # Quiet Precision 2.0 | Workflow concepts
 
-Provisional design expansion for PR #92. Seven concepts in light and dark, 14 rendered views. The standalone HTML can switch themes and jump among concepts. Save, files, accounting, QR, network and sync actions are visual placeholders. Synthetic values and the illustrated receipt are sample content.
+Provisional design expansion for PR #92. Fourteen concepts in light and dark, 28 rendered views. The standalone HTML can switch themes and jump among concepts. Save, files, accounting, QR, network and sync actions are visual placeholders. Synthetic values and the illustrated receipt are sample content.
 
 ![Light workflow concepts](images/workflows-light.jpg)
 
@@ -30,4 +30,16 @@ Provisional design expansion for PR #92. Seven concepts in light and dark, 14 re
 
 Sample contrast ratios on the candidate tokens, light/dark: body text on surface 15.01/14.07, muted text on surface 5.92/8.51, primary text on action background 6.47/9.27, focus ring on surface 5.92/8.98. These calculations cover the listed token pairings. Final components and native accessibility require evidence.
 
-Windows previews render at 1440 × 900 and Android browser previews at 392 × 850. Chromium verified 14/14 view/theme renders, viewport fit and absence of page exceptions. Formal P03 checks, owner approval and implementation remain open.
+Windows previews render at 1440 × 900 and Android browser previews at 392 × 850. Chromium verified 28/28 view/theme renders, viewport fit and absence of page exceptions. Formal P03 checks, owner approval and implementation remain open.
+
+## Projects, search, settings and Android financial views
+
+![Light follow-up concepts](images/financial-views-light.jpg)
+
+![Dark follow-up concepts](images/financial-views-dark.jpg)
+
+Windows Project File groups voucher-linked bills and independent documents. Search labels selected totals separately from filtered totals. Settings puts backup verification and signed updates in distinct sections. Table-density controls are an unapproved mockup option.
+
+Android Mera Hisaab, Udhaar, Party Ledger and Project Summary display read-only Windows provenance and sync age. Unknown or awaiting-review values stay visibly distinct from zero. The four insight variants are populated illustrative designs; the renderer audit currently covers their uncached states.
+
+[Download the expanded HTML](quiet-precision-workflows.html) · [All 28 render records](render-results.json)

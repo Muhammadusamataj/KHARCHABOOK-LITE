@@ -138,5 +138,145 @@
     },
     "file": "conflict-dark.png",
     "status": "PASS"
+  },
+  {
+    "screen": "projects",
+    "theme": "light",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "projects-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "projects",
+    "theme": "dark",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "projects-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "search",
+    "theme": "light",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "search-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "search",
+    "theme": "dark",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "search-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "settings",
+    "theme": "light",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "settings-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "settings",
+    "theme": "dark",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "file": "settings-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "hisab",
+    "theme": "light",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "hisab-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "hisab",
+    "theme": "dark",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "hisab-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "udhaar",
+    "theme": "light",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "udhaar-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "udhaar",
+    "theme": "dark",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "udhaar-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "party",
+    "theme": "light",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "party-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "party",
+    "theme": "dark",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "party-dark.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "mobileproject",
+    "theme": "light",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "mobileproject-light.png",
+    "status": "PASS"
+  },
+  {
+    "screen": "mobileproject",
+    "theme": "dark",
+    "viewport": {
+      "width": 392,
+      "height": 850
+    },
+    "file": "mobileproject-dark.png",
+    "status": "PASS"
   }
 ]

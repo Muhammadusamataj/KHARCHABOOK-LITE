@@ -23,9 +23,9 @@ h1,h2,h3,p{margin:0}h1{font-size:34px;line-height:1.15;letter-spacing:-1px}h2{fo
 <main id="main"></main>
 <script>
 (() => {
- const views={accounts:'Accountant workspace',report:'Trial balance',payables:'Supplier bill',receipt:'Receipt viewer',pair:'Android pairing',offline:'Android offline',conflict:'Android sync conflict'};
+ const views={accounts:'Accountant workspace',report:'Trial balance',payables:'Supplier bill',receipt:'Receipt viewer',projects:'Windows projects',search:'Windows search',settings:'Windows settings',pair:'Android pairing',offline:'Android offline',conflict:'Android sync conflict',hisab:'Mera Hisaab',udhaar:'Udhaar',party:'Party ledger',mobileproject:'Project summary'};
  const query=new URLSearchParams(location.search), screen=views[query.get('screen')]?query.get('screen'):'accounts', dark=query.get('theme')==='dark';
- const phone=['pair','offline','conflict'].includes(screen);
+ const phone=['pair','offline','conflict','hisab','udhaar','party','mobileproject'].includes(screen);
  document.documentElement.dataset.theme=dark?'dark':'light'; if(phone) document.body.classList.add('phone');
  const url=(view,theme=dark?'dark':'light')=>'?screen='+view+'&theme='+theme;
  const menu=document.querySelector('#screen');
@@ -71,7 +71,30 @@ h1,h2,h3,p{margin:0}h1{font-size:34px;line-height:1.15;letter-spacing:-1px}h2{fo
   gap([card('Confirmed on Windows',rows([['Amount','Rs 38,400',pill('Confirmed')]])),
   card('Local proposal',rows([['Amount','Rs 39,200',pill('Conflict',true)]])),
   '<div class="actions">'+visual('Keep for review',true)+visual('Discard local proposal')+'</div>']);
- document.querySelector('#main').innerHTML={accounts,report,payables,receipt,pair,offline,conflict}[screen]();
+ const projects=()=>heading('Plot 08 · Foundation','Windows / Project File','Project costs, voucher-linked receipts and supporting documents',link('Supplier bill','payables'))+
+  '<div class="indicators">'+metric('Project costs','Rs 168,400',true)+metric('Supporting documents','3')+metric('Unlinked vouchers','1')+'</div>'+
+  '<div class="grid">'+card('Voucher-linked bills',rows([['V-1048 · Cement delivery','24 Nov 2026 · original supplier bill',link('View original','receipt')],['V-1047 · Foundation labour','23 Nov 2026 · receipt missing',pill('Needs review',true)]]))+
+  card('Supporting documents',rows([['Site estimate','PDF · project document',pill('Independent')],['Site plan','PDF · project document',pill('Independent')]]))+'</div>';
+ const search=()=>heading('Search entries','Windows / Plot 08 · Foundation','Results scoped to this register',link('Project File','projects'))+
+  '<div class="grid">'+gap([card('Find an entry','<div class="step"><label>Description, voucher, date or amount <input type="search" value="cement"></label><span class="hint">1–24 November · All categories</span></div>'),
+  table('Matching entries',['Description','Voucher','Amount'],[['Cement delivery','V-1048','38,400'],['Cement delivery','V-1035','34,000']],'2 matches · filtered total Rs 72,400')])+
+  card('Selection',rows([['Selected amount','1 entry selected',pill('Rs 38,400')],['Filtered amount','All 2 matches',pill('Rs 72,400')]]))+'</div>';
+ const settings=()=>heading('Settings','Windows / Local books','Set up the workspace and protect your data.',link('Accounts','accounts'))+
+  '<div class="grid">'+gap([card('Appearance',rows([['Color theme','Follows the system by default',visual('Choose theme')],['Table density','Keep important columns visible',visual('Choose density')]])),
+  card('Backup & recovery',rows([['Last verified backup','Today, 9:18 AM · local folder',pill('Verified')],['Backup file','Review and verify before restoring',visual('Verify backup')]]))])+
+  card('Software updates',rows([['Current version','Installed on this computer',pill('2.7.11')],['Signed updates','Check for a verified package',visual('Check for updates')]]))+'</div>';
+ const snapshot=()=>notice('Read-only Windows snapshot','Last synced today at 9:42 AM. Phone entries waiting to sync are excluded.');
+ const hisab=()=>heading('Mera Hisaab','Android / Financial views','November 2026',link('Udhaar','udhaar'))+snapshot()+
+  gap([card('Expenses','<p class="amount" style="font-size:24px;margin-top:5px">Rs 211,380</p>'),
+  card('Balances',rows([['Cash and bank','Confirmed on Windows',pill('Rs 288,100')],['Other opening balances','Awaiting review',pill('Not known',true)]]))]);
+ const udhaar=()=>heading('Udhaar','Android / Financial views','Supplier bills and outstanding amounts',link('Party ledger','party'))+snapshot()+
+  gap([card('Confirmed remaining','<p class="amount" style="font-size:24px;margin-top:5px">Rs 22,400</p>'),
+  card('Bills',rows([['Raza Building Supply','V-1048 · original Rs 38,400',pill('Part paid',true)],['Payment recorded','Rs 16,000 confirmed',pill('Windows')]]))]);
+ const party=()=>heading('Party ledger','Android / Raza Building Supply','Supplier history on Windows',link('Udhaar','udhaar'))+snapshot()+
+  gap([card('Transactions',rows([['Bill · V-1048','24 Nov 2026',pill('Rs 38,400')],['Payment · Cash','24 Nov 2026',pill('Rs 16,000')]])),card('Closing balance','<p class="amount" style="font-size:24px;margin-top:5px">Rs 22,400</p>')]);
+ const mobileproject=()=>heading('Project summary','Android / Financial views','Plot 08 · Foundation · November',link('Mera Hisaab','hisab'))+snapshot()+
+  gap([card('Confirmed spending','<p class="amount" style="font-size:24px;margin-top:5px">Rs 168,400</p>'),card('By category',rows([['Materials','Confirmed entries',pill('Rs 122,800')],['Labour','Confirmed entries',pill('Rs 38,000')],['Transport','Confirmed entries',pill('Rs 7,600')]]))]);
+ document.querySelector('#main').innerHTML={accounts,report,payables,receipt,projects,search,settings,pair,offline,conflict,hisab,udhaar,party,mobileproject}[screen]();
 })();
 </script>
 </html>
