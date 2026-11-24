@@ -557,3 +557,7 @@
 ### P02-M02-N02 — evidence commit 126d08fe27b21f30340b7c7cbad3998b74306a06
 - OpenCode independent read-only pairing/camera/update/conflict sheet audit; native/device SKIP(Codex/owner); release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M02/P02-M02-N02.md
+
+### P02-M02-N03 — evidence commit cf0934b861b35c4aaf39fe6ee53672ef88df306d
+- OpenCode independent read-only native vs browser-only state classification; runtime/device SKIP(Codex/owner); release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M02/P02-M02-N03.md
