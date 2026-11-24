@@ -181,7 +181,7 @@
 **Micro PASS condition:** Exact Windows-derived figures  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P01-M14-N01:** Compare identical date/project snapshot on Windows and phone fixture. Dependency: `P01-M13-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N01.md`.
+- [x] **P01-M14-N01:** Compare identical date/project snapshot on Windows and phone fixture. Dependency: `P01-M13-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N01.md`.
 - [ ] **P01-M14-N02:** Verify Hisab/Udhaar/Party/Project figures. Dependency: `P01-M14-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N02.md`.
 - [ ] **P01-M14-N03:** Check unknown/archived and stale/old-PC cases. Dependency: `P01-M14-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N03.md`.
 - [ ] **P01-M14-N04:** Assert read-only UI never posts/settles. Dependency: `P01-M14-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N04.md`.

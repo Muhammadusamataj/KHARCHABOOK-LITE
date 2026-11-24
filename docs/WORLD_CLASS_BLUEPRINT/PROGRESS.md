@@ -453,3 +453,7 @@
 ### P01-M13-N04 — evidence commit 149ad0b382c40003c339a165d753a34e63283ad7
 - Record pending/failed/needs-review accurately: canonical device-free android run.mjs ALL 26 PASSED exit 0 guard PASS node v22.17.0; pending lost-reply revoked, failed damaged receipt bytes, conflict windows-newer-edit restored receipt, missing+attention=2+unsynced_net=0 after restore, deleted_pc, needs-review excluded from totals; no duplicate/lost rows; no device proof claimed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N04.md
+
+### P01-M14-N01 — evidence commit d457515e0552d7df126870b01b21081fa7d52d8f
+- Compare identical date/project snapshot on Windows and phone fixture: 37/37 PASS exit 0 guard PASS; sealed phone snapshot vs direct Windows project-report exact parity on hisab period_totals and projects per-register expenses/income/net/advances, unclassified two-path parity 65000 plot+3250 home with out-of-range 999/777 excluded, needs-review preserved, read-only rows/history/schema unchanged, sealed wire no leak; two harness fixture errors retained+corrected; no device proof claimed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N01.md
