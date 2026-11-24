@@ -1,0 +1,387 @@
+{
+  "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+  "cases": [
+    {
+      "test": "plot-quick-add-keyboard",
+      "trial": 1,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1,
+        "route": "#qaForm → #qaAmt Enter → ledger API",
+        "dialogs": 0,
+        "elapsedMs": 173
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "plot-save-and-new",
+      "trial": 1,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1,
+        "route": "#exAgain → blank description with returned focus → ledger API",
+        "dialogs": 1,
+        "elapsedMs": 766
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "plot-quick-add-keyboard",
+      "trial": 2,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1,
+        "route": "#qaForm → #qaAmt Enter → ledger API",
+        "dialogs": 0,
+        "elapsedMs": 241
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "plot-save-and-new",
+      "trial": 2,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1,
+        "route": "#exAgain → blank description with returned focus → ledger API",
+        "dialogs": 1,
+        "elapsedMs": 706
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "plot-quick-add-keyboard",
+      "trial": 3,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1,
+        "route": "#qaForm → #qaAmt Enter → ledger API",
+        "dialogs": 0,
+        "elapsedMs": 218
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "plot-save-and-new",
+      "trial": 3,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1,
+        "route": "#exAgain → blank description with returned focus → ledger API",
+        "dialogs": 1,
+        "elapsedMs": 711
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "plot-quick-add-keyboard",
+      "trial": 4,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1,
+        "route": "#qaForm → #qaAmt Enter → ledger API",
+        "dialogs": 0,
+        "elapsedMs": 198
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "plot-save-and-new",
+      "trial": 4,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1,
+        "route": "#exAgain → blank description with returned focus → ledger API",
+        "dialogs": 1,
+        "elapsedMs": 724
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "plot-quick-add-keyboard",
+      "trial": 5,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1,
+        "route": "#qaForm → #qaAmt Enter → ledger API",
+        "dialogs": 0,
+        "elapsedMs": 257
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "plot-save-and-new",
+      "trial": 5,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1,
+        "route": "#exAgain → blank description with returned focus → ledger API",
+        "dialogs": 1,
+        "elapsedMs": 563
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "general-quick-add-keyboard",
+      "trial": 1,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1,
+        "route": "#qaForm → #qaAmt Enter → ledger API",
+        "dialogs": 0,
+        "elapsedMs": 278
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "general-save-and-new",
+      "trial": 1,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1,
+        "route": "#exAgain → blank description with returned focus → ledger API",
+        "dialogs": 1,
+        "elapsedMs": 651
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "general-quick-add-keyboard",
+      "trial": 2,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1,
+        "route": "#qaForm → #qaAmt Enter → ledger API",
+        "dialogs": 0,
+        "elapsedMs": 202
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "general-save-and-new",
+      "trial": 2,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1,
+        "route": "#exAgain → blank description with returned focus → ledger API",
+        "dialogs": 1,
+        "elapsedMs": 722
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "general-quick-add-keyboard",
+      "trial": 3,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1,
+        "route": "#qaForm → #qaAmt Enter → ledger API",
+        "dialogs": 0,
+        "elapsedMs": 205
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "general-save-and-new",
+      "trial": 3,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1,
+        "route": "#exAgain → blank description with returned focus → ledger API",
+        "dialogs": 1,
+        "elapsedMs": 728
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "general-quick-add-keyboard",
+      "trial": 4,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1,
+        "route": "#qaForm → #qaAmt Enter → ledger API",
+        "dialogs": 0,
+        "elapsedMs": 329
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "general-save-and-new",
+      "trial": 4,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1,
+        "route": "#exAgain → blank description with returned focus → ledger API",
+        "dialogs": 1,
+        "elapsedMs": 604
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "general-quick-add-keyboard",
+      "trial": 5,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 475,
+        "count": 1,
+        "route": "#qaForm → #qaAmt Enter → ledger API",
+        "dialogs": 0,
+        "elapsedMs": 227
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "general-save-and-new",
+      "trial": 5,
+      "expected": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1
+      },
+      "actual": {
+        "date": "2026-11-17",
+        "amount": 640,
+        "count": 1,
+        "route": "#exAgain → blank description with returned focus → ledger API",
+        "dialogs": 1,
+        "elapsedMs": 617
+      },
+      "status": "PASS"
+    }
+  ],
+  "stats": {
+    "plot-quick-add-keyboard": [
+      173,
+      218,
+      257
+    ],
+    "plot-save-and-new": [
+      563,
+      711,
+      766
+    ],
+    "general-quick-add-keyboard": [
+      202,
+      227,
+      329
+    ],
+    "general-save-and-new": [
+      604,
+      651,
+      728
+    ]
+  }
+}
