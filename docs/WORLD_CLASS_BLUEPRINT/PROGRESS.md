@@ -394,3 +394,6 @@
 ### P01-M10-N02 — evidence commit 56fc6fc0674d35c0168ba17c11f48cce2c5ce835
 - Commit-before-response fix PASS: focused 4 tests, isolation 38 tests, full suite 255 tests exit 0, no-Relay sync 37 tests exit 0; review PR 93 open and unmerged
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N02.md
+
+### P01-M10-N03 — IN_PROGRESS 2026-11-24T05:47:49Z
+- Claimed scoped browser register, payables, backup and export E2E rerun on source SHA d4e91ef4f1953327974bab319a6ddeb0d39d7562; no source/UI/UX or release action.
