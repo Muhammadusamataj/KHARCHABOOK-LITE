@@ -710,3 +710,7 @@
 ### P02-M11-N03 — evidence commit fcdd83eaee1016e62c4e4348c8fa0814b461bc59
 - Owner-authorized 2-line CSS fix ke baad real Chrome CDP audit PASS: 28/28 cases, overflow 0, Save/Cancel 49/49, status 0 fail, sheets 14/14; purana FAIL evidence mahfooz
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N03.md
+
+### P02-M11-N04 — evidence commit 1eaa2649edaa11c46b9b7d6cac6cfa799cc39869
+- Real Chrome se 7 viewports x light/dark x 5 routes = 70/70 asli screenshot capture PASS; overflow 0, theme/dimension mismatch 0, JS/console error 0; manifest aur SHAs commit
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N04.md
