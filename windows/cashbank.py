@@ -66,28 +66,40 @@ def mapping_status(conn, account):
                         ' AND scope=? AND source_value=?', (account['ledger_id'], account['id'])).fetchone()
 
 
-def account_balance(conn, ledger_id, gl_account_id):
-    return conn.execute('SELECT COALESCE(SUM(l.debit-l.credit),0) FROM journal_lines l'
-                        ' JOIN journals j ON j.id=l.journal_id WHERE j.ledger_id=? AND l.account_id=?',
-                        (ledger_id, gl_account_id)).fetchone()[0]
+def ledger_balances(conn):
+    """Balance of every account from the full account ledger, the same source as the
+    trial balance: posted journals (transfers, receipts, payments, opening balances)
+    plus every register entry paid from the account."""
+    return accounting.ledger(conn)['balances']
 
 
-def describe_account(conn, account):
+def account_balance(conn, ledger_id, gl_account_id, balances=None):
+    # A posting account is shared by every register that pays from it, so the money
+    # actually held is its full ledger balance. Counting only this register's posted
+    # journals left out the opening balance and every ordinary entry paid from it.
+    if balances is None:
+        balances = ledger_balances(conn)
+    return int(balances.get(gl_account_id, 0))
+
+
+def describe_account(conn, account, balances=None):
     account = dict(account)
     mapping = mapping_status(conn, account)
     gl = accounting.get_account(conn, account['account_id'])
     return {**account,
             'needs_review': not bool(mapping and mapping['status'] == 'reviewed'),
             'gl_name': gl['name'] if gl else '',
-            'balance': account_balance(conn, account['ledger_id'], account['account_id'])}
+            'balance': account_balance(conn, account['ledger_id'], account['account_id'], balances),
+            'balance_scope': 'all_registers'}
 
 
 def accounts(conn, ledger_id):
     if not store.get_ledger(conn, ledger_id):
         raise store.Invalid('Register not found.')
-    return {'items': [describe_account(conn, row) for row in conn.execute(
-        'SELECT * FROM cash_bank_accounts WHERE ledger_id=? AND archived_at IS NULL'
-        ' ORDER BY account_type,reference', (ledger_id,))]}
+    rows = conn.execute('SELECT * FROM cash_bank_accounts WHERE ledger_id=? AND archived_at IS NULL'
+                        ' ORDER BY account_type,reference', (ledger_id,)).fetchall()
+    balances = ledger_balances(conn) if rows else {}
+    return {'items': [describe_account(conn, row, balances) for row in rows]}
 
 
 def describe(conn, transfer):

@@ -6,10 +6,12 @@ import re
 from uuid import uuid4
 
 import accounting
+import attachments
 import project_file
 import store
 
 
+OWNER = 'bill:'  # unpaid-bill receipts live in attachments.expense_id with this token
 AGING_BUCKETS = (('0_30', '0-30 days'), ('31_60', '31-60 days'), ('61_90', '61-90 days'), ('90_plus', 'Over 90 days'))
 
 
@@ -76,7 +78,8 @@ def describe(conn, bill):
     else:
         outstanding = bill['amount'] - paid
         status = 'unpaid' if not paid else ('paid' if not outstanding else 'partial')
-    return {**bill, 'status': status, 'paid': paid, 'outstanding': outstanding, 'settlements': settlements}
+    return {**bill, 'status': status, 'paid': paid, 'outstanding': outstanding, 'settlements': settlements,
+            'receipt_count': len(attachments.list_for(conn, OWNER + bill['id']))}
 
 
 def bills(conn, ledger_id):
@@ -142,6 +145,10 @@ def aging(conn, ledger_id, as_of=None):
                     {'key': 'no_due_date', **no_due},
                     {'key': 'needs_review', **review}],
         'total_outstanding': total,
+        # Aged total above leaves out bills still in review; show them so the owner
+        # always sees the full amount owed.
+        'review_outstanding': review['amount'],
+        'grand_total': total + review['amount'],
         'total_count': sum(b['count'] for b in buckets.values()) + no_due['count'] + review['count'],
         'items': rows,
     }
@@ -230,6 +237,88 @@ def active_settlements(bill):
     return [row for row in bill['settlements'] if not row['unlinked_at']]
 
 
+def get_bill_any(conn, bill_id):
+    """Look up an active bill without a ledger filter (read-only receipt routes)."""
+    bill_id = identifier(bill_id, 'bill')
+    row = conn.execute('SELECT * FROM payable_bills WHERE id=?', (bill_id,)).fetchone()
+    if not row or not store.get_ledger(conn, row['ledger_id']):
+        raise store.Invalid('Payable bill not found.')
+    if row['archived_at']:
+        raise store.Invalid('This payable bill is archived.')
+    return describe(conn, row)
+
+
+def bill_receipts(conn, bill_id):
+    """Receipts saved against an unpaid bill. No expense or posting row exists for them."""
+    return attachments.list_for(conn, OWNER + identifier(bill_id, 'bill'))
+
+
+def add_bill_receipt(conn, ledger_id, bill_id, src, name, source='desktop', info=None, aid=None, batch=None):
+    """Store a receipt on an unpaid bill using the existing immutable attachment store.
+
+    The owner token is `bill:<id>`; there is deliberately no expense row, payment date,
+    payment source or journal for an unpaid bill. The receipt moves to the real payment
+    entry when the first settlement is recorded.
+    """
+    bill = get_bill(conn, ledger_id, bill_id)
+    a = attachments.create_reference(conn, OWNER + bill['id'], src, name, source,
+                                     info=info, aid=aid, batch=batch)
+    store.hist(conn, 'create', 'attachment', a['id'], ledger_id,
+               'Bill receipt “' + a['name'] + '” saved for ' + bill['party'] +
+               ' (it will attach to the first payment)',
+               after={'id': a['id'], 'expense_id': OWNER + bill['id'], 'name': a['name']},
+               batch=batch, source=source)
+    return a
+
+
+def remove_bill_receipt(conn, aid, source='desktop', batch=None):
+    """Soft-delete one bill-owned receipt, keeping its history id for undo."""
+    a = attachments.get(conn, aid, include_deleted=True)
+    if not a or not str(a.get('expense_id') or '').startswith(OWNER):
+        raise store.Invalid('This receipt is not a bill receipt.')
+    bill_id = a['expense_id'][len(OWNER):]
+    ledger_id = None
+    try:
+        ledger_id = get_bill_any(conn, bill_id)['ledger_id']
+    except store.Invalid:
+        pass
+    if not a.get('deleted_at'):
+        conn.execute('UPDATE attachments SET deleted_at=? WHERE id=?', (store.now(), aid))
+        store.hist(conn, 'delete', 'attachment', aid, ledger_id,
+                   'Bill receipt “' + a['name'] + '” removed',
+                   before=attachments.public(a), batch=batch, source=source)
+    return attachments.public(attachments.get(conn, aid, include_deleted=True))
+
+
+def restore_bill_receipt(conn, aid, source='desktop'):
+    """Restore a removed bill receipt, but only while its bill is still available."""
+    a = attachments.get(conn, aid, include_deleted=True)
+    if not a or not str(a.get('expense_id') or '').startswith(OWNER):
+        raise store.Invalid('This receipt is not a bill receipt.')
+    bill = get_bill_any(conn, a['expense_id'][len(OWNER):])
+    if not a.get('deleted_at'):
+        raise store.Invalid('This receipt is already attached.')
+    conn.execute('UPDATE attachments SET deleted_at=NULL WHERE id=?', (aid,))
+    store.hist(conn, 'restore', 'attachment', aid, bill['ledger_id'],
+               'Bill receipt “' + a['name'] + '” restored',
+               after=attachments.public(attachments.get(conn, aid)), source=source)
+    return {'ledger_id': bill['ledger_id'], 'id': bill['id']}
+
+
+def attach_bill_receipts(conn, bill_id, expense_id, ledger_id, source='desktop', batch=None):
+    """Move staged bill receipts onto the real payment entry. A no-op after the first payment."""
+    owner = OWNER + bill_id
+    rows = [dict(r) for r in conn.execute(
+        'SELECT id FROM attachments WHERE expense_id=? AND deleted_at IS NULL ORDER BY rowid', (owner,))]
+    for r in rows:
+        conn.execute('UPDATE attachments SET expense_id=? WHERE id=?', (expense_id, r['id']))
+        store.hist(conn, 'update', 'attachment', r['id'], ledger_id,
+                   'Bill receipt attached to the first payment',
+                   before={'expense_id': owner}, after={'expense_id': expense_id},
+                   batch=batch, source=source)
+    return len(rows)
+
+
 def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
     operation_id, digest, prior = replay(conn, data, 'settle bill', ledger_id)
     if prior is not None:
@@ -280,6 +369,12 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
             return review
         existing = store.add_expense(conn, details, source=source, batch='payable-' + operation_id)
         expense = store.get_expense(conn, existing)
+    if not reverses:
+        # A real payment is now the evidence. Move any receipt that was saved while the
+        # bill was unpaid onto this payment entry, in the same transaction. No second
+        # posting and no invented payment date/source are created by the move.
+        attach_bill_receipts(conn, bill_id, existing, ledger_id, source=source,
+                             batch='payable-' + operation_id)
     applied = -amount if reverses else amount
     settlement = {
         'id': uuid4().hex, 'bill_id': bill_id, 'expense_id': existing, 'amount': applied,

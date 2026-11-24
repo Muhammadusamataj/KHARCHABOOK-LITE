@@ -148,8 +148,17 @@ const guessCategory = d => { d = ' ' + String(d || '').toLowerCase() + ' '; for 
 const S = { ledgers: [], led: null, items: [], meta: {}, lastDate: null, highlight: null, pending: new Map(), filters: {} };
 const findLedger = id => S.ledgers.find(l => l.id === id);
 async function loadLedgers(){ const d = await api('summary'); S.ledgers = d.ledgers; paintSide(); return d; }
-async function getMeta(id, fresh){ if (fresh || !S.meta[id]) S.meta[id] = await api('meta?ledger=' + encodeURIComponent(id)); return S.meta[id]; }
-const invalidate = id => { delete S.meta[id]; };
+// Register metadata (next voucher, last entry, keywords) can change from another
+// device (phone sync) at any time, so a cached copy is only reused briefly.
+const META_MAX_AGE_MS = 20000;
+S.metaAt = S.metaAt || {};
+async function getMeta(id, fresh){
+  if (fresh || !S.meta[id] || Date.now() - (S.metaAt[id] || 0) > META_MAX_AGE_MS){
+    S.meta[id] = await api('meta?ledger=' + encodeURIComponent(id)); S.metaAt[id] = Date.now();
+  }
+  return S.meta[id];
+}
+const invalidate = id => { delete S.meta[id]; delete S.metaAt[id]; };
 
 /* ---------- routing ---------- */
 function route(){ const p = new URLSearchParams(location.search); return {view: p.get('view') || 'dashboard', id: p.get('id')}; }
@@ -157,9 +166,32 @@ function go(view, id, replace){
   flushDeletes(); closeSheet(true);
   const url = view === 'dashboard' ? location.pathname : `${location.pathname}?view=${view}${id ? '&id=' + encodeURIComponent(id) : ''}`;
   history[replace ? 'replaceState' : 'pushState']({}, '', url);
+  currentUrl = location.href;
   render();
 }
-window.addEventListener('popstate', () => { flushDeletes(); render(); });
+// Browser Back/Forward while an entry form is open: never silently leave an
+// unsaved form over another screen (it could later save from stale context).
+let currentUrl = location.href;
+function sheetDirty(scrim){
+  return $$('input,textarea,select', scrim).some(el => {
+    if (el.type === 'hidden' || el.disabled || el.type === 'file') return false;
+    if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+    if (el.tagName === 'SELECT') return [...el.options].some(o => o.selected !== o.defaultSelected);
+    return el.value !== el.defaultValue;
+  });
+}
+window.addEventListener('popstate', () => {
+  const scrim = $('#layer .scrim:not(.closing)');
+  if (scrim){
+    if (sheetDirty(scrim) && !confirm('You have an unsaved entry. Discard it and leave this screen?')){
+      history.pushState({}, '', currentUrl);  // stay: form and its context are kept
+      return;
+    }
+    closeSheet(true);
+  }
+  currentUrl = location.href;
+  flushDeletes(); render();
+});
 
 const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['accounting','Accounts',I.layers,''],['attention','Needs Attention',I.alert,''],['report','Reports',I.doc,'3']];
 function paintNav(){
@@ -1455,16 +1487,29 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       save.click();
     });
   }
+  // Field-linked, screen-reader-announced correction text for an invalid field.
+  const fieldError = (id, msg) => {
+    const el = F(id); if (!el) return null;
+    el.classList.add('invalid'); el.setAttribute('aria-invalid', 'true');
+    let m = document.getElementById(id + 'Err');
+    if (!m){ m = document.createElement('div'); m.id = id + 'Err'; m.className = 'danger field-msg'; m.setAttribute('role', 'alert'); m.style.fontSize = '12px'; m.style.marginTop = '4px'; el.insertAdjacentElement('afterend', m); }
+    m.textContent = msg; m.hidden = false;
+    el.setAttribute('aria-describedby', m.id);
+    const clear = () => { el.classList.remove('invalid'); el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); m.hidden = true; el.removeEventListener('input', clear); el.removeEventListener('change', clear); };
+    el.addEventListener('input', clear); el.addEventListener('change', clear);
+    el.focus();
+    return null;
+  };
   const collect = () => {
     const description = F('exDesc').value.trim(); const gross = parseAmount(F('exAmt').value); const pq = parseQty(F('exQty').value), qty = pq.qty || 1;
-    if (!description){ F('exDesc').classList.add('invalid'); F('exDesc').focus(); return null; }
-    if (findLedger(lid)?.type === 'plot' && pq.bad){ F('exQty').classList.add('invalid'); F('exQty').focus(); toast({text: 'Quantity should be a number, optionally with a unit — e.g. 50 bags', err: true}); return null; }
-    if (gross == null || Number.isNaN(gross) || gross < 0){ F('exAmt').classList.add('invalid'); F('exAmt').focus(); return null; }
+    if (!description) return fieldError('exDesc', 'Add a description, e.g. Cement 50 bags.');
+    if (findLedger(lid)?.type === 'plot' && pq.bad) return fieldError('exQty', 'Quantity should be a number, optionally with a unit, e.g. 50 bags.');
+    if (gross == null || Number.isNaN(gross) || gross < 0) return fieldError('exAmt', 'Enter the amount in rupees, e.g. 25000 (you can also type 50*500).');
     let calculated;
     try { calculated = discountCalculation(gross,F('exDiscountMode').value,F('exDiscountValue').value); }
     catch (err){ F('exDiscountValue').focus(); toast({text:err.message,err:true}); return null; }
     const amount = calculated.net;
-    if (!F('exDate').value){ F('exDate').classList.add('invalid'); F('exDate').focus(); return null; }
+    if (!F('exDate').value) return fieldError('exDate', 'Choose the date of this entry.');
     if (!picker.valid()){ F('exCat').focus(); F('exCatHint').textContent = 'Choose a category from your list (Fixed Categories Only is on).'; return null; }
     const pc = parseCat(F('exCat').value.trim() || F('exCat').placeholder || 'Miscellaneous');
     const plotL = findLedger(lid)?.type === 'plot'; const rate = plotL ? parseRate(F('exRate').value) : null;
@@ -1493,10 +1538,6 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if (mode !== 'paid' && body.direction === 'adjustment'){
       toast({text:'Adjustment (subtract) ke saath udhaar ya part payment nahi hota. Type Expense chunain.', err:true}); return;
     }
-    if (mode === 'unpaid' && att && att.pendingCount){
-      toast({text:'Fully unpaid bill ke saath receipt abhi nahi jod sakte. Pehli payment ke saath receipt jodein, ya file hata kar bill save karein.', err:true});
-      return;
-    }
     const payNow = mode === 'partial' ? parseAmount(F('exPayNow').value) : null;
     if (mode === 'partial' && (payNow == null || payNow <= 0 || payNow >= Math.round(body.amount))){
       F('exPayNow').classList.add('invalid'); F('exPayNow').focus();
@@ -1504,15 +1545,16 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     }
     busy = true;
     const btn = again ? F('exAgain') : F('exSave'); btn.disabled = true;
-    let ok, uploadId;
+    let ok, uploadId, uploadBill = null;
     if (mode === 'paid'){
       ok = await saveExpense(body, edit ? item.id : null, {again});
       uploadId = edit ? item.id : ok;
     } else {
       const result = await saveSupplierPurchase(body, mode, payNow, paidFrom, {again, ops: purchaseOps()});
-      ok = result.ok; uploadId = result.expenseId;
+      ok = result.ok; uploadId = result.expenseId; uploadBill = result.billId || null;
     }
-    if (ok && att && att.pendingCount && uploadId){ await att.upload(uploadId); invalidate(lid); await refreshView({again}); }
+    // Unpaid bill: receipts are stored against the bill and move to the first real payment later.
+    if (ok && att && att.pendingCount && (uploadId || uploadBill)){ await att.upload(uploadId, uploadBill); invalidate(lid); await refreshView({again}); }
     btn.disabled = false; busy = false;
     if (!ok) return;
     saved = true; if (!edit) store.set('draft', null); setLastDate(body.date); rememberLedger(lid);
@@ -1646,9 +1688,9 @@ async function saveSupplierPurchase(body, mode, payNow, paidFrom, opts = {}){
     invalidate(body.ledger_id);
     const L = findLedger(body.ledger_id);
     toast({text: mode === 'unpaid' ? 'Supplier bill saved as unpaid' : 'Part payment saved',
-      sub: `${money(total)} · ${L ? L.name : ''}`});
+      sub: mode === 'unpaid' ? `${money(total)} · ${L ? L.name : ''} · receipt will attach to the first payment` : `${money(total)} · ${L ? L.name : ''}`});
     await refreshView(opts);
-    return {ok:true, expenseId};
+    return {ok:true, expenseId, billId: mode === 'unpaid' ? bill.bill_id : null};
   } catch(e){ toast({text:e.message, err:true}); return {ok:false}; }
 }
 async function saveExpense(body, id, opts = {}){
@@ -1797,6 +1839,21 @@ viewReport.after = () => {
     $('#rpIncludeOptions').hidden = S.rep.book === 'bills';
     $('#rpNoteField').hidden = S.rep.book === 'bills';
     $('#rpPdf').innerHTML = I.pdf + (S.rep.book === 'bills' ? ' Download Bills PDF' : S.rep.book === 'handover' ? ' Download Final Handover' : S.rep.book === 'combined' ? ' Download Report + Bills' : ' Download PDF');
+    // A custom period whose From is after To is contradictory: show a clear,
+    // field-linked error, hide provisional figures and block every export.
+    const reversed = S.rep.period === 'custom' && !!(from && to && from > to);
+    let err = $('#rpDateErr');
+    if (!err){ err = document.createElement('p'); err.id = 'rpDateErr'; err.className = 'field-error danger'; err.style.margin = '6px 0 0'; err.setAttribute('role', 'alert'); $('#rpCustom').after(err); }
+    err.textContent = reversed ? 'From date must be on or before To date. Change one of the dates to see figures and download.' : '';
+    err.hidden = !reversed;
+    ['rpFrom', 'rpTo'].forEach(k => { const f = $('#' + k); f.classList.toggle('invalid', reversed); if (reversed){ f.setAttribute('aria-invalid', 'true'); f.setAttribute('aria-describedby', 'rpDateErr'); } else { f.removeAttribute('aria-invalid'); f.removeAttribute('aria-describedby'); } });
+    ['rpPdf', 'rpXlsx', 'rpOpen', 'rpShare'].forEach(k => { const b = $('#' + k); if (b) b.disabled = reversed; });
+    if (reversed){
+      $('#rpFigs').innerHTML = '<div class="muted">Figures appear once the dates are in order.</div>';
+      S.rep.qs = '';
+      clearTimeout(sync.t);
+      return;
+    }
     const before = d.items.filter(x => from && x.date < from).reduce((a, x) => a + signed(x), 0);
     const items = d.items.filter(x => (!from || x.date >= from) && (!to || x.date <= to));
     const sum = items.reduce((a, x) => a + signed(x), 0);
@@ -1808,7 +1865,9 @@ viewReport.after = () => {
     if (fr && window.matchMedia('(min-width: 861px)').matches){ clearTimeout(sync.t); sync.t = setTimeout(() => { fr.style.opacity = .4; fr.onload = () => { fr.style.opacity = 1; clearTimeout(sync.f); $('#rpPreview .loading')?.remove(); }; fr.src = '/export.pdf?' + qs + '&inline=1#view=FitH&toolbar=0&navpanes=0'; clearTimeout(sync.f); sync.f = setTimeout(() => { const ld = $('#rpPreview .loading'); if (ld) ld.innerHTML = emptyState(I.doc, 'Preview unavailable', 'Your browser can’t show PDFs inline. Use Open PDF or Download PDF.'); }, 8000); }, 250); }
   };
   if ($('#rpOutput')) $('#rpOutput').onchange = e => { S.rep.book = e.target.value; $('#rpBillHelp').hidden = !S.rep.book; sync(); };
-  $('#rpLedger').onchange = e => go('report', e.target.value, true);
+  $('#rpLedger').onchange = e => { S.rep.focusLedger = true; go('report', e.target.value, true); };
+  // Keep keyboard position on the Register selector after the report re-renders.
+  if (S.rep.focusLedger){ S.rep.focusLedger = false; $('#rpLedger').focus(); }
   $('#rpPeriod').onchange = e => { S.rep.period = e.target.value; $('#rpCustom').style.display = S.rep.period === 'custom' ? '' : 'none'; sync(); };
   $('#rpFrom').onchange = e => { S.rep.from = e.target.value; sync(); };
   $('#rpTo').onchange = e => { S.rep.to = e.target.value; sync(); };
@@ -1820,9 +1879,9 @@ viewReport.after = () => {
   let nt = null; $('#rpNotes').oninput = e => { S.rep.notes = e.target.value; clearTimeout(nt); nt = setTimeout(sync, 700); };
   if (navigator.canShare && !MOCK){ try { if (navigator.canShare({files: [new File(['x'], 'x.pdf', {type:'application/pdf'})]})){ $('#rpShare').hidden = false;
     $('#rpShare').onclick = async () => { try { const b = await (await fetch('/export.pdf?' + S.rep.qs)).blob(); await navigator.share({files: [new File([b], (S.rep.data.ledger.name.replace(/[^\w\- ]/g, '') || 'Statement') + ' statement.pdf', {type:'application/pdf'})], title: S.rep.data.ledger.name + ' — statement'}); } catch(e){ if (e.name !== 'AbortError') toast({text:'Sharing didn’t work on this device', err: true}); } }; } } catch(e){} }
-  $('#rpPdf').onclick = () => download('/export.pdf?' + S.rep.qs, S.rep.book ? 'Bill book PDF' : 'PDF statement');
-  $('#rpXlsx').onclick = () => download('/export.xlsx?' + S.rep.qs, 'Excel file');
-  $('#rpOpen').onclick = () => { if (MOCK) return download('', 'PDF'); window.open('/export.pdf?' + S.rep.qs + '&inline=1', '_blank'); };
+  $('#rpPdf').onclick = () => { if (S.rep.qs) download('/export.pdf?' + S.rep.qs, S.rep.book ? 'Bill book PDF' : 'PDF statement'); };
+  $('#rpXlsx').onclick = () => { if (S.rep.qs) download('/export.xlsx?' + S.rep.qs, 'Excel file'); };
+  $('#rpOpen').onclick = () => { if (MOCK) return download('', 'PDF'); if (S.rep.qs) window.open('/export.pdf?' + S.rep.qs + '&inline=1', '_blank'); };
   sync();
 };
 

@@ -34,7 +34,7 @@ const SECTION_HELP = {
   'accounts':'The list of "boxes" your money is sorted into (cash, material, labour…). Codes never change.',
   'opening':'How much money or debt an account had before you started using KharchaBook.',
   'account-ledger':'Every entry in one account, with a running balance, like a bank statement.',
-  'trial-balance':'A check that both sides of every entry add up. "Balanced" means all is well.',
+  'trial-balance':'A check that both sides of every entry add up. "Balanced" only means debits equal credits; it does not prove every entry is complete or in the right account. Clear the review items and have an accountant check before relying on these figures.',
   'profit-loss':'Money earned minus running costs for a period. Plot purchases are not costs; they stay as property.',
   'balance-sheet':'What you own (cash, plot, advances) and what you owe, on a date.',
   'project-report':'Income and costs for one register (one plot or project).',
@@ -647,17 +647,18 @@ async function inventoryHtml(params){
   const data = await api('inventory?ledger=' + encodeURIComponent(lid));
   const items = data.items || [];
   const rows = items.map(it => {
-    const moves = (it.moves || []).map(m => `<tr><td>${esc(m.date||'')}</td><td>${esc(m.kind==='in'?'In':m.kind==='used'?'Used':'Adjust')}</td><td>${esc(String(m.qty))}</td><td>${esc(m.note||'')}</td><td>${esc(m.expense_id||'')}</td></tr>`).join('');
+    const moves = (it.moves || []).map(m => `<tr><td>${esc(m.date||'')}</td><td>${esc(m.kind==='in'?'In':m.kind==='used'?'Used':'Adjust')}</td><td>${esc(String(m.qty))}</td><td>${esc(m.note||'')}</td><td>${m.link_missing && !m.expense_id ? '<span class="chip warn" title="The register entry linked to this movement was deleted. The stock movement is kept.">Linked entry deleted</span>' : esc(m.expense_id||'')}</td></tr>`).join('');
     return `<details class="card" style="margin:10px 0;padding:12px"><summary style="cursor:pointer"><b>${esc(it.name||'Item')}</b> ${it.unit?'<span class="muted">('+esc(it.unit)+')</span>':''} — <span class="chip">In ${esc(String(it.in_qty||0))}</span> <span class="chip">Used ${esc(String(it.used_qty||0))}</span> <span class="chip ${Number(it.left_qty||0)<0?'warn':''}">Left ${esc(String(it.left_qty||0))}</span></summary>
       <div style="margin-top:10px"><div class="muted" style="margin-bottom:6px">Movements</div>
       <div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Qty</th><th>Note</th><th>Linked entry</th></tr></thead><tbody>${moves || '<tr><td colspan="5" class="muted">No movements yet.</td></tr>'}</tbody></table></div>
       <div class="actions" style="margin-top:10px"><button class="btn sm" data-inv-add-move="${esc(it.id)}" data-kind="in">+ In</button><button class="btn sm" data-inv-add-move="${esc(it.id)}" data-kind="used">+ Used</button><button class="btn sm" data-inv-add-move="${esc(it.id)}" data-kind="adjust">+ Adjust</button><button class="btn sm danger" data-inv-del-item="${esc(it.id)}">Delete item</button></div></div></details>`;
   }).join('');
   const ledgerOpts = ledgers.map(l => `<option value="${esc(l.id)}"${l.id===lid?' selected':''}>${esc(l.name||'Register')}</option>`).join('');
-  return `<div class="card" style="padding:14px"><div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
-    <div class="field" style="min-width:220px"><label>Register</label><select class="input" id="invLedger">${ledgerOpts}</select></div>
-    <div class="field" style="min-width:220px"><label>New item name</label><input class="input" id="invNewName" placeholder="e.g. Cement"></div>
-    <div class="field" style="min-width:140px"><label>Unit</label><input class="input" id="invNewUnit" placeholder="bags"></div>
+  const loadWarn = data.load_error ? '<div class="card warn" role="alert" style="padding:12px;margin-bottom:10px"><b>Saved stock for this register could not be read.</b> Nothing was changed or deleted. Editing is blocked here until the data is restored from a backup.</div>' : '';
+  return loadWarn + `<div class="card" style="padding:14px"><div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
+    <div class="field" style="min-width:220px"><label for="invLedger">Register</label><select class="input" id="invLedger">${ledgerOpts}</select></div>
+    <div class="field" style="min-width:220px"><label for="invNewName">New item name</label><input class="input" id="invNewName" placeholder="e.g. Cement"></div>
+    <div class="field" style="min-width:140px"><label for="invNewUnit">Unit</label><input class="input" id="invNewUnit" placeholder="bags"></div>
     <button class="btn primary" id="invAddItem">Add item</button>
   </div><div class="muted" style="margin-top:8px">Simple stock count only. No costing, no accounting posting. Linked entry ID is optional.</div></div>
   <div id="invList">${rows || '<div class="qp-empty card"><div class="qp-empty-title">No stock items yet</div><div class="qp-empty-copy">Add an item to start tracking in, used, and left.</div></div>'}</div>
@@ -1310,6 +1311,11 @@ async function payrollHtml(){
   const K = window.KB || window.K;
   const {api, esc} = K;
   const data = await api('payroll');
+  const ledgers = (K.S && K.S.ledgers && K.S.ledgers.length) ? K.S.ledgers : ((await api('summary'))?.ledgers || []);
+  let lastRegister = '';
+  try { lastRegister = localStorage.getItem('kb.payroll.register') || ''; } catch {}
+  if (!ledgers.some(l => l.id === lastRegister)) lastRegister = ledgers[0]?.id || '';
+  const ledgerName = id => (ledgers.find(l => l.id === id) || {}).name || 'register';
   const fmt = n => 'Rs ' + Number(n||0).toLocaleString('en-PK', {maximumFractionDigits:2});
   const rows = (data.employees||[]).map(e => `<tr>
     <td>${esc(e.name)}<div class="muted">${esc(e.role||'')}</div></td>
@@ -1319,25 +1325,30 @@ async function payrollHtml(){
     <td><span class="pill ${e.active?'good':'warn'}">${e.active?'Active':'Inactive'}</span></td></tr>`).join('');
   const ents = (data.entries||[]).slice().reverse().slice(0,50).map(r => {
     const emp=(data.employees||[]).find(e=>e.id===r.employee_id);
-    return `<tr><td>${esc(r.date||'')}</td><td>${esc(emp?.name||r.employee_id)}</td><td>${esc(r.kind)}</td><td>${esc(r.month||'')}</td><td class="num">${fmt(r.amount)}</td><td>${esc(r.note||'')}</td></tr>`;
+    const where = r.register_entry_missing ? '<span class="pill warn">Register entry deleted</span>'
+      : r.expense_id ? '<span class="pill good">In '+esc(ledgerName(r.ledger_id))+'</span>'
+      : (r.kind === 'salary' ? '<span class="muted">Salary due only</span>' : '<span class="muted">Payroll only</span>');
+    return `<tr><td>${esc(r.date||'')}</td><td>${esc(emp?.name||r.employee_id)}</td><td>${esc(r.kind)}</td><td>${esc(r.month||'')}</td><td class="num">${fmt(r.amount)}</td><td>${esc(r.note||'')}</td><td>${where}</td></tr>`;
   }).join('');
   return `<div class="card" style="padding:14px"><div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
-    <div class="field" style="min-width:180px"><label>Employee name</label><input class="input" id="payName"></div>
-    <div class="field" style="min-width:140px"><label>Role</label><input class="input" id="payRole"></div>
-    <div class="field" style="min-width:140px"><label>Monthly salary</label><input class="input" id="paySalary" type="number" min="0" step="0.01"></div>
+    <div class="field" style="min-width:180px"><label for="payName">Employee name</label><input class="input" id="payName"></div>
+    <div class="field" style="min-width:140px"><label for="payRole">Role</label><input class="input" id="payRole"></div>
+    <div class="field" style="min-width:140px"><label for="paySalary">Monthly salary</label><input class="input" id="paySalary" type="number" min="0" step="0.01"></div>
     <button class="btn primary" id="payAddEmp">Add employee</button>
-  </div><div class="muted" style="margin-top:8px">Simple payroll only: monthly salary, payment, advance/loan deduction. No attendance, overtime, or tax. No accounting posting.</div></div>
+  </div><div class="muted" style="margin-top:8px">Simple payroll only: monthly salary, payment, advance/loan deduction. No attendance, overtime, or tax. Salary due stays in payroll; a payment or advance can also be added to a register so cash and expense reports include it once.</div></div>
   <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Add entry</h3><div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
-    <div class="field" style="min-width:180px"><label>Employee</label><select class="input" id="payEmp">${(data.employees||[]).map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
-    <div class="field" style="min-width:130px"><label>Type</label><select class="input" id="payKind"><option value="salary">Salary due</option><option value="payment">Payment</option><option value="advance">Advance/Loan</option></select></div>
-    <div class="field" style="min-width:130px"><label>Month</label><input class="input" id="payMonth" type="month" value="${new Date().toISOString().slice(0,7)}"></div>
-    <div class="field" style="min-width:130px"><label>Date</label><input class="input" id="payDate" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
-    <div class="field" style="min-width:130px"><label>Amount</label><input class="input" id="payAmt" type="number" min="0" step="0.01"></div>
-    <div class="field" style="min-width:180px"><label>Note</label><input class="input" id="payNote"></div>
+    <div class="field" style="min-width:180px"><label for="payEmp">Employee</label><select class="input" id="payEmp">${(data.employees||[]).map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
+    <div class="field" style="min-width:130px"><label for="payKind">Type</label><select class="input" id="payKind"><option value="salary">Salary due</option><option value="payment">Payment</option><option value="advance">Advance/Loan</option></select></div>
+    <div class="field" style="min-width:130px"><label for="payMonth">Month</label><input class="input" id="payMonth" type="month" value="${new Date().toISOString().slice(0,7)}"></div>
+    <div class="field" style="min-width:130px"><label for="payDate">Date</label><input class="input" id="payDate" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+    <div class="field" style="min-width:130px"><label for="payAmt">Amount</label><input class="input" id="payAmt" type="number" min="0" step="0.01"></div>
+    <div class="field" style="min-width:180px"><label for="payNote">Note</label><input class="input" id="payNote"></div>
+    <div class="field" id="payRegisterWrap" style="min-width:220px"><label><input type="checkbox" id="payPostRegister" checked> Also add to register</label>
+      <select class="input" id="payRegister" aria-label="Register for this payment">${ledgers.map(l=>`<option value="${esc(l.id)}"${l.id===lastRegister?' selected':''}>${esc(l.name||'Register')}</option>`).join('')}</select></div>
     <button class="btn primary" id="payAddEntry">Add entry</button>
   </div></div>
   <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Employees</h3><div class="table-wrap"><table class="table"><thead><tr><th>Employee</th><th class="num">Monthly</th><th class="num">Salary due</th><th class="num">Paid</th><th class="num">Advance</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="muted">No employees yet.</td></tr>'}</tbody></table></div></div>
-  <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Recent entries</h3><div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Employee</th><th>Type</th><th>Month</th><th class="num">Amount</th><th>Note</th></tr></thead><tbody>${ents||'<tr><td colspan="6" class="muted">No entries yet.</td></tr>'}</tbody></table></div></div>
+  <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Recent entries</h3><div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Employee</th><th>Type</th><th>Month</th><th class="num">Amount</th><th>Note</th><th>Register</th></tr></thead><tbody>${ents||'<tr><td colspan="7" class="muted">No entries yet.</td></tr>'}</tbody></table></div></div>
   <script type="application/json" id="payData">${esc(JSON.stringify(data))}</script>`;
 }
 function bindPayrollActions(page){
@@ -1360,13 +1371,22 @@ function bindPayrollActions(page){
       await save({employees, entries:data.entries||[]});
     } catch(e){ K.toast(e.message||'Could not save', true); }
   });
+  const syncRegister = () => { const w=$('#payRegisterWrap',page); if (w) w.hidden = ($('#payKind',page)?.value === 'salary'); };
+  $('#payKind', page)?.addEventListener('change', syncRegister); syncRegister();
   $('#payAddEntry', page)?.addEventListener('click', async () => {
     try {
       const employee_id=$('#payEmp',page).value; if(!employee_id) throw new Error('Select employee');
       const kind=$('#payKind',page).value; const month=$('#payMonth',page).value; const date=$('#payDate',page).value;
       const amount=Number($('#payAmt',page).value||0); if(!(amount>0)) throw new Error('Enter amount');
       const note=$('#payNote',page).value.trim();
-      const entries=[...(data.entries||[]), {id:crypto.randomUUID?.()||String(Date.now()+Math.random()), employee_id, kind, month, date, amount, note}];
+      const entry={id:crypto.randomUUID?.()||String(Date.now()+Math.random()), employee_id, kind, month, date, amount, note};
+      const register_id=$('#payRegister',page)?.value||'';
+      if (kind!=='salary' && $('#payPostRegister',page)?.checked) {
+        if (!register_id) throw new Error('Choose a register, or untick "Also add to register"');
+        Object.assign(entry, {post_register:true, register_id});
+        try { localStorage.setItem('kb.payroll.register', register_id); } catch {}
+      }
+      const entries=[...(data.entries||[]).map(({register_entry_missing,...r})=>r), entry];
       const employees=(data.employees||[]).map(({salary_due,paid,advance,balance,...e})=>e);
       await save({employees, entries});
     } catch(e){ K.toast(e.message||'Could not save', true); }
@@ -1402,8 +1422,8 @@ function bindInventoryActions(page){
     const note = prompt('Note (optional)?', '') || '';
     const expense_id = prompt('Linked entry ID (optional)?', '') || '';
     const items = (data.items || []).map(it => {
-      if (it.id !== id) return {id:it.id,name:it.name,unit:it.unit,moves:(it.moves||[]).map(m=>({id:m.id,kind:m.kind,qty:m.qty,date:m.date,note:m.note,expense_id:m.expense_id}))};
-      const moves = (it.moves||[]).map(m=>({id:m.id,kind:m.kind,qty:m.qty,date:m.date,note:m.note,expense_id:m.expense_id}));
+      if (it.id !== id) return {id:it.id,name:it.name,unit:it.unit,moves:(it.moves||[]).map(m=>({id:m.id,kind:m.kind,qty:m.qty,date:m.date,note:m.note,expense_id:m.expense_id,link_missing:m.link_missing||''}))};
+      const moves = (it.moves||[]).map(m=>({id:m.id,kind:m.kind,qty:m.qty,date:m.date,note:m.note,expense_id:m.expense_id,link_missing:m.link_missing||''}));
       moves.push({id:crypto.randomUUID().replaceAll('-',''), kind, qty:Number(qty), date, note, expense_id});
       return {id:it.id,name:it.name,unit:it.unit,moves};
     });
@@ -1416,7 +1436,7 @@ function bindInventoryActions(page){
   $$('[data-inv-del-item]', page).forEach(btn => btn.addEventListener('click', async () => {
     const id = btn.getAttribute('data-inv-del-item');
     if (!confirm('Delete this stock item and its movements?')) return;
-    const items = (data.items || []).filter(it => it.id !== id).map(it => ({id:it.id,name:it.name,unit:it.unit,moves:(it.moves||[]).map(m=>({id:m.id,kind:m.kind,qty:m.qty,date:m.date,note:m.note,expense_id:m.expense_id}))}));
+    const items = (data.items || []).filter(it => it.id !== id).map(it => ({id:it.id,name:it.name,unit:it.unit,moves:(it.moves||[]).map(m=>({id:m.id,kind:m.kind,qty:m.qty,date:m.date,note:m.note,expense_id:m.expense_id,link_missing:m.link_missing||''}))}));
     try {
       await api('inventory/save?ledger=' + encodeURIComponent(lid), {method:'POST', body: JSON.stringify({revision:data.revision, items})});
       toast('Stock item deleted.');

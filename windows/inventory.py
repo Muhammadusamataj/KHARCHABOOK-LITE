@@ -41,7 +41,7 @@ def _move_date(value):
         raise store.Invalid('Enter a valid date.') from e
 
 
-def _clean(conn, ledger_id, raw):
+def _clean(conn, ledger_id, raw, stored=False):
     if not store.get_ledger(conn, ledger_id):
         raise store.Invalid('Register not found.')
     raw = raw if isinstance(raw, dict) else {}
@@ -74,11 +74,19 @@ def _clean(conn, ledger_id, raw):
             mdate = _move_date(mv.get('date'))
             note = _text(mv.get('note'), 200, 'note')
             expense_id = _text(mv.get('expense_id'), 40, 'linked entry')
+            link_missing = _text(mv.get('link_missing') or '', 40, 'missing linked entry')
             if expense_id:
                 row = conn.execute('SELECT id, ledger_id FROM expenses WHERE id=?', (expense_id,)).fetchone()
-                if not row or row['ledger_id'] != ledger_id:
+                if row and row['ledger_id'] != ledger_id and not stored:
                     raise store.Invalid('Linked entry was not found in this register.')
-            moves.append({'id': mid, 'kind': kind, 'qty': qty, 'date': mdate, 'note': note, 'expense_id': expense_id})
+                if not row or row['ledger_id'] != ledger_id:
+                    # The linked entry was deleted or moved after the movement was saved.
+                    # Keep the stock movement and remember the old link; never drop data.
+                    link_missing, expense_id = expense_id, ''
+            move = {'id': mid, 'kind': kind, 'qty': qty, 'date': mdate, 'note': note, 'expense_id': expense_id}
+            if link_missing and not expense_id:
+                move['link_missing'] = link_missing
+            moves.append(move)
         items.append({'id': iid, 'name': name, 'unit': unit, 'moves': moves})
     return {'ledger_id': ledger_id, 'items': items}
 
@@ -88,11 +96,13 @@ def _load(conn, ledger_id):
     data = raw.get(ledger_id) if isinstance(raw, dict) else None
     if not isinstance(data, dict):
         data = {'items': []}
-    # return cleaned/normalized shape without raising on legacy bad data; drop bad rows
+    # A deleted linked entry no longer makes the whole register look empty (see _clean).
+    # If stored data still cannot be read, report it instead of showing an empty list:
+    # saving over an unreadable record would erase the owner's stock history.
     try:
-        return _clean(conn, ledger_id, data)
+        return _clean(conn, ledger_id, data, stored=True)
     except Exception:
-        return {'ledger_id': ledger_id, 'items': []}
+        return {'ledger_id': ledger_id, 'items': [], 'load_error': True}
 
 
 def _revision(data):
@@ -110,13 +120,19 @@ def state(conn, ledger_id):
         adjust_qty = sum(m['qty'] for m in it['moves'] if m['kind'] == 'adjust')
         left_qty = round(in_qty - used_qty + adjust_qty + 1e-12, 3)
         items.append({**it, 'in_qty': in_qty, 'used_qty': used_qty, 'adjust_qty': adjust_qty, 'left_qty': left_qty})
-    return {'ledger_id': ledger_id, 'items': items, 'revision': _revision(data)}
+    out = {'ledger_id': ledger_id, 'items': items, 'revision': _revision(data)}
+    if data.get('load_error'):
+        out['load_error'] = True
+    return out
 
 
 def save(conn, ledger_id, payload, source='desktop'):
     ledger_id = _text(ledger_id, 40, 'register', required=True)
     if not isinstance(payload, dict):
         raise store.Invalid('Invalid stock data.')
+    if _load(conn, ledger_id).get('load_error'):
+        raise store.Invalid('Saved stock data for this register could not be read, so it was not changed. '
+                            'Restore a backup or ask for help before editing stock here.')
     if payload.get('revision') not in (None, ''):
         cur = state(conn, ledger_id)
         if str(payload.get('revision')) != cur['revision']:

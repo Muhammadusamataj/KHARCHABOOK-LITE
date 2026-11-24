@@ -123,7 +123,7 @@ K.openCashBank = async function(id, selected) {
     const accountRows = accounts.map(row =>
       '<li class="qp-cb-account"><div><strong>'+esc(row.name)+'</strong> <span class="faint">'+esc(row.reference)+' · '+esc(row.account_type)+'</span>'
       +'<div class="faint">'+esc(row.gl_name || 'No posting account')+(row.needs_review?' · Needs review':'')+'</div></div>'
-      +'<span>'+esc(moneyText(row.balance))+'</span></li>').join('');
+      +'<span title="Full balance of this account across all registers: opening balance, entries paid from it, receipts and transfers">'+esc(moneyText(row.balance))+'</span></li>').join('');
     const transferRows = transfers.map(row =>
       '<li><button type="button" class="link" data-transfer="'+esc(row.id)+'">'
       +esc(row.from_name)+' → '+esc(row.to_name)+'</button> · '+esc(statuses[row.status]||row.status)

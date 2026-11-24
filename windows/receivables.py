@@ -152,6 +152,10 @@ def aging(conn, ledger_id, as_of=None):
                     {'key': 'no_due_date', **no_due},
                     {'key': 'needs_review', **review}],
         'total_outstanding': total,
+        # Aged total above leaves out invoices still in review (for example a new,
+        # unreviewed customer); show them so the full amount receivable is visible.
+        'review_outstanding': review['amount'],
+        'grand_total': total + review['amount'],
         'total_count': sum(b['count'] for b in buckets.values()) + no_due['count'] + review['count'],
         'items': rows,
     }

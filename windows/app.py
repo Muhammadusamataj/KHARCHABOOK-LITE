@@ -15,7 +15,7 @@ import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.11'
+VERSION='2.7.12'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -576,6 +576,12 @@ class Handler(BaseHTTPRequestHandler):
     if a and a['id'] not in {x['id'] for x in items}:
      items.append({**attachments.public(a),'shared_group':gid})
     return self.send(200,{'items':items})
+  pay_bill_att=re.fullmatch(r'/api/payables/([^/]+)/attachments',p)
+  if pay_bill_att:
+   bid=unquote(pay_bill_att[1])
+   with connection() as c:
+    payables.get_bill_any(c,bid)
+    return self.send(200,{'items':payables.bill_receipts(c,bid)})
   if p.startswith('/api/attachment/'):return self.serve_attachment(p,q)
   if p=='/api/attachments/check':
    with connection() as c:return self.send(200,{'problems':attachments.check(c,deep=q.get('deep')=='1'),**attachments.stats(c)})
@@ -721,6 +727,12 @@ class Handler(BaseHTTPRequestHandler):
    l=store.get_ledger(c,lid)
    if not l:raise KeyError('This register no longer exists.')
    dfrom,dto,sq=q.get('from') or '',q.get('to') or '',(q.get('q') or '').strip()
+   for _d in (dfrom,dto):
+    if _d:
+     try:
+      if datetime.date.fromisoformat(_d).isoformat()!=_d:raise ValueError
+     except ValueError:raise store.Invalid('Enter dates as YYYY-MM-DD.') from None
+   if dfrom and dto and dfrom>dto:raise store.Invalid('From date must be on or before To date.')
    direction=q.get('direction') or ''
    if direction not in ('','expense','adjustment'):raise store.Invalid('Choose a valid entry type.')
    added_from,added_to=q.get('created_from'),q.get('created_to')
@@ -897,6 +909,21 @@ class Handler(BaseHTTPRequestHandler):
     done.add(s['id']);a=attachments.get(c,s['bill_id']) if s.get('bill_id') else None
     if a and not a.get('deleted_at') and a['sha256'] not in seen:
      att.append((x,a));seen.add(a['sha256'])
+   # A fully unpaid supplier bill owns its receipt via `bill:<id>` until the first
+   # real payment moves it onto an entry. That receipt is still evidence, so the
+   # register export must include it (dedup by sha against the entries above).
+    # Archive is a soft flag, not deletion: archived bills keep their receipt too.
+   if not ids:
+    where='ledger_id=?';params=[lid]
+    if q.get('from'):where+=' AND invoice_date>=?';params.append(q['from'])
+    if q.get('to'):where+=' AND invoice_date<=?';params.append(q['to'])
+    for b in c.execute('SELECT id,invoice_date,reference,description,party FROM payable_bills WHERE '+where+
+                       ' ORDER BY invoice_date,rowid',params):
+     stub={'date':b['invoice_date'],'voucher':b['reference'] or '',
+           'description':b['description'] or b['party'] or ''}
+     for a in payables.bill_receipts(c,b['id']):
+      if a['sha256'] in seen:continue
+      seen.add(a['sha256']);att.append((stub,a))
   if not att:raise store.Invalid('There are no receipts attached in this selection.')
   out=WORK/f'receipts-{uuid.uuid4().hex}.zip';used=set()
   with zipfile.ZipFile(out,'w',zipfile.ZIP_STORED,allowZip64=True) as z:
@@ -992,29 +1019,32 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:lid=store.add_ledger(c,self.body(),self.source())
    return self.send(201,{'id':lid})
   if p=='/api/expenses':
+   d=self.body()
    with connection() as c:
-    d=self.body()
     review=self.review_manual_expenses(c,d,[d])
-    if review:return self.send(200,review)
-    party_id=d.get('party_id') or None
-    account_id=d.get('account_id') or None
-    if party_id and not accounting.get_party(c,party_id):raise store.Invalid('Choose a valid party.')
-    paid_from=(d.get('paid_from') or None) if not self.remote else None
-    if paid_from:accounting._paid_account(c,paid_from)
-    if account_id:
-     account=accounting.get_account(c,account_id)
-     if not account or account['grouping'] or not account['active']:raise store.Invalid('Choose an active posting account.')
-    eid=store.add_expense(c,d,self.source())
-    if paid_from:accounting.set_paid_from(c,[eid],paid_from,self.source())
-    if party_id and (d.get('supplier') or {}).get('name'):
-     accounting.link_party(c,{'source_value':d['supplier']['name'],'party_id':party_id},self.source())
-    if account_id:
-     register=store.get_ledger(c,d.get('ledger_id'))
-     accounting.review_mapping(c,{'source_kind':'category','scope':register['type'] if register else 'general',
-       'source_value':json.dumps([d.get('category') or '',d.get('subcategory') or '',bool(d.get('plot_acquisition'))],ensure_ascii=False),
-       'account_id':account_id},self.source())
-    sim=store.similar_expense(c,eid)
-   return self.send(200,{'id':eid,'success':True,**({'similar':sim} if sim else {})})
+    if review:
+     out=review
+    else:
+     party_id=d.get('party_id') or None
+     account_id=d.get('account_id') or None
+     if party_id and not accounting.get_party(c,party_id):raise store.Invalid('Choose a valid party.')
+     paid_from=(d.get('paid_from') or None) if not self.remote else None
+     if paid_from:accounting._paid_account(c,paid_from)
+     if account_id:
+      account=accounting.get_account(c,account_id)
+      if not account or account['grouping'] or not account['active']:raise store.Invalid('Choose an active posting account.')
+     eid=store.add_expense(c,d,self.source())
+     if paid_from:accounting.set_paid_from(c,[eid],paid_from,self.source())
+     if party_id and (d.get('supplier') or {}).get('name'):
+      accounting.link_party(c,{'source_value':d['supplier']['name'],'party_id':party_id},self.source())
+     if account_id:
+      register=store.get_ledger(c,d.get('ledger_id'))
+      accounting.review_mapping(c,{'source_kind':'category','scope':register['type'] if register else 'general',
+        'source_value':json.dumps([d.get('category') or '',d.get('subcategory') or '',bool(d.get('plot_acquisition'))],ensure_ascii=False),
+        'account_id':account_id},self.source())
+     sim=store.similar_expense(c,eid)
+     out={'id':eid,'success':True,**({'similar':sim} if sim else {})}
+   return self.send(200,out)
   if p=='/api/project-file/upload':
    path,name=self.upload(attachments.MAX_BYTES)
    try:
@@ -1040,26 +1070,31 @@ class Handler(BaseHTTPRequestHandler):
    if len(lines)>500:raise store.Invalid('Too many lines (500 max).')
    group_id=(d.get('group') or {}).get('id') if isinstance(d.get('group'),dict) else None
    request_sig=purchase_groups.request_signature(d) if group_id else None
+   out=None
    if group_id:
     with connection() as c:
      old=purchase_groups.get(c,group_id)
      if old and old.get('status')=='active' and old.get('expense_ids'):
       if old.get('request_sig')!=request_sig:
        raise store.Invalid('This voucher was already saved with different details. Refresh and start a new voucher.')
-      return self.send(200,{'ids':list(old['expense_ids']),'batch':old.get('batch'),'group':old,'replayed':True})
+      out={'ids':list(old['expense_ids']),'batch':old.get('batch'),'group':old,'replayed':True}
+    if out is not None:return self.send(200,out)
    batch='voucher-'+uuid.uuid4().hex[:10];ids=[]
    payloads=[{**ln,'ledger_id':d.get('ledger_id'),'date':d.get('date'),'voucher':d.get('voucher','')} for ln in lines]
    with connection() as c:
     review=self.review_manual_expenses(c,d,payloads,batch=True)
-    if review:return self.send(200,review)
-    for i,ln in enumerate(payloads,1):
-     try:ids.append(store.add_expense(c,ln,self.source(),batch=batch))
-     except store.Invalid as e:raise store.Invalid(f'Line {i}: {e}')
-    group=None
-    if group_id:
-     group=purchase_groups.create(c,{'id':group_id,'ledger_id':d.get('ledger_id'),'date':d.get('date'),
-                                     'voucher':d.get('voucher',''),'expense_ids':ids,'batch':batch,'request_sig':request_sig},self.source())['group']
-   return self.send(200,{'ids':ids,'batch':batch,'group':group})
+    if review:
+     out=review
+    else:
+     for i,ln in enumerate(payloads,1):
+      try:ids.append(store.add_expense(c,ln,self.source(),batch=batch))
+      except store.Invalid as e:raise store.Invalid(f'Line {i}: {e}')
+     group=None
+     if group_id:
+      group=purchase_groups.create(c,{'id':group_id,'ledger_id':d.get('ledger_id'),'date':d.get('date'),
+                                      'voucher':d.get('voucher',''),'expense_ids':ids,'batch':batch,'request_sig':request_sig},self.source())['group']
+     out={'ids':ids,'batch':batch,'group':group}
+   return self.send(200,out)
   m=re.fullmatch(r'/api/history/(\d+)/restore',p)
   if m:
    with connection() as c:r=store.restore_history(c,int(m.group(1)),self.source())
@@ -1195,10 +1230,28 @@ class Handler(BaseHTTPRequestHandler):
      purchase_groups.active(c,gid)
      current=purchase_groups.bill(c,gid)
      if current and attachments.sha256_file(path)==current['sha256']:
-      return self.send(200,{**attachments.public(current),'group_id':gid,'replayed':True})
-     a=purchase_groups.add_bill(c,gid,path,name,self.source(),info=info,aid=aid)
-     return self.send(201,{**a,'group_id':gid})
+      code,payload=200,{**attachments.public(current),'group_id':gid,'replayed':True}
+     else:
+      a=purchase_groups.add_bill(c,gid,path,name,self.source(),info=info,aid=aid)
+      code,payload=201,{**a,'group_id':gid}
    finally:shutil.rmtree(path.parent,ignore_errors=True)
+   return self.send(code,payload)
+  bill_att=re.fullmatch(r'/api/payables/([^/]+)/attachment',p)
+  if bill_att:
+   bid=unquote(bill_att[1])
+   path,name,info=self.receive_attachment()
+   try:
+    with connection() as c:
+     bill=payables.get_bill_any(c,bid)
+     sha=attachments.sha256_file(path)
+     saved=payables.bill_receipts(c,bid)
+     same=next((x for x in saved if x['sha256']==sha),None)
+     if same:
+      code,payload=200,{**same,'replayed':True}
+     else:
+      code,payload=201,payables.add_bill_receipt(c,bill['ledger_id'],bid,path,name,self.source(),info=info)
+   finally:shutil.rmtree(path.parent,ignore_errors=True)
+   return self.send(code,payload)
   if p.startswith('/api/expense/') and p.endswith('/attachments'):
    eid=unquote(p[len('/api/expense/'):-len('/attachments')])
    path,name,info=self.receive_attachment()
@@ -1214,13 +1267,20 @@ class Handler(BaseHTTPRequestHandler):
      old_=attachments.get(c,aid)
      if not old_:raise KeyError('This attachment was already removed.')
      group=str(old_['expense_id']).startswith(purchase_groups.OWNER)
+     bill=str(old_['expense_id']).startswith(payables.OWNER)
      if group:
       a=purchase_groups.add_bill(c,old_['expense_id'][len(purchase_groups.OWNER):],path,name,self.source(),info=info,replace=True)
+     elif bill:
+      bid=old_['expense_id'][len(payables.OWNER):]
+      b='replace-'+uuid.uuid4().hex[:8]
+      a=payables.add_bill_receipt(c,payables.get_bill_any(c,bid)['ledger_id'],bid,path,name,self.source(),info=info,batch=b)
+      payables.remove_bill_receipt(c,aid,self.source(),batch=b)
      else:
       b='replace-'+uuid.uuid4().hex[:8]
       a=attachments.add(c,old_['expense_id'],path,name,self.source(),batch=b,info=info);attachments.remove(c,aid,self.source(),batch=b)
    finally:shutil.rmtree(path.parent,ignore_errors=True)
-   return self.send(201,{**a,'group_id':old_['expense_id'][len(purchase_groups.OWNER):] if group else None})
+   return self.send(201,{**a,'group_id':old_['expense_id'][len(purchase_groups.OWNER):] if group else None,
+                            'bill_id':old_['expense_id'][len(payables.OWNER):] if bill else None})
   if p.startswith('/api/attachment/') and p.endswith('/save'):
    if self.remote:return self.error('Use Download on this device.',403)
    aid=unquote(p[len('/api/attachment/'):-len('/save')])
@@ -1789,12 +1849,15 @@ class Handler(BaseHTTPRequestHandler):
    eid=unquote(p[13:]);d=self.body()
    with connection() as c:
     review=self.review_manual_expenses(c,d,[d],exclude=eid)
-    if review:return self.send(200,review)
-    paid_given='paid_from' in d and not self.remote
-    if paid_given and d.get('paid_from'):accounting._paid_account(c,d['paid_from'])
-    store.update_expense(c,eid,d,self.source())
-    if paid_given:accounting.set_paid_from(c,[eid],d.get('paid_from') or None,self.source())
-   return self.send(200,{'success':True})
+    if review:
+     out=review
+    else:
+     paid_given='paid_from' in d and not self.remote
+     if paid_given and d.get('paid_from'):accounting._paid_account(c,d['paid_from'])
+     store.update_expense(c,eid,d,self.source())
+     if paid_given:accounting.set_paid_from(c,[eid],d.get('paid_from') or None,self.source())
+     out={'success':True}
+   return self.send(200,out)
   if p.startswith('/api/ledger/'):
    lid=unquote(p[12:])
    with connection() as c:store.update_ledger(c,lid,self.body(),self.source())
@@ -1860,6 +1923,8 @@ class Handler(BaseHTTPRequestHandler):
     a=attachments.get(c,aid,include_deleted=True)
     if a and str(a.get('expense_id') or '').startswith(purchase_groups.OWNER):
      purchase_groups.remove_bill(c,aid,self.source())
+    elif a and str(a.get('expense_id') or '').startswith(payables.OWNER):
+     payables.remove_bill_receipt(c,aid,self.source())
     else:attachments.remove(c,aid,self.source())
     hid=c.execute("SELECT max(id) FROM history WHERE entity='attachment' AND entity_id=? AND action='delete'",(aid,)).fetchone()[0]
    return self.send(200,{'deleted':True,'history_id':hid})
