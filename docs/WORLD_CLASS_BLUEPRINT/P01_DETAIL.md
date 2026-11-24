@@ -142,7 +142,7 @@
 **Micro PASS condition:** No unauthorized or duplicate transactions  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P01-M11-N01:** Test unauthenticated and unpaired rejection. Dependency: `P01-M10-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N01.md`.
+- [x] **P01-M11-N01:** Test unauthenticated and unpaired rejection. Dependency: `P01-M10-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N01.md`.
 - [ ] **P01-M11-N02:** Check nonce/counter and sealed route compatibility. Dependency: `P01-M11-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N02.md`.
 - [ ] **P01-M11-N03:** Replay lost-reply and 200+ batch cases. Dependency: `P01-M11-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N03.md`.
 - [ ] **P01-M11-N04:** Prove Windows journals do not double-post. Dependency: `P01-M11-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N04.md`.

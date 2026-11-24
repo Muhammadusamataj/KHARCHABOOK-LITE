@@ -405,3 +405,7 @@
 ### P01-M10-N04 — evidence commit c98a554087074a3d61ced176590456978a07e5c2
 - Read-only P01-M10 evidence integrity audit: 46 checks PASS/0 FAIL rehashing all cited SHAs, counts, honest skips and preserved failure reproductions; no source/UI/UX/release change
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M10/P01-M10-N04.md
+
+### P01-M11-N01 — evidence commit 8f8588b4ae34d51d190b2444aae46f42382fd167
+- Focused sync rejection tests PASS 6/6 exit 0: unpaired/tampered/revoked/expired/plain requests refused with 4xx and no unauthorized ledger write; disposable J: root, guard PASS
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N01.md
