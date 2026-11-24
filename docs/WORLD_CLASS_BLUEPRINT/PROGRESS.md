@@ -465,3 +465,7 @@
 ### P01-M14-N03 — evidence commit dd475e0db1b6312c797a024d753ef084d7cba67e
 - Check unknown/archived and stale/old-PC cases: unknown/archived two-path 44/44 PASS exit 0 (needs_review+archived flagged verified=False paid/remaining=None archived exact, total_outstanding 18000 excludes unknown, unknown_count 2, direct /api/payables exact, read-only rows/history/schema unchanged, sealed wire no leak); canonical Android suite ALL 26 PASSED (old-PC unknown_route keeps verified figures never guesses, offline stale cache retains verified, restore review cases); guard PASS; no device proof claimed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N03.md
+
+### P01-M14-N04 — evidence commit 0e85841a3bfdacfd9041728d60297c23bdd198de
+- Assert read-only UI never posts/settles: Node static audit+engine spy 35/35 PASS exit 0 (only insights_snapshot route ever requested, no mutating route literal/network/SQL, unknown view rejected locally before engine call, stale/offline still read-only); Windows endpoint read-only under hostile body keys 27/27 PASS exit 0 (bills/rows/settlements/journals/history/schema/ledgers byte-identical, mutation-named views refused, unpaired 401, sealed wire no leak); one harness substring false-positive retained+corrected; guard PASS; no device proof claimed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N04.md
