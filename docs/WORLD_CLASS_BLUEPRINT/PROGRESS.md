@@ -649,3 +649,7 @@
 ### P02-M08-N01 — evidence commit 31da6521177457af68e3a164765ea7c8a237c69e
 - OpenCode derived source-backed navigation step counts from real NAV/tabBar/side-foot/keyboard shortcuts and action dispatcher; 8 common actions, 29 checks/0 failures; Add and Reports 1 gesture, Find 2; interaction SKIP/BLOCKED_ENV; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M08/P02-M08-N01.md
+
+### P02-M08-N02 — evidence commit 6d29a4c655a9ff65fb0301da7094e7c2f6911292
+- OpenCode traced real Back/home paths and breadcrumbs from source: go() history, popstate re-render+selection clear, register/History crumbs, module Back buttons, 404 fallback; 21 checks/0 failures; interaction SKIP/BLOCKED_ENV; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M08/P02-M08-N02.md
