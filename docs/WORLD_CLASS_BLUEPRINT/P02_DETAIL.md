@@ -66,7 +66,7 @@
 
 - [x] **P02-M05-N01:** Audit exact amount, dates and OR search terms. Dependency: `P02-M04-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N01.md`.
 - [x] **P02-M05-N02:** Test filtered total vs selected-cell total. Dependency: `P02-M05-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N02.md`.
-- [ ] **P02-M05-N03:** Test large result list beyond visible rows. Dependency: `P02-M05-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N03.md`.
+- [x] **P02-M05-N03:** Test large result list beyond visible rows. Dependency: `P02-M05-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N03.md`.
 - [ ] **P02-M05-N04:** Record keyboard and contrast issues. Dependency: `P02-M05-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M05/P02-M05-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
