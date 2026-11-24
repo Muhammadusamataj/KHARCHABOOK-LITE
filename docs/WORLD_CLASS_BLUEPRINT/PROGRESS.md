@@ -533,3 +533,7 @@
 ### P01-M18-N04 — evidence commit 9593f1ffba848bd73a5f2e5ad6ae6d98b4786d82
 - Roman Urdu next safe action published; owner phone and accountant gates external; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N04.md
+
+### P02-M01-N01 — evidence commit 719837fb8fa50b6b6f7f86b71813957f894f57ff
+- OpenCode independent read-only Windows route audit; Codex P02 UX/design stream separate and not counted; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N01.md

@@ -12,7 +12,7 @@
 **Micro PASS condition:** No route overlooked  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P02-M01-N01:** Enumerate Dashboard, Plot/General, account routes. Dependency: `P01-M18-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N01.md`.
+- [x] **P02-M01-N01:** Enumerate Dashboard, Plot/General, account routes. Dependency: `P01-M18-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N01.md`.
 - [ ] **P02-M01-N02:** List every menu, field, shortcut and back path. Dependency: `P02-M01-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N02.md`.
 - [ ] **P02-M01-N03:** Capture empty/populated/dense/error states. Dependency: `P02-M01-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N03.md`.
 - [ ] **P02-M01-N04:** Map selectors/source/test IDs into inventory. Dependency: `P02-M01-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M01/P02-M01-N04.md`.
