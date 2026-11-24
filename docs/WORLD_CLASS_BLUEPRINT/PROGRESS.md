@@ -505,3 +505,7 @@
 ### P01-M17-N01 — evidence commit 31875c9dca09e21d3ba8f34cf3ea4cba1b54d41a
 - full suites PASS 214 tests OK skipped=4, sync 37 OK, Android 26/26; signed feeds verified live Windows seq 38 / Android seq 11 with byte-identical assets; next candidate seq 39/12 computed only never consumed; 2.7.12 version candidate blocked against 2.7.11 sources; PRs 74/93 OPEN; N02/N03/N04 and accountant/device gates outstanding; gate 34/34 PASS exit 0 outcome NO_GO; no sign/publish/install/feed consumption
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N01.md
+
+### P01-M17-N02 — evidence commit 90bbfc46fb36761029448372d59e666d4e5a7118
+- fresh 2.7.10 to 2.7.11 Windows Sandbox upgrade/rollback PASS with result.txt PASS, 34 checks and exit 0; two harness-configuration failures preserved; source unchanged; release NO_GO; no sign/publish/install
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N02.md

@@ -221,7 +221,7 @@
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
 - [x] **P01-M17-N01:** Verify full PASS and current signed-feed live+1. Dependency: `P01-M16-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N01.md`.
-- [ ] **P01-M17-N02:** Create required fresh Windows Sandbox upgrade and rollback. Dependency: `P01-M17-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N02.md`.
+- [x] **P01-M17-N02:** Create required fresh Windows Sandbox upgrade and rollback. Dependency: `P01-M17-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N02.md`.
 - [ ] **P01-M17-N03:** Check exact applicable publish approval, sign and verify public assets. Dependency: `P01-M17-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N03.md`.
 - [ ] **P01-M17-N04:** Publish only if all safe conditions met; no auto-install. Dependency: `P01-M17-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M17/P01-M17-N04.md`.
 
