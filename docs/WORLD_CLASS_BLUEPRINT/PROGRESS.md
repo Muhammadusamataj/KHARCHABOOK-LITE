@@ -409,3 +409,7 @@
 ### P01-M11-N01 — evidence commit 8f8588b4ae34d51d190b2444aae46f42382fd167
 - Focused sync rejection tests PASS 6/6 exit 0: unpaired/tampered/revoked/expired/plain requests refused with 4xx and no unauthorized ledger write; disposable J: root, guard PASS
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N01.md
+
+### P01-M11-N02 — evidence commit 9bce65595247edb3668ae1dfb98ed1fab3c97962
+- Nonce counter and sealed route compatibility PASS: Windows focused 5/5 OK exit 0 and Android host logic engine 26/26 PASS exit 0 against real Windows server; replay/protocol/unknown-route refusal and totals intact; disposable J: roots, guards PASS; retained harness-only first attempt
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M11/P01-M11-N02.md
