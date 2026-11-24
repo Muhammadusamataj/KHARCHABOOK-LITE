@@ -369,3 +369,7 @@
 ### P01-M09-N01 — evidence commit f98c2e557c5ed9e81d5fd30fe566a97c1d29bce6
 - deterministic bill 1000 payment 400 invoice 900 receipt 250 advance 300 two fresh homes canonical identical 5 balanced journals tb 2850/2850 zero opening no banned accounts 25 tests
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N01.md
+
+### P01-M09-N02 — evidence commit fd0842553254c1204b856644aa2e99c03905d403
+- Independent fixed-fact model matched TB/P&L/BS/ledger on both N01 homes; 29 report tests PASS; zero invented facts
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M09/P01-M09-N02.md
