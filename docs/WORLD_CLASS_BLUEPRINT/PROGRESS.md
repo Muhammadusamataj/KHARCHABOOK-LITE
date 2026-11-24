@@ -701,3 +701,8 @@
 ### P02-M11-N02 — evidence commit ed32639d3265480e8a3f227f2b46009678b08fe5
 - OpenCode measured real Chrome 158 overflow and sticky-nav audit over unmodified shipped static files with synthetic fixture: 7 viewports x 5 routes = 35 cases, 0 page overflow, 0 unexpected overflowing elements, 23 raw tabbar overlaps all scroll-recoverable, 0 persistent clashes, 49 Add Expense sheet checks OK, 0 JS exceptions, 0 console errors; 3 harness defects corrected and raw FAIL preserved; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N02.md
+
+### P02-M11-N03 — FAIL evidence commit 905411063f3f57fcd76b0782333d027786101a19
+- FAIL - Save/Cancel 49/49 PASS; settings overflow 754px at 360px; OPEN finding for Codex P02; nano not VERIFIED
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M11/P02-M11-N03.md
+- Blocker: Genuine shipped settings overflow (OPEN-P02-SETTINGS-OVERFLOW); Codex-owned P02 visual layer. Rerun after Codex fix; not self-fixed.
