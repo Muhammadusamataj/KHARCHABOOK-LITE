@@ -1,0 +1,109 @@
+[
+  {
+    "register": "plot",
+    "theme": "light",
+    "width": 480,
+    "status": "PASS",
+    "firstAction": "Save",
+    "blockedRepeatedSubmits": 4,
+    "draftRetained": true,
+    "focusReturned": true,
+    "totalSimulatedAttempts": 2,
+    "requests": 0,
+    "image": null
+  },
+  {
+    "register": "plot",
+    "theme": "light",
+    "width": 1280,
+    "status": "PASS",
+    "firstAction": "Save",
+    "blockedRepeatedSubmits": 4,
+    "draftRetained": true,
+    "focusReturned": true,
+    "totalSimulatedAttempts": 2,
+    "requests": 0,
+    "image": "light-pending.png"
+  },
+  {
+    "register": "plot",
+    "theme": "dark",
+    "width": 480,
+    "status": "PASS",
+    "firstAction": "Save",
+    "blockedRepeatedSubmits": 4,
+    "draftRetained": true,
+    "focusReturned": true,
+    "totalSimulatedAttempts": 2,
+    "requests": 0,
+    "image": null
+  },
+  {
+    "register": "plot",
+    "theme": "dark",
+    "width": 1280,
+    "status": "PASS",
+    "firstAction": "Save",
+    "blockedRepeatedSubmits": 4,
+    "draftRetained": true,
+    "focusReturned": true,
+    "totalSimulatedAttempts": 2,
+    "requests": 0,
+    "image": "dark-pending.png"
+  },
+  {
+    "register": "general",
+    "theme": "light",
+    "width": 480,
+    "status": "PASS",
+    "firstAction": "Save & New",
+    "blockedRepeatedSubmits": 4,
+    "draftRetained": true,
+    "focusReturned": true,
+    "totalSimulatedAttempts": 2,
+    "requests": 0,
+    "image": null
+  },
+  {
+    "register": "general",
+    "theme": "light",
+    "width": 1280,
+    "status": "PASS",
+    "firstAction": "Save & New",
+    "blockedRepeatedSubmits": 4,
+    "draftRetained": true,
+    "focusReturned": true,
+    "totalSimulatedAttempts": 2,
+    "requests": 0,
+    "image": null
+  },
+  {
+    "register": "general",
+    "theme": "dark",
+    "width": 480,
+    "status": "PASS",
+    "firstAction": "Save & New",
+    "blockedRepeatedSubmits": 4,
+    "draftRetained": true,
+    "focusReturned": true,
+    "totalSimulatedAttempts": 2,
+    "requests": 0,
+    "image": null
+  },
+  {
+    "register": "general",
+    "theme": "dark",
+    "width": 1280,
+    "status": "PASS",
+    "firstAction": "Save & New",
+    "blockedRepeatedSubmits": 4,
+    "draftRetained": true,
+    "focusReturned": true,
+    "totalSimulatedAttempts": 2,
+    "requests": 0,
+    "image": null
+  },
+  {
+    "pass": 8
+  }
+]

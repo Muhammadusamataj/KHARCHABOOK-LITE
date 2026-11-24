@@ -22,3 +22,4 @@ Continue Quiet Precision 2.0 Windows and Android work on `codex/quiet-precision-
 - [Owner review package](OWNER_REVIEW.md) collects the current visual decisions, acceptance evidence and gates. Formal task statuses remain in TASKS.csv.
 - [UX-05 interactive validation prototype](prototypes/quiet-precision-2/expense-validation/README.md) includes 24 scoped browser checks. Review remains provisional.
 - [UX-04 interactive Back/discard prototype](prototypes/quiet-precision-2/dirty-back/README.md) has 8 scoped browser checks. The existing heartbeat runs every 30 minutes for independent safe work while the app can schedule it.
+- [Pending and retry prototype](prototypes/quiet-precision-2/expense-pending/README.md): 8 scoped browser passes. The separate actual Windows submit-delay harness stopped at disposable fixture startup with WinError 5. Retry app evidence when the isolated write environment is available. The heartbeat is scheduled every 5 minutes.

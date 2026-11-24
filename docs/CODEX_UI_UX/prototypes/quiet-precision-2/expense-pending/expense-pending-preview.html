@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KharchaBook Lite · Quiet Precision 2.0</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#f3f5f8;--surface:#fff;--soft:#f6f8fa;--nav:#f8f9fc;--line:#e0e6ed;--ink:#17283a;--muted:#50647a;--accent:#086a61;--accent-text:#fff;--accent-soft:#e3f3ef;--chart:#158879;--chart-soft:#82b9ad;--blue:#324d8e;--blue-soft:#eaf0fb;--warn:#79531a;--warn-soft:#fff1da;--shadow:0 1px 2px #17334a0b;--dark:#091d30}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101722;--surface:#192331;--soft:#202d3c;--nav:#151e2b;--line:#304053;--ink:#f0f5fb;--muted:#acbbcc;--accent:#69d8c5;--accent-text:#082923;--accent-soft:#183e39;--chart:#66cdbb;--chart-soft:#3d887d;--blue:#bdccfa;--blue-soft:#293757;--warn:#f5d29b;--warn-soft:#483727;--shadow:none;--dark:#0b1726}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Arial,sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+a{color:inherit;text-decoration:none}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.frame{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.sidebar{background:var(--nav);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:28px 17px 22px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:11px;margin:2px 10px 38px;font-size:17px;font-weight:750;letter-spacing:-.4px;line-height:1.18}
+.brand small{display:block;font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.1px;margin-top:3px}
+.logo{width:36px;height:36px;border-radius:11px;background:var(--accent);color:var(--accent-text);display:grid;place-items:center;flex:none}
+.logo svg{width:21px;height:21px}
+.nav-link{display:flex;align-items:center;gap:10px;color:var(--muted);font-weight:650;padding:10px 11px;border-radius:8px;margin:2px 0;min-height:42px}
+.nav-link.active{background:var(--accent-soft);color:var(--accent)}
+.nav-link svg,.quick-links svg{width:17px;height:17px}
+.register-links{margin-top:30px}
+.nav-label{margin:0 11px 8px;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--chart);margin:0 4px 0 3px;flex:none}
+.dot.blue{background:#6a85d1}
+.side-bottom{margin-top:auto}
+.workspace{min-width:0}
+.topbar{height:65px;background:var(--surface);display:flex;align-items:center;justify-content:space-between;padding:0 36px;border-bottom:1px solid var(--line)}
+.topbar .crumb{display:flex;align-items:center;gap:11px;font-weight:650}
+.topbar .crumb span{color:var(--muted);font-weight:500}
+.topbar .right{display:flex;align-items:center;gap:18px}
+.avatar{width:33px;height:33px;border-radius:50%;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue);font-size:12px;font-weight:750}
+.theme{display:grid;place-items:center;border:1px solid var(--line);padding:7px;border-radius:8px;background:var(--surface);color:var(--ink)}
+.theme svg{width:17px;height:17px}
+.page{max-width:1300px;padding:28px 36px 40px;margin:auto}
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px}
+h1,h2,h3,p{margin:0}
+h1{font-size:37px;line-height:1.1;letter-spacing:-1.5px;font-weight:760}
+h2{font-size:18px;letter-spacing:-.35px;line-height:1.3}
+.subtitle,.muted{color:var(--muted)}
+.subtitle{margin-top:7px}
+.actions,.inline{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.button{min-height:38px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:8px;padding:7px 12px;font-weight:680;white-space:nowrap}
+.button svg{width:16px;height:16px}
+.button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);min-width:0}
+.pad{padding:19px}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:16px}
+.metric{padding:15px 17px}
+.metric.feature{background:var(--accent-soft);border-color:var(--accent-soft)}
+.metric .label{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-weight:650}
+.metric .label svg{width:17px;height:17px}
+.amount{font-variant-numeric:tabular-nums;white-space:nowrap}
+.metric strong{display:block;font-size:25px;letter-spacing:-.7px;margin:4px 0 2px}
+.metric small{color:var(--muted)}
+.dash-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(285px,1fr);gap:16px;margin-bottom:16px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.section-head p{font-size:12px;color:var(--muted);margin-top:3px}
+.textlink{color:var(--accent);font-weight:700;white-space:nowrap}
+.chart{display:grid;grid-template-columns:46px repeat(6,1fr);height:157px;align-items:end;gap:12px;margin-top:17px}
+.ticks{height:135px;align-self:start;color:var(--muted);font-size:11px;display:flex;flex-direction:column;justify-content:space-between}
+.bar-area{height:132px;display:flex;align-items:flex-end;justify-content:center;background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 43px)}
+.bar-col{text-align:center;font-size:11px;color:var(--muted)}
+.bar{width:53%;min-width:12px;border-radius:5px 5px 0 0;background:var(--chart-soft);height:var(--h)}
+.bar.current{background:var(--chart)}
+.bar-col span{display:block;padding-top:6px}
+.form label{display:block;color:var(--muted);font-size:12px;font-weight:700}
+.form input,.form select,.search{display:block;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:7px;min-height:36px;padding:7px 9px;min-width:0;width:100%;margin-top:4px}
+.form input::placeholder,.search::placeholder{color:var(--muted)}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.form .wide{grid-column:1/-1}
+.quick-actions{grid-column:1/-1;display:flex;justify-content:space-between;gap:7px;align-items:center;margin-top:3px}
+.attention{margin-bottom:16px;min-height:49px;display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn-soft);border-radius:8px}
+.attention svg{width:17px;height:17px}
+.attention a{margin-left:auto;text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.table-card{overflow:hidden}
+.table-card .section-head{padding:15px 17px;margin:0}
+.table-wrap{overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap}
+th,td{text-align:left;padding:10px 15px;border-bottom:1px solid var(--line)}
+th{font-size:11px;color:var(--muted);background:var(--soft);letter-spacing:.04em;text-transform:uppercase}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.desc{font-weight:680}
+.table-card tr:last-child td{border-bottom:0}
+.tag{display:inline-block;color:var(--blue);background:var(--blue-soft);font-size:11px;font-weight:700;border-radius:5px;padding:3px 7px}
+.tag.ok{color:var(--accent);background:var(--accent-soft)}
+.tag.warn{color:var(--warn);background:var(--warn-soft)}
+.icon-button{padding:3px;border:0;background:transparent;color:var(--muted);display:inline-grid;place-items:center}
+.icon-button svg{width:16px;height:16px}
+.tools{display:flex;align-items:center;gap:8px;padding:13px 15px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.search{margin:0;width:min(275px,100%);min-height:36px}
+.tools .push{margin-left:auto}
+.table-footer{display:flex;justify-content:space-between;gap:8px;padding:10px 15px;border-top:1px solid var(--line);background:var(--soft);color:var(--muted);font-size:12px}
+.shade{position:fixed;inset:0;background:#0712239c;display:grid;place-items:center;padding:18px;z-index:3}
+.modal{width:min(630px,100%);max-height:calc(100vh - 36px);display:flex;flex-direction:column;overflow:auto;box-shadow:0 26px 72px #01081470}
+.modal-head{padding:19px 23px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.modal-head h2{font-size:23px}
+.modal-body{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:17px 23px}
+.modal .focus input{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.modal{--error:#9a241f}
+html[data-theme=dark] .modal{--error:#ffaaa3}
+.modal input[aria-invalid=true]{border:2px solid var(--error)}
+.field-error{display:block;margin-top:4px;color:var(--error);font-size:12px;font-weight:680}
+.field-error[hidden]{display:none}
+.preview-status{padding:0 23px;color:var(--muted);font-size:12px}
+.preview-status:not(:empty){padding-top:7px;padding-bottom:8px}
+.modal .button:disabled{cursor:wait;opacity:.62}
+.modal .optional{border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--ink)}
+.optional summary{cursor:pointer;font-weight:680}
+.optional p{font-size:12px;margin:4px 0 1px 15px;color:var(--muted)}
+.modal-footer{padding:13px 23px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center;background:var(--soft)}
+.mobile{max-width:470px;margin:auto;min-height:100vh}
+.mobile-header{padding:16px 18px 0;display:flex;justify-content:space-between;align-items:center}
+.mobile-header .brand{margin:0}
+.mobile-main{padding:20px 16px 82px}
+.mobile-main h1{font-size:31px;letter-spacing:-1px}
+.sync{margin:15px 0;display:flex;align-items:flex-start;gap:10px;padding:11px;background:var(--surface);border:1px solid var(--line);border-radius:9px}
+.sync svg{color:var(--accent);width:18px;height:18px;margin-top:2px;flex:none}
+.sync p{font-size:12px;color:var(--muted);margin-top:2px}
+.sync .tag{margin-left:auto;white-space:nowrap}
+.mobile-hero{padding:15px 16px;background:var(--accent-soft);border:1px solid var(--accent-soft);border-radius:12px;margin-bottom:13px}
+.mobile-hero strong{display:block;font-size:28px;letter-spacing:-.8px;margin:3px 0}
+.mobile-hero p{font-size:12px;color:var(--muted)}
+.quick-links{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:9px 0 16px}
+.quick-links a{min-height:44px;display:flex;align-items:center;gap:7px;padding:0 9px;font-weight:650}
+.quick-links svg{color:var(--accent)}
+.mobile-register{display:flex;align-items:center;gap:8px;padding:10px 9px;border-top:1px solid var(--line)}
+.mobile-register:first-child{border-top:0}
+.mobile-register .muted{display:block;font-size:11px}
+.mobile-register .amount{margin-left:auto;font-size:12px;font-weight:720}
+.mobile-nav{position:fixed;bottom:0;left:50%;translate:-50% 0;width:min(100%,470px);background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);min-height:65px;padding:6px 9px}
+.mobile-nav a{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;font-size:11px;color:var(--muted);font-weight:650}
+.mobile-nav a[aria-current=page]{color:var(--accent)}
+.mobile-nav .add-icon{background:var(--accent);color:var(--accent-text);border-radius:8px;width:30px;height:30px;display:grid;place-items:center}
+@media(max-width:1000px){.frame{grid-template-columns:180px 1fr}.page,.topbar{padding-left:22px;padding-right:22px}.dash-grid{grid-template-columns:1fr}.summary{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:700px){.frame{display:block}.sidebar{display:none}.page,.topbar{padding-left:14px;padding-right:14px}.pagehead{align-items:flex-start;flex-direction:column}.summary{grid-template-columns:1fr}.modal-footer{align-items:flex-start;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important}}
+</style>
+<div id="app"></div>
+<script>
+(() => {
+const params = new URLSearchParams(location.search);
+const screen = ['dashboard','plot','general','expense','android'].includes(params.get('screen')) ? params.get('screen') : 'dashboard';
+const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+document.documentElement.dataset.theme = theme;
+const icons = {
+  logo:'<path d="M5 4h12a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z"/><path d="M9 8h6m-6 4h6m-6 4h4"/>',
+  home:'<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="6" height="7" rx="1"/><rect x="4" y="14" width="7" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+  book:'<path d="M4 5h7l2 2h7v12H4z"/><path d="M7 11h10m-10 4h6"/>',
+  report:'<path d="M5 4h10l4 4v12H5z"/><path d="M8 15v2m4-5v5m4-7v7"/>',
+  people:'<circle cx="9" cy="8" r="3"/><path d="M3 19v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m0-14a3 3 0 0 1 0 6m3 2a4 4 0 0 1 3 4v2"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="m12 3 2 2 3-.1.8 2.8L21 9l-1 3 1 3-3.2 1.3-.8 2.8-3-.1-2 2-2-2-3 .1-.8-2.8L3 15l1-3-1-3 3.2-1.3.8-2.8 3 .1z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  moon:'<path d="M20 14a8 8 0 0 1-10-10A8.5 8.5 0 1 0 20 14Z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',
+  calendar:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/>',
+  wallet:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M15 11h6v4h-6z"/>',
+  arrow:'<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  alert:'<path d="M12 4 3 19h18zM12 10v4m0 2v.1"/>',
+  more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  file:'<path d="M7 4h8l4 4v12H7zM15 4v5h4"/>',
+  clip:'<path d="m8 13 6-6a3 3 0 0 1 4 4l-8 8a4 4 0 0 1-6-6l8-8m-3 11 7-7"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  sync:'<path d="M20 8a8 8 0 0 0-14-2L4 8m0-4v4h4m-4 8a8 8 0 0 0 14 2l2-2m0 4v-4h-4"/>',
+  check:'<path d="m5 12 4 4 10-10"/>'
+};
+const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
+const url = (view, scheme = theme) => '?screen='+view+'&theme='+scheme+(view==='expense'?'&register='+selectedRegister:'');
+const button = (label, glyph, css = '', view) => view
+  ? '<a class="button '+css+'" href="'+url(view)+'">'+(glyph?icon(glyph):'')+label+'</a>'
+  : '<button type="button" class="button '+css+'">'+(glyph?icon(glyph):'')+label+'</button>';
+const brand = () => '<a href="'+url(screen==='android'?'android':'dashboard')+'" class="brand"><span class="logo">'+icon('logo')+'</span><span>KharchaBook<small>Lite</small></span></a>';
+const themeButton = () => '<a class="theme" aria-label="Switch color theme" href="'+url(screen,theme==='dark'?'light':'dark')+'">'+icon(theme==='dark'?'sun':'moon')+'</a>';
+const nav = (label, glyph, view, active) => '<a '+(view?'href="'+url(view)+'"':'aria-disabled="true"')+' class="nav-link'+(active?' active':'')+'"'+(active?' aria-current="page"':'')+'>'+icon(glyph)+label+'</a>';
+const selectedRegister = screen === 'general' || (screen === 'expense' && params.get('register') === 'general') ? 'general' : 'plot';
+const sidebar = () => '<aside class="sidebar">'+brand()+nav('Overview','home','dashboard',screen==='dashboard')+
+  nav('Registers','book','plot',screen==='plot'||screen==='general'||screen==='expense')+
+  nav('Accounts','people')+nav('Reports','report')+
+  '<div class="register-links"><p class="nav-label">Registers</p><a class="nav-link '+(screen==='plot'?'active':'')+'" href="'+url('plot')+'"><span class="dot"></span>Plot 08 · Foundation</a>'+
+  '<a class="nav-link '+(screen==='general'?'active':'')+'" href="'+url('general')+'"><span class="dot blue"></span>General · Home &amp; Office</a></div>'+
+  '<div class="side-bottom">'+nav('Settings','gear')+'</div></aside>';
+const top = current => '<header class="topbar"><div class="crumb"><span>Workspace</span><span aria-hidden="true">/</span>'+current+
+  '</div><div class="right"><span class="muted">Local books</span>'+themeButton()+'<span class="avatar" aria-label="Owner workspace">KB</span></div></header>';
+const heading = (title,sub,actions) => '<div class="pagehead"><div><h1>'+title+'</h1><p class="subtitle">'+sub+'</p></div><div class="actions">'+actions+'</div></div>';
+const metric = (label,value,note,glyph,featured) => '<div class="card metric '+(featured?'feature':'')+'"><div class="label">'+label+icon(glyph)+'</div><strong class="amount">'+value+'</strong><small>'+note+'</small></div>';
+const plot = [
+  ['24 Nov','V-1048','Cement delivery','Materials','24 bag','38,400','168,400'],
+  ['23 Nov','V-1047','Foundation labour','Labour','—','24,000','130,000'],
+  ['22 Nov','V-1046','Transport to site','Transport','—','7,600','106,000'],
+  ['21 Nov','V-1045','River sand','Materials','3 load','18,000','98,400'],
+  ['19 Nov','V-1044','Site measurement','Services','—','9,500','80,400'],
+  ['18 Nov','V-1043','Temporary site lighting','Equipment','2 set','15,000','70,900']
+];
+const general = [
+  ['24 Nov','G-0226','Household supplies','Household','—','7,850','42,980'],
+  ['23 Nov','G-0225','Electricity','Utilities','—','12,400','35,130'],
+  ['22 Nov','G-0224','Local transport','Travel','—','1,250','22,730'],
+  ['21 Nov','G-0223','Office stationery','Office','—','3,680','21,480'],
+  ['19 Nov','G-0222','Groceries','Household','—','5,200','17,800'],
+  ['18 Nov','G-0221','Internet','Utilities','—','4,200','12,600']
+];
+function table(rows, register, compact = false) {
+  const showPlot = register === 'plot' && !compact;
+  return '<div class="table-wrap"><table><thead><tr><th>Date</th>'+(showPlot?'<th>Voucher</th>':'')+'<th>Description</th><th>Category</th>'+
+    (showPlot?'<th class="num">Qty</th>':'')+'<th class="num">Amount · Rs</th>'+(!compact?'<th class="num">Running · Rs</th>':'')+'<th><span aria-label="Actions"></span></th></tr></thead><tbody>'+
+    rows.map((row,index)=>'<tr><td>'+row[0]+'</td>'+(showPlot?'<td><span class="tag">'+row[1]+'</span></td>':'')+
+      '<td class="desc">'+row[2]+(index===0?' <button type="button" class="icon-button" aria-label="View receipt">'+icon('clip')+'</button>':'')+'</td><td>'+row[3]+'</td>'+
+      (showPlot?'<td class="num">'+row[4]+'</td>':'')+'<td class="num">'+row[5]+'</td>'+(!compact?'<td class="num muted">'+row[6]+'</td>':'')+
+      '<td><button type="button" class="icon-button" aria-label="Entry actions">'+icon('more')+'</button></td></tr>').join('')+'</tbody></table></div>';
+}
+const field = (label,body,css='') => '<label class="'+css+'">'+label+body+'</label>';
+const input = (properties='') => '<input '+properties+'>';
+const select = options => '<select>'+options.map(x=>'<option>'+x+'</option>').join('')+'</select>';
+function dashboard() {
+  return heading('Overview','Tuesday, 24 November 2026',button('This month','calendar')+button('New expense','plus','primary','expense'))+
+    '<div class="summary">'+metric('Spent this month','Rs 211,380','Across 2 registers','wallet',true)+metric('Plot 08','Rs 168,400','Foundation project','book')+
+    metric('General','Rs 42,980','Home & office','home')+'</div>'+
+    '<div class="dash-grid"><section class="card pad"><div class="section-head"><div><h2>Monthly spending</h2><p>All registers · Rs</p></div></div><div class="chart" aria-label="Monthly spending June to November">'+
+    '<div class="ticks"><span>240k</span><span>160k</span><span>80k</span><span>0</span></div>'+
+    [['Jun',44],['Jul',61],['Aug',49],['Sep',72],['Oct',67],['Nov',88]].map(([month,height])=>'<div class="bar-col"><div class="bar-area"><div class="bar '+(month==='Nov'?'current':'')+'" style="--h:'+height+'%"></div></div><span>'+month+'</span></div>').join('')+'</div></section>'+
+    '<section class="card pad"><div class="section-head"><div><h2>Quick Add</h2><p>Daily expense</p></div></div><form class="quick form">'+field('Register',select(['Plot 08 · Foundation','General · Home & Office']),'wide')+
+    field('Date',input('value="24 Nov 2026"'))+field('Amount (Rs)',input('inputmode="decimal" placeholder="0"'))+field('Description',input('placeholder="e.g. Cement delivery"'),'wide')+
+    '<div class="quick-actions"><a class="textlink" href="'+url('expense')+'">More details</a>'+button('Save expense',null,'primary')+'</div></form></section></div>'+
+    '<div class="attention">'+icon('alert')+'<strong>2 entries need review</strong><a href="'+url('plot')+'">Open register</a></div>'+
+    '<section class="card table-card"><div class="section-head"><h2>Recent expenses</h2><a class="textlink" href="'+url('plot')+'">View register '+icon('arrow')+'</a></div>'+table([plot[0],general[0],plot[1]],'plot',true)+'</section>';
+}
+function register(type) {
+  const p = type==='plot';
+  return heading(p?'Plot 08 · Foundation':'General · Home & Office',p?'Project register':'General register',button('Project tools','more')+button('Export','file')+button('New expense','plus','primary','expense'))+
+    '<div class="summary">'+metric('Spent this month',p?'Rs 168,400':'Rs 42,980','1–24 November','wallet',true)+metric('Entries',p?'18':'12','November register','book')+
+    metric('Running balance',p?'Rs 168,400':'Rs 42,980','As of 24 November','report')+'</div>'+
+    '<section class="card table-card"><div class="section-head"><h2>Entries</h2><span class="muted">November 2026</span></div><div class="tools">'+
+    '<input class="search" aria-label="Search entries" placeholder="Search description, voucher or amount">'+button('Date range','calendar')+button('Filters',null)+
+    '<span class="push muted">'+(p?'18':'12')+' matching entries</span></div>'+table(p?plot:general,type)+
+    '<div class="table-footer"><span>Showing recent entries</span><strong class="amount">Filtered total · '+(p?'Rs 168,400':'Rs 42,980')+'</strong></div></section>';
+}
+function expense() {
+  const validationField=(key,label,attrs,css='')=>'<div class="'+css+'"><label for="demo-'+key+'">'+label+'</label>'+
+    input('id="demo-'+key+'" '+attrs)+'<span id="demo-'+key+'-error" class="field-error" hidden></span></div>';
+  return '<div class="shade"><section class="modal card" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><header class="modal-head"><div><h2 id="dialog-title">New expense</h2><p class="subtitle">Enter the essentials. Add bill details when needed.</p></div>'+
+    '<a class="icon-button" aria-label="Close" href="'+url(selectedRegister)+'">'+icon('close')+'</a></header><form id="demo-expense" class="form modal-body" novalidate>'+
+    field('Register',select(selectedRegister==='general'?['General · Home & Office','Plot 08 · Foundation']:['Plot 08 · Foundation','General · Home & Office']))+validationField('date','Date','type="date" value="2026-11-24"')+
+    validationField('description','Description','placeholder="e.g. Cement delivery"','wide focus')+validationField('amount','Amount (Rs)','inputmode="decimal" placeholder="0.00"')+
+    field('Category',select(['Choose a category','Materials','Labour','Transport']))+
+    '<details class="optional wide"><summary>Voucher, quantity and rate</summary><p>Enter the existing paper voucher and purchase details.</p></details>'+
+    '<details class="optional wide"><summary>Supplier and payment</summary><p>Supplier, payment source, unpaid or partial purchase.</p></details>'+
+    '<span class="wide">'+button('Add bill or receipt','clip')+'</span></form><p class="preview-status" id="demo-status" role="status"></p><footer class="modal-footer"><a class="textlink" href="'+url(selectedRegister)+'">Multi-line voucher</a>'+
+    '<div class="actions">'+button('Cancel',null,'',selectedRegister)+'<button class="button" type="submit" form="demo-expense">Save &amp; New</button><button class="button primary" type="submit" form="demo-expense">Save</button></div></footer></section></div>';
+}
+const mobileReg = (name,note,amount,view,blue='') => '<a class="mobile-register" href="'+url(view)+'"><span class="dot '+blue+'"></span><span><strong>'+name+'</strong><span class="muted">'+note+'</span></span><span class="amount">'+amount+'</span></a>';
+function android() {
+  return '<div class="mobile"><header class="mobile-header">'+brand()+'<div class="inline">'+themeButton()+button('Sync','sync')+'</div></header><main class="mobile-main">'+
+    '<h1>Home</h1><div class="sync">'+icon('sync')+'<div><strong>Windows snapshot</strong><p>Last synced today at 9:42 AM</p></div><span class="tag warn">2 waiting</span></div>'+
+    '<section class="mobile-hero"><span class="muted">Recorded on Windows · November</span><strong class="amount">Rs 211,380</strong><p>Read-only snapshot · waiting entries excluded</p></section>'+
+    '<div class="section-head"><h2>Financial views</h2></div><div class="quick-links">'+
+    [['Mera Hisaab','wallet'],['Udhaar','people'],['Party ledger','book'],['Project summary','report']].map(([label,glyph])=>'<a class="card" aria-disabled="true">'+icon(glyph)+label+'</a>').join('')+
+    '</div><div class="section-head"><h2>Registers</h2></div><div class="card">'+mobileReg('Plot 08 · Foundation','Project register','Rs 168,400','plot')+
+    mobileReg('General · Home &amp; Office','General register','Rs 42,980','general','blue')+'</div></main>'+
+    '<nav class="mobile-nav" aria-label="Primary"><a aria-current="page" href="'+url('android')+'">'+icon('home')+'Home</a><a href="'+url('plot')+'">'+icon('book')+'Registers</a>'+
+    '<a href="'+url('expense')+'"><span class="add-icon">'+icon('plus')+'</span>Add</a><a aria-disabled="true">'+icon('gear')+'Settings</a></nav></div>';
+}
+document.querySelector('#app').innerHTML = screen === 'android' ? android() :
+  '<div class="frame">'+sidebar()+'<div class="workspace">'+top(screen==='dashboard'?'Overview':'Registers')+
+  '<main class="page">'+(screen==='dashboard'?dashboard():register(selectedRegister))+'</main></div></div>'+(screen==='expense'?expense():'');
+const form=document.querySelector('#demo-expense');
+if(form){
+  const status=document.querySelector('#demo-status');
+  const buttons=[...document.querySelectorAll('button[form="demo-expense"]')];
+  let pending=false,attempts=0;
+  const checks=[
+    ['description',value=>value.trim().length>0,'Enter a description for this expense.'],
+    ['amount',value=>/^\d+(?:\.\d{1,2})?$/.test(value.trim()),'Enter an amount of zero or more, in rupees.'],
+    ['date',value=>Boolean(value),'Choose the expense date.'],
+  ];
+  const validate=([key,valid,message])=>{
+    const input=document.querySelector('#demo-'+key);
+    const error=document.querySelector('#demo-'+key+'-error');
+    const ok=valid(input.value);
+    error.hidden=ok;error.textContent=ok?'':message;
+    if(ok){input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby')}
+    else{input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',error.id)}
+    return ok?null:input;
+  };
+  for(const item of checks){
+    const input=document.querySelector('#demo-'+item[0]);
+    input.addEventListener('input',()=>{status.textContent='';if(input.hasAttribute('aria-invalid'))validate(item)});
+  }
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(pending)return;
+    const invalid=checks.map(validate).filter(Boolean);
+    if(invalid.length){status.textContent='';invalid[0].focus();return}
+    pending=true;
+    const originatingButton=event.submitter||buttons[1];
+    form.dataset.demoAttempts=String(++attempts);
+    form.setAttribute('aria-busy','true');
+    buttons.forEach(button=>{button.disabled=true});
+    status.textContent='Saving expense…';
+    setTimeout(()=>{
+      pending=false;
+      form.removeAttribute('aria-busy');
+      buttons.forEach(button=>{button.disabled=false});
+      const failed=params.get('simulate')==='retry'&&attempts===1;
+      status.textContent=failed?'Couldn’t save. Your entries are still here. Try again.':'Preview complete. No expense was saved.';
+      originatingButton.focus();
+    },850);
+  });
+}
+})();
+</script>
+</html>
