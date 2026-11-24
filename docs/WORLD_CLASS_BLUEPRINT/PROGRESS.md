@@ -469,3 +469,7 @@
 ### P01-M14-N04 — evidence commit 0e85841a3bfdacfd9041728d60297c23bdd198de
 - Assert read-only UI never posts/settles: Node static audit+engine spy 35/35 PASS exit 0 (only insights_snapshot route ever requested, no mutating route literal/network/SQL, unknown view rejected locally before engine call, stale/offline still read-only); Windows endpoint read-only under hostile body keys 27/27 PASS exit 0 (bills/rows/settlements/journals/history/schema/ledgers byte-identical, mutation-named views refused, unpaired 401, sealed wire no leak); one harness substring false-positive retained+corrected; guard PASS; no device proof claimed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N04.md
+
+### P01-M15-N01 — evidence commit aa3ea645a465a0e1c7676d408a5d5f10454b1f4e
+- Enumerate four authentic V1-dependent tests: AST inspection of real test_backend.py found exactly four @skipUnless(V1) tests at lines 208/227/430/510 with KB_V1_APP skip reasons (migrate preserves everything, untouched seed flagged not deleted, restore raw V1 database, excel export identical to v1); real unittest with KB_V1_APP unset exit 0 OK skipped=4 no test passed; no genuine V1 source supplied or fabricated; 12/12 PASS guard PASS; skip count truthful
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M15/P01-M15-N01.md

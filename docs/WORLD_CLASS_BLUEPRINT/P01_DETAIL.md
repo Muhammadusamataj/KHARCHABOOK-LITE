@@ -194,7 +194,7 @@
 **Micro PASS condition:** Skip count truthful  
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
-- [ ] **P01-M15-N01:** Enumerate four authentic V1-dependent tests. Dependency: `P01-M14-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M15/P01-M15-N01.md`.
+- [x] **P01-M15-N01:** Enumerate four authentic V1-dependent tests. Dependency: `P01-M14-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M15/P01-M15-N01.md`.
 - [ ] **P01-M15-N02:** Search authorized genuine V1 source and verify identity. Dependency: `P01-M15-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M15/P01-M15-N02.md`.
 - [ ] **P01-M15-N03:** Leave SKIPPED rather than fabricating with later version. Dependency: `P01-M15-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M15/P01-M15-N03.md`.
 - [ ] **P01-M15-N04:** If source supplied run isolated migration and hash checks. Dependency: `P01-M15-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M15/P01-M15-N04.md`.
