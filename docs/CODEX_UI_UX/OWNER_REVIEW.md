@@ -32,3 +32,5 @@ Record approval or changes by decision in PR #92. Route behavior, field relocati
 The Windows inventory includes [24 screen IDs](P02_WINDOWS_INVENTORY.csv) and [64 synthetic register screenshots](P02_M01_N03_WINDOWS_SCREENSHOT_MATRIX.md). The [Android browser-adapter run](P02_M02_N01_ANDROID_ROUTES.md) passed 78 scoped checks. The next formal task is **P02-M02-N04**, which needs an authorized physical Android device for native routes and gestures. The browser results do not establish device behavior. Local Edge remains blocked. UX-01 through UX-03 are provisional; UX-04 and UX-05 are reproduced Chromium findings.
 
 [Continuity and next runnable work](CODEX_AUTOPILOT.md) · [Draft PR #92](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/pull/92) · [Issue #91](https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/issues/91)
+
+[Review the new UX-05 interactive correction example](prototypes/quiet-precision-2/expense-validation/README.md). It demonstrates field-linked feedback for Description, Amount and Date and includes 24 browser checks.
