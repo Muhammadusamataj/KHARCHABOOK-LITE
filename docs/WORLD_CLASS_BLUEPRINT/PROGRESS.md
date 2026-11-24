@@ -457,3 +457,7 @@
 ### P01-M14-N01 — evidence commit d457515e0552d7df126870b01b21081fa7d52d8f
 - Compare identical date/project snapshot on Windows and phone fixture: 37/37 PASS exit 0 guard PASS; sealed phone snapshot vs direct Windows project-report exact parity on hisab period_totals and projects per-register expenses/income/net/advances, unclassified two-path parity 65000 plot+3250 home with out-of-range 999/777 excluded, needs-review preserved, read-only rows/history/schema unchanged, sealed wire no leak; two harness fixture errors retained+corrected; no device proof claimed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N01.md
+
+### P01-M14-N02 — evidence commit 84046dbbf0744e6d1d57b7ed1e74dac507db62fc
+- Verify Hisab/Udhaar/Party/Project figures: 68/68 PASS exit 0 guard PASS; sealed snapshots vs direct windows accounting summary/payables/party-ledger/project-report exact on register_total 69249 difference 0 reconciles true, udhaar outstanding 18000, party balance+detail closing 18000, projects per-register money totals+review flags; read-only rows/history/schema unchanged, sealed wire no leak; six harness fixture errors retained+corrected no product regression; no device proof claimed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M14/P01-M14-N02.md
