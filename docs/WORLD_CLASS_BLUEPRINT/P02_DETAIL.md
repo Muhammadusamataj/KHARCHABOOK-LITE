@@ -92,7 +92,7 @@
 
 - [x] **P02-M07-N01:** Capture all states using synthetic data. Dependency: `P02-M06-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N01.md`.
 - [x] **P02-M07-N02:** Tag exact viewport, theme, version and commit SHA. Dependency: `P02-M07-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N02.md`.
-- [ ] **P02-M07-N03:** Check extreme amount and long text snapshots. Dependency: `P02-M07-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N03.md`.
+- [x] **P02-M07-N03:** Check extreme amount and long text snapshots. Dependency: `P02-M07-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N03.md`.
 - [ ] **P02-M07-N04:** Redact personal financial information. Dependency: `P02-M07-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.

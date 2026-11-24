@@ -637,3 +637,7 @@
 ### P02-M07-N02 — evidence commit f6b1ad6d00af6c17e25b6b380cf387918011e9fa
 - OpenCode tagged exact viewport/theme/version/commit SHA from real sources: Windows 2.7.11 consistent across app.py/NSIS/version_info, Android 1.0.10/code 110, real Git HEADs, 38-screen matrix; 24 checks/0 failures; pixels SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N02.md
+
+### P02-M07-N03 — evidence commit 733974df896b048f5af456cd5ef2d895d418a7b6
+- OpenCode executed real money/parseAmount/discountCalculation/esc functions from source on extreme amounts and long/special text plus real CSS long-text rules in Node VM; 30 checks/0 failures; actual snapshots SKIP/BLOCKED_ENV; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M07/P02-M07-N03.md
