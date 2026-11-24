@@ -130,7 +130,7 @@
 **Failure rule:** Critical financial, original-file, data or signing error => STOP unsafe work, log exact failure and rollback plan.
 
 - [x] **P02-M10-N01:** Measure WCAG contrast for actionable text. Dependency: `P02-M09-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N01.md`.
-- [ ] **P02-M10-N02:** Check colors not sole source of status. Dependency: `P02-M10-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N02.md`.
+- [x] **P02-M10-N02:** Check colors not sole source of status. Dependency: `P02-M10-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N02.md`.
 - [ ] **P02-M10-N03:** Test keyboard focus visibility and disabled states. Dependency: `P02-M10-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N03.md`.
 - [ ] **P02-M10-N04:** Record token-level remediation choices. Dependency: `P02-M10-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N04.md`.
 

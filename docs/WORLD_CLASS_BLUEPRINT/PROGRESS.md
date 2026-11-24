@@ -681,3 +681,7 @@
 ### P02-M10-N01 — evidence commit 00a4f0775902fcb44e9f18ceb7c6583a10888d06
 - OpenCode measured WCAG 2.1 contrast from real light/dark/QP token hex values (canonical luminance formula, AA 4.5:1): 20 actionable-text pairs, 0 below AA, minimum 4.99:1 (dark danger/hover); QP override parser harness bug found and fixed then re-run; 20 checks/0 failures; rendered-pixel contrast SKIP/BLOCKED_ENV; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N01.md
+
+### P02-M10-N02 — evidence commit 5d52fce5eb528d57cc9723896bbfb126961facce
+- OpenCode ran source-backed WCAG 1.4.1 audit: every status tone in receivables/payables/credits/bankrecon/import/accounting/cashbank carries text label and/or icon (Needs review/Unpaid/Paid/Active/Invalid), not color alone; 23 checks/0 failures; one harness wrong-file fail found, fixed and re-run; render/AT SKIP/BLOCKED_ENV; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M10/P02-M10-N02.md
