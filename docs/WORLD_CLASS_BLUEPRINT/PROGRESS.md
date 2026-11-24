@@ -437,3 +437,7 @@
 ### P01-M12-N04 — evidence commit b576eff390243f0300a0d35f1c1bf22f569caca4
 - Explicit alternative deliverable recorded: BLOCKED_OWNER for real phone-Windows proof; no owner reply (only Codex P02 UX-04 evidence 7124552548), acceptance items 4-7 still PENDING, source clean/unmerged PRs, validators PASS; no device proof or signoff claimed
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M12/P01-M12-N04.md
+
+### P01-M13-N01 — evidence commit 757aa06c104875cacf6ae8b7586b902e80480227
+- Repeat same synthetic sync 3x on disposable J: fixture: 16/16 PASS exit 0 guard PASS; row counts Plot 3/Home 1 stable, totals 182000/3250, history/sync_ops 4, all replays replayed=True, second pull no changes; harness id-format FAIL retained+corrected; no device proof claimed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M13/P01-M13-N01.md
