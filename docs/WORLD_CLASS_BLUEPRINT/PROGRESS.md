@@ -585,3 +585,7 @@
 ### P02-M04-N01 — evidence commit 7e0885cb8b45e791fc080ccb939f9ef95bd9f5c1
 - OpenCode independent read-only deterministic multi-line shared-voucher fixture; app/device SKIP; release NO_GO
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M04/P02-M04-N01.md
+
+### P02-M04-N02 — evidence commit e3e21abab6226eaba1c1641b8fae3482376a999b
+- OpenCode independent read-only exact V# find and attachment open source audit; UI/device SKIP; release NO_GO
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M04/P02-M04-N02.md
