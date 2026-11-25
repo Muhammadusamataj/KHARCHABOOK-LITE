@@ -1296,3 +1296,5 @@ td > .ac-empty p { margin:0; }
 .pv-shared td { padding:6px 8px; font-size:13px; }
 .pv-shared tr.pv-this td { background:var(--accent-soft); }
 .pv-shared tr.pv-total td { font-weight:600; border-top:1px solid var(--line-2); }
+
+.pv-btns { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }

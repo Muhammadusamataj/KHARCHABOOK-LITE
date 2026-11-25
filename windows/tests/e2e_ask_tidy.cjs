@@ -78,7 +78,7 @@ async function run() {
     await page.locator('.ask-sheet #askQ').fill('plot 883 steel');
     await page.locator('.ask-sheet .ask-big').getByText(/3,609,391/).waitFor();
     await page.locator('.ask-sheet').getByRole('button', {name: 'Show in register'}).click();
-    await page.locator('#tbody').waitFor();
+    await page.waitForFunction(() => /steel/i.test(document.querySelector('#q')?.value || ''));
     assert.match(await page.locator('#q').inputValue(), /steel/);
     assert.equal(await page.locator('#tbody tr[data-id]').count(), 3, 'the register shows the same 3 steel entries');
     console.log('PASS Show in register opens Plot 883 with the same steel search (3 entries)');

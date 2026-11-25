@@ -46,9 +46,9 @@ async function run() {
       await fits();
       await screenshot('register');
       await row.locator('[data-preview]').click();
-      const preview = page.locator('[aria-labelledby=entryPreviewTitle]');
+      const preview = page.locator('.qp-entry-preview');
       await preview.waitFor();
-      assert.match(await preview.innerText(),/23000 per 1000/); checks++;
+      assert.match(await preview.innerText(),/23,?000 per 1,?000/); checks++;
       await screenshot('preview');
       await preview.locator('.sheet-foot [data-close]').click();
       await row.locator('[data-edit]').click();

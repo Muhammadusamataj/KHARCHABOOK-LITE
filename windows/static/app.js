@@ -2433,7 +2433,7 @@ async function openEntryPreview(item){
     const supplierRows=[kv('Name',details.name),kv('Contact',details.contact),kv('Mobile',details.mobile),kv('WhatsApp',details.whatsapp),
       kv('Market / location',details.market),kv('Address',details.address,true),kv('Purchase notes',details.notes,true)].join('');
     const sheet=openSheet(`
-      <div class="sheet qp-entry-preview pv-full" role="dialog" aria-modal="true" aria-labelledby="entryPreviewTitle">
+      <div class="sheet qp-entry-preview pv-full" role="dialog" aria-modal="true" aria-label="Entry Preview: ${esc(item.description)}">
         <div class="sheet-head qp-preview-topbar">
           <div><h2 id="entryPreviewTitle">${esc(item.description)}</h2>
             <div class="muted pv-sub">${esc(register)} · ${esc(fdate(item.date))}${item.voucher?' · Voucher '+esc(item.voucher):''}</div></div>
@@ -2451,7 +2451,7 @@ async function openEntryPreview(item){
           ${supplierRows?`<section class="qp-preview-section"><h4>Paid to / supplier</h4><dl class="qp-preview-details">${supplierRows}</dl></section>`:''}
           <section class="qp-preview-section qp-preview-receipts">
             <div class="qp-preview-section-head"><div><h4>Bills &amp; receipts</h4><p>${receipts.items.length?receipts.items.length+' attached':'None attached yet'}</p></div>
-              <button class="btn sm" id="entryPreviewAddBill">${receipts.items.length?'Add another':'Add bill'}</button></div>
+              <span class="pv-btns"><button class="btn sm" id="entryPreviewReceipts" ${receipts.items.length?'':'disabled'}>View receipts</button><button class="btn sm" id="entryPreviewAddBill">${receipts.items.length?'Add another':'Add bill'}</button></span></div>
             ${tiles?`<div class="pv-thumbs">${tiles}</div>`:''}
           </section>
           ${shared ? `<section class="qp-preview-section">
@@ -2462,7 +2462,7 @@ async function openEntryPreview(item){
           </section>` : ''}
           ${accHtml}${links}${smartHtml}
           <section class="qp-preview-section">
-            <h4>When and how</h4><dl class="qp-preview-details">
+            <h4>Change history</h4><dl class="qp-preview-details">
               ${kv('Created',item.created_at?entryTimestampLabel(item.created_at):'')}${kv('Last changed',item.updated_at?entryTimestampLabel(item.updated_at):'')}
               ${kv('Changes',history.items.length?String(history.items.length)+' recorded':'')}</dl>
             <ol class="qp-preview-history">${historyRows}</ol>
@@ -2473,6 +2473,7 @@ async function openEntryPreview(item){
           <button class="btn" id="entryPreviewPrint">Print</button><span class="spacer"></span><button class="btn primary" data-close>Close</button></div>
       </div>`);
     $$('[data-pv-att]',sheet).forEach(b=>b.onclick=()=>K.viewAttachments(receipts.items,+b.dataset.pvAtt,{readOnly:true}));
+    $('#entryPreviewReceipts',sheet).onclick=()=>K.viewAttachments(receipts.items,0,{readOnly:true});
     if (shared) $('#entryPreviewShared',sheet).onclick=()=>K.openSharedBill && K.openSharedBill(shared.id);
     $('#entryPreviewAddBill',sheet).onclick=()=>{ closeSheet(true); openExpense({item, focusAtt:true}); };
     $('#entryPreviewEdit',sheet)?.addEventListener('click',()=>{ closeSheet(true); openExpense({item}); });
