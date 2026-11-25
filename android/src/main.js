@@ -515,24 +515,35 @@ async function openComputerFiles(ledger, expense){
   } catch (e) { toast(e.message || String(e),true); }
 }
 async function addToSharedBill(expenseId, led) {
-  const say = msg => { const el = $('#sbStatus'); if (el) el.textContent = msg || ''; };
+  let seq = 0;
+  const active = token => token === seq;
+  const live = (token, node) => token === seq && !!node && node.isConnected;
+  const say = (node, token, msg) => {
+    if (!live(token, node)) return;
+    const el = $('#sbStatus', node); if (el) el.textContent = msg || '';
+  };
   try {
-    say('Checking this entry on Windows…');
+    const token = ++seq;
     const current = await engine.sharedBillForEntry(expenseId);
+    if (!active(token)) return;
     if (current.ledger_id !== led.id) throw new Error('Open the register that contains this entry.');
     if (current.group) { toast('This entry is already in a shared bill on Windows.'); closeSheet(); return; }
-    say('Loading shared bills…');
     const { groups } = await engine.sharedBillList(led.id);
+    if (!active(token)) return;
     if (!groups.length) { toast('Make a shared bill on Windows first, then add this entry here.'); closeSheet(); return; }
     const picker = sheet(`<h2>Add to Shared Bill</h2>
       <p class="muted small">Choose the existing bill. The entry stays in this register; only the bill gets one more item.</p>
       <div class="list sb-list">${groups.map(g => `<button class="item sb-opt" data-g="${esc(g.id)}"><b>${esc(g.voucher || 'Bill without number')}</b><span>${esc(g.date || '')} · ${g.item_count} item${g.item_count === 1 ? '' : 's'} · ${money(g.total)}</span></button>`).join('')}</div>
       <p id="sbStatus" class="small muted" role="status"></p><button class="btn" data-close>Cancel</button>`);
-    $$('[data-g]', picker).forEach(button => button.onclick = () => previewOn(button.dataset.g));
+    const buttons = $$('[data-g]', picker);
+    buttons.forEach(button => button.onclick = () => previewOn(button.dataset.g));
     async function previewOn(gid) {
-      say('Loading the exact preview…');
+      const pt = ++seq;
+      buttons.forEach(b => b.disabled = true);
+      say(picker, pt, 'Loading the exact preview…');
       try {
         const { preview } = await engine.sharedBillPreview(gid, led.id, [expenseId]);
+        if (!live(pt, picker)) return;
         if (!preview || preview.ledger_id !== led.id) throw new Error('That bill is no longer in this register.');
         if (!preview.new_expense_ids.length) { toast('This entry is already on that bill.'); closeSheet(); return; }
         const opId = newId();   // one id per Confirm, so a retry cannot add twice
@@ -544,21 +555,29 @@ async function addToSharedBill(expenseId, led) {
           <div class="row-btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sbConfirm">Confirm</button></div>`);
         let busy = false;
         $('#sbConfirm', review).onclick = async event => {
-          if (busy) return;
+          if (!live(pt, review) || busy) return;
           busy = true; event.currentTarget.disabled = true;
-          say('Adding to the bill on Windows…');
+          say(review, pt, 'Adding to the bill on Windows…');
           try {
             const result = await engine.sharedBillAdd(gid, led.id, [expenseId], opId);
+            if (!live(pt, review)) return;
             toast(result.replayed ? 'Already on this bill — no change made.' : 'Added to the shared bill on Windows.');
             closeSheet();
           } catch (err) {
+            if (!live(pt, review)) return;
             busy = false; event.currentTarget.disabled = false;
-            say(err.message || String(err));
+            say(review, pt, err.message || String(err));
           }
         };
-      } catch (err) { say(err.message || String(err)); }
+      } catch (err) {
+        say(picker, pt, err.message || String(err));
+        if (live(pt, picker)) buttons.forEach(b => b.disabled = false);
+      }
     }
-  } catch (err) { toast(err.message || String(err), true); closeSheet(); }
+  } catch (err) {
+    if (!active(token)) return;
+    toast(err.message || String(err), true); closeSheet();
+  }
 }
 async function detail(id, r, led) {
   const detailRoute = route;

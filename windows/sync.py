@@ -335,12 +335,12 @@ class Engine:
   if len(raw)>MAX_INSIGHTS_BYTES:raise SyncError('snapshot_too_large',413,'The phone snapshot is too large; narrow the report on Windows first.')
   return out
  def _sb_ledger(self,b):
-  lid=str(b.get('ledger_id') or '')
-  if not re.fullmatch(r'[0-9a-f]{32}',lid):raise SyncError('bad_request',400,'Choose a register on the computer.')
-  return lid
+  # Use the same register-id rule as desktop; imported books may carry non-uuid ids.
+  try:return purchase_groups.validate_register_id(b.get('ledger_id'))
+  except store.Invalid as e:raise SyncError('invalid',400,str(e))
  def _sb_ids(self,b):
   ids=b.get('expense_ids')
-  if not isinstance(ids,list) or len(ids)!=1 or not isinstance(ids[0],str) or not re.fullmatch(r'[0-9a-f]{32}',ids[0]):
+  if not isinstance(ids,list) or len(ids)!=1 or not isinstance(ids[0],str) or not ids[0].strip() or len(ids[0])>80:
    raise SyncError('bad_request',400,'Choose one saved entry to add.')
   return ids
  # Additive, sealed phone routes for the owner-approved "add forgotten entry" flow.
@@ -351,8 +351,8 @@ class Engine:
    if not store.get_ledger(c,lid):raise SyncError('not_found',404)
    return {'groups':purchase_groups.list_active_for_register(c,lid)}
  def _shared_bill_entry(self,b):
-  eid=str(b.get('expense_id') or '')
-  if not re.fullmatch(r'[0-9a-f]{32}',eid):raise SyncError('bad_request',400)
+  eid=str(b.get('expense_id') or '').strip()
+  if not eid or len(eid)>80:raise SyncError('bad_request',400)
   with self.connect() as c:
    row=store.get_expense(c,eid)
    if not row:raise SyncError('not_found',404)
@@ -371,11 +371,15 @@ class Engine:
    c=self.connect()
    try:
     ensure(c);c.execute('BEGIN IMMEDIATE')
-    done=c.execute('SELECT result,device_id FROM sync_ops WHERE op_id=?',(oid,)).fetchone()
+    done=c.execute('SELECT result,device_id,kind FROM sync_ops WHERE op_id=?',(oid,)).fetchone()
     if done:
      c.rollback()
      if done['device_id']!=dev['id']:raise SyncError('wrong_device',403,'Operation belongs to another device.')
-     r=json.loads(done[0]);r['replayed']=True;return r
+     if done['kind']!='shared_bill_add':raise SyncError('bad_request',400,'That operation id belongs to a different operation.')
+     r=json.loads(done['result'])
+     if r.get('group',{}).get('id')!=gid or r.get('group',{}).get('ledger_id')!=lid or r.get('added')!=ids:
+      raise SyncError('bad_request',400,'That operation id belongs to a different bill or entry.')
+     r['replayed']=True;return r
     try:r=purchase_groups.add_existing_member(c,gid,{'ledger_id':lid,'expense_ids':ids},'phone')
     except store.Invalid as e:c.rollback();raise SyncError('invalid',400,str(e))
     c.execute('INSERT INTO sync_ops(op_id,device_id,kind,entity_id,result,at) VALUES (?,?,?,?,?,?)',

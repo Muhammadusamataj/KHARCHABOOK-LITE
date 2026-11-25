@@ -31,6 +31,10 @@ def _text(value,limit,label,required=False):
   raise store.Invalid('Enter a valid '+label+'.')
  return value.strip()
 
+def validate_register_id(value):
+ """One register-id rule for desktop and the sealed phone routes."""
+ return _text(value or '',80,'register',True)
+
 def _read(c):
  raw=store.get_meta(c,KEY,{})
  return raw if isinstance(raw,dict) else {}
@@ -61,7 +65,7 @@ def active(c,gid):
 def create(c,payload,source='desktop'):
  """Create the group in the SAME transaction as its expense rows. Idempotent by group id."""
  if not isinstance(payload,dict):raise store.Invalid('Invalid purchase group.')
- gid=_gid(payload.get('id'));lid=_text(payload.get('ledger_id') or '',80,'register',True)
+ gid=_gid(payload.get('id'));lid=validate_register_id(payload.get('ledger_id'))
  date=_text(payload.get('date') or '',10,'date',True);voucher=_text(payload.get('voucher') or '',60,'voucher')
  ids=payload.get('expense_ids') or []
  if not isinstance(ids,list) or not 0<len(ids)<=MAX_MEMBERS or any(not isinstance(x,str) for x in ids):
@@ -194,7 +198,7 @@ def by_register(c,lid):
 def validate_member_add(c,gid,lid,ids):
   """Validate an add to a saved group; return (group, ids still to append). No write."""
   g=active(c,gid)
-  lid=_text(lid or '',80,'register',True)
+  lid=validate_register_id(lid)
   if g.get('ledger_id')!=lid:raise store.Invalid('Choose entries from this register only.')
   if not isinstance(ids,list) or not 0<len(ids)<=MAX_MEMBERS or any(not isinstance(x,str) for x in ids):
    raise store.Invalid('Choose one saved entry to add.')
@@ -235,7 +239,7 @@ def add_existing_member(c,gid,payload,source='desktop'):
 
 def list_active_for_register(c,lid):
   """Compact active-group list for the Add to Shared Bill picker."""
-  lid=_text(lid or '',80,'register',True)
+  lid=validate_register_id(lid)
   out=[]
   for gid,g in _read(c).items():
    if g.get('status')!='active' or g.get('ledger_id')!=lid:continue
@@ -261,7 +265,7 @@ def undo_batch(c,batch,source='desktop'):
 def group_existing(c,payload,source='desktop'):
   """Group previously saved entries under one bill; no expense or posting is created."""
   if not isinstance(payload,dict):raise store.Invalid('Invalid purchase group.')
-  gid=_gid(payload.get('id'));lid=_text(payload.get('ledger_id') or '',80,'register',True)
+  gid=_gid(payload.get('id'));lid=validate_register_id(payload.get('ledger_id'))
   ids=payload.get('expense_ids') or []
   if not isinstance(ids,list) or not 1<len(ids)<=MAX_MEMBERS or any(not isinstance(x,str) for x in ids):
    raise store.Invalid('Choose at least two saved items for one bill.')

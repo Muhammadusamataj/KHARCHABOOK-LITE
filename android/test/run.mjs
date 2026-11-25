@@ -21,7 +21,7 @@ const work = mkdtempSync(join(tmpdir(), 'kb-phone-'));
 const proc = spawn(py, ['-B', join(here, 'server.py'), win], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', NO_PROXY: 'localhost,127.0.0.1' } });
 const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
 const next = async () => JSON.parse((await lines.next()).value);
-const { port } = await next();
+const { port, home: pcHome } = await next();
 const PC = `http://127.0.0.1:${port}`;
 // Build metadata must describe the shipped 1.0.12 build 112. Release builds still pass explicit -P values.
 const gradle = readFileSync(join(here, '..', 'android', 'app', 'build.gradle'), 'utf8');
@@ -312,14 +312,29 @@ test('Shared Bill from phone: sealed list/preview/add is metadata-only and repla
   const lid = (await pc('POST', '/api/ledgers', { name: 'Phone shared bill plot', type: 'plot', opening: 0 })).data.id;
   const ids = [];
   for (const [d, a, v] of [['Bill item 1', 15000, 'SB1'], ['Bill item 2', 8500, 'SB2'], ['Forgotten item', 2750, 'SB3']])
-    ids.push((await pc('POST', '/api/expenses', { ledger_id: lid, date: '2026-11-20', description: d, amount: a, voucher: v, category: 'Material' })).data.id);
+    ids.push((await pc('POST', '/api/expenses', { ledger_id: lid, date: '2026-11-20', description: d, amount: a, voucher: v, category: 'Material', qty: 2 })).data.id);
   const gid = 'c'.repeat(32);
   const created = await pc('POST', '/api/purchase-group/from-existing', { id: gid, ledger_id: lid, expense_ids: ids.slice(0, 2), voucher: 'SB-1' });
   assert.equal(created.status, 200, JSON.stringify(created.data));
+  // One group-owned receipt, plus a separate receipt on the forgotten entry.
+  const sourceAtt = (await pc('POST', `/api/expense/${ids[0]}/attachments`, undefined, { name: 'group-source.jpg', data: sample.jpg })).data;
+  const reused = await pc('POST', `/api/purchase-group/${gid}/reuse-bill`, { attachment_id: sourceAtt.id });
+  assert.equal(reused.status, 200, JSON.stringify(reused.data));
+  const ownAtt = (await pc('POST', `/api/expense/${ids[2]}/attachments`, undefined, { name: 'own.jpg', data: sample.jpg })).data;
+  assert.ok(ownAtt.id && ownAtt.id !== sourceAtt.id, 'the new entry keeps its own receipt row');
   assert.equal((await sync()).ok, true, 'phone pulls the confirmed rows');
-  const shape = x => ({ id: x.id, voucher: x.voucher, description: x.description, amount: x.amount });
+
+  const fields = ['id', 'date', 'voucher', 'description', 'category', 'subcategory', 'qty', 'unit', 'rate', 'amount', 'direction', 'created_at', 'updated_at', 'rate_basis'];
+  const shape = x => Object.fromEntries(fields.map(k => [k, x[k] ?? null]));
+  const counts = async () => Object.fromEntries(await Promise.all(ids.map(async id => [id, (await pc('GET', `/api/expense/${id}/attachments`)).data.items.length])));
   const before = (await pcLedger(lid)).items.map(shape);
+  const beforeCounts = await counts();
   assert.equal(before.length, 3);
+  assert.deepEqual(beforeCounts, { [ids[0]]: 1, [ids[1]]: 0, [ids[2]]: 1 });
+  const groupBefore = (await pc('GET', '/api/purchase-group/' + gid)).data;
+  assert.ok(groupBefore.bill && groupBefore.bill.id, 'the existing group already owns its receipt');
+  const receiptSha = await sha256Hex(sample.jpg);
+  assert.equal(groupBefore.bill.sha256, receiptSha);
 
   const entry = await engine.sharedBillForEntry(ids[2]);
   assert.equal(entry.ledger_id, lid);
@@ -335,8 +350,11 @@ test('Shared Bill from phone: sealed list/preview/add is metadata-only and repla
   assert.equal(preview.item_count, 3);
   assert.equal(preview.total, 26250);
   assert.deepEqual(preview.new_expense_ids, [ids[2]]);
-  assert.equal(preview.bill, null, 'no receipt is invented by the preview');
+  assert.equal(preview.bill.id, groupBefore.bill.id, 'preview keeps the original group receipt');
+  assert.equal(preview.attachment_id, groupBefore.attachment_id);
+  assert.deepEqual(preview.items.map(x => x.id), [...ids.slice(0, 2), ids[2]], 'preview appends in order');
   assert.deepEqual((await pcLedger(lid)).items.map(shape), before, 'preview wrote nothing');
+  assert.deepEqual((await pc('GET', '/api/purchase-group/' + gid)).data, groupBefore, 'preview changed no group metadata');
 
   const opId = 'd'.repeat(32);
   const added = await engine.sharedBillAdd(gid, lid, [ids[2]], opId);
@@ -345,12 +363,26 @@ test('Shared Bill from phone: sealed list/preview/add is metadata-only and repla
   const replay = await engine.sharedBillAdd(gid, lid, [ids[2]], opId);
   assert.equal(replay.replayed, true, 'same op id returns the stored result');
   assert.equal(replay.group.item_count, 3);
+  await assert.rejects(engine.sharedBillAdd(gid, lid, [ids[0]], opId), /different bill or entry/i, 'same op id cannot add a different entry');
+  // A collision with a normal push op must never replay as a shared-bill success.
+  const foreignOp = 'e'.repeat(32);
+  const meta = await store.metaAll();
+  const sql = "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute('INSERT INTO sync_ops(op_id,device_id,kind,entity_id,result,at) VALUES (?,?,?,?,?,?)',(sys.argv[2],sys.argv[3],'expense_add','foreign','{}',''));c.commit();c.close()";
+  const seeded = spawnSync(py, ['-B', '-c', sql, join(pcHome, 'kharchabook.sqlite3'), foreignOp, meta.device_id], { encoding: 'utf8' });
+  assert.equal(seeded.status, 0, seeded.stderr);
+  await assert.rejects(engine.sharedBillAdd(gid, lid, [ids[2]], foreignOp), /different operation/i, 'a push op id cannot be replayed as a shared-bill add');
   assert.deepEqual((await engine.sharedBillPreview(gid, lid, [ids[2]])).preview.new_expense_ids, [], 'no duplicate link');
 
-  assert.deepEqual((await pcLedger(lid)).items.map(shape), before, 'no row, voucher or amount changed on Windows');
+  assert.deepEqual((await pcLedger(lid)).items.map(shape), before, 'no row, voucher, amount or date changed on Windows');
+  assert.deepEqual(await counts(), beforeCounts, 'no receipt moved between entries');
   const group = (await pc('GET', '/api/purchase-group/' + gid)).data;
   assert.equal(group.item_count, 3);
   assert.equal(group.total, 26250);
+  assert.deepEqual(group.expense_ids, [...ids.slice(0, 2), ids[2]], 'original ids stay in order and only the new id is appended');
+  assert.deepEqual(group.items.map(x => x.id), [...ids.slice(0, 2), ids[2]]);
+  assert.equal(group.bill.id, groupBefore.bill.id, 'original group receipt id is unchanged');
+  assert.equal(group.bill.sha256, receiptSha, 'original group receipt bytes are unchanged');
+  assert.equal(await sha256Hex(new Uint8Array((await pc('GET', '/api/attachment/' + group.bill.id)).data)), receiptSha);
   const same = (await engine.sharedBillPreview(gid, lid, [ids[0]])).preview;
   assert.deepEqual(same.new_expense_ids, [], 'an existing member is a harmless replay, not a duplicate link');
   assert.equal(same.replayed, true);
