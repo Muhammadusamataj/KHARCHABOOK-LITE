@@ -70,8 +70,10 @@ def insight(c, eid):
         t = assist.typical(c, e['description'], e['amount'], e.get('qty'), e.get('rate'), e.get('rate_basis'), exclude=eid)
         if t.get('typical') and t.get('samples', 0) >= assist.MIN_SAMPLES:
             smart['typical'] = {'value': t['typical'], 'basis': t['basis'], 'samples': t['samples'], 'flag': t['flag']}
-        rows = [r for r in c.execute("SELECT description, amount, direction FROM expenses WHERE lower(description) LIKE ?", ('%' + key.split()[0] + '%',))
-                if assist.item_key(r['description']) == key]
+        # Same matching as the Ask box, so "See all" opens exactly these entries.
+        u = ask.understand(key, [], None)
+        match = store.search_matcher(u['search'])
+        rows = [r for r in (dict(x) for x in c.execute("SELECT * FROM expenses")) if match({**r, 'note': '', 'supplier': None})]
         if len(rows) > 1:
             smart['item'] = {'count': len(rows), 'amount': sum(r['amount'] if r['direction'] == 'expense' else -r['amount'] for r in rows),
                              'question': key}
@@ -80,3 +82,48 @@ def insight(c, eid):
         smart['quantity'] = {'qty': q, 'unit': u, 'unit_price': ask.unit_price(e)}
     out['smart'] = smart
     return out
+
+
+def printable(c, eid, brand='KharchaBook'):
+    """Voucher-style page for one entry, with its receipt images (Print / Save as PDF)."""
+    import datetime, html
+    import attachments
+    e = store.get_expense(c, eid)
+    if not e:
+        raise KeyError('This entry no longer exists.')
+    info = insight(c, eid)
+    esc = html.escape
+    money = lambda n: 'Rs ' + f'{round(n or 0):,}'
+    rows = [('Register', (info['register'] or {}).get('name', '')), ('Date', datetime.date.fromisoformat(e['date']).strftime('%d %b %Y').lstrip('0')), ('Voucher', e.get('voucher') or '—'),
+            ('Head', e['category'] + (' › ' + e['subcategory'] if e.get('subcategory') else '')),
+            ('Type', 'Adjustment (subtract)' if e['direction'] == 'adjustment' else 'Expense')]
+    if e.get('rate') not in (None, ''):
+        rows.append(('Quantity × rate', f"{e['qty']:g} {e.get('unit') or ''} × {money(e['rate'])}"))
+    if e.get('discount'):
+        rows += [('Gross', money(e['discount'].get('gross'))), ('Discount', money(e['discount'].get('discount')))]
+    sup = e.get('supplier') or {}
+    for k, label in (('name', 'Paid to'), ('mobile', 'Mobile'), ('market', 'Market'), ('address', 'Address')):
+        if sup.get(k):
+            rows.append((label, sup[k]))
+    acc = info['accounting']
+    if not acc.get('error'):
+        rows.append(('Charged to', 'not linked yet' if acc.get('charged_unresolved') else f"{acc['charged']['code']} {acc['charged']['name']}" if acc.get('charged') else '—'))
+        rows.append(('Paid from', 'not chosen yet' if acc.get('paid_unresolved') else f"{acc['paid_from']['code']} {acc['paid_from']['name']}" if acc.get('paid_from') else '—'))
+    for l in info['links']:
+        rows.append(('Linked', l['label']))
+    imgs = [a for a in attachments.list_for(c, eid) if str(a.get('mime') or '').startswith('image/')][:4]
+    others = [a for a in attachments.list_for(c, eid) if not str(a.get('mime') or '').startswith('image/')]
+    style = ('body{font:13px/1.5 Segoe UI,Arial,sans-serif;color:#111;margin:28px}h1{font-size:19px;margin:0}.sub{color:#555;margin:2px 0 14px}'
+             '.amt{font-size:26px;font-weight:700;margin:6px 0 12px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ddd;padding:6px}'
+             'td:first-child{color:#555;width:28%}.note{white-space:pre-line;border:1px solid #ddd;border-radius:6px;padding:8px 10px;margin:12px 0}'
+             '.imgs img{max-width:100%;max-height:520px;display:block;margin:12px 0;border:1px solid #ddd}.foot{color:#777;font-size:11px;margin-top:16px}'
+             '@media print{body{margin:12mm}.imgs img{page-break-inside:avoid}}')
+    body = (f'<h1>{esc(e["description"])}</h1><div class="sub">{esc(brand)} · entry voucher</div>'
+            f'<div class="amt">{"− " if e["direction"] == "adjustment" else ""}{money(e["amount"])}</div>'
+            '<table>' + ''.join(f'<tr><td>{esc(k)}</td><td>{esc(str(v))}</td></tr>' for k, v in rows) + '</table>'
+            + (f'<div class="note"><b>Note</b><br>{esc(e["note"])}</div>' if e.get('note') else '')
+            + (f'<p><b>Attached files:</b> {esc(", ".join(a["name"] for a in others))}</p>' if others else '')
+            + ('<div class="imgs">' + ''.join(f'<img src="/api/attachment/{esc(a["id"])}" alt="{esc(a["name"])}">' for a in imgs) + '</div>' if imgs else '')
+            + f'<p class="foot">Printed {datetime.date.today():%d %b %Y} · figures from the saved entry</p>')
+    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{esc(e["description"])}</title><style>{style}</style></head><body>{body}'
+            '<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),400))</script></body></html>')

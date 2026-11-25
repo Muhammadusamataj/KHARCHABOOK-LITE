@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
+import store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -500,6 +500,9 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:return self.send(200,meta(c,q.get('ledger')))
   if p=='/api/ask':   # Ask KharchaBook: a plain question answered from the saved entries (read-only)
    with connection() as c:return self.send(200,ask.answer(c,q.get('q','')))
+  if p=='/entry/print':   # one entry as a printable voucher with its receipt images
+   with connection() as c:brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME;page=entry_insight.printable(c,q.get('id',''),brand)
+   return self.send(200,page,'text/html')
   if p=='/ask/print':   # printable answer: the window's Print / Save as PDF
    with connection() as c:a=ask.answer(c,q.get('q',''));brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME
    return self.send(200,ask.printable(a,brand),'text/html')
@@ -610,6 +613,9 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/attachments/check':
    with connection() as c:return self.send(200,{'problems':attachments.check(c,deep=q.get('deep')=='1'),**attachments.stats(c)})
   if p=='/export.receipts.zip':return self.export_receipts(q)
+  insight_match=re.fullmatch(r'/api/expense/([^/]+)/insight',p)
+  if insight_match:   # complete Entry Preview: register, accounting in plain words, links, same-item facts (read-only)
+   with connection() as c:return self.send(200,entry_insight.insight(c,unquote(insight_match[1])))
   history_match=re.fullmatch(r'/api/expense/([^/]+)/history',p)
   if history_match:
    with connection() as c:result=store.expense_history(c,unquote(history_match[1]))
