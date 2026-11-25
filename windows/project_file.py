@@ -335,6 +335,22 @@ def set_receipt_optional(c,lid,eid,optional,source='desktop'):
   store.hist(c,'update','receipt_policy',eid,lid,'Receipt requirement changed',before={'not_required':before},after={'not_required':optional},source=source)
  return needs_attention(c,lid)
 
+def set_receipt_optional_many(c,lid,ids,optional,source='desktop'):
+ """Mark several entries of one register as 'receipt not required' (or required again) in one batch."""
+ if not isinstance(ids,list) or not ids or len(ids)>500 or any(not isinstance(x,str) for x in ids):raise store.Invalid('Choose up to 500 entries.')
+ if type(optional) is not bool:raise store.Invalid('Choose whether a receipt is required.')
+ ledger=store.get_ledger(c,lid)
+ if not ledger:raise store.Invalid('Choose an entry from this register.')
+ batch='receipt-policy-'+__import__('uuid').uuid4().hex[:10];changed=0
+ for eid in dict.fromkeys(ids):
+  expense=store.get_expense(c,eid)
+  if not expense or expense['ledger_id']!=lid:raise store.Invalid('Choose entries from this register only.')
+  key=RECEIPT_OPTIONAL_PREFIX+eid;before=bool(store.get_meta(c,key,False))
+  if before!=optional:
+   store.set_meta(c,key,optional);changed+=1
+   store.hist(c,'update','receipt_policy',eid,lid,'Receipt requirement changed',before={'not_required':before},after={'not_required':optional},batch=batch,source=source)
+ return {**needs_attention(c,lid),'changed':changed}
+
 def needs_attention(c,lid):
  """Read-only review of active records in one register."""
  ledger=store.get_ledger(c,lid)

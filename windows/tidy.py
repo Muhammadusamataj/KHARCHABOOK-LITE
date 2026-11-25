@@ -6,7 +6,7 @@ history batch that can be undone. Nothing is changed automatically.
 import datetime, re, uuid
 from collections import Counter, defaultdict
 
-import assist, importer, store
+import ask, assist, importer, store
 
 UNCLEAR = ('Miscellaneous', 'Other', '')
 # Extra everyday words seen in real Pakistani construction / household books, on top of the import keywords.
@@ -22,6 +22,7 @@ EXTRA = [('Material', ['rait', 'ret', 'reti', 'matti', 'mitti', 'termite', 'spra
          ('Professional Fees', ['architect', 'naqsha', 'engineer', 'soil test', 'compaction', 'lawyer', 'consultant']),
          ('Government Fees', ['rda', 'lda', 'cda', 'possession', 'submission', 'noc', 'mutation'])]
 TRANSFER = re.compile(r'\b(transfer(?:red)?\s+to|bank\s*a/?c|bank\s*acc|deposit(?:ed)?\s+(?:in|to)|withdraw(?:al|n)?|atm)\b', re.I)
+DISMISS_KEY = re.compile(r'(zero|transfer|future|receipt|duplicate)(:[\w-]+)+')
 BIG_NO_RECEIPT = 10000
 
 
@@ -35,6 +36,29 @@ def _history(c):
         if key:
             h[key][r['category']] += 1
     return h
+
+
+def _canon(word):
+    for group in ask.SYNONYMS:
+        if word in group:
+            return min(group)
+    return word
+
+
+def _similar_head(description, history):
+    """Fallback when no exact item or keyword matched: a word shared with a clear past entry."""
+    for word in (assist.item_key(description) or '').split():
+        if len(word) < 3:
+            continue
+        canon = _canon(word)
+        found = Counter()
+        for key, heads in history.items():
+            if any(_canon(part) == canon for part in key.split()):
+                found.update(heads)
+        if found:
+            head, n = found.most_common(1)[0]
+            return head, f'similar to past {canon} entries'   # weak: shown unticked
+    return None, None
 
 
 def suggest(description, ledger_type, history):
@@ -51,7 +75,7 @@ def suggest(description, ledger_type, history):
         hit = next((w for w in words if re.search(r'(?<![a-z])' + re.escape(w), text)), None)
         if hit:
             return head, f'the word “{hit}”'
-    return None, None
+    return _similar_head(description, history)
 
 
 def keyword_lists(scope):
@@ -84,9 +108,11 @@ def review(c, today=None):
         if (r['category'] or '') not in UNCLEAR or r['direction'] != 'expense':
             continue
         head, why = suggest(r['description'], r['ledger_type'], history)
-        heads.append({**_pub(r), 'scope': r['ledger_type'], 'suggested': head, 'reason': why})
+        heads.append({**_pub(r), 'scope': r['ledger_type'], 'suggested': head, 'reason': why, 'weak': bool(why and why.startswith('similar to past'))})
     checks = []
     with_receipt = _attachments(c)
+    import project_file
+    not_required = {k[len(project_file.RECEIPT_OPTIONAL_PREFIX):] for k, v in c.execute("SELECT key,value FROM app_meta WHERE key LIKE ?", (project_file.RECEIPT_OPTIONAL_PREFIX + '%',)) if v == 'true'}
     try:
         import purchase_groups
         shared = set()
@@ -107,7 +133,7 @@ def review(c, today=None):
             add('transfer', 'This looks like money moved between your own accounts, not money spent. As an expense it makes your total look higher than it is.')
         if r['date'] > today.isoformat():
             add('future', 'This entry is dated in the future. Check the date.')
-        if r['direction'] == 'expense' and r['amount'] >= BIG_NO_RECEIPT and r['id'] not in with_receipt and r['id'] not in shared:
+        if r['direction'] == 'expense' and r['amount'] >= BIG_NO_RECEIPT and r['id'] not in with_receipt and r['id'] not in shared and r['id'] not in not_required:
             add('receipt', 'A large entry with no bill or receipt attached. Adding one helps if anyone asks later.')
     for k, group in seen.items():
         if len(group) < 2:
@@ -167,10 +193,30 @@ def apply_heads(c, changes, source='desktop'):
 
 def dismiss(c, key):
     key = str(key or '')
-    if not re.fullmatch(r'(zero|transfer|future|receipt|duplicate)(:[\w-]+)+', key):
+    if not DISMISS_KEY.fullmatch(key):
         raise store.Invalid('Unknown check.')
     items = list(_dismissed(c))
     if key not in items:
         items.append(key)
         store.set_meta(c, 'tidy_dismissed', items[-2000:])
     return {'dismissed': key}
+
+
+def dismiss_many(c, keys):
+    """Dismiss several checks in one meta write; nothing about the entries changes."""
+    if not isinstance(keys, list) or not keys:
+        raise store.Invalid('Choose at least one check.')
+    if len(keys) > 500:
+        raise store.Invalid('Choose at most 500 checks at a time.')
+    items = list(_dismissed(c))
+    added = []
+    for key in keys:
+        key = str(key or '')
+        if not DISMISS_KEY.fullmatch(key):
+            raise store.Invalid('Unknown check.')
+        if key not in items:
+            items.append(key)
+            added.append(key)
+    if added:
+        store.set_meta(c, 'tidy_dismissed', items[-2000:])
+    return {'dismissed': added, 'count': len(added)}

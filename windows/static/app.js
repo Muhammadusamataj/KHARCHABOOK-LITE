@@ -293,6 +293,11 @@ async function viewDashboard(){
     </div>
     <div id="askHome"></div>
     <div id="tidyLine"></div>
+    <section class="qp-home-review" aria-label="Review entries requiring attention">
+      <div class="qp-home-review-icon" aria-hidden="true">${I.alert}</div>
+      <div><strong>Needs Attention</strong><p>Review missing receipts, vouchers and sync conflicts.</p></div>
+      <button class="btn" data-go="attention">Review now ${I.chevR}</button>
+    </section>
     ${K.sampleBanner(d.samples)}
     ${accountingNote(checks)}
     <section class="card hero qp-balance-hero" aria-label="Spending overview">
@@ -350,11 +355,6 @@ async function viewDashboard(){
         </div>`).join('')}</div>` : emptyState(I.wallet, 'No expenses yet', 'Use Quick Add to record your first expense.')}
     </section>
   </div>
-    <section class="qp-home-review" aria-label="Review entries requiring attention">
-      <div class="qp-home-review-icon" aria-hidden="true">${I.alert}</div>
-      <div><strong>Needs Attention</strong><p>Review missing receipts, vouchers and sync conflicts.</p></div>
-      <button class="btn" data-go="attention">Review now ${I.chevR}</button>
-    </section>
   </div>`;
 }
 viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); };
@@ -2220,7 +2220,10 @@ async function openNeedsAttention(lid){
     const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="attentionTitle">
       <div class="sheet-head"><h2 id="attentionTitle">Needs Attention</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
       <div class="sheet-body"><p class="muted">Review suggested checks for this register. Missing receipts or vouchers can be intentional.</p>
-      <label for="attentionKind">Show</label> <select class="input" id="attentionKind" aria-label="Review type"></select><div id="attentionRows"></div></div>
+      <label for="attentionKind">Show</label> <select class="input" id="attentionKind" aria-label="Review type"></select>
+      <div class="na-bulk" id="naBulk" hidden><label class="check"><input type="checkbox" id="naAll"> Select all without a receipt</label>
+        <button type="button" class="btn sm" id="naNoBill" disabled>Receipt not required</button></div>
+      <div id="attentionRows"></div></div>
       <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
     const all = [...result.items, ...result.documents, ...result.conflicts, ...(result.optional || [])];
     const groups = {'Missing Receipts':['No receipt attached','Receipt file missing or damaged'], 'Possible Duplicates':['Possible duplicate expense','Same receipt file linked to another entry'], 'Sync Conflicts':['Android sync conflict'], 'Receipt Not Required':['Receipt not required']};
@@ -2243,7 +2246,14 @@ async function openNeedsAttention(lid){
       rows.replaceChildren();
       if (!found.length) { rows.textContent = 'No entries or documents to review.'; return; }
       const fragment = document.createDocumentFragment();
+      const missing = found.filter(row => row.flags.includes('No receipt attached') && !row.title);
+      $('#naBulk', sheet).hidden = missing.length < 2;     // a bulk action only helps when there are several
       for (const row of found){
+        if (missing.length >= 2 && row.flags.includes('No receipt attached') && !row.title){
+          const pick = document.createElement('label'); pick.className = 'na-pick';
+          const box = document.createElement('input'); box.type = 'checkbox'; box.dataset.naId = row.id;
+          box.setAttribute('aria-label', 'Select ' + (row.description || 'entry')); pick.append(box); fragment.append(pick);
+        }
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'm-row';
         const title = document.createElement('b'), detail = document.createElement('div');
@@ -2268,7 +2278,25 @@ async function openNeedsAttention(lid){
       }
       rows.append(fragment);
     };
-    kind.onchange = paint; paint();
+    const picked = () => $$('[data-na-id]:checked', sheet).map(x => x.dataset.naId);
+    const updBulk = () => { const n = picked().length, all = $$('[data-na-id]', sheet); $('#naNoBill', sheet).disabled = !n;
+      $('#naNoBill', sheet).textContent = n ? `Receipt not required (${n})` : 'Receipt not required';
+      $('#naAll', sheet).checked = !!all.length && all.every(x => x.checked); };
+    sheet.addEventListener('change', e => {
+      if (e.target.id === 'naAll') $$('[data-na-id]', sheet).forEach(x => { x.checked = e.target.checked; });
+      if (e.target.id === 'naAll' || e.target.matches('[data-na-id]')) updBulk();
+    });
+    $('#naNoBill', sheet).onclick = async () => {
+      const ids = picked(); if (!ids.length) return;
+      const btn = $('#naNoBill', sheet); btn.disabled = true;
+      try {
+        await api('receipt-policy?' + new URLSearchParams({ledger: lid}), {method: 'PUT', body: JSON.stringify({ids, not_required: true})});
+        toast({text: `${ids.length} entr${ids.length === 1 ? 'y' : 'ies'} marked “receipt not required”`, sub: 'They no longer show as missing a receipt', duration: 9000, action: 'Undo',
+          onAction: async () => { await api('receipt-policy?' + new URLSearchParams({ledger: lid}), {method: 'PUT', body: JSON.stringify({ids, not_required: false})}); closeSheet(true); openNeedsAttention(lid); }});
+        closeSheet(true); await openNeedsAttention(lid);
+      } catch (err) { btn.disabled = false; toast({text: err.message, err: true}); }
+    };
+    kind.onchange = () => { paint(); updBulk(); }; paint(); updBulk();
   } catch (err) { toast({text:err.message,err:true}); }
 }
 

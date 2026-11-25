@@ -1352,7 +1352,7 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body()
    with connection() as c:
     c.execute('BEGIN IMMEDIATE')
-    r=tidy.apply_heads(c,d.get('changes'),self.source()) if p=='/api/tidy/heads' else tidy.dismiss(c,d.get('key'))
+    r=tidy.apply_heads(c,d.get('changes'),self.source()) if p=='/api/tidy/heads' else (tidy.dismiss_many(c,d.get('keys')) if isinstance(d.get('keys'),list) else tidy.dismiss(c,d.get('key')))
    return self.send(200,r)
   if p=='/api/receipts/read':   # smart entry help: suggestions from a receipt photo; nothing is saved
    path,name=self.upload(attachments.MAX_BYTES)
@@ -1888,7 +1888,8 @@ class Handler(BaseHTTPRequestHandler):
    data=self.body()
    with connection() as c:
     c.execute('BEGIN IMMEDIATE')
-    result=project_file.set_receipt_optional(c,q.get('ledger',''),str(data.get('id') or ''),data.get('not_required'),self.source())
+    if isinstance(data.get('ids'),list):result=project_file.set_receipt_optional_many(c,q.get('ledger',''),data.get('ids'),data.get('not_required'),self.source())
+    else:result=project_file.set_receipt_optional(c,q.get('ledger',''),str(data.get('id') or ''),data.get('not_required'),self.source())
    return self.send(200,result)
   if p=='/api/plot-budget':
    data=self.body()

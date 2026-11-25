@@ -1355,3 +1355,9 @@ td > .ac-empty p { margin:0; }
   .cat-row .switch.sm::after { width:36px; height:36px; }
   .cat-row .switch.sm[aria-checked="true"]::after { transform:translateX(20px); }
 }
+
+/* Needs Attention / Tidy: several at once */
+.na-bulk, .tidy-check-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:10px 0; }
+.na-pick { display:inline-flex; align-items:center; margin-right:6px; vertical-align:top; padding-top:10px; }
+.na-pick input, .tidy-check-head input[type=checkbox] { width:18px; height:18px; }
+@media (max-width:760px){ .na-bulk .btn, .tidy-check-tools .btn { min-height:44px; } .na-pick input, .tidy-check-head input[type=checkbox] { width:22px; height:22px; } }

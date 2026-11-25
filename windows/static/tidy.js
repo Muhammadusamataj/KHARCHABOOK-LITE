@@ -17,14 +17,17 @@ function render(d) {
   const lists = Object.entries(d.known_heads || {}).map(([s, names]) => `<datalist id="tidyHeads-${s}">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`).join('');
   const heads = d.heads.length ? `<section class="tidy-sec"><h3>Heads to set <span class="chip">${d.heads.length}</span></h3>
     <p class="muted">A head is the category of an expense, like Material or Labour. These entries are under Miscellaneous or Other. Tick the ones you agree with and press Apply; you can change a suggested head first. Only the head changes.</p>
-    <div class="tidy-list">${d.heads.map(h => `<label class="tidy-row"><input type="checkbox" data-tidy-id="${esc(h.id)}" ${h.suggested ? 'checked' : ''} aria-label="Change head of ${esc(h.description)}">
+    <div class="tidy-list">${d.heads.map(h => `<label class="tidy-row"><input type="checkbox" data-tidy-id="${esc(h.id)}" ${h.suggested && !h.weak ? 'checked' : ''} aria-label="Change head of ${esc(h.description)}">
       <span class="tidy-what"><b>${esc(h.description)}</b><span class="faint">${esc(day(h.date))} · ${esc(h.ledger)} · ${money(h.amount)}</span></span>
       <span class="tidy-head"><input class="input sm" list="tidyHeads-${esc(h.scope)}" data-tidy-head="${esc(h.id)}" value="${esc(h.suggested || '')}" placeholder="Choose head" aria-label="New head for ${esc(h.description)}">
-      <span class="faint">${h.suggested ? 'from ' + esc(h.reason) : h.reason ? esc(h.reason) : 'no suggestion'}</span></span></label>`).join('')}</div>
+      <span class="faint">${h.suggested ? (h.weak ? 'weak guess: ' : 'from ') + esc(h.reason) + (h.weak ? ' — tick only if right' : '') : h.reason ? esc(h.reason) : 'no suggestion'}</span></span></label>`).join('')}</div>
     <div class="tidy-foot"><span class="muted" id="tidyCount"></span><button type="button" class="btn primary sm" id="tidyApply">Apply</button></div></section>`
     : `<section class="tidy-sec"><h3>Heads</h3><p class="muted">Every entry has a clear head.</p></section>`;
   const checks = d.checks.length ? `<section class="tidy-sec"><h3>Things to check <span class="chip">${d.checks.length}</span></h3>
-    ${d.checks.map(ch => `<div class="tidy-check" data-key="${esc(ch.key)}"><div class="tidy-check-head"><b>${esc(KIND[ch.kind] || ch.kind)}</b>
+    <div class="tidy-check-tools"><label class="check"><input type="checkbox" id="tidyCheckAll"> Select all</label>
+      <button type="button" class="btn sm" id="tidyDismissChecked" disabled>Dismiss selected</button>
+      <button type="button" class="btn sm" id="tidyNoBillChecked" hidden>Receipt not required</button></div>
+    ${d.checks.map(ch => `<div class="tidy-check" data-key="${esc(ch.key)}" data-kind="${esc(ch.kind)}"><div class="tidy-check-head"><label class="check"><input type="checkbox" data-tidy-check="${esc(ch.key)}" aria-label="Select check: ${esc(KIND[ch.kind] || ch.kind)}"> <b>${esc(KIND[ch.kind] || ch.kind)}</b></label>
       <button type="button" class="btn plain sm" data-tidy-dismiss="${esc(ch.key)}" title="Hides this check from this list only; no entry or backup is deleted">It's fine</button></div>
       <p class="muted">${esc(ch.text)}</p><p class="faint tidy-dismiss-note">“It’s fine” only hides this check here; no data is changed.</p><div class="tidy-entries">${ch.entries.map(entryLine).join('')}</div>
       ${ch.kind === 'receipt' ? `<button type="button" class="btn sm" data-tidy-receipt="${esc(ch.entries[0].id)}" data-ledger-id="${esc(ch.entries[0].ledger_id)}">Add bill</button>` : ''}</div>`).join('')}
@@ -49,9 +52,25 @@ async function load(body) {
     catch (e) { b.disabled = false; K.toast({text: e.message, err: true}); }
   });
   const count = () => { const n = body.querySelectorAll('[data-tidy-id]:checked').length; const c = body.querySelector('#tidyCount'); if (c) c.textContent = n ? `${n} ticked` : 'Nothing ticked'; const b = body.querySelector('#tidyApply'); if (b) b.disabled = !n; };
-  body.onchange = e => { if (e.target.matches('[data-tidy-id]')) count(); };   // assigned, so a reload never stacks handlers
+  const selectedChecks = () => [...body.querySelectorAll('[data-tidy-check]:checked')].map(x => x.dataset.tidyCheck);
+  // 'No bill attached' checks that are ticked: their entries can be marked 'receipt not required' in one go.
+  const selectedReceiptEntries = () => [...body.querySelectorAll('.tidy-check[data-kind="receipt"] [data-tidy-check]:checked')]
+    .map(x => { const e = x.closest('.tidy-check').querySelector('.tidy-entry'); return e ? {id: e.dataset.hl, ledger: e.dataset.ledger} : null; }).filter(Boolean);
+  const updChecks = () => {
+    const boxes = [...body.querySelectorAll('[data-tidy-check]')], n = selectedChecks().length;
+    const b = body.querySelector('#tidyDismissChecked'), all = body.querySelector('#tidyCheckAll');
+    if (b){ b.disabled = !n; b.textContent = n ? `Dismiss selected (${n})` : 'Dismiss selected'; }
+    const nb = body.querySelector('#tidyNoBillChecked'), bills = selectedReceiptEntries();
+    if (nb){ nb.hidden = !bills.length; nb.textContent = `Receipt not required (${bills.length})`; }
+    if (all){ all.disabled = !boxes.length; all.checked = !!boxes.length && boxes.every(x => x.checked); }
+  };
+  body.onchange = e => {                                  // assigned, so a reload never stacks handlers
+    if (e.target.matches('[data-tidy-id]')) count();
+    if (e.target.id === 'tidyCheckAll') body.querySelectorAll('[data-tidy-check]').forEach(x => { x.checked = e.target.checked; });
+    if (e.target.matches('[data-tidy-check]') || e.target.id === 'tidyCheckAll') updChecks();
+  };
   body.oninput = e => { if (e.target.matches('[data-tidy-head]')) { const box = body.querySelector(`[data-tidy-id="${CSS.escape(e.target.dataset.tidyHead)}"]`); if (box && e.target.value.trim()) box.checked = true; count(); } };
-  count();
+  count(); updChecks();
   const apply = body.querySelector('#tidyApply');
   if (apply) apply.onclick = async () => {
     const changes = [...body.querySelectorAll('[data-tidy-id]:checked')].map(b => ({id: b.dataset.tidyId, category: body.querySelector(`[data-tidy-head="${CSS.escape(b.dataset.tidyId)}"]`).value.trim()}));
@@ -67,9 +86,30 @@ async function load(body) {
       load(body);
     } catch (e) { apply.disabled = false; K.toast({text: e.message, err: true}); }
   };
+  const dismissSel = body.querySelector('#tidyDismissChecked');
+  if (dismissSel) dismissSel.onclick = async () => {
+    const keys = selectedChecks(); if (!keys.length) return;
+    dismissSel.disabled = true;
+    try { const r = await K.api('tidy/dismiss', {method: 'POST', body: JSON.stringify({keys})});
+      keys.forEach(k => body.querySelector(`.tidy-check[data-key="${CSS.escape(k)}"]`)?.remove());
+      K.toast({text: `${r.count} check${r.count === 1 ? '' : 's'} hidden`, sub: 'No entry was changed'}); updChecks(); }
+    catch (e) { K.toast({text: e.message, err: true}); updChecks(); }
+  };
+  const noBill = body.querySelector('#tidyNoBillChecked');
+  if (noBill) noBill.onclick = async () => {
+    const picked = selectedReceiptEntries(); if (!picked.length) return;
+    noBill.disabled = true;
+    const byLedger = {}; picked.forEach(p => (byLedger[p.ledger] = byLedger[p.ledger] || []).push(p.id));
+    try {
+      for (const [lid, ids] of Object.entries(byLedger)) await K.api('receipt-policy?' + new URLSearchParams({ledger: lid}), {method: 'PUT', body: JSON.stringify({ids, not_required: true})});
+      K.toast({text: `${picked.length} entr${picked.length === 1 ? 'y' : 'ies'} marked “receipt not required”`, duration: 9000, action: 'Undo',
+        onAction: async () => { for (const [lid, ids] of Object.entries(byLedger)) await K.api('receipt-policy?' + new URLSearchParams({ledger: lid}), {method: 'PUT', body: JSON.stringify({ids, not_required: false})}); load(body); }});
+      load(body);
+    } catch (e) { noBill.disabled = false; K.toast({text: e.message, err: true}); }
+  };
   body.querySelectorAll('[data-tidy-dismiss]').forEach(b => b.onclick = async () => {
     b.disabled = true;
-    try { await K.api('tidy/dismiss', {method: 'POST', body: JSON.stringify({key: b.dataset.tidyDismiss})}); b.closest('.tidy-check').remove(); }
+    try { await K.api('tidy/dismiss', {method: 'POST', body: JSON.stringify({key: b.dataset.tidyDismiss})}); b.closest('.tidy-check').remove(); updChecks(); }
     catch (e) { b.disabled = false; K.toast({text: e.message, err: true}); }
   });
   body.querySelectorAll('[data-tidy-receipt]').forEach(b => b.onclick = async () => {
