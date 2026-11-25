@@ -1,0 +1,223 @@
+[
+  {
+    "type": "plot",
+    "test": "exact-formatted-amount",
+    "status": "PASS",
+    "actual": {
+      "input": "Rs 1,200",
+      "expected": [
+        "Cement delivery"
+      ],
+      "observed": [
+        "Cement delivery"
+      ]
+    }
+  },
+  {
+    "type": "plot",
+    "test": "date-query",
+    "status": "PASS",
+    "actual": {
+      "input": "17/11/2026",
+      "expected": [
+        "Cement delivery"
+      ],
+      "observed": [
+        "Cement delivery"
+      ]
+    }
+  },
+  {
+    "type": "plot",
+    "test": "or-query",
+    "status": "PASS",
+    "actual": {
+      "input": "cement, paper",
+      "expected": [
+        "Cement delivery",
+        "Cement adjustment",
+        "Office paper"
+      ],
+      "observed": [
+        "Cement delivery",
+        "Cement adjustment",
+        "Office paper"
+      ]
+    }
+  },
+  {
+    "type": "plot",
+    "test": "date-range-plus-query",
+    "status": "PASS",
+    "actual": {
+      "start": "2026-11-18",
+      "end": "2026-11-19",
+      "matches": 2
+    }
+  },
+  {
+    "type": "plot",
+    "test": "filtered-signed-set",
+    "status": "PASS",
+    "actual": {
+      "input": "cement",
+      "expected": [
+        "Cement delivery",
+        "Cement adjustment"
+      ],
+      "observed": [
+        "Cement delivery",
+        "Cement adjustment"
+      ]
+    }
+  },
+  {
+    "type": "plot",
+    "test": "selected-vs-filtered",
+    "status": "PASS",
+    "actual": {
+      "selected": 1200,
+      "filtered": 1000,
+      "selectedRows": 1,
+      "filteredRows": 2,
+      "focus": "register row"
+    }
+  },
+  {
+    "type": "plot",
+    "test": "keyboard-select-clear",
+    "status": "PASS",
+    "actual": {
+      "selectedAll": 2,
+      "signedTotal": 1000,
+      "cleared": true,
+      "filteredTotal": 1000
+    }
+  },
+  {
+    "type": "plot",
+    "test": "search-beyond-compact-cap",
+    "status": "PASS",
+    "actual": {
+      "ledgerRows": 310,
+      "initialCards": 300,
+      "targetInitiallyAbsent": true,
+      "returnedRows": 1,
+      "width": 480,
+      "theme": "dark"
+    }
+  },
+  {
+    "type": "plot",
+    "test": "read-only-row-integrity",
+    "status": "PASS",
+    "actual": {
+      "rows": 310,
+      "identical": true
+    }
+  },
+  {
+    "type": "general",
+    "test": "exact-formatted-amount",
+    "status": "PASS",
+    "actual": {
+      "input": "Rs 1,200",
+      "expected": [
+        "Cement delivery"
+      ],
+      "observed": [
+        "Cement delivery"
+      ]
+    }
+  },
+  {
+    "type": "general",
+    "test": "date-query",
+    "status": "PASS",
+    "actual": {
+      "input": "17/11/2026",
+      "expected": [
+        "Cement delivery"
+      ],
+      "observed": [
+        "Cement delivery"
+      ]
+    }
+  },
+  {
+    "type": "general",
+    "test": "or-query",
+    "status": "PASS",
+    "actual": {
+      "input": "cement, paper",
+      "expected": [
+        "Cement delivery",
+        "Cement adjustment",
+        "Office paper"
+      ],
+      "observed": [
+        "Cement delivery",
+        "Cement adjustment",
+        "Office paper"
+      ]
+    }
+  },
+  {
+    "type": "general",
+    "test": "date-range-plus-query",
+    "status": "PASS",
+    "actual": {
+      "start": "2026-11-18",
+      "end": "2026-11-19",
+      "matches": 2
+    }
+  },
+  {
+    "type": "general",
+    "test": "filtered-signed-set",
+    "status": "PASS",
+    "actual": {
+      "input": "cement",
+      "expected": [
+        "Cement delivery",
+        "Cement adjustment"
+      ],
+      "observed": [
+        "Cement delivery",
+        "Cement adjustment"
+      ]
+    }
+  },
+  {
+    "type": "general",
+    "test": "selected-vs-filtered",
+    "status": "PASS",
+    "actual": {
+      "selected": 1200,
+      "filtered": 1000,
+      "selectedRows": 1,
+      "filteredRows": 2,
+      "focus": "register row"
+    }
+  },
+  {
+    "type": "general",
+    "test": "keyboard-select-clear",
+    "status": "PASS",
+    "actual": {
+      "selectedAll": 2,
+      "signedTotal": 1000,
+      "cleared": true,
+      "filteredTotal": 1000
+    }
+  },
+  {
+    "type": "general",
+    "test": "read-only-row-integrity",
+    "status": "PASS",
+    "actual": {
+      "rows": 4,
+      "identical": true
+    }
+  }
+]

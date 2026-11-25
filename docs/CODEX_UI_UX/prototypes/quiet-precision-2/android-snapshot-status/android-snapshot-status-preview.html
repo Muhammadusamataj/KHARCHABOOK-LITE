@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Precision 2.0 · Android snapshot status</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:light;--bg:#eef2f6;--surface:#fff;--ink:#16283a;--muted:#52667b;--line:#dce4ed;--accent:#086a61;--accent-ink:#fff;--good:#0e594c;--good-bg:#e2f3ef;--warn:#764c18;--warn-bg:#fff0da;--focus:#3261b9}
+html[data-theme=dark]{color-scheme:dark;--bg:#101824;--surface:#192535;--ink:#edf5fe;--muted:#b2c2d3;--line:#304356;--accent:#79ddcd;--accent-ink:#0c2c28;--good:#adf0df;--good-bg:#1b3e3c;--warn:#f5d19b;--warn-bg:#483725;--focus:#a8c6ff}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",sans-serif}.phone{max-width:478px;margin:auto}
+header{display:flex;align-items:center;gap:9px;padding:14px;background:var(--surface);border-bottom:1px solid var(--line);font-weight:720}
+.mark{display:grid;place-items:center;border-radius:8px;width:32px;height:32px;background:var(--accent);color:var(--accent-ink);flex:none}
+main{padding:18px 14px 38px}h1,h2,p{margin:0}h1{font-size:29px;line-height:1.15;letter-spacing:-.65px}h2{font-size:16px;line-height:1.25}
+.muted,small{color:var(--muted)}.subtitle{margin:7px 0 16px}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+button,select{font:inherit;min-height:44px;padding:6px 9px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+button{cursor:pointer;font-weight:650}button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:disabled{opacity:.64;cursor:wait}button:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.status,.card{padding:13px;border:1px solid var(--line);border-radius:11px;margin-bottom:11px;background:var(--surface)}
+.status.good{color:var(--good);background:var(--good-bg);border-color:var(--good-bg)}.status.warn{color:var(--warn);background:var(--warn-bg);border-color:var(--warn-bg)}
+.status p{margin-top:3px}.meta{display:grid;gap:7px;margin:11px 0 0}.meta div{display:flex;justify-content:space-between;gap:10px}
+dt{color:var(--muted)}dd{margin:0;text-align:right;font-weight:650}.amount{font-size:26px;font-variant-numeric:tabular-nums;font-weight:740;margin:6px 0}
+.pill{border-radius:5px;padding:3px 6px;font-size:11px;font-weight:750;background:var(--good-bg);color:var(--good)}.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.rows{margin-top:8px}.row{padding:9px 0;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:7px}
+.actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.live{color:var(--muted);margin-top:8px}.live:empty{margin-top:0}
+</style>
+<div class="phone"><header><span class="mark" aria-hidden="true">K</span>KharchaBook Lite</header><main>
+  <h1>Windows snapshot</h1><p class="subtitle muted">Financial views and entries waiting on this phone</p>
+  <div class="toolbar"><label for="state">Preview state</label><select id="state">
+    <option value="fresh">Current snapshot</option><option value="stale">Offline, cached</option><option value="empty">No snapshot yet</option><option value="failed">Refresh failed</option><option value="older">Older Windows</option>
+  </select><button id="theme">Switch theme</button></div>
+  <div id="content"></div>
+  <button type="button" class="primary" id="refresh">Refresh snapshot</button>
+  <p id="live" class="live" role="status"></p>
+</main></div>
+<script>
+(() => {
+  const states={
+    fresh:{title:'Snapshot is current',detail:'Last refresh completed.',tone:'good',stamp:'24 Nov · 9:42 AM',value:'Rs 211,380',waiting:1},
+    stale:{title:'Windows is offline',detail:'Showing the last confirmed snapshot.',tone:'warn',stamp:'24 Nov · 9:42 AM',value:'Rs 211,380',waiting:2},
+    empty:{title:'No confirmed snapshot yet',detail:'Connect to Windows and refresh to see confirmed amounts.',tone:'warn',stamp:'Never',value:null,waiting:0},
+    failed:{title:'Snapshot refresh failed',detail:'The last confirmed snapshot is still available.',tone:'warn',stamp:'24 Nov · 9:42 AM',value:'Rs 211,380',waiting:2},
+    older:{title:'Windows snapshot is unavailable',detail:'This Windows version does not provide financial snapshots.',tone:'warn',stamp:'Never',value:null,waiting:1}
+  };
+  const $=id=>document.getElementById(id), q=new URLSearchParams(location.search);
+  let selected=Object.hasOwn(states,q.get('state'))?q.get('state'):'fresh', pending=false, attempt=0;
+  document.documentElement.dataset.theme=q.get('theme')==='dark'?'dark':'light'; $('state').value=selected;
+  function render(){
+    const s=states[selected];
+    $('content').innerHTML='<section class="status '+s.tone+'" aria-label="Snapshot freshness"><h2>'+s.title+'</h2><p>'+s.detail+'</p></section>'+
+      '<section class="card" aria-label="Confirmed Windows snapshot"><div class="card-head"><h2>Confirmed spending</h2><span class="pill">Read only</span></div>'+
+      (s.value?'<p class="amount" id="confirmed-amount">'+s.value+'</p>':'<p class="amount" id="unavailable">Unavailable</p>')+
+      '<p class="muted">Phone entries waiting to sync are excluded.</p><dl class="meta"><div><dt>Source</dt><dd>Windows</dd></div><div><dt>Last synced</dt><dd id="last-synced">'+s.stamp+'</dd></div></dl></section>'+
+      '<section class="card" aria-label="Phone queue"><div class="card-head"><h2>On this phone</h2><span class="pill '+(s.waiting?'warn':'')+'" id="waiting">'+s.waiting+' waiting</span></div>'+
+      (s.waiting?'<div class="rows"><div class="row"><span>Cement delivery</span><small>Waiting for Windows</small></div>'+(s.waiting>1?'<div class="row"><span>Office stationery</span><small>Waiting for Windows</small></div>':'')+'</div>':'<p class="muted">No entries waiting.</p>')+'</section>';
+    $('refresh').hidden=selected==='older';
+  }
+  $('theme').onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark'};
+  $('state').onchange=()=>{selected=$('state').value;$('live').textContent='';render()};
+  $('refresh').onclick=()=>{
+    if(pending||selected==='older')return;
+    pending=true;$('refresh').disabled=true;$('state').disabled=true;
+    $('refresh').dataset.attempt=String(++attempt);
+    $('live').textContent='Checking for a Windows snapshot…';
+    setTimeout(()=>{
+      pending=false;$('refresh').disabled=false;$('state').disabled=false;
+      $('live').textContent='Preview only. Snapshot and phone entries are unchanged.';
+      $('refresh').focus();
+    },750);
+  };
+  render();
+})();
+</script>
+</html>

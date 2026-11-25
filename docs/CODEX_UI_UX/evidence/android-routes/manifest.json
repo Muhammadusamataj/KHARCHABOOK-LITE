@@ -1,0 +1,1493 @@
+[
+  {
+    "testId": "ANDROID-HOME-360-light",
+    "screen": "Unpaired home",
+    "selector": "#hSet",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HOME-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "d914e3236de83a2285eee5849325e0e84626ffc8c6ebbad16a81d2eb65a3f96a"
+  },
+  {
+    "testId": "ANDROID-HISAB-360-light",
+    "screen": "Mera Hisaab without a cached snapshot",
+    "selector": "#iBack",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HISAB-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "3f6a4b8c305cd73686a1db52be7a04c097169c0efcaf4cdd9ccc4325998e5434"
+  },
+  {
+    "testId": "ANDROID-UDHAAR-360-light",
+    "screen": "Udhaar without a cached snapshot",
+    "selector": "#iBack",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-UDHAAR-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "f9034cd5cb9de42e632f4ef470a8c3df859ef4003da988fb682c629a1189da06"
+  },
+  {
+    "testId": "ANDROID-PARTY-360-light",
+    "screen": "Party Ledger without a cached snapshot",
+    "selector": "#iBack",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PARTY-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "7677df9aab4e32e9f1bc4f6719a52213841d4b4e2b785cc1dc12ff4478c231e0"
+  },
+  {
+    "testId": "ANDROID-PROJECTS-360-light",
+    "screen": "Project Summary without a cached snapshot",
+    "selector": "#iBack",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PROJECTS-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "93ffd13d9a239cd1250e03476c857ffa68f09e61973531dad082b10a98c76b05"
+  },
+  {
+    "testId": "ANDROID-SETTINGS-360-light",
+    "screen": "Settings unpaired",
+    "selector": "#sBack",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-SETTINGS-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "c31b3a4a5c963558a1a2bf81daf28aacff012d51610284ee2a6fd23d71c2e9e7"
+  },
+  {
+    "testId": "ANDROID-QR-FALLBACK-360-light",
+    "screen": "QR scan fallback",
+    "selector": "#sAltScan",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-QR-FALLBACK-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "d76a4899058c14ef5b62130e2fd6a4f3d10bdcbd92dfdd7fc1dc3510e7478d10"
+  },
+  {
+    "testId": "ANDROID-LEDGER-plot-360-light",
+    "screen": "plot register",
+    "selector": "#lBack",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-plot-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "ca38ebcbee42c2be73158bd8679077697e218b37d1c66fe395416c76b2c6ef70"
+  },
+  {
+    "testId": "ANDROID-DETAIL-plot-360-light",
+    "screen": "plot confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-plot-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "4701a89fa55fc9820996157100375b1c69e8c7c780889313d675614e1a7aab7e"
+  },
+  {
+    "testId": "ANDROID-ENTRY-plot-360-light",
+    "screen": "plot new entry",
+    "selector": "#eBack",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-plot-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "31eaa00869db9d84829eba1883c62f52834dda7bb4c8c3149091958fa806229b"
+  },
+  {
+    "testId": "ANDROID-LEDGER-general-360-light",
+    "screen": "general register",
+    "selector": "#lBack",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-general-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "06a30d8691350dc1eb39556f2408597a34e875a8bb0d8ae619d1955107c11ee9"
+  },
+  {
+    "testId": "ANDROID-DETAIL-general-360-light",
+    "screen": "general confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-general-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "b298af20ad2b9c75378c9d7a79db556f8bfbce686e9c6330bee3dca33a08d278"
+  },
+  {
+    "testId": "ANDROID-ENTRY-general-360-light",
+    "screen": "general new entry",
+    "selector": "#eBack",
+    "width": 360,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-general-360-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "c76e34a90ef15dc18053e056757be530fe360a72c3b7bcfc874637b4a0729d34"
+  },
+  {
+    "testId": "ANDROID-HOME-360-dark",
+    "screen": "Unpaired home",
+    "selector": "#hSet",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HOME-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "23ced9c302e04bf08d26a07057bb9af90d5e5d52704d641850aa11333ff59559"
+  },
+  {
+    "testId": "ANDROID-HISAB-360-dark",
+    "screen": "Mera Hisaab without a cached snapshot",
+    "selector": "#iBack",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HISAB-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "2a0645c511824ab061170023bc548641515d72284792c413a4b32b44c101ce65"
+  },
+  {
+    "testId": "ANDROID-UDHAAR-360-dark",
+    "screen": "Udhaar without a cached snapshot",
+    "selector": "#iBack",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-UDHAAR-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "4c2e3c21d087c7a38def15ec5da73ea9a35279200fa65f42ad1ca67c729b1b9c"
+  },
+  {
+    "testId": "ANDROID-PARTY-360-dark",
+    "screen": "Party Ledger without a cached snapshot",
+    "selector": "#iBack",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PARTY-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "084cad3ccb40d0a7f7252fa0f224d6e571182ec486546412b7d41f3bb84e823b"
+  },
+  {
+    "testId": "ANDROID-PROJECTS-360-dark",
+    "screen": "Project Summary without a cached snapshot",
+    "selector": "#iBack",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PROJECTS-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "89d99e10e2d9ccf1ba9557d4c07c5aae6e0dca6c565d32214c32dc96c016d37b"
+  },
+  {
+    "testId": "ANDROID-SETTINGS-360-dark",
+    "screen": "Settings unpaired",
+    "selector": "#sBack",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-SETTINGS-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "8262652792877ee21e2c6a6e091f7fca4a25f663b1ca0bd4944fcd11afe1c8a0"
+  },
+  {
+    "testId": "ANDROID-QR-FALLBACK-360-dark",
+    "screen": "QR scan fallback",
+    "selector": "#sAltScan",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-QR-FALLBACK-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "25ab2d2bc4503893a28328a4d1c75f5aaf4db72e65f4f4909514e145f9c6f88c"
+  },
+  {
+    "testId": "ANDROID-LEDGER-plot-360-dark",
+    "screen": "plot register",
+    "selector": "#lBack",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-plot-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "6c91b8084456cc7874350b326492cea0b947cf4ec2e3a633a88d85c73ec34c5b"
+  },
+  {
+    "testId": "ANDROID-DETAIL-plot-360-dark",
+    "screen": "plot confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-plot-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "baf62bbd5f491b11b1bcace6f529bea9d0ced75535bc35b46f795bf9c65f8f09"
+  },
+  {
+    "testId": "ANDROID-ENTRY-plot-360-dark",
+    "screen": "plot new entry",
+    "selector": "#eBack",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-plot-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "c09f5c526ae9cc49dcb721f619ace3d5cc158584d96acb3df9bb6304f4873a99"
+  },
+  {
+    "testId": "ANDROID-LEDGER-general-360-dark",
+    "screen": "general register",
+    "selector": "#lBack",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-general-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "08b5d5d4f97be1af4f02532a7d289ca7e5ab9aa8bbb12466eaccd5bc043ff1ff"
+  },
+  {
+    "testId": "ANDROID-DETAIL-general-360-dark",
+    "screen": "general confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-general-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "33f432ac043e1f64db021eb66843b97ae29de52f37d568fa7a0bb748710692c8"
+  },
+  {
+    "testId": "ANDROID-ENTRY-general-360-dark",
+    "screen": "general new entry",
+    "selector": "#eBack",
+    "width": 360,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-general-360-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 360,
+      "documentWidth": 360,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "8f53a85a9c37857ffe403aedc8114143d1e4a9c3fe04004f26177b2b402a205d"
+  },
+  {
+    "testId": "ANDROID-HOME-392-light",
+    "screen": "Unpaired home",
+    "selector": "#hSet",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HOME-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "a930dda829abeefb6addfefb2c0185b568a67f85a22b8a0157db507db27c7529"
+  },
+  {
+    "testId": "ANDROID-HISAB-392-light",
+    "screen": "Mera Hisaab without a cached snapshot",
+    "selector": "#iBack",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HISAB-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "4951f095c397a01cc59d19480ef555d93ac5e6dcb52a7d92b105c431e03c5238"
+  },
+  {
+    "testId": "ANDROID-UDHAAR-392-light",
+    "screen": "Udhaar without a cached snapshot",
+    "selector": "#iBack",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-UDHAAR-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "a14968eeae87e37983632ef0bfd4e3d897416fdbc67f0dc9f51984fd0a12a616"
+  },
+  {
+    "testId": "ANDROID-PARTY-392-light",
+    "screen": "Party Ledger without a cached snapshot",
+    "selector": "#iBack",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PARTY-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "c17c3a7bdf41c11f7d855def6713e4f996974f1bcfa4af1c5757c99058822b86"
+  },
+  {
+    "testId": "ANDROID-PROJECTS-392-light",
+    "screen": "Project Summary without a cached snapshot",
+    "selector": "#iBack",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PROJECTS-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "357fc5e0ec1cc2cf6589ea66297cb8f6fccbf52e79759a2405e91a7f03b3592d"
+  },
+  {
+    "testId": "ANDROID-SETTINGS-392-light",
+    "screen": "Settings unpaired",
+    "selector": "#sBack",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-SETTINGS-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "3e329585847bfd7ff115aa82d908ef1dce7d77d0ac87bf99896c7eeb22477223"
+  },
+  {
+    "testId": "ANDROID-QR-FALLBACK-392-light",
+    "screen": "QR scan fallback",
+    "selector": "#sAltScan",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-QR-FALLBACK-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "718328b12d6dc33e8800259627c075703155f9e2f56a2f2c5806e7b3fc432b5a"
+  },
+  {
+    "testId": "ANDROID-LEDGER-plot-392-light",
+    "screen": "plot register",
+    "selector": "#lBack",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-plot-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "fbafc2f9a492ca9131159397407852e307b304c1829c409461e24582374b3457"
+  },
+  {
+    "testId": "ANDROID-DETAIL-plot-392-light",
+    "screen": "plot confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-plot-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "43bfea4f807c0055842b805844169a3ac6da10511922d43f8dc160eac0b597a6"
+  },
+  {
+    "testId": "ANDROID-ENTRY-plot-392-light",
+    "screen": "plot new entry",
+    "selector": "#eBack",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-plot-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "f9724ec0499eb941c10f48474147ba2cd3a7477748b69a78665861ec2b9ad07a"
+  },
+  {
+    "testId": "ANDROID-LEDGER-general-392-light",
+    "screen": "general register",
+    "selector": "#lBack",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-general-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "029bafeaaafc364eb1873745fb6811fbe2d06dd07a6e381e7f2491a5910abe42"
+  },
+  {
+    "testId": "ANDROID-DETAIL-general-392-light",
+    "screen": "general confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-general-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "a3add20bf26f80d9195864de40b7b6cec21daf92c9f1e5d14ac17c9df23530c8"
+  },
+  {
+    "testId": "ANDROID-ENTRY-general-392-light",
+    "screen": "general new entry",
+    "selector": "#eBack",
+    "width": 392,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-general-392-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "836adf38910f413c5003a380332ef2698552fdf1d2f7293bef16ab3a27bde0c5"
+  },
+  {
+    "testId": "ANDROID-HOME-392-dark",
+    "screen": "Unpaired home",
+    "selector": "#hSet",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HOME-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "c568d888d839feecf7cce0d74b560eac14ef1040e0af9acd0715a72a63d04b2d"
+  },
+  {
+    "testId": "ANDROID-HISAB-392-dark",
+    "screen": "Mera Hisaab without a cached snapshot",
+    "selector": "#iBack",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HISAB-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "01ba8c25b2b544847c85285b579cedfd5912f0997cf7640ed3db58f708fb2b8b"
+  },
+  {
+    "testId": "ANDROID-UDHAAR-392-dark",
+    "screen": "Udhaar without a cached snapshot",
+    "selector": "#iBack",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-UDHAAR-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "e5fe0790b13e3d0c023c7caaee90e7a29f71dba7cc42c4f3e639a8998aa5101e"
+  },
+  {
+    "testId": "ANDROID-PARTY-392-dark",
+    "screen": "Party Ledger without a cached snapshot",
+    "selector": "#iBack",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PARTY-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "fb63d6aaea1d88a9421794866bd1e6723dbd84bf78fed6cd5f8ac290dff467c3"
+  },
+  {
+    "testId": "ANDROID-PROJECTS-392-dark",
+    "screen": "Project Summary without a cached snapshot",
+    "selector": "#iBack",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PROJECTS-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "04e47e89e3fad3975e4f5ffe8117458ff41762e0c918154b1bd6f8581202c59c"
+  },
+  {
+    "testId": "ANDROID-SETTINGS-392-dark",
+    "screen": "Settings unpaired",
+    "selector": "#sBack",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-SETTINGS-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "fbd2fa94bf85c60f374659f04ddfc8027fd7183897d9410dd73abbce93984ce2"
+  },
+  {
+    "testId": "ANDROID-QR-FALLBACK-392-dark",
+    "screen": "QR scan fallback",
+    "selector": "#sAltScan",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-QR-FALLBACK-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "24b18c5e4fc83fe8a3280ea81a59596938f930b753ccfe3233d7f10daeecb6ff"
+  },
+  {
+    "testId": "ANDROID-LEDGER-plot-392-dark",
+    "screen": "plot register",
+    "selector": "#lBack",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-plot-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "d20a0aa3faf9c743724a4db8e648fa9fbdaa8b5aeab836f686d12b1170378576"
+  },
+  {
+    "testId": "ANDROID-DETAIL-plot-392-dark",
+    "screen": "plot confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-plot-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "7e8ea8dc73aa83498fadf4a01dd49760c9fded8c15c8454520c08f2a4fc029ae"
+  },
+  {
+    "testId": "ANDROID-ENTRY-plot-392-dark",
+    "screen": "plot new entry",
+    "selector": "#eBack",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-plot-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "6cbfab5ddb6b14d16066e3a478fc79c2ff0dc607c1ab39a71a286c062bc8558a"
+  },
+  {
+    "testId": "ANDROID-LEDGER-general-392-dark",
+    "screen": "general register",
+    "selector": "#lBack",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-general-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "92c31c1e95cee4b72481f9befc6087559427ab4ce4a507ff6256251f8a366c67"
+  },
+  {
+    "testId": "ANDROID-DETAIL-general-392-dark",
+    "screen": "general confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-general-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "5b04aec48e97b46193fa58342bf62be266de043ef17c9de532a973778313b2c9"
+  },
+  {
+    "testId": "ANDROID-ENTRY-general-392-dark",
+    "screen": "general new entry",
+    "selector": "#eBack",
+    "width": 392,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-general-392-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 392,
+      "documentWidth": 392,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "9d9d00eccf266526997f6944ce920a90bf721438db981f00553291aa341eb8fd"
+  },
+  {
+    "testId": "ANDROID-HOME-412-light",
+    "screen": "Unpaired home",
+    "selector": "#hSet",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HOME-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "a99e9a362e83e39c98153f05018c9fd90c3350f56f14c30f658c7c88ad1d965b"
+  },
+  {
+    "testId": "ANDROID-HISAB-412-light",
+    "screen": "Mera Hisaab without a cached snapshot",
+    "selector": "#iBack",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HISAB-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "542b596244e6f7f35e2105a0cfe0cdf969375418f9da7b82edca8482626e7f7b"
+  },
+  {
+    "testId": "ANDROID-UDHAAR-412-light",
+    "screen": "Udhaar without a cached snapshot",
+    "selector": "#iBack",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-UDHAAR-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "d7c699ca4b523080932e09d5a59957054bc4be306679e55c9783c2cda395517e"
+  },
+  {
+    "testId": "ANDROID-PARTY-412-light",
+    "screen": "Party Ledger without a cached snapshot",
+    "selector": "#iBack",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PARTY-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "13d4040dfb05ecf1bda1eae352477599781d9d48910a1bbfc64506141a2dbe90"
+  },
+  {
+    "testId": "ANDROID-PROJECTS-412-light",
+    "screen": "Project Summary without a cached snapshot",
+    "selector": "#iBack",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PROJECTS-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "8a5a4d6c7af77e14887c587d56b94a872c20a1e7cd9679108252b3971eae37a0"
+  },
+  {
+    "testId": "ANDROID-SETTINGS-412-light",
+    "screen": "Settings unpaired",
+    "selector": "#sBack",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-SETTINGS-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "5c0a02aca5fa038ba6fa7ce6cca79fa04cc532b651f67b7b86fa5a63064536c5"
+  },
+  {
+    "testId": "ANDROID-QR-FALLBACK-412-light",
+    "screen": "QR scan fallback",
+    "selector": "#sAltScan",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-QR-FALLBACK-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "2f77c28de4d436605d78adc505b7c0e71a6640f429896a6046a3716b07ef541f"
+  },
+  {
+    "testId": "ANDROID-LEDGER-plot-412-light",
+    "screen": "plot register",
+    "selector": "#lBack",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-plot-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "5e681f49735c07ade717c73630ee9c360c1838c1d7d4df8a272639d1caeb4763"
+  },
+  {
+    "testId": "ANDROID-DETAIL-plot-412-light",
+    "screen": "plot confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-plot-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "a3a6c33819108a61b91054fceedcf78553bcf6dafac1a7f1830a5dafba461d22"
+  },
+  {
+    "testId": "ANDROID-ENTRY-plot-412-light",
+    "screen": "plot new entry",
+    "selector": "#eBack",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-plot-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "36b8547701ea7b0ff8557f175288294602a75840627545207585aee5a2a94f2c"
+  },
+  {
+    "testId": "ANDROID-LEDGER-general-412-light",
+    "screen": "general register",
+    "selector": "#lBack",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-general-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "01300ffabfced6f7a435310e3043a97315ea447c95a5b39c26bdd80fd866a845"
+  },
+  {
+    "testId": "ANDROID-DETAIL-general-412-light",
+    "screen": "general confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-general-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "3a3b49bc541f3e56e9b9372f09d16a8306a188909610cb459cbc7e2440cbf7a6"
+  },
+  {
+    "testId": "ANDROID-ENTRY-general-412-light",
+    "screen": "general new entry",
+    "selector": "#eBack",
+    "width": 412,
+    "height": 850,
+    "theme": "light",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-general-412-light.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": false,
+      "background": "rgb(247, 248, 250)"
+    },
+    "error": null,
+    "sha256": "262bc59ca4d54243135e1109b929ba14b6d24764593ed5d454a932b96e77d6f0"
+  },
+  {
+    "testId": "ANDROID-HOME-412-dark",
+    "screen": "Unpaired home",
+    "selector": "#hSet",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HOME-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "287c7d939997f658c1ce38121d7257749fd04b730dfab34c78ef5ade9c024aed"
+  },
+  {
+    "testId": "ANDROID-HISAB-412-dark",
+    "screen": "Mera Hisaab without a cached snapshot",
+    "selector": "#iBack",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-HISAB-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "1334d5147b9456764278f6bc7736250b2790e418171f2de10924890b2020c302"
+  },
+  {
+    "testId": "ANDROID-UDHAAR-412-dark",
+    "screen": "Udhaar without a cached snapshot",
+    "selector": "#iBack",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-UDHAAR-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "d055ab52eb3666883eb3211121042deabe8b6da2db62a5c18143877aa9d7445f"
+  },
+  {
+    "testId": "ANDROID-PARTY-412-dark",
+    "screen": "Party Ledger without a cached snapshot",
+    "selector": "#iBack",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PARTY-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "fe2e9f0af18656960e40e12eb1286da6cee479798ef497a703eacadbea35b06a"
+  },
+  {
+    "testId": "ANDROID-PROJECTS-412-dark",
+    "screen": "Project Summary without a cached snapshot",
+    "selector": "#iBack",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-PROJECTS-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "6a9e3ad894a0899053344962988e44a98338f6df5fbe50a3ff9832faa5ce8070"
+  },
+  {
+    "testId": "ANDROID-SETTINGS-412-dark",
+    "screen": "Settings unpaired",
+    "selector": "#sBack",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-SETTINGS-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "e0fbdf3f7b1dff2074b9ba4830b26278b699e981334467749129fa183d109442"
+  },
+  {
+    "testId": "ANDROID-QR-FALLBACK-412-dark",
+    "screen": "QR scan fallback",
+    "selector": "#sAltScan",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-QR-FALLBACK-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "6149335f6aaa1e396e7522d18d0ef424e700c289a0014fef8d162bfcf959f5c5"
+  },
+  {
+    "testId": "ANDROID-LEDGER-plot-412-dark",
+    "screen": "plot register",
+    "selector": "#lBack",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-plot-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "9c566a1dbe7cc5bc2f31fd04e1495b67aabcff024504a3b663e2ec856e57cfea"
+  },
+  {
+    "testId": "ANDROID-DETAIL-plot-412-dark",
+    "screen": "plot confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-plot-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "17a8e7002293d825917d2d0f41ccb899993b7683104dc2fb8f21495283c0269c"
+  },
+  {
+    "testId": "ANDROID-ENTRY-plot-412-dark",
+    "screen": "plot new entry",
+    "selector": "#eBack",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-plot-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "0ae95313cdffa6e501e5be8707893887591c70b8317a1aec1c29eb17b6a37b6f"
+  },
+  {
+    "testId": "ANDROID-LEDGER-general-412-dark",
+    "screen": "general register",
+    "selector": "#lBack",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-LEDGER-general-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "a17f4b4574c7b6adb5486371865b44ff7e29c14145fca60f612d406d2fcbc7c9"
+  },
+  {
+    "testId": "ANDROID-DETAIL-general-412-dark",
+    "screen": "general confirmed detail",
+    "selector": "#dPcFiles",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-DETAIL-general-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "4ae93d32a2449d9246183f53ac6135f3846155666906f04f0830e21704966432"
+  },
+  {
+    "testId": "ANDROID-ENTRY-general-412-dark",
+    "screen": "general new entry",
+    "selector": "#eBack",
+    "width": 412,
+    "height": 850,
+    "theme": "dark",
+    "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+    "file": "ANDROID-ENTRY-general-412-dark.png",
+    "status": "PASS",
+    "actual": {
+      "viewport": 412,
+      "documentWidth": 412,
+      "prefersDark": true,
+      "background": "rgb(17, 17, 19)"
+    },
+    "error": null,
+    "sha256": "738f8024265f7b00be18aa45ba9d3f0d7221c7528316c35e09113649cee77d07"
+  },
+  {
+    "summary": {
+      "checks": 78,
+      "pass": 78,
+      "fail": 0,
+      "engine": "Chromium 159.0.8154.6",
+      "adapter": "platform.web.js"
+    }
+  }
+]

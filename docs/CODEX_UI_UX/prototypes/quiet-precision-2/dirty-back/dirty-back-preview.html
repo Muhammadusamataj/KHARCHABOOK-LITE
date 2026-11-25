@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Precision 2.0 · Unsaved expense</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:light;--bg:#eef2f6;--surface:#fff;--soft:#f6f8fa;--ink:#16283a;--muted:#52667b;--line:#dce4ed;--accent:#086a61;--accent-ink:#fff;--focus:#3261b9;--danger:#9a241f}
+html[data-theme=dark]{color-scheme:dark;--bg:#101824;--surface:#192535;--soft:#202e3e;--ink:#edf5fe;--muted:#b2c2d3;--line:#304356;--accent:#79ddcd;--accent-ink:#0c2c28;--focus:#a8c6ff;--danger:#ffaaa3}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;padding:14px 20px;font-weight:740}
+.mark{background:var(--accent);color:var(--accent-ink);width:32px;height:32px;border-radius:8px;display:grid;place-items:center}
+main{max-width:1000px;margin:auto;padding:28px 20px}.head{display:flex;align-items:flex-end;justify-content:space-between;gap:9px;margin-bottom:18px}.sub{color:var(--muted)}
+h1,h2,p{margin:0}h1{font-size:30px}h2{font-size:23px;line-height:1.2}
+button{font:inherit;font-weight:680;min-height:39px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}button.danger{color:var(--danger)}
+button:focus-visible,input:focus-visible,h1:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line)}
+th,td{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line)}th{color:var(--muted);background:var(--soft)}th:last-child,td:last-child{text-align:right}
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:13px;width:min(580px,calc(100% - 24px));padding:22px;box-shadow:0 18px 55px #07122265}
+dialog::backdrop{background:#07112499}#confirm{width:min(465px,calc(100% - 24px))}#confirm::backdrop{background:#07112480}
+.form{display:grid;gap:12px;margin:16px 0}.form label{font-weight:650;display:block}.form input{display:block;width:100%;font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px 9px;margin-top:4px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
+.copy{color:var(--muted);margin-top:8px}.entry-link{margin-left:auto}
+@media(max-width:520px){main{padding:18px 12px}.head{align-items:flex-start;flex-direction:column}dialog{padding:17px}}
+</style>
+<header><span class="mark" aria-hidden="true">K</span><span>KharchaBook Lite</span></header>
+<main>
+  <div class="head"><div><p class="sub">Register</p><h1 id="heading" tabindex="-1"></h1></div><button id="open" class="primary">New expense</button></div>
+  <table aria-label="Recent expenses"><thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Amount · Rs</th></tr></thead>
+  <tbody><tr><td>24 Nov</td><td id="example"></td><td id="total"></td></tr></tbody></table>
+</main>
+<dialog id="editor" aria-labelledby="editor-title">
+  <h2 id="editor-title">New expense</h2><p class="copy" id="editor-context"></p>
+  <form class="form" id="form">
+    <label>Description <input id="description" autofocus placeholder="e.g. Cement delivery"></label>
+    <label>Amount (Rs) <input id="amount" inputmode="decimal" placeholder="0.00"></label>
+    <label>Date <input id="date" type="date" value="2026-11-24"></label>
+  </form>
+  <div class="actions"><button id="back">Back</button></div>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
+  <h2 id="confirm-title">Discard unsaved expense?</h2><p class="copy" id="confirm-copy">Your expense hasn’t been saved. Keep editing to return to the same register and retain what you entered.</p>
+  <div class="actions"><button id="discard" class="danger">Discard draft</button><button id="keep" class="primary" autofocus>Keep editing</button></div>
+</dialog>
+<script>
+(() => {
+  const p=new URLSearchParams(location.search);
+  document.documentElement.dataset.theme=p.get('theme')==='dark'?'dark':'light';
+  const general=p.get('register')==='general', title=general?'General · Home & Office':'Plot 08 · Foundation';
+  const $=id=>document.querySelector('#'+id);
+  const editor=$('editor'), confirm=$('confirm'), heading=$('heading'), form=$('form');
+  heading.textContent=title; $('editor-context').textContent=title; $('example').textContent=general?'Household supplies':'Cement delivery'; $('total').textContent=general?'7,850':'38,400';
+  const fieldIds=['description','amount','date'];
+  const fields=()=>fieldIds.map(id=>$(id).value);
+  let original=fields(), pending=false, discard=false, previous=$('description');
+  history.replaceState({view:'register'},'',location.pathname+location.search);
+  function showEditor(){
+    if(!editor.open)editor.showModal();
+  }
+  function leaveEditor(){
+    if(confirm.open)confirm.close();
+    if(editor.open)editor.close();
+    form.reset(); original=fields(); heading.focus();
+  }
+  function requestBack(){
+    if(confirm.open||pending)return;
+    const active=document.activeElement;
+    if(fieldIds.includes(active.id))previous=active;
+    history.back();
+  }
+  $('open').onclick=()=>{
+    history.pushState({view:'expense'},'','#expense');
+    original=fields();previous=$('description');showEditor();
+  };
+  $('back').onclick=requestBack;
+  form.onsubmit=e=>e.preventDefault();
+  editor.addEventListener('focusin',e=>{if(fieldIds.includes(e.target.id))previous=e.target});
+  editor.addEventListener('cancel',e=>{e.preventDefault();requestBack()});
+  function keepEditing(){confirm.close();previous.focus()}
+  confirm.addEventListener('cancel',e=>{e.preventDefault();keepEditing()});
+  $('keep').onclick=keepEditing;
+  $('discard').onclick=()=>{discard=true;history.back()};
+  window.addEventListener('popstate',e=>{
+    if(e.state?.view==='expense'){
+      showEditor();
+      if(pending){pending=false;confirm.showModal();$('keep').focus()}
+      return;
+    }
+    if(editor.open&&!discard&&fields().some((v,i)=>v!==original[i])){
+      pending=true;history.forward();return;
+    }
+    discard=false;pending=false;leaveEditor();
+  });
+})();
+</script>
+</html>

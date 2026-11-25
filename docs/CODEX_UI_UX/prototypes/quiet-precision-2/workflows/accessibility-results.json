@@ -1,0 +1,852 @@
+{
+  "prototypeBlob": "6a588c7c1fc0389da3d92895f12cd54eaed1614c",
+  "sourceCommit": "48e7efc795c4a23c68aa51532893e132864eea28",
+  "engine": "Chromium",
+  "cases": [
+    {
+      "screen": "accounts",
+      "theme": "light",
+      "width": 1440,
+      "heading": "Accounts",
+      "samples": 31,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Accountant workspace",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "accounts",
+      "theme": "dark",
+      "width": 1440,
+      "heading": "Accounts",
+      "samples": 31,
+      "skipped": 0,
+      "lowest": {
+        "label": "Account",
+        "ratio": 7.59
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "report",
+      "theme": "light",
+      "width": 1440,
+      "heading": "Trial balance",
+      "samples": 29,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Accounts",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "report",
+      "theme": "dark",
+      "width": 1440,
+      "heading": "Trial balance",
+      "samples": 29,
+      "skipped": 0,
+      "lowest": {
+        "label": "Account",
+        "ratio": 7.59
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "payables",
+      "theme": "light",
+      "width": 1440,
+      "heading": "Supplier bill",
+      "samples": 18,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Plot 08 · Payables",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "payables",
+      "theme": "dark",
+      "width": 1440,
+      "heading": "Supplier bill",
+      "samples": 18,
+      "skipped": 0,
+      "lowest": {
+        "label": "Original",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "receipt",
+      "theme": "light",
+      "width": 1440,
+      "heading": "Receipt viewer",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Plot 08 · Voucher V-1048",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "receipt",
+      "theme": "dark",
+      "width": 1440,
+      "heading": "Receipt viewer",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Linked",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "projects",
+      "theme": "light",
+      "width": 1440,
+      "heading": "Plot 08 · Foundation",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Project File",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "projects",
+      "theme": "dark",
+      "width": 1440,
+      "heading": "Plot 08 · Foundation",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Independent",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "search",
+      "theme": "light",
+      "width": 1440,
+      "heading": "Search entries",
+      "samples": 24,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Plot 08 · Foundation",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "search",
+      "theme": "dark",
+      "width": 1440,
+      "heading": "Search entries",
+      "samples": 24,
+      "skipped": 0,
+      "lowest": {
+        "label": "Rs 38,400",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "settings",
+      "theme": "light",
+      "width": 1440,
+      "heading": "Settings",
+      "samples": 20,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Local books",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "settings",
+      "theme": "dark",
+      "width": 1440,
+      "heading": "Settings",
+      "samples": 20,
+      "skipped": 0,
+      "lowest": {
+        "label": "Verified",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "pair",
+      "theme": "light",
+      "width": 392,
+      "heading": "Pair this phone",
+      "samples": 11,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Settings",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "pair",
+      "theme": "dark",
+      "width": 392,
+      "heading": "Pair this phone",
+      "samples": 11,
+      "skipped": 0,
+      "lowest": {
+        "label": "Phone is unpairedKeep KharchaBook open on Windows while you pair.",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "offline",
+      "theme": "light",
+      "width": 392,
+      "heading": "Saved on this phone",
+      "samples": 16,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Sync status",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "offline",
+      "theme": "dark",
+      "width": 392,
+      "heading": "Saved on this phone",
+      "samples": 16,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows is offline2 entries are saved locally. They are excluded from the confir",
+        "ratio": 7.83
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "conflict",
+      "theme": "light",
+      "width": 392,
+      "heading": "Entry needs review",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Sync status",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "conflict",
+      "theme": "dark",
+      "width": 392,
+      "heading": "Entry needs review",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Confirmed",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "hisab",
+      "theme": "light",
+      "width": 392,
+      "heading": "Mera Hisaab",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Financial views",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "hisab",
+      "theme": "dark",
+      "width": 392,
+      "heading": "Mera Hisaab",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Read-only Windows snapshotLast synced today at 9:42 AM. Phone entries waiting to",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "udhaar",
+      "theme": "light",
+      "width": 392,
+      "heading": "Udhaar",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Financial views",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "udhaar",
+      "theme": "dark",
+      "width": 392,
+      "heading": "Udhaar",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Read-only Windows snapshotLast synced today at 9:42 AM. Phone entries waiting to",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "party",
+      "theme": "light",
+      "width": 392,
+      "heading": "Party ledger",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Raza Building Supply",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "party",
+      "theme": "dark",
+      "width": 392,
+      "heading": "Party ledger",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Read-only Windows snapshotLast synced today at 9:42 AM. Phone entries waiting to",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "light",
+      "width": 392,
+      "heading": "Project summary",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Financial views",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "dark",
+      "width": 392,
+      "heading": "Project summary",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Read-only Windows snapshotLast synced today at 9:42 AM. Phone entries waiting to",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "accounts",
+      "theme": "light",
+      "width": 320,
+      "heading": "Accounts",
+      "samples": 31,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Accountant workspace",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "accounts",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Accounts",
+      "samples": 31,
+      "skipped": 0,
+      "lowest": {
+        "label": "Account",
+        "ratio": 7.59
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "report",
+      "theme": "light",
+      "width": 320,
+      "heading": "Trial balance",
+      "samples": 29,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Accounts",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "report",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Trial balance",
+      "samples": 29,
+      "skipped": 0,
+      "lowest": {
+        "label": "Account",
+        "ratio": 7.59
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "payables",
+      "theme": "light",
+      "width": 320,
+      "heading": "Supplier bill",
+      "samples": 18,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Plot 08 · Payables",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "payables",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Supplier bill",
+      "samples": 18,
+      "skipped": 0,
+      "lowest": {
+        "label": "Original",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "receipt",
+      "theme": "light",
+      "width": 320,
+      "heading": "Receipt viewer",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Plot 08 · Voucher V-1048",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "receipt",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Receipt viewer",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Linked",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "projects",
+      "theme": "light",
+      "width": 320,
+      "heading": "Plot 08 · Foundation",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Project File",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "projects",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Plot 08 · Foundation",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Independent",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "search",
+      "theme": "light",
+      "width": 320,
+      "heading": "Search entries",
+      "samples": 24,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Plot 08 · Foundation",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "search",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Search entries",
+      "samples": 24,
+      "skipped": 0,
+      "lowest": {
+        "label": "Rs 38,400",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "settings",
+      "theme": "light",
+      "width": 320,
+      "heading": "Settings",
+      "samples": 20,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows / Local books",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "settings",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Settings",
+      "samples": 20,
+      "skipped": 0,
+      "lowest": {
+        "label": "Verified",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "pair",
+      "theme": "light",
+      "width": 320,
+      "heading": "Pair this phone",
+      "samples": 11,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Settings",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "pair",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Pair this phone",
+      "samples": 11,
+      "skipped": 0,
+      "lowest": {
+        "label": "Phone is unpairedKeep KharchaBook open on Windows while you pair.",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "offline",
+      "theme": "light",
+      "width": 320,
+      "heading": "Saved on this phone",
+      "samples": 16,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Sync status",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "offline",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Saved on this phone",
+      "samples": 16,
+      "skipped": 0,
+      "lowest": {
+        "label": "Windows is offline2 entries are saved locally. They are excluded from the confir",
+        "ratio": 7.83
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "conflict",
+      "theme": "light",
+      "width": 320,
+      "heading": "Entry needs review",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Sync status",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "conflict",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Entry needs review",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Confirmed",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "hisab",
+      "theme": "light",
+      "width": 320,
+      "heading": "Mera Hisaab",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Financial views",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "hisab",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Mera Hisaab",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Read-only Windows snapshotLast synced today at 9:42 AM. Phone entries waiting to",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "udhaar",
+      "theme": "light",
+      "width": 320,
+      "heading": "Udhaar",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Financial views",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "udhaar",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Udhaar",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Read-only Windows snapshotLast synced today at 9:42 AM. Phone entries waiting to",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "party",
+      "theme": "light",
+      "width": 320,
+      "heading": "Party ledger",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Raza Building Supply",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "party",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Party ledger",
+      "samples": 13,
+      "skipped": 0,
+      "lowest": {
+        "label": "Read-only Windows snapshotLast synced today at 9:42 AM. Phone entries waiting to",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "light",
+      "width": 320,
+      "heading": "Project summary",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Android / Financial views",
+        "ratio": 5.27
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "dark",
+      "width": 320,
+      "heading": "Project summary",
+      "samples": 15,
+      "skipped": 0,
+      "lowest": {
+        "label": "Read-only Windows snapshotLast synced today at 9:42 AM. Phone entries waiting to",
+        "ratio": 7.24
+      },
+      "below": [],
+      "overflow": false,
+      "status": "PASS"
+    }
+  ],
+  "samples": 984,
+  "min": {
+    "light": 5.27,
+    "dark": 7.24
+  }
+}

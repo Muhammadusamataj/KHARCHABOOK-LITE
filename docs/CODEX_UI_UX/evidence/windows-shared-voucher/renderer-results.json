@@ -1,0 +1,342 @@
+{
+  "summary": {
+    "engine": "Chromium 159.0.8154.6",
+    "pass": 14,
+    "fail": 2,
+    "externalRequests": 0
+  },
+  "results": [
+    {
+      "id": "exact-voucher-filter",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "light",
+      "expected": {
+        "names": [
+          "Synthetic cement",
+          "Synthetic transport"
+        ],
+        "rows": 2
+      },
+      "actual": {
+        "names": [
+          "Synthetic cement",
+          "Synthetic transport"
+        ],
+        "rows": 2
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "shared-original-from-line-1",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "light",
+      "expected": {
+        "exactBytes": true,
+        "sharedTotal": 40600
+      },
+      "actual": {
+        "exactBytes": true,
+        "sharedTotal": 40600,
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c"
+      },
+      "status": "PASS",
+      "screenshot": "shared-original-480-light.jpg"
+    },
+    {
+      "id": "shared-original-from-line-2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "light",
+      "expected": {
+        "exactBytes": true,
+        "sharedTotal": 40600
+      },
+      "actual": {
+        "exactBytes": true,
+        "sharedTotal": 40600,
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c"
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "paperclip-enter",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "light",
+      "expected": {
+        "sharedDialogOpened": true
+      },
+      "actual": {
+        "sharedDialogOpened": false,
+        "focusedElement": "SPAN"
+      },
+      "status": "FAIL",
+      "screenshot": "keyboard-paperclip-480-light.jpg"
+    },
+    {
+      "id": "exact-voucher-filter",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "dark",
+      "expected": {
+        "names": [
+          "Synthetic cement",
+          "Synthetic transport"
+        ],
+        "rows": 2
+      },
+      "actual": {
+        "names": [
+          "Synthetic cement",
+          "Synthetic transport"
+        ],
+        "rows": 2
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "shared-original-from-line-1",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "dark",
+      "expected": {
+        "exactBytes": true,
+        "sharedTotal": 40600
+      },
+      "actual": {
+        "exactBytes": true,
+        "sharedTotal": 40600,
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c"
+      },
+      "status": "PASS",
+      "screenshot": "shared-original-480-dark.jpg"
+    },
+    {
+      "id": "shared-original-from-line-2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "dark",
+      "expected": {
+        "exactBytes": true,
+        "sharedTotal": 40600
+      },
+      "actual": {
+        "exactBytes": true,
+        "sharedTotal": 40600,
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c"
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "paperclip-enter",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "dark",
+      "expected": {
+        "sharedDialogOpened": true
+      },
+      "actual": {
+        "sharedDialogOpened": false,
+        "focusedElement": "SPAN"
+      },
+      "status": "FAIL",
+      "screenshot": "keyboard-paperclip-480-dark.jpg"
+    },
+    {
+      "id": "exact-voucher-filter",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "light",
+      "expected": {
+        "names": [
+          "Synthetic cement",
+          "Synthetic transport"
+        ],
+        "rows": 2
+      },
+      "actual": {
+        "names": [
+          "Synthetic cement",
+          "Synthetic transport"
+        ],
+        "rows": 2
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "shared-original-from-line-1",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "light",
+      "expected": {
+        "exactBytes": true,
+        "sharedTotal": 40600
+      },
+      "actual": {
+        "exactBytes": true,
+        "sharedTotal": 40600,
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c"
+      },
+      "status": "PASS",
+      "screenshot": "shared-original-1280-light.jpg"
+    },
+    {
+      "id": "shared-original-from-line-2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "light",
+      "expected": {
+        "exactBytes": true,
+        "sharedTotal": 40600
+      },
+      "actual": {
+        "exactBytes": true,
+        "sharedTotal": 40600,
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c"
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "paperclip-enter",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "light",
+      "expected": {
+        "sharedDialogOpened": true
+      },
+      "actual": {
+        "sharedDialogOpened": true,
+        "focusedElement": "BUTTON"
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "exact-voucher-filter",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "dark",
+      "expected": {
+        "names": [
+          "Synthetic cement",
+          "Synthetic transport"
+        ],
+        "rows": 2
+      },
+      "actual": {
+        "names": [
+          "Synthetic cement",
+          "Synthetic transport"
+        ],
+        "rows": 2
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "shared-original-from-line-1",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "dark",
+      "expected": {
+        "exactBytes": true,
+        "sharedTotal": 40600
+      },
+      "actual": {
+        "exactBytes": true,
+        "sharedTotal": 40600,
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c"
+      },
+      "status": "PASS",
+      "screenshot": "shared-original-1280-dark.jpg"
+    },
+    {
+      "id": "shared-original-from-line-2",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "dark",
+      "expected": {
+        "exactBytes": true,
+        "sharedTotal": 40600
+      },
+      "actual": {
+        "exactBytes": true,
+        "sharedTotal": 40600,
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c"
+      },
+      "status": "PASS",
+      "screenshot": null
+    },
+    {
+      "id": "paperclip-enter",
+      "source": "93eaff01960aaf100a8b33d3d899e3c8eacf5a22",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "dark",
+      "expected": {
+        "sharedDialogOpened": true
+      },
+      "actual": {
+        "sharedDialogOpened": true,
+        "focusedElement": "BUTTON"
+      },
+      "status": "PASS",
+      "screenshot": null
+    }
+  ]
+}

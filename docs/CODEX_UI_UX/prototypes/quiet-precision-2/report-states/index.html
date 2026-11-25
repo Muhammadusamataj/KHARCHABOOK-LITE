@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reports · KharchaBook Lite design preview</title>
+<style>
+:root{color-scheme:light;--canvas:#edf3f2;--panel:#fff;--soft:#f5f8f7;--ink:#15312f;--muted:#496461;--line:#b6c8c4;--rule:#dbe6e3;--accent:#086454;--on:#fff;--tint:#e4f3ed;--focus:#086aa5;--rail:#143633;--rail-ink:#e9f5f1}
+:root[data-theme=dark]{color-scheme:dark;--canvas:#0d191b;--panel:#19292a;--soft:#203536;--ink:#edf7f4;--muted:#b2c8c3;--line:#60817c;--rule:#3a5250;--accent:#94dfc9;--on:#0a3026;--tint:#24453d;--focus:#95ceff;--rail:#102323;--rail-ink:#d3e9e4}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.5 'Segoe UI',system-ui,sans-serif}h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-.9px}h2{font-size:19px;letter-spacing:-.3px}.muted{color:var(--muted)}.money{font-variant-numeric:tabular-nums}.layout{min-height:100vh;display:grid;grid-template-columns:212px minmax(0,1fr)}.rail{background:var(--rail);color:var(--rail-ink);padding:22px 16px}.brand{display:flex;align-items:center;gap:8px;font-weight:750;font-size:17px}.mark{display:grid;place-items:center;min-width:32px;height:32px;border-radius:7px;background:#8addc6;color:#143633;font-size:12px}.location{margin-top:27px;border-radius:8px;padding:9px 11px;background:#32615b;color:#fff;font-weight:650}.workspace{min-width:0}.top{min-height:58px;background:var(--panel);border-bottom:1px solid var(--rule);padding:9px 24px;display:flex;align-items:center;justify-content:space-between;gap:10px}.top .brand{display:none}main{max-width:1290px;margin:auto;padding:24px 26px}.heading{margin-bottom:18px}.heading p{margin-top:4px}.grid{display:grid;grid-template-columns:minmax(245px,290px) minmax(0,1fr);gap:16px;align-items:start}.card{background:var(--panel);border:1px solid var(--rule);border-radius:12px;min-width:0}.controls{display:grid;gap:13px;padding:16px}.field{display:grid;gap:4px;min-width:0;font-weight:650}.range{display:grid;grid-template-columns:1fr 1fr;gap:8px}.range .field{font-size:12px}button,select,input{font:inherit;color:inherit;min-height:42px;border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:7px 9px;max-width:100%}.field select,.field input{width:100%;min-width:0}button{cursor:pointer;font-weight:650}:focus-visible{outline:3px solid var(--focus);outline-offset:2px}.primary{background:var(--accent);color:var(--on);border-color:var(--accent)}.sheet-head{padding:16px 19px;border-bottom:1px solid var(--rule)}.sheet-head p{margin-top:4px}.figures{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:15px 19px;margin:0}.figures div{padding:8px 9px;background:var(--soft);border-radius:7px;min-width:0}.figures .closing{background:var(--tint)}dt{font-size:12px;color:var(--muted);font-weight:600}dd{font-size:19px;font-weight:750;margin:3px 0 0;overflow-wrap:anywhere}.statement{padding:0 19px 17px}.statement h2{margin-bottom:7px}.empty{display:grid;gap:7px;border:1px solid var(--rule);border-radius:9px;padding:17px;background:var(--soft)}.empty button{justify-self:start;margin-top:3px}.empty h3{margin:0;font-size:16px}table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}th,td{padding:9px 5px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}th{color:var(--muted);font-size:12px}.amount{text-align:right;width:24%}.date{width:20%}.message{min-height:21px;margin-top:10px}.error{color:var(--ink);font-weight:650}[hidden]{display:none!important}
+@media(max-width:1050px){.layout{grid-template-columns:1fr}.rail{display:none}.top .brand{display:flex}}
+@media(max-width:730px){main{padding:16px}.top{padding:8px 16px}.grid{grid-template-columns:1fr;gap:12px}.controls{grid-template-columns:1fr 1fr;gap:8px;padding:12px}.controls h2,.range{grid-column:1/-1}.sheet-head,.figures{padding:12px}.statement{padding:0 12px 12px}.figures{gap:6px}.figures div{padding:7px}.figures dd{font-size:16px}.figures dt{font-size:11px}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;padding:13px 19px;border-top:1px solid var(--rule)}.actions button:disabled{background:var(--soft);border-color:var(--rule);color:var(--muted);cursor:default}.action-feedback{margin:0 19px 12px;color:var(--muted)}.date-error{grid-column:1/-1;color:#992433;font-size:13px;font-weight:650}html[data-theme=dark] .date-error{color:#ffc0c7}.range input[aria-invalid=true]{border:2px solid #b43a47}html[data-theme=dark] .range input[aria-invalid=true]{border-color:#ffa5b3}
+@media(max-width:730px){.actions{padding:12px}.action-feedback{margin-inline:12px}}
+@media(max-width:460px){.controls{grid-template-columns:1fr}}
+@media(max-width:380px){.range{grid-template-columns:1fr}.figures dd{font-size:14px}}
+</style>
+<div class="layout">
+  <aside class="rail"><div class="brand"><span class="mark" aria-hidden="true">KB</span>KharchaBook Lite</div><div class="location">Reports</div></aside>
+  <div class="workspace">
+    <header class="top"><span class="muted">Workspace / Reports</span><button id="theme" type="button">Dark theme</button></header>
+    <main>
+      <div class="heading"><h1>Reports</h1><p class="muted">Register statements · Synthetic design preview</p></div>
+      <div class="grid">
+        <section class="card controls" aria-labelledby="source-heading">
+          <h2 id="source-heading">Source and period</h2>
+          <label class="field">Register<select id="register"><option value="plot">Plot 08 · Foundation</option><option value="general">General · Home &amp; Office</option></select></label>
+          <label class="field">Period<select id="period"><option value="nov">November 2026</option><option value="dec">December 2026</option><option value="all">All dates</option><option value="custom">Custom dates</option></select></label>
+          <div id="custom" class="range" hidden><label class="field">From<input id="from" type="date" value="2026-11-01"></label><label class="field">To<input id="to" type="date" value="2026-11-30"></label><p id="date-error" class="date-error" hidden>From must be on or before To.</p></div>
+        </section>
+        <section class="card" aria-labelledby="statement-heading">
+          <header class="sheet-head"><h2 id="statement-heading">Register statement</h2><p class="muted"><span id="source"></span> · <span id="range-label"></span> · Rs</p></header>
+          <dl class="figures" id="figures" aria-label="Statement totals">
+            <div><dt id="opening-label">Brought forward</dt><dd class="money" id="opening"></dd></div>
+            <div><dt id="count">Expenses (0)</dt><dd class="money" id="expenses"></dd></div>
+            <div class="closing"><dt>Closing total</dt><dd class="money" id="closing"></dd></div>
+          </dl>
+          <div class="statement">
+            <h2>Statement entries</h2>
+            <section class="empty" id="empty" aria-labelledby="empty-title" hidden><h3 id="empty-title"></h3><p class="muted" id="empty-body"></p><button id="show-all" type="button" class="primary" hidden>Show all dates</button></section>
+            <table id="rows" aria-label="Statement entries"><thead><tr><th class="date" scope="col">Date</th><th scope="col">Description</th><th class="amount" scope="col">Amount (Rs)</th></tr></thead><tbody></tbody></table>
+          </div>
+          <div class="actions" role="group" aria-label="Statement actions"><button data-export="Download PDF" class="primary" type="button">Download PDF</button><button data-export="Excel" type="button">Excel</button><button data-export="Open &amp; Print" type="button">Open &amp; Print</button></div>
+          <p id="status" class="sr-only" role="status" aria-atomic="true"></p>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+<script>
+const get = id => document.getElementById(id);
+const dates = {nov:['2026-11-01','2026-11-30'],dec:['2026-12-01','2026-12-31'],all:['','']};
+const books = {
+  plot:{name:'Plot 08 · Foundation',opening:50000,rows:[['2026-10-10','Site preparation',12800],['2026-11-04','Cement delivery',38400],['2026-11-10','Transport to site',7600],['2026-11-21','Materials returned',-2500]]},
+  general:{name:'General · Home & Office',opening:12000,rows:[]},
+};
+const params = new URLSearchParams(location.search);
+const register = get('register');
+const period = get('period');
+const fromInput = get('from');
+const toInput = get('to');
+const actions = [...document.querySelectorAll('[data-export]')];
+const number = new Intl.NumberFormat('en-PK');
+const dateFormat = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const formatDate = date => dateFormat.format(new Date(date));
+const sum = rows => rows.reduce((total,row)=>total+row[2],0);
+const money = amount => `Rs ${number.format(amount)}`;
+function periodLabel(from,to) {
+  if (from && to) return `${formatDate(from)} – ${formatDate(to)}`;
+  if (from) return `From ${formatDate(from)}`;
+  if (to) return `Through ${formatDate(to)}`;
+  return 'All dates';
+}
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  get('theme').textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
+}
+function render(announce = true) {
+  const book = books[register.value];
+  const custom = period.value === 'custom';
+  const [from,to] = custom ? [fromInput.value,toInput.value] : dates[period.value];
+  get('custom').hidden = !custom;
+  get('source').textContent = book.name;
+  const boundsValid = !from || !to || from <= to;
+  get('date-error').hidden = boundsValid;
+  for (const input of [fromInput,toInput]) {
+    if (boundsValid) { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); }
+    else { input.setAttribute('aria-invalid','true'); input.setAttribute('aria-describedby','date-error'); }
+  }
+  for (const action of actions) action.disabled = !boundsValid;
+  get('range-label').textContent = boundsValid ? periodLabel(from,to) : 'Custom dates';
+  const matching = boundsValid ? book.rows.filter(row=>(!from||row[0]>=from)&&(!to||row[0]<=to)) : [];
+  const opening = book.opening + sum(book.rows.filter(row=>from&&row[0]<from));
+  const total = sum(matching);
+  get('opening-label').textContent = from ? 'Brought forward' : register.value === 'plot' ? 'Plot purchase price' : 'Opening';
+  get('opening').textContent = money(opening);
+  get('count').textContent = `Expenses (${matching.length})`;
+  get('expenses').textContent = money(total);
+  get('closing').textContent = money(opening+total);
+  get('figures').hidden = !boundsValid;
+  const tbody = get('rows').tBodies[0];
+  tbody.replaceChildren();
+  for (const [date, description, amount] of matching) {
+    const row = tbody.insertRow();
+    row.insertCell().textContent = formatDate(date);
+    row.insertCell().textContent = description;
+    const value = row.insertCell();
+    value.className = 'money amount';
+    value.textContent = number.format(amount);
+  }
+  get('rows').hidden = !matching.length;
+  get('empty').hidden = Boolean(matching.length);
+  get('show-all').hidden = !(boundsValid && book.rows.length && (from || to) && !matching.length);
+  let announcement = `${matching.length} ${matching.length === 1 ? 'entry' : 'entries'} in the selected period.`;
+  if (!boundsValid) {
+    get('empty-title').textContent = 'Check the date range';
+    get('empty-body').textContent = 'Correct the date order to see figures and use statement actions.';
+    announcement = 'Check the date range. From must be on or before To.';
+  } else if (!book.rows.length) {
+    get('empty-title').textContent = 'This register has no entries';
+    get('empty-body').textContent = 'The statement still includes the opening amount.';
+    announcement = 'This register has no entries.';
+  } else if (!matching.length) {
+    get('empty-title').textContent = 'No entries in this period';
+    get('empty-body').textContent = 'The closing total still includes the brought-forward amount.';
+    announcement = 'No entries in this period.';
+  }
+  get('status').className = 'sr-only';
+  get('status').textContent = announce ? announcement : '';
+}
+register.value = params.get('register') === 'general' ? 'general' : 'plot';
+period.value = Object.hasOwn(dates,params.get('period')) ? params.get('period') : 'nov';
+for (const control of [register,period,fromInput,toInput]) control.addEventListener('change',() => render());
+for (const action of actions) action.addEventListener('click',() => {
+  const status = get('status');
+  status.className = 'action-feedback';
+  status.textContent = `${action.dataset.export} preview · ${get('source').textContent} · ${get('range-label').textContent}`;
+});
+get('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+get('show-all').onclick = () => { period.value = 'all'; render(); period.focus(); };
+setTheme(params.get('theme') === 'dark' ? 'dark' : 'light');
+render(false);
+</script>
+</html>

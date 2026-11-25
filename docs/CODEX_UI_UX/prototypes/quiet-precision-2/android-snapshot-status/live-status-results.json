@@ -1,0 +1,858 @@
+{
+  "baselineCommit": "442cb44f2f5fe2f018a3ea9e7c75d1d0566388aa",
+  "baselineBlob": "243025ba3adec028e0ad342c50316d00cc3919f5",
+  "before": [
+    {
+      "width": 360,
+      "theme": "light",
+      "initial": {
+        "exposed": false,
+        "role": "none",
+        "live": null,
+        "atomic": null,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "FAIL"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "initial": {
+        "exposed": false,
+        "role": "none",
+        "live": null,
+        "atomic": null,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "FAIL"
+    },
+    {
+      "width": 392,
+      "theme": "light",
+      "initial": {
+        "exposed": false,
+        "role": "none",
+        "live": null,
+        "atomic": null,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "FAIL"
+    },
+    {
+      "width": 392,
+      "theme": "dark",
+      "initial": {
+        "exposed": false,
+        "role": "none",
+        "live": null,
+        "atomic": null,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "FAIL"
+    },
+    {
+      "width": 412,
+      "theme": "light",
+      "initial": {
+        "exposed": false,
+        "role": "none",
+        "live": null,
+        "atomic": null,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "FAIL"
+    },
+    {
+      "width": 412,
+      "theme": "dark",
+      "initial": {
+        "exposed": false,
+        "role": "none",
+        "live": null,
+        "atomic": null,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "FAIL"
+    },
+    {
+      "cases": 6,
+      "passes": 0,
+      "failures": 6
+    }
+  ],
+  "after": [
+    {
+      "width": 360,
+      "theme": "light",
+      "initial": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "initial": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "light",
+      "initial": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "dark",
+      "initial": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "light",
+      "initial": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "dark",
+      "initial": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": []
+      },
+      "busy": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Checking for a Windows snapshot…"
+        ]
+      },
+      "done": {
+        "exposed": true,
+        "role": "status",
+        "live": "polite",
+        "atomic": true,
+        "text": [
+          "Preview only. Snapshot and phone entries are unchanged."
+        ]
+      },
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "cases": 6,
+      "passes": 6,
+      "failures": 0
+    }
+  ],
+  "regression": [
+    {
+      "width": 360,
+      "theme": "light",
+      "state": "fresh",
+      "label": "Snapshot is current",
+      "cached": true,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "state": "stale",
+      "label": "Windows is offline",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "state": "empty",
+      "label": "No confirmed snapshot yet",
+      "cached": false,
+      "waiting": 0,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "state": "failed",
+      "label": "Snapshot refresh failed",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "state": "older",
+      "label": "Windows snapshot is unavailable",
+      "cached": false,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "test": "retry-snapshot",
+      "attempts": 1,
+      "retainedSnapshot": true,
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "state": "fresh",
+      "label": "Snapshot is current",
+      "cached": true,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "state": "stale",
+      "label": "Windows is offline",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "state": "empty",
+      "label": "No confirmed snapshot yet",
+      "cached": false,
+      "waiting": 0,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "state": "failed",
+      "label": "Snapshot refresh failed",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "state": "older",
+      "label": "Windows snapshot is unavailable",
+      "cached": false,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "test": "retry-snapshot",
+      "attempts": 1,
+      "retainedSnapshot": true,
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "light",
+      "state": "fresh",
+      "label": "Snapshot is current",
+      "cached": true,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "light",
+      "state": "stale",
+      "label": "Windows is offline",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": "stale-light.png",
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "light",
+      "state": "empty",
+      "label": "No confirmed snapshot yet",
+      "cached": false,
+      "waiting": 0,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": "empty-light.png",
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "light",
+      "state": "failed",
+      "label": "Snapshot refresh failed",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "light",
+      "state": "older",
+      "label": "Windows snapshot is unavailable",
+      "cached": false,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": "older-light.png",
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "light",
+      "test": "retry-snapshot",
+      "attempts": 1,
+      "retainedSnapshot": true,
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "dark",
+      "state": "fresh",
+      "label": "Snapshot is current",
+      "cached": true,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "dark",
+      "state": "stale",
+      "label": "Windows is offline",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": "stale-dark.png",
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "dark",
+      "state": "empty",
+      "label": "No confirmed snapshot yet",
+      "cached": false,
+      "waiting": 0,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": "empty-dark.png",
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "dark",
+      "state": "failed",
+      "label": "Snapshot refresh failed",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "dark",
+      "state": "older",
+      "label": "Windows snapshot is unavailable",
+      "cached": false,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": "older-dark.png",
+      "status": "PASS"
+    },
+    {
+      "width": 392,
+      "theme": "dark",
+      "test": "retry-snapshot",
+      "attempts": 1,
+      "retainedSnapshot": true,
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "light",
+      "state": "fresh",
+      "label": "Snapshot is current",
+      "cached": true,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "light",
+      "state": "stale",
+      "label": "Windows is offline",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "light",
+      "state": "empty",
+      "label": "No confirmed snapshot yet",
+      "cached": false,
+      "waiting": 0,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "light",
+      "state": "failed",
+      "label": "Snapshot refresh failed",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "light",
+      "state": "older",
+      "label": "Windows snapshot is unavailable",
+      "cached": false,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "light",
+      "test": "retry-snapshot",
+      "attempts": 1,
+      "retainedSnapshot": true,
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "dark",
+      "state": "fresh",
+      "label": "Snapshot is current",
+      "cached": true,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "dark",
+      "state": "stale",
+      "label": "Windows is offline",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "dark",
+      "state": "empty",
+      "label": "No confirmed snapshot yet",
+      "cached": false,
+      "waiting": 0,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "dark",
+      "state": "failed",
+      "label": "Snapshot refresh failed",
+      "cached": true,
+      "waiting": 2,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "dark",
+      "state": "older",
+      "label": "Windows snapshot is unavailable",
+      "cached": false,
+      "waiting": 1,
+      "source": "Windows",
+      "readOnly": true,
+      "noPageOverflow": true,
+      "image": null,
+      "status": "PASS"
+    },
+    {
+      "width": 412,
+      "theme": "dark",
+      "test": "retry-snapshot",
+      "attempts": 1,
+      "retainedSnapshot": true,
+      "focusReturned": true,
+      "requests": 0,
+      "status": "PASS"
+    },
+    {
+      "statePass": 30,
+      "retryPass": 6
+    }
+  ]
+}

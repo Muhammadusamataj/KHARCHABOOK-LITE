@@ -1,0 +1,689 @@
+{
+  "summary": {
+    "engine": "Chromium 159.0.8154.6",
+    "pass": 48,
+    "fail": 0
+  },
+  "results": [
+    {
+      "test": "exact-filter-retains-register-total",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "selectedRows": 2,
+        "filtered": 40600,
+        "closing": 55100
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "separate-receipt-and-entry-tab-stops",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "native": true,
+        "height": 44,
+        "width": 75,
+        "nested": false,
+        "focusOutline": 3,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "enter-opens-shared-bill-and-escape-returns",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "focusReturned": true,
+        "items": 2
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "space-opens-original-and-nested-focus-returns",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c",
+        "focusReturned": true,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "entry-and-pointer-actions-stay-independent",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "detailFocus": true,
+        "pointerFocus": true
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "reflow-and-isolation",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "documentWidth": 360,
+        "externalRequests": 0,
+        "pageErrors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "exact-filter-retains-register-total",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "selectedRows": 2,
+        "filtered": 40600,
+        "closing": 55100
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "separate-receipt-and-entry-tab-stops",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "native": true,
+        "height": 44,
+        "width": 75,
+        "nested": false,
+        "focusOutline": 3,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "enter-opens-shared-bill-and-escape-returns",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "focusReturned": true,
+        "items": 2
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "space-opens-original-and-nested-focus-returns",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c",
+        "focusReturned": true,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "entry-and-pointer-actions-stay-independent",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "detailFocus": true,
+        "pointerFocus": true
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "reflow-and-isolation",
+      "viewport": {
+        "width": 360,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "documentWidth": 360,
+        "externalRequests": 0,
+        "pageErrors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "exact-filter-retains-register-total",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "selectedRows": 2,
+        "filtered": 40600,
+        "closing": 55100
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "separate-receipt-and-entry-tab-stops",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "native": true,
+        "height": 44,
+        "width": 75,
+        "nested": false,
+        "focusOutline": 3,
+        "screenshot": "receipt-keyboard-focus-480-light.jpg"
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "enter-opens-shared-bill-and-escape-returns",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "focusReturned": true,
+        "items": 2
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "space-opens-original-and-nested-focus-returns",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c",
+        "focusReturned": true,
+        "screenshot": "receipt-original-viewer-480-light.jpg"
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "entry-and-pointer-actions-stay-independent",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "detailFocus": true,
+        "pointerFocus": true
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "reflow-and-isolation",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "documentWidth": 480,
+        "externalRequests": 0,
+        "pageErrors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "exact-filter-retains-register-total",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "selectedRows": 2,
+        "filtered": 40600,
+        "closing": 55100
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "separate-receipt-and-entry-tab-stops",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "native": true,
+        "height": 44,
+        "width": 75,
+        "nested": false,
+        "focusOutline": 3,
+        "screenshot": "receipt-keyboard-focus-480-dark.jpg"
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "enter-opens-shared-bill-and-escape-returns",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "focusReturned": true,
+        "items": 2
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "space-opens-original-and-nested-focus-returns",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c",
+        "focusReturned": true,
+        "screenshot": "receipt-original-viewer-480-dark.jpg"
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "entry-and-pointer-actions-stay-independent",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "detailFocus": true,
+        "pointerFocus": true
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "reflow-and-isolation",
+      "viewport": {
+        "width": 480,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "documentWidth": 480,
+        "externalRequests": 0,
+        "pageErrors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "exact-filter-retains-register-total",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "selectedRows": 2,
+        "filtered": 40600,
+        "closing": 55100
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "separate-receipt-and-entry-tab-stops",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "native": true,
+        "height": 44,
+        "width": 75,
+        "nested": false,
+        "focusOutline": 3,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "enter-opens-shared-bill-and-escape-returns",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "focusReturned": true,
+        "items": 2
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "space-opens-original-and-nested-focus-returns",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c",
+        "focusReturned": true,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "entry-and-pointer-actions-stay-independent",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "detailFocus": true,
+        "pointerFocus": true
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "reflow-and-isolation",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "documentWidth": 768,
+        "externalRequests": 0,
+        "pageErrors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "exact-filter-retains-register-total",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "selectedRows": 2,
+        "filtered": 40600,
+        "closing": 55100
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "separate-receipt-and-entry-tab-stops",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "native": true,
+        "height": 44,
+        "width": 75,
+        "nested": false,
+        "focusOutline": 3,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "enter-opens-shared-bill-and-escape-returns",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "focusReturned": true,
+        "items": 2
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "space-opens-original-and-nested-focus-returns",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c",
+        "focusReturned": true,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "entry-and-pointer-actions-stay-independent",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "detailFocus": true,
+        "pointerFocus": true
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "reflow-and-isolation",
+      "viewport": {
+        "width": 768,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "documentWidth": 768,
+        "externalRequests": 0,
+        "pageErrors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "exact-filter-retains-register-total",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "selectedRows": 2,
+        "filtered": 40600,
+        "closing": 55100
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "separate-receipt-and-entry-tab-stops",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "native": true,
+        "height": 44,
+        "width": 75,
+        "nested": false,
+        "focusOutline": 3,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "enter-opens-shared-bill-and-escape-returns",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "focusReturned": true,
+        "items": 2
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "space-opens-original-and-nested-focus-returns",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c",
+        "focusReturned": true,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "entry-and-pointer-actions-stay-independent",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "detailFocus": true,
+        "pointerFocus": true
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "reflow-and-isolation",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "light",
+      "actual": {
+        "documentWidth": 1280,
+        "externalRequests": 0,
+        "pageErrors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "exact-filter-retains-register-total",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "selectedRows": 2,
+        "filtered": 40600,
+        "closing": 55100
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "separate-receipt-and-entry-tab-stops",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "native": true,
+        "height": 44,
+        "width": 75,
+        "nested": false,
+        "focusOutline": 3,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "enter-opens-shared-bill-and-escape-returns",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "focusReturned": true,
+        "items": 2
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "space-opens-original-and-nested-focus-returns",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "sha256": "2c6403610baff1acf80bf3b4de63d184aaa9f8e9d8b0f414b10e174eee6f780c",
+        "focusReturned": true,
+        "screenshot": null
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "entry-and-pointer-actions-stay-independent",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "detailFocus": true,
+        "pointerFocus": true
+      },
+      "status": "PASS"
+    },
+    {
+      "test": "reflow-and-isolation",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "theme": "dark",
+      "actual": {
+        "documentWidth": 1280,
+        "externalRequests": 0,
+        "pageErrors": 0
+      },
+      "status": "PASS"
+    }
+  ]
+}

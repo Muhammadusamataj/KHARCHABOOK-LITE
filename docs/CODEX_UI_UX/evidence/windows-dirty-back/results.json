@@ -1,0 +1,320 @@
+[
+  {
+    "key": "plot-480-light",
+    "test": "browser-back-dirty",
+    "status": "FAIL",
+    "expected": "Registers appears with no stale expense overlay; draft disposition is explicit",
+    "actual": {
+      "destination": "registers",
+      "overlay": true,
+      "retained": {
+        "description": "Unsaved audit plot-480-light",
+        "amount": "765",
+        "date": "2026-11-17"
+      },
+      "backFocus": {
+        "id": "exDesc",
+        "tag": "INPUT",
+        "inDialog": true
+      },
+      "expensePosts": 0,
+      "rowsUnchanged": true
+    },
+    "image": null
+  },
+  {
+    "key": "plot-480-light",
+    "test": "dismiss-after-back",
+    "status": "PASS",
+    "actual": {
+      "method": "Cancel",
+      "overlay": false,
+      "expensePosts": 0,
+      "rowsUnchanged": true,
+      "destination": "registers",
+      "focus": {
+        "id": "",
+        "tag": "BODY",
+        "inDialog": false
+      }
+    }
+  },
+  {
+    "key": "plot-480-dark",
+    "test": "browser-back-dirty",
+    "status": "FAIL",
+    "expected": "Registers appears with no stale expense overlay; draft disposition is explicit",
+    "actual": {
+      "destination": "registers",
+      "overlay": true,
+      "retained": {
+        "description": "Unsaved audit plot-480-dark",
+        "amount": "765",
+        "date": "2026-11-17"
+      },
+      "backFocus": {
+        "id": "exDesc",
+        "tag": "INPUT",
+        "inDialog": true
+      },
+      "expensePosts": 0,
+      "rowsUnchanged": true
+    },
+    "image": null
+  },
+  {
+    "key": "plot-480-dark",
+    "test": "dismiss-after-back",
+    "status": "PASS",
+    "actual": {
+      "method": "Escape",
+      "overlay": false,
+      "expensePosts": 0,
+      "rowsUnchanged": true,
+      "destination": "registers",
+      "focus": {
+        "id": "",
+        "tag": "BODY",
+        "inDialog": false
+      }
+    }
+  },
+  {
+    "key": "plot-1280-light",
+    "test": "browser-back-dirty",
+    "status": "FAIL",
+    "expected": "Registers appears with no stale expense overlay; draft disposition is explicit",
+    "actual": {
+      "destination": "registers",
+      "overlay": true,
+      "retained": {
+        "description": "Unsaved audit plot-1280-light",
+        "amount": "765",
+        "date": "2026-11-17"
+      },
+      "backFocus": {
+        "id": "exDesc",
+        "tag": "INPUT",
+        "inDialog": true
+      },
+      "expensePosts": 0,
+      "rowsUnchanged": true
+    },
+    "image": "plot-1280-light-dirty-back.png"
+  },
+  {
+    "key": "plot-1280-light",
+    "test": "dismiss-after-back",
+    "status": "PASS",
+    "actual": {
+      "method": "Cancel",
+      "overlay": false,
+      "expensePosts": 0,
+      "rowsUnchanged": true,
+      "destination": "registers",
+      "focus": {
+        "id": "",
+        "tag": "BODY",
+        "inDialog": false
+      }
+    }
+  },
+  {
+    "key": "plot-1280-dark",
+    "test": "browser-back-dirty",
+    "status": "FAIL",
+    "expected": "Registers appears with no stale expense overlay; draft disposition is explicit",
+    "actual": {
+      "destination": "registers",
+      "overlay": true,
+      "retained": {
+        "description": "Unsaved audit plot-1280-dark",
+        "amount": "765",
+        "date": "2026-11-17"
+      },
+      "backFocus": {
+        "id": "exDesc",
+        "tag": "INPUT",
+        "inDialog": true
+      },
+      "expensePosts": 0,
+      "rowsUnchanged": true
+    },
+    "image": null
+  },
+  {
+    "key": "plot-1280-dark",
+    "test": "explicit-save-after-back",
+    "status": "OBSERVED",
+    "actual": {
+      "savedTo": "plot",
+      "otherRegisterUnchanged": true,
+      "expensePosts": 1,
+      "expense": {
+        "description": "Unsaved audit plot-1280-dark",
+        "amount": 765,
+        "date": "2026-11-17"
+      },
+      "route": "registers"
+    }
+  },
+  {
+    "key": "general-480-light",
+    "test": "browser-back-dirty",
+    "status": "FAIL",
+    "expected": "Registers appears with no stale expense overlay; draft disposition is explicit",
+    "actual": {
+      "destination": "registers",
+      "overlay": true,
+      "retained": {
+        "description": "Unsaved audit general-480-light",
+        "amount": "765",
+        "date": "2026-11-17"
+      },
+      "backFocus": {
+        "id": "exDesc",
+        "tag": "INPUT",
+        "inDialog": true
+      },
+      "expensePosts": 0,
+      "rowsUnchanged": true
+    },
+    "image": null
+  },
+  {
+    "key": "general-480-light",
+    "test": "dismiss-after-back",
+    "status": "PASS",
+    "actual": {
+      "method": "Cancel",
+      "overlay": false,
+      "expensePosts": 0,
+      "rowsUnchanged": true,
+      "destination": "registers",
+      "focus": {
+        "id": "",
+        "tag": "BODY",
+        "inDialog": false
+      }
+    }
+  },
+  {
+    "key": "general-480-dark",
+    "test": "browser-back-dirty",
+    "status": "FAIL",
+    "expected": "Registers appears with no stale expense overlay; draft disposition is explicit",
+    "actual": {
+      "destination": "registers",
+      "overlay": true,
+      "retained": {
+        "description": "Unsaved audit general-480-dark",
+        "amount": "765",
+        "date": "2026-11-17"
+      },
+      "backFocus": {
+        "id": "exDesc",
+        "tag": "INPUT",
+        "inDialog": true
+      },
+      "expensePosts": 0,
+      "rowsUnchanged": true
+    },
+    "image": null
+  },
+  {
+    "key": "general-480-dark",
+    "test": "dismiss-after-back",
+    "status": "PASS",
+    "actual": {
+      "method": "Escape",
+      "overlay": false,
+      "expensePosts": 0,
+      "rowsUnchanged": true,
+      "destination": "registers",
+      "focus": {
+        "id": "",
+        "tag": "BODY",
+        "inDialog": false
+      }
+    }
+  },
+  {
+    "key": "general-1280-light",
+    "test": "browser-back-dirty",
+    "status": "FAIL",
+    "expected": "Registers appears with no stale expense overlay; draft disposition is explicit",
+    "actual": {
+      "destination": "registers",
+      "overlay": true,
+      "retained": {
+        "description": "Unsaved audit general-1280-light",
+        "amount": "765",
+        "date": "2026-11-17"
+      },
+      "backFocus": {
+        "id": "exDesc",
+        "tag": "INPUT",
+        "inDialog": true
+      },
+      "expensePosts": 0,
+      "rowsUnchanged": true
+    },
+    "image": "general-1280-light-dirty-back.png"
+  },
+  {
+    "key": "general-1280-light",
+    "test": "dismiss-after-back",
+    "status": "PASS",
+    "actual": {
+      "method": "Cancel",
+      "overlay": false,
+      "expensePosts": 0,
+      "rowsUnchanged": true,
+      "destination": "registers",
+      "focus": {
+        "id": "",
+        "tag": "BODY",
+        "inDialog": false
+      }
+    }
+  },
+  {
+    "key": "general-1280-dark",
+    "test": "browser-back-dirty",
+    "status": "FAIL",
+    "expected": "Registers appears with no stale expense overlay; draft disposition is explicit",
+    "actual": {
+      "destination": "registers",
+      "overlay": true,
+      "retained": {
+        "description": "Unsaved audit general-1280-dark",
+        "amount": "765",
+        "date": "2026-11-17"
+      },
+      "backFocus": {
+        "id": "exDesc",
+        "tag": "INPUT",
+        "inDialog": true
+      },
+      "expensePosts": 0,
+      "rowsUnchanged": true
+    },
+    "image": null
+  },
+  {
+    "key": "general-1280-dark",
+    "test": "explicit-save-after-back",
+    "status": "OBSERVED",
+    "actual": {
+      "savedTo": "general",
+      "otherRegisterUnchanged": true,
+      "expensePosts": 1,
+      "expense": {
+        "description": "Unsaved audit general-1280-dark",
+        "amount": 765,
+        "date": "2026-11-17"
+      },
+      "route": "registers"
+    }
+  }
+]

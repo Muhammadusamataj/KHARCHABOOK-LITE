@@ -1,0 +1,550 @@
+[
+  {
+    "type": "plot",
+    "theme": "light",
+    "name": "quick-description",
+    "field": "qaDesc",
+    "expected": {
+      "focus": "qaDesc",
+      "writes": 0,
+      "toast": "Add a description"
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [
+        "Add a description"
+      ],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "TEXT_TOAST",
+    "screenshot": null
+  },
+  {
+    "type": "plot",
+    "theme": "light",
+    "name": "quick-amount",
+    "field": "qaAmt",
+    "expected": {
+      "focus": "qaAmt",
+      "writes": 0,
+      "toast": "Enter a valid amount"
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [
+        "Enter a valid amount"
+      ],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "TEXT_TOAST",
+    "screenshot": "quick-amount.png"
+  },
+  {
+    "type": "plot",
+    "theme": "light",
+    "name": "editor-description",
+    "field": "exDesc",
+    "expected": {
+      "focus": "exDesc",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  },
+  {
+    "type": "plot",
+    "theme": "light",
+    "name": "editor-amount",
+    "field": "exAmt",
+    "expected": {
+      "focus": "exAmt",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": "editor-amount.png"
+  },
+  {
+    "type": "plot",
+    "theme": "light",
+    "name": "editor-date",
+    "field": "exDate",
+    "expected": {
+      "focus": "exDate",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  },
+  {
+    "type": "plot",
+    "theme": "light",
+    "name": "editor-quantity",
+    "field": "exQty",
+    "expected": {
+      "focus": "exQty",
+      "writes": 0,
+      "toast": "Quantity should be a number"
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [
+        "Quantity should be a number, optionally with a unit \u2014 e.g. 50 bags"
+      ],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "TEXT_TOAST",
+    "screenshot": null
+  },
+  {
+    "type": "plot",
+    "theme": "dark",
+    "name": "quick-description",
+    "field": "qaDesc",
+    "expected": {
+      "focus": "qaDesc",
+      "writes": 0,
+      "toast": "Add a description"
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [
+        "Add a description"
+      ],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "TEXT_TOAST",
+    "screenshot": null
+  },
+  {
+    "type": "plot",
+    "theme": "dark",
+    "name": "quick-amount",
+    "field": "qaAmt",
+    "expected": {
+      "focus": "qaAmt",
+      "writes": 0,
+      "toast": "Enter a valid amount"
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [
+        "Enter a valid amount"
+      ],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "TEXT_TOAST",
+    "screenshot": null
+  },
+  {
+    "type": "plot",
+    "theme": "dark",
+    "name": "editor-description",
+    "field": "exDesc",
+    "expected": {
+      "focus": "exDesc",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  },
+  {
+    "type": "plot",
+    "theme": "dark",
+    "name": "editor-amount",
+    "field": "exAmt",
+    "expected": {
+      "focus": "exAmt",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  },
+  {
+    "type": "plot",
+    "theme": "dark",
+    "name": "editor-date",
+    "field": "exDate",
+    "expected": {
+      "focus": "exDate",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  },
+  {
+    "type": "plot",
+    "theme": "dark",
+    "name": "editor-quantity",
+    "field": "exQty",
+    "expected": {
+      "focus": "exQty",
+      "writes": 0,
+      "toast": "Quantity should be a number"
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [
+        "Quantity should be a number, optionally with a unit \u2014 e.g. 50 bags"
+      ],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "TEXT_TOAST",
+    "screenshot": null
+  },
+  {
+    "type": "general",
+    "theme": "light",
+    "name": "quick-description",
+    "field": "qaDesc",
+    "expected": {
+      "focus": "qaDesc",
+      "writes": 0,
+      "toast": "Add a description"
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [
+        "Add a description"
+      ],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "TEXT_TOAST",
+    "screenshot": null
+  },
+  {
+    "type": "general",
+    "theme": "light",
+    "name": "quick-amount",
+    "field": "qaAmt",
+    "expected": {
+      "focus": "qaAmt",
+      "writes": 0,
+      "toast": "Enter a valid amount"
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [
+        "Enter a valid amount"
+      ],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "TEXT_TOAST",
+    "screenshot": null
+  },
+  {
+    "type": "general",
+    "theme": "light",
+    "name": "editor-description",
+    "field": "exDesc",
+    "expected": {
+      "focus": "exDesc",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  },
+  {
+    "type": "general",
+    "theme": "light",
+    "name": "editor-amount",
+    "field": "exAmt",
+    "expected": {
+      "focus": "exAmt",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  },
+  {
+    "type": "general",
+    "theme": "light",
+    "name": "editor-date",
+    "field": "exDate",
+    "expected": {
+      "focus": "exDate",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  },
+  {
+    "type": "general",
+    "theme": "dark",
+    "name": "quick-description",
+    "field": "qaDesc",
+    "expected": {
+      "focus": "qaDesc",
+      "writes": 0,
+      "toast": "Add a description"
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [
+        "Add a description"
+      ],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "TEXT_TOAST",
+    "screenshot": null
+  },
+  {
+    "type": "general",
+    "theme": "dark",
+    "name": "quick-amount",
+    "field": "qaAmt",
+    "expected": {
+      "focus": "qaAmt",
+      "writes": 0,
+      "toast": "Enter a valid amount"
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [
+        "Enter a valid amount"
+      ],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "TEXT_TOAST",
+    "screenshot": null
+  },
+  {
+    "type": "general",
+    "theme": "dark",
+    "name": "editor-description",
+    "field": "exDesc",
+    "expected": {
+      "focus": "exDesc",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  },
+  {
+    "type": "general",
+    "theme": "dark",
+    "name": "editor-amount",
+    "field": "exAmt",
+    "expected": {
+      "focus": "exAmt",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  },
+  {
+    "type": "general",
+    "theme": "dark",
+    "name": "editor-date",
+    "field": "exDate",
+    "expected": {
+      "focus": "exDate",
+      "writes": 0,
+      "toast": null
+    },
+    "observed": {
+      "focused": true,
+      "invalidClass": true,
+      "ariaInvalid": null,
+      "linkedDescriptions": [],
+      "toast": [],
+      "writes": 0,
+      "rowsUnchanged": true,
+      "errors": []
+    },
+    "status": "PASS",
+    "feedback": "VISUAL_ONLY",
+    "screenshot": null
+  }
+]

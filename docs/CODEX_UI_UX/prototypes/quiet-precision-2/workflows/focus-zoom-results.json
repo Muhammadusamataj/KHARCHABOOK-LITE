@@ -1,0 +1,2922 @@
+{
+  "baseline": [
+    {
+      "screen": "accounts",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Trial balance",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Supplier bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "A",
+          "label": "Trial balance",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "accounts",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Trial balance",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Supplier bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "A",
+          "label": "Trial balance",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "report",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "BUTTON",
+          "label": "Export PDF",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "report",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "BUTTON",
+          "label": "Export PDF",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "payables",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 6,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "View original receipt",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Open",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Record payment",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "5",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 4,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "payables",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 6,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "View original receipt",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Open",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Record payment",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "5",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 4,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "receipt",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Back to bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Download original",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "receipt",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Back to bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Download original",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "projects",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Supplier bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "View original",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "projects",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Supplier bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "View original",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "search",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Project File",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "INPUT",
+          "label": "Description, voucher, date or amount",
+          "focusVisible": true,
+          "outline": "auto 1px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "search",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Project File",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "INPUT",
+          "label": "Description, voucher, date or amount",
+          "focusVisible": true,
+          "outline": "auto 1px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": "search-dark-200.png"
+    },
+    {
+      "screen": "settings",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 7,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Choose theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Choose density",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "5",
+          "tag": "BUTTON",
+          "label": "Verify backup",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "6",
+          "tag": "BUTTON",
+          "label": "Check for updates",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 5,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "settings",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 7,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Choose theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Choose density",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "5",
+          "tag": "BUTTON",
+          "label": "Verify backup",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "6",
+          "tag": "BUTTON",
+          "label": "Check for updates",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 5,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "pair",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "BUTTON",
+          "label": "Scan pairing code",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "INPUT",
+          "label": "Six-digit PIN",
+          "focusVisible": true,
+          "outline": "auto 1px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Continue",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "pair",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "BUTTON",
+          "label": "Scan pairing code",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "INPUT",
+          "label": "Six-digit PIN",
+          "focusVisible": true,
+          "outline": "auto 1px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Continue",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": "pair-dark-200.png"
+    },
+    {
+      "screen": "offline",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Review conflict",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Try sync again",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "A",
+          "label": "Pairing settings",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "offline",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Review conflict",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Try sync again",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "A",
+          "label": "Pairing settings",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "conflict",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Sync status",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Keep for review",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Discard local proposal",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "conflict",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Sync status",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Keep for review",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Discard local proposal",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "hisab",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Udhaar",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "hisab",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Udhaar",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "udhaar",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Party ledger",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "udhaar",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Party ledger",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "party",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Udhaar",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "party",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Udhaar",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Mera Hisaab",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Mera Hisaab",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "cases": 28,
+      "pass": 28,
+      "fail": 0,
+      "method": "CSS zoom 2 on the document"
+    }
+  ],
+  "final": [
+    {
+      "screen": "accounts",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Trial balance",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Supplier bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "A",
+          "label": "Trial balance",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "accounts",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Trial balance",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Supplier bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "A",
+          "label": "Trial balance",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "report",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "BUTTON",
+          "label": "Export PDF",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "report",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "BUTTON",
+          "label": "Export PDF",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "payables",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 6,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "View original receipt",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Open",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Record payment",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "5",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 4,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "payables",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 6,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "View original receipt",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "Open",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Record payment",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "5",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 4,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "receipt",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Back to bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Download original",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "receipt",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Back to bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Download original",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "projects",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Supplier bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "View original",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "projects",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Supplier bill",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "A",
+          "label": "View original",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "search",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Project File",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "INPUT",
+          "label": "Description, voucher, date or amount",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "search",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 4,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": 0
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Project File",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "INPUT",
+          "label": "Description, voucher, date or amount",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 2,
+      "status": "PASS",
+      "issues": [],
+      "file": "search-dark-200.png"
+    },
+    {
+      "screen": "settings",
+      "theme": "light",
+      "width": 1440,
+      "setup": {
+        "expected": 7,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Choose theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Choose density",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "5",
+          "tag": "BUTTON",
+          "label": "Verify backup",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "6",
+          "tag": "BUTTON",
+          "label": "Check for updates",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 5,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "settings",
+      "theme": "dark",
+      "width": 1440,
+      "setup": {
+        "expected": 7,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Accounts",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Choose theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Choose density",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "5",
+          "tag": "BUTTON",
+          "label": "Verify backup",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "6",
+          "tag": "BUTTON",
+          "label": "Check for updates",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 5,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "pair",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "BUTTON",
+          "label": "Scan pairing code",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "INPUT",
+          "label": "Six-digit PIN",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Continue",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "pair",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "BUTTON",
+          "label": "Scan pairing code",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "INPUT",
+          "label": "Six-digit PIN",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Continue",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": "pair-dark-200.png"
+    },
+    {
+      "screen": "offline",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Review conflict",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Try sync again",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "A",
+          "label": "Pairing settings",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "offline",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Review conflict",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Try sync again",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "A",
+          "label": "Pairing settings",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "conflict",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Sync status",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Keep for review",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Discard local proposal",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "conflict",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 5,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Sync status",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "3",
+          "tag": "BUTTON",
+          "label": "Keep for review",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "4",
+          "tag": "BUTTON",
+          "label": "Discard local proposal",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 3,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "hisab",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Udhaar",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "hisab",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Udhaar",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "udhaar",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Party ledger",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "udhaar",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Party ledger",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "party",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Udhaar",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "party",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Udhaar",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "light",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Mera Hisaab",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "screen": "mobileproject",
+      "theme": "dark",
+      "width": 780,
+      "setup": {
+        "expected": 3,
+        "zoom": "2",
+        "documentOverflow": 0,
+        "tableOverflow": null
+      },
+      "stops": [
+        {
+          "order": "0",
+          "tag": "SELECT",
+          "label": "Choose a workflow concept",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "1",
+          "tag": "A",
+          "label": "Switch theme",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        },
+        {
+          "order": "2",
+          "tag": "A",
+          "label": "Mera Hisaab",
+          "focusVisible": true,
+          "outline": "solid 3px",
+          "horizontallyVisible": true
+        }
+      ],
+      "reverse": 1,
+      "status": "PASS",
+      "issues": [],
+      "file": null
+    },
+    {
+      "cases": 28,
+      "pass": 28,
+      "fail": 0,
+      "method": "CSS zoom 2 on the document"
+    }
+  ]
+}

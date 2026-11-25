@@ -1,0 +1,3300 @@
+{
+  "summary": {
+    "engine": "Chromium 159.0.8154.6",
+    "pass": 126,
+    "fail": 0,
+    "externalRequests": 0
+  },
+  "results": [
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "reversed-range-384-light.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "open-ended-from-384-light.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "reversed-range-384-dark.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "open-ended-from-384-dark.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 384,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "no-results-480-light.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "empty-register-480-light.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "no-results-480-dark.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "empty-register-480-dark.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 640,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "populated-1280-light.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "reversed-range-1280-light.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "populated-1280-dark.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": "reversed-range-1280-dark.jpg",
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "populated",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 43,500",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Nov 2026 – 30 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 43,500",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (3)",
+        "state": "three entries",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-results",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 106,300",
+        "Rs 0",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 106,300",
+          "Rs 0",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (0)",
+        "state": "date period with no rows",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "all-dates-recovery",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "4 rows and restored period focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "empty-register",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 12,000",
+        "Rs 0",
+        "Rs 12,000"
+      ],
+      "actual": {
+        "range": "1 Dec 2026 – 31 Dec 2026",
+        "totals": [
+          "Rs 12,000",
+          "Rs 0",
+          "Rs 12,000"
+        ],
+        "count": "Expenses (0)",
+        "state": "opening amount, period retained and Register keeps focus",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "reversed-range",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": null,
+      "actual": {
+        "range": "Custom dates",
+        "totals": null,
+        "count": null,
+        "state": "date error linked, totals hidden and all three actions disabled",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "custom-range",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 62,800",
+        "Rs 46,000",
+        "Rs 108,800"
+      ],
+      "actual": {
+        "range": "4 Nov 2026 – 10 Nov 2026",
+        "totals": [
+          "Rs 62,800",
+          "Rs 46,000",
+          "Rs 108,800"
+        ],
+        "count": "Expenses (2)",
+        "state": "invalid figures hidden then inclusive dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-from",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 101,200",
+        "Rs 5,100",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "From 10 Nov 2026",
+        "totals": [
+          "Rs 101,200",
+          "Rs 5,100",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (2)",
+        "state": "From remains inclusive while To is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "open-ended-to",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 51,200",
+        "Rs 101,200"
+      ],
+      "actual": {
+        "range": "Through 4 Nov 2026",
+        "totals": [
+          "Rs 50,000",
+          "Rs 51,200",
+          "Rs 101,200"
+        ],
+        "count": "Expenses (2)",
+        "state": "To remains inclusive while From is empty",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    },
+    {
+      "test": "no-custom-bounds",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "expected": [
+        "Rs 50,000",
+        "Rs 56,300",
+        "Rs 106,300"
+      ],
+      "actual": {
+        "range": "All dates",
+        "totals": [
+          "Rs 50,000",
+          "Rs 56,300",
+          "Rs 106,300"
+        ],
+        "count": "Expenses (4)",
+        "state": "Two blank date fields use all dates",
+        "inlineOverflow": false,
+        "selectedTextFits": true
+      },
+      "filename": null,
+      "status": "PASS"
+    }
+  ]
+}
