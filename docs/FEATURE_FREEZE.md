@@ -13,11 +13,14 @@
 - Redesigns. Quiet Precision 2.0 stays a prototype until the freeze ends and the owner approves it, using real phone tests and new-user feedback.
 - Starting P03/P04 production UI work, tax, multi-currency, purchase orders, stock valuation, user roles.
 
-## Who is doing what
-- **Claude** is fixing the 2026-11-24 accounting audit findings (`J:\KharchaBook_Dev\QA\Claude-Accounting-Audit-2026-11-24\ACCOUNTING_AUDIT.md`) on branch `claude/accounting-audit-fixes`. Other agents must **not** change these files until that work is merged: `inventory.py`, `payroll.py`, `accounting.py` (ledger), `cashbank.py`, `balancesheet.py`, `profitloss.py`, the aging functions in `payables.py`/`receivables.py`, and the related `static/*.js` lines.
-- **Payroll → register** (owner decision: YES). A payroll payment or advance offers "Also add to register?", ticked by default, and creates one linked entry. It applies only to new payments and is never counted twice. Claude does this after the audit fixes.
-- **OpenCode**: P01 safety items, release gates, and reviews of the fixes above.
-- **Codex**: turn the P02 **P1** UX findings (UX-03, UX-04, UX-06a/b, UX-07, O-01) into small fixes inside the existing screens, with no redesign.
+## Who is doing what (updated 2026-11-25)
+- **Done by Claude and released:**
+  - accounting audit fixes and payroll→register (2.7.12),
+  - Windows UX fixes (2.7.12, 2.7.13),
+  - Android receipt viewer (1.0.11),
+  - roadmap closeout (414/448 VERIFIED).
+- **Owner next:** see "Goal status — 2026-11-25" in `docs/MASTER_GOAL.md` (phone checklist, daily use feedback, accountant review).
+- **OpenCode/Codex** (if used again): fix only what the owner reports, as small reviewed PRs under this freeze. Rerun the accounting audit scripts and the full runbook gates before any release.
 
 ## Order of work
 1. Accounting audit fixes (Claude).

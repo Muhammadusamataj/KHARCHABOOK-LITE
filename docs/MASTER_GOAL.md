@@ -2,6 +2,32 @@
 
 Owner direction recorded on 2026-11-19.
 
+## Goal status — 2026-11-25 (supersedes all earlier status sections)
+
+**Engineering goals: MET.** Everything that software work can finish is done, released and verified. The items left need the owner, his phone or an accountant; they are listed below and cannot be claimed without that evidence.
+
+| Area | State | Evidence |
+|---|---|---|
+| Windows | **2.7.13 live** (seq 40, Setup `1615eb65…6f3a`) | PR #97; Python 201 OK; sync 37 OK; 36 Edge e2e PASS; Sandbox 2.7.12→2.7.13 PASS; verify_public_release PASS |
+| Accounting correctness | **4 audit defects fixed in 2.7.12** (stock data loss, advance double count, Cash/Bank balance, opening balance as equity) plus aging/P&L | Independent audit scripts 23/23 (`J:\KharchaBook_Dev\QA\Claude-Accounting-Audit-2026-11-24`) |
+| Payroll → register | **Released 2.7.12** (owner decision YES) | `test_accounting_audit_fixes.py` PayrollToRegister |
+| UI/UX | **Codex P1/P2 findings fixed** (UX-03/04/05/07/08/09, O-01, UX-06a/b); **essentials-first expense form and grouped Accounts in 2.7.13**; 3 more UX bugs fixed (template reset, category name loss, stuck Back Up Now) | `docs/DESIGN_SYSTEM.md`; e2e |
+| Android | **1.0.11 live** (seq 12, code 111, certificate unchanged) | PR #96; android suite 26/26; staged verify PASS |
+| Roadmap (448 nano) | **414 VERIFIED, 34 BLOCKED_OWNER, 0 TODO** | `docs/WORLD_CLASS_BLUEPRINT/evidence/CLOSEOUT-2026-11-25.md`; validate_tracker PASS |
+| Codex / OpenCode work | **Merged:** Codex audit and prototypes (PR #92), OpenCode roadmap (PR #90), PR #74, PR #93 | — |
+| Speed (5,000 entries, p50) | cold start 2.6 s, register 74 ms, P&L 206 ms, Excel 55 ms | `QA/Windows-2.7.13-Candidate/perf_results.txt` |
+| Security | Secret scan clean (536 files and full history) | Closeout P05-M05 |
+
+**Owner-only items (BLOCKED_OWNER, 34 tasks):**
+1. Update the installed apps: Windows Settings → Software Updates (2.7.13); phone Settings → Software Updates (1.0.11).
+2. Run `J:\KharchaBook_Dev\PHONE_CHECKLIST.txt` (12 steps, about 20 minutes, on a TEST register).
+3. Use 2.7.13 daily for a week and report anything confusing. Small polish slices wait for this feedback.
+4. Ask a qualified accountant to review the real books (`docs/ACCOUNTANT_HANDOVER_CHECKLIST.md`).
+5. Close the 16 superseded PRs #2–#18 on GitHub; their work is already on main. The agent's permission policy blocks closing them.
+6. GitHub Actions does not start because of account billing/spending limits; fix it in GitHub Billing if CI is wanted.
+
+**Deferred by owner decision:** tax, multi-currency. Purchase orders, full stock valuation and user roles need a new decision. Feature freeze: `docs/FEATURE_FREEZE.md`.
+
 ## Central product principle (owner clarification, 2026-11-22)
 
 > **Simple entries for the owner, automatic accounting in the background, professional accounting access for an accountant.**
