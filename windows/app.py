@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,assist,receipt_reader,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
+import store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -274,7 +274,7 @@ def meta(c,lid=None):
   vouchers=[r['voucher'] for r in c.execute("SELECT voucher FROM expenses WHERE ledger_id=? AND voucher<>'' GROUP BY voucher ORDER BY max(created_at) DESC,max(rowid) DESC LIMIT 12",(lid,))]
  recent=store.recent_categories(c,lid) if lid else []
  return {'scope':scope,'categories':cats,'tree':tree,'recent_categories':recent,'suggestions':store.suggestions(c,None,600),'last':last,'vouchers':vouchers,
-         'next_voucher':sync.skip_reserved(c,lid,next_voucher(vouchers)),'reserved_vouchers':sync.reserved_summary(c,lid),'keywords':importer.KEYWORDS_GENERAL if scope=='general' else importer.KEYWORDS_PLOT,'prefs':store.get_prefs(c)}
+         'next_voucher':sync.skip_reserved(c,lid,next_voucher(vouchers)),'reserved_vouchers':sync.reserved_summary(c,lid),'keywords':tidy.keyword_lists(scope),'prefs':store.get_prefs(c)}
 
 def prefs(c):
  try:return store.get_prefs(c)
@@ -339,7 +339,7 @@ def inspect_backup_file(path,name,password=None):
 # HTTP
 # ---------------------------------------------------------------------------
 PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
-LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/purchase-group','/api/attachments/','/api/receipts/')
+LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/purchase-group','/api/attachments/','/api/receipts/','/api/tidy')
 
 class Handler(BaseHTTPRequestHandler):
  server_version='KharchaBook'
@@ -498,6 +498,13 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:return self.send(200,dashboard(c))
   if p=='/api/meta':
    with connection() as c:return self.send(200,meta(c,q.get('ledger')))
+  if p=='/api/ask':   # Ask KharchaBook: a plain question answered from the saved entries (read-only)
+   with connection() as c:return self.send(200,ask.answer(c,q.get('q','')))
+  if p=='/ask/print':   # printable answer: the window's Print / Save as PDF
+   with connection() as c:a=ask.answer(c,q.get('q',''));brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME
+   return self.send(200,ask.printable(a,brand),'text/html')
+  if p=='/api/tidy':   # Tidy up: suggested heads for unclear entries + plain data checks (read-only)
+   with connection() as c:return self.send(200,tidy.review(c))
   if p=='/api/assist/typical':   # read-only: how an amount compares with this book's history for the same item
    with connection() as c:return self.send(200,assist.typical(c,q.get('description',''),q.get('amount'),q.get('qty'),q.get('rate'),q.get('basis'),q.get('exclude')))
   if p.startswith('/api/ledger/'):
@@ -1318,6 +1325,12 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body()
    with connection() as c:n=attachments.forget_broken(c,set(d.get('ids') or []),self.source())
    return self.send(200,{'removed':n})
+  if p in('/api/tidy/heads','/api/tidy/dismiss'):
+   d=self.body()
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    r=tidy.apply_heads(c,d.get('changes'),self.source()) if p=='/api/tidy/heads' else tidy.dismiss(c,d.get('key'))
+   return self.send(200,r)
   if p=='/api/receipts/read':   # smart entry help: suggestions from a receipt photo; nothing is saved
    path,name=self.upload(attachments.MAX_BYTES)
    try:

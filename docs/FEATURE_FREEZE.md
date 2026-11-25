@@ -23,6 +23,13 @@
   3. understand "Cement 50 bag @1250" in the description and offer qty / rate / amount.
   Nothing is saved, changed or posted automatically; one message per field, never duplicated; data never leaves the PC. Phases B (model manager) and C (model features) are NOT approved yet.
 
+- **AI Phase A2 ("Ask KharchaBook" + item summary)** is approved by the owner in chat on 2026-11-25: "Item summary + Ask box", after a read-only review of the owner's own data showed the need (quantities written inside descriptions, e.g. steel/gera/bricks over many dates; a third of entries in Miscellaneous). Allowed scope: one Ask box (Ctrl+K and on Overview) that answers from the book itself, no AI model, no download: item totals/quantities/rate history across dates and registers, period and register filters, head (category) totals, plain explanations, a printable answer. Read-only: it never saves or changes data. One answer per question.
+
+- **All gaps from the data review** approved by the owner in chat on 2026-11-25: "sary gaps hi bna do". Delivered in two releases, each under the full runbook:
+  - 2.7.18 (understanding + cleanup): Ask box + item summary; printable/shareable answers; heads (categories) suggested automatically with a one-click review of Miscellaneous entries; data health in plain words with Fix buttons (zero amounts, transfers recorded as expenses, possible duplicates, entries without receipts).
+  - 2.7.19 (people + money): a plain "Paid to" person on entries with per-person totals and installments (agreed / paid / remaining); money received and balance, transfers kept out of expenses; per-plot project picture (plot price + fees + construction, per head and month, against an estimate); monthly reminders offered from repeated entries.
+  Rules for all: suggestions or reviewed actions only, never a silent change; every change is in History with undo; no accounting rule changes; one answer/message each; offline.
+
 ## Who is doing what (updated 2026-11-25)
 - **Done by Claude and released:**
   - accounting audit fixes and payroll→register (2.7.12),

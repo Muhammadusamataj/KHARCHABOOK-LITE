@@ -288,6 +288,8 @@ async function viewDashboard(){
         <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
       </div>
     </div>
+    <div id="askHome"></div>
+    <div id="tidyLine"></div>
     ${K.sampleBanner(d.samples)}
     ${accountingNote(checks)}
     <section class="card hero qp-balance-hero" aria-label="Spending overview">
@@ -352,7 +354,7 @@ async function viewDashboard(){
     </section>
   </div>`;
 }
-viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); };
+viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); };
 
 function barChart(months){
   const W = 640, H = 150, top = 14, bottom = 22, n = months.length;
@@ -443,6 +445,7 @@ async function viewAttention(){
         <p class="subtitle">Choose a register to review receipts, vouchers and sync conflicts.</p></div>
       <button class="btn" data-go="dashboard">${I.chevL} Overview</button>
     </div>
+    <div id="tidyLineAtt"></div>
     <div class="qp-attention-registers">
       ${S.ledgers.length ? S.ledgers.map(l => `<article class="card qp-attention-register">
         <div class="qp-attention-ledger-type">${l.type === 'plot' ? 'PROJECT REGISTER' : 'GENERAL REGISTER'}</div>
@@ -454,6 +457,7 @@ async function viewAttention(){
 }
 viewAttention.after = () => {
   $$('[data-attention-ledger]').forEach(b => b.onclick = () => openNeedsAttention(b.dataset.attentionLedger));
+  K.mountTidyLine && K.mountTidyLine('tidyLineAtt');
 };
 
 /* ---------- Registers ---------- */

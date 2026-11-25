@@ -1,0 +1,126 @@
+/* Ask KharchaBook (Ctrl+K, sidebar, Overview). A plain question is answered from the saved entries:
+   no AI model, read-only, ONE answer at a time (a new question replaces the previous answer). */
+(function () {
+'use strict';
+const K = window.KB;
+const {esc} = K;
+const money = n => K.money(n);
+const day = iso => K.fdate(iso);
+const EXAMPLES = ['steel', 'cement november', 'steel 1 nov se 20 nov', 'head wise', 'is mahine total', 'pichle mahine labour'];
+const qn = n => (Number.isInteger(n) ? n.toLocaleString('en-PK') : String(+Number(n).toFixed(3)));
+let sheetEl = null;
+
+function chips(u) {
+  const c = [];
+  if (u.item_words.length) c.push(['Item', u.item_words.join(' ')]);
+  c.push(['Period', u.period ? u.period.label : 'All dates']);
+  c.push(['Register', u.ledger ? u.ledger.name : 'All registers']);
+  return `<div class="ask-chips">${c.map(([k, v]) => `<span class="chip"><span class="faint">${esc(k)}:</span> ${esc(v)}</span>`).join('')}</div>`;
+}
+
+function headsTable(a) {
+  if (!a.by_head || !a.by_head.length) return '';
+  return `<div class="ask-sec"><h3>By head <span class="faint">(head = category)</span></h3><table class="tbl ask-tbl"><thead><tr><th>Head</th><th>Main items</th><th class="r">Entries</th><th class="r">Amount</th><th class="r">Share</th></tr></thead><tbody>
+    ${a.by_head.map(h => `<tr><td><b>${esc(h.head)}</b></td><td class="muted">${esc(h.items.map(i => i.item).join(', '))}</td><td class="r">${h.count}</td><td class="r money">${money(h.amount)}</td>
+      <td class="r"><span class="ask-bar" style="--w:${Math.max(2, Math.min(100, h.share))}%"></span>${h.share}%</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+function entriesTable(a) {
+  if (!a.entries || !a.entries.length) return '';
+  return `<div class="ask-sec"><h3>Entries <span class="faint">— click one to open it in its register</span></h3><div class="tbl-wrap"><table class="tbl ask-tbl"><thead><tr><th>Date</th><th>Register</th><th>Description</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead><tbody>
+    ${a.entries.map(x => `<tr class="ask-row" data-ledger="${esc(x.ledger_id)}" data-hl="${esc(x.id)}" role="link" tabindex="0"><td>${esc(day(x.date))}</td><td>${esc(x.ledger)}</td><td>${esc(x.description)}</td>
+      <td class="r">${x.qty ? esc(qn(x.qty) + ' ' + x.unit) : ''}</td><td class="r money">${money(x.amount)}</td></tr>`).join('')}</tbody></table></div>
+    ${a.truncated ? `<p class="faint">Showing the latest 300 of ${a.truncated + 300}. Use Print for the full list.</p>` : ''}</div>`;
+}
+
+function render(a) {
+  const u = a.understood || {item_words: [], period: null, ledger: null, question: ''};
+  if (a.kind === 'empty') return `<div class="ask-help"><p>Type what you want to know, in your own words.</p>${examples()}</div>`;
+  const explain = (a.explain || []).map(t => `<p class="ask-explain">${esc(t)}</p>`).join('');
+  if (a.kind === 'nothing') return `${chips(u)}<div class="ask-help"><p>No entries match <b>“${esc(u.question)}”</b>${u.period ? ' in ' + esc(u.period.label) : ''}. Try a shorter word, another spelling, or one of these:</p>${examples()}</div>`;
+  if (a.kind === 'owed') {
+    return `${chips(u)}${explain}${a.owed.length ? `<div class="ask-total"><div class="faint">Still to pay</div><div class="ask-big money">${money(a.amount)}</div><div class="muted">${a.count} unpaid bill${a.count === 1 ? '' : 's'}</div></div>
+      <table class="tbl ask-tbl"><thead><tr><th>Supplier</th><th>Registers</th><th class="r">Bills</th><th class="r">To pay</th></tr></thead><tbody>${a.owed.map(o => `<tr><td><b>${esc(o.party)}</b></td><td>${esc(o.registers.join(', '))}</td><td class="r">${o.bills}</td><td class="r money">${money(o.outstanding)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+  }
+  const cap = s => s.replace(/\b\w/g, c => c.toUpperCase());
+  const head = a.kind === 'item' ? esc(cap(u.item_words.join(' '))) : a.kind === 'heads' ? 'Spending by head' : 'Total spending';
+  const range = a.first ? `${esc(day(a.first))}${a.last !== a.first ? ' – ' + esc(day(a.last)) : ''}` : '';
+  let html = `${chips(u)}${explain}<div class="ask-total"><div class="faint">${head}</div><div class="ask-big money">${money(a.amount)}</div>
+    <div class="muted">${a.count} entr${a.count === 1 ? 'y' : 'ies'}${range ? ' · ' + range : ''}${a.plot_price ? ` · with plot price ${money(a.plot_price + a.amount)}` : ''}</div></div>`;
+  if (a.kind === 'item' && a.quantities && a.quantities.length)
+    html += `<div class="ask-sec"><h3>Quantity</h3><div class="ask-qty">${a.quantities.map(q => `<span><b>${esc(qn(q.qty))}</b> ${esc(q.unit)}</span>`).join('')}</div>
+      <p class="faint">Counted from the quantity field or from the description (e.g. “3 dumper”). Entries without a quantity are not counted.</p></div>`;
+  if (a.kind === 'item' && a.rates && a.rates.length)
+    html += `<div class="ask-sec"><h3>Rates paid</h3><table class="tbl ask-tbl"><tbody>${a.rates.map(r => `<tr><td>${esc(day(r.date))}</td><td class="r money"><b>${money(r.price)}</b>${r.unit ? ' / ' + esc(r.unit) : ''}</td><td class="muted">${esc(r.description)}</td></tr>`).join('')}</tbody></table></div>`;
+  if (a.by_ledger && a.by_ledger.length > 1)
+    html += `<div class="ask-sec"><h3>By register</h3><div class="ask-qty">${a.by_ledger.map(l => `<span>${esc(l.name)}: <b class="money">${money(l.amount)}</b> <span class="faint">(${l.count})</span></span>`).join('')}</div></div>`;
+  if (a.kind !== 'item') html += headsTable(a);
+  if (a.kind !== 'heads') html += entriesTable(a);
+  return html;
+}
+
+function examples() {
+  return `<div class="ask-examples">${EXAMPLES.map(x => `<button type="button" class="chip ask-ex" data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+}
+
+async function askNow(input, out, actions) {
+  const q = input.value.trim();
+  const my = (askNow.seq = (askNow.seq || 0) + 1);
+  if (!q) { out.innerHTML = render({kind: 'empty'}); actions.hidden = true; return; }
+  out.setAttribute('aria-busy', 'true');
+  let a;
+  try { a = await K.api('ask?q=' + encodeURIComponent(q)); }
+  catch (e) { if (my === askNow.seq) { out.innerHTML = `<p class="ask-explain">${esc(e.message || 'Could not answer right now.')}</p>`; out.removeAttribute('aria-busy'); } return; }
+  if (my !== askNow.seq) return;                      // a newer question replaced this one: show only the latest answer
+  out.innerHTML = render(a);
+  out.removeAttribute('aria-busy');
+  actions.hidden = !['item', 'heads', 'total'].includes(a.kind) || !a.count;
+  const single = a.understood.ledger ? a.understood.ledger.id : (a.by_ledger && a.by_ledger.length === 1 ? a.by_ledger[0].id : null);
+  const showReg = actions.querySelector('[data-ask-register]');
+  showReg.hidden = !single;
+  showReg.onclick = () => {
+    const p = a.understood.period;
+    K.S.filters = {ledger: single, q: a.understood.search || '', from: p ? p.from : '', to: p ? p.to : ''};
+    K.go('ledger', single);
+  };
+  actions.querySelector('[data-ask-print]').onclick = () => window.open('/ask/print?q=' + encodeURIComponent(q), '_blank');
+}
+
+function bindAsk(host, input) {
+  const out = host.querySelector('.ask-answer'), actions = host.querySelector('.ask-actions');
+  let t = 0;
+  input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => askNow(input, out, actions), 320); });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(t); askNow(input, out, actions); } });
+  host.addEventListener('click', e => { const ex = e.target.closest('[data-ask]'); if (ex) { input.value = ex.dataset.ask; askNow(input, out, actions); input.focus(); } });
+  askNow(input, out, actions);
+}
+
+const panel = (id) => `<div class="ask-box"><span class="ask-icon">${K.I.search}</span><input class="input ask-input" id="${id}" type="search" autocomplete="off" placeholder="Ask: steel, cement november, head wise, is mahine total…" aria-label="Ask KharchaBook"></div>
+  <div class="ask-actions" hidden><button type="button" class="btn sm" data-ask-register hidden>Show in register</button><button type="button" class="btn sm" data-ask-print>Print / Save PDF</button></div>
+  <div class="ask-answer" aria-live="polite"></div>`;
+
+K.openAsk = function (q) {
+  if (sheetEl && sheetEl.isConnected) { const i = sheetEl.querySelector('#askQ'); if (q != null) { i.value = q; i.dispatchEvent(new Event('input')); } i.focus(); return; }
+  sheetEl = K.openSheet(`<div class="sheet ask-sheet" role="dialog" aria-modal="true" aria-labelledby="askT">
+    <div class="sheet-head"><div><h2 id="askT">Ask KharchaBook</h2><div class="muted" style="font-size:13px;margin-top:3px">Answers come from your saved entries. Nothing is changed.</div></div>
+      <button type="button" class="icon-btn" data-close aria-label="Close">${K.I.x}</button></div>
+    <div class="sheet-body">${panel('askQ')}</div></div>`);
+  const input = sheetEl.querySelector('#askQ');
+  if (q) input.value = q;
+  bindAsk(sheetEl, input);
+  setTimeout(() => input.focus(), 30);
+};
+
+/* Overview: the same box inline at the top. */
+K.mountAskHome = function () {
+  const host = document.getElementById('askHome');
+  if (!host || K.info.safe_mode) return;
+  host.innerHTML = `<section class="card qp-ask-home" aria-label="Ask KharchaBook"><div class="ask-home-head"><b>Ask KharchaBook</b><span class="faint">Ctrl+K from any screen</span></div>${panel('askHomeQ')}</section>`;
+  bindAsk(host, host.querySelector('#askHomeQ'));
+};
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); K.openAsk(); }
+}, true);
+document.addEventListener('click', e => { if (e.target.closest('#askOpen')) K.openAsk(); });
+})();
