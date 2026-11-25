@@ -70,6 +70,7 @@ async function run() {
     assert.deepEqual(await api('ledger/'+ledger),before,'an archive never becomes an expense');
 
     await page.setViewportSize({width:480,height:620});
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})))); // let narrow-layout sheet animations settle
     const shell = dialog('Cash/bank transfer');
     assert.equal(await shell.evaluate(element=>element.scrollWidth-element.clientWidth),0);
     const back = await button('Back to accounts & transfers').boundingBox();

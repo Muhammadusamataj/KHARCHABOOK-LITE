@@ -115,6 +115,7 @@ async function run() {
     await shot(page, 'voucher-form-dark-1280.png', 'dark');
     await page.emulateMedia({colorScheme: 'light'});
     await page.setViewportSize({width: 480, height: 900});
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})))); // let narrow-layout sheet animations settle
     await noOverflow(page, 'voucher 480');
     await shot(page, 'voucher-form-light-480.png', 'light');
     await shot(page, 'voucher-form-dark-480.png', 'dark');
@@ -191,6 +192,7 @@ async function run() {
     await page.emulateMedia({colorScheme: 'light'});
 
     await page.setViewportSize({width: 480, height: 900});
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})))); // let narrow-layout sheet animations settle
     await noOverflow(page, 'shared sheet 480');
     await shot(page, 'shared-bill-light-480.png', 'light');
     await shot(page, 'shared-bill-dark-480.png', 'dark');
