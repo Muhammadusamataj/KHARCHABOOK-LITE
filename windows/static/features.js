@@ -710,8 +710,14 @@ K.bindOnboarding = () => { $('#wcFile')?.addEventListener('change', e => { const
 K.sampleBanner = samples => {
   if (!samples || !samples.length) return '';
   const suspected = samples.some(s => s.kind === 2);
-  return suspected ? `<div class="banner">${I.info}<div class="main"><b>Are these your real records?</b> ${samples.map(s => esc(s.name)).join(' and ')} match the example data that came with an earlier version of KharchaBook.</div><button class="btn sm" data-action="keep-samples">Yes, Keep Them</button><button class="btn sm" data-action="remove-samples">Remove</button></div>`
-    : `<div class="banner">${I.info}<div class="main"><b>You’re exploring sample data.</b> It isn’t part of your records and is marked “Sample” in statements.</div><button class="btn sm" data-action="remove-samples">Remove Sample Data</button></div>`;
+  const title = suspected ? 'Sample data may be real records' : 'Sample data — not your records';
+  const detail = suspected
+    ? `<b>Are these your real records?</b> ${samples.map(s => esc(s.name)).join(' and ')} match the example data that came with an earlier version of KharchaBook.`
+    : `<b>You’re exploring sample data.</b> It isn’t part of your records and is marked “Sample” in statements.`;
+  const actions = suspected
+    ? `<button class="btn sm" data-action="keep-samples">Yes, Keep Them</button><button class="btn sm" data-action="remove-samples">Remove</button>`
+    : `<button class="btn sm" data-action="remove-samples">Remove Sample Data</button>`;
+  return `<details class="banner qp-sample-compact"><summary>${I.info}<span>${esc(title)}</span><span class="qp-sample-more">Details</span></summary><div class="main">${detail}</div>${actions}</details>`;
 };
 K.recovery = async () => {
   let b = {backups: []}; try { b = await api('backups'); } catch(e){}

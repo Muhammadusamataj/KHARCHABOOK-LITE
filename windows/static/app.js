@@ -48,8 +48,11 @@ const I = {
 
 /* ---------- formatting ---------- */
 const nf = new Intl.NumberFormat('en-US', {maximumFractionDigits: 0});
-const money = n => 'Rs ' + nf.format(Math.round(Number(n) || 0));
-const moneyParts = n => `<span class="cur">Rs</span>${nf.format(Math.round(Number(n) || 0))}`;
+/* Display only: one negative convention everywhere in the UI. Stored amounts,
+   exports and reports keep their existing values. */
+const absMoney = n => nf.format(Math.abs(Math.round(Number(n) || 0)));
+const money = n => (Number(n) < 0 ? '−' : '') + 'Rs ' + absMoney(n);
+const moneyParts = n => `<span class="cur">${Number(n) < 0 ? '−' : ''}Rs</span>${absMoney(n)}`;
 const signed = x => x.direction === 'expense' ? x.amount : -x.amount;
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fdate = s => { if (!s) return ''; const [y,m,d] = s.split('-'); return `${+d} ${MON[+m-1]} ${y}`; };
@@ -492,6 +495,7 @@ async function viewLedger(r){
       <button class="btn hide-m" data-pdf="${esc(l.id)}" title="Export PDF (P)">${I.pdf} PDF</button>
       <button class="btn" data-action="supporting-documents">${I.clip} Supporting Documents</button>
       ${plot ? '<button class="btn" data-action="construction-schedule">Construction Schedule</button>' : ''}
+      <button class="btn" data-action="project-picture">${plot ? 'Project picture' : 'Money in &amp; left'}</button>
       <button class="btn" data-action="ledger-menu" aria-label="Project tools and more actions">${I.more} Project Tools</button>
       <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
     </div>
@@ -1150,6 +1154,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       <div class="field c2 m-full qp-amount-field"><label for="exAmt">Amount (Rs)</label><input class="input big money" id="exAmt" name="amount" inputmode="decimal" placeholder="0" value="${v.amount === '' ? '' : esc(v.discount?.gross ?? v.amount)}"><div class="amount-preview" id="exPrev"></div></div>
       <div class="field c2 m-full"><label for="exCat">Category</label><input class="input" id="exCat" name="category" placeholder="Miscellaneous" value="${esc(v.category)}" style="height:48px"><div class="hint" id="exCatHint"></div></div>
       <div class="field c2 m-full" id="exDateF"><label for="exDate">Date</label><input class="input" type="date" id="exDate" name="date" value="${esc(v.date)}" required></div>
+      <div class="field c6 m-full" id="exPaidToF"><label for="exPaidTo">Paid to <span class="faint">(optional — person, shop or contractor)</span></label><input class="input" id="exPaidTo" list="exPaidToList" maxlength="150" autocomplete="off" placeholder="e.g. Ali Traders, Mistri Aslam" value="${esc(v.supplier?.name || '')}"><datalist id="exPaidToList"></datalist></div>
       <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
         <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
       ${!edit && !K.info.remote ? `<div class="c6" id="exPaymentField"><span class="lbl">Payment</span><div class="seg full" role="group" aria-label="Payment" id="exPayMode">
@@ -1226,7 +1231,12 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   function clearSupplierFields(){
     for (const key of supplierKeys) F('supplier_' + key).value = '';
     supplierPick.value = '';
+    if (F('exPaidTo')) F('exPaidTo').value = '';
   }
+  // "Paid to" is the supplier name shown up front; both stay in sync (it is saved as the supplier name).
+  F('exPaidTo')?.addEventListener('input', () => { F('supplier_name').value = F('exPaidTo').value; });
+  F('supplier_name').addEventListener('input', () => { if (F('exPaidTo')) F('exPaidTo').value = F('supplier_name').value; });
+  api('people/names').then(r => { const dl = F('exPaidToList'); if (dl && sheet.isConnected) dl.innerHTML = (r.names || []).map(n => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
   function resetSupplierPicker(){
     pickerRequest = null;
     knownSuppliers = [];
@@ -1274,6 +1284,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if (supplierPick.value === '' || pickerRequest?.ledger !== lid) return;
     const supplier = knownSuppliers[Number(supplierPick.value)];
     if (supplier) for (const key of supplierKeys) F('supplier_' + key).value = supplier[key] || '';
+    if (F('exPaidTo')) F('exPaidTo').value = F('supplier_name').value;
   };
   if (F('exPartyPick')) F('exPartyPick').onchange = () => {
     const party = (books?.parties || []).find(row => row.id === F('exPartyPick').value);
@@ -1285,6 +1296,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     F('supplier_market').value = party.market || '';
     F('supplier_address').value = party.address || '';
     F('supplier_notes').value = party.notes || '';
+    if (F('exPaidTo')) F('exPaidTo').value = F('supplier_name').value;
   };
   F('exDiscountMode').value = v.discount?.mode || draft?.discount?.mode || '';
   F('exDiscountValue').value = v.discount?.value || draft?.discount?.value || '';
@@ -2351,7 +2363,7 @@ function openSupplierHistory(ledger, items){
   </div>`);
   if (!options.length){ $('.sheet-head [data-close]',sh).focus(); return; }
   const select = $('#supplierHistorySelect',sh), panel = $('#supplierHistoryRows',sh);
-  const fmt = value => 'Rs '+nf.format(value);
+  const fmt = money; // one negative-number convention; BigInt values convert safely
   const render = () => {
     const rows = [...options[Number(select.value)].items].sort((a,b) => b.date.localeCompare(a.date) ||
       String(b.created_at || '').localeCompare(String(a.created_at || '')));

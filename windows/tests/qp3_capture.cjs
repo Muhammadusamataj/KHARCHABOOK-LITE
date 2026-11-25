@@ -19,6 +19,12 @@ const fs = require('fs'), path = require('path');
     ...[['payables','openPayables'],['receivables','openReceivables'],['credits','openCredits'],['cashbank','openCashBank'],['bankrecon','openBankRecon'],
         ['projectfile','openProjectFile'],['schedule','openConstructionSchedule'],['summary','openSummary'],['voucher','openVoucher'],['import','openImport']]
       .map(([n, fn]) => ['sheet-' + n, `/?view=ledger&id=${plot}`, async p => { await p.evaluate(([fn, id]) => { const K = window.KB || window.K; return K[fn] && K[fn](id); }, [fn, plot]); }]),
+    // New read-only/assist screens added after the 2.7.15 baseline: include them in the same
+    // overflow / unnamed-control / touch-target checks.
+    ['sheet-ask', '/', async p => { await p.evaluate(() => window.KB.openAsk('head wise')); await p.locator('.ask-sheet .ask-big').waitFor(); }],
+    ['sheet-tidy', '/', async p => { await p.evaluate(() => window.KB.openTidy()); await p.locator('.tidy-sheet .tidy-sec').first().waitFor(); }],
+    ['sheet-project-picture', `/?view=ledger&id=${plot}`, async p => { await p.evaluate(id => window.KB.openProject(id), plot); await p.locator('.mp-sheet .mp-sec').first().waitFor(); }],
+    ['sheet-smart-help', `/?view=ledger&id=${plot}`, async p => { await p.keyboard.press('n'); await p.locator('#exDesc').fill('Cement 50 bags @1250'); await p.locator('.kb-assist[data-slot="parse"]').waitFor(); }],
   ];
   const checks = () => {
     const W = document.documentElement.clientWidth;

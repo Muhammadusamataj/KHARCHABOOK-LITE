@@ -25,8 +25,8 @@ function render(d) {
     : `<section class="tidy-sec"><h3>Heads</h3><p class="muted">Every entry has a clear head.</p></section>`;
   const checks = d.checks.length ? `<section class="tidy-sec"><h3>Things to check <span class="chip">${d.checks.length}</span></h3>
     ${d.checks.map(ch => `<div class="tidy-check" data-key="${esc(ch.key)}"><div class="tidy-check-head"><b>${esc(KIND[ch.kind] || ch.kind)}</b>
-      <button type="button" class="btn plain sm" data-tidy-dismiss="${esc(ch.key)}" title="This one is fine — don't show it again">It's fine</button></div>
-      <p class="muted">${esc(ch.text)}</p><div class="tidy-entries">${ch.entries.map(entryLine).join('')}</div>
+      <button type="button" class="btn plain sm" data-tidy-dismiss="${esc(ch.key)}" title="Hides this check from this list only; no entry or backup is deleted">It's fine</button></div>
+      <p class="muted">${esc(ch.text)}</p><p class="faint tidy-dismiss-note">“It’s fine” only hides this check here; no data is changed.</p><div class="tidy-entries">${ch.entries.map(entryLine).join('')}</div>
       ${ch.kind === 'receipt' ? `<button type="button" class="btn sm" data-tidy-receipt="${esc(ch.entries[0].id)}" data-ledger-id="${esc(ch.entries[0].ledger_id)}">Add bill</button>` : ''}</div>`).join('')}
     ${d.counts.receipts > 30 ? `<p class="faint">Showing the 30 largest entries without a bill (${d.counts.receipts} in all).</p>` : ''}</section>`
     : `<section class="tidy-sec"><h3>Things to check</h3><p class="muted">Nothing to check. Your entries look consistent.</p></section>`;
@@ -36,8 +36,18 @@ function render(d) {
 async function load(body) {
   body.innerHTML = '<p class="muted">Checking your entries…</p>';
   let d;
-  try { d = await K.api('tidy'); } catch (e) { body.innerHTML = `<p class="ask-explain">${esc(e.message)}</p>`; return; }
-  body.innerHTML = render(d);
+  let monthly = [];
+  try { [d, monthly] = await Promise.all([K.api('tidy'), K.api('monthly-candidates').then(r => r.items).catch(() => [])]); } catch (e) { body.innerHTML = `<p class="ask-explain">${esc(e.message)}</p>`; return; }
+  body.innerHTML = render(d) + (monthly.length ? `<section class="tidy-sec"><h3>Monthly payments <span class="chip">${monthly.length}</span></h3>
+    <p class="muted">These look like payments you make every month. A reminder asks you each month to post it with one click; nothing is posted by itself.</p>
+    ${monthly.map((m, i) => `<div class="tidy-check"><div class="tidy-check-head"><b>${esc(m.description)}</b><button type="button" class="btn sm" data-monthly="${i}">Remind me monthly</button></div>
+      <p class="muted">${esc(m.ledger)} · ${K.money(m.amount)} · paid in ${esc(m.months.join(', '))} · around day ${m.day}</p></div>`).join('')}</section>` : '');
+  body.querySelectorAll('[data-monthly]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await K.api('monthly-reminder', {method: 'POST', body: JSON.stringify({candidate: monthly[+b.dataset.monthly]})});
+      K.toast({text: 'Monthly reminder added', sub: 'You will be asked each month. Nothing posts by itself.'}); load(body); }
+    catch (e) { b.disabled = false; K.toast({text: e.message, err: true}); }
+  });
   const count = () => { const n = body.querySelectorAll('[data-tidy-id]:checked').length; const c = body.querySelector('#tidyCount'); if (c) c.textContent = n ? `${n} ticked` : 'Nothing ticked'; const b = body.querySelector('#tidyApply'); if (b) b.disabled = !n; };
   body.onchange = e => { if (e.target.matches('[data-tidy-id]')) count(); };   // assigned, so a reload never stacks handlers
   body.oninput = e => { if (e.target.matches('[data-tidy-head]')) { const box = body.querySelector(`[data-tidy-id="${CSS.escape(e.target.dataset.tidyHead)}"]`); if (box && e.target.value.trim()) box.checked = true; count(); } };

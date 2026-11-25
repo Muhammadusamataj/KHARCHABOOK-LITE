@@ -62,7 +62,7 @@ async function run(){
     await choose(page,'North Market');
     assert.deepEqual(await displayed(page),['Cement return credit','North delivery charge','Discounted cement purchase']);
     assert.deepEqual(await totals(page),['Rs 1,150','Rs 150','Rs 1,000']);
-    assert.match(await page.locator('#supplierHistoryRows tbody tr').first().innerText(),/V12.*Adjustment.*Rs -150/s);
+    assert.match(await page.locator('#supplierHistoryRows tbody tr').first().innerText(),/V12.*Adjustment.*−Rs 150/s);
     await page.screenshot({path:path.join(evidence,'supplier-history-light.png')});
     console.log('PASS name/phone formatting, same-name shop separation, order, signed adjustment and discount net');
     await choose(page,'South Market');
