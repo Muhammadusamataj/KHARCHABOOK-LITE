@@ -1,3 +1,10 @@
+## 2.7.15 (sequence 42) - Quiet Precision 3.0, slice 2
+
+- One page header on every view (decorative overlines and accent full stops removed).
+- Accounting summaries use the register summary pattern; date filters keep a sensible width.
+- Needs Attention shows how many items each register has to review, or All clear.
+- Project File: fewer nested boxes.
+
 ## 2.7.14 (sequence 41) - Quiet Precision 3.0, slice 1
 
 - Plot register: one summary row (Total project cost, Plot acquisition with price + fees, Construction & other, Entries); register tools quieter, Add Expense leads.
