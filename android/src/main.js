@@ -522,8 +522,8 @@ async function addToSharedBill(expenseId, led) {
     if (!live(token, node)) return;
     const el = $('#sbStatus', node); if (el) el.textContent = msg || '';
   };
+  const token = ++seq;
   try {
-    const token = ++seq;
     const current = await engine.sharedBillForEntry(expenseId);
     if (!active(token)) return;
     if (current.ledger_id !== led.id) throw new Error('Open the register that contains this entry.');
@@ -576,7 +576,8 @@ async function addToSharedBill(expenseId, led) {
     }
   } catch (err) {
     if (!active(token)) return;
-    toast(err.message || String(err), true); closeSheet();
+    const old = /unknown_route/.test(String(err && err.message));
+    toast(old ? 'Update KharchaBook on the computer to use Add to Shared Bill.' : (err.message || String(err)), true); closeSheet();
   }
 }
 async function detail(id, r, led) {

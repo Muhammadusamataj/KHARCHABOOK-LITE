@@ -377,11 +377,13 @@ class Engine:
      if done['device_id']!=dev['id']:raise SyncError('wrong_device',403,'Operation belongs to another device.')
      if done['kind']!='shared_bill_add':raise SyncError('bad_request',400,'That operation id belongs to a different operation.')
      r=json.loads(done['result'])
-     if r.get('group',{}).get('id')!=gid or r.get('group',{}).get('ledger_id')!=lid or r.get('added')!=ids:
+     asked=r.get('request') or {'group_id':r.get('group',{}).get('id'),'ledger_id':r.get('group',{}).get('ledger_id'),'expense_ids':r.get('added')}
+     if asked!={'group_id':gid,'ledger_id':lid,'expense_ids':ids}:
       raise SyncError('bad_request',400,'That operation id belongs to a different bill or entry.')
      r['replayed']=True;return r
     try:r=purchase_groups.add_existing_member(c,gid,{'ledger_id':lid,'expense_ids':ids},'phone')
     except store.Invalid as e:c.rollback();raise SyncError('invalid',400,str(e))
+    r['request']={'group_id':gid,'ledger_id':lid,'expense_ids':ids}
     c.execute('INSERT INTO sync_ops(op_id,device_id,kind,entity_id,result,at) VALUES (?,?,?,?,?,?)',
       (oid,dev['id'],'shared_bill_add',r['group']['id'],json.dumps(r),store.now()))
     c.commit();return r

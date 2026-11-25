@@ -400,6 +400,15 @@ test('Shared Bill from phone: sealed list/preview/add is metadata-only and repla
   const same = (await engine.sharedBillPreview(gid, lid, [ids[0]])).preview;
   assert.deepEqual(same.new_expense_ids, [], 'an existing member is a harmless replay, not a duplicate link');
   assert.equal(same.replayed, true);
+  // Adding an entry that is already a member records 'added: []'. Retrying that same op id (lost reply)
+  // must replay the stored result, not fail as 'a different bill or entry'.
+  const memberOp = 'f'.repeat(32);
+  const memberAdd = await engine.sharedBillAdd(gid, lid, [ids[0]], memberOp);
+  assert.deepEqual(memberAdd.added, [], 'an existing member adds nothing');
+  const memberRetry = await engine.sharedBillAdd(gid, lid, [ids[0]], memberOp);
+  assert.equal(memberRetry.replayed, true, 'retry of a no-change add replays cleanly');
+  await assert.rejects(engine.sharedBillAdd(gid, lid, [ids[1]], memberOp), /different bill or entry/i, 'that op id still cannot be reused for another entry');
+  assert.equal((await pc('GET', '/api/purchase-group/' + gid)).data.item_count, 3, 'still exactly three items');
 });
 test('201 provisional voucher numbers reach Windows in bounded batches, none lost', async () => {
   const bulk = (await pc('POST', '/api/ledgers', { name: 'Voucher batch plot', type: 'plot', opening: 0 })).data.id;

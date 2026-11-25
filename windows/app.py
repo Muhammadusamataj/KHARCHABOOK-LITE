@@ -1229,7 +1229,9 @@ class Handler(BaseHTTPRequestHandler):
   add_group=re.fullmatch(r'/api/purchase-group/([^/]+)/add-existing',p)
   if add_group:
    d=self.body()
-   with connection() as c:r=purchase_groups.add_existing_member(c,unquote(add_group[1]),d,self.source())
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')   # same lock as the phone route: no lost update when both add at once
+    r=purchase_groups.add_existing_member(c,unquote(add_group[1]),d,self.source())
    return self.send(200,r)
   reuse_group=re.fullmatch(r'/api/purchase-group/([^/]+)/reuse-bill',p)
   if reuse_group:
