@@ -12,12 +12,12 @@ Owner directive (2026-11-25): a complete premium redesign of every Windows and A
 
 ## Slices
 1. **2.7.14:** audit P1/P2 fixes plus global refinements (this branch).
-2. **2.7.15:**
+2. **2.7.15 (released, seq 42):**
    - one page-header component on every view,
    - unified KPI tile and filter bar (Accounts and Registers),
    - flatter Project File,
    - Needs Attention counts,
-   - dialog size scale.
+   - dialog size scale (already two sizes, 560/640 px; large sheets keep their own width).
 3. **Android 1.0.12:** same tokens and patterns; owner device check (PHONE_CHECKLIST).
 4. **Benchmark:** FIVE_TASK_USABILITY_BENCHMARK. KharchaBook clicks/time measured by script before and after; QuickBooks/Xero need owner trial accounts (BLOCKED_OWNER); human trials need consenting users (BLOCKED_OWNER).
 
