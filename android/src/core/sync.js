@@ -105,6 +105,17 @@ export class SyncEngine {
     const ctr = await this._reserveCounters(m);
     return this._send(route, body, { base, timeout, m, ctr });
   }
+  // ---- Shared Bill: metadata only. The phone holds no group data; Windows
+  // validates eligibility, previews the exact total and performs the write.
+  // An op id is created once per Confirm so a retry returns the stored result.
+  async sharedBillList(ledgerId) { return this.call('sb_list', { ledger_id: ledgerId }); }
+  async sharedBillForEntry(expenseId) { return this.call('sb_entry', { expense_id: expenseId }); }
+  async sharedBillPreview(groupId, ledgerId, expenseIds) {
+    return this.call('sb_preview', { group_id: groupId, ledger_id: ledgerId, expense_ids: expenseIds });
+  }
+  async sharedBillAdd(groupId, ledgerId, expenseIds, opId = newId()) {
+    return this.call('sb_add', { op_id: opId, group_id: groupId, ledger_id: ledgerId, expense_ids: expenseIds });
+  }
   async _send(route, body, {base, timeout, m, ctr}) {
     const key = unb64(m.device_key);
     const env = await seal(key, { ctr, protocol: PROTOCOL, route, body }, 'kbsync1|req|' + m.device_id);

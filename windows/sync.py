@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-import store,attachments,insights_snapshot
+import store,attachments,insights_snapshot,purchase_groups
 
 PROTOCOL=1;MIN_PROTOCOL=1
 PAIR_SECONDS=600
@@ -321,6 +321,10 @@ class Engine:
   if route=='apk_manifest':return self._apk_manifest()
   if route=='apk_chunk':return self._apk_chunk(b)
   if route=='insights_snapshot':return self._insights_snapshot(b)
+  if route=='sb_list':return self._shared_bill_list(b)
+  if route=='sb_entry':return self._shared_bill_entry(b)
+  if route=='sb_preview':return self._shared_bill_preview(b)
+  if route=='sb_add':return self._shared_bill_add(dev,b)
   raise SyncError('unknown_route')
  def _insights_snapshot(self,b):
   # Additive, authenticated, read-only. Old phones never call it; old Windows returns unknown_route.
@@ -330,6 +334,58 @@ class Engine:
   raw=json.dumps(out,ensure_ascii=False,separators=(',',':')).encode()
   if len(raw)>MAX_INSIGHTS_BYTES:raise SyncError('snapshot_too_large',413,'The phone snapshot is too large; narrow the report on Windows first.')
   return out
+ def _sb_ledger(self,b):
+  lid=str(b.get('ledger_id') or '')
+  if not re.fullmatch(r'[0-9a-f]{32}',lid):raise SyncError('bad_request',400,'Choose a register on the computer.')
+  return lid
+ def _sb_ids(self,b):
+  ids=b.get('expense_ids')
+  if not isinstance(ids,list) or len(ids)!=1 or not isinstance(ids[0],str) or not re.fullmatch(r'[0-9a-f]{32}',ids[0]):
+   raise SyncError('bad_request',400,'Choose one saved entry to add.')
+  return ids
+ # Additive, sealed phone routes for the owner-approved "add forgotten entry" flow.
+ # The phone owns no group metadata: Windows validates, previews and writes everything.
+ def _shared_bill_list(self,b):
+  lid=self._sb_ledger(b)
+  with self.connect() as c:
+   if not store.get_ledger(c,lid):raise SyncError('not_found',404)
+   return {'groups':purchase_groups.list_active_for_register(c,lid)}
+ def _shared_bill_entry(self,b):
+  eid=str(b.get('expense_id') or '')
+  if not re.fullmatch(r'[0-9a-f]{32}',eid):raise SyncError('bad_request',400)
+  with self.connect() as c:
+   row=store.get_expense(c,eid)
+   if not row:raise SyncError('not_found',404)
+   gid=purchase_groups.for_expense(c,eid)
+   return {'ledger_id':row['ledger_id'],'group':purchase_groups.summary(c,gid) if gid else None}
+ def _shared_bill_preview(self,b):
+  lid=self._sb_ledger(b);ids=self._sb_ids(b);gid=str(b.get('group_id') or '')
+  with self.connect() as c:
+   try:return {'preview':purchase_groups.preview_add(c,gid,lid,ids)}
+   except store.Invalid as e:raise SyncError('invalid',400,str(e))
+ def _shared_bill_add(self,dev,b):
+  oid=str(b.get('op_id') or '')
+  if not re.fullmatch(r'[0-9a-f]{32}',oid):raise SyncError('bad_request',400,'Bad operation id.')
+  lid=self._sb_ledger(b);ids=self._sb_ids(b);gid=str(b.get('group_id') or '')
+  with self.lock:
+   c=self.connect()
+   try:
+    ensure(c);c.execute('BEGIN IMMEDIATE')
+    done=c.execute('SELECT result,device_id FROM sync_ops WHERE op_id=?',(oid,)).fetchone()
+    if done:
+     c.rollback()
+     if done['device_id']!=dev['id']:raise SyncError('wrong_device',403,'Operation belongs to another device.')
+     r=json.loads(done[0]);r['replayed']=True;return r
+    try:r=purchase_groups.add_existing_member(c,gid,{'ledger_id':lid,'expense_ids':ids},'phone')
+    except store.Invalid as e:c.rollback();raise SyncError('invalid',400,str(e))
+    c.execute('INSERT INTO sync_ops(op_id,device_id,kind,entity_id,result,at) VALUES (?,?,?,?,?,?)',
+      (oid,dev['id'],'shared_bill_add',r['group']['id'],json.dumps(r),store.now()))
+    c.commit();return r
+   except Exception:
+    try:c.rollback()
+    except Exception:pass
+    raise
+   finally:c.close()
  def _files_list(self,b):
   lid=str(b.get('ledger_id') or '')
   eid=str(b.get('expense_id') or '')

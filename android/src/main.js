@@ -5,7 +5,7 @@ import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED } from './core/sync.
 import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from './core/insights.js';
 import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
-import { b64, unb64, sha256Hex } from './core/crypto.js';
+import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
 import { openDb, http, files, takePhoto, scanQr, discoverPairing, appInfo, App, KbUpdate, Filesystem, Directory } from './platform.js';
 import { unzipSync } from 'fflate';
 
@@ -514,6 +514,52 @@ async function openComputerFiles(ledger, expense){
     });
   } catch (e) { toast(e.message || String(e),true); }
 }
+async function addToSharedBill(expenseId, led) {
+  const say = msg => { const el = $('#sbStatus'); if (el) el.textContent = msg || ''; };
+  try {
+    say('Checking this entry on Windows…');
+    const current = await engine.sharedBillForEntry(expenseId);
+    if (current.ledger_id !== led.id) throw new Error('Open the register that contains this entry.');
+    if (current.group) { toast('This entry is already in a shared bill on Windows.'); closeSheet(); return; }
+    say('Loading shared bills…');
+    const { groups } = await engine.sharedBillList(led.id);
+    if (!groups.length) { toast('Make a shared bill on Windows first, then add this entry here.'); closeSheet(); return; }
+    const picker = sheet(`<h2>Add to Shared Bill</h2>
+      <p class="muted small">Choose the existing bill. The entry stays in this register; only the bill gets one more item.</p>
+      <div class="list sb-list">${groups.map(g => `<button class="item sb-opt" data-g="${esc(g.id)}"><b>${esc(g.voucher || 'Bill without number')}</b><span>${esc(g.date || '')} · ${g.item_count} item${g.item_count === 1 ? '' : 's'} · ${money(g.total)}</span></button>`).join('')}</div>
+      <p id="sbStatus" class="small muted" role="status"></p><button class="btn" data-close>Cancel</button>`);
+    $$('[data-g]', picker).forEach(button => button.onclick = () => previewOn(button.dataset.g));
+    async function previewOn(gid) {
+      say('Loading the exact preview…');
+      try {
+        const { preview } = await engine.sharedBillPreview(gid, led.id, [expenseId]);
+        if (!preview || preview.ledger_id !== led.id) throw new Error('That bill is no longer in this register.');
+        if (!preview.new_expense_ids.length) { toast('This entry is already on that bill.'); closeSheet(); return; }
+        const opId = newId();   // one id per Confirm, so a retry cannot add twice
+        const review = sheet(`<h2>Confirm shared bill</h2>
+          <p class="muted small">One forgotten entry will be added. The entry is not posted again.</p>
+          <div class="sb-summary"><div><span>Items after this change</span><b>${preview.item_count}</b></div><div><span>Bill total after this change</span><b class="num">${money(preview.total)}</b></div><div><span>Original receipt</span><b>${preview.bill ? 'stays attached' : 'no receipt yet'}</b></div></div>
+          <div class="list sb-items">${preview.items.map(item => `<div class="item sb-item"><b>${esc(item.description)}</b><span>${esc(item.voucher || '—')} · ${money(item.amount)}</span></div>`).join('')}</div>
+          <p id="sbStatus" class="small muted" role="status"></p>
+          <div class="row-btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sbConfirm">Confirm</button></div>`);
+        let busy = false;
+        $('#sbConfirm', review).onclick = async event => {
+          if (busy) return;
+          busy = true; event.currentTarget.disabled = true;
+          say('Adding to the bill on Windows…');
+          try {
+            const result = await engine.sharedBillAdd(gid, led.id, [expenseId], opId);
+            toast(result.replayed ? 'Already on this bill — no change made.' : 'Added to the shared bill on Windows.');
+            closeSheet();
+          } catch (err) {
+            busy = false; event.currentTarget.disabled = false;
+            say(err.message || String(err));
+          }
+        };
+      } catch (err) { say(err.message || String(err)); }
+    }
+  } catch (err) { toast(err.message || String(err), true); closeSheet(); }
+}
 async function detail(id, r, led) {
   const detailRoute = route;
   led ??= await store.ledger(r.ledger_id);
@@ -538,11 +584,13 @@ async function detail(id, r, led) {
     <div class="qp-detail-actions">
     ${queued ? `<p role="status">${!['conflict','failed'].includes(queued.status)?(queued.error ? esc(queued.error) : 'Edit saved locally. Waiting for Windows confirmation.'):esc(queued.error)}</p>${!['conflict','failed'].includes(queued.status)?'':'<button class="btn" id="dDiscardEdit">Discard proposed edit</button>'}` : ''}
     ${mayEdit ? '<button class="btn" id="dCommittedEdit">Edit</button>' : ''}
+    ${r.confirmed && !queued ? '<button class="btn" id="dAddShared">Add to Shared Bill</button>' : ''}
     <div class="row-btns">${can ? '<button class="btn" id="dEdit">Edit</button><button class="btn danger" id="dDel">Delete</button>' : ''}
     ${mine && led.type === 'plot' && !mine.voucher && !mine.voucher_new && !['discarded', 'deleted_pc', 'conflict'].includes(mine.status) ? '<button class="btn" id="dV">Give voucher number</button>' : ''}
     ${mine && mine.status === 'missing' ? '<button class="btn primary" id="dResend">Send again</button>' : ''}${mine && ['missing', 'conflict'].includes(mine.status) ? '<button class="btn danger" id="dDiscard">Remove from phone</button>' : ''}
     <button class="btn" data-close style="margin-left:auto">Close</button></div></div>`);
   $('#dPcFiles',s)?.addEventListener('click', () => openComputerFiles(led.id,id));
+  $('#dAddShared',s)?.addEventListener('click', () => addToSharedBill(id, led));
   $$('[data-local-receipt]',s).forEach(button => button.onclick=async()=>{
     const f=fs[Number(button.dataset.localReceipt)], status=$('#dReceiptStatus',s);
     try { status.textContent='Opening receipt…'; await showReceiptPreview(f,await files.read(f.path),$('#dReceiptPreview',s)); status.textContent='Verified receipt'; }

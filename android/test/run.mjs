@@ -308,6 +308,53 @@ test('Windows 2.7.10 wire protocol and row fields have not drifted from the phon
   assert.equal(PROTOCOL, 1, 'phone protocol must stay 1');
   assert.match(a, /const CHUNK = 256 \* 1024/, 'phone receipt chunks must stay below the Windows limit');
 });
+test('Shared Bill from phone: sealed list/preview/add is metadata-only and replay-safe', async () => {
+  const lid = (await pc('POST', '/api/ledgers', { name: 'Phone shared bill plot', type: 'plot', opening: 0 })).data.id;
+  const ids = [];
+  for (const [d, a, v] of [['Bill item 1', 15000, 'SB1'], ['Bill item 2', 8500, 'SB2'], ['Forgotten item', 2750, 'SB3']])
+    ids.push((await pc('POST', '/api/expenses', { ledger_id: lid, date: '2026-11-20', description: d, amount: a, voucher: v, category: 'Material' })).data.id);
+  const gid = 'c'.repeat(32);
+  const created = await pc('POST', '/api/purchase-group/from-existing', { id: gid, ledger_id: lid, expense_ids: ids.slice(0, 2), voucher: 'SB-1' });
+  assert.equal(created.status, 200, JSON.stringify(created.data));
+  assert.equal((await sync()).ok, true, 'phone pulls the confirmed rows');
+  const shape = x => ({ id: x.id, voucher: x.voucher, description: x.description, amount: x.amount });
+  const before = (await pcLedger(lid)).items.map(shape);
+  assert.equal(before.length, 3);
+
+  const entry = await engine.sharedBillForEntry(ids[2]);
+  assert.equal(entry.ledger_id, lid);
+  assert.equal(entry.group, null, 'Windows confirms the forgotten entry is ungrouped');
+  assert.equal((await engine.sharedBillForEntry(ids[0])).group.id, gid, 'existing members stay grouped');
+  const list = await engine.sharedBillList(lid);
+  assert.equal(list.groups.length, 1);
+  assert.equal(list.groups[0].id, gid);
+  assert.equal(list.groups[0].item_count, 2);
+  assert.equal(list.groups[0].total, 23500);
+
+  const preview = (await engine.sharedBillPreview(gid, lid, [ids[2]])).preview;
+  assert.equal(preview.item_count, 3);
+  assert.equal(preview.total, 26250);
+  assert.deepEqual(preview.new_expense_ids, [ids[2]]);
+  assert.equal(preview.bill, null, 'no receipt is invented by the preview');
+  assert.deepEqual((await pcLedger(lid)).items.map(shape), before, 'preview wrote nothing');
+
+  const opId = 'd'.repeat(32);
+  const added = await engine.sharedBillAdd(gid, lid, [ids[2]], opId);
+  assert.equal(added.replayed, false);
+  assert.equal(added.group.item_count, 3);
+  const replay = await engine.sharedBillAdd(gid, lid, [ids[2]], opId);
+  assert.equal(replay.replayed, true, 'same op id returns the stored result');
+  assert.equal(replay.group.item_count, 3);
+  assert.deepEqual((await engine.sharedBillPreview(gid, lid, [ids[2]])).preview.new_expense_ids, [], 'no duplicate link');
+
+  assert.deepEqual((await pcLedger(lid)).items.map(shape), before, 'no row, voucher or amount changed on Windows');
+  const group = (await pc('GET', '/api/purchase-group/' + gid)).data;
+  assert.equal(group.item_count, 3);
+  assert.equal(group.total, 26250);
+  const same = (await engine.sharedBillPreview(gid, lid, [ids[0]])).preview;
+  assert.deepEqual(same.new_expense_ids, [], 'an existing member is a harmless replay, not a duplicate link');
+  assert.equal(same.replayed, true);
+});
 test('201 provisional voucher numbers reach Windows in bounded batches, none lost', async () => {
   const bulk = (await pc('POST', '/api/ledgers', { name: 'Voucher batch plot', type: 'plot', opening: 0 })).data.id;
   const ids = [];
