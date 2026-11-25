@@ -6,6 +6,7 @@
 **Base candidate:** `origin/main` `15c906e` (Windows 2.7.14, QP3 slice 1)  
 **Owner approval:** recorded in Issue #91 conversation (“approved”).  
 **Live data / installed app / original receipts / signing / publishing:** untouched.
+**Later same-branch work:** Android parity was added after desktop finish in commit `94a2516`; see `ANDROID_REPORT.md`.
 
 ## Verdict
 
