@@ -307,6 +307,88 @@ K.groupSelectedAsBill = async function(ids){
   };
 };
 
+/* ---------- Add one forgotten saved entry to an existing Shared Bill ---------- */
+function showAddExistingPreview(gid, item, preview){
+  const cash = K.money || (n => String(n));
+  const rows = (preview.items || []).map(x => `<tr${x.id === item.id ? ' data-new-item="1"' : ''}>
+      <td>${esc(x.description || '—')}${x.id === item.id ? ' <span class="att-shared">NEW</span>' : ''}</td>
+      <td>${esc(x.category || '—')}</td><td class="r money">${cash(x.amount)}</td></tr>`).join('');
+  const receipt = preview.bill
+    ? `<b>${esc(preview.bill.name)}</b> · ${size(preview.bill.size)} · unchanged`
+    : 'No receipt yet — unchanged';
+  const sheet = K.openSheet(`
+    <div class="sheet add-shared-bill-sheet" role="dialog" aria-modal="true" aria-labelledby="asbConfirmT">
+      <div class="sheet-head"><div><h2 id="asbConfirmT">Confirm Shared Bill Change</h2>
+        <div class="muted" style="font-size:13px;margin-top:3px">Adding 1 saved entry to ${esc(preview.voucher || 'One shared bill')}</div></div>
+        <button type="button" class="icon-btn" data-close aria-label="Close">${ico.x}</button></div>
+      <div class="sheet-body">
+        <div class="sb-original"><span class="muted">Only the Shared Bill list changes. Entries, vouchers, amounts, quantities and the original receipt stay exactly as they are — the register is not counted twice.</span></div>
+        <div class="sb-total"><div><div class="faint" style="font-size:12px">Updated group total</div>
+          <div class="vtotal money">${cash(preview.total || 0)}</div></div>
+          <span class="muted">${preview.item_count || 0} items after this change · no second expense was posted</span></div>
+        <div class="sb-items-head"><b>Entries after the change</b><span class="muted">the added entry is marked NEW</span></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Category</th><th class="r">Amount</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="3">No active items in this group.</td></tr>'}</tbody>
+          <tfoot><tr><td colspan="2">Group total</td><td class="r money">${cash(preview.total || 0)}</td></tr></tfoot></table></div>
+        <div class="sb-original"><b>Original receipt</b><div class="muted" style="font-size:13px;margin-top:3px">${receipt}</div></div>
+      </div>
+      <div class="sheet-foot"><span class="muted">Confirm creates no expense, payment or journal.</span><span class="spacer"></span>
+        <button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="asbConfirm">Confirm Add</button></div>
+    </div>`);
+  const confirm = $('#asbConfirm', sheet);
+  confirm.onclick = async () => {
+    confirm.disabled = true;
+    try {
+      await req('purchase-group/' + encodeURIComponent(gid) + '/add-existing',
+        {method: 'POST', body: JSON.stringify({ledger_id: K.S.led.id, expense_ids: [item.id]})});
+      K.closeSheet && K.closeSheet(); K.selClear && K.selClear(); K.refreshAtt && K.refreshAtt();
+      K.toast({text: 'Entry added to the shared bill', sub: 'Vouchers, amounts and the original receipt are unchanged'});
+      setTimeout(() => K.openSharedBill && K.openSharedBill(gid), 250);
+    } catch(e){ confirm.disabled = false; K.toast({text: e.message || 'Could not add this entry to the shared bill.', err: true}); }
+  };
+}
+
+K.addSelectedToSharedBill = async function(eid){
+  if (!K.S.led){ K.toast({text: 'Open a register first.', err: true}); return; }
+  const item = (K.S.items || []).find(x => x.id === eid);
+  if (!item){ K.toast({text: 'Refresh the register and select the entry again.', err: true}); return; }
+  if (item.shared_group && item.shared_group.id){ K.toast({text: 'This entry is already in a shared bill.'}); return; }
+  K.selClear && K.selClear();
+  const cash = K.money || (n => String(n)), day = K.fdate || (s => s);
+  let groups = [];
+  try { groups = (await req('purchase-groups?ledger=' + encodeURIComponent(K.S.led.id))).groups || []; }
+  catch(e){ K.toast({text: e.message || 'Could not load this register’s shared bills.', err: true}); return; }
+  if (!groups.length){ K.toast({text: 'No Shared Bill in this register yet', sub: 'Select two or more entries to create one first.'}); return; }
+  const opts = groups.map((g, i) => {
+    const receipt = g.bill ? g.bill.name : 'No receipt yet';
+    return `<label class="grp-opt"><input type="radio" name="asbGroup" value="${esc(g.id)}" ${i === 0 ? 'checked' : ''}>
+      <span><b>${esc(g.voucher || 'One shared bill')}</b><small>${esc(day(g.date))} · ${g.item_count} items · ${cash(g.total || 0)} · ${esc(receipt)}</small></span></label>`;
+  }).join('');
+  const sheet = K.openSheet(`
+    <div class="sheet add-shared-bill-sheet" role="dialog" aria-modal="true" aria-labelledby="asbPickT">
+      <div class="sheet-head"><div><h2 id="asbPickT">Add to Shared Bill</h2>
+        <div class="muted" style="font-size:13px;margin-top:3px">Choose an existing Shared Bill in this register</div></div>
+        <button type="button" class="icon-btn" data-close aria-label="Close">${ico.x}</button></div>
+      <div class="sheet-body">
+        <div class="sb-original"><span class="muted">This saved entry is only linked. Its amount, voucher, quantity and any receipt on it stay as they are.</span></div>
+        <div class="sb-items-head"><b>Choose the existing bill</b><span class="muted">${groups.length} in this register</span></div>
+        ${opts}
+      </div>
+      <div class="sheet-foot"><span class="muted">No expense, payment or journal is created.</span><span class="spacer"></span>
+        <button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="asbChoose">Preview Change</button></div>
+    </div>`);
+  $('#asbChoose', sheet).onclick = async () => {
+    const gid = $('input[name="asbGroup"]:checked', sheet)?.value;
+    if (!gid){ K.toast({text: 'Choose a Shared Bill first.', err: true}); return; }
+    const btn = $('#asbChoose', sheet); btn.disabled = true;
+    try {
+      const preview = await req('purchase-group/' + encodeURIComponent(gid) + '?ledger=' + encodeURIComponent(K.S.led.id) + '&preview_expense=' + encodeURIComponent(item.id));
+      K.closeSheet && K.closeSheet();
+      showAddExistingPreview(gid, item, preview);
+    } catch(e){ btn.disabled = false; K.toast({text: e.message || 'Could not prepare the preview.', err: true}); }
+  };
+};
+
 async function pickReceiptForGroup(gid, items){
   const atts = await receiptsFor(items);
   if (!atts.length){ K.toast({text: 'None of these items has a saved receipt yet. Add one to an item first.'}); return; }

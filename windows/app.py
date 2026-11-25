@@ -564,10 +564,15 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     gid=purchase_groups.for_expense(c,unquote(group_expense[1]))
     return self.send(200,{'group':purchase_groups.summary(c,gid) if gid else None})
+  if p=='/api/purchase-groups':
+   with connection() as c:return self.send(200,{'groups':purchase_groups.list_active_for_register(c,q.get('ledger',''))})
   group_read=re.fullmatch(r'/api/purchase-group/([^/]+)',p)
   if group_read:
+   preview=q.get('preview_expense')
    with connection() as c:
-    s=purchase_groups.summary(c,unquote(group_read[1]),include_deleted=q.get('include_deleted')=='1')
+    gid=unquote(group_read[1])
+    if preview:s=purchase_groups.preview_add(c,gid,q.get('ledger',''),[preview])
+    else:s=purchase_groups.summary(c,gid,include_deleted=q.get('include_deleted')=='1')
     if not s:raise KeyError('This purchase group no longer exists.')
     return self.send(200,s)
   if p.startswith('/api/expense/') and p.endswith('/attachments'):
@@ -1214,6 +1219,11 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/purchase-group/from-existing':
    d=self.body()
    with connection() as c:r=purchase_groups.group_existing(c,d,self.source())
+   return self.send(200,r)
+  add_group=re.fullmatch(r'/api/purchase-group/([^/]+)/add-existing',p)
+  if add_group:
+   d=self.body()
+   with connection() as c:r=purchase_groups.add_existing_member(c,unquote(add_group[1]),d,self.source())
    return self.send(200,r)
   reuse_group=re.fullmatch(r'/api/purchase-group/([^/]+)/reuse-bill',p)
   if reuse_group:
