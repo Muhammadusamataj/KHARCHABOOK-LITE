@@ -392,6 +392,7 @@ function quickAddForm(){
       <div class="field"><label for="qaDate">Date</label><input class="input" type="date" id="qaDate" name="date" value="${defaultDate()}"></div>
     </div>
     <div class="amount-preview" id="qaPrev"></div>
+    <div class="field"><label for="qaNote">Note (optional)</label><textarea class="input" id="qaNote" name="note" rows="2" maxlength="1000" placeholder="Not printed in reports"></textarea></div>
     <div class="qa-foot"><button type="button" class="btn plain sm" data-action="qa-more">More details…</button><button class="btn primary" type="submit">${I.plus} Add</button></div>
   </form>`;
 }
@@ -407,13 +408,14 @@ function bindQuickAdd(){
   f.onsubmit = async e => {
     e.preventDefault();
     if (busy) return;                       // a second Enter while saving must not add a duplicate
-    const description = desc.value.trim(); const amount = parseAmount(amt.value);
+    const description = desc.value.trim(); const amount = parseAmount(amt.value); const note = $('#qaNote').value.trim();
     if (!description){ desc.classList.add('invalid'); desc.focus(); toast({text:'Add a description', err:true}); return; }
+    if (note.length > 1000){ toast({text:'Note must be 1000 characters or fewer', err:true}); return; }
     if (amount == null || Number.isNaN(amount) || amount < 0){ amt.classList.add('invalid'); amt.focus(); toast({text:'Enter a valid amount', err:true}); return; }
     const meta = S.meta[led.value];
     const hit = picked && picked.label === description ? picked : meta?.suggestions.find(s => s.description.toLowerCase() === description.toLowerCase());
     const pc = hit ? parseCat(hit.category ? hit.category + (hit.subcategory ? ' › ' + hit.subcategory : '') : '') : {category: suggestCat(description, led.value), subcategory: ''};
-    const body = {ledger_id: led.value, date: $('#qaDate').value || today(), description, amount, category: pc.category, subcategory: pc.subcategory, qty: 1, voucher: '', direction: 'expense'};
+    const body = {ledger_id: led.value, date: $('#qaDate').value || today(), description, note, amount, category: pc.category, subcategory: pc.subcategory, qty: 1, voucher: '', direction: 'expense'};
     busy = true;
     try { if (await saveExpense(body, null, {stay: true})) setLastDate(body.date); } finally { busy = false; }
   };
@@ -496,7 +498,7 @@ async function viewLedger(r){
   <section class="card qp-entries-workspace">
     <div class="qp-entries-heading"><h2>Entries</h2></div>
     <div class="toolbar qp-register-filters">
-      <div class="search">${I.search}<input class="input" id="q" type="search" placeholder="Search description, date, voucher or amount" value="${esc(f.q || '')}" aria-label="Search entries" title="Search the whole register. Several words: all must match (gera material). Comma: either one (gera, gaira). A number finds that exact amount. For a numeric voucher, use voucher:123."><span class="kbd">/</span></div>
+      <div class="search">${I.search}<input class="input" id="q" type="search" placeholder="Search description, note, date, voucher or amount" value="${esc(f.q || '')}" aria-label="Search entries" title="Search the whole register. Several words: all must match (gera material). Comma: either one (gera, gaira). A number finds that exact amount. For a numeric voucher, use voucher:123."><span class="kbd">/</span></div>
       <div class="range"><input class="input" type="date" id="from" value="${esc(f.from || '')}" aria-label="From date"><span class="faint">–</span><input class="input" type="date" id="to" value="${esc(f.to || '')}" aria-label="To date"></div>
       <select class="input" id="added" aria-label="Entry creation date">${Object.entries(ADDED_LABELS).map(([value,label]) => `<option value="${value}" ${(f.added || '') === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
       <select class="input" id="entryType" aria-label="Entry type"><option value="" ${!f.direction?'selected':''}>All types</option><option value="expense" ${f.direction==='expense'?'selected':''}>Expenses</option><option value="adjustment" ${f.direction==='adjustment'?'selected':''}>Adjustments</option></select>
@@ -773,7 +775,7 @@ function searchMatcher(raw){
     return (x, t) => words.every(w => t.includes(w));
   });
   return x => {
-    const t = [x.description, x.voucher, x.category, x.subcategory, x.date, dmy(x.date), ...Object.values(x.supplier || {})].join(' ').toLowerCase();
+    const t = [x.description, x.note, x.voucher, x.category, x.subcategory, x.date, dmy(x.date), ...Object.values(x.supplier || {})].join(' ').toLowerCase();
     return tests.some(f => f(x, t));
   };
 }
@@ -967,7 +969,7 @@ function flushDeletes(){ for (const [id, p] of S.pending){ clearTimeout(p.timer)
 window.addEventListener('pagehide', flushDeletes);
 async function duplicateItem(id){
   const x = itemById(id); if (!x) return;
-  await saveExpense({ledger_id: S.led.id, date: x.date, voucher: x.voucher, description: x.description, category: x.category, subcategory: x.subcategory || '', qty: x.qty, rate: x.rate, rate_basis: x.rate_basis, amount: x.amount, discount: x.discount || null, direction: x.direction}, null, {stay: true, label: 'Duplicated'});
+  await saveExpense({ledger_id: S.led.id, date: x.date, voucher: x.voucher, description: x.description, note: x.note || '', category: x.category, subcategory: x.subcategory || '', qty: x.qty, rate: x.rate, rate_basis: x.rate_basis, amount: x.amount, discount: x.discount || null, direction: x.direction}, null, {stay: true, label: 'Duplicated'});
 }
 
 /* ---------- Expense sheet ---------- */
@@ -1131,7 +1133,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   let draft = !edit && !prefill ? store.get('draft', null) : null;
   if (draft && (!draft.at || Date.now() - draft.at > 7 * 86400e3 || !findLedger(draft.ledger_id))){ store.set('draft', null); draft = null; }
   if (draft) lid = draft.ledger_id;
-  const v = item ? {...item, category: catLabel(item.category, item.subcategory)} : draft ? {date: draft.date || defaultDate(), voucher: draft.voucher || '', description: draft.description || '', category: draft.category || '', qty: parseQty(draft.qty).qty || 1, unit: parseQty(draft.qty).unit, rate: draft.rate || '', amount: draft.amount || '', direction: draft.direction || 'expense', plot_acquisition: draft.plot_acquisition, supplier: draft.supplier, rate_basis: draft.rate_basis} : {date: defaultDate(), voucher: '', description: '', category: '', qty: 1, rate: '', amount: '', direction: 'expense', ...(prefill || {})};
+  const v = item ? {...item, category: catLabel(item.category, item.subcategory)} : draft ? {date: draft.date || defaultDate(), voucher: draft.voucher || '', description: draft.description || '', category: draft.category || '', qty: parseQty(draft.qty).qty || 1, unit: parseQty(draft.qty).unit, rate: draft.rate || '', amount: draft.amount || '', direction: draft.direction || 'expense', plot_acquisition: draft.plot_acquisition, supplier: draft.supplier, rate_basis: draft.rate_basis, note: draft.note || ''} : {date: defaultDate(), voucher: '', description: '', category: '', qty: 1, rate: '', amount: '', direction: 'expense', note: '', ...(prefill || {})};
   const html = `
   <form class="sheet qp-expense-sheet" id="exForm" novalidate autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="exTitle">
     <div class="sheet-head qp-expense-sheet-head"><div><h2 id="exTitle">${edit ? 'Edit Expense' : 'New Expense'}</h2>${edit ? '' : '<div class="qp-expense-lede">Enter the essentials. Add voucher, quantity or bill details when needed.</div>'}
@@ -1156,8 +1158,9 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
         <div class="field qp-paid-new" id="exPaidNewF" hidden><input class="input" id="exPaidNew" maxlength="120" placeholder="e.g. Meezan Bank"><button type="button" class="btn sm" id="exPaidNewSave">Add</button></div>
         <div class="hint" id="exPaidHint"></div></div>` : ''}
       <div class="c6" id="exAtt"></div>
-      <details class="c6 qp-expense-more" id="exMore"><summary>Voucher, quantity, rate &amp; discount <span class="faint">(optional)</span></summary><div class="form-grid">
+      <details class="c6 qp-expense-more" id="exMore"><summary>Voucher, note, quantity, rate &amp; discount <span class="faint">(optional)</span></summary><div class="form-grid">
       <div class="field c2" id="exVchF"><label for="exVch">Voucher</label><input class="input" id="exVch" name="voucher" maxlength="60" placeholder="Optional" value="${esc(v.voucher)}"></div>
+      <div class="field c6" id="exNoteF"><label for="exNote">Note</label><textarea class="input" id="exNote" name="note" rows="2" maxlength="1000" placeholder="Optional note (not printed in reports)">${esc(v.note || '')}</textarea></div>
       <div class="field c1" id="exQtyF"><label for="exQty">Qty</label><input class="input" id="exQty" name="qty" value="${esc(draft ? draft.qty : qtyUnitFmt(v.qty, v.unit))}" title="Quantity with an optional unit, e.g. 50 bags" aria-label="Quantity with an optional unit"></div>
       <div class="field c1" id="exRateF"><label for="exRate">Rate</label><input class="input money" id="exRate" name="rate" inputmode="decimal" placeholder="—" value="${v.rate !== null && v.rate !== undefined ? esc(v.rate) : ''}" title="Qty × Rate fills the amount"></div>
       <div class="field c2" id="exBasisF"><label for="exBasis">Rate basis</label><input class="input" id="exBasis" list="exBasisOptions" inputmode="numeric" placeholder="Per 1 item" value="${esc(v.rate_basis ?? '')}"><datalist id="exBasisOptions"><option value="1"><option value="10"><option value="100"><option value="1000"></datalist><small>Items covered by the quoted rate</small></div>
@@ -1294,7 +1297,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   let saved = false;
   if (!edit) sheet._onClose = () => {
     if (saved) return;
-    const d = {ledger_id: lid, description: F('exDesc').value.trim(), amount: F('exAmt').value.trim(), category: F('exCat').value.trim(), date: F('exDate').value, voucher: F('exVch').value.trim(), qty: F('exQty').value, rate: F('exRate').value, rate_basis: F('exBasis').value, direction: dir, plot_acquisition: F('exPlotCost').checked, discount: {mode:F('exDiscountMode').value,value:F('exDiscountValue').value}, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), at: Date.now()};
+    const d = {ledger_id: lid, description: F('exDesc').value.trim(), amount: F('exAmt').value.trim(), category: F('exCat').value.trim(), date: F('exDate').value, voucher: F('exVch').value.trim(), note: F('exNote').value.trim(), qty: F('exQty').value, rate: F('exRate').value, rate_basis: F('exBasis').value, direction: dir, plot_acquisition: F('exPlotCost').checked, discount: {mode:F('exDiscountMode').value,value:F('exDiscountValue').value}, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), at: Date.now()};
     store.set('draft', d.description || d.amount ? d : null);
   };
   let dir = v.direction || 'expense', catTouched = !!v.category;
@@ -1316,7 +1319,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     }
   };
   if (dir === 'adjustment') setDirection('adjustment');   // drafts/templates that open as adjustment start in the safe paid state
-  F('exDraftX') && (F('exDraftX').onclick = () => { store.set('draft', null); F('exDraft').remove(); ['exDesc','exAmt','exCat','exVch','exRate','exBasis'].forEach(id => F(id).value = ''); automaticVoucher = null; voucherTouched = true; F('exQty').value = '1'; clearSupplierFields(); setDirection('expense'); F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); F('exDate').value = defaultDate(); F('exDesc').focus(); });
+  F('exDraftX') && (F('exDraftX').onclick = () => { store.set('draft', null); F('exDraft').remove(); ['exDesc','exAmt','exCat','exVch','exNote','exRate','exBasis'].forEach(id => F(id).value = ''); automaticVoucher = null; voucherTouched = true; F('exQty').value = '1'; clearSupplierFields(); setDirection('expense'); F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); F('exDate').value = defaultDate(); F('exDesc').focus(); });
   const voucher = F('exVch');
   voucher.addEventListener('input', () => { automaticVoucher = null; voucherTouched = true; });
   const setLedger = async () => {
@@ -1539,8 +1542,9 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     return null;
   };
   const collect = () => {
-    const description = F('exDesc').value.trim(); const gross = parseAmount(F('exAmt').value); const pq = parseQty(F('exQty').value), qty = pq.qty || 1;
+    const description = F('exDesc').value.trim(); const note = F('exNote').value.trim(); const gross = parseAmount(F('exAmt').value); const pq = parseQty(F('exQty').value), qty = pq.qty || 1;
     if (!description) return fieldError('exDesc', 'Add a description, e.g. Cement 50 bags.');
+    if (note.length > 1000) return fieldError('exNote', 'Note must be 1000 characters or fewer.');
     if (findLedger(lid)?.type === 'plot' && pq.bad) return fieldError('exQty', 'Quantity should be a number, optionally with a unit, e.g. 50 bags.');
     if (gross == null || Number.isNaN(gross) || gross < 0) return fieldError('exAmt', 'Enter the amount in rupees, e.g. 25000 (you can also type 50*500).');
     let calculated;
@@ -1554,7 +1558,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if(rate!==null&&(!Number.isFinite(rate)||rate<0))return fieldError('exRate','Enter a valid non-negative rate, or leave it blank.');
     let rate_basis;
     try { rate_basis=plotL?KBRateBasis.readBasis(F('exBasis').value):null; if(rate_basis!==null && rate===null)throw Error('Enter the quoted rate.'); if(rate_basis!==null && (!edit || qty!==v.qty || rate!==v.rate || rate_basis!==v.rate_basis || gross!==(v.discount?.gross??v.amount)) && gross!==KBRateBasis.purchaseGross(qty,rate,rate_basis))throw Error('Gross must match quantity × quoted rate ÷ rate basis. Clear the basis to record a manual amount.'); if((!edit || qty!==v.qty || rate!==v.rate || rate_basis!==(v.rate_basis??null) || amount!==v.amount) && !KBRateBasis.reviewAmount(qty,rate,rate_basis,amount,acceptedAmounts,money))return null; } catch(err){toast({text:err.message,err:true});return null;}
-    return {rate_basis, ledger_id: lid, date: F('exDate').value, voucher: F('exVch').value.trim(), description, category: pc.category, subcategory: pc.subcategory, qty: plotL ? qty : 1, unit: plotL ? pq.unit : '', rate, amount, discount:calculated.details, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), direction: dir, plot_acquisition: plotL && F('exPlotCost').checked, party_id:!edit ? (F('exPartyPick')?.value || '') : '', account_id:!edit ? (F('exAccountPick')?.value || '') : '',
+    return {rate_basis, ledger_id: lid, date: F('exDate').value, voucher: F('exVch').value.trim(), description, note, category: pc.category, subcategory: pc.subcategory, qty: plotL ? qty : 1, unit: plotL ? pq.unit : '', rate, amount, discount:calculated.details, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), direction: dir, plot_acquisition: plotL && F('exPlotCost').checked, party_id:!edit ? (F('exPartyPick')?.value || '') : '', account_id:!edit ? (F('exAccountPick')?.value || '') : '',
       ...(F('exPaidFrom') && F('exPaidFrom').value !== '__new' && (edit || F('exPaidFrom').value) ? {paid_from: F('exPaidFrom').value} : {})};
   };
   const payMode = () => F('exPayMode')?.querySelector('button[aria-pressed="true"]')?.dataset.v || 'paid';
@@ -1597,7 +1601,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if (!ok) return;
     saved = true; if (!edit) store.set('draft', null); setLastDate(body.date); rememberLedger(lid);
     if (again){
-      F('exDesc').value = ''; F('exAmt').value = ''; F('exAmt').placeholder = '0'; F('exCat').value = ''; F('exCat').placeholder = 'Miscellaneous'; F('exCatHint').textContent = ''; F('exQty').value = '1'; F('exRate').value = ''; F('exBasis').value=''; acceptedAmounts.clear(); catTouched = false; amtTouched = false; amtPrev();
+      F('exDesc').value = ''; F('exAmt').value = ''; F('exAmt').placeholder = '0'; F('exCat').value = ''; F('exCat').placeholder = 'Miscellaneous'; F('exCatHint').textContent = ''; F('exNote').value = ''; F('exQty').value = '1'; F('exRate').value = ''; F('exBasis').value=''; acceptedAmounts.clear(); catTouched = false; amtTouched = false; amtPrev();
       setDirection('expense'); setPayMode('paid'); if (F('exPayNow')) F('exPayNow').value = '';
       clearSupplierFields();
       suppliersByLedger.delete(body.ledger_id);
@@ -2378,10 +2382,10 @@ async function openEntryPreview(item){
       try { shared=await api('purchase-group/'+encodeURIComponent(item.shared_group.id)); } catch(err){}
     }
     const details=item.supplier||{};
-    const fields=[['Supplier',details.name],['Contact',details.contact],['Mobile',details.mobile],
+    const fields=[['Note',item.note],['Supplier',details.name],['Contact',details.contact],['Mobile',details.mobile],
       ['WhatsApp',details.whatsapp],['Market / location',details.market],['Address',details.address],
       ['Purchase notes',details.notes]];
-    const detailRow=(label,value)=>`<div class="qp-preview-kv"><dt>${esc(label)}</dt><dd>${esc(value==null||value===''?'—':value)}</dd></div>`;
+    const detailRow=(label,value)=>`<div class="qp-preview-kv"><dt>${esc(label)}</dt><dd style="white-space:pre-line">${esc(value==null||value===''?'—':value)}</dd></div>`;
     const historyRows=history.items.length ? history.items.map(e=>`
       <li class="qp-preview-history-item">
         <span class="qp-preview-history-dot" aria-hidden="true"></span>
@@ -2496,7 +2500,7 @@ document.addEventListener('click', async e => {
     else if (act === 'keep-samples'){ await api('sample/keep', {method:'POST'}); await loadLedgers(); toast({text:'Kept as your records'}); render(); }
     else if (act === 'show-all'){ S.showAll = true; paintTable(); }
     else if (act === 'retry') render();
-    else if (act === 'qa-more'){ const f = $('#qaForm'); openExpense({ledgerId: $('#qaLedger').value, prefill: {description: $('#qaDesc').value, amount: $('#qaAmt').value, date: $('#qaDate').value}}); f && f.reset(); }
+    else if (act === 'qa-more'){ const f = $('#qaForm'); openExpense({ledgerId: $('#qaLedger').value, prefill: {description: $('#qaDesc').value, amount: $('#qaAmt').value, date: $('#qaDate').value, note: $('#qaNote')?.value || ''}}); f && f.reset(); }
     else if (act === 'export-menu'){
       const m = openMenu(a, S.ledgers.map(l => `<div class="mh">${esc(l.name)}</div><button class="mi" data-x="${esc(l.id)}">${I.table}Excel (original format)</button><button class="mi" data-p="${esc(l.id)}">${I.pdf}PDF statement</button>`).join('<div class="sep"></div>'));
       m.onclick = ev => { const b = ev.target.closest('.mi'); if (!b) return; closeMenu(); b.dataset.x ? exportXlsx(b.dataset.x) : exportPdf(b.dataset.p); };

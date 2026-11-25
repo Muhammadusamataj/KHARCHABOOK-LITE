@@ -274,7 +274,7 @@ function openRestoreSheet(res){
   const regRows = (inf.registers || []).map(r => { const m = plan ? plan.registers.find(x => x.id === r.id) : null;
     const badge = !m ? '' : m.match === 'new' ? '<span class="tag plot">New</span>' : m.match === 'name' ? `<span class="tag">Matches “${esc(m.target_name)}”</span>` : m.match === 'deleted_here' ? '<span class="tag warn">Deleted here</span>' : '<span class="tag">Already here</span>';
     return `<div class="mini-row"><span>${esc(r.name)}</span><span class="faint">${plural(r.n, 'entry', 'entries')} · ${money(+r.opening + +r.total)}${r.first_date ? ' · ' + esc(fdateShort(r.first_date)) + ' – ' + esc(fdateShort(r.last_date)) : ''}</span>${badge}</div>`; }).join('');
-  const FL = {date:'date', voucher:'voucher', description:'description', category:'category', subcategory:'subcategory', qty:'qty', rate:'rate', amount:'amount', direction:'type', register:'register'};
+  const FL = {date:'date', voucher:'voucher', description:'description', category:'category', subcategory:'subcategory', qty:'qty', rate:'rate', amount:'amount', direction:'type', note:'note', register:'register'};
   const show = (x, f) => f === 'amount' || f === 'rate' ? money(x[f]) : f === 'date' ? fdateShort(x[f]) : esc(x[f] ?? '');
   const conflictList = plan && plan.samples.conflict.length ? `<details class="conflicts" open><summary>${plural(c.conflict, 'entry was', 'entries were')} changed on both computers — choose which to keep</summary>
     <div class="cf-list">${plan.samples.conflict.map(x => `<div class="cf" data-cf="${esc(x.id)}"><div class="cf-t">${esc(x.mine.description)} <span class="faint">· ${(x.fields || []).map(f => FL[f] || f).join(', ')} differ</span></div>

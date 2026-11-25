@@ -19,6 +19,7 @@ const MESSAGES = {
   unknown_device: 'The computer does not recognise this phone. Pair again to continue.',
   disabled: 'Phone access is turned off on the computer.',
   protocol: 'This app and the computer need the same KharchaBook version. Update both before syncing.',
+  note: 'Update Windows to save notes. Nothing was sent or lost.',
   wrong_computer: 'A different KharchaBook computer answered. Sync was stopped.',
   bad_reply: 'The reply from the computer could not be verified.',
 };
@@ -229,8 +230,8 @@ export class SyncEngine {
     const rows=await db.query("SELECT l.* FROM local l LEFT JOIN relay_outbox o ON o.id=l.op_id WHERE l.status='pending' AND (o.status IS NULL OR o.status='pending') ORDER BY l.created_at,l.rowid LIMIT 40",[]);
     for (const r of rows) {
       await db.run('UPDATE local SET sent=1 WHERE id=?',[r.id]);
-      const {id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at}=r;
-      await client.enqueue({op_id:r.op_id,kind:'create',expense:{id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,group:r.grp}});
+      const {id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,note}=r;
+      await client.enqueue({op_id:r.op_id,kind:'create',expense:{id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,note:note||'',group:r.grp}});
     }
     const edits=await db.query("SELECT e.* FROM committed_edits e LEFT JOIN relay_outbox o ON o.id=e.op_id WHERE e.status='pending' AND (o.status IS NULL OR o.status='pending') ORDER BY e.rowid LIMIT 40",[]);
     for (const e of edits) {
@@ -271,6 +272,7 @@ export class SyncEngine {
       const hello = await this.connect();
       connected=true;
       await s.setMeta('register_edits', hello.register_edits === true);
+      await s.setMeta('note_support', hello.note === true);
       const epoch = await s.meta('epoch');
       if (epoch != null && hello.epoch !== epoch) {
         await s.setMeta('epoch_notice', 'The computer’s data was restored from a backup. Entries from this phone that are missing there are listed for review.');
@@ -285,8 +287,9 @@ export class SyncEngine {
         if (!batch.length) break;
         step(`Sending entries…`);
         if(!hello.rate_basis && batch.some(r=>r.rate_basis!=null))throw new SyncStop('rate_basis','Update Windows to sync entries with a rate basis. Entries remain on this phone.');
+        if(!hello.note && batch.some(r=>(r.note||'')!==''))throw new SyncStop('note','Update Windows to save notes. Entries remain on this phone.');
         await db.batch(batch.map(r => ['UPDATE local SET sent=1 WHERE id=?', [r.id]]));
-        const res = await this.call('push', { ops: batch.map(r => ({ op_id: r.op_id, kind: 'create', expense: { id: r.id, ledger_id: r.ledger_id, date: r.date, voucher: r.voucher, description: r.description, category: r.category, subcategory: r.subcategory, qty: r.qty, rate: r.rate, rate_basis: r.rate_basis, unit: r.unit, amount: r.amount, direction: r.direction, group: r.grp, created_at: r.created_at } })) });
+        const res = await this.call('push', { ops: batch.map(r => ({ op_id: r.op_id, kind: 'create', expense: { id: r.id, ledger_id: r.ledger_id, date: r.date, voucher: r.voucher, description: r.description, category: r.category, subcategory: r.subcategory, qty: r.qty, rate: r.rate, rate_basis: r.rate_basis, unit: r.unit, amount: r.amount, direction: r.direction, group: r.grp, created_at: r.created_at, note: r.note || '' } })) });
         await db.batch(res.results.map(x => x.status === 'ok' ? [`UPDATE local SET status='synced', error='', synced_at=? WHERE op_id=?`, [nowIso(), x.op_id]]
           : x.status === 'conflict' ? [`UPDATE local SET status='conflict', error=? WHERE op_id=?`, [x.error || 'Conflict', x.op_id]]
           : [`UPDATE local SET status='failed', sent=0, error=? WHERE op_id=?`, [x.error || 'Not accepted', x.op_id]]));
@@ -306,11 +309,15 @@ export class SyncEngine {
         } else if (edits.length<PUSH_BATCH) edits.push(edit);
       }
       if(!hello.rate_basis && edits.some(e=>Object.hasOwn(JSON.parse(e.patch),'rate_basis')))throw new SyncStop('rate_basis','Update Windows to sync edits with a rate basis. Edits remain on this phone.');
+      if(!hello.note && edits.some(e=>!!JSON.parse(e.patch).note))throw new SyncStop('note','Update Windows to save notes. Edits remain on this phone.');
       if (edits.length) {
+        const noteCapable=hello.note===true;
         const ops=edits.map(row=>{
           const baseline=JSON.parse(row.baseline);
+          const patch=JSON.parse(row.patch);
+          if(!noteCapable && !patch.note)delete patch.note;   // old Windows rejects unknown edit fields
           return {op_id:row.op_id,kind:baseline.registerEdit?'edit_register':'edit',id:row.id,revision:baseline.revision,
-            epoch:baseline.epoch,baseline,patch:JSON.parse(row.patch)};
+            epoch:baseline.epoch,baseline,patch};
         });
         const reply=await this.call('push',{ops});
         if (reply.results.length!==edits.length || edits.some(r=>!reply.results.some(x=>x.op_id===r.op_id))) throw new Error('Incomplete edit confirmation.');
@@ -384,7 +391,7 @@ export class SyncEngine {
     for (const old of await this.store.db.query('SELECT id FROM ledgers', [])) if (!ids.includes(old.id)) { st.push(['DELETE FROM rows WHERE ledger_id=?', [old.id]]); st.push(['DELETE FROM ledgers WHERE id=?', [old.id]]); st.push(['DELETE FROM vouchers WHERE ledger_id=?', [old.id]]); }
     for (const [lid, rows] of Object.entries(p.changed || {})) {
       st.push(['DELETE FROM rows WHERE ledger_id=?', [lid]]);
-      rows.forEach((r, i) => st.push(['INSERT OR REPLACE INTO rows(id,ledger_id,seq,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,updated_at,att,revision,rate_basis) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [r.id, lid, i, r.date, r.voucher || '', r.description, r.category || '', r.subcategory || '', r.qty, r.rate, r.unit || '', r.amount, r.direction, r.created_at, r.updated_at, r.att || 0, r.revision ?? null, r.rate_basis ?? null]]));
+      rows.forEach((r, i) => st.push(['INSERT OR REPLACE INTO rows(id,ledger_id,seq,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,updated_at,att,revision,rate_basis,note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [r.id, lid, i, r.date, r.voucher || '', r.description, r.category || '', r.subcategory || '', r.qty, r.rate, r.unit || '', r.amount, r.direction, r.created_at, r.updated_at, r.att || 0, r.revision ?? null, r.rate_basis ?? null, r.note || '']]));
     }
     st.push(['DELETE FROM vouchers', []]);
     for (const [lid, list] of Object.entries(p.vouchers || {})) for (const v of list) st.push(['INSERT OR IGNORE INTO vouchers(ledger_id,voucher) VALUES (?,?)', [lid, v]]);
