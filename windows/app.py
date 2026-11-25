@@ -15,7 +15,7 @@ import store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,t
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.19'
+VERSION='2.7.20'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -166,7 +166,7 @@ AUTO=BACKUP   # name used by older code paths
 UPD={'state':'idle','error':None,'release':None,'progress':0,'staged':None,'checked_at':None}
 
 def update_cfg():
- u={'source':'folder','folder':None,'url':'','channel':'stable','auto_check':True,'last_sequence':0,**(load_settings().get('updates') or {})}
+ u={'source':'folder','folder':None,'url':'','channel':'stable','auto_check':True,'auto_download':True,'last_sequence':0,**(load_settings().get('updates') or {})}
  return u
 
 def setup():
@@ -1032,7 +1032,7 @@ class Handler(BaseHTTPRequestHandler):
   ups=[b for b in backup.list_backups([('safety',str(SAFETY))]) if 'update' in b['name'].lower() or 'upgrade' in b['name'].lower()][:5]
   cfg=update_cfg()
   return {'version':VERSION,'previous':pv if pv and pv!=VERSION else None,'can_rollback':bool(FROZEN and os.name=='nt' and pv and pv!=VERSION),
-          'install_dir':str(INSTALL_DIR),'pre_update_backups':ups,'config':{k:cfg[k] for k in('source','folder','url','channel','auto_check')},
+          'install_dir':str(INSTALL_DIR),'pre_update_backups':ups,'config':{k:cfg[k] for k in('source','folder','url','channel','auto_check','auto_download')},
           'status':{k:UPD[k] for k in('state','error','release','progress','checked_at')},'can_install':bool(FROZEN and os.name=='nt'),
           'schema':store.SCHEMA_VERSION}
 
@@ -1941,6 +1941,7 @@ class Handler(BaseHTTPRequestHandler):
     if d['channel'] not in updates.CHANNELS:raise store.Invalid('Unknown channel.')
     cfg['channel']=d['channel']
    if 'auto_check' in d:cfg['auto_check']=bool(d['auto_check'])
+   if 'auto_download' in d:cfg['auto_download']=bool(d['auto_download'])
    if 'source' in d:
     if d['source'] not in('folder','https'):raise store.Invalid('Unknown update source.')
     cfg['source']=d['source']
@@ -2230,24 +2231,33 @@ def check_updates(manual=False):
 def download_update():
  rel=UPD.get('release')
  if not rel:return
- UPD.update(state='staging',progress=0,error=None)
+ UPD.update(state='staging',progress=0,error=None,download_failed=False)
  try:
   prov=updates.make_provider(update_cfg())
   def prog(done,total):UPD['progress']=int(done*100/(total or rel['size'] or 1))
   path=updates.stage(prov,rel,UPDATES_DIR,prog)
   UPD.update(state='ready',staged=str(path),progress=100)
- except updates.UpdateError as e:UPD.update(state='error',error=str(e))
- except Exception as e:UPD.update(state='error',error='Download failed: '+str(e)[:120]);log(f'update download: {e!r}')
+ except updates.UpdateError as e:UPD.update(state='error',error=str(e),download_failed=True)
+ except Exception as e:UPD.update(state='error',error='Download failed: '+str(e)[:120],download_failed=True);log(f'update download: {e!r}')
+
+def auto_update_step(now=None):
+ """One pass of the background updater: check once a day, then (2.7.20) download a found update so it is
+ ready to install. A failed download is retried on the next pass (hourly). Never installs."""
+ cfg=update_cfg();now=now or datetime.datetime.now()
+ if not cfg.get('auto_check',True):return
+ try:
+  last=datetime.datetime.fromisoformat(cfg.get('last_check')) if cfg.get('last_check') else None
+ except Exception:last=None
+ if UPD['state'] in('idle','uptodate','error') and not UPD.get('download_failed') and (not last or (now-last).total_seconds()>20*3600):
+  check_updates()
+ if cfg.get('auto_download',True) and UPD.get('release') and (UPD['state']=='available' or (UPD['state']=='error' and UPD.get('download_failed'))):
+  download_update()
 
 def update_loop(stop):
  stop.wait(60)
  while not stop.is_set():
-  cfg=update_cfg()
-  try:
-   last=datetime.datetime.fromisoformat(cfg.get('last_check')) if cfg.get('last_check') else None
-  except Exception:last=None
-  if cfg.get('auto_check',True) and UPD['state'] in('idle','uptodate','error') and (not last or (datetime.datetime.now()-last).total_seconds()>20*3600):
-   check_updates()
+  try:auto_update_step()
+  except Exception as e:log(f'auto update: {e!r}')
   stop.wait(3600)
 
 def relay_loop(stop):

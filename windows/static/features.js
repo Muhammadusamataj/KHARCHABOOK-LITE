@@ -647,6 +647,7 @@ SECTION.updates = {
       srow('Channel', 'Stable is recommended. Beta gets new versions earlier for testing.', `<div class="seg" id="upCh" role="group" aria-label="Update channel"><button type="button" data-v="stable" aria-pressed="${cfg.channel !== 'beta'}">Stable</button><button type="button" data-v="beta" aria-pressed="${cfg.channel === 'beta'}">Beta</button></div>`) +
       srow('Get updates from', cfg.source === 'https' ? esc(cfg.url || 'Not set') : esc(cfg.folder || 'No folder chosen'), `<span class="actions"><button class="btn sm" id="upFolder">${cfg.source === 'https' ? 'Use a Folder…' : (cfg.folder ? 'Change…' : 'Choose Folder…')}</button><button class="btn sm" id="upUrl">Web Address…</button></span>`) +
       srow('Check automatically', 'Once a day while KharchaBook is open. Works offline — it simply waits.', `<button class="switch" role="switch" id="upAuto" aria-checked="${cfg.auto_check !== false}" aria-label="Check automatically"></button>`) +
+      srow('Download automatically', cfg.auto_check === false ? 'Turn on “Check automatically” first.' : 'A new version is downloaded and verified in the background, so it is ready to install. Installing still waits for you, and your data is backed up first.', `<button class="switch" role="switch" id="upAutoDl" aria-checked="${cfg.auto_check !== false && cfg.auto_download !== false}" aria-label="Download automatically" ${cfg.auto_check === false ? 'disabled' : ''}></button>`) +
       `<div class="settings-row"><span class="spacer"></span><button class="btn" id="upCheck" ${srcSet ? '' : 'disabled'}>Check for Updates</button></div>`,
       'Only updates signed by the KharchaBook publisher are accepted, and only newer versions. Before installing, your data is backed up and checked; if anything goes wrong, KharchaBook re-opens on the current version.')}
     ${u.previous ? group('Go back', srow(`Go back to version ${esc(u.previous)}`, 'If something doesn’t feel right after an update. Your data stays as it is now.', `<button class="btn sm" id="abRollback">Go Back…</button>`)) : ''}`;
@@ -658,6 +659,7 @@ SECTION.updates = {
     $('#upCheck')?.addEventListener('click', check); $('#upCheck2')?.addEventListener('click', check);
     $('#upCh').addEventListener('click', e => { const b = e.target.closest('button'); if (b) cfg({channel: b.dataset.v}); });
     $('#upAuto').onclick = e => cfg({auto_check: e.currentTarget.getAttribute('aria-checked') !== 'true'});
+    $('#upAutoDl').onclick = e => cfg({auto_download: e.currentTarget.getAttribute('aria-checked') !== 'true'});
     $('#upFolder').onclick = async () => { let p = null; try { p = (await api('pick-folder', {method:'POST', body: JSON.stringify({title: 'Choose the KharchaBook update folder'})})).path; } catch(e){}
       if (p === null && K.info.platform !== 'nt') p = prompt('Update folder (full path):', u.config.folder || ''); if (p) cfg({source: 'folder', folder: p}); };
     $('#upUrl').onclick = () => nameSheet('GitHub repository or HTTPS update address', u.config.url || 'https://', async v => { await api('updates/config', {method:'PUT', body: JSON.stringify({source: 'https', url: v})}); render(); });

@@ -1,3 +1,7 @@
+## Windows 2.7.20 released - 2026-11-26 (sequence 47)
+
+**Released** (`windows-v2.7.20`, Setup `c56b2fd5…2a5e`): updates now download automatically in the background (Settings switch, default on); installing still waits for the owner. All gates passed; Sandbox upgrade PASS; public feeds verified.
+
 ## Android 1.0.14 released - 2026-11-26 (Android sequence 15)
 
 **Released** (`android-v1.0.14`, APK `c0a98647b25e60e38f26f5f6e0ac80559bab18b4f1ef6af5f4c7949fe19aaf9c`): smart entry help on the phone, optional Paid to, automatic daily update check. All Android gates passed; public files verified. Windows 2.7.19 unchanged.
