@@ -1,0 +1,97 @@
+/* Tidy up: set heads for unclear entries (ticked rows only, one undoable batch) and plain data checks.
+   Opened from Overview / Needs Attention. Nothing changes until the owner presses a button. */
+(function () {
+'use strict';
+const K = window.KB;
+const {esc} = K;
+const money = n => K.money(n);
+const day = iso => K.fdate(iso);
+const KIND = {zero: 'Amount is Rs 0', transfer: 'Money moved, not spent?', duplicate: 'Entered twice?', future: 'Date in the future', receipt: 'No bill attached'};
+
+function entryLine(e) {
+  return `<span class="tidy-entry" data-ledger="${esc(e.ledger_id)}" data-hl="${esc(e.id)}" role="link" tabindex="0" title="Open in its register"><b>${esc(e.description)}</b>
+    <span class="faint">${esc(day(e.date))} · ${esc(e.ledger)}</span><span class="money">${money(e.amount)}</span></span>`;
+}
+
+function render(d) {
+  const lists = Object.entries(d.known_heads || {}).map(([s, names]) => `<datalist id="tidyHeads-${s}">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`).join('');
+  const heads = d.heads.length ? `<section class="tidy-sec"><h3>Heads to set <span class="chip">${d.heads.length}</span></h3>
+    <p class="muted">A head is the category of an expense, like Material or Labour. These entries are under Miscellaneous or Other. Tick the ones you agree with and press Apply; you can change a suggested head first. Only the head changes.</p>
+    <div class="tidy-list">${d.heads.map(h => `<label class="tidy-row"><input type="checkbox" data-tidy-id="${esc(h.id)}" ${h.suggested ? 'checked' : ''} aria-label="Change head of ${esc(h.description)}">
+      <span class="tidy-what"><b>${esc(h.description)}</b><span class="faint">${esc(day(h.date))} · ${esc(h.ledger)} · ${money(h.amount)}</span></span>
+      <span class="tidy-head"><input class="input sm" list="tidyHeads-${esc(h.scope)}" data-tidy-head="${esc(h.id)}" value="${esc(h.suggested || '')}" placeholder="Choose head" aria-label="New head for ${esc(h.description)}">
+      <span class="faint">${h.suggested ? 'from ' + esc(h.reason) : h.reason ? esc(h.reason) : 'no suggestion'}</span></span></label>`).join('')}</div>
+    <div class="tidy-foot"><span class="muted" id="tidyCount"></span><button type="button" class="btn primary sm" id="tidyApply">Apply</button></div></section>`
+    : `<section class="tidy-sec"><h3>Heads</h3><p class="muted">Every entry has a clear head.</p></section>`;
+  const checks = d.checks.length ? `<section class="tidy-sec"><h3>Things to check <span class="chip">${d.checks.length}</span></h3>
+    ${d.checks.map(ch => `<div class="tidy-check" data-key="${esc(ch.key)}"><div class="tidy-check-head"><b>${esc(KIND[ch.kind] || ch.kind)}</b>
+      <button type="button" class="btn plain sm" data-tidy-dismiss="${esc(ch.key)}" title="This one is fine — don't show it again">It's fine</button></div>
+      <p class="muted">${esc(ch.text)}</p><div class="tidy-entries">${ch.entries.map(entryLine).join('')}</div>
+      ${ch.kind === 'receipt' ? `<button type="button" class="btn sm" data-tidy-receipt="${esc(ch.entries[0].id)}" data-ledger-id="${esc(ch.entries[0].ledger_id)}">Add bill</button>` : ''}</div>`).join('')}
+    ${d.counts.receipts > 30 ? `<p class="faint">Showing the 30 largest entries without a bill (${d.counts.receipts} in all).</p>` : ''}</section>`
+    : `<section class="tidy-sec"><h3>Things to check</h3><p class="muted">Nothing to check. Your entries look consistent.</p></section>`;
+  return lists + heads + checks;
+}
+
+async function load(body) {
+  body.innerHTML = '<p class="muted">Checking your entries…</p>';
+  let d;
+  try { d = await K.api('tidy'); } catch (e) { body.innerHTML = `<p class="ask-explain">${esc(e.message)}</p>`; return; }
+  body.innerHTML = render(d);
+  const count = () => { const n = body.querySelectorAll('[data-tidy-id]:checked').length; const c = body.querySelector('#tidyCount'); if (c) c.textContent = n ? `${n} ticked` : 'Nothing ticked'; const b = body.querySelector('#tidyApply'); if (b) b.disabled = !n; };
+  body.onchange = e => { if (e.target.matches('[data-tidy-id]')) count(); };   // assigned, so a reload never stacks handlers
+  body.oninput = e => { if (e.target.matches('[data-tidy-head]')) { const box = body.querySelector(`[data-tidy-id="${CSS.escape(e.target.dataset.tidyHead)}"]`); if (box && e.target.value.trim()) box.checked = true; count(); } };
+  count();
+  const apply = body.querySelector('#tidyApply');
+  if (apply) apply.onclick = async () => {
+    const changes = [...body.querySelectorAll('[data-tidy-id]:checked')].map(b => ({id: b.dataset.tidyId, category: body.querySelector(`[data-tidy-head="${CSS.escape(b.dataset.tidyId)}"]`).value.trim()}));
+    const empty = changes.filter(c => !c.category);
+    if (empty.length) { K.toast({text: 'Choose a head for every ticked entry.', err: true}); return; }
+    apply.disabled = true;
+    try {
+      const r = await K.api('tidy/heads', {method: 'POST', body: JSON.stringify({changes})});
+      K.toast({text: `${r.updated} head${r.updated === 1 ? '' : 's'} updated`, sub: r.failed.length ? r.failed[0].error : 'Amounts, dates and vouchers are unchanged', err: !!r.failed.length,
+        action: r.batch ? 'Undo' : null, duration: 9000,
+        onAction: r.batch ? async () => { await K.api('batch/' + encodeURIComponent(r.batch) + '/undo', {method: 'POST'}); K.toast({text: 'Heads put back'}); load(body); } : null});
+      K.loadLedgers && K.loadLedgers().catch(() => {});
+      load(body);
+    } catch (e) { apply.disabled = false; K.toast({text: e.message, err: true}); }
+  };
+  body.querySelectorAll('[data-tidy-dismiss]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await K.api('tidy/dismiss', {method: 'POST', body: JSON.stringify({key: b.dataset.tidyDismiss})}); b.closest('.tidy-check').remove(); }
+    catch (e) { b.disabled = false; K.toast({text: e.message, err: true}); }
+  });
+  body.querySelectorAll('[data-tidy-receipt]').forEach(b => b.onclick = async () => {
+    const lid = b.dataset.ledgerId, id = b.dataset.tidyReceipt;
+    K.closeSheet(true);
+    K.go('ledger', lid);
+    for (let i = 0; i < 40 && !(K.S.items || []).some(x => x.id === id); i++) await new Promise(r => setTimeout(r, 100));
+    const it = (K.S.items || []).find(x => x.id === id);
+    if (it) K.openExpense({item: it, focusAtt: true});
+  });
+}
+
+K.openTidy = function () {
+  const s = K.openSheet(`<div class="sheet tidy-sheet" role="dialog" aria-modal="true" aria-labelledby="tidyT">
+    <div class="sheet-head"><div><h2 id="tidyT">Tidy up</h2><div class="muted" style="font-size:13px;margin-top:3px">Suggestions only. Every change can be undone from History.</div></div>
+      <button type="button" class="icon-btn" data-close aria-label="Close">${K.I.x}</button></div>
+    <div class="sheet-body" id="tidyBody"></div></div>`);
+  load(s.querySelector('#tidyBody'));
+};
+
+/* One quiet line where it helps (Overview, Needs Attention). Shown only when there is something to do. */
+K.mountTidyLine = async function (hostId) {
+  const host = document.getElementById(hostId);
+  if (!host || K.info.remote || K.info.safe_mode) return;
+  let d; try { d = await K.api('tidy'); } catch (e) { return; }
+  const bits = [];
+  if (d.counts.heads) bits.push(`${d.counts.heads} entr${d.counts.heads === 1 ? 'y has' : 'ies have'} no clear head`);
+  const other = d.checks.filter(c => c.kind !== 'receipt').length;
+  if (other) bits.push(`${other} thing${other === 1 ? '' : 's'} to check`);
+  if (!bits.length && d.counts.receipts) bits.push(`${d.counts.receipts} large entr${d.counts.receipts === 1 ? 'y' : 'ies'} without a bill`);
+  if (!bits.length || !document.getElementById(hostId)) { host.innerHTML = ''; return; }
+  host.innerHTML = `<section class="card qp-tidy-line" role="status"><div><b>Tidy up:</b> ${esc(bits.join(' · '))}</div><button type="button" class="btn sm" data-tidy-open>Review</button></section>`;
+  host.querySelector('[data-tidy-open]').onclick = () => K.openTidy();
+};
+})();

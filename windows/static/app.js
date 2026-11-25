@@ -288,6 +288,8 @@ async function viewDashboard(){
         <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
       </div>
     </div>
+    <div id="askHome"></div>
+    <div id="tidyLine"></div>
     ${K.sampleBanner(d.samples)}
     ${accountingNote(checks)}
     <section class="card hero qp-balance-hero" aria-label="Spending overview">
@@ -352,7 +354,7 @@ async function viewDashboard(){
     </section>
   </div>`;
 }
-viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); };
+viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); };
 
 function barChart(months){
   const W = 640, H = 150, top = 14, bottom = 22, n = months.length;
@@ -443,6 +445,7 @@ async function viewAttention(){
         <p class="subtitle">Choose a register to review receipts, vouchers and sync conflicts.</p></div>
       <button class="btn" data-go="dashboard">${I.chevL} Overview</button>
     </div>
+    <div id="tidyLineAtt"></div>
     <div class="qp-attention-registers">
       ${S.ledgers.length ? S.ledgers.map(l => `<article class="card qp-attention-register">
         <div class="qp-attention-ledger-type">${l.type === 'plot' ? 'PROJECT REGISTER' : 'GENERAL REGISTER'}</div>
@@ -454,6 +457,7 @@ async function viewAttention(){
 }
 viewAttention.after = () => {
   $$('[data-attention-ledger]').forEach(b => b.onclick = () => openNeedsAttention(b.dataset.attentionLedger));
+  K.mountTidyLine && K.mountTidyLine('tidyLineAtt');
 };
 
 /* ---------- Registers ---------- */
@@ -2377,76 +2381,105 @@ function openSupplierHistory(ledger, items){
 
 async function openEntryPreview(item){
   try {
-    const [receipts,history]=await Promise.all([
+    const [receipts,history,info]=await Promise.all([
       api('expense/'+encodeURIComponent(item.id)+'/attachments'),
-      api('expense/'+encodeURIComponent(item.id)+'/history')
+      api('expense/'+encodeURIComponent(item.id)+'/history'),
+      api('expense/'+encodeURIComponent(item.id)+'/insight').catch(()=>null)
     ]);
     let shared=null;
     if (item.shared_group && item.shared_group.id){
       try { shared=await api('purchase-group/'+encodeURIComponent(item.shared_group.id)); } catch(err){}
     }
+    const adj=item.direction==='adjustment';
     const details=item.supplier||{};
-    const fields=[['Note',item.note],['Supplier',details.name],['Contact',details.contact],['Mobile',details.mobile],
-      ['WhatsApp',details.whatsapp],['Market / location',details.market],['Address',details.address],
-      ['Purchase notes',details.notes]];
-    const detailRow=(label,value)=>`<div class="qp-preview-kv"><dt>${esc(label)}</dt><dd style="white-space:pre-line">${esc(value==null||value===''?'—':value)}</dd></div>`;
+    const kv=(label,value,wrap)=>value==null||value===''?'':`<div class="qp-preview-kv"><dt>${esc(label)}</dt><dd${wrap?' style="white-space:pre-line"':''}>${esc(value)}</dd></div>`;
+    const register=info&&info.register?info.register.name:(findLedger(item.ledger_id)||{}).name||'';
+    const head=catLabel(item.category,item.subcategory)||'Uncategorized';
+    // Quantity × rate = gross; discount; net
+    const basis=Number(item.rate_basis)||1;
+    const qtyLine=item.rate!=null&&item.rate!==''
+      ? `${esc(qtyUnitFmt(item.qty,item.unit))} × ${money(item.rate)}${basis!==1?' per '+nf.format(basis):''} = <b class="money">${money(item.discount?.gross??item.amount)}</b>`
+      : (item.qty&&(Number(item.qty)!==1||item.unit)?esc(qtyUnitFmt(item.qty,item.unit)):'');
+    const disc=item.discount&&item.discount.discount?`<div class="qp-preview-amount-breakdown">
+        <div><span>Gross</span><strong class="money">${money(item.discount.gross)}</strong></div>
+        <div><span>Discount</span><strong class="money">${money(item.discount.discount)}</strong></div>
+        <div><span>Net paid</span><strong class="money">${money(item.amount)}</strong></div></div>`:'';
+    // Accounting in plain words
+    const acc=info&&info.accounting;
+    const acct=a=>a?`${esc(a.code)} ${esc(a.name)}`:'';
+    const accHtml=acc&&!acc.error?`<section class="qp-preview-section"><h4>Accounting, in plain words</h4>
+      <div class="pv-acc"><div class="pv-acc-row"><span class="pv-acc-sign ${adj?'down':'up'}">${adj?'−':'+'}</span><div><b>${acc.charged_unresolved?'Head not linked to an account yet':acct(acc.charged)}</b>
+          <span class="faint">${adj?'goes down by':'goes up by'} ${money(item.amount)}${acc.charged_unresolved?' · link “'+esc(head)+'” once in Accounts › Summary':''}</span></div></div>
+        <div class="pv-acc-row"><span class="pv-acc-sign ${adj?'up':'down'}">${adj?'+':'−'}</span><div><b>${acc.paid_unresolved?'Cash or bank not chosen yet':acct(acc.paid_from)}</b>
+          <span class="faint">${adj?'goes up by':'goes down by'} ${money(item.amount)}${acc.paid_unresolved?' · choose “Paid from” in the entry or for the whole register':acc.paid_from_source==='register default'?' · the register’s usual account':''}</span></div></div></div>
+      <p class="faint">Every entry has two sides: what it was spent on, and where the money came from. Reports add these up.</p></section>`:'';
+    const links=info&&info.links&&info.links.length?`<section class="qp-preview-section"><h4>Linked to</h4><ul class="pv-links">${info.links.map(l=>`<li>${esc(l.label)}${l.amount?` · <span class="money">${money(l.amount)}</span>`:''}${l.agreed?` · agreed <span class="money">${money(l.agreed)}</span>`:''}</li>`).join('')}</ul></section>`:'';
+    const sm=info&&info.smart||{};
+    const smart=[];
+    if (sm.typical) smart.push(`Past “${esc(sm.key)}” entries are about <b class="money">${money(sm.typical.value)}</b> ${sm.typical.basis==='unit'?'per '+esc((sm.quantity&&sm.quantity.unit)||'unit'):'per entry'} (${sm.typical.samples} entries)${sm.typical.flag?` — <b>this one is ${sm.typical.flag==='high'?'much higher':'much lower'}</b>`:''}.`);
+    if (sm.item) smart.push(`All “${esc(sm.key)}” entries: ${sm.item.count} entries, <b class="money">${money(sm.item.amount)}</b>. <button type="button" class="link" id="pvAsk">See all</button>`);
+    const smartHtml=smart.length?`<section class="qp-preview-section pv-smart"><h4>Same item in your book</h4>${smart.map(s=>`<p>${s}</p>`).join('')}</section>`:'';
+    const tiles=receipts.items.slice(0,6).map((a,i)=>/^image\//.test(a.mime||'')
+      ?`<button type="button" class="pv-thumb" data-pv-att="${i}" aria-label="Open ${esc(a.name)}"><img src="/api/attachment/${encodeURIComponent(a.id)}/thumb" alt="" loading="lazy"></button>`
+      :`<button type="button" class="pv-thumb pv-file" data-pv-att="${i}" aria-label="Open ${esc(a.name)}">${I.doc}<span>${esc(a.name)}</span></button>`).join('');
     const historyRows=history.items.length ? history.items.map(e=>`
       <li class="qp-preview-history-item">
         <span class="qp-preview-history-dot" aria-hidden="true"></span>
         <div><strong>${esc(e.summary)}</strong><span>${esc(entryTimestampLabel(e.at))} · ${esc(e.source||'Unknown')}</span>
-          ${e.changes?.length ? `<div class="qp-preview-changes">${e.changes.map(c=>`
+          ${e.changes?.length && e.action!=='create' ? `<div class="qp-preview-changes">${e.changes.map(c=>`
             <p>${esc(c.field)}: ${esc(typeof c.before==='object'?JSON.stringify(c.before):c.before??'—')} → ${esc(typeof c.after==='object'?JSON.stringify(c.after):c.after??'—')}</p>`).join('')}</div>` : ''}
         </div>
       </li>`).join('') : '<li class="qp-preview-history-empty">No history recorded.</li>';
+    const supplierRows=[kv('Name',details.name),kv('Contact',details.contact),kv('Mobile',details.mobile),kv('WhatsApp',details.whatsapp),
+      kv('Market / location',details.market),kv('Address',details.address,true),kv('Purchase notes',details.notes,true)].join('');
     const sheet=openSheet(`
-      <div class="sheet qp-entry-preview" role="dialog" aria-modal="true" aria-labelledby="entryPreviewTitle">
+      <div class="sheet qp-entry-preview pv-full" role="dialog" aria-modal="true" aria-label="Entry Preview: ${esc(item.description)}">
         <div class="sheet-head qp-preview-topbar">
-          <div><div class="qp-preview-overline">READ-ONLY / ENTRY INSPECTOR</div><h2 id="entryPreviewTitle">Entry Preview</h2></div>
+          <div><h2 id="entryPreviewTitle">${esc(item.description)}</h2>
+            <div class="muted pv-sub">${esc(register)} · ${esc(fdate(item.date))}${item.voucher?' · Voucher '+esc(item.voucher):''}</div></div>
           <button class="icon-btn" data-close aria-label="Close">${I.x}</button>
         </div>
         <div class="sheet-body qp-preview-body" tabindex="0" role="region" aria-label="Entry details">
-          <section class="qp-preview-intro">
-            <span class="qp-preview-tag">${item.direction==='adjustment'?'ADJUSTMENT':'EXPENSE ENTRY'}</span>
-            <h3>${esc(item.description)}</h3>
-            <p>${esc(fdate(item.date))} · ${esc(item.voucher||'No voucher')} · ${esc(item.category||'Uncategorized')}</p>
+          <section class="pv-hero">
+            <div class="pv-amount money">${adj?'− ':''}${money(item.amount)}</div>
+            <div class="pv-chips"><span class="chip">${adj?'Adjustment (subtract)':'Expense'}</span><span class="chip">Head: ${esc(head)}</span>
+              ${acc&&!acc.paid_unresolved&&acc.paid_from?`<span class="chip">Paid from ${esc(acc.paid_from.name)}</span>`:''}${item.plot_acquisition?'<span class="chip">Part of plot cost</span>':''}
+              ${receipts.items.length?`<span class="chip">${receipts.items.length} bill${receipts.items.length===1?'':'s'}</span>`:'<span class="chip warn">No bill attached</span>'}</div>
+            ${qtyLine?`<div class="pv-qty">${qtyLine}</div>`:''}${disc}
           </section>
-          <section class="qp-preview-amount" aria-label="Recorded financial amount">
-            <span class="qp-preview-label">NET PAYABLE</span><div class="qp-preview-big money">${money(item.amount)}</div>
-            <div class="qp-preview-amount-breakdown">
-              <div><span>Gross</span><strong class="money">${money(item.discount?.gross??item.amount)}</strong></div>
-              <div><span>Discount</span><strong class="money">${money(item.discount?.discount??0)}</strong></div>
-              <div><span>Net payable</span><strong class="money">${money(item.amount)}</strong></div>
-            </div>
-          </section>
-          <section class="qp-preview-section">
-            <h4>Purchase information</h4>
-            <dl class="qp-preview-details">
-              ${detailRow('Type',item.direction==='adjustment'?'Adjustment (subtract)':'Expense')}
-              ${detailRow('Quantity',qtyUnitFmt(item.qty,item.unit))}
-              ${detailRow('Rate',item.rate==null?'—':item.rate+' per '+(item.rate_basis??1))}
-              ${detailRow('Plot cost',item.plot_acquisition?'Included':'Not included')}
-              ${item.created_at?detailRow('Originally created',entryTimestampLabel(item.created_at)):''}
-              ${item.updated_at?detailRow('Last updated',entryTimestampLabel(item.updated_at)):''}
-              ${fields.filter(([,v])=>v).map(([k,v])=>detailRow(k,v)).join('')}
-            </dl>
-          </section>
+          ${item.note?`<section class="qp-preview-section pv-note"><h4>Note</h4><p style="white-space:pre-line">${esc(item.note)}</p></section>`:''}
+          ${supplierRows?`<section class="qp-preview-section"><h4>Paid to / supplier</h4><dl class="qp-preview-details">${supplierRows}</dl></section>`:''}
           <section class="qp-preview-section qp-preview-receipts">
-            <div class="qp-preview-section-head"><div><h4>Receipts & documents</h4><p>${receipts.items.length} attached ${receipts.items.length===1?'receipt':'receipts'}</p></div>
-              <button class="btn sm" id="entryPreviewReceipts" ${receipts.items.length?'':'disabled'}>View receipts</button></div>
+            <div class="qp-preview-section-head"><div><h4>Bills &amp; receipts</h4><p>${receipts.items.length?receipts.items.length+' attached':'None attached yet'}</p></div>
+              <span class="pv-btns"><button class="btn sm" id="entryPreviewReceipts" ${receipts.items.length?'':'disabled'}>View receipts</button><button class="btn sm" id="entryPreviewAddBill">${receipts.items.length?'Add another':'Add bill'}</button></span></div>
+            ${tiles?`<div class="pv-thumbs">${tiles}</div>`:''}
           </section>
           ${shared ? `<section class="qp-preview-section">
-            <div class="qp-preview-section-head"><div><h4>Shared bill · one purchase</h4><p>${shared.item_count || 0} items · group total ${money(shared.total || 0)} · no second expense posted</p></div>
-              <button class="btn sm" id="entryPreviewShared">Open bill &amp; items</button></div>
+            <div class="qp-preview-section-head"><div><h4>Shared bill · one purchase</h4><p>${shared.item_count || 0} items · group total ${money(shared.total || 0)}${shared.bill ? ' · bill “' + esc(shared.bill.name) + '”' : ' · no bill yet'} · no second expense posted</p></div>
+              <button class="btn sm" id="entryPreviewShared">Open bill</button></div>
+            <table class="tbl pv-shared"><tbody>${(shared.items || []).map(x => `<tr class="${x.id === item.id ? 'pv-this' : ''}"><td>${esc(x.description)}${x.id === item.id ? ' <span class="chip">this entry</span>' : ''}</td><td class="muted">${esc(x.date ? fdate(x.date) : '')}</td><td class="r money">${money(x.amount)}</td></tr>`).join('')}
+              <tr class="pv-total"><td colspan="2">Group total</td><td class="r money">${money(shared.total || 0)}</td></tr></tbody></table>
           </section>` : ''}
+          ${accHtml}${links}${smartHtml}
           <section class="qp-preview-section">
-            <h4>Change history</h4>
+            <h4>Change history</h4><dl class="qp-preview-details">
+              ${kv('Created',item.created_at?entryTimestampLabel(item.created_at):'')}${kv('Last changed',item.updated_at?entryTimestampLabel(item.updated_at):'')}
+              ${kv('Changes',history.items.length?String(history.items.length)+' recorded':'')}</dl>
             <ol class="qp-preview-history">${historyRows}</ol>
           </section>
         </div>
-        <div class="sheet-foot qp-preview-foot"><span class="qp-preview-readonly">Read-only preview · no changes made</span><button class="btn" data-close>Close</button></div>
+        <div class="sheet-foot qp-preview-foot">
+          ${K.info.remote?'':`<button class="btn" id="entryPreviewEdit">Edit</button><button class="btn" id="entryPreviewDup">Duplicate</button>`}
+          <button class="btn" id="entryPreviewPrint">Print</button><span class="spacer"></span><button class="btn primary" data-close>Close</button></div>
       </div>`);
+    $$('[data-pv-att]',sheet).forEach(b=>b.onclick=()=>K.viewAttachments(receipts.items,+b.dataset.pvAtt,{readOnly:true}));
     $('#entryPreviewReceipts',sheet).onclick=()=>K.viewAttachments(receipts.items,0,{readOnly:true});
     if (shared) $('#entryPreviewShared',sheet).onclick=()=>K.openSharedBill && K.openSharedBill(shared.id);
+    $('#entryPreviewAddBill',sheet).onclick=()=>{ closeSheet(true); openExpense({item, focusAtt:true}); };
+    $('#entryPreviewEdit',sheet)?.addEventListener('click',()=>{ closeSheet(true); openExpense({item}); });
+    $('#entryPreviewDup',sheet)?.addEventListener('click',()=>{ closeSheet(true); duplicateItem(item.id); });
+    $('#entryPreviewPrint',sheet).onclick=()=>window.open('/entry/print?id='+encodeURIComponent(item.id),'_blank');
+    $('#pvAsk',sheet)?.addEventListener('click',()=>{ closeSheet(true); K.openAsk && K.openAsk(sm.key); });
     $('.qp-preview-body',sheet).focus({preventScroll:true});
   } catch(err) { toast({text:err.message,err:true}); }
 }

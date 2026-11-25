@@ -16,7 +16,7 @@ HIGH, LOW = 4.0, 0.25          # an extra zero is 10x, a missing zero 0.1x; norm
 def item_key(description):
     """'Cement 50 bags @1250' -> 'cement'; 'Steel bar 2 ton' -> 'steel bar'. First two meaningful words."""
     words = re.findall(r'[a-z؀-ۿ]+', str(description or '').lower())
-    words = [w for w in words if w not in FILLER and len(w) > 1]
+    words = [w for w in words if w not in FILLER and not (w.endswith('s') and w[:-1] in FILLER) and len(w) > 1]   # trucks, dumpers
     return ' '.join(words[:2])
 
 

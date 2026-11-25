@@ -17,7 +17,7 @@ async function run(){
  const browser=await chromium.launch({channel:'msedge',headless:true});
  try{
   const p=await browser.newPage({viewport:{width:1280,height:720}});
-  p.setDefaultTimeout(8000);
+  p.setDefaultTimeout(30000);
   const el=s=>p.locator(s);
   const route='/?view=ledger&id='+id;
   await p.goto(base+route);

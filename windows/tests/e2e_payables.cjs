@@ -51,7 +51,7 @@ async function run() {
     await status('Partially paid','Rs 3,000');
     assert.deepEqual(await api('ledger/'+ledger),before);
     await page.locator('[data-payable-expense]').click();
-    const preview = dialog('Entry Preview');
+    const preview = page.getByRole('dialog',{name:/^Entry Preview/});
     await preview.waitFor();
     assert.match(await preview.innerText(),/V40/);
     await page.keyboard.press('Escape');
