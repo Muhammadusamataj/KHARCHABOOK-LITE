@@ -326,15 +326,25 @@ test('Shared Bill from phone: sealed list/preview/add is metadata-only and repla
 
   const fields = ['id', 'date', 'voucher', 'description', 'category', 'subcategory', 'qty', 'unit', 'rate', 'amount', 'direction', 'created_at', 'updated_at', 'rate_basis'];
   const shape = x => Object.fromEntries(fields.map(k => [k, x[k] ?? null]));
-  const counts = async () => Object.fromEntries(await Promise.all(ids.map(async id => [id, (await pc('GET', `/api/expense/${id}/attachments`)).data.items.length])));
+  // The group receipt is shown read-only on every member; classify it separately
+  // from a receipt that actually belongs to the entry.
+  const counts = async () => Object.fromEntries(await Promise.all(ids.map(async id => {
+    const items = (await pc('GET', `/api/expense/${id}/attachments`)).data.items;
+    const own = items.filter(x => !x.shared_group), shared = items.filter(x => x.shared_group);
+    return [id, { ownIds: own.map(x => x.id), sharedIds: shared.map(x => x.id) }];
+  })));
   const before = (await pcLedger(lid)).items.map(shape);
-  const beforeCounts = await counts();
-  assert.equal(before.length, 3);
-  assert.deepEqual(beforeCounts, { [ids[0]]: 1, [ids[1]]: 0, [ids[2]]: 1 });
   const groupBefore = (await pc('GET', '/api/purchase-group/' + gid)).data;
   assert.ok(groupBefore.bill && groupBefore.bill.id, 'the existing group already owns its receipt');
   const receiptSha = await sha256Hex(sample.jpg);
   assert.equal(groupBefore.bill.sha256, receiptSha);
+  const beforeCounts = await counts();
+  assert.equal(before.length, 3);
+  assert.deepEqual(beforeCounts, {
+    [ids[0]]: { ownIds: [sourceAtt.id], sharedIds: [groupBefore.bill.id] },
+    [ids[1]]: { ownIds: [], sharedIds: [groupBefore.bill.id] },
+    [ids[2]]: { ownIds: [ownAtt.id], sharedIds: [] },
+  });
 
   const entry = await engine.sharedBillForEntry(ids[2]);
   assert.equal(entry.ledger_id, lid);
@@ -374,7 +384,11 @@ test('Shared Bill from phone: sealed list/preview/add is metadata-only and repla
   assert.deepEqual((await engine.sharedBillPreview(gid, lid, [ids[2]])).preview.new_expense_ids, [], 'no duplicate link');
 
   assert.deepEqual((await pcLedger(lid)).items.map(shape), before, 'no row, voucher, amount or date changed on Windows');
-  assert.deepEqual(await counts(), beforeCounts, 'no receipt moved between entries');
+  const afterCounts = await counts();
+  for (const id of ids) assert.deepEqual(afterCounts[id].ownIds, beforeCounts[id].ownIds, 'no own receipt moved between entries');
+  assert.deepEqual(afterCounts[ids[0]].sharedIds, beforeCounts[ids[0]].sharedIds);
+  assert.deepEqual(afterCounts[ids[1]].sharedIds, beforeCounts[ids[1]].sharedIds);
+  assert.deepEqual(afterCounts[ids[2]].sharedIds, [groupBefore.bill.id], 'the new member only gains the read-only group-bill clip');
   const group = (await pc('GET', '/api/purchase-group/' + gid)).data;
   assert.equal(group.item_count, 3);
   assert.equal(group.total, 26250);
