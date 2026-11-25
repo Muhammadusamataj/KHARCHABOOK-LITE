@@ -645,6 +645,17 @@ def read_manifest(p):
   with zipfile.ZipFile(p) as z:return json.loads(z.read('manifest.json'))
  except Exception:return None
 
+# A backup file never changes after it is written, so its manifest is read once per (size, mtime).
+# Folders on Google Drive stream each file on first read: re-reading 30 of them on every visit
+# made the Backup & Recovery tab slow.
+_MANIFESTS={}
+def _manifest_cached(p,st):
+ key=(str(p),st.st_size,st.st_mtime_ns)
+ if key not in _MANIFESTS:
+  if len(_MANIFESTS)>2000:_MANIFESTS.clear()
+  _MANIFESTS[key]=read_manifest(p)
+ return _MANIFESTS[key]
+
 def list_backups(folders):
  seen=set();out=[]
  for kind,folder in folders:
@@ -656,7 +667,7 @@ def list_backups(folders):
    except Exception:continue
    if rp in seen or p.name.endswith('.part'):continue
    seen.add(rp);st=p.stat()
-   m=read_manifest(p) if p.suffix=='.kbackup' else None
+   m=_manifest_cached(p,st) if p.suffix=='.kbackup' else None
    out.append({'path':str(p),'name':p.name if p.suffix=='.kbackup' else p.parent.name+' / '+p.name,'kind':kind,'size':st.st_size,
                'modified':datetime.datetime.fromtimestamp(st.st_mtime).isoformat(timespec='seconds'),
                'entries':(m or {}).get('counts',{}).get('expenses'),'registers':(m or {}).get('counts',{}).get('ledgers'),'reason':(m or {}).get('reason'),'computer':(m or {}).get('computer')})
@@ -713,9 +724,16 @@ INTERVALS={'hourly':3600,'daily':86400,'weekly':7*86400}
 RETRY_AFTER=[300,900,3600,3*3600]      # seconds before retrying a failed destination
 COPY_TIMEOUT=120                        # a slow destination never blocks the others
 
+_DRIVE={'at':0.0,'value':None}
 def drive_app_running():
- """True/False on Windows (Google Drive for Desktop process), None when it can't be known."""
+ """True/False on Windows (Google Drive for Desktop process), None when it can't be known.
+ Remembered for 60 s: the status is asked every second while a backup runs."""
  if os.name!='nt':return None
+ import time
+ if time.monotonic()-_DRIVE['at']<60:return _DRIVE['value']
+ _DRIVE['value']=_drive_app_running();_DRIVE['at']=time.monotonic();return _DRIVE['value']
+
+def _drive_app_running():
  try:
   import subprocess
   out=subprocess.run(['tasklist','/FI','IMAGENAME eq GoogleDriveFS.exe','/NH'],capture_output=True,text=True,timeout=10,creationflags=0x08000000).stdout

@@ -618,7 +618,7 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:return self.send(200,{'items':store.history_list(c,q.get('ledger'),200,int(q['before']) if q.get('before') else None)})
   if p=='/api/deleted':
    with connection() as c:return self.send(200,{'items':store.deleted_items(c)})
-  if p=='/api/backups':return self.send(200,self.backups_state())
+  if p=='/api/backups':return self.send(200,self.backups_state(q.get('list')!='0'))
   if p=='/api/cloud-folders':return self.send(200,{'folders':backup.cloud_folders()})
   if p=='/api/lan':return self.send(200,self.lan_state())
   if p=='/api/branding':
@@ -990,10 +990,11 @@ class Handler(BaseHTTPRequestHandler):
    if r:d['update_result']=r
   return d
 
- def backups_state(self):
+ def backups_state(self,include_list=True):
   st=BACKUP.status()
+  listing=backup.list_backups([(k,f) for k,f in BACKUP.folders()]+[('auto',str(BACKUPS)),('safety',str(SAFETY)),('recovery',str(RECOVERY))])[:80] if include_list else None
   return {**st,'change_recovery':CHANGE_STATE or load_settings().get('change_recovery',{}),'default_folder':str(BACKUPS),'safety_folder':str(SAFETY),'has_password':bool(load_settings().get('backup_password')),
-          'backups':backup.list_backups([(k,f) for k,f in BACKUP.folders()]+[('auto',str(BACKUPS)),('safety',str(SAFETY)),('recovery',str(RECOVERY))])[:80]}
+          **({'backups':listing} if include_list else {})}
 
  def lan_state(self):
   l=load_settings().get('lan') or {};srv=LAN_SERVER.get('srv')

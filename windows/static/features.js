@@ -131,7 +131,8 @@ function destCard(d, cloud){
 }
 SECTION.backup = {
   async html(){
-    const [b, cf] = await Promise.all([api('backups'), api('cloud-folders').catch(() => ({folders: []}))]);
+    // Status first (fast); the list of available backups fills in right after, so the tab opens at once.
+    const [b, cf] = await Promise.all([api('backups?list=0'), api('cloud-folders').catch(() => ({folders: []}))]);
     SECTION.backup.data = b; SECTION.backup.cloud = cf.folders;
     const en = b.destinations.filter(d => d.enabled), oks = en.map(d => d.last_ok).filter(Boolean).sort(), errs = en.filter(d => d.last_error);
     const last = oks[oks.length - 1];
@@ -157,10 +158,13 @@ SECTION.backup = {
     ${group('Move to another computer',
       srow('Save a transfer file', 'One file with all registers, entries, vouchers, bills &amp; receipts, categories, history and preferences. Copy it by USB, email, WhatsApp or Google Drive.', `<button class="btn sm" id="bkTransfer">${I.down} Save Transfer File…</button>`) +
       srow('Restore or bring in data', 'Open a backup or transfer file. You can merge it with what’s here or replace everything.', `<label class="btn sm primary file-btn">${I.upload} Choose File…<input type="file" id="bkFile" accept=".kbackup,.sqlite3,.db"></label>`))}
-    ${group('Available backups', b.backups.length ? b.backups.slice(0, 12).map(x => srow(
+    ${group('Available backups', '<div id="bkAvail" aria-live="polite">' + srow('Loading backups…', 'Reading the backup folders.') + '</div>')}`;
+  },
+  availRows(list){
+    return list.length ? list.slice(0, 12).map(x => srow(
         `${esc(x.kind === 'safety' ? x.name.replace(/\.kbackup$/,'') : dt(x.modified))}`,
         `${x.kind === 'safety' ? 'Safety copy · ' + esc(dt(x.modified)) : x.kind === 'gdrive' ? 'Google Drive folder' : 'Backup'}${x.entries != null ? ' · ' + plural(x.entries, 'entry', 'entries') : ''} · ${kb(x.size)}`,
-        `<span class="row-acts"><button class="btn sm plain" data-verify-path="${esc(x.path)}" title="Test-restore this backup in a temporary folder — your data isn’t touched">Verify</button><button class="btn sm" data-restore-path="${esc(x.path)}">Restore…</button></span>`)).join('') : srow('No backups yet', 'They’ll appear here after the first backup.'))}`;
+        `<span class="row-acts"><button class="btn sm plain" data-verify-path="${esc(x.path)}" title="Test-restore this backup in a temporary folder — your data isn’t touched">Verify</button><button class="btn sm" data-restore-path="${esc(x.path)}">Restore…</button></span>`)).join('') : srow('No backups yet', 'They’ll appear here after the first backup.');
   },
   bind(){
     const B = SECTION.backup;
@@ -171,7 +175,7 @@ SECTION.backup = {
       const token = B.pollToken = {};
       const check = async () => {
         if (B.pollToken !== token || !document.querySelector('#secBody[data-current="backup"]')) return;
-        let running = true; try { running = !!(await api('backups')).running; } catch(e){}
+        let running = true; try { running = !!(await api('backups?list=0')).running; } catch(e){}
         if (B.pollToken !== token) return;
         if (running) setTimeout(check, 1000); else if (document.querySelector('#secBody[data-current="backup"]')) render();
       };
@@ -196,7 +200,7 @@ SECTION.backup = {
     $('#bkExit').onclick = e => { const on = e.currentTarget.getAttribute('aria-checked') !== 'true'; save({schedule: {on_exit: on}}); };
     $('#bkNow').onclick = async e => { const b = e.currentTarget; b.disabled = true; b.innerHTML = '<span class="spinner"></span> Backing up…';
       try { await api('backup/now', {method:'POST', body: '{}'});
-        for (let i = 0; i < 240; i++){ await new Promise(r => setTimeout(r, 500)); const st = await api('backups'); if (!st.running){
+        for (let i = 0; i < 240; i++){ await new Promise(r => setTimeout(r, 500)); const st = await api('backups?list=0'); if (!st.running){
           const en = st.destinations.filter(d => d.enabled), bad = en.filter(d => d.last_error), good = en.filter(d => !d.last_error && d.last_ok);
           toast(bad.length ? {text: good.length ? `Backed up to ${good.map(d => d.label).join(' and ')}` : 'Backup didn’t work', sub: bad.map(d => `${d.label}: ${d.last_error}`).join(' · '), err: !good.length, duration: 8000}
             : {text: 'Backup complete', sub: en.map(d => d.label).join(' + '), action: 'Show', onAction: () => reveal(en[0].last_path)});
@@ -207,14 +211,18 @@ SECTION.backup = {
     $('#bkPwOff')?.addEventListener('click', async () => { await api('backup/password', {method:'POST', body: JSON.stringify({password: ''})}); toast({text:'Backup password removed. New backups are not encrypted.'}); render(); });
     $('#bkTransfer').onclick = () => saveTransfer();
     $('#bkFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) startRestore({file: f}); };
-    $$('[data-restore-path]').forEach(b => b.onclick = () => startRestore({path: b.dataset.restorePath}));
-    $$('[data-verify-path]').forEach(b => b.onclick = async () => {
+    const bindList = () => {
+    $$('#bkAvail [data-restore-path]').forEach(b => b.onclick = () => startRestore({path: b.dataset.restorePath}));
+    $$('#bkAvail [data-verify-path]').forEach(b => b.onclick = async () => {
       b.disabled = true; const t = toast({text: 'Verifying backup…', spinner: true, duration: 0});
       try { const r = await api('backup/verify', {method: 'POST', body: JSON.stringify({path: b.dataset.verifyPath})});
         if (r.ok) t.update({text: 'Backup verified — it can be restored', sub: `${plural(r.counts.ledgers, 'register')} · ${plural(r.counts.expenses, 'entry', 'entries')}${r.attachments ? ' · ' + plural(r.attachments, 'receipt') : ''}${r.encrypted ? ' · password OK' : ''}`, icon: 'check', duration: 7000});
         else t.update({text: r.needs_password ? 'This backup needs its password — use Restore… to open it' : 'This backup can’t be restored', sub: r.needs_password ? '' : r.error, err: true, icon: 'alert', duration: 9000}); }
       catch(e){ t.update({text: e.message, err: true, icon: 'alert', duration: 6000}); }
       b.disabled = false; });
+    };
+    api('backups').then(full => { const box = $('#bkAvail'); if (!box) return; box.innerHTML = B.availRows(full.backups || []); B.data = {...B.data, backups: full.backups}; bindList(); })
+      .catch(e => { const box = $('#bkAvail'); if (box) box.innerHTML = srow('Backups could not be listed', esc(e.message)); });
     const open = new URLSearchParams(location.search).get('open');
     if (open){ history.replaceState({}, '', '?view=settings&section=backup'); startRestore({path: open}); }
   }
