@@ -262,9 +262,10 @@ function accountingNote(checks){
     <div class="actions"><button type="button" class="btn sm" data-accounting-open>Open</button>${recBtn}</div></section>`;
 }
 async function viewDashboard(){
+  // Fetch the dashboard and the accounting checks together instead of one after the other.
+  const checksP = K.info.remote ? Promise.resolve(null) : api('accounting/checks').catch(() => null);
   const d = await api('dashboard');
-  let checks = null;
-  if (!K.info.remote && d.ledgers.length){ try { checks = await api('accounting/checks'); } catch(e){} }
+  const checks = d.ledgers.length ? await checksP : null;
   S.ledgers = d.ledgers; paintSide();
   S.dash = d;
   const t = d.totals;
@@ -2563,6 +2564,18 @@ document.addEventListener('keydown', e => {
   else if (k === 's') e.preventDefault();
 }, true);
 document.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
+// F5 / Ctrl+R refresh the current screen's data in place instead of reloading the whole page
+// (no white flash, no lost scroll). With a form open nothing happens, so unsaved typing is safe.
+document.addEventListener('keydown', e => {
+  const reload = e.key === 'F5' || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'r');
+  if (!reload || K.info.remote) return;
+  e.preventDefault();
+  if (sheetOpen() || e.repeat) return;
+  if (S.led) invalidate(S.led.id);
+  loadLedgers().catch(() => {}); render();
+}, true);
+// Links and pictures cannot be dragged out of the window like web page content.
+document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('a,img') && !e.target.closest('[draggable=true]')) e.preventDefault(); });
 
 /* ---------- remember the window's size/position (this computer only) ---------- */
 let winTimer = null, lastWin = '';
@@ -2585,12 +2598,15 @@ setInterval(dayCheck, 60000); document.addEventListener('visibilitychange', () =
 /* ---------- boot ---------- */
 async function boot(){
   applyTheme(themePref());
+  // Ask for the register list while the app info loads (both are read-only).
+  const summaryP = api('summary').catch(() => null);
   try { Object.assign(K.info, await api('info')); } catch(e){ K.info.boot_error = e; }
   if (!K.info.remote && K.info.prefs && K.info.prefs.theme){ document.documentElement.dataset.themePref = K.info.prefs.theme; applyTheme(K.info.prefs.theme); }
   if (K.info.safe_mode){ paintNav(); render(); return; }
   K.prefs = K.info.prefs || {};
   document.documentElement.classList.toggle('compact', K.prefs.table?.density === 'compact');
-  try { await loadLedgers(); } catch(e){}
+  const summary = await summaryP;
+  if (summary){ S.ledgers = summary.ledgers; paintSide(); } else { try { await loadLedgers(); } catch(e){} }
   render();
   const ur = K.info.update_result;
   if (ur){ toast(ur.ok ? {text: `KharchaBook updated to ${ur.to}`, sub: 'Your data was backed up first', duration: 7000} : {text: `The update to ${ur.to} didn’t finish`, sub: `You’re still on ${K.info.version}. Your data is safe.`, err: true, duration: 10000});
