@@ -1,3 +1,11 @@
+## 2.7.19 (sequence 46) - People and money, bulk tidy-up
+
+- "Paid to" in the entry form; Ask "kis ko kitna diya" shows who was paid, with agreed / left from Contractor Agreements.
+- Project picture: plot price + fees + construction, by head and month, against a construction estimate; money received and what is left (a simple list, no accounting posting).
+- Monthly payments can get a reminder (Recurring); nothing posts by itself.
+- Tidy up / Needs Attention: dismiss several checks, mark several entries "receipt not required" (Undo); weak head guesses are not ticked.
+- Needs Attention near the top of Overview; compact sample banner; one negative style on screen; a report note typed just before export is included.
+
 ## 2.7.17 (sequence 44) - Smart help while entering
 
 - Receipt photos are read with the text recognition built into Windows: total, date, shop and bill number are offered; nothing changes until Use these.

@@ -1,3 +1,7 @@
+## Windows 2.7.19 released - 2026-11-26 (sequence 46)
+
+**Released** (`windows-v2.7.19`, Setup `cabdd500…8932`): people and money (Paid to, project picture, money in and left, monthly reminders), bulk tidy-up actions, report note fix; OpenCode work reviewed, finished and combined. All gates passed; Sandbox upgrade PASS; public feeds verified.
+
 ## Windows 2.7.18 released - 2026-11-26 (sequence 45)
 
 **Released** (`windows-v2.7.18`, Setup `d702f48a81165f3dd917c13607028995217b9f8b760c6a47524050695de95cd5`): Entry Preview keeps its descriptive dialog name and the four affected Edge checks were aligned; saved books and accounting are unchanged. Gates: Python 252 OK/4 skipped, sync 39 OK, Edge 38/40 with 2 isolated flakes PASS, JS 2/2, accounting audit 23 PASS/0 FAIL, Sandbox 2.7.17->2.7.18 PASS, public feeds verified. Android 1.0.13 carried byte-for-byte.
