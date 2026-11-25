@@ -1137,3 +1137,44 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 /* A8: inside tables the empty state is one compact line (icon + message), not a tall dashed box. */
 td > .ac-empty { display:flex; align-items:center; gap:10px; padding:14px 6px; border:0; text-align:left; }
 td > .ac-empty p { margin:0; }
+
+/* =====================================================================
+   Quiet Precision 3.0 - slice 2 (2.7.15). Additive; delete to revert.
+   ===================================================================== */
+/* B1: one page header everywhere - title, one-line purpose, actions. Decorative
+   overlines and the accent full stop are removed; informative overlines (date,
+   register count) stay. */
+.qp-report-overline, .qp-accounting-overline, .qp-settings-overline { display:none; }
+.qp-title-accent { display:none; }
+.page-head .title, .qp-settings-head .title { font-size:28px; letter-spacing:-.03em; line-height:1.15; }
+.page-head .subtitle { margin-top:4px; font-size:13.5px; color:var(--text-2); }
+@media (max-width:760px) { .page-head .title, .qp-settings-head .title { font-size:24px; } }
+
+/* B2: one KPI pattern - a single card with hairline dividers (same as the register summary). */
+.ac-summary { gap:0; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--shadow-1); overflow:hidden; }
+.ac-summary-card { border:0; border-radius:0; background:transparent; padding:14px 18px; }
+.ac-summary-card + .ac-summary-card { border-left:1px solid var(--line); }
+.ac-summary-card span { font-size:12px; font-weight:550; color:var(--text-2); }
+.ac-summary-card strong { font-size:20px; font-weight:650; letter-spacing:-.02em; margin-top:3px; }
+@media (max-width:720px) {
+  .ac-summary-card + .ac-summary-card { border-left:0; }
+  .ac-summary-card:nth-child(2n) { border-left:1px solid var(--line); }
+  .ac-summary-card:nth-child(n+3) { border-top:1px solid var(--line); }
+}
+
+/* B3: one filter-bar rhythm - date fields keep a sensible width instead of stretching. */
+.ac-filters .ac-date { flex:0 1 190px; max-width:220px; }
+.ac-filters .ac-wide { max-width:360px; }
+.ac-filters { gap:10px; }
+
+/* B4: Project File - fewer nested boxes; only real content groups keep a border. */
+.qp-projectfile-intro { border:0; background:transparent; padding:2px 2px 6px; border-radius:0; }
+.qp-projectfile-documents > .check { border:0; background:transparent; padding:6px 0; }
+
+/* B5: Needs Attention count chips. */
+.qp-attention-count { margin-left:8px; vertical-align:middle; display:inline-flex; align-items:center; gap:5px; }
+.qp-attention-count.ok { color:var(--success-text); background:color-mix(in srgb, var(--success) 12%, transparent); }
+.qp-attention-count.warn { color:#9a5b00; background:rgba(255,159,10,.14); }
+:root[data-theme="dark"] .qp-attention-count.warn { color:#ffc56b; }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .qp-attention-count.warn { color:#ffc56b; } }
+.qp-attention-count svg { width:13px; height:13px; }

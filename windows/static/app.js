@@ -423,6 +423,17 @@ function bindQuickAdd(){
 /* ---------- Needs Attention overview (uses existing per-register review) ---------- */
 async function viewAttention(){
   await loadLedgers();
+  // QP3: show what actually needs review per register, so the owner knows where to go first.
+  const counts = {};
+  await Promise.all(S.ledgers.map(async l => {
+    try {
+      const r = await api('needs-attention?ledger=' + encodeURIComponent(l.id));
+      counts[l.id] = (r.items || []).length + (r.documents || []).length + (r.conflicts || []).length;
+    } catch(e){ counts[l.id] = null; }
+  }));
+  const countChip = id => counts[id] == null ? '' : counts[id] === 0
+    ? `<span class="chip qp-attention-count ok">${I.check} All clear</span>`
+    : `<span class="chip qp-attention-count warn">${nf.format(counts[id])} to review</span>`;
   return `<div class="qp-attention-page">
     <div class="page-head qp-attention-heading">
       <div><h1 class="title">Needs Attention</h1>
@@ -432,7 +443,7 @@ async function viewAttention(){
     <div class="qp-attention-registers">
       ${S.ledgers.length ? S.ledgers.map(l => `<article class="card qp-attention-register">
         <div class="qp-attention-ledger-type">${l.type === 'plot' ? 'PROJECT REGISTER' : 'GENERAL REGISTER'}</div>
-        <h2>${esc(l.name)}</h2><p>${nf.format(l.count || 0)} ${l.count === 1 ? 'entry' : 'entries'} recorded</p>
+        <h2>${esc(l.name)}</h2><p>${nf.format(l.count || 0)} ${l.count === 1 ? 'entry' : 'entries'} recorded ${countChip(l.id)}</p>
         <button class="btn primary" data-attention-ledger="${esc(l.id)}">${I.alert} Review checks ${I.chevR}</button>
       </article>`).join('') : `<div class="card"><div class="empty"><h3>No registers yet</h3><p>Create a register first, then review entries here.</p></div></div>`}
     </div>
