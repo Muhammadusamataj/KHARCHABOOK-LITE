@@ -90,3 +90,5 @@ All runs used `J:\KharchaBook_Dev\tmp\opencode\sharedbill-add` for homes, downlo
 
 Durable evidence in this folder: `FEATURE_SPEC.md`, `E2E_NOTES.md`, `run-e2e.ps1`, `run-special-e2e.ps1`, P04 gate documents and `evidence/` logs/reports.  
 Disposable test homes/logs: `J:\KharchaBook_Dev\tmp\opencode\sharedbill-add`.
+
+> **Raw evidence location (2026-11-25):** the raw logs, exit codes, screenshots and the two PowerShell runner scripts were moved out of the source repository to keep it clean. They are preserved unchanged on the owner's PC at `J:\KharchaBook_Dev\QA\SharedBill-AddExisting-2026-11-25-evidence`. Release-gate evidence for the shipped build is in `J:\KharchaBook_Dev\QA\Windows-2.7.16-Candidate`.
