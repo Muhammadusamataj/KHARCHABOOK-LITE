@@ -171,7 +171,7 @@
 - [x] **P02-M13-N01:** Simulate server offline and stale cache. Dependency: `P02-M12-N04`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N01.md`.
 - [x] **P02-M13-N02:** Check failed/pending/conflict/last synced words. Dependency: `P02-M13-N01`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N02.md`.
 - [x] **P02-M13-N03:** Test safe recovery instructions, no accidental duplicate. Dependency: `P02-M13-N02`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N03.md`.
-- [ ] **P02-M13-N04:** Record misleading spinner and false success. Dependency: `P02-M13-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N04.md`.
+- [x] **P02-M13-N04:** Record misleading spinner and false success. Dependency: `P02-M13-N03`. Required evidence: `docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N04.md`.
 
 **Micro close:** All four nanos VERIFIED with test evidence, actual code SHA and status updates, then Roman Urdu progress report. Otherwise mark block/FAIL honestly.
 

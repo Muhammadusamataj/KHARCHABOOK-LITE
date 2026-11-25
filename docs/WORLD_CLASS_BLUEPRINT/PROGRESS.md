@@ -742,3 +742,7 @@
 ### P02-M13-N03 — evidence commit b7270d977d64728ad367271c255f181106bf885d
 - Real Chrome CDP safe-recovery and duplicate-guard audit 19/19 PASS; undo wired to safety copy; import/restore exclude duplicates; O-01 still open
 - Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N03.md
+
+### P02-M13-N04 — evidence commit a82879ec6c5193e27d555fd4e68fac986cc57819
+- Real Chrome CDP spinner/false-success audit 16/16 PASS; F-02 false success and F-03 unbounded spinner recorded open; D-01 disproved; O-01 still open; micro quality gate not passed
+- Evidence: https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N04.md
