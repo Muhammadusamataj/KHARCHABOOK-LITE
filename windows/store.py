@@ -25,7 +25,8 @@ DEFAULT_PREFS={'theme':'system',
  'entry':{'enter':'save','date_default':'last','fixed_categories':False},
  'table':{'density':'comfortable'},
  'export':{'pdf_summary':True,'pdf_vouchers':False,'pdf_signatures':None,'pdf_receipts':False},
- 'report':{'mode':'full'}}
+ 'report':{'mode':'full'},
+ 'assist':{'receipt':True,'amount':True,'parse':True}}   # smart entry help switches (Settings > Smart help)
 
 BASE_SQL=[
  "CREATE TABLE IF NOT EXISTS ledgers(id TEXT PRIMARY KEY,name TEXT NOT NULL,type TEXT NOT NULL CHECK(type IN ('plot','general')),address TEXT DEFAULT '',opening INTEGER DEFAULT 0,created_at TEXT DEFAULT CURRENT_TIMESTAMP)",
@@ -863,6 +864,7 @@ def set_prefs(c,patch):
    p[k]={**(p.get(k) or {}),**{kk:vv for kk,vv in v.items() if kk in DEFAULT_PREFS[k]}}
   else:p[k]=v
  if p.get('theme') not in(None,'system','light','dark'):raise Invalid('Unknown theme.')
+ if any(not isinstance(v,bool) for v in (p.get('assist') or {}).values()):raise Invalid('Smart help switches must be on or off.')
  set_meta(c,'prefs',p);return get_prefs(c)
 
 # ---------------------------------------------------------------------------

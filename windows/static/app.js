@@ -1294,7 +1294,10 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   };
   ['exAmt','exDiscountValue'].forEach(id => F(id).addEventListener('input',discountPreview));
   F('exDiscountMode').addEventListener('change',discountPreview); discountPreview();
-  let att = K.attachSection ? K.attachSection(F('exAtt'), {expenseId: edit ? item.id : null}) : null;
+  // Smart entry help: one message slot per field (description, amount, receipt); suggestions only.
+  const assist = K.assist && K.assist.mount ? K.assist.mount({F, lid: () => lid, isPlot: () => findLedger(lid)?.type === 'plot', editId: edit ? item.id : null}) : null;
+  const onAdded = files => assist && assist.readReceipt(files);
+  let att = K.attachSection ? K.attachSection(F('exAtt'), {expenseId: edit ? item.id : null, onAdded}) : null;
   let saved = false;
   if (!edit) sheet._onClose = () => {
     if (saved) return;
@@ -1607,7 +1610,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       clearSupplierFields();
       suppliersByLedger.delete(body.ledger_id);
       resetSupplierPicker();
-      F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); if (F('exPartyPick')) F('exPartyPick').value = ''; if (F('exAccountPick')) F('exAccountPick').value = ''; F('exDesc').focus(); invalidate(lid); setLedger(); att = K.attachSection ? K.attachSection(F('exAtt'), {}) : null; saved = false; F('exDraft')?.remove();
+      F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); if (F('exPartyPick')) F('exPartyPick').value = ''; if (F('exAccountPick')) F('exAccountPick').value = ''; F('exDesc').focus(); invalidate(lid); setLedger(); assist && assist.reset(); att = K.attachSection ? K.attachSection(F('exAtt'), {onAdded}) : null; saved = false; F('exDraft')?.remove();
       loadSupplierPicker();
       payOps = null;   // new entry gets fresh bill/payment operation IDs
     } else closeSheet();

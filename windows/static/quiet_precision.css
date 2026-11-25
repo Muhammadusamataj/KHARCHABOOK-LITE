@@ -1178,3 +1178,18 @@ td > .ac-empty p { margin:0; }
 :root[data-theme="dark"] .qp-attention-count.warn { color:#ffc56b; }
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .qp-attention-count.warn { color:#ffc56b; } }
 .qp-attention-count svg { width:13px; height:13px; }
+
+/* ---------- Smart entry help (AI Phase A): one quiet line under the field it is about ---------- */
+.kb-assist { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin-top:6px; padding:7px 10px; border-radius:8px;
+  background:var(--surface-2); border:1px solid var(--line); font-size:12.5px; line-height:1.45; color:var(--text-2); }
+.kb-assist[hidden] { display:none; }
+.kb-assist > span:not(.kb-assist-spin) { flex:1 1 220px; min-width:0; }
+.kb-assist b { color:var(--text); font-weight:600; }
+.kb-assist.warn { background:rgba(255,159,10,.10); border-color:rgba(255,159,10,.35); color:#7a4a00; }
+.kb-assist.ok { background:var(--accent-soft); border-color:transparent; color:var(--accent-text); }
+:root[data-theme="dark"] .kb-assist.warn { color:#ffc56b; background:rgba(255,159,10,.12); }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .kb-assist.warn { color:#ffc56b; background:rgba(255,159,10,.12); } }
+.kb-assist .btn.sm { height:28px; padding:0 10px; font-size:12.5px; }
+.kb-assist .icon-btn.sm { width:26px; height:26px; font-size:16px; line-height:1; }
+.kb-assist-spin { width:13px; height:13px; border:2px solid var(--line-2); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; flex:0 0 auto; }
+@media (max-width:760px){ .kb-assist .btn.sm, .kb-assist .icon-btn.sm { min-height:44px; } }

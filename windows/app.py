@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
+import store,backup,importer,lan,updates,attachments,assist,receipt_reader,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -498,6 +498,8 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:return self.send(200,dashboard(c))
   if p=='/api/meta':
    with connection() as c:return self.send(200,meta(c,q.get('ledger')))
+  if p=='/api/assist/typical':   # read-only: how an amount compares with this book's history for the same item
+   with connection() as c:return self.send(200,assist.typical(c,q.get('description',''),q.get('amount'),q.get('qty'),q.get('rate'),q.get('basis'),q.get('exclude')))
   if p.startswith('/api/ledger/'):
    lid=unquote(p[12:])
    with connection() as c:
@@ -1316,6 +1318,12 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body()
    with connection() as c:n=attachments.forget_broken(c,set(d.get('ids') or []),self.source())
    return self.send(200,{'removed':n})
+  if p=='/api/receipts/read':   # smart entry help: suggestions from a receipt photo; nothing is saved
+   path,name=self.upload(attachments.MAX_BYTES)
+   try:
+    try:return self.send(200,receipt_reader.read(path,WORK))
+    except receipt_reader.ReceiptError as e:return self.error(str(e))
+   finally:shutil.rmtree(path.parent,ignore_errors=True)
   if p=='/api/receipts/save':
    if self.remote:return self.error('Use Download on this device.',403)
    d=self.body();q2={k:str(v) for k,v in d.items() if v not in(None,'')}
