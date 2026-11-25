@@ -99,6 +99,17 @@ Selectors touched by shipped slices:
 - **Mobile:** Codex Android gallery (392px). Real-device checks are listed separately as owner checks, never claimed from browser previews.
 
 ## 16. Components (P03-M16)
+
+| Component | Markup / selector | States | Keyboard and accessibility | Responsive |
+|---|---|---|---|---|
+| Sheet (dialog) | `.scrim > .sheet` with `role="dialog"`, `aria-modal`, `aria-labelledby` | open, closing, dirty (asks on browser Back) | Focus trapped (Tab wraps), Esc closes, focus returns to opener | Centred, max-height `100vh-48px`; at ≤760px slides up from the bottom, max-height 92vh, pinned footer |
+| Optional fold | `details.qp-expense-more` / `.qp-expense-templates` / `#exSupplierDetails` | open, closed, auto-opened by value or error | Native `summary` toggle (Enter/Space) | Full width (`c6`) |
+| Segmented choice | `.seg` with buttons and `aria-pressed` | pressed, not pressed | Buttons in a labelled `role="group"` | `.seg.full` stretches; text wraps |
+| Field + error | `.field > label[for] + .input`; `.field-msg.danger[role=alert]` | normal, invalid (`.invalid`, `aria-invalid`, `aria-describedby`), disabled | Label click focuses the field; the error is announced | `m-full` stacks below 760px |
+| Chip / status | `.chip`, `.pill` (good/warn) | Paid, Partially paid, Needs review, Linked entry deleted | Text always present (never colour only) | Wraps inline |
+| Tabs (accounting) | `.ac-tabgroups > .ac-tabgroup > [role=tablist] > button[role=tab][aria-selected]` | selected, hover, focus-visible | Named tablists (`aria-labelledby` group title) | Groups stack at ≤720px; each list scrolls sideways |
+| Table | `.tbl` / `table` with numeric `.num` cells | empty, no results, selected rows | Header cells; tabular numerals | Wrapped in `overflow-x:auto` containers |
+| Toast | `toast({text, err})` | info, error | Polite live region | Bottom centre |
 Controls are plain `button`, `input`, `select`, `details` and `dialog`-role sheets with visible focus (`--focus`). Each shipped slice has a regression test:
 
 | Slice | Test |
