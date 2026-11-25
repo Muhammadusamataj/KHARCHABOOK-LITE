@@ -1867,7 +1867,8 @@ async function viewReport(r){
         ${K.info.remote ? '' : `<button class="btn plain sm" data-go="settings" data-sec-link="branding" style="align-self:flex-start;padding:0">Business name, logo &amp; signatures…</button>`}</div>
       <div class="field" id="rpNoteField"><label for="rpNotes">Notes on this report <span class="faint">(optional)</span></label><textarea class="input" id="rpNotes" rows="2" maxlength="600" placeholder="e.g. Figures checked against site vouchers.">${esc(S.rep.notes || '')}</textarea></div>
       </div><div class="qp-report-control-group qp-report-export-group"><div class="qp-report-control-heading"><span>03</span> PREVIEW & DOWNLOAD</div>
-      <div class="report-figs" id="rpFigs"></div>
+      <div class="report-figs" id="rpFigs" aria-live="polite"></div>
+      <p class="faint qp-report-narrow-hint">Preview appears on wide screens. Use Open &amp; Print to view the PDF here.</p>
       <div style="display:flex;flex-direction:column;gap:8px">
         <button class="btn primary lg" id="rpPdf">${I.pdf} Download PDF</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="rpXlsx">${I.table} Excel</button><button class="btn" id="rpOpen">${I.open} Open &amp; Print</button></div>
@@ -1926,12 +1927,14 @@ viewReport.after = () => {
   $('#rpVch') && ($('#rpVch').onchange = e => { S.rep.vouchers = e.target.checked; savePref({export: {pdf_vouchers: e.target.checked}}); sync(); });
   $('#rpRcpt') && ($('#rpRcpt').onchange = e => { S.rep.receipts = e.target.checked; savePref({export: {pdf_receipts: e.target.checked}}); sync(); });
   $('#rpMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.rep.mode = b.dataset.v; $$('#rpMode button').forEach(x => x.setAttribute('aria-pressed', x === b)); savePref({report: {mode: b.dataset.v}}); sync(); });
-  let nt = null; $('#rpNotes').oninput = e => { S.rep.notes = e.target.value; clearTimeout(nt); nt = setTimeout(sync, 700); };
+  let nt = null;
+  const flushNotes = () => { if (nt){ clearTimeout(nt); nt = null; sync(); } };
+  $('#rpNotes').oninput = e => { S.rep.notes = e.target.value; clearTimeout(nt); nt = setTimeout(() => { nt = null; sync(); }, 700); };
   if (navigator.canShare && !MOCK){ try { if (navigator.canShare({files: [new File(['x'], 'x.pdf', {type:'application/pdf'})]})){ $('#rpShare').hidden = false;
-    $('#rpShare').onclick = async () => { try { const b = await (await fetch('/export.pdf?' + S.rep.qs)).blob(); await navigator.share({files: [new File([b], (S.rep.data.ledger.name.replace(/[^\w\- ]/g, '') || 'Statement') + ' statement.pdf', {type:'application/pdf'})], title: S.rep.data.ledger.name + ' — statement'}); } catch(e){ if (e.name !== 'AbortError') toast({text:'Sharing didn’t work on this device', err: true}); } }; } } catch(e){} }
-  $('#rpPdf').onclick = () => { if (S.rep.qs) download('/export.pdf?' + S.rep.qs, S.rep.book ? 'Bill book PDF' : 'PDF statement'); };
-  $('#rpXlsx').onclick = () => { if (S.rep.qs) download('/export.xlsx?' + S.rep.qs, 'Excel file'); };
-  $('#rpOpen').onclick = () => { if (MOCK) return download('', 'PDF'); if (S.rep.qs) window.open('/export.pdf?' + S.rep.qs + '&inline=1', '_blank'); };
+    $('#rpShare').onclick = async () => { flushNotes(); try { const b = await (await fetch('/export.pdf?' + S.rep.qs)).blob(); await navigator.share({files: [new File([b], (S.rep.data.ledger.name.replace(/[^\w\- ]/g, '') || 'Statement') + ' statement.pdf', {type:'application/pdf'})], title: S.rep.data.ledger.name + ' — statement'}); } catch(e){ if (e.name !== 'AbortError') toast({text:'Sharing didn’t work on this device', err: true}); } }; } } catch(e){} }
+  $('#rpPdf').onclick = () => { flushNotes(); if (S.rep.qs) download('/export.pdf?' + S.rep.qs, S.rep.book ? 'Bill book PDF' : 'PDF statement'); };
+  $('#rpXlsx').onclick = () => { flushNotes(); if (S.rep.qs) download('/export.xlsx?' + S.rep.qs, 'Excel file'); };
+  $('#rpOpen').onclick = () => { if (MOCK) return download('', 'PDF'); flushNotes(); if (S.rep.qs) window.open('/export.pdf?' + S.rep.qs + '&inline=1', '_blank'); };
   sync();
 };
 
