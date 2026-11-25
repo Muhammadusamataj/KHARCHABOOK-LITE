@@ -1,3 +1,10 @@
+## 2.7.14 (sequence 41) - Quiet Precision 3.0, slice 1
+
+- Plot register: one summary row (Total project cost, Plot acquisition with price + fees, Construction & other, Entries); register tools quieter, Add Expense leads.
+- Accounts: one help text per section; tighter intro. Voucher: rate and basis side by side.
+- Bank reconciliation guides to set up a cash/bank account; Payables/Receivables hide empty aging; compact empty states.
+- Overview decoration removed; Settings title shown once; narrow screens: 44 px touch targets, wrapped accounting tabs, one-row form footer.
+
 ## 2.7.13 (sequence 40)
 
 - Expense form: essentials first (Description, Amount, Category, Date, Type, Payment, Paid from); voucher, quantity/rate, discount and plot cost in one optional fold (open in Plot, folded in General, remembered).

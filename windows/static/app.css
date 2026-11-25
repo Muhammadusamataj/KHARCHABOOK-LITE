@@ -631,7 +631,9 @@ details.trouble{display:block}
 details.trouble summary{font-weight:550;cursor:pointer}
 details.trouble ol{margin:8px 0 2px;padding-left:20px;font-size:13px;color:var(--text-2);display:flex;flex-direction:column;gap:5px}
 /* voucher lines with rate */
-.line{grid-template-columns:minmax(0,2.2fr) minmax(0,1.3fr) 64px 100px 120px 28px}
+.line{grid-template-columns:minmax(0,1.8fr) minmax(96px,1.3fr) 56px 150px 104px 28px}
+/* QP3: rate and its basis sit side by side in one cell (they used to stack). */
+.line .qcol:has(.l-basis){display:flex;gap:4px;align-items:center}.line .qcol .l-rate{flex:1.25;min-width:0}.line .qcol .l-basis{flex:1;min-width:0}
 .lines.general .line{grid-template-columns:minmax(0,2.4fr) minmax(0,1.4fr) 130px 28px}
 .line .lc{position:relative}
 .report-side textarea.input{height:auto;padding:8px 11px;resize:vertical;min-height:56px;line-height:1.4}

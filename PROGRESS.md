@@ -1,3 +1,7 @@
+## Windows 2.7.14 released - 2026-11-25 (sequence 41)
+
+**Windows 2.7.14 released** (sequence 41, `windows-v2.7.14`, Setup `f4caa5df…f963`): Quiet Precision 3.0 slice 1 from the 42-screen audit (docs/QP3). Gates: Python 201 OK, sync 37 OK, 36 Edge e2e PASS, 42-screen automated checks clean, Sandbox 2.7.13->2.7.14 PASS. Android 1.0.11 carried.
+
 ## Windows 2.7.13 released — 2026-11-25 (sequence 40)
 
 **Windows 2.7.13 released** (sequence 40, `windows-v2.7.13`, Setup `1615eb65…6f3a`) by Claude from `claude/ux-polish`: expense form essentials-first with optional fold, Paid from beside Payment, grouped accounting tabs, template/category/backup UX fixes (two of these also failed e2e on main), DESIGN_SYSTEM.md (P03 spec). Gates: Python 201 OK/4 skipped, sync 37 OK, 36 Edge e2e PASS (timing waits added for narrow sheets), perf 5k p50 register 74 ms/P&L 206 ms/cold start 2.6 s, secret scan clean, Sandbox 2.7.12->2.7.13 PASS. Android 1.0.11 carried byte-for-byte.
