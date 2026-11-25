@@ -1,3 +1,5 @@
+> **Closed out 2026-11-25 (Claude):** 414/448 nano tasks VERIFIED with evidence; the remaining 34 are BLOCKED_OWNER (owner's phone checks, owner use/feedback of 2.7.13, owner install confirmation, accountant review). Evidence: [docs/WORLD_CLASS_BLUEPRINT/evidence/CLOSEOUT-2026-11-25.md](docs/WORLD_CLASS_BLUEPRINT/evidence/CLOSEOUT-2026-11-25.md). Feature freeze applies (docs/FEATURE_FREEZE.md).
+
 # KHARCHABOOK Lite World-Class Blueprint — OpenCode start
 Docs-only PR: no application changes, builds, signing, live installs or tests were executed by committing this plan.
 Read [README](docs/WORLD_CLASS_BLUEPRINT/README.md), [3500-character goal](docs/WORLD_CLASS_BLUEPRINT/OPENCODE_GOAL_3500.md), [contract](docs/WORLD_CLASS_BLUEPRINT/OPENCODE_EXECUTION_CONTRACT.md), [task ledger](docs/WORLD_CLASS_BLUEPRINT/MASTER_TASK_TRACKER.csv). Fetch and follow P00→P05, update GitHub after each nano/micro. Existing updater should deliver approved small releases for owner testing, never force install. A GitHub PR does not start an OpenCode runner automatically.

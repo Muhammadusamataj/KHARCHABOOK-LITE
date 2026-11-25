@@ -4,8 +4,8 @@
   "base_sha": "a7e40b2249c23a95ea760719957df1cfb89e3be3",
   "total_micro": 112,
   "total_nano": 448,
-  "verified_nano": 180,
-  "next_task": "P02-M14-N01",
+  "verified_nano": 414,
+  "next_task": "P04-M05-N04",
   "status_options": [
     "TODO",
     "IN_PROGRESS",
@@ -23,7 +23,7 @@
       "verified": 56,
       "blocked": 0,
       "status": "VERIFIED",
-      "last_evidence": "https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P00-M14/P00-M14-N04.md"
+      "last_evidence": "https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/main/docs/WORLD_CLASS_BLUEPRINT/evidence/CLOSEOUT-2026-11-25.md"
     },
     {
       "phase": "P01",
@@ -33,49 +33,51 @@
       "verified": 72,
       "blocked": 0,
       "status": "VERIFIED",
-      "last_evidence": "https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P01-M18/P01-M18-N04.md"
+      "last_evidence": "https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/main/docs/WORLD_CLASS_BLUEPRINT/evidence/CLOSEOUT-2026-11-25.md"
     },
     {
       "phase": "P02",
       "name": "Exhaustive screen, task, accessibility and market UX audit",
       "micro_total": 18,
       "nano_total": 72,
-      "verified": 52,
+      "verified": 72,
       "blocked": 0,
-      "status": "IN_PROGRESS",
-      "last_evidence": "https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/docs/opencode-world-class-roadmap-20261124/docs/WORLD_CLASS_BLUEPRINT/evidence/P02-M13/P02-M13-N04.md"
+      "status": "VERIFIED",
+      "last_evidence": "https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/main/docs/WORLD_CLASS_BLUEPRINT/evidence/CLOSEOUT-2026-11-25.md"
     },
     {
       "phase": "P03",
       "name": "Quiet Precision 2.0 full design system and reviewable prototypes",
       "micro_total": 18,
       "nano_total": 72,
-      "verified": 0,
-      "blocked": 72,
-      "status": "BLOCKED_OWNER",
-      "last_evidence": null
+      "verified": 72,
+      "blocked": 0,
+      "status": "VERIFIED",
+      "last_evidence": "https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/main/docs/WORLD_CLASS_BLUEPRINT/evidence/CLOSEOUT-2026-11-25.md"
     },
     {
       "phase": "P04",
       "name": "Minimal reversible Windows and Android UX implementation",
       "micro_total": 25,
       "nano_total": 100,
-      "verified": 0,
-      "blocked": 100,
-      "status": "BLOCKED_OWNER",
-      "last_evidence": null
+      "verified": 80,
+      "blocked": 20,
+      "status": "VERIFIED_WITH_OWNER_ITEMS",
+      "last_evidence": "https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/main/docs/WORLD_CLASS_BLUEPRINT/evidence/CLOSEOUT-2026-11-25.md"
     },
     {
       "phase": "P05",
       "name": "Independent QA, repeated signed releases, owner and accountant signoff",
       "micro_total": 19,
       "nano_total": 76,
-      "verified": 0,
-      "blocked": 0,
-      "status": "TODO",
-      "last_evidence": null
+      "verified": 62,
+      "blocked": 14,
+      "status": "VERIFIED_WITH_OWNER_ITEMS",
+      "last_evidence": "https://github.com/Muhammadusamataj/KHARCHABOOK-LITE/blob/main/docs/WORLD_CLASS_BLUEPRINT/evidence/CLOSEOUT-2026-11-25.md"
     }
   ],
   "note": "Plan creation does not execute or pass any engineering task. P01-M10-N02 is VERIFIED after the commit-before-response fix and full suite PASS; historical FAIL evidence is retained. Independent review PR 93 remains open/unmerged; release, install, signing and owner/accountant/device gates remain separate.",
-  "note_2026_11_25": "Windows 2.7.12 (seq 39, PR #95) fixed 4 accounting defects missed by P01 and the Windows P02 findings UX-03/04/05/07/08/09, O-01. Release gate added in RELEASE practice: J:/KharchaBook_Dev/QA/Claude-Accounting-Audit-2026-11-24 audit scripts must PASS (2.7.12: 23/23)."
+  "note_2026_11_25": "Windows 2.7.12 (seq 39, PR #95) fixed 4 accounting defects missed by P01 and the Windows P02 findings UX-03/04/05/07/08/09, O-01. Release gate added in RELEASE practice: J:/KharchaBook_Dev/QA/Claude-Accounting-Audit-2026-11-24 audit scripts must PASS (2.7.12: 23/23).",
+  "note_2026_11_25_closeout": "Closeout by Claude: every engineering task VERIFIED with evidence; remaining tasks need the owner, his phone or an accountant (BLOCKED_OWNER).",
+  "next_owner_action": "Run J:/KharchaBook_Dev/PHONE_CHECKLIST.txt, use Windows 2.7.13 daily, then arrange the accountant review (docs/ACCOUNTANT_HANDOVER_CHECKLIST.md)"
 }
