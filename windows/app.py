@@ -15,7 +15,7 @@ import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.15'
+VERSION='2.7.16'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -351,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
   self.send_response(code)
   self.send_header('Content-Type',typ+'; charset=utf-8' if typ.startswith('text/') or typ in('application/json','application/javascript') else typ)
   self.send_header('Content-Length',str(len(data)))
-  self.send_header('Cache-Control','public, max-age=86400' if cache else 'no-store')
+  self.send_header('Cache-Control','no-cache' if cache=='revalidate' else 'public, max-age=86400' if cache else 'no-store')
   self.send_header('X-Content-Type-Options','nosniff');self.send_header('Referrer-Policy','no-referrer')
   self.send_header('X-Frame-Options','SAMEORIGIN')
   if not self.remote and PROTECT_CHANGES and 200<=code<300 and self.command in ('POST','PUT','DELETE') and CHANGE_STATE.get('error'):
@@ -429,6 +429,12 @@ class Handler(BaseHTTPRequestHandler):
   f=(STATIC/rel).resolve()
   if STATIC.resolve() not in f.parents or not f.is_file():return self.error('Not found',404)
   typ={'.js':'application/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.ico':'image/x-icon'}.get(f.suffix) or mimetypes.guess_type(str(f))[0] or 'application/octet-stream'
+  if f.suffix in('.js','.css'):
+   # Revalidate instead of no-store: an unchanged file is answered with 304, so the window can reuse
+   # its cached, already-compiled code at start-up. Any edit or update changes the tag.
+   st=f.stat();tag='"'+hashlib.sha256(f'{VERSION}|{st.st_size}|{st.st_mtime_ns}'.encode()).hexdigest()[:20]+'"'
+   if self.headers.get('If-None-Match')==tag:return self.send(304,b'',typ,cache='revalidate',headers={'ETag':tag})
+   return self.send(200,f.read_bytes(),typ,cache='revalidate',headers={'ETag':tag})
   return self.send(200,f.read_bytes(),typ,cache=f.suffix in('.woff2','.png','.ico'))
  def index(self):
   html=(STATIC/'index.html').read_text(encoding='utf-8')
@@ -564,10 +570,15 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     gid=purchase_groups.for_expense(c,unquote(group_expense[1]))
     return self.send(200,{'group':purchase_groups.summary(c,gid) if gid else None})
+  if p=='/api/purchase-groups':
+   with connection() as c:return self.send(200,{'groups':purchase_groups.list_active_for_register(c,q.get('ledger',''))})
   group_read=re.fullmatch(r'/api/purchase-group/([^/]+)',p)
   if group_read:
+   preview=q.get('preview_expense')
    with connection() as c:
-    s=purchase_groups.summary(c,unquote(group_read[1]),include_deleted=q.get('include_deleted')=='1')
+    gid=unquote(group_read[1])
+    if preview:s=purchase_groups.preview_add(c,gid,q.get('ledger',''),[preview])
+    else:s=purchase_groups.summary(c,gid,include_deleted=q.get('include_deleted')=='1')
     if not s:raise KeyError('This purchase group no longer exists.')
     return self.send(200,s)
   if p.startswith('/api/expense/') and p.endswith('/attachments'):
@@ -1214,6 +1225,13 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/purchase-group/from-existing':
    d=self.body()
    with connection() as c:r=purchase_groups.group_existing(c,d,self.source())
+   return self.send(200,r)
+  add_group=re.fullmatch(r'/api/purchase-group/([^/]+)/add-existing',p)
+  if add_group:
+   d=self.body()
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')   # same lock as the phone route: no lost update when both add at once
+    r=purchase_groups.add_existing_member(c,unquote(add_group[1]),d,self.source())
    return self.send(200,r)
   reuse_group=re.fullmatch(r'/api/purchase-group/([^/]+)/reuse-bill',p)
   if reuse_group:

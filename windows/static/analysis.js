@@ -80,6 +80,7 @@ function bar(){
       if (a === 'summary') openSummary(true);
       if (a === 'delete') K.openBulkDelete(K.S.led.id,[...sel.ids]);
       if (a === 'group-bill') K.groupSelectedAsBill && K.groupSelectedAsBill([...sel.ids]);
+      if (a === 'add-shared-bill') K.addSelectedToSharedBill && K.addSelectedToSharedBill([...sel.ids][0]);
       if (a === 'bills'){ const qs = new URLSearchParams({ledger: K.S.led.id, ids: [...sel.ids].join(','), book: 'bills', inline: '1'}); window.open('/export.pdf?' + qs, '_blank'); }
       if (a === 'list') copy(listText(), `${sel.ids.size} values`);
     }); }
@@ -102,6 +103,10 @@ function update(){
     onScreen = Math.max(onScreen, mOn);
   }
   const b = bar(), n = sel.ids.size;
+  const oneItem = n === 1 ? byId().get([...sel.ids][0]) : null;
+  const canAddShared = !!(oneItem && !(oneItem.shared_group && oneItem.shared_group.id));
+  const groupBtn = n ? `<button type="button" class="btn sm" data-act="group-bill" title="Put these saved items under one shared bill — no amount is changed">Group Under One Bill</button>` : '';
+  const addBtn = canAddShared ? `<button type="button" class="btn sm" data-act="add-shared-bill" title="Add this saved entry to an existing Shared Bill in this register — no amount is changed">Add to Shared Bill</button>` : '';
   document.body.classList.toggle('has-selbar', !!n || K.selMode);
   if (!n && !K.selMode){ b.classList.remove('on'); b.innerHTML = ''; return; }
   const offscreen = n - onScreen;
@@ -121,7 +126,7 @@ function update(){
   }
   b.innerHTML = `<div class="sb-in">${body}${offscreen ? `<span class="sb-note">${nf.format(offscreen)} not on screen</span>` : ''}<span class="sb-sp"></span>
     ${K.selMode ? `<button type="button" class="btn sm" data-act="all">All</button>` : ''}
-    ${n ? `<button type="button" class="btn sm" data-act="group-bill" title="Put these saved items under one shared bill — no amount is changed">Group Under One Bill</button><button type="button" class="btn sm danger" data-act="delete" title="Review an exact deletion preview before confirming">Delete Selected…</button>${K.info.remote ? '' : `<button type="button" class="btn sm" data-act="bills" title="Open a printable PDF of receipts for these selected entries">Print Bills</button>`}<button type="button" class="btn sm" data-act="summary" title="Summary by category of the selected entries">Summary</button><button type="button" class="btn sm" data-act="list" title="Copy the selected values, one per line (Ctrl+C) — paste into Excel">Copy</button>` : ''}
+    ${n ? `${addBtn}${groupBtn}<button type="button" class="btn sm danger" data-act="delete" title="Review an exact deletion preview before confirming">Delete Selected…</button>${K.info.remote ? '' : `<button type="button" class="btn sm" data-act="bills" title="Open a printable PDF of receipts for these selected entries">Print Bills</button>`}<button type="button" class="btn sm" data-act="summary" title="Summary by category of the selected entries">Summary</button><button type="button" class="btn sm" data-act="list" title="Copy the selected values, one per line (Ctrl+C) — paste into Excel">Copy</button>` : ''}
     <button type="button" class="btn sm ${K.selMode ? 'primary' : 'icon-only'}" data-act="clear" aria-label="${K.selMode ? 'Done' : 'Clear selection'}" title="${K.selMode ? 'Done' : 'Clear selection (Esc)'}">${K.selMode ? 'Done' : '✕'}</button></div>`;
   b.classList.add('on');
 }

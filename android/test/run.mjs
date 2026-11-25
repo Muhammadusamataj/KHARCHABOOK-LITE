@@ -21,14 +21,14 @@ const work = mkdtempSync(join(tmpdir(), 'kb-phone-'));
 const proc = spawn(py, ['-B', join(here, 'server.py'), win], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', NO_PROXY: 'localhost,127.0.0.1' } });
 const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
 const next = async () => JSON.parse((await lines.next()).value);
-const { port } = await next();
+const { port, home: pcHome } = await next();
 const PC = `http://127.0.0.1:${port}`;
-// Build metadata must describe the shipped 1.0.12 build 112. Release builds still pass explicit -P values.
+// Build metadata must describe the shipped 1.0.13 build 113. Release builds still pass explicit -P values.
 const gradle = readFileSync(join(here, '..', 'android', 'app', 'build.gradle'), 'utf8');
-assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '112'\) as Integer\)/, 'default versionCode must be 112');
-assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.12'\)/, 'default versionName must be 1.0.12');
+assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '113'\) as Integer\)/, 'default versionCode must be 113');
+assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.13'\)/, 'default versionName must be 1.0.13');
 const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
-assert.equal(pkg.version, '1.0.12', 'npm package version must match the shipped Android release');
+assert.equal(pkg.version, '1.0.13', 'npm package version must match the shipped Android release');
 const pc = async (method, path, body, raw) => {
   const r = await fetch(PC + path, { method, headers: { 'X-KB': '1', 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...(raw ? { 'X-Filename': raw.name } : {}) }, body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body) });
   const ct = r.headers.get('content-type') || ''; return { status: r.status, data: ct.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
@@ -82,15 +82,45 @@ test('pair with one-time code; used code is refused', async () => {
   const v = await store.view(plot); assert.equal(v.items.length, 3); assert.equal(v.totals.computer, 106000);
 });
 test('nothing on the wire is readable', async () => {
-  await store.saveGroup({ ledger_id: home, date: '2026-11-02', lines: [{ description: 'SECRET-MARKER groceries', amount: 4321 }] });
+  await store.saveGroup({ ledger_id: home, date: '2026-11-02', lines: [{ description: 'SECRET-MARKER groceries', amount: 4321, note: 'NOTE-MARKER private\nmemo' }] });
   net.seen = []; assert.equal((await sync()).ok, true);
-  const wire = net.seen.join(''); assert.ok(wire.length > 500); assert.ok(!wire.includes('SECRET-MARKER') && !wire.includes('4321') && !wire.includes('Home'));
+  const wire = net.seen.join(''); assert.ok(wire.length > 500); assert.ok(!wire.includes('SECRET-MARKER') && !wire.includes('NOTE-MARKER') && !wire.includes('4321') && !wire.includes('Home'));
+});
+test('optional note reaches the computer and stays searchable on the phone', async () => {
+  const row = (await pcLedger(home)).items.find(x => x.description === 'SECRET-MARKER groceries');
+  assert.equal(row.note, 'NOTE-MARKER private\nmemo');
+  const v = await store.view(home, 'NOTE-MARKER');
+  assert.deepEqual(v.items.map(x => x.description), ['SECRET-MARKER groceries']);
+  assert.equal(v.items[0].note, 'NOTE-MARKER private\nmemo');
+});
+test('new phone keeps notes safely when the PC is too old to store them', async () => {
+  const register = (await pc('POST','/api/ledgers',{name:'Old PC notes',type:'general'})).data.id;
+  const {ids:[notedId,plainId]} = await store.saveGroup({ledger_id:register,date:'2026-11-16',lines:[
+    {description:'With note',amount:100,note:'Keep me on the phone'},
+    {description:'No note',amount:200},
+  ]});
+  const call = engine.call.bind(engine);
+  const oldPc = async (route,...args) => { const report = await call(route,...args); if(route==='hello') delete report.note; return report; };
+  engine.call = oldPc;
+  assert.equal((await sync()).code,'note');
+  assert.equal((await store.local(notedId)).status,'pending');
+  assert.equal((await pcLedger(register)).items.length,0);
+  engine.call = call;
+  assert.equal((await sync()).ok,true);
+  assert.equal((await pcLedger(register)).items.find(x=>x.id===notedId).note,'Keep me on the phone');
+  const row = (await store.view(register)).items.find(x=>x.id===plainId);
+  await store.queueCommittedEdit(row,{date:row.date,description:'No note edited'});
+  engine.call = oldPc;
+  assert.equal((await sync()).ok,true,'a plain edit must still work on an old PC');
+  assert.equal((await pcLedger(register)).items.find(x=>x.id===plainId).description,'No note edited');
+  engine.call = call;
 });
 test('works with the computer offline; view and totals stay available', async () => {
   net.up = false;
   const r = await sync(); assert.equal(r.ok, false); assert.equal(r.code, 'unreachable');
   const v = await store.view(plot, 'steel'); assert.deepEqual(v.items.map(x => x.description), ['Steel']);
   assert.equal((await store.view(plot, '2000')).items.length, 1); assert.equal((await store.view(plot, 'bricks, sand')).items.length, 2);
+  assert.deepEqual((await store.view(home, 'NOTE-MARKER')).items.map(x => x.description), ['SECRET-MARKER groceries']);
   assert.equal((await store.ledgers()).find(l => l.id === plot).total, 106000);
 });
 let offlineIds = [];
@@ -304,9 +334,111 @@ test('Windows 2.7.10 wire protocol and row fields have not drifted from the phon
   assert.match(w, /^PROTOCOL=1;MIN_PROTOCOL=1$/m, 'Windows protocol must stay 1');
   assert.match(w, /^MAX_OPS=200$/m, 'Windows operation limit must stay 200');
   assert.match(w, /^CHUNK_MAX=600_000\b/m, 'Windows receipt chunk limit must stay 600000');
-  assert.equal(w.match(/^ROW_FIELDS=\((.*)\)$/m)?.[1], "'id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis'", 'pulled row fields must match exactly');
+  assert.equal(w.match(/^ROW_FIELDS=\((.*)\)$/m)?.[1], "'id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis','note'", 'pulled row fields must match exactly');
   assert.equal(PROTOCOL, 1, 'phone protocol must stay 1');
   assert.match(a, /const CHUNK = 256 \* 1024/, 'phone receipt chunks must stay below the Windows limit');
+});
+test('Shared Bill from phone: sealed list/preview/add is metadata-only and replay-safe', async () => {
+  const lid = (await pc('POST', '/api/ledgers', { name: 'Phone shared bill plot', type: 'plot', opening: 0 })).data.id;
+  const ids = [];
+  for (const [d, a, v] of [['Bill item 1', 15000, 'SB1'], ['Bill item 2', 8500, 'SB2'], ['Forgotten item', 2750, 'SB3']])
+    ids.push((await pc('POST', '/api/expenses', { ledger_id: lid, date: '2026-11-20', description: d, amount: a, voucher: v, category: 'Material', qty: 2 })).data.id);
+  const gid = 'c'.repeat(32);
+  const created = await pc('POST', '/api/purchase-group/from-existing', { id: gid, ledger_id: lid, expense_ids: ids.slice(0, 2), voucher: 'SB-1' });
+  assert.equal(created.status, 200, JSON.stringify(created.data));
+  // One group-owned receipt, plus a separate receipt on the forgotten entry.
+  const sourceAtt = (await pc('POST', `/api/expense/${ids[0]}/attachments`, undefined, { name: 'group-source.jpg', data: sample.jpg })).data;
+  const reused = await pc('POST', `/api/purchase-group/${gid}/reuse-bill`, { attachment_id: sourceAtt.id });
+  assert.equal(reused.status, 200, JSON.stringify(reused.data));
+  const ownAtt = (await pc('POST', `/api/expense/${ids[2]}/attachments`, undefined, { name: 'own.jpg', data: sample.jpg })).data;
+  assert.ok(ownAtt.id && ownAtt.id !== sourceAtt.id, 'the new entry keeps its own receipt row');
+  assert.equal((await sync()).ok, true, 'phone pulls the confirmed rows');
+
+  const fields = ['id', 'date', 'voucher', 'description', 'category', 'subcategory', 'qty', 'unit', 'rate', 'amount', 'direction', 'created_at', 'updated_at', 'rate_basis'];
+  const shape = x => Object.fromEntries(fields.map(k => [k, x[k] ?? null]));
+  // The group receipt is shown read-only on every member; classify it separately
+  // from a receipt that actually belongs to the entry.
+  const counts = async () => Object.fromEntries(await Promise.all(ids.map(async id => {
+    const items = (await pc('GET', `/api/expense/${id}/attachments`)).data.items;
+    const own = items.filter(x => !x.shared_group), shared = items.filter(x => x.shared_group);
+    return [id, { ownIds: own.map(x => x.id), sharedIds: shared.map(x => x.id) }];
+  })));
+  const before = (await pcLedger(lid)).items.map(shape);
+  const groupBefore = (await pc('GET', '/api/purchase-group/' + gid)).data;
+  assert.ok(groupBefore.bill && groupBefore.bill.id, 'the existing group already owns its receipt');
+  const receiptSha = await sha256Hex(sample.jpg);
+  assert.equal(groupBefore.bill.sha256, receiptSha);
+  const beforeCounts = await counts();
+  assert.equal(before.length, 3);
+  assert.deepEqual(beforeCounts, {
+    [ids[0]]: { ownIds: [sourceAtt.id], sharedIds: [groupBefore.bill.id] },
+    [ids[1]]: { ownIds: [], sharedIds: [groupBefore.bill.id] },
+    [ids[2]]: { ownIds: [ownAtt.id], sharedIds: [] },
+  });
+
+  const entry = await engine.sharedBillForEntry(ids[2]);
+  assert.equal(entry.ledger_id, lid);
+  assert.equal(entry.group, null, 'Windows confirms the forgotten entry is ungrouped');
+  assert.equal((await engine.sharedBillForEntry(ids[0])).group.id, gid, 'existing members stay grouped');
+  const list = await engine.sharedBillList(lid);
+  assert.equal(list.groups.length, 1);
+  assert.equal(list.groups[0].id, gid);
+  assert.equal(list.groups[0].item_count, 2);
+  assert.equal(list.groups[0].total, 23500);
+
+  const preview = (await engine.sharedBillPreview(gid, lid, [ids[2]])).preview;
+  assert.equal(preview.item_count, 3);
+  assert.equal(preview.total, 26250);
+  assert.deepEqual(preview.new_expense_ids, [ids[2]]);
+  assert.equal(preview.bill.id, groupBefore.bill.id, 'preview keeps the original group receipt');
+  assert.equal(preview.attachment_id, groupBefore.attachment_id);
+  assert.deepEqual(preview.items.map(x => x.id), [...ids.slice(0, 2), ids[2]], 'preview appends in order');
+  assert.deepEqual((await pcLedger(lid)).items.map(shape), before, 'preview wrote nothing');
+  assert.deepEqual((await pc('GET', '/api/purchase-group/' + gid)).data, groupBefore, 'preview changed no group metadata');
+
+  const opId = 'd'.repeat(32);
+  const added = await engine.sharedBillAdd(gid, lid, [ids[2]], opId);
+  assert.equal(added.replayed, false);
+  assert.equal(added.group.item_count, 3);
+  const replay = await engine.sharedBillAdd(gid, lid, [ids[2]], opId);
+  assert.equal(replay.replayed, true, 'same op id returns the stored result');
+  assert.equal(replay.group.item_count, 3);
+  await assert.rejects(engine.sharedBillAdd(gid, lid, [ids[0]], opId), /different bill or entry/i, 'same op id cannot add a different entry');
+  // A collision with a normal push op must never replay as a shared-bill success.
+  const foreignOp = 'e'.repeat(32);
+  const meta = await store.metaAll();
+  const sql = "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);c.execute('INSERT INTO sync_ops(op_id,device_id,kind,entity_id,result,at) VALUES (?,?,?,?,?,?)',(sys.argv[2],sys.argv[3],'expense_add','foreign','{}',''));c.commit();c.close()";
+  const seeded = spawnSync(py, ['-B', '-c', sql, join(pcHome, 'kharchabook.sqlite3'), foreignOp, meta.device_id], { encoding: 'utf8' });
+  assert.equal(seeded.status, 0, seeded.stderr);
+  await assert.rejects(engine.sharedBillAdd(gid, lid, [ids[2]], foreignOp), /different operation/i, 'a push op id cannot be replayed as a shared-bill add');
+  assert.deepEqual((await engine.sharedBillPreview(gid, lid, [ids[2]])).preview.new_expense_ids, [], 'no duplicate link');
+
+  assert.deepEqual((await pcLedger(lid)).items.map(shape), before, 'no row, voucher, amount or date changed on Windows');
+  const afterCounts = await counts();
+  for (const id of ids) assert.deepEqual(afterCounts[id].ownIds, beforeCounts[id].ownIds, 'no own receipt moved between entries');
+  assert.deepEqual(afterCounts[ids[0]].sharedIds, beforeCounts[ids[0]].sharedIds);
+  assert.deepEqual(afterCounts[ids[1]].sharedIds, beforeCounts[ids[1]].sharedIds);
+  assert.deepEqual(afterCounts[ids[2]].sharedIds, [groupBefore.bill.id], 'the new member only gains the read-only group-bill clip');
+  const group = (await pc('GET', '/api/purchase-group/' + gid)).data;
+  assert.equal(group.item_count, 3);
+  assert.equal(group.total, 26250);
+  assert.deepEqual(group.expense_ids, [...ids.slice(0, 2), ids[2]], 'original ids stay in order and only the new id is appended');
+  assert.deepEqual(group.items.map(x => x.id), [...ids.slice(0, 2), ids[2]]);
+  assert.equal(group.bill.id, groupBefore.bill.id, 'original group receipt id is unchanged');
+  assert.equal(group.bill.sha256, receiptSha, 'original group receipt bytes are unchanged');
+  assert.equal(await sha256Hex(new Uint8Array((await pc('GET', '/api/attachment/' + group.bill.id)).data)), receiptSha);
+  const same = (await engine.sharedBillPreview(gid, lid, [ids[0]])).preview;
+  assert.deepEqual(same.new_expense_ids, [], 'an existing member is a harmless replay, not a duplicate link');
+  assert.equal(same.replayed, true);
+  // Adding an entry that is already a member records 'added: []'. Retrying that same op id (lost reply)
+  // must replay the stored result, not fail as 'a different bill or entry'.
+  const memberOp = 'f'.repeat(32);
+  const memberAdd = await engine.sharedBillAdd(gid, lid, [ids[0]], memberOp);
+  assert.deepEqual(memberAdd.added, [], 'an existing member adds nothing');
+  const memberRetry = await engine.sharedBillAdd(gid, lid, [ids[0]], memberOp);
+  assert.equal(memberRetry.replayed, true, 'retry of a no-change add replays cleanly');
+  await assert.rejects(engine.sharedBillAdd(gid, lid, [ids[1]], memberOp), /different bill or entry/i, 'that op id still cannot be reused for another entry');
+  assert.equal((await pc('GET', '/api/purchase-group/' + gid)).data.item_count, 3, 'still exactly three items');
 });
 test('201 provisional voucher numbers reach Windows in bounded batches, none lost', async () => {
   const bulk = (await pc('POST', '/api/ledgers', { name: 'Voucher batch plot', type: 'plot', opening: 0 })).data.id;

@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-import store,attachments,insights_snapshot
+import store,attachments,insights_snapshot,purchase_groups
 
 PROTOCOL=1;MIN_PROTOCOL=1
 PAIR_SECONDS=600
@@ -115,12 +115,12 @@ def reserved_summary(c,lid):
 # ---------------------------------------------------------------------------
 # register snapshots
 # ---------------------------------------------------------------------------
-ROW_FIELDS=('id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis')
+ROW_FIELDS=('id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis','note')
 def ledger_rows(c,lid):
  ac=attachments.counts(c) if attachments.has_table(c) else {}
  out=[]
  for r in c.execute("SELECT e.*,(SELECT coalesce(max(h.id),0) FROM history h WHERE h.entity_id=e.id AND h.entity='expense') revision FROM expenses e WHERE ledger_id=? ORDER BY date,created_at,rowid",(lid,)):
-  r=dict(r);x={k:r.get(k) for k in ROW_FIELDS};x['subcategory']=x['subcategory'] or '';x['unit']=x['unit'] or '';x['att']=ac.get(r['id'],0);x['revision']=r['revision'];x['rate_basis']=store.expense_rate_basis(c,r['id']);out.append(x)
+  r=dict(r);x={k:r.get(k) for k in ROW_FIELDS};x['subcategory']=x['subcategory'] or '';x['unit']=x['unit'] or '';x['note']=store.get_meta(c,store.NOTE_PREFIX+r['id']) or '';x['att']=ac.get(r['id'],0);x['revision']=r['revision'];x['rate_basis']=store.expense_rate_basis(c,r['id']);out.append(x)
  return out
 def ledger_hash(led,rows):
  h=hashlib.sha256()
@@ -321,6 +321,10 @@ class Engine:
   if route=='apk_manifest':return self._apk_manifest()
   if route=='apk_chunk':return self._apk_chunk(b)
   if route=='insights_snapshot':return self._insights_snapshot(b)
+  if route=='sb_list':return self._shared_bill_list(b)
+  if route=='sb_entry':return self._shared_bill_entry(b)
+  if route=='sb_preview':return self._shared_bill_preview(b)
+  if route=='sb_add':return self._shared_bill_add(dev,b)
   raise SyncError('unknown_route')
  def _insights_snapshot(self,b):
   # Additive, authenticated, read-only. Old phones never call it; old Windows returns unknown_route.
@@ -330,6 +334,64 @@ class Engine:
   raw=json.dumps(out,ensure_ascii=False,separators=(',',':')).encode()
   if len(raw)>MAX_INSIGHTS_BYTES:raise SyncError('snapshot_too_large',413,'The phone snapshot is too large; narrow the report on Windows first.')
   return out
+ def _sb_ledger(self,b):
+  # Use the same register-id rule as desktop; imported books may carry non-uuid ids.
+  try:return purchase_groups.validate_register_id(b.get('ledger_id'))
+  except store.Invalid as e:raise SyncError('invalid',400,str(e))
+ def _sb_ids(self,b):
+  ids=b.get('expense_ids')
+  if not isinstance(ids,list) or len(ids)!=1 or not isinstance(ids[0],str) or not ids[0].strip() or len(ids[0])>80:
+   raise SyncError('bad_request',400,'Choose one saved entry to add.')
+  return ids
+ # Additive, sealed phone routes for the owner-approved "add forgotten entry" flow.
+ # The phone owns no group metadata: Windows validates, previews and writes everything.
+ def _shared_bill_list(self,b):
+  lid=self._sb_ledger(b)
+  with self.connect() as c:
+   if not store.get_ledger(c,lid):raise SyncError('not_found',404)
+   return {'groups':purchase_groups.list_active_for_register(c,lid)}
+ def _shared_bill_entry(self,b):
+  eid=str(b.get('expense_id') or '').strip()
+  if not eid or len(eid)>80:raise SyncError('bad_request',400)
+  with self.connect() as c:
+   row=store.get_expense(c,eid)
+   if not row:raise SyncError('not_found',404)
+   gid=purchase_groups.for_expense(c,eid)
+   return {'ledger_id':row['ledger_id'],'group':purchase_groups.summary(c,gid) if gid else None}
+ def _shared_bill_preview(self,b):
+  lid=self._sb_ledger(b);ids=self._sb_ids(b);gid=str(b.get('group_id') or '')
+  with self.connect() as c:
+   try:return {'preview':purchase_groups.preview_add(c,gid,lid,ids)}
+   except store.Invalid as e:raise SyncError('invalid',400,str(e))
+ def _shared_bill_add(self,dev,b):
+  oid=str(b.get('op_id') or '')
+  if not re.fullmatch(r'[0-9a-f]{32}',oid):raise SyncError('bad_request',400,'Bad operation id.')
+  lid=self._sb_ledger(b);ids=self._sb_ids(b);gid=str(b.get('group_id') or '')
+  with self.lock:
+   c=self.connect()
+   try:
+    ensure(c);c.execute('BEGIN IMMEDIATE')
+    done=c.execute('SELECT result,device_id,kind FROM sync_ops WHERE op_id=?',(oid,)).fetchone()
+    if done:
+     c.rollback()
+     if done['device_id']!=dev['id']:raise SyncError('wrong_device',403,'Operation belongs to another device.')
+     if done['kind']!='shared_bill_add':raise SyncError('bad_request',400,'That operation id belongs to a different operation.')
+     r=json.loads(done['result'])
+     asked=r.get('request') or {'group_id':r.get('group',{}).get('id'),'ledger_id':r.get('group',{}).get('ledger_id'),'expense_ids':r.get('added')}
+     if asked!={'group_id':gid,'ledger_id':lid,'expense_ids':ids}:
+      raise SyncError('bad_request',400,'That operation id belongs to a different bill or entry.')
+     r['replayed']=True;return r
+    try:r=purchase_groups.add_existing_member(c,gid,{'ledger_id':lid,'expense_ids':ids},'phone')
+    except store.Invalid as e:c.rollback();raise SyncError('invalid',400,str(e))
+    r['request']={'group_id':gid,'ledger_id':lid,'expense_ids':ids}
+    c.execute('INSERT INTO sync_ops(op_id,device_id,kind,entity_id,result,at) VALUES (?,?,?,?,?,?)',
+      (oid,dev['id'],'shared_bill_add',r['group']['id'],json.dumps(r),store.now()))
+    c.commit();return r
+   except Exception:
+    try:c.rollback()
+    except Exception:pass
+    raise
+   finally:c.close()
  def _files_list(self,b):
   lid=str(b.get('ledger_id') or '')
   eid=str(b.get('expense_id') or '')
@@ -383,7 +445,7 @@ class Engine:
   return {'index':idx,'total':total,'size':size,'data':b64e(data)}
  def _hello(self):
   with self.connect() as c:db_id=(c.execute("SELECT value FROM app_meta WHERE key='db_id'").fetchone() or [''])[0]
-  return {'server_id':self.server_id(),'db_id':db_id,'epoch':self.epoch(),'protocol':PROTOCOL,'min_protocol':MIN_PROTOCOL,'rate_basis':True,'app_version':self.version,'time':store.now()}
+  return {'server_id':self.server_id(),'db_id':db_id,'epoch':self.epoch(),'protocol':PROTOCOL,'min_protocol':MIN_PROTOCOL,'rate_basis':True,'note':True,'app_version':self.version,'time':store.now()}
  def _pull(self,dev,b):
   known=b.get('ledgers') or {};want=b.get('reserve') or {};ask=[str(x) for x in (b.get('check') or [])][:2000]
   out=self._hello();out.update(ledgers=[],changed={},vouchers={},gone={})
@@ -492,14 +554,18 @@ class Engine:
   if not owner and not (op.get('kind')=='edit_register' and dev.get('edit_register_entries') is True):
    raise store.Invalid('Allow register editing for this phone in Windows Phone Access first.')
   current=store.get_expense(c,eid)
-  fields=('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at')
+  fields=('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','note')
   if op.get('epoch')!=self.epoch():
    return {'status':'conflict','id':eid,'reason':'restored_on_pc','error':'Windows restored a backup. Review the latest entry before trying again.'}
   baseline=op.get('baseline')
   revision=c.execute("SELECT coalesce(max(id),0) FROM history WHERE entity='expense' AND entity_id=?",(eid,)).fetchone()[0]
   if type(op.get('revision')) is not int or op['revision']!=revision:
    return {'status':'conflict','id':eid,'reason':'changed_on_pc','error':'This entry changed on Windows. Review the latest entry before trying again.'}
-  if not current or not isinstance(baseline,dict) or any(k not in baseline or baseline[k]!=current.get(k) for k in fields):
+  if not current or not isinstance(baseline,dict):
+   return {'status':'conflict','id':eid,'reason':'changed_on_pc','error':'This entry changed on Windows. Review the latest entry before trying again.'}
+  # Phones that predate notes omit the key entirely; treat that as "leave the note alone".
+  checks=fields if 'note' in baseline else tuple(k for k in fields if k!='note')
+  if any(k not in baseline or baseline[k]!=current.get(k) for k in checks):
    return {'status':'conflict','id':eid,'reason':'changed_on_pc','error':'This entry changed on Windows. Review the latest entry before trying again.'}
   patch=op.get('patch')
   if not isinstance(patch,dict) or not patch or not patch.keys()<=(set(fields)|{'rate_basis'})-{'voucher','created_at','updated_at'}:

@@ -81,7 +81,15 @@ async function main() {
   assert.equal(fileHash(exe),fs.readFileSync(path.join(input,'candidate-app.sha256'),'utf8').trim().toLowerCase(), 'installed app hash vs candidate-app.sha256');
   const after = await api('ledger/' + ledger);
   console.log('CHECK ledger-items-preserved');
-  assert.deepEqual(after.items,before.items, 'ledger items preserved');
+  // Every field the old version returned must be identical. Fields added by the new version
+  // (2.7.16: the optional entry note) must be empty for entries saved before the upgrade.
+  const ADDED_FIELDS = {note: ''};
+  assert.equal(after.items.length, before.items.length, 'ledger item count preserved');
+  after.items.forEach((row, i) => {
+    for (const [k, empty] of Object.entries(ADDED_FIELDS)) if (!(k in before.items[i])) assert.equal(row[k], empty, 'new field ' + k + ' is empty for an old entry');
+  });
+  const oldShape = row => Object.fromEntries(Object.entries(row).filter(([k]) => !(k in ADDED_FIELDS) || k in (before.items[0] || {})));
+  assert.deepEqual(after.items.map(oldShape), before.items, 'ledger items preserved');
   console.log('CHECK ledger-total-preserved');
   assert.equal(after.total,11050, 'ledger total preserved');
   console.log('CHECK ledger-id-preserved');

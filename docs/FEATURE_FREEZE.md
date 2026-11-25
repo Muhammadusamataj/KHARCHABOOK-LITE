@@ -13,6 +13,10 @@
 - Redesigns. Quiet Precision 2.0 stays a prototype until the freeze ends and the owner approves it, using real phone tests and new-user feedback.
 - Starting P03/P04 production UI work, tax, multi-currency, purchase orders, stock valuation, user roles.
 
+## Owner-approved exception (2026-11-25)
+
+- Optional per-entry expense `note` is approved by the owner in chat: "hn main chahata hu", scope "App + search (Recommended)". It is the **only** active exception to this freeze. Allowed scope: add/edit expense form, Entry Preview, Change History, register search, backup/merge preservation and Windows↔phone sync. Excel/PDF layouts stay unchanged. This exception does **not** authorize a release, installer or live-data change.
+
 ## Who is doing what (updated 2026-11-25)
 - **Done by Claude and released:**
   - accounting audit fixes and payroll→register (2.7.12),

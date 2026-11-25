@@ -542,4 +542,45 @@ class T(unittest.TestCase):
    t=time.time();st,_,_=e.get(path);ms=(time.time()-t)*1000;self.assertEqual(st,200)
    self.assertLess(ms,1500,f'{path} took {ms:.0f} ms');print(f'  20k entries {path.split("?")[0]}: {ms:.0f} ms')
 
+ def test_optional_entry_note_search_history_and_undo(self):
+  e=self.env('entry-note');lid=e.post('/api/ledgers',{'name':'Notes','type':'general'})[1]['id']
+  eid=add(e,lid,'Cement',1250,note='First line\nSecond secret line')
+  st,data,_=e.get('/api/ledger/'+lid);self.assertEqual(st,200)
+  item=next(x for x in data['items'] if x['id']==eid)
+  self.assertEqual(item['note'],'First line\nSecond secret line')
+  with e.app.connection() as c:
+   self.assertTrue(e.app.store.search_matcher('secret line')(e.app.rows(c,lid)[0]))
+   self.assertFalse(e.app.store.search_matcher('missing')(e.app.rows(c,lid)[0]))
+   self.assertEqual(len(e.app.rows(c,lid,{'q':'secret line'})),1)
+  st,_,_=e.put('/api/expense/'+eid,{'ledger_id':lid,'date':'2026-11-01','description':'Cement','amount':1250,'note':'Changed memo'})
+  self.assertEqual(st,200)
+  self.assertEqual(next(x for x in e.get('/api/ledger/'+lid)[1]['items'] if x['id']==eid)['note'],'Changed memo')
+  history=e.get('/api/expense/'+eid+'/history')[1]['items']
+  note_event=next(x for x in history if any(ch['field']=='note' for ch in x.get('changes',[])))
+  self.assertEqual([ch for ch in note_event['changes'] if ch['field']=='note'][0]['before'],'First line\nSecond secret line')
+  self.assertEqual(e.post('/api/history/'+str(note_event['id'])+'/restore')[0],200)
+  self.assertEqual(next(x for x in e.get('/api/ledger/'+lid)[1]['items'] if x['id']==eid)['note'],'First line\nSecond secret line')
+  st,err,_=e.post('/api/expenses',{'ledger_id':lid,'date':'2026-11-01','description':'Too long','amount':1,'note':'x'*1001})
+  self.assertEqual(st,400,err)
+  st,err,_=e.put('/api/expense/'+eid,{'ledger_id':lid,'date':'2026-11-01','description':'Cement','amount':1250})
+  self.assertEqual(st,200,err)
+  self.assertEqual(next(x for x in e.get('/api/ledger/'+lid)[1]['items'] if x['id']==eid)['note'],'First line\nSecond secret line')
+
+ def test_backup_note_only_difference_is_a_merge_conflict(self):
+  e=self.env('note-backup');app=e.app
+  lid=e.post('/api/ledgers',{'name':'Notes','type':'general'})[1]['id']
+  eid=add(e,lid,'Cement',1250,note='Backed up note')
+  path=e.home/'note.kbackup'
+  app.backup.make_backup(app.DB,path,app.VERSION)
+  e.put('/api/expense/'+eid,{'ledger_id':lid,'date':'2026-11-01','description':'Cement','amount':1250,'note':'Changed on PC'})
+  with tempfile.TemporaryDirectory() as temp:
+   inc,_=app.backup.inspect(path,temp)
+   with app.connection() as cur, app.store.connect(inc) as incoming:
+    plan=app.backup.plan_merge(cur,incoming)
+    self.assertEqual(plan['counts']['conflict'],1)
+    self.assertIn('note',plan['_full']['conflict'][0]['fields'])
+    app.backup.apply_merge(cur,incoming,plan,conflicts='theirs')
+  self.assertEqual(next(x for x in e.get('/api/ledger/'+lid)[1]['items'] if x['id']==eid)['note'],'Backed up note')
+  self.assertEqual(sum(x['amount'] for x in e.get('/api/ledger/'+lid)[1]['items']),1250)
+
 if __name__=='__main__':unittest.main(verbosity=2)

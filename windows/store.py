@@ -396,6 +396,23 @@ def change_marker(c):
 # ---------------------------------------------------------------------------
 class Invalid(ValueError):pass
 
+NOTE_PREFIX='expense_note:'
+NOTE_MAX=1000
+
+def clean_note(value):
+  """Optional free-text note. Line breaks are kept; markup and length are not."""
+  raw=str(value or '').replace('\r\n','\n').replace('\r','\n')
+  lines=[line.strip() for line in raw.split('\n')]
+  while lines and not lines[0]:lines.pop(0)
+  while lines and not lines[-1]:lines.pop()
+  text='\n'.join(lines)
+  if len(text)>NOTE_MAX:raise Invalid('Note is too long (1000 characters max).')
+  return text
+
+def save_note(c,eid,value):
+  if value:set_meta(c,NOTE_PREFIX+eid,value)
+  else:c.execute('DELETE FROM app_meta WHERE key=?',(NOTE_PREFIX+eid,))
+
 def clean_expense(data):
  try:
   day=str(data.get('date','')).strip();parsed=datetime.date.fromisoformat(day)
@@ -412,10 +429,11 @@ def clean_expense(data):
  if isinstance(data.get('qty'),bool) or not math.isfinite(qty) or qty<=0 or qty>1e12:raise Invalid('Quantity must be more than zero.')
  direction=str(data.get('direction','expense'))
  if direction not in('expense','adjustment'):raise Invalid('Unknown entry type.')
+ note=clean_note(data.get('note'))
  return {'ledger_id':str(data.get('ledger_id','')),'date':day,'voucher':str(data.get('voucher','') or '').strip()[:60],
          'description':desc,'category':(re.sub(r'\s+',' ',str(data.get('category','') or '').strip()) or FALLBACK_CATEGORY)[:80],
          'subcategory':re.sub(r'\s+',' ',str(data.get('subcategory','') or '').strip())[:80],'rate':_rate(data.get('rate')),
-         'qty':qty,'unit':clean_unit(data.get('unit')),'amount':amount,'direction':direction}
+         'qty':qty,'unit':clean_unit(data.get('unit')),'amount':amount,'direction':direction,'note':note}
 
 def clean_unit(u):
  """Optional unit of measurement, exactly as typed (trimmed). Never inferred."""
@@ -493,7 +511,7 @@ def clean_supplier(value):
 def get_expense(c,eid):
  r=c.execute('SELECT * FROM expenses WHERE id=?',(eid,)).fetchone()
  if not r:return None
- return {**dict(r),'plot_acquisition':bool(get_meta(c,PLOT_COST_PREFIX+eid,False)),'discount':get_meta(c,DISCOUNT_PREFIX+eid),'supplier':get_meta(c,SUPPLIER_PREFIX+eid),'rate_basis':expense_rate_basis(c,eid)}
+ return {**dict(r),'plot_acquisition':bool(get_meta(c,PLOT_COST_PREFIX+eid,False)),'discount':get_meta(c,DISCOUNT_PREFIX+eid),'supplier':get_meta(c,SUPPLIER_PREFIX+eid),'rate_basis':expense_rate_basis(c,eid),'note':get_meta(c,NOTE_PREFIX+eid) or ''}
 def get_ledger(c,lid):
  r=c.execute('SELECT * FROM ledgers WHERE id=?',(lid,)).fetchone();return dict(r) if r else None
 
@@ -515,6 +533,7 @@ def add_expense(c,data,source='desktop',batch=None,eid=None,created_at=_DEFAULT_
  if discount is not None:save_discount(c,eid,discount)
  if supplier is not None:set_meta(c,SUPPLIER_PREFIX+eid,supplier)
  if basis is not None:set_meta(c,RATE_BASIS_PREFIX+eid,basis)
+ save_note(c,eid,x['note'])
  if record:hist(c,'create','expense',eid,x['ledger_id'],exp_summary(x),after=get_expense(c,eid),batch=batch,source=source)
  return eid
 
@@ -538,7 +557,7 @@ def search_matcher(q):
  tests=[one(a) for a in alts]
  def matches(x):
   day=str(x.get('date') or '')
-  text=' '.join(str(x.get(k) or '') for k in ('description','voucher','category','subcategory'))
+  text=' '.join(str(x.get(k) or '') for k in ('description','voucher','category','subcategory','note'))
   text+=' '+' '.join(str(v) for v in (x.get('supplier') or {}).values())
   searchable=(text+' '+day+' '+('/'.join(reversed(day.split('-'))) if day else '')).casefold()
   return any(test(x,searchable) for test in tests)
@@ -567,6 +586,7 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if 'subcategory' not in data:data={**data,'subcategory':before.get('subcategory') or ''}
  if 'rate' not in data:data={**data,'rate':before.get('rate')}
  if 'unit' not in data:data={**data,'unit':before.get('unit') or ''}   # older clients / phones keep the unit
+ if 'note' not in data:data={**data,'note':before.get('note') or ''}   # older clients / phones keep the note
  x=clean_expense(data)
  discount=clean_discount(data['discount'],x['amount']) if 'discount' in data else before.get('discount')
  supplier=clean_supplier(data['supplier']) if 'supplier' in data else before.get('supplier')
@@ -585,9 +605,10 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if discount!=before.get('discount'):save_discount(c,eid,discount)
  if supplier!=before.get('supplier'):set_meta(c,SUPPLIER_PREFIX+eid,supplier)
  if basis!=before.get('rate_basis'):set_meta(c,RATE_BASIS_PREFIX+eid,basis)
+ save_note(c,eid,x['note'])
  after=get_expense(c,eid)
  norm_=lambda x,k:x.get(k) if k in('qty','rate','amount') else (x.get(k) or '')
- changed=[k for k in('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','ledger_id','plot_acquisition','discount','supplier','rate_basis') if norm_(before,k)!=norm_(after,k)]
+ changed=[k for k in('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','ledger_id','plot_acquisition','discount','supplier','rate_basis','note') if norm_(before,k)!=norm_(after,k)]
  if changed:hist(c,'update','expense',eid,x['ledger_id'],exp_summary(after)+' — changed '+', '.join(changed),before=before,after=after,batch=batch,source=source)
  return eid
 
@@ -638,6 +659,7 @@ def delete_ledger(c,lid,source='desktop',batch=None):
 def _insert_raw_expense(c,x):
  c.execute('INSERT INTO expenses(id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
   (x['id'],x['ledger_id'],x['date'],x.get('voucher') or '',x['description'],x.get('category') or FALLBACK_CATEGORY,x.get('subcategory') or '',x.get('qty') or 1,x.get('rate'),x.get('unit') or '',x['amount'],x.get('direction') or 'expense',x.get('created_at'),x.get('updated_at')))
+ save_note(c,x['id'],x.get('note') or '')
 
 def restore_history(c,hid,source='desktop'):
  """Undo one history record: bring back a deleted entry/register, or revert an edit."""
@@ -712,6 +734,7 @@ def undo_batch(c,batch,source='desktop'):
   elif h['entity']=='expense' and h['action']=='update' and get_expense(c,h['entity_id']):
    b=json.loads(h['before'])
    c.execute('UPDATE expenses SET ledger_id=?,date=?,voucher=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,updated_at=? WHERE id=?',(b['ledger_id'],b['date'],b.get('voucher') or '',b['description'],b['category'],b.get('subcategory') or '',b['qty'],b.get('rate'),b.get('unit') or '',b['amount'],b.get('direction') or 'expense',now(),b['id']))
+   save_note(c,b['id'],b.get('note') or '')
    hist(c,'restore','expense',b['id'],b['ledger_id'],exp_summary(b)+' — change undone',after=get_expense(c,b['id']),source=source);n+=1
   elif h['entity']=='ledger' and h['action']=='update':
    b=json.loads(h['before']);update_ledger(c,b['id'],b,source=source)
@@ -752,7 +775,7 @@ def deleted_items(c,limit=300):
   if len(out)>=limit:break
  return out
 
-EXPENSE_HISTORY_FIELDS = ('ledger_id','date','voucher','description','category','subcategory','qty','unit','rate','amount','direction','plot_acquisition','discount','supplier','rate_basis','created_at','updated_at')
+EXPENSE_HISTORY_FIELDS = ('ledger_id','date','voucher','description','category','subcategory','qty','unit','rate','amount','direction','plot_acquisition','discount','supplier','rate_basis','note','created_at','updated_at')
 
 def expense_history(c,eid):
  if not get_expense(c,eid):raise KeyError('This entry no longer exists.')

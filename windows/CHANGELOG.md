@@ -1,3 +1,11 @@
+## 2.7.16 (sequence 43) - faster, Notes, Add to Shared Bill
+
+- Optional Note on every entry (separate from the description; searchable; synced with the phone; not printed in reports).
+- Add one forgotten saved entry to an existing Shared Bill (selection bar > Add to Shared Bill > preview > Confirm). Receipt, amounts and vouchers unchanged.
+- Faster start (Excel library loads on first Excel export) and faster screen changes; no white flash at start.
+- F5 / Ctrl+R refresh the current screen instead of reloading the page.
+- Android 1.0.13 ships alongside (Note and Add to Shared Bill on the phone).
+
 ## 2.7.15 (sequence 42) - Quiet Precision 3.0, slice 2
 
 - One page header on every view (decorative overlines and accent full stops removed).

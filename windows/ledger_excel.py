@@ -2,22 +2,30 @@
 DO NOT RESTYLE OR CHANGE. Tests compare every cell, formula, number format, font and
 column width against the original v1 generator."""
 import io,datetime
-from openpyxl import Workbook
-from openpyxl.styles import Font,PatternFill,Alignment,Border,Side
-from openpyxl.utils import get_column_letter
+# openpyxl (and numpy behind it) takes ~0.5 s to import, so it is loaded on the first
+# Excel export instead of at app start. The layout code below is unchanged.
+def _openpyxl():
+ global Workbook,Font,PatternFill,Alignment,Border,Side,get_column_letter
+ from openpyxl import Workbook
+ from openpyxl.styles import Font,PatternFill,Alignment,Border,Side
+ from openpyxl.utils import get_column_letter
 
 def rows(c,ledger_id,query=None):
+ import store
  q='SELECT * FROM expenses WHERE ledger_id=?';params=[ledger_id]
  if query:
   if query.get('from'):q+=' AND date>=?';params.append(query['from'])
   if query.get('to'):q+=' AND date<=?';params.append(query['to'])
-  if query.get('q'):q+=' AND (description LIKE ? OR voucher LIKE ? OR category LIKE ?)';params += ['%'+query['q']+'%']*3
+  if query.get('q'):
+   prefix=store.NOTE_PREFIX
+   q+=' AND (description LIKE ? OR voucher LIKE ? OR category LIKE ? OR id IN (SELECT substr(key,length(?)+1) FROM app_meta WHERE key LIKE ? AND value LIKE ?))'
+   params += ['%'+query['q']+'%']*3+[prefix,prefix+'%','%'+query['q']+'%']
  q+=' ORDER BY date,created_at,rowid'
  result=[dict(r) for r in c.execute(q,params).fetchall()]
- import store
  for x in result:
   x['supplier']=store.get_meta(c,store.SUPPLIER_PREFIX+x['id'])
   x['rate_basis']=store.expense_rate_basis(c,x['id'])
+  x['note']=store.get_meta(c,store.NOTE_PREFIX+x['id']) or ''
  return result
 
 def sheet_bytes(ledger,items):
@@ -27,6 +35,7 @@ def sheet_bytes(ledger,items):
  General: 4 sample columns, headers immediately in row 1.
  No dashboard, banner, categories, added footer, alternate ordering or colors.
  """
+ _openpyxl()
  wb=Workbook();ws=wb.active;ws.title='Expense Ledger'
  isplot=ledger['type']=='plot'
  headers=(['Date','Voucher no.','Discription','Qty','Dr','Cr','Total Amount'] if isplot
@@ -109,6 +118,7 @@ def filtered_sheet_bytes(ledger,items,carry=None,carry_date=None,note='',carry_l
    total of the matching entries only (it equals the app's "Filtered total").
  note: what was filtered, written to the right of the table (outside the original columns).
  """
+ _openpyxl()
  wb=Workbook();ws=wb.active;ws.title='Expense Ledger'
  isplot=ledger['type']=='plot'
  headers=(['Date','Voucher no.','Discription','Qty','Dr','Cr','Total Amount'] if isplot
@@ -169,6 +179,7 @@ def filtered_sheet_bytes(ledger,items,carry=None,carry_date=None,note='',carry_l
 
 def write_rate_basis(ws,header_row,first,headers,items):
  """Append optional quote metadata without changing the original amount or running total columns."""
+ _openpyxl()
  if not any(x.get('rate_basis') is not None for x in items):return
  column=len(headers)+1
  ws.cell(header_row,column,'Quoted rate')

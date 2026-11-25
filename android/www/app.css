@@ -441,3 +441,13 @@ input[type=search]:focus-visible,.qp-insight-period input:focus-visible,.qp-insi
 .sync { padding:8px 12px; }
 /* Narrow phones: Amount and Type each get the full width so "Adjustment" is never clipped. */
 @media (max-width:420px) { .qp-entry-amount-row { grid-template-columns:1fr; gap:0; } }
+
+/* Add to Shared Bill: read-only picker and exact preview */
+.sb-list,.sb-items { max-height:32vh; overflow:auto; border:1px solid var(--line); border-radius:var(--r); margin-bottom:12px; }
+.sb-opt,.sb-item { flex-direction:column; gap:3px; min-height:auto; }
+.sb-opt b,.sb-item b { font-size:13.5px; font-weight:600; overflow-wrap:anywhere; }
+.sb-opt span,.sb-item span { font-size:12px; color:var(--text-2); overflow-wrap:anywhere; }
+.sb-summary { display:grid; gap:8px; margin-bottom:12px; padding:12px; border:1px solid var(--line); border-radius:var(--r); background:var(--surface); }
+.sb-summary > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:12.5px; }
+.sb-summary > div span { color:var(--text-2); }
+.sb-summary > div b { font-weight:650; overflow-wrap:anywhere; text-align:right; }

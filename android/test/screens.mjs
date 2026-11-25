@@ -326,6 +326,39 @@ await t('register search: leaving during typing keeps the next screen intact', a
   await page.waitForSelector('#lQ');
   assert.equal(await page.inputValue('#lQ'), '');
 });
+await t('Add to Shared Bill from phone: picker, exact preview, no double count', async () => {
+  const ids = [];
+  for (const [d, a, v] of [['SB phone A', 15000, 'SBA'], ['SB phone B', 8500, 'SBB'], ['SB phone forgotten', 2750, 'SBC']])
+    ids.push((await pc('POST', '/api/expenses', { ledger_id: plot, date: '2026-11-21', description: d, amount: a, voucher: v, category: 'Material', qty: 2 })).id);
+  const gid = 'e'.repeat(32);
+  const made = await pc('POST', '/api/purchase-group/from-existing', { id: gid, ledger_id: plot, expense_ids: ids.slice(0, 2), voucher: 'PHONE-SB' });
+  assert.equal(made.group.id, gid, JSON.stringify(made));
+  const fields = ['id', 'date', 'voucher', 'description', 'category', 'subcategory', 'qty', 'unit', 'rate', 'amount', 'direction', 'created_at', 'updated_at', 'rate_basis'];
+  const shape = x => Object.fromEntries(fields.map(k => [k, x[k] ?? null]));
+  const counts = async () => Object.fromEntries(await Promise.all(ids.map(async id => [id, (await pc('GET', `/api/expense/${id}/attachments`)).items.length])));
+  const before = (await pc('GET', '/api/ledger/' + plot)).items.map(shape);
+  const beforeCounts = await counts();
+  await page.click('#lBack'); await page.waitForSelector('#hSet');
+  await page.locator('[data-l]').filter({ hasText: 'Sample Plot 883' }).click(); await page.waitForSelector('#lAdd');
+  await page.click('#syncBtn'); await upToDate();
+  await page.locator('#lList [data-e]').filter({ hasText: 'SB phone forgotten' }).first().click();
+  await page.waitForSelector('#dAddShared');
+  await page.click('#dAddShared'); await page.waitForSelector('[data-g]');
+  assert.match(await text('#layer'), /PHONE-SB/);
+  await page.click('[data-g]'); await page.waitForSelector('#sbConfirm');
+  const preview = await text('#layer');
+  assert.match(preview, /Items after this change\s*3/);
+  assert.match(preview, /Rs 26,250/);
+  assert.match(preview, /no receipt yet/);
+  assert.equal(await page.locator('.sb-item').count(), 3);
+  await page.click('#sbConfirm');
+  await page.waitForFunction(() => /Added to the shared bill/.test(document.querySelector('#toast')?.innerText || ''), null, { timeout: 20000 });
+  const group = await pc('GET', '/api/purchase-group/' + gid);
+  assert.equal(group.item_count, 3); assert.equal(group.total, 26250);
+  assert.deepEqual(group.expense_ids, [...ids.slice(0, 2), ids[2]], 'original ids stay in order and only the new id is appended');
+  assert.deepEqual((await pc('GET', '/api/ledger/' + plot)).items.map(shape), before, 'every recorded field is unchanged');
+  assert.deepEqual(await counts(), beforeCounts, 'no receipt moved between entries');
+});
 await t('issue #79: read-only Mera Hisaab, Udhaar, Party Ledger and Project Summary from Windows facts', async () => {
   const rs = n => 'Rs ' + Math.round(Number(n) || 0).toLocaleString('en-PK');
   const op = () => randomUUID().replaceAll('-', '');

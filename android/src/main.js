@@ -5,7 +5,7 @@ import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED } from './core/sync.
 import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from './core/insights.js';
 import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
-import { b64, unb64, sha256Hex } from './core/crypto.js';
+import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
 import { openDb, http, files, takePhoto, scanQr, discoverPairing, appInfo, App, KbUpdate, Filesystem, Directory } from './platform.js';
 import { unzipSync } from 'fflate';
 
@@ -385,7 +385,7 @@ async function Ledger() {
       ${t.unsynced_count ? `<div class="wide"><div class="k">Expected total after sync (${t.unsynced_count} phone ${t.unsynced_count === 1 ? 'entry' : 'entries'})</div><div class="v num">${money(t.computer + t.unsynced_net)}</div></div>` : ''}
       ${t.attention ? `<div class="wide"><span class="chip bad">${t.attention} need review</span> <span class="small muted">not included in any total</span></div>` : ''}</div></div>
     <section class="qp-ledger-transactions"><div class="qp-ledger-heading"><div><div class="qp-ledger-eyebrow">REGISTER ACTIVITY</div><h2>Entries</h2></div><span class="qp-ledger-count">${v.items.length} total</span></div>
-    <input class="search" id="lQ" type="search" placeholder="Search description, date, voucher or amount" value="${esc(q)}" aria-label="Search this register">
+    <input class="search" id="lQ" type="search" placeholder="Search description, note, date, voucher or amount" value="${esc(q)}" aria-label="Search this register">
     <div class="register-controls qp-ledger-controls" role="group" aria-label="Sort and filter register">
       <label class="register-control" for="lOrder"><span>Sort by</span><select class="input" id="lOrder"><option value="date" ${order === 'date' ? 'selected' : ''}>Expense date</option><option value="recent" ${order === 'recent' ? 'selected' : ''}>Recently added first</option><option value="amount" ${order === 'amount' ? 'selected' : ''}>Amount (highest first)</option></select></label>
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
@@ -432,7 +432,7 @@ async function Ledger() {
   $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar(); bindMobileTabs();
 }
 function rowHtml(r, registerName = '') {
-  const adj = r.direction === 'adjustment', meta = [esc(registerName), dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : ''].filter(Boolean).join(' · ');
+  const adj = r.direction === 'adjustment', meta = [esc(registerName), dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : '', r.note ? esc(r.note.replace(/\s+/g, ' ').slice(0, 80)) : ''].filter(Boolean).join(' · ');
   return `<button class="item" data-e="${esc(r.id)}"><div class="m"><b>${esc(r.description)}</b><span>${meta}</span><div>${statusChip(r)}${!r.voucher && r.provisional ? `<span class="chip pending">${r.voucher_new ? 'Voucher ' + esc(r.voucher_new) + ' sending' : 'Voucher number pending'}</span>` : ''}${r.att ? `<span class="chip">${r.att} receipt${r.att === 1 ? '' : 's'}${r.files_open ? ' · sending' : ''}</span>` : ''}${r.origin === 'phone' && r.confirmed ? '<span class="chip acc">From this phone</span>' : ''}</div></div>
     <div class="e"><b class="num ${adj ? 'adj' : ''}">${adj ? '−' : ''}${money(r.amount)}</b>${adj ? '<span>adjustment</span>' : ''}</div></button>`;
 }
@@ -514,6 +514,72 @@ async function openComputerFiles(ledger, expense){
     });
   } catch (e) { toast(e.message || String(e),true); }
 }
+async function addToSharedBill(expenseId, led) {
+  let seq = 0;
+  const active = token => token === seq;
+  const live = (token, node) => token === seq && !!node && node.isConnected;
+  const say = (node, token, msg) => {
+    if (!live(token, node)) return;
+    const el = $('#sbStatus', node); if (el) el.textContent = msg || '';
+  };
+  const token = ++seq;
+  try {
+    const current = await engine.sharedBillForEntry(expenseId);
+    if (!active(token)) return;
+    if (current.ledger_id !== led.id) throw new Error('Open the register that contains this entry.');
+    if (current.group) { toast('This entry is already in a shared bill on Windows.'); closeSheet(); return; }
+    const { groups } = await engine.sharedBillList(led.id);
+    if (!active(token)) return;
+    if (!groups.length) { toast('Make a shared bill on Windows first, then add this entry here.'); closeSheet(); return; }
+    const picker = sheet(`<h2>Add to Shared Bill</h2>
+      <p class="muted small">Choose the existing bill. The entry stays in this register; only the bill gets one more item.</p>
+      <div class="list sb-list">${groups.map(g => `<button class="item sb-opt" data-g="${esc(g.id)}"><b>${esc(g.voucher || 'Bill without number')}</b><span>${esc(g.date || '')} · ${g.item_count} item${g.item_count === 1 ? '' : 's'} · ${money(g.total)}</span></button>`).join('')}</div>
+      <p id="sbStatus" class="small muted" role="status"></p><button class="btn" data-close>Cancel</button>`);
+    const buttons = $$('[data-g]', picker);
+    buttons.forEach(button => button.onclick = () => previewOn(button.dataset.g));
+    async function previewOn(gid) {
+      const pt = ++seq;
+      buttons.forEach(b => b.disabled = true);
+      say(picker, pt, 'Loading the exact preview…');
+      try {
+        const { preview } = await engine.sharedBillPreview(gid, led.id, [expenseId]);
+        if (!live(pt, picker)) return;
+        if (!preview || preview.ledger_id !== led.id) throw new Error('That bill is no longer in this register.');
+        if (!preview.new_expense_ids.length) { toast('This entry is already on that bill.'); closeSheet(); return; }
+        const opId = newId();   // one id per Confirm, so a retry cannot add twice
+        const review = sheet(`<h2>Confirm shared bill</h2>
+          <p class="muted small">One forgotten entry will be added. The entry is not posted again.</p>
+          <div class="sb-summary"><div><span>Items after this change</span><b>${preview.item_count}</b></div><div><span>Bill total after this change</span><b class="num">${money(preview.total)}</b></div><div><span>Original receipt</span><b>${preview.bill ? 'stays attached' : 'no receipt yet'}</b></div></div>
+          <div class="list sb-items">${preview.items.map(item => `<div class="item sb-item"><b>${esc(item.description)}</b><span>${esc(item.voucher || '—')} · ${money(item.amount)}</span></div>`).join('')}</div>
+          <p id="sbStatus" class="small muted" role="status"></p>
+          <div class="row-btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sbConfirm">Confirm</button></div>`);
+        let busy = false;
+        $('#sbConfirm', review).onclick = async event => {
+          if (!live(pt, review) || busy) return;
+          busy = true; event.currentTarget.disabled = true;
+          say(review, pt, 'Adding to the bill on Windows…');
+          try {
+            const result = await engine.sharedBillAdd(gid, led.id, [expenseId], opId);
+            if (!live(pt, review)) return;
+            toast(result.replayed ? 'Already on this bill — no change made.' : 'Added to the shared bill on Windows.');
+            closeSheet();
+          } catch (err) {
+            if (!live(pt, review)) return;
+            busy = false; event.currentTarget.disabled = false;
+            say(review, pt, err.message || String(err));
+          }
+        };
+      } catch (err) {
+        say(picker, pt, err.message || String(err));
+        if (live(pt, picker)) buttons.forEach(b => b.disabled = false);
+      }
+    }
+  } catch (err) {
+    if (!active(token)) return;
+    const old = /unknown_route/.test(String(err && err.message));
+    toast(old ? 'Update KharchaBook on the computer to use Add to Shared Bill.' : (err.message || String(err)), true); closeSheet();
+  }
+}
 async function detail(id, r, led) {
   const detailRoute = route;
   led ??= await store.ledger(r.ledger_id);
@@ -526,6 +592,7 @@ async function detail(id, r, led) {
     <div class="qp-detail-amount"><span>Recorded amount</span><strong class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}</strong><p>${r.confirmed ? 'Confirmed on the computer' : statusChip(r)}</p></div>
     <section class="qp-detail-information"><h3>Entry information</h3><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
     <dt>Amount</dt><dd class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}${r.direction === 'adjustment' ? ' (adjustment)' : ''}</dd><dt>Category</dt><dd>${esc(r.category || '—')}${r.subcategory ? ' › ' + esc(r.subcategory) : ''}</dd>
+     ${r.note ? `<dt>Note</dt><dd style="white-space:pre-line">${esc(r.note)}</dd>` : ''}
     ${r.qty && (r.qty !== 1 || r.unit || r.rate) ? `<dt>Quantity</dt><dd>${r.qty} ${esc(r.unit || '')}${r.rate != null ? ' @ ' + r.rate + ' per ' + (r.rate_basis ?? 1) : ''}</dd>` : ''}
     <dt>Status</dt><dd>${r.confirmed ? 'On the computer' + (r.origin === 'phone' ? ' (added from this phone)' : '') : statusChip(r)}${mine && mine.error ? `<div class="small" style="color:var(--danger)">${esc(mine.error)}</div>` : ''}</dd></dl></section>
     <section class="qp-detail-files"><h3>Receipts & documents</h3>
@@ -538,11 +605,13 @@ async function detail(id, r, led) {
     <div class="qp-detail-actions">
     ${queued ? `<p role="status">${!['conflict','failed'].includes(queued.status)?(queued.error ? esc(queued.error) : 'Edit saved locally. Waiting for Windows confirmation.'):esc(queued.error)}</p>${!['conflict','failed'].includes(queued.status)?'':'<button class="btn" id="dDiscardEdit">Discard proposed edit</button>'}` : ''}
     ${mayEdit ? '<button class="btn" id="dCommittedEdit">Edit</button>' : ''}
+    ${r.confirmed && !queued ? '<button class="btn" id="dAddShared">Add to Shared Bill</button>' : ''}
     <div class="row-btns">${can ? '<button class="btn" id="dEdit">Edit</button><button class="btn danger" id="dDel">Delete</button>' : ''}
     ${mine && led.type === 'plot' && !mine.voucher && !mine.voucher_new && !['discarded', 'deleted_pc', 'conflict'].includes(mine.status) ? '<button class="btn" id="dV">Give voucher number</button>' : ''}
     ${mine && mine.status === 'missing' ? '<button class="btn primary" id="dResend">Send again</button>' : ''}${mine && ['missing', 'conflict'].includes(mine.status) ? '<button class="btn danger" id="dDiscard">Remove from phone</button>' : ''}
     <button class="btn" data-close style="margin-left:auto">Close</button></div></div>`);
   $('#dPcFiles',s)?.addEventListener('click', () => openComputerFiles(led.id,id));
+  $('#dAddShared',s)?.addEventListener('click', () => addToSharedBill(id, led));
   $$('[data-local-receipt]',s).forEach(button => button.onclick=async()=>{
     const f=fs[Number(button.dataset.localReceipt)], status=$('#dReceiptStatus',s);
     try { status.textContent='Opening receipt…'; await showReceiptPreview(f,await files.read(f.path),$('#dReceiptPreview',s)); status.textContent='Verified receipt'; }
@@ -599,10 +668,11 @@ async function Entry() {
   // (1.0.0/1.0.1 candidates had these two statements the other way round: "Cannot access 'neutral' before initialization".)
   const neutral = defaultCategory(cats);
   const st = route.form || (route.form = { date: editing ? editing.date : today(), voucher: editing ? editing.voucher : (free[0] || ''), lines: [editing ? { ...editing, manual:true } : blank()], files: route.firstReceipt ? [route.firstReceipt] : [] });
-  function blank() { return { description: '', category: neutral, subcategory: '', qty: '', unit: '', rate: '', amount: '', direction: 'expense', manual: false }; }
+  function blank() { return { description: '', note: '', category: neutral, subcategory: '', qty: '', unit: '', rate: '', amount: '', direction: 'expense', manual: false }; }
   st.acceptedAmounts ??= new Set();
   const lineHtml = (ln, i) => `<div class="line qp-entry-line" data-i="${i}">${st.lines.length > 1 ? `<div class="line-head"><span>Line ${i + 1}</span><button class="btn sm danger" data-rm="${i}">Remove</button></div>` : ''}
     <div class="field"><label for="d${i}">Description</label><input class="input" id="d${i}" data-f="description" list="sugg" maxlength="500" autocomplete="off" value="${esc(ln.description)}"></div>
+    <div class="field"><label for="n${i}">Note (optional)</label><textarea class="input" id="n${i}" data-f="note" rows="2" maxlength="1000" placeholder="Not printed in reports">${esc(ln.note || '')}</textarea></div>
     <div class="grid2 qp-entry-amount-row"><div class="field"><label for="a${i}">Amount (Rs)</label><input class="input" id="a${i}" data-f="amount" inputmode="numeric" value="${esc(ln.amount ?? '')}"></div>
       <div class="field"><label>Type</label><div class="seg" role="group" aria-label="Entry type"><button type="button" data-dir="expense" aria-pressed="${ln.direction !== 'adjustment'}">Expense</button><button type="button" data-dir="adjustment" aria-pressed="${ln.direction === 'adjustment'}">Adjustment</button></div></div></div>
     <div class="grid2"><div class="field"><label for="c${i}">Category</label><select class="input" id="c${i}" data-f="category">${[...new Set([...cats.map(c => c.name), ln.category].filter(Boolean))].map(c => `<option ${c === ln.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>

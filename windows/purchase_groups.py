@@ -31,6 +31,10 @@ def _text(value,limit,label,required=False):
   raise store.Invalid('Enter a valid '+label+'.')
  return value.strip()
 
+def validate_register_id(value):
+ """One register-id rule for desktop and the sealed phone routes."""
+ return _text(value or '',80,'register',True)
+
 def _read(c):
  raw=store.get_meta(c,KEY,{})
  return raw if isinstance(raw,dict) else {}
@@ -61,7 +65,7 @@ def active(c,gid):
 def create(c,payload,source='desktop'):
  """Create the group in the SAME transaction as its expense rows. Idempotent by group id."""
  if not isinstance(payload,dict):raise store.Invalid('Invalid purchase group.')
- gid=_gid(payload.get('id'));lid=_text(payload.get('ledger_id') or '',80,'register',True)
+ gid=_gid(payload.get('id'));lid=validate_register_id(payload.get('ledger_id'))
  date=_text(payload.get('date') or '',10,'date',True);voucher=_text(payload.get('voucher') or '',60,'voucher')
  ids=payload.get('expense_ids') or []
  if not isinstance(ids,list) or not 0<len(ids)<=MAX_MEMBERS or any(not isinstance(x,str) for x in ids):
@@ -152,11 +156,15 @@ def restore_bill(c,aid,source='desktop'):
             'Shared bill “'+a['name']+'” restored',after=attachments.public(attachments.get(c,aid)),source=source)
  return {'ledger_id':g['ledger_id'],'id':g['id']}
 
-def summary(c,gid,include_deleted=False):
+def summary(c,gid,include_deleted=False,extra_expense_ids=None):
  g=get(c,gid)
  if not g:return None
+ member_ids=list(g['expense_ids'])
+ extra=extra_expense_ids if isinstance(extra_expense_ids,list) else ([extra_expense_ids] if isinstance(extra_expense_ids,str) else [])
+ for eid in extra:
+  if isinstance(eid,str) and eid not in member_ids:member_ids.append(eid)
  members=[];total=0.0
- for eid in g['expense_ids']:
+ for eid in member_ids:
   # Expenses are removed from the ledger by a real delete (there is no deleted_at
   # column). Exact original membership stays in metadata for History and undo.
   row=c.execute('SELECT id,date,voucher,description,category,subcategory,qty,unit,rate,amount,direction,created_at FROM expenses WHERE id=?',(eid,)).fetchone()
@@ -187,6 +195,60 @@ def by_register(c,lid):
   for eid in g.get('expense_ids',[]):out[eid]={'id':gid,'bill_id':a['id'] if a else None}
  return out
 
+def validate_member_add(c,gid,lid,ids):
+  """Validate an add to a saved group; return (group, ids still to append). No write."""
+  g=active(c,gid)
+  lid=validate_register_id(lid)
+  if g.get('ledger_id')!=lid:raise store.Invalid('Choose entries from this register only.')
+  if not isinstance(ids,list) or not 0<len(ids)<=MAX_MEMBERS or any(not isinstance(x,str) for x in ids):
+   raise store.Invalid('Choose one saved entry to add.')
+  if len(set(ids))!=len(ids):raise store.Invalid('An item can appear only once in a purchase.')
+  if not store.get_ledger(c,lid):raise store.Invalid('This register no longer exists.')
+  existing=list(g.get('expense_ids') or [])
+  new=[x for x in ids if x not in existing]
+  marks=','.join('?' for _ in ids)
+  rows={r['id']:r for r in c.execute('SELECT id,ledger_id FROM expenses WHERE id IN ('+marks+')',tuple(ids))}
+  for eid in ids:
+   row=rows.get(eid)
+   if not row or row['ledger_id']!=lid:raise store.Invalid('Choose saved entries from this register only.')
+   owner=for_expense(c,eid)
+   if owner and owner!=gid:raise store.Invalid('This entry is already in another shared bill.')
+  if len(existing)+len(new)>MAX_MEMBERS:raise store.Invalid('This purchase already has the maximum number of items.')
+  return g,new
+
+def preview_add(c,gid,lid,ids):
+  """Read-only exact preview of the group with the requested entries added."""
+  g,new=validate_member_add(c,gid,lid,ids)
+  return {**summary(c,gid,extra_expense_ids=new),'new_expense_ids':new,'replayed':not new}
+
+def add_existing_member(c,gid,payload,source='desktop'):
+  """Append saved entry ids to an existing group. No expense, posting or file write."""
+  if not isinstance(payload,dict):raise store.Invalid('Invalid purchase group.')
+  g,new=validate_member_add(c,gid,payload.get('ledger_id'),payload.get('expense_ids'))
+  if not new:return {'group':summary(c,gid),'replayed':True,'added':[]}
+  old_ids=list(g['expense_ids'])
+  batch='add-existing-'+uuid.uuid4().hex[:10]
+  updated={**g,'expense_ids':old_ids+new,'updated_at':store.now()}
+  updated['signature']=_signature(updated)
+  groups=_read(c);groups[gid]=updated;_write(c,groups)
+  label='entry)' if len(new)==1 else 'entries)'
+  store.hist(c,'update','purchase_group',gid,g['ledger_id'],
+             'Shared bill item added ('+str(len(new))+' saved '+label,
+             before={'expense_ids':old_ids},after={'expense_ids':updated['expense_ids']},batch=batch,source=source)
+  return {'group':summary(c,gid),'replayed':False,'added':new}
+
+def list_active_for_register(c,lid):
+  """Compact active-group list for the Add to Shared Bill picker."""
+  lid=validate_register_id(lid)
+  out=[]
+  for gid,g in _read(c).items():
+   if g.get('status')!='active' or g.get('ledger_id')!=lid:continue
+   s=summary(c,gid)
+   if not s:continue
+   out.append({'id':gid,'voucher':g.get('voucher',''),'date':g.get('date',''),
+               'item_count':s['item_count'],'total':s['total'],'bill':s['bill']})
+  return sorted(out,key=lambda x:(x.get('date') or '',x.get('voucher') or '',x['id']))
+
 def undo_batch(c,batch,source='desktop'):
  """Whole voucher undone: keep the group and its file in history, but mark it inactive."""
  groups=_read(c);n=0
@@ -203,7 +265,7 @@ def undo_batch(c,batch,source='desktop'):
 def group_existing(c,payload,source='desktop'):
   """Group previously saved entries under one bill; no expense or posting is created."""
   if not isinstance(payload,dict):raise store.Invalid('Invalid purchase group.')
-  gid=_gid(payload.get('id'));lid=_text(payload.get('ledger_id') or '',80,'register',True)
+  gid=_gid(payload.get('id'));lid=validate_register_id(payload.get('ledger_id'))
   ids=payload.get('expense_ids') or []
   if not isinstance(ids,list) or not 1<len(ids)<=MAX_MEMBERS or any(not isinstance(x,str) for x in ids):
    raise store.Invalid('Choose at least two saved items for one bill.')
