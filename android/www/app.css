@@ -404,3 +404,40 @@ h1,h2,h3,p{margin:0}
   .qp-insight-tile { padding:10px; min-height:96px; }
   .qp-insight-tile b { font-size:13px; }
 }
+
+
+/* QP3 Android (1.0.12): one quiet header pattern, no decorative overlines, inline status chips,
+   flat summaries, compact register controls. Additive and reversible; no markup ids changed. */
+.qp-mobile-kicker,.qp-ledger-context,.qp-ledger-eyebrow,.qp-detail-kicker { display:none; }
+.qp-mobile-section-title h3,.qp-insight-head h2,.qp-ledger-heading h2 { margin-top:0; }
+.qp-insight-head { align-items:center; }
+.qp-insight-head h2 { font-size:18px; }
+.qp-ledger-heading h2 { font-size:20px; }
+.qp-mobile-feature-label,.qp-insight-kicker,.qp-detail-amount>span {
+  font-size:12px; font-weight:600; letter-spacing:0; text-transform:none; color:var(--text-2);
+}
+.qp-detail-heading { padding-top:20px; }
+/* Status chips size to their text, also inside list rows (".item .m span" made them full width). */
+.item .m span.chip,.item .e span.chip { display:inline-flex; width:auto; }
+.chip { width:fit-content; }
+/* Snapshot notice: bold title on its own line, explanation below. */
+.notice>b { display:block; margin-bottom:2px; }
+/* One summary card, no inner inset. */
+.qp-ledger-balance { box-shadow:none; }
+.qp-ledger-balance .totals { padding:0; }
+/* Register sort/filter: two compact columns, label above the control. */
+.qp-ledger-controls { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:10px 12px; }
+.qp-ledger-controls .register-control { grid-template-columns:1fr; gap:4px; font-size:11.5px; }
+/* Entry form: amount/type row sits inside the card (no bleeding band); segment labels fit. */
+.qp-entry-amount-row { background:transparent; margin-inline:0; padding:12px 0 0; border-radius:0; }
+.seg button { min-width:0; padding:0 6px; font-size:14px; }
+/* Search fields everywhere share the input look and the accent focus ring. */
+.qp-insight-period input[type=search] { flex:1 1 160px; min-width:0; }
+input[type=search]:focus-visible,.qp-insight-period input:focus-visible,.qp-insight-period select:focus-visible {
+  outline:2px solid var(--accent); outline-offset:-2px; border-color:var(--accent);
+}
+.card>.search:only-child { margin-bottom:0; }
+/* Slightly slimmer sync status so content starts higher. */
+.sync { padding:8px 12px; }
+/* Narrow phones: Amount and Type each get the full width so "Adjustment" is never clipped. */
+@media (max-width:420px) { .qp-entry-amount-row { grid-template-columns:1fr; gap:0; } }

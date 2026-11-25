@@ -23,12 +23,12 @@ const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
 const next = async () => JSON.parse((await lines.next()).value);
 const { port } = await next();
 const PC = `http://127.0.0.1:${port}`;
-// Build metadata must describe the shipped 1.0.11 build 111. Release builds still pass explicit -P values.
+// Build metadata must describe the shipped 1.0.12 build 112. Release builds still pass explicit -P values.
 const gradle = readFileSync(join(here, '..', 'android', 'app', 'build.gradle'), 'utf8');
-assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '111'\) as Integer\)/, 'default versionCode must be 111');
-assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.11'\)/, 'default versionName must be 1.0.11');
+assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '112'\) as Integer\)/, 'default versionCode must be 112');
+assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.12'\)/, 'default versionName must be 1.0.12');
 const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
-assert.equal(pkg.version, '1.0.11', 'npm package version must match the shipped Android release');
+assert.equal(pkg.version, '1.0.12', 'npm package version must match the shipped Android release');
 const pc = async (method, path, body, raw) => {
   const r = await fetch(PC + path, { method, headers: { 'X-KB': '1', 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...(raw ? { 'X-Filename': raw.name } : {}) }, body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body) });
   const ct = r.headers.get('content-type') || ''; return { status: r.status, data: ct.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };

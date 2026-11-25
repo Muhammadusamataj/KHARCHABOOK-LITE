@@ -3,7 +3,7 @@ import { purchaseGross, reviewAmount } from './core/rate_basis.js';
 import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
 import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED } from './core/sync.js';
 import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from './core/insights.js';
-import { verifyManifest, selectRelease, checkApk, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
+import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
 import { b64, unb64, sha256Hex } from './core/crypto.js';
 import { openDb, http, files, takePhoto, scanQr, discoverPairing, appInfo, App, KbUpdate, Filesystem, Directory } from './platform.js';
@@ -215,7 +215,7 @@ async function Hisab() {
     const accounts = d.money_accounts || [];
     const flags = d.flags || [];
     content = `<section class="qp-insight-hero">
-      <span class="qp-insight-kicker">TOTAL EXPENSES · WINDOWS VERIFIED</span>
+      <span class="qp-insight-kicker">Total expenses · verified on Windows</span>
       <div class="qp-insight-total num">${money(d.register_total)}</div>
       <p>${d.entries || 0} entries ${d.reconciles ? '· totals reconcile' : '· needs review'}</p>
       <span class="chip ${d.reconciles ? 'ok' : 'bad'}">${d.reconciles ? 'Verified figures' : 'Review needed'}</span>
@@ -252,7 +252,7 @@ async function Udhaar() {
   else {
     const bills = d.bills || [];
     content = `<section class="qp-insight-hero">
-      <span class="qp-insight-kicker">TOTAL REMAINING · WINDOWS PAYABLES</span>
+      <span class="qp-insight-kicker">Total remaining · Windows payables</span>
       <div class="qp-insight-total num">${d.verified ? money(d.total_outstanding) : 'Not known'}</div>
       <p>${bills.length} supplier bill${bills.length === 1 ? '' : 's'}${d.unknown_count ? ` · ${d.unknown_count} need review` : ''}</p>
       <span class="chip ${d.verified ? 'ok' : 'bad'}">${d.verified ? 'Windows verified' : 'Some facts unknown'}</span>
@@ -277,13 +277,13 @@ async function PartyLedger() {
   if (!d) content = emptyInsight('No Party Ledger snapshot yet', 'Pair and sync once to load supplier history from Windows.');
   else if (!detail) {
     const list = d.parties || [];
-    content = `<div class="card" style="padding:12px"><input id="pSearch" type="search" placeholder="Search supplier or voucher" aria-label="Search parties"></div>
+    content = `<div class="card" style="padding:12px"><input class="search" id="pSearch" type="search" placeholder="Search supplier or voucher" aria-label="Search parties"></div>
       ${list.length ? `<div class="card" id="pList">${list.map(p => `<button class="item" data-party="${esc(p.id)}"><div class="m"><b>${esc(p.name)}</b><span>${p.entries || 0} transaction${p.entries === 1 ? '' : 's'}${p.registered ? '' : ' · name not matched'}</span><span class="chip ${p.verified ? 'ok' : 'bad'}">${p.verified ? 'reviewed' : 'needs review'}</span></div><div class="e"><b class="num">${moneyOrUnknown(p.balance)}</b><span>balance</span></div></button>`).join('')}</div>`
         : emptyInsight('No parties in the Windows books', 'Bills, payments and invoices will appear here when present.')}`;
   } else {
     const rows = d.rows || [];
     content = `<section class="qp-insight-hero">
-      <span class="qp-insight-kicker">SUPPLIER HISTORY · WINDOWS LEDGER</span>
+      <span class="qp-insight-kicker">Supplier history · Windows ledger</span>
       <div class="qp-insight-total num">${moneyOrUnknown(d.closing)}</div>
       <p>${esc(d.party || 'Party')} · ${rows.length} transaction${rows.length === 1 ? '' : 's'}</p>
       <span class="chip ${d.verified ? 'ok' : 'bad'}">${d.verified ? 'Windows verified' : 'Needs review'}</span>
@@ -322,7 +322,7 @@ async function ProjectSummary() {
   else {
     const projects = d.projects || [];
     content = `<section class="qp-insight-hero">
-      <span class="qp-insight-kicker">ALL PROJECTS · WINDOWS REPORT</span>
+      <span class="qp-insight-kicker">All projects · Windows report</span>
       <div class="qp-insight-total num">${money(d.total_expenses)}</div>
       <p>${projects.length} project${projects.length === 1 ? '' : 's'} · income ${money(d.total_income)}</p>
       <span class="chip ${d.unknown_count ? 'bad' : 'ok'}">${d.unknown_count ? `${d.unknown_count} need review` : 'Windows verified'}</span>
@@ -523,7 +523,7 @@ async function detail(id, r, led) {
   const mayEdit = r.confirmed && !queued && await store.canEditCommitted(r, mine);
   if (route !== detailRoute) return;
   const s = sheet(`<div class="qp-detail"><header class="qp-detail-heading"><div class="qp-detail-kicker">ENTRY / READ-ONLY PREVIEW</div><h2>${esc(r.description)}</h2></header>
-    <div class="qp-detail-amount"><span>RECORDED AMOUNT</span><strong class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}</strong><p>${r.confirmed ? 'Confirmed on the computer' : statusChip(r)}</p></div>
+    <div class="qp-detail-amount"><span>Recorded amount</span><strong class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}</strong><p>${r.confirmed ? 'Confirmed on the computer' : statusChip(r)}</p></div>
     <section class="qp-detail-information"><h3>Entry information</h3><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
     <dt>Amount</dt><dd class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}${r.direction === 'adjustment' ? ' (adjustment)' : ''}</dd><dt>Category</dt><dd>${esc(r.category || '—')}${r.subcategory ? ' › ' + esc(r.subcategory) : ''}</dd>
     ${r.qty && (r.qty !== 1 || r.unit || r.rate) ? `<dt>Quantity</dt><dd>${r.qty} ${esc(r.unit || '')}${r.rate != null ? ' @ ' + r.rate + ' per ' + (r.rate_basis ?? 1) : ''}</dd>` : ''}
@@ -765,15 +765,20 @@ async function Settings() {
     try {
       say('Checking the signed GitHub release…');
       const [manifest, signature] = await Promise.all([get(MANIFEST, 1000000), get(SIGNATURE, 10000)]);
-      await offerUpdate(manifest, signature, rel => get(rel.apk, rel.size), say, true);
+      // The APK goes straight to a file natively; it never passes through memory as text.
+      await offerUpdate(manifest, signature, rel => KbUpdate.downloadHttpsFile({url: githubReleaseFeed(updateFeed) + '/' + rel.apk, name: rel.apk, maxBytes: rel.size}), say, true);
     } catch (e) { say(e.message || String(e), true); }
     finally { button.disabled = false; }
   };
   $('#uFile').onclick = () => { const p = $('#pickZip'); p.value = ''; p.onchange = async () => { const f = p.files[0]; if (!f) return; try { say('Reading the update file…'); const z = unzipSync(new Uint8Array(await f.arrayBuffer())); const find = n => { const k = Object.keys(z).find(x => x === n || x.endsWith('/' + n)); return k ? z[k] : null; };
       await offerUpdate(find(MANIFEST), find(SIGNATURE), async rel => find(rel.apk), say); } catch (e) { say(e.message || String(e), true); } }; p.click(); };
   $('#uPc').onclick = async () => { try { say('Asking the computer…'); const m = await engine.call('apk_manifest'); if (!m.available) return say('The computer has no Android update files. Put the extracted update folder in its “AndroidUpdates” data folder.');
-      await offerUpdate(unb64(m.manifest), unb64(m.sig), async rel => { const name = rel.apk, first = await engine.call('apk_chunk', { apk: name, index: 0 }), parts = [unb64(first.data)]; for (let i = 1; i < first.total; i++) { say(`Downloading update… ${Math.round(i / first.total * 100)}%`); parts.push(unb64((await engine.call('apk_chunk', { apk: name, index: i })).data)); }
-        const out = new Uint8Array(parts.reduce((t, p) => t + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }, say); } catch (e) { say(e.message || String(e), true); } };
+      await offerUpdate(unb64(m.manifest), unb64(m.sig), async rel => { const name = rel.apk, path = `update/${name}`, first = await engine.call('apk_chunk', { apk: name, index: 0 });
+        // Each chunk is appended to the file as it arrives, so the whole APK is never held in memory.
+        await Filesystem.mkdir({ path: 'update', directory: Directory.Cache, recursive: true }).catch(() => {});
+        await Filesystem.writeFile({ path, directory: Directory.Cache, data: first.data });
+        for (let i = 1; i < first.total; i++) { say(`Downloading update… ${Math.round(i / first.total * 100)}%`); await Filesystem.appendFile({ path, directory: Directory.Cache, data: (await engine.call('apk_chunk', { apk: name, index: i })).data }); }
+        return { path: (await Filesystem.getUri({ path, directory: Directory.Cache })).uri }; }, say); } catch (e) { say(e.message || String(e), true); } };
 }
 async function offerUpdate(manifest, sig, getApk, say, online = false) {
   if (!manifest || !sig) throw new Error('This file is not a KharchaBook Android update package.');
@@ -788,10 +793,16 @@ async function offerUpdate(manifest, sig, getApk, say, online = false) {
   )) return say(`Version ${rel.version} is available.`);
   say(online ? 'Downloading and verifying the update…' : `Version ${rel.version} found. Checking the file…`);
   const apk = await getApk(rel); if (!apk) throw new Error('The update file named in the signed list is missing from this package.');
-  await checkApk(rel, apk);
-  const path = `update/${rel.apk}`; await Filesystem.mkdir({ path: 'update', directory: Directory.Cache, recursive: true }).catch(() => {});
-  const step = 384 * 1024; await Filesystem.writeFile({ path, directory: Directory.Cache, data: b64(apk.subarray(0, step)) }); for (let i = step; i < apk.length; i += step) await Filesystem.appendFile({ path, directory: Directory.Cache, data: b64(apk.subarray(i, i + step)) });
-  const uri = (await Filesystem.getUri({ path, directory: Directory.Cache })).uri;
+  let uri;
+  if (apk instanceof Uint8Array) {
+    await checkApk(rel, apk);
+    const path = `update/${rel.apk}`; await Filesystem.mkdir({ path: 'update', directory: Directory.Cache, recursive: true }).catch(() => {});
+    const step = 384 * 1024; await Filesystem.writeFile({ path, directory: Directory.Cache, data: b64(apk.subarray(0, step)) }); for (let i = step; i < apk.length; i += step) await Filesystem.appendFile({ path, directory: Directory.Cache, data: b64(apk.subarray(i, i + step)) });
+    uri = (await Filesystem.getUri({ path, directory: Directory.Cache })).uri;
+  } else {
+    // Streamed to a file: size and SHA-256 are recomputed natively from the saved file and must match the signed list.
+    uri = apk.path; checkApkFile(rel, await KbUpdate.fileFacts({ path: uri }));
+  }
   const facts = checkPackageFacts(rel, await KbUpdate.apkInfo({ path: uri }), self);
   say(`Version ${rel.version} is verified${facts.certChecked ? ' (signature, file and signing certificate)' : ' (signature and file; Android checks the signing certificate during install)'}.`);
   const s = sheet(`<h2>Install KharchaBook Lite ${esc(rel.version)}?</h2><p class="muted" style="margin-bottom:8px">${esc(rel.notes || '')}</p><p class="small muted" style="margin-bottom:14px">Your entries, receipts and settings stay on this phone. Android will ask you to confirm the installation.</p><div class="row-btns"><button class="btn" data-close style="flex:1">Not now</button><button class="btn primary" id="uGo" style="flex:1">Install</button></div>`);

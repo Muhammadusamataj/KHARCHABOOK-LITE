@@ -18,7 +18,7 @@ Owner directive (2026-11-25): a complete premium redesign of every Windows and A
    - flatter Project File,
    - Needs Attention counts,
    - dialog size scale (already two sizes, 560/640 px; large sheets keep their own width).
-3. **Android 1.0.12:** same tokens and patterns; owner device check (PHONE_CHECKLIST).
+3. **Android 1.0.12 (released, Android sequence 13):** QP3 patterns plus the update-download crash fix. Installed on the owner's phone over wireless debugging at the owner's request (data kept). From 1.0.13 in-app updates use the streaming download; confirm on the phone then.
 4. **Benchmark:** FIVE_TASK_USABILITY_BENCHMARK. KharchaBook clicks/time measured by script before and after; QuickBooks/Xero need owner trial accounts (BLOCKED_OWNER); human trials need consenting users (BLOCKED_OWNER).
 
 ## Rules kept

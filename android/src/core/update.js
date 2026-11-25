@@ -37,6 +37,10 @@ export function selectRelease(m, { packageName, versionCode, lastSequence = 0 })
 export async function checkApk(release, apkBytes) {
   if (apkBytes.length !== release.size || await sha256Hex(apkBytes) !== release.sha256) throw new Error('The update file is damaged or was changed. It was not installed.');
 }
+/** Same check for an APK that was streamed to a file natively (size and SHA-256 computed on the phone). */
+export function checkApkFile(release, facts) {
+  if (!facts || Number(facts.size) !== release.size || String(facts.sha256 || '').toLowerCase() !== release.sha256) throw new Error('The update file is damaged or was changed. It was not installed.');
+}
 /** Final native facts check right before Android's installer is opened. */
 export function checkPackageFacts(release, apk, self) {
   if (apk.packageName !== self.packageName || apk.packageName !== release.package) throw new Error('This update is for a different app.');
