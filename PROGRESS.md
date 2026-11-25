@@ -1,3 +1,7 @@
+## Windows 2.7.16 + Android 1.0.13 released - 2026-11-25 (sequences 43 / 14)
+
+**Released** (`windows-v2.7.16`, Setup `17b6a642…86a8`, APK `0df61590…85c5`): faster start and screen changes, optional per-entry Note, Add to Shared Bill for a saved entry. One combined release after reviewing OpenCode's two branches. All gates passed; Sandbox upgrade PASS; public feeds verified.
+
 ## Windows 2.7.15 released - 2026-11-25 (sequence 42)
 
 **Windows 2.7.15 released** (sequence 42, `windows-v2.7.15`, Setup `5d1d1129…2f49`): Quiet Precision 3.0 slice 2 (B1 headers, B2 KPI pattern, B3 filters, B4 Project File, B5 Needs Attention counts). Gates: Python 201 OK, sync 37 OK, 36 Edge e2e PASS, 42-screen checks clean, Sandbox 2.7.14->2.7.15 PASS. Android 1.0.11 carried.
