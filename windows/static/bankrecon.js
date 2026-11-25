@@ -269,7 +269,15 @@ K.openBankRecon = async function(id, selectedAccount) {
     const accounts = (await api('cashbank/accounts'+key(id))).items || [];
     const usable = accounts.filter(row => !row.archived_at);
     if (!usable.length) {
-      toast({text:'Add a reviewed cash/bank account before reconciling.',err:true});
+      // QP3: guide instead of a dead-end error toast.
+      const ledgerName = (await api('ledger/'+encodeURIComponent(id))).ledger.name;
+      const empty = sheet('Bank reconciliation', ledgerName,
+        '<div class="qp-empty-state"><h3>Add a cash or bank account first</h3>'+
+        '<p class="muted">Reconciliation compares a bank statement with one cash or bank account of this register. '+
+        'Set up the account once (for example HBL or Cash box); nothing in your entries changes.</p></div>',
+        '<button type="button" class="btn" data-close>Close</button>'+
+        '<button type="button" class="btn primary" id="bankReconSetup">Set up cash/bank account</button>');
+      $('#bankReconSetup', empty).onclick = () => { K.closeSheet && K.closeSheet(true); K.openCashBank(id); };
       return;
     }
     const account = usable.find(row => row.id === selectedAccount) || usable[0];

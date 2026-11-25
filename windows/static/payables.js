@@ -196,7 +196,7 @@ K.openPayables = async function(id, selected) {
         esc(statuses[bill.status])+(bill.outstanding==null?'':' · '+esc(moneyText(bill.outstanding))+' outstanding')+
         (bill.due_date?' · Due '+esc(K.fdate(bill.due_date)):'')+'</li>');
       const bucketLine = b => '<li><span>'+esc(b.label)+'</span><b>'+esc(b.count ? (b.amount==null || (b.key==='needs_review' && !b.amount) ? String(b.count)+' bill'+(b.count===1?'':'s') : moneyText(b.amount)+' ('+b.count+')') : '—')+'</b></li>';
-      const agingHtml = aging ? '<section class="qp-ar-aging" aria-label="Payable aging"><h3>Outstanding by age</h3>'+
+      const agingHtml = aging && aging.total_count ? '<section class="qp-ar-aging" aria-label="Payable aging"><h3>Outstanding by age</h3>'+
         '<p class="muted">Based on each bill\'s due date. Bills with no due date or needing review are shown separately, not guessed.</p>'+
         '<ul class="qp-ar-buckets">'+aging.buckets.map(bucketLine).join('')+'</ul>'+
         '<p class="qp-ar-total">Total outstanding: <b>'+esc(moneyText(aging.total_outstanding))+'</b> <span class="muted">(needs review shown separately)</span>'+(aging.review_outstanding ? ' · Needing review: <b>'+esc(moneyText(aging.review_outstanding))+'</b> · All outstanding: <b>'+esc(moneyText(aging.grand_total))+'</b>' : '')+'</p></section>' : '';

@@ -1071,3 +1071,69 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-ar-stmt-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .qp-ar-stmt-row .input{flex:1 1 180px;min-width:140px}
 
+
+/* =====================================================================
+   Quiet Precision 3.0 (2.7.14) - refinements from UI_UX_AUDIT_2.7.13.md
+   Additive and reversible: delete this block to return to 2.7.13 styling.
+   ===================================================================== */
+/* A4: no decorative artwork on the money hero; a calmer hero figure. */
+.qp-home .qp-balance-hero::after { display:none; }
+.qp-home .qp-hero-value { font-size:clamp(34px,3.6vw,52px); letter-spacing:-.045em; }
+
+/* A1: one page-header rhythm; Settings shows its section title once. */
+.qp-settings-eyebrow { display:none; }
+.page-head .subtitle, .qp-settings-head .subtitle { max-width:70ch; }
+
+/* A2: accounting sections - the help line repeats the intro, so show one; tighter intro. */
+.ac-help:has(+ .ac-body .ac-intro) { display:none; }
+.ac-intro { margin-bottom:12px; gap:14px; }
+.ac-intro h2 { font-size:18px; margin-bottom:3px; }
+.ac-intro p { font-size:12.5px; line-height:1.45; max-width:72ch; }
+.ac-eyebrow { letter-spacing:.07em; }
+
+/* A3: register header tools are secondary - quiet, so Add Expense leads. */
+.qp-register-actions .btn:not(.primary), .qp-register-head .actions .btn:not(.primary) { background:transparent; box-shadow:none; }
+.qp-register-actions .btn:not(.primary):hover, .qp-register-head .actions .btn:not(.primary):hover { background:var(--fill-2); }
+.metric-sub { margin-top:3px; font-size:11.5px; color:var(--text-3); font-variant-numeric:tabular-nums; }
+
+/* A5/A6/A8: one empty-state pattern. */
+.qp-empty-state { display:flex; flex-direction:column; gap:6px; padding:18px 4px; }
+.qp-empty-state h3 { margin:0; font-size:15px; font-weight:650; }
+.qp-empty-state p { margin:0; max-width:60ch; font-size:13px; line-height:1.5; }
+
+/* A13: report preview never shows a black box while the PDF loads. */
+#rpFrame { background:var(--surface-2); }
+
+/* A14: comfortable icon targets; 44 px on touch-size screens. */
+.cat-row .icon-btn, .cat-row button.icon-btn { min-width:30px; min-height:30px; }
+.crumb { min-height:28px; padding:4px 6px 4px 2px; }
+@media (max-width:760px) {
+  .icon-btn, .cat-row .icon-btn, .crumb { min-width:44px; min-height:44px; }
+}
+
+/* A15: narrow accounting tabs wrap so every section stays visible (they used to clip). */
+@media (max-width:720px) {
+  .ac-tabgroups .ac-tabs { flex-wrap:wrap; overflow:visible; }
+  .ac-tabgroups .ac-tabs button { flex:0 0 auto; white-space:nowrap; }
+}
+
+/* A16: narrow register tools form an even two-column grid. */
+@media (max-width:760px) {
+  .qp-register-actions, .qp-register-head .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .qp-register-actions .btn.primary, .qp-register-head .actions .btn.primary { grid-column:1 / -1; }
+}
+
+/* A17: narrow expense footer keeps Cancel / Save & New / Save on one row. */
+@media (max-width:760px) {
+  .qp-expense-sheet .qp-expense-sheet-foot { flex-wrap:wrap; }
+  .qp-expense-sheet .qp-expense-sheet-foot #exVoucherLink { flex:1 0 100%; justify-content:flex-start; }
+  .qp-expense-sheet .qp-expense-sheet-foot .spacer { display:none; }
+  .qp-expense-sheet .qp-expense-sheet-foot .btn:not(#exVoucherLink) { flex:1 1 0; min-width:0; }
+}
+
+/* A18: the sample-data banner is informative, not a headline. */
+.banner { padding-top:9px; padding-bottom:9px; }
+.reg-pick { min-height:28px; }
+/* A8: inside tables the empty state is one compact line (icon + message), not a tall dashed box. */
+td > .ac-empty { display:flex; align-items:center; gap:10px; padding:14px 6px; border:0; text-align:left; }
+td > .ac-empty p { margin:0; }

@@ -757,7 +757,7 @@ async function openVoucher({ledgerId} = {}){
     <div class="sheet-body">
       <div class="form-grid"><div class="field c2"><label for="vcDate">Date</label><input class="input" type="date" id="vcDate" value="${esc(K.defaultDate())}"></div>
         <div class="field c2"><label for="vcNo">Voucher no.</label><input class="input" id="vcNo" maxlength="60"></div><div class="c2"></div></div>
-      <div class="lines" role="table" aria-label="Voucher lines"><div class="line head" role="row"><span>Description</span><span>Category</span><span class="qcol">Qty</span><span class="qcol r">Rate</span><span class="r">Amount</span><span></span></div><datalist id="vcBasisOptions"><option value="1"><option value="10"><option value="100"><option value="1000"></datalist><div id="vcLines"></div></div>
+      <div class="lines" role="table" aria-label="Voucher lines"><div class="line head" role="row"><span>Description</span><span>Category</span><span class="qcol">Qty</span><span class="qcol r">Rate / per</span><span class="r">Amount</span><span></span></div><datalist id="vcBasisOptions"><option value="1"><option value="10"><option value="100"><option value="1000"></datalist><div id="vcLines"></div></div>
       <button type="button" class="btn plain sm" id="vcAdd" style="align-self:flex-start">${I.plus} Add line</button>
       <div class="shared-bill-section" id="vcSharedSection">
         <div class="group-label">SHARED BILL / RECEIPT</div>

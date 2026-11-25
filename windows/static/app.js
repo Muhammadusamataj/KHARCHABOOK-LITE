@@ -480,7 +480,7 @@ async function viewLedger(r){
   </div>
   ${l.is_sample ? K.sampleBanner([{id: l.id, name: l.name, kind: l.is_sample}]) : ''}
   <div class="qp-register-stat-group"><div class="card strip qp-register-strip" id="strip"></div>
-  ${plot ? '<div class="card strip qp-register-plot-cost" id="plotCost" aria-label="Plot acquisition cost"></div>' : ''}
+
   </div>
   <section class="card qp-entries-workspace">
     <div class="qp-entries-heading"><h2>Entries</h2></div>
@@ -711,10 +711,20 @@ function bindQuick(){
 function paintStrip(){
   const l = S.led, plot = l.type === 'plot';
   const exp = S.items.reduce((a, x) => a + signed(x), 0);
+  if (plot){
+    // QP3: one summary row for a plot (it used to repeat the same story in two rows of 7 tiles).
+    const fees = S.items.filter(x => x.plot_acquisition).reduce((a, x) => a + signed(x), 0);
+    $('#strip').innerHTML = `
+      <div><div class="metric-label">Total project cost</div><div class="metric accent money">${money(+l.opening + exp)}</div></div>
+      <div><div class="metric-label">Plot acquisition</div><div class="metric money">${money(+l.opening + fees)}</div><div class="metric-sub">Price ${money(l.opening)} + fees ${money(fees)}</div></div>
+      <div><div class="metric-label">Construction &amp; other</div><div class="metric money">${money(exp - fees)}</div></div>
+      <div><div class="metric-label">Entries</div><div class="metric">${nf.format(S.items.length)}</div></div>`;
+    return;
+  }
   $('#strip').innerHTML = `
-    ${plot ? '' : `<div><div class="metric-label">Opening balance</div><div class="metric money">${money(l.opening)}</div></div>`}
+    <div><div class="metric-label">Opening balance</div><div class="metric money">${money(l.opening)}</div></div>
     <div><div class="metric-label">Expenses</div><div class="metric money">${money(exp)}</div></div>
-    <div><div class="metric-label">${plot ? 'Total project cost' : 'Total'}</div><div class="metric accent money">${money(+l.opening + exp)}</div></div>
+    <div><div class="metric-label">Total</div><div class="metric accent money">${money(+l.opening + exp)}</div></div>
     <div><div class="metric-label">Entries</div><div class="metric">${nf.format(S.items.length)}</div></div>`;
   const cost = $('#plotCost');
   if (cost){
