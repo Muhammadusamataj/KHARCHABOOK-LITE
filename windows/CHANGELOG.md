@@ -1,3 +1,8 @@
+## 2.7.20 (sequence 47) - Updates download by themselves
+
+- Settings > Software Updates > "Download automatically" (on by default): a found update is downloaded and verified in the background so it is ready to install. Installing still waits for you; your data is backed up first.
+- When an update is ready, KharchaBook says so at start-up ("Install…"). A failed download is retried every hour.
+
 ## 2.7.19 (sequence 46) - People and money, bulk tidy-up
 
 - "Paid to" in the entry form; Ask "kis ko kitna diya" shows who was paid, with agreed / left from Contractor Agreements.
