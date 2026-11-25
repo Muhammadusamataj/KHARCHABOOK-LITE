@@ -1,4 +1,5 @@
 import { purchaseGross, reviewAmount } from './core/rate_basis.js';
+import { parseDescription, itemKey, typical } from './core/assist.js';
 // KharchaBook Lite for Android — screens. All data comes from the phone's own database (src/core/store.js).
 import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
 import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED } from './core/sync.js';
@@ -103,7 +104,7 @@ async function Home() {
   const primary = ls[0] || null;
   const pending = ls.reduce((sum,l) => sum + Number(l.pending_count || 0),0);
   const recent = await store.recentEntries();
-  const syncBar = await barHtml();
+  const syncBar = await barHtml(), upd = await knownUpdate();
   if (route !== homeRoute) return;
   const hasEntries = ls.some(l => l.count || l.pending_count || l.attention);
   $('#app').innerHTML = `<div class="bar qp-mobile-topbar">
@@ -112,6 +113,7 @@ async function Home() {
   </div>
   <div class="page qp-mobile-home">
     <div id="syncBar">${syncBar}</div>
+    ${upd ? `<button type="button" class="kb-update-ready" id="hUpdate"><strong>KharchaBook Lite ${esc(upd.version)} is available</strong><span>Signed update checked automatically. Tap to download (${(upd.size / 1048576).toFixed(1)} MiB); Android asks before installing.</span></button>` : ''}
     ${primary ? `<section class="qp-mobile-feature" aria-label="Register summary">
       <div class="qp-mobile-feature-top"><span class="qp-mobile-feature-label">Confirmed balance</span></div>
       <h3>${esc(primary.name)}</h3><div class="qp-mobile-feature-total num">${money(primary.total)}</div>
@@ -132,7 +134,7 @@ async function Home() {
       : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}
     ${recent.length ? `<div class="label">Recently added</div><div class="card" id="hRecentList">${recent.map(row => rowHtml(row, row.register_name)).join('')}</div>` : hasEntries ? '<div class="label">Recently added</div><div class="empty">No entries have a recorded creation time. Open a register to see them.</div>' : ''}
   </div>${mobileTabs(homeRoute.focusRegisters ? 'registers' : 'home', ls.length === 1 ? primary.id : '', ls.length > 1)}`;
-  $('#hSet').onclick = () => go('settings');
+  $('#hUpdate')?.addEventListener('click', () => go('settings', { startDownload: true })); $('#hSet').onclick = () => go('settings');
   $('#hOpenPrimary')?.addEventListener('click', () => go('ledger', { id: primary.id }));
   $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l }));
   $$('#hRecentList [data-e]').forEach(button => button.onclick = async () => {
@@ -592,7 +594,7 @@ async function detail(id, r, led) {
     <div class="qp-detail-amount"><span>Recorded amount</span><strong class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}</strong><p>${r.confirmed ? 'Confirmed on the computer' : statusChip(r)}</p></div>
     <section class="qp-detail-information"><h3>Entry information</h3><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
     <dt>Amount</dt><dd class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}${r.direction === 'adjustment' ? ' (adjustment)' : ''}</dd><dt>Category</dt><dd>${esc(r.category || '—')}${r.subcategory ? ' › ' + esc(r.subcategory) : ''}</dd>
-     ${r.note ? `<dt>Note</dt><dd style="white-space:pre-line">${esc(r.note)}</dd>` : ''}
+     ${r.supplier ? `<dt>Paid to</dt><dd>${esc(r.supplier)}</dd>` : ''}${r.note ? `<dt>Note</dt><dd style="white-space:pre-line">${esc(r.note)}</dd>` : ''}
     ${r.qty && (r.qty !== 1 || r.unit || r.rate) ? `<dt>Quantity</dt><dd>${r.qty} ${esc(r.unit || '')}${r.rate != null ? ' @ ' + r.rate + ' per ' + (r.rate_basis ?? 1) : ''}</dd>` : ''}
     <dt>Status</dt><dd>${r.confirmed ? 'On the computer' + (r.origin === 'phone' ? ' (added from this phone)' : '') : statusChip(r)}${mine && mine.error ? `<div class="small" style="color:var(--danger)">${esc(mine.error)}</div>` : ''}</dd></dl></section>
     <section class="qp-detail-files"><h3>Receipts & documents</h3>
@@ -663,6 +665,8 @@ async function Entry() {
   const led = await store.ledger(route.ledger); if (!led) return go('home');
   const plot = led.type === 'plot', editing = route.committed || (route.edit ? await store.local(route.edit) : null);
   const cats = await store.categories(led.type), sugg = await store.suggestions(), free = plot ? await store.freeVouchers(led.id) : [];
+  const assistOn = (await store.meta('assist_off', false)) !== true;   // Settings › Smart entry help
+  const paidToNames = route.committed ? [] : await store.paidToNames();
   const lastV = plot ? ((await store.db.query(`SELECT voucher FROM local WHERE ledger_id=? AND voucher<>'' ORDER BY created_at DESC, rowid DESC LIMIT 1`, [led.id]))[0]?.voucher || '') : '';
   // `neutral` MUST be defined before `st`: creating the form state calls blank(), which reads it.
   // (1.0.0/1.0.1 candidates had these two statements the other way round: "Cannot access 'neutral' before initialization".)
@@ -670,11 +674,13 @@ async function Entry() {
   const st = route.form || (route.form = { date: editing ? editing.date : today(), voucher: editing ? editing.voucher : (free[0] || ''), lines: [editing ? { ...editing, manual:true } : blank()], files: route.firstReceipt ? [route.firstReceipt] : [] });
   function blank() { return { description: '', note: '', category: neutral, subcategory: '', qty: '', unit: '', rate: '', amount: '', direction: 'expense', manual: false }; }
   st.acceptedAmounts ??= new Set();
+  st.paidTo ??= editing && !route.committed ? (editing.supplier || '') : '';
   const lineHtml = (ln, i) => `<div class="line qp-entry-line" data-i="${i}">${st.lines.length > 1 ? `<div class="line-head"><span>Line ${i + 1}</span><button class="btn sm danger" data-rm="${i}">Remove</button></div>` : ''}
-    <div class="field"><label for="d${i}">Description</label><input class="input" id="d${i}" data-f="description" list="sugg" maxlength="500" autocomplete="off" value="${esc(ln.description)}"></div>
+    <div class="field"><label for="d${i}">Description</label><input class="input" id="d${i}" data-f="description" list="sugg" maxlength="500" autocomplete="off" value="${esc(ln.description)}"><div class="kb-assist" id="ap${i}" data-slot="parse" role="status" aria-live="polite" hidden></div></div>
     <div class="field"><label for="n${i}">Note (optional)</label><textarea class="input" id="n${i}" data-f="note" rows="2" maxlength="1000" placeholder="Not printed in reports">${esc(ln.note || '')}</textarea></div>
     <div class="grid2 qp-entry-amount-row"><div class="field"><label for="a${i}">Amount (Rs)</label><input class="input" id="a${i}" data-f="amount" inputmode="numeric" value="${esc(ln.amount ?? '')}"></div>
       <div class="field"><label>Type</label><div class="seg" role="group" aria-label="Entry type"><button type="button" data-dir="expense" aria-pressed="${ln.direction !== 'adjustment'}">Expense</button><button type="button" data-dir="adjustment" aria-pressed="${ln.direction === 'adjustment'}">Adjustment</button></div></div></div>
+    <div class="kb-assist" id="aa${i}" data-slot="amount" role="status" aria-live="polite" hidden></div>
     <div class="grid2"><div class="field"><label for="c${i}">Category</label><select class="input" id="c${i}" data-f="category">${[...new Set([...cats.map(c => c.name), ln.category].filter(Boolean))].map(c => `<option ${c === ln.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
       <div class="field"><label for="s${i}">Sub-category</label><select class="input" id="s${i}" data-f="subcategory"><option value="">—</option>${[...new Set([...(cats.find(c => c.name === ln.category)?.subs || []), ln.subcategory].filter(Boolean))].map(c => `<option ${c === ln.subcategory ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div></div>
     <div class="grid3"><div class="field"><label for="q${i}">Qty</label><input class="input" id="q${i}" data-f="qty" inputmode="decimal" placeholder="1" value="${esc(ln.qty ?? '')}"></div>
@@ -689,6 +695,7 @@ async function Entry() {
       ${plot ? `<div class="field"><label for="eV">Voucher number</label><input class="input" id="eV" ${route.committed?'readonly':''} maxlength="60" placeholder="No number yet" value="${esc(st.voucher)}"></div>` : '<div></div>'}</div>
     ${plot && !route.committed ? `<div class="vchips" style="margin:-6px 0 6px">${free.slice(0, 5).map(x => `<button type="button" data-v="${esc(x)}" aria-pressed="${st.voucher === x}">${esc(x)}</button>`).join('')}${lastV && !free.includes(lastV) ? `<button type="button" data-v="${esc(lastV)}" aria-pressed="${st.voucher === lastV}">Same: ${esc(lastV)}</button>` : ''}<button type="button" data-v="" aria-pressed="${!st.voucher}">No number yet</button></div>
       <p class="hint" id="vHint" style="margin-bottom:12px"></p>` : ''}
+    ${route.committed ? '' : `<div class="field"><label for="ePaidTo">Paid to (optional)</label><input class="input" id="ePaidTo" list="paidToList" maxlength="150" autocomplete="off" placeholder="Person or shop" value="${esc(st.paidTo)}"><datalist id="paidToList">${paidToNames.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`}
     </section><section class="qp-entry-section qp-entry-receipts"><div class="qp-entry-section-header"><h2>Receipts</h2></div>
     ${`<div class="thumbs" id="eThumbs" style="margin-bottom:8px">${st.files.map((f, i) => `<div class="thumb">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF<br>' + esc(f.name.slice(0, 14))}<button data-rf="${i}" aria-label="Remove receipt">×</button></div>`).join('')}</div>
     <div class="row-btns" style="margin-bottom:12px"><button class="btn" id="eCam">Take photo</button><button class="btn" id="eFile">Choose file</button></div>`}
@@ -698,9 +705,10 @@ async function Entry() {
     h.textContent = !v ? 'Saved without a number and marked “voucher number pending”. Give it a number later; it is never invented for you.' : free.includes(v) ? 'Reserved for this phone by the computer — safe to write on the bill.' : 'Not one of this phone’s reserved numbers. Use it only if the bill already has this number.'; };
   hint();
   const leave = async () => { for (const f of st.files) await files.remove(f.path).catch(() => {}); route.form = null; go('ledger', { id: led.id }); };
-  $('#eBack').onclick = async () => { const dirty = st.files.length || st.lines.some(l => l.description || l.amount); if (dirty && (!editing || st.files.length) && !await confirmSheet('Discard unsaved changes?', 'New receipts and changes in this form will not be saved.', 'Discard', true)) return; leave(); };
+  $('#eBack').onclick = async () => { const dirty = st.files.length || st.paidTo || st.lines.some(l => l.description || l.amount); if (dirty && (!editing || st.files.length) && !await confirmSheet('Discard unsaved changes?', 'New receipts and changes in this form will not be saved.', 'Discard', true)) return; leave(); };
   $('#eCancel').onclick = $('#eBack').onclick;
   $('#eDate').onchange = e => { st.date = e.target.value; };
+  $('#ePaidTo')?.addEventListener('input', e => { st.paidTo = e.target.value; });
   if (plot) { $('#eV').oninput = e => { st.voucher = e.target.value; $$('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.voucher))); hint(); }; $$('[data-v]').forEach(b => b.onclick = () => { st.voucher = b.dataset.v; $('#eV').value = st.voucher; $$('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); hint(); }); }
   $('#eLines').addEventListener('input', e => {
     const i = Number(e.target.closest('.line').dataset.i), f = e.target.dataset.f, ln = st.lines[i]; if (!f) return; ln[f] = e.target.value;
@@ -710,7 +718,45 @@ async function Entry() {
     if(f==='rate_basis' || ((f==='qty'||f==='rate') && editing && ln.rate_basis!=null && ln.rate_basis!==''))ln.manual=false;
     if (['qty','rate','rate_basis'].includes(f) && !ln.manual && ln.rate !== '' && ln.rate != null) { try {ln.amount=String(purchaseGross(Number(ln.qty)||1,ln.rate,ln.rate_basis)); $(`#a${i}`).value=ln.amount; $('#eErr').textContent='';}catch(err){ln.amount='';$(`#a${i}`).value='';$('#eErr').textContent=err.message;} }
     $('#eTot').textContent = money(total());
+    if (['description','amount','qty','rate','rate_basis'].includes(f)) helpLater(i);
   });
+  // ---- smart entry help (1.0.14; same rules as Windows). One message slot per line and kind: a new message
+  // replaces the old one, and an answer that arrives after a newer edit is dropped, so nothing shows twice.
+  const formNode = $('#eLines'), timers = {}, seqs = {};
+  const slotSet = (id, html, warn) => { const el = $('#' + id); if (!el || !formNode.isConnected) return; el.className = 'kb-assist' + (warn ? ' warn' : ''); el.innerHTML = html; el.hidden = false; };
+  const slotClear = id => { const el = $('#' + id); if (el && formNode.isConnected) { el.hidden = true; el.innerHTML = ''; el.className = 'kb-assist'; } };
+  const numOf = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/,/g, '')); return Number.isFinite(n) ? n : NaN; };
+  const qfmt = (q, u) => (Number.isInteger(q) ? q.toLocaleString('en-PK') : String(+q.toFixed(3))) + (u ? ' ' + u : '');
+  function parseHelp(i) {
+    const ln = st.lines[i]; if (!ln || !formNode.isConnected) return;
+    const r = assistOn ? parseDescription(ln.description) : null, basis = String(ln.rate_basis ?? '').trim();
+    if (!r || (basis && basis !== '1')) return slotClear('ap' + i);
+    const amt = numOf(ln.amount);
+    if (amt === r.amount && numOf(ln.qty) === r.qty && numOf(ln.rate) === r.rate) return slotClear('ap' + i);
+    const what = `${esc(qfmt(r.qty, r.unit))} × ${esc(money(r.rate))} = <b>${esc(money(r.amount))}</b>`;
+    const differs = amt != null && !Number.isNaN(amt) && amt !== r.amount;
+    slotSet('ap' + i, `<span>${differs ? `Description works out to ${what} (amount says ${esc(money(amt))}).` : 'Understood: ' + what}</span><button type="button" class="btn sm" data-assist-fill="${i}">Fill qty, rate &amp; amount</button>`, differs);
+  }
+  async function amountHelp(i) {
+    const ln = st.lines[i]; if (!ln || !formNode.isConnected) return;
+    const my = seqs[i] = (seqs[i] || 0) + 1, amt = numOf(ln.amount), desc = String(ln.description || '').trim(), key = itemKey(desc);
+    if (!assistOn || !key || ln.direction === 'adjustment' || amt == null || Number.isNaN(amt) || amt <= 0) return slotClear('aa' + i);
+    let hist; try { hist = await store.assistHistory(key.split(' ')[0], editing?.id || ''); } catch { return; }
+    if (my !== seqs[i] || !formNode.isConnected) return;     // a newer check replaced this one
+    const r = typical(hist, { description: desc, amount: amt, qty: numOf(ln.qty), rate: numOf(ln.rate), basis: numOf(ln.rate_basis) });
+    if (!r.flag) return slotClear('aa' + i);
+    const last = (r.recent || [])[0];
+    const unitWord = u => { u = String(u || '').trim(); return u.length > 3 && /s$/i.test(u) ? u.slice(0, -1) : (u || 'unit'); };
+    const per = r.basis === 'unit' ? ' per ' + esc(unitWord(last && last.unit)) : ' per entry';
+    slotSet('aa' + i, `<span><b>Unusual amount.</b> Past “${esc(r.key)}” entries are about ${esc(money(r.typical))}${per} (${r.samples} entries); this one is ${esc(money(r.value))}${per}${r.flag === 'high' ? ' — an extra zero?' : ' — a missing zero?'}${last ? ` <span class="faint">Last: ${esc(dmy(last.date))}, ${esc(money(last.unit_price || last.amount))}${last.unit_price ? per : ''}${last.ledger ? ' in ' + esc(last.ledger) : ''}.</span>` : ''}</span>`, true);
+  }
+  function helpLater(i) { clearTimeout(timers['p' + i]); clearTimeout(timers['a' + i]); timers['p' + i] = setTimeout(() => parseHelp(i), 250); timers['a' + i] = setTimeout(() => amountHelp(i), 450); }
+  st.lines.forEach((_, i) => helpLater(i));
+  $('#eLines').addEventListener('click', e => { const fill = e.target.closest('[data-assist-fill]');
+    if (fill) { const i = Number(fill.dataset.assistFill), ln = st.lines[i], r = ln && parseDescription(ln.description); if (!r) return;
+      ln.qty = String(r.qty); if (!ln.unit) ln.unit = r.unit; ln.rate = String(r.rate); ln.manual = false;
+      try { ln.amount = String(purchaseGross(r.qty, r.rate, ln.rate_basis)); } catch { ln.amount = String(r.amount); }
+      render(); return; } });
   $('#eLines').addEventListener('click', e => { const d = e.target.closest('[data-dir]'), rm = e.target.closest('[data-rm]');
     if (d) { st.lines[Number(d.closest('.line').dataset.i)].direction = d.dataset.dir; render(); } if (rm) { st.lines.splice(Number(rm.dataset.rm), 1); render(); } });
   $('#eAddLine')?.addEventListener('click', () => { st.lines.push({ ...blank(), category: st.lines[st.lines.length - 1].category }); render(); setTimeout(() => $(`#d${st.lines.length - 1}`)?.focus(), 0); });
@@ -727,8 +773,8 @@ async function Entry() {
     try {
       for(const [i,line] of st.lines.entries()){const x=cleanLine(line,i+1); if(x.rate_basis!==null && (!editing || ['qty','rate','rate_basis','amount'].some(k=>editing[k]!==x[k])) && x.amount!==purchaseGross(x.qty,x.rate,x.rate_basis))throw Error('Amount must match quantity × rate ÷ rate basis. Clear the basis to record a manual amount.'); if((!editing || ['qty','rate','rate_basis','amount'].some(k=>(editing[k]??null)!==(x[k]??null))) && !reviewAmount(x.qty,x.rate,x.rate_basis,x.amount,st.acceptedAmounts,money)){button.disabled=false;return;}}
       if (route.committed) await store.queueCommittedEdit(route.committed,{...st.lines[0],date:st.date},st.files);
-      else if (editing) await store.updateLocal(editing.id, { ...st.lines[0], date: st.date, voucher: plot ? st.voucher : '' },st.files);
-      else await store.saveGroup({ ledger_id: led.id, date: st.date, voucher: plot ? st.voucher : '', provisional: plot && !st.voucher.trim(), lines: st.lines, files:st.files });
+      else if (editing) await store.updateLocal(editing.id, { ...st.lines[0], date: st.date, voucher: plot ? st.voucher : '', paid_to: st.paidTo },st.files);
+      else await store.saveGroup({ ledger_id: led.id, date: st.date, voucher: plot ? st.voucher : '', provisional: plot && !st.voucher.trim(), lines: st.lines, files:st.files, paid_to: st.paidTo });
       route.form = null; toast(route.committed ? 'Edit saved locally for Windows review' : editing ? 'Saved' : 'Saved on this phone'); go('ledger', { id: led.id }); syncNow(false);
     } catch (e) { $('#eErr').textContent = e.message || String(e); $('#eErr').scrollIntoView({ block: 'center' }); button.disabled = false; }
   };
@@ -738,7 +784,7 @@ async function Entry() {
 async function Settings() {
   const settingsRoute = route;
   const st = await engine.state(), c = await store.counts(), updateFeed = await store.meta('github_update_feed', ''), relay = await store.meta('relay_config');
-  const registers = await store.ledgers();
+  const registers = await store.ledgers(), assistOn = (await store.meta('assist_off', false)) !== true, updateAuto = (await store.meta('update_auto_off', false)) !== true;
   const syncBar = await barHtml();
   if (route !== settingsRoute) return;
   $('#app').innerHTML = `<div class="bar qp-settings-topbar"><button class="icon-btn" id="sBack" aria-label="Back">${I.back}</button><h1>Settings</h1></div>
@@ -747,11 +793,15 @@ async function Settings() {
       <div class="item"><div class="row-btns"><button class="btn primary" id="sScan">Scan pairing code</button><button class="btn" id="sPin">Use PIN</button></div></div></div></section>
     ${RELAY_RELEASE_ENABLED && st.paired ? `<div class="label">Remote sync</div><div class="card"><div class="item"><div class="m"><b>${relay ? 'Relay configured' : 'Direct connection only'}</b><span>Uses the relay when Windows cannot be reached directly.</span></div><button class="btn" id="sRelay">Configure</button></div></div>` : ''}
     <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>On this phone</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>${c.pending} entries and ${c.files} receipts waiting to sync</b><span>${c.failed + c.files_failed} failed · ${c.attention} need review · ${c.provisional} without a voucher number</span></div></div></div></section>
+    <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Smart entry help</h2></div><div class="card qp-settings-card"><label class="item kb-assist-toggle" for="sAssist"><div class="m"><b>Check descriptions and amounts</b><span>Understands “Cement 50 bags @1250” and warns when an amount looks like an extra or missing zero. Works offline; nothing is sent anywhere.</span></div><input type="checkbox" id="sAssist" ${assistOn ? 'checked' : ''}></label></div></section>
     <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Software updates</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>KharchaBook Lite ${esc(info.version)}</b><span id="uState">Updates are checked for a valid KharchaBook signature before Android is asked to install them.</span></div></div>
       <div class="item"><div class="row-btns"><button class="btn" id="uFile">Choose update file</button><button class="btn" id="uPc" ${st.paired ? '' : 'disabled'}>Check the computer</button></div></div>
+      <label class="item kb-assist-toggle" for="uAuto"><div class="m"><b>Check automatically</b><span>${updateFeed ? 'Once a day, only the small signed list is checked. Nothing downloads or installs without you.' : 'Set the GitHub feed first.'}</span></div><input type="checkbox" id="uAuto" ${updateAuto ? 'checked' : ''} ${updateFeed ? '' : 'disabled'}></label>
       <div class="item"><div class="row-btns"><button class="btn" id="uOnline" ${updateFeed ? '' : 'disabled'}>Check GitHub</button><button class="btn" id="uFeed">${updateFeed ? 'Change GitHub feed' : 'Set GitHub feed'}</button></div></div></div></section>
     <p class="small muted qp-settings-disclosure" style="margin:14px 4px">The computer keeps the main books. This phone keeps a copy for offline use and sends new entries and receipts when both are on the same Wi‑Fi. Everything sent is encrypted for your computer only.</p></div>${mobileTabs('settings', registers.length === 1 ? registers[0].id : '', registers.length > 1)}`;
   $('#sBack').onclick = () => go('home'); bindBar(); bindMobileTabs(registers);
+  $('#uAuto').onchange = async e => { await store.setMeta('update_auto_off', !e.target.checked); if (e.target.checked) autoUpdateCheck(true); };
+  $('#sAssist').onchange = async e => { await store.setMeta('assist_off', !e.target.checked); toast(e.target.checked ? 'Smart entry help is on' : 'Smart entry help is off'); };
   $('#sRelay')?.addEventListener('click', () => {
     const form=sheet(`<h2>Remote sync relay</h2><form id="relayForm">
       <div class="field"><label for="relayUrl">HTTPS relay address</label><input class="input" id="relayUrl" type="url" required value="${esc(relay?.url || '')}"></div>
@@ -825,6 +875,7 @@ async function Settings() {
       try {
         const address = $('#uAddress', form).value.trim();
         await store.setMeta('github_update_feed', address ? githubReleaseFeed(address) : '');
+        await store.setMeta('update_available', null); if (address) autoUpdateCheck(true);
         closeSheet(); await render();
       } catch (e) { $('#uAddressError', form).textContent = e.message || String(e); }
     };
@@ -840,6 +891,7 @@ async function Settings() {
     } catch (e) { say(e.message || String(e), true); }
     finally { button.disabled = false; }
   };
+  if (settingsRoute.startDownload) { settingsRoute.startDownload = false; $('#uOnline').click(); }
   $('#uFile').onclick = () => { const p = $('#pickZip'); p.value = ''; p.onchange = async () => { const f = p.files[0]; if (!f) return; try { say('Reading the update file…'); const z = unzipSync(new Uint8Array(await f.arrayBuffer())); const find = n => { const k = Object.keys(z).find(x => x === n || x.endsWith('/' + n)); return k ? z[k] : null; };
       await offerUpdate(find(MANIFEST), find(SIGNATURE), async rel => find(rel.apk), say); } catch (e) { say(e.message || String(e), true); } }; p.click(); };
   $('#uPc').onclick = async () => { try { say('Asking the computer…'); const m = await engine.call('apk_manifest'); if (!m.available) return say('The computer has no Android update files. Put the extracted update folder in its “AndroidUpdates” data folder.');
@@ -855,6 +907,7 @@ async function offerUpdate(manifest, sig, getApk, say, online = false) {
   const m = await verifyManifest(manifest, sig, TRUSTED_UPDATE_KEYS), self = await KbUpdate.selfInfo();
   const rel = selectRelease(m, { packageName: self.packageName, versionCode: Number(self.versionCode), lastSequence: await store.meta('update_sequence', 0) });
   await store.setMeta('update_sequence', Math.max(m.sequence, await store.meta('update_sequence', 0)));
+  if (online) await rememberUpdate(rel);
   if (!rel) return say(`KharchaBook Lite ${info.version} is up to date.`);
   if (online && !await confirmSheet(
     `Download KharchaBook Lite ${rel.version}?`,
@@ -879,6 +932,31 @@ async function offerUpdate(manifest, sig, getApk, say, online = false) {
   $('#uGo', s).onclick = async () => { closeSheet(); if (!(await KbUpdate.canInstall()).allowed) { toast('Allow KharchaBook to install updates, then tap Install again.'); await KbUpdate.openInstallPermission(); return; } await KbUpdate.install({ path: uri }); };
 }
 
+// ---- automatic update check (1.0.14). Only the small signed list is fetched, at most once a day, and only when a
+// GitHub feed is set and Settings › Check automatically is on. The list must pass the same signature, package and
+// sequence checks as a manual check. Nothing is downloaded or installed here.
+const rememberUpdate = rel => store.setMeta('update_available', rel ? { version: rel.version, version_code: rel.version_code, size: rel.size } : null);
+async function knownUpdate() {
+  const u = await store.meta('update_available', null);
+  return u && Number(u.version_code) > Number(info.build || 0) ? u : null;   // already installed -> nothing to show
+}
+let updateTry = 0;
+async function autoUpdateCheck(now = false) {
+  try {
+    const feed = await store.meta('github_update_feed', '');
+    if (!feed || (await store.meta('update_auto_off', false)) === true) return;
+    if (!now && (Date.now() - (Date.parse(await store.meta('update_last_check', '')) || 0) < 20 * 3600e3 || Date.now() - updateTry < 30 * 60e3)) return;
+    updateTry = Date.now();
+    const get = async (name, maxBytes) => unb64((await KbUpdate.getHttpsAsset({ url: feed + '/' + name, maxBytes })).data);
+    const [manifest, signature] = await Promise.all([get(MANIFEST, 1000000), get(SIGNATURE, 10000)]);
+    const m = await verifyManifest(manifest, signature, TRUSTED_UPDATE_KEYS), self = await KbUpdate.selfInfo();
+    const rel = selectRelease(m, { packageName: self.packageName, versionCode: Number(self.versionCode), lastSequence: await store.meta('update_sequence', 0) });
+    await store.setMeta('update_sequence', Math.max(m.sequence, await store.meta('update_sequence', 0)));
+    await rememberUpdate(rel); await store.setMeta('update_last_check', new Date().toISOString());
+    if (route.name === 'home' && !$('#layer').firstChild) render();
+  } catch (e) { /* offline, GitHub unreachable or a list that fails the checks: nothing is shown, try again later */ }
+}
+
 // ---- start
 (async () => {
   try {
@@ -888,8 +966,8 @@ async function offerUpdate(manifest, sig, getApk, say, online = false) {
     // session flag; normal launches (including release builds) never create this object.
     if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml };
     window.addEventListener('error', e => toast(e.message || 'Something went wrong', true));
-    App.addListener('resume', autoSync); App.addListener('backButton', () => { if ($('#layer').firstChild) return closeSheet(); if (route.name === 'entry') return $('#eBack')?.click(); if (route.name !== 'home') return go(route.name === 'ledger' || route.name === 'settings' ? 'home' : 'home'); App.minimizeApp(); });
+    App.addListener('resume', () => { autoSync(); autoUpdateCheck(); }); App.addListener('backButton', () => { if ($('#layer').firstChild) return closeSheet(); if (route.name === 'entry') return $('#eBack')?.click(); if (route.name !== 'home') return go(route.name === 'ledger' || route.name === 'settings' ? 'home' : 'home'); App.minimizeApp(); });
     setInterval(() => { if (!document.hidden) autoSync(); }, 60000);
-    await render(); autoSync();
+    await render(); autoSync(); autoUpdateCheck();
   } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">KharchaBook could not open its data on this phone: ${esc(e.message || e)}</div></div>`; }
 })();

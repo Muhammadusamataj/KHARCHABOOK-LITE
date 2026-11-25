@@ -36,6 +36,8 @@ export class Store {
       if(!fields.some(field=>field.name==='rate_basis'))await this.db.run('ALTER TABLE '+table+' ADD COLUMN rate_basis INTEGER',[]);
       if(!fields.some(field=>field.name==='note'))await this.db.run("ALTER TABLE "+table+" ADD COLUMN note TEXT NOT NULL DEFAULT ''",[]);
     }
+    const localFields=await this.db.query('PRAGMA table_info(local)',[]);
+    if(!localFields.some(field=>field.name==='supplier'))await this.db.run("ALTER TABLE local ADD COLUMN supplier TEXT NOT NULL DEFAULT ''",[]);   // 1.0.14 "Paid to"
     const columns=await this.db.query('PRAGMA table_info(rows)',[]);
     if (!columns.some(column=>column.name==='revision')) await this.db.run('ALTER TABLE rows ADD COLUMN revision INTEGER',[]);
   }
@@ -99,15 +101,16 @@ export class Store {
 
   // ---- phone entries
   /** Save one voucher (one or more lines). Returns the new ids. */
-  async saveGroup({ ledger_id, date, voucher = '', provisional = false, lines, files = [] }) {
+  async saveGroup({ ledger_id, date, voucher = '', provisional = false, lines, files = [], paid_to = '' }) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) throw new Error('Please enter a valid date.');
     if (!lines.length) throw new Error('Add at least one line.');
     const grp = newId(), at = nowIso(), stmts = [], ids = [];
     voucher = String(voucher || '').trim().slice(0, 60);
+    const supplier = cleanPaidTo(paid_to);
     lines.forEach((ln, i) => {
       const x = cleanLine(ln, i + 1), id = newId(); ids.push(id);
-      stmts.push([`INSERT INTO local(id,ledger_id,grp,date,voucher,provisional,description,category,subcategory,qty,rate,unit,amount,direction,created_at,rate_basis,note,status,op_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)`,
-        [id, ledger_id, grp, date, voucher, voucher ? 0 : (provisional ? 1 : 0), x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, at, x.rate_basis, x.note, newId()]]);
+      stmts.push([`INSERT INTO local(id,ledger_id,grp,date,voucher,provisional,description,category,subcategory,qty,rate,unit,amount,direction,created_at,rate_basis,note,supplier,status,op_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)`,
+        [id, ledger_id, grp, date, voucher, voucher ? 0 : (provisional ? 1 : 0), x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, at, x.rate_basis, x.note, supplier, newId()]]);
     });
     stmts.push(...this.fileStatements(ids[0], files));
     await this.db.batch(stmts);
@@ -119,8 +122,9 @@ export class Store {
   async updateLocal(id, patch, files = []) {
     const r = await this.local(id); if (!this.canChange(r)) throw new Error('This entry is already with the computer and can only be changed there.');
     const x = cleanLine({ ...r, ...patch }, 1), date = patch.date || r.date, voucher = String(patch.voucher ?? r.voucher).trim().slice(0, 60);
-    await this.db.batch([[`UPDATE local SET date=?,voucher=?,provisional=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,rate_basis=?,note=?,status='pending',error='' WHERE id=?`,
-      [date, voucher, voucher ? 0 : r.provisional, x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, x.rate_basis, x.note, id]], ...this.fileStatements(id, files)]);
+    const supplier = cleanPaidTo(patch.paid_to ?? r.supplier);
+    await this.db.batch([[`UPDATE local SET date=?,voucher=?,provisional=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,rate_basis=?,note=?,supplier=?,status='pending',error='' WHERE id=?`,
+      [date, voucher, voucher ? 0 : r.provisional, x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, x.rate_basis, x.note, supplier, id]], ...this.fileStatements(id, files)]);
   }
   async committedEdit(id) {
     return (await this.db.query('SELECT * FROM committed_edits WHERE id=?',[id]))[0] || null;
@@ -194,6 +198,23 @@ export class Store {
   }
   async categories(scope) { return (await this.db.query('SELECT name, subs FROM cats WHERE scope=? ORDER BY pos', [scope])).map(c => ({ name: c.name, subs: JSON.parse(c.subs) })); }
   async suggestions() { return this.db.query('SELECT * FROM sugg', []); }
+  /** Names typed in "Paid to" on this phone, most recent first (for the field's suggestions). */
+  async paidToNames() { return (await this.db.query(`SELECT supplier, max(created_at) at FROM local WHERE supplier<>'' AND status<>'discarded' GROUP BY supplier ORDER BY at DESC LIMIT 200`, [])).map(r => r.supplier); }
+  // Smart entry help: past expenses whose description contains `word`, newest first. The computer's rows plus this
+  // phone's entries not yet on it (same rule as totals: no conflicts, nothing discarded). Read-only.
+  async assistHistory(word, exclude = '', limit = 600) {
+    const letters = String(word || '').toLowerCase().replace(/[^a-z؀-ۿ]/g, '');   // itemKey words are letters only
+    if (!letters) return [];
+    const like = '%' + letters + '%';
+    return this.db.query(`SELECT x.* FROM (
+        SELECT r.id,r.date,r.description,r.amount,r.qty,r.rate,r.rate_basis,r.unit,r.created_at,g.name ledger FROM rows r LEFT JOIN ledgers g ON g.id=r.ledger_id
+          WHERE r.direction='expense' AND lower(r.description) LIKE ? AND r.id<>?
+        UNION ALL
+        SELECT l.id,l.date,l.description,l.amount,l.qty,l.rate,l.rate_basis,l.unit,l.created_at,g.name ledger FROM local l LEFT JOIN ledgers g ON g.id=l.ledger_id
+          WHERE l.direction='expense' AND lower(l.description) LIKE ? AND l.id<>?
+            AND (l.status IN ${OPEN} OR l.status='synced') AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=l.id)
+      ) x ORDER BY x.date DESC, x.created_at DESC LIMIT ?`, [like, exclude || '', like, exclude || '', limit]);
+  }
   async counts() {
     const one = async sql => (await this.db.query(sql, []))[0].n;
     return { pending: await one(`SELECT count(*) n FROM local WHERE status='pending'`), failed: await one(`SELECT count(*) n FROM local WHERE status='failed'`),
@@ -205,6 +226,13 @@ export class Store {
 /** Default category for a new line: a neutral one when the computer's list has it, else the first, else "Other". */
 export function defaultCategory(cats) {
   return (cats || []).find(c => /^(other|others|misc|miscellaneous|general)$/i.test(c.name))?.name || (cats || [])[0]?.name || 'Other';
+}
+
+/** "Paid to": who received the money. Optional; Windows keeps it as the entry's supplier name (max 150). */
+export function cleanPaidTo(value) {
+  const name = String(value ?? '').replace(/\s+/g, ' ').trim();
+  if (name.length > 150) throw new Error('“Paid to” is too long (150 characters at most).');
+  return name;
 }
 
 export function cleanLine(ln, n) {

@@ -4,7 +4,7 @@
 // The Android plugins are replaced by test/platform.web.js; everything else is the shipped code.
 import { spawn } from 'node:child_process'; import { createInterface } from 'node:readline'; import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url'; import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 const here = dirname(fileURLToPath(import.meta.url)), [py, win, pwDir, srcRoot] = process.argv.slice(2);
 const { chromium } = createRequire(import.meta.url)(resolve(pwDir));
@@ -275,6 +275,77 @@ await t('discard prompt and back navigation', async () => {
   await page.click('#layer [data-close]'); assert.equal(await page.inputValue('#d0'), 'abandon');
   await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
   await page.click('#lBack'); await page.waitForSelector('#hSet'); assert.match(await text(), /plot registers/i); assert.equal((await pc('GET', '/api/ledger/' + home)).items.length, 1);
+});
+await t('1.0.14 smart entry help + Paid to: description understood, Fill, unusual amount once, switch off, Paid to reaches Windows', async () => {
+  const shown = () => page.locator('.kb-assist:not([hidden])');
+  await page.locator('[data-l]').filter({ hasText: 'Sample Home' }).click(); await page.waitForSelector('#lAdd');
+  const addDiesel = async (d, payee) => {
+    await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.fill('#d0', d);
+    await page.waitForSelector('#ap0:not([hidden])'); assert.match(await text('#ap0'), /Understood: \d+ ltr × Rs \d+ = Rs [\d,]+/);
+    assert.equal(await shown().count(), 1, 'one message only');
+    await page.click('[data-assist-fill="0"]'); await page.waitForSelector('#ap0[hidden]', { state: 'attached' });
+    if (payee) await page.fill('#ePaidTo', payee);
+    await page.click('#eSave'); await page.waitForSelector('#lAdd');
+  };
+  await addDiesel('Diesel 20 ltr @280', 'Ali Fuel Station');
+  await addDiesel('Diesel 10 ltr @285');
+  await addDiesel('Diesel 15 ltr @290');
+  await page.click('#lAdd'); await page.waitForSelector('#eSave');
+  assert.ok((await page.locator('#paidToList option').evaluateAll(o => o.map(x => x.value))).includes('Ali Fuel Station'), 'Paid to remembers names typed on this phone');
+  await page.fill('#d0', 'Diesel'); await page.fill('#q0', '10'); await page.fill('#r0', '2850');
+  assert.equal(await page.inputValue('#a0'), '28500');
+  await page.waitForSelector('#aa0:not([hidden])');
+  assert.match(await text('#aa0'), /Unusual amount\. Past “diesel” entries are about Rs 285 per ltr \(3 entries\); this one is Rs 2,850 per ltr — an extra zero\?/);
+  await page.fill('#r0', '2851'); await page.waitForTimeout(700);
+  assert.equal(await shown().count(), 1, 'a newer check replaces the older message: never two');
+  await captureBoth('10-entry-unusual-amount');
+  await page.fill('#r0', '286'); await page.waitForSelector('#aa0[hidden]', { state: 'attached' });
+  assert.equal(await shown().count(), 0);
+  await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
+  await page.click('#lBack'); await page.waitForSelector('#hSet'); await page.click('#hSet'); await page.waitForSelector('#sAssist');
+  assert.equal(await page.isChecked('#sAssist'), true); await page.uncheck('#sAssist'); await settle();
+  await page.click('#sBack'); await page.waitForSelector('#hSet');
+  await page.locator('[data-l]').filter({ hasText: 'Sample Home' }).click(); await page.click('#lAdd'); await page.waitForSelector('#eSave');
+  await page.fill('#d0', 'Diesel 10 ltr @2850'); await page.fill('#q0', '10'); await page.fill('#r0', '2850'); await page.waitForTimeout(800);
+  assert.equal(await shown().count(), 0, 'switched off: no help at all');
+  await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
+  await page.click('#lBack'); await page.waitForSelector('#hSet'); await page.click('#hSet'); await page.waitForSelector('#sAssist'); await page.check('#sAssist'); await settle();
+  await page.click('#sBack'); await page.waitForSelector('#hSet');
+  await page.click('#syncBtn'); await upToDate();
+  const items = (await pc('GET', '/api/ledger/' + home)).items.filter(r => /^Diesel/.test(r.description));
+  assert.deepEqual(items.map(r => [r.qty, r.rate, r.amount]).sort((a, b) => a[2] - b[2]), [[10, 285, 2850], [15, 290, 4350], [20, 280, 5600]]);
+  const paid = items.find(r => r.amount === 5600), other = items.find(r => r.amount === 2850);
+  const voucherPage = async id => (await fetch(`${PC}/entry/print?id=${id}`, { headers: { 'X-KB': '1' } })).text();   // Windows' own printable voucher
+  assert.match(await voucherPage(paid.id), /Paid to[\s\S]{0,80}Ali Fuel Station/, 'Paid to reached Windows on that entry');
+  assert.doesNotMatch(await voucherPage(other.id), /Paid to/, 'no Paid to -> no supplier');
+  assert.ok((await pc('GET', '/api/people/names')).names.includes('Ali Fuel Station'), 'Windows lists the name under Paid to');
+});
+await t('1.0.14 automatic update check: real signed list only, Home notice, tampered list ignored, nothing downloads by itself', async () => {
+  const fx = join(here, 'fixtures', 'live-feed-seq14'), b64f = n => readFileSync(join(fx, n)).toString('base64');
+  const real = { 'kharchabook-android-updates.json': b64f('kharchabook-android-updates.json'), 'kharchabook-android-updates.json.sig': b64f('kharchabook-android-updates.json.sig') };
+  const json = readFileSync(join(fx, 'kharchabook-android-updates.json'), 'utf8');
+  const tampered = { ...real, 'kharchabook-android-updates.json': Buffer.from(json.replace('"1.0.13"', '"1.0.99"')).toString('base64') };
+  const setFeed = async address => { await page.click('#uFeed'); await page.fill('#uAddress', address); await page.click('#uSaveFeed'); await page.waitForSelector('#uAuto'); await settle(); };
+  await page.evaluate(files => { window.__kbTestFeedFiles = files; }, tampered);
+  await page.click('#hSet'); await page.waitForSelector('#uAuto');
+  assert.equal(await page.isDisabled('#uAuto'), true, 'no feed -> the switch waits for one');
+  await setFeed('https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES');
+  assert.equal(await page.isChecked('#uAuto'), true);
+  await page.click('#sBack'); await page.waitForSelector('#hSet'); await settle();
+  assert.equal(await page.locator('#hUpdate').count(), 0, 'a list that fails the signature check is ignored');
+  await page.evaluate(files => { window.__kbTestFeedFiles = files; }, real);
+  await page.click('#hSet'); await page.waitForSelector('#uAuto'); await page.uncheck('#uAuto'); await page.check('#uAuto'); await settle();
+  await page.click('#sBack'); await page.waitForSelector('#hUpdate');
+  assert.match(await text('#hUpdate'), /KharchaBook Lite 1\.0\.13 is available[\s\S]*42\.1 MiB[\s\S]*Android asks before installing/);
+  await captureBoth('11-home-update-available');
+  await page.click('#hUpdate'); await page.waitForSelector('#layer .sheet');
+  assert.match(await text('#layer'), /Download KharchaBook Lite 1\.0\.13\?[\s\S]*42\.1 MiB/, 'the download still asks first');
+  await page.click('#layer [data-close]'); await settle();
+  assert.match(await text('#uState'), /Version 1\.0\.13 is available/);
+  await setFeed('');
+  await page.click('#sBack'); await page.waitForSelector('#hSet'); await settle();
+  assert.equal(await page.locator('#hUpdate').count(), 0, 'clearing the feed clears the notice');
+  await page.evaluate(() => { delete window.__kbTestFeedFiles; });
 });
 await t('no horizontal overflow on any main screen at phone width', async () => {
   for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }

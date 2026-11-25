@@ -6,7 +6,8 @@ export const Directory = { Data: 'DATA', Cache: 'CACHE' }, MAX_FILE = 25 * 1024 
 const blobs = new Map();
 export const Filesystem = { async mkdir() {}, async writeFile() {}, async appendFile() {}, async getUri({ path }) { return { uri: 'mem:' + path }; }, async deleteFile() {} };
 export const App = { addListener() {}, minimizeApp() {}, async getInfo() { return { version: '1.0.0', build: '100' }; } };
-export const KbUpdate = { async selfInfo() { return { packageName: 'com.kharchabook.lite', versionCode: 100, certSha256: null }; }, async apkInfo() { throw new Error('preview'); }, async canInstall() { return { allowed: false }; }, async openInstallPermission() {}, async install() {} };
+export const KbUpdate = { async selfInfo() { return { packageName: 'com.kharchabook.lite', versionCode: 100, certSha256: null }; }, async apkInfo() { throw new Error('preview'); }, async canInstall() { return { allowed: false }; }, async openInstallPermission() {}, async install() {},
+  async getHttpsAsset({ url }) { const f = (window.__kbTestFeedFiles || {})[String(url).split('/').pop()]; if (!f) throw new Error('offline'); return { data: f }; } };
 export async function openDb() {
   const SQL = await initSqlJs({ locateFile: () => '/sql-wasm.wasm' }), d = new SQL.Database(), fix = p => (p || []).map(v => v === undefined ? null : typeof v === 'boolean' ? Number(v) : v);
   const all = (sql, p) => { const st = d.prepare(sql); st.bind(fix(p)); const out = []; while (st.step()) out.push(st.getAsObject()); st.free(); return out; };
