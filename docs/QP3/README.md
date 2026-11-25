@@ -6,7 +6,7 @@ Owner directive (2026-11-25): a complete premium redesign of every Windows and A
 | Item | Where |
 |---|---|
 | Baseline audit (19 defects, 42 Windows screens × 3 states) | `AUDIT_2.7.13.md`; screenshots in `J:\KharchaBook_Dev\QA\QP3-Baseline-2.7.13` |
-| Screen tracker | `SCREEN_TRACKER.csv` |
+| Screen/defect tracker | `SCREEN_TRACKER.md` |
 | Slice 1: **released as Windows 2.7.14 (seq 41)** | A1–A8, A13–A17. After screenshots in `J:\KharchaBook_Dev\QA\QP3-After-2.7.14-wip` |
 | Capture + automated checks script | `windows/tests/qp3_capture.cjs` |
 
