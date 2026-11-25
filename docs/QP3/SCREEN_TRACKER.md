@@ -26,4 +26,15 @@ Status per audit defect (`AUDIT_2.7.13.md`) and slice-2 items. Evidence lives in
 | B2 | Accounts KPI summary | Fixed: one card with hairline dividers | 2.7.15 |
 | B3 | Filter date widths | Fixed | 2.7.15 |
 
-Android QP3 (1.0.12) and the benchmark are tracked in `README.md`.
+## Android 1.0.12 (QP3 Android + update fix)
+| ID | Area | Status |
+|---|---|---|
+| M1 | Update download crashed (OutOfMemoryError in Base64 of the 44 MB APK, confirmed in the phone crash log) | Fixed: native streaming to file + streaming SHA-256; JS checks size/SHA against the signed list |
+| M2 | Decorative uppercase overlines on every screen | Fixed: removed; number labels in sentence case |
+| M3 | Status chips stretched full width in rows | Fixed: chips size to text |
+| M4 | Snapshot notice text ran together ("snapshotLast synced") | Fixed: title on its own line |
+| M5 | Party Ledger search unstyled, browser focus ring | Fixed: shared search style + accent focus |
+| M6 | Register summary card-in-card; sort/filter took 2 rows | Fixed: flat card; two compact columns |
+| M7 | Entry form amount/type band bled out of the card; "Adjustment" clipped | Fixed: in-card row; stacked on phones ≤420 px |
+
+Evidence: `J:\KharchaBook_Dev\QA\QP3-Android-Baseline-1.0.11`, `QP3-Android-After-1.0.12`, `Android-1.0.12-Candidate`. The benchmark is tracked in `README.md`.

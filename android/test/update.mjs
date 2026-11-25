@@ -1,7 +1,7 @@
 // Unit tests for the Android signed-update checks (src/core/update.js), with throwaway keys.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign, createHash } from 'node:crypto';
-import { verifyManifest, selectRelease, checkApk, checkPackageFacts, githubReleaseFeed, FORMAT } from '../src/core/update.js';
+import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, FORMAT } from '../src/core/update.js';
 
 const kp = () => { const { publicKey, privateKey } = generateKeyPairSync('ed25519'); return { privateKey, pub: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64') }; };
 const good = kp(), evil = kp();
@@ -39,6 +39,23 @@ await t('a damaged or swapped APK is refused', async () => {
   await checkApk(rel(101), new Uint8Array(apk));
   const bad = Buffer.from(apk); bad[100] ^= 1; await assert.rejects(checkApk(rel(101), new Uint8Array(bad)), /damaged or was changed/);
   await assert.rejects(checkApk(rel(101), new Uint8Array(apk.subarray(0, 100))), /damaged or was changed/);
+});
+await t('a natively streamed APK file is accepted only when its size and SHA-256 match the signed list', () => {
+  const r = rel(101), sha = createHash('sha256').update(apk).digest('hex');
+  checkApkFile(r, { size: apk.length, sha256: sha });
+  checkApkFile(r, { size: String(apk.length), sha256: sha.toUpperCase() });
+  for (const facts of [null, {}, { size: apk.length - 1, sha256: sha }, { size: apk.length, sha256: 'ab'.repeat(32) }, { size: apk.length }])
+    assert.throws(() => checkApkFile(r, facts), /damaged or was changed/);
+});
+await t('the GitHub update download never passes the APK through the JavaScript bridge as text', async () => {
+  const { readFileSync } = await import('node:fs');
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /KbUpdate\.downloadHttpsFile\(\{url: githubReleaseFeed\(updateFeed\) \+ '\/' \+ rel\.apk/);
+  assert.doesNotMatch(main, /get\(rel\.apk, rel\.size\)/, 'APK must not be fetched as Base64 text');
+  assert.match(main, /checkApkFile\(rel, await KbUpdate\.fileFacts\(\{ path: uri \}\)\)/);
+  const java = readFileSync(new URL('../android/app/src/main/java/com/kharchabook/lite/KbUpdatePlugin.java', import.meta.url), 'utf8');
+  const method = java.slice(java.indexOf('public void downloadHttpsFile'), java.indexOf('public void fileFacts'));
+  assert.ok(method.length > 100 && !/Base64|ByteArrayOutputStream/.test(method), 'native download streams to a file');
 });
 await t('package, version and signing certificate are checked before Android is asked to install', async () => {
   const r = rel(101), ok = { packageName: 'com.kharchabook.lite', versionCode: 101, certSha256: 'aa'.repeat(32) };

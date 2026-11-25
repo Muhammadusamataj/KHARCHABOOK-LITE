@@ -16,6 +16,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import android.util.Base64;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.net.URL;
 import javax.net.ssl.HttpsURLConnection;
@@ -119,6 +122,114 @@ public class KbUpdatePlugin extends Plugin {
                 call.reject("Could not download the update: " + e.getMessage());
             }
         }, "kharchabook-update-download").start();
+    }
+
+    private static String hex(byte[] d) {
+        StringBuilder sb = new StringBuilder();
+        for (byte b : d) sb.append(String.format("%02x", b));
+        return sb.toString();
+    }
+
+    private File updateDir() throws Exception {
+        File dir = new File(getContext().getCacheDir(), "update").getCanonicalFile();
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("Could not prepare the update folder.");
+        return dir;
+    }
+
+    /**
+     * Streams a large update file straight to the app cache and hashes it on the way, so the APK
+     * is never held in memory or passed through the JavaScript bridge (a 44 MB APK as Base64
+     * text exhausted the 256 MB heap on a real phone in 1.0.10). Returns only size and SHA-256;
+     * the caller compares them with the signed manifest before anything else happens.
+     */
+    @SuppressWarnings("deprecation")
+    @PluginMethod
+    public void downloadHttpsFile(PluginCall call) {
+        String address = call.getString("url"), name = call.getString("name");
+        Integer limit = call.getInt("maxBytes");
+        if (address == null || limit == null || limit <= 0 || limit > 128 * 1024 * 1024 || name == null || !name.matches("[\\w.\\-]+\\.apk")) {
+            call.reject("Invalid update download.");
+            return;
+        }
+        new Thread(() -> {
+            File part = null;
+            try {
+                File dir = updateDir(), target = new File(dir, name);
+                part = new File(dir, name + ".part");
+                URL url = new URL(address);
+                long deadline = System.nanoTime() + 600_000_000_000L;
+                for (int hops = 0; hops < 6; hops++) {
+                    if (!"https".equals(url.getProtocol()) || url.getHost().isEmpty() || url.getUserInfo() != null)
+                        throw new IllegalArgumentException("Update downloads require HTTPS.");
+                    HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
+                    try {
+                        connection.setInstanceFollowRedirects(false);
+                        connection.setConnectTimeout(10000);
+                        connection.setReadTimeout(30000);
+                        int status = connection.getResponseCode();
+                        if (status >= 300 && status < 400) {
+                            String next = connection.getHeaderField("Location");
+                            if (next == null) throw new IllegalArgumentException("Update redirect is missing its address.");
+                            url = new URL(url, next);
+                            continue;
+                        }
+                        if (status != 200) throw new IllegalArgumentException("Update asset was unavailable (HTTP " + status + ").");
+                        if (connection.getContentLengthLong() > limit) throw new IllegalArgumentException("Update file is too large.");
+                        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                        long size = 0;
+                        try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(part)) {
+                            byte[] buffer = new byte[65536];
+                            int count;
+                            while ((count = in.read(buffer)) != -1) {
+                                if (System.nanoTime() > deadline) throw new IllegalArgumentException("Update download took too long.");
+                                if (count > limit - size) throw new IllegalArgumentException("Update file is too large.");
+                                out.write(buffer, 0, count);
+                                digest.update(buffer, 0, count);
+                                size += count;
+                            }
+                        }
+                        if (target.exists() && !target.delete()) throw new IllegalStateException("Could not replace an older update file.");
+                        if (!part.renameTo(target)) throw new IllegalStateException("Could not save the update file.");
+                        JSObject result = new JSObject();
+                        result.put("path", target.getAbsolutePath());
+                        result.put("size", size);
+                        result.put("sha256", hex(digest.digest()));
+                        call.resolve(result);
+                        return;
+                    } finally {
+                        connection.disconnect();
+                    }
+                }
+                call.reject("Too many update redirects.");
+            } catch (Exception e) {
+                if (part != null) part.delete();
+                call.reject("Could not download the update: " + e.getMessage());
+            }
+        }, "kharchabook-update-file").start();
+    }
+
+    /** Size and SHA-256 of a file in the update cache folder, read in small blocks. */
+    @PluginMethod
+    public void fileFacts(PluginCall call) {
+        new Thread(() -> {
+            try {
+                File f = fileOf(call.getString("path"));
+                if (f == null || !f.isFile() || !updateDir().equals(f.getCanonicalFile().getParentFile())) { call.reject("Update file not found."); return; }
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                long size = 0;
+                try (InputStream in = new FileInputStream(f)) {
+                    byte[] buffer = new byte[65536];
+                    int count;
+                    while ((count = in.read(buffer)) != -1) { digest.update(buffer, 0, count); size += count; }
+                }
+                JSObject result = new JSObject();
+                result.put("size", size);
+                result.put("sha256", hex(digest.digest()));
+                call.resolve(result);
+            } catch (Exception e) {
+                call.reject("Could not read the update file.", e);
+            }
+        }, "kharchabook-update-hash").start();
     }
 
     @PluginMethod
