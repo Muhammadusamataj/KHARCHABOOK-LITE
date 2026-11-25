@@ -77,7 +77,7 @@ async function main() {
       await page.locator('[data-action="add"]').first().click();
       const form = page.getByRole('dialog', {name: 'New Expense'});
       await form.waitFor();
-      const amount = form.getByLabel('Gross amount (PKR)');
+      const amount = form.getByLabel('Amount (Rs)', {exact: true});
       const save = form.getByRole('button', {name: 'Save', exact: true});
       const cancel = form.getByRole('button', {name: 'Cancel', exact: true});
       const initialFields = (await inView(amount)) && (await inView(save)) && (await inView(cancel));

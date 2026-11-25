@@ -101,6 +101,7 @@ async function run() {
     await button('Archive bill').click();
     await page.getByText('Review or reverse the applied payments before archiving this bill.',{exact:true}).waitFor();
     await page.setViewportSize({width:480,height:620});
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})))); // let narrow-layout sheet animations settle
     const shell = dialog('Payable bill');
     assert.equal(await shell.evaluate(element=>element.scrollWidth-element.clientWidth),0);
     const save = await button('Record payment').boundingBox();

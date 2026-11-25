@@ -355,6 +355,11 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-expense-templates { border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
 .qp-expense-templates > summary { cursor:pointer; font-weight:650; }
 .qp-expense-templates > .form-grid { margin-top:12px; }
+/* Optional entry details: one tidy fold under the essentials. */
+.qp-expense-more { border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+.qp-expense-more > summary { cursor:pointer; font-weight:650; }
+.qp-expense-more > .form-grid { margin-top:12px; }
+.qp-expense-lede { font-size:13px; color:var(--text-2); margin-top:2px; }
 .qp-expense-sheet .qp-expense-fields { row-gap:14px; column-gap:15px; padding-top:16px; }
 .qp-expense-sheet .qp-form-section-label {
   display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0 -5px;
@@ -880,6 +885,19 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 .ac-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Accounting sections grouped by who uses them (Daily, Reports, For your accountant). */
+.ac-tabgroups {
+  display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: flex-start;
+  padding: 10px 12px; margin-bottom: 18px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--surface-2);
+}
+.ac-tabgroup { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; }
+.ac-tabgroup-title { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); padding-left: 4px; }
+.ac-tabgroups .ac-tabs { padding: 0; margin: 0; border: 0; background: transparent; gap: 4px; }
+@media (max-width: 720px) {
+  .ac-tabgroups { flex-direction: column; flex-wrap: nowrap; }
+  .ac-tabgroup { width: 100%; }
+}
 .ac-body { min-width: 0; }
 .ac-intro {
   display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;

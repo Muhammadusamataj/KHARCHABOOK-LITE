@@ -79,6 +79,7 @@ async function run() {
     const part = page.getByRole('dialog', {name: 'New Expense'});
     await part.waitFor();
     await part.locator('#exDate').fill(date);
+    { const more = part.locator('#exMore'); if (!await more.evaluate(el => el.open)) await more.locator('summary').click(); } // optional details fold (2.7.13)
     await part.locator('#exVch').fill('R1');
     await part.locator('#exDesc').fill('Retry steel');
     await part.locator('#exAmt').fill('10000');

@@ -1,3 +1,7 @@
+## Windows 2.7.13 released — 2026-11-25 (sequence 40)
+
+**Windows 2.7.13 released** (sequence 40, `windows-v2.7.13`, Setup `1615eb65…6f3a`) by Claude from `claude/ux-polish`: expense form essentials-first with optional fold, Paid from beside Payment, grouped accounting tabs, template/category/backup UX fixes (two of these also failed e2e on main), DESIGN_SYSTEM.md (P03 spec). Gates: Python 201 OK/4 skipped, sync 37 OK, 36 Edge e2e PASS (timing waits added for narrow sheets), perf 5k p50 register 74 ms/P&L 206 ms/cold start 2.6 s, secret scan clean, Sandbox 2.7.12->2.7.13 PASS. Android 1.0.11 carried byte-for-byte.
+
 ## Android 1.0.11 released — 2026-11-25 (Android sequence 12)
 
 **Android 1.0.11 released** (code 111, Android feed sequence 12, `android-v1.0.11`, latest) by Claude from `claude/android-1.0.11` (PR #94 merged in): receipt viewer UX-06a/b (new selection clears the old preview; per-sheet download state, no false 'already downloading'). APK SHA-256 `dc73bef2279d3fe431394d7476a7b684e04994d13bb71c57ef9a5e410c11a99e`, certificate `85779dc7…25bb` unchanged. Gates: android test/run.mjs 26/26 PASS with Windows 2.7.12; release_tool verify OK seq 12; staged.mjs PASS with the built-in key (tampered list refused); live ZIP re-verified. Windows 2.7.12 (seq 39) carried byte-for-byte; verify_public_release PASS after publish. Build used a portable Temurin JDK 21 at J:/KharchaBook_Dev/tools/jdk21 (Android Studio JBR is broken). Owner phone check pending: J:/KharchaBook_Dev/PHONE_CHECKLIST.txt.

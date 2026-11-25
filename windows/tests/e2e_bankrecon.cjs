@@ -84,6 +84,7 @@ async function run() {
     assert.deepEqual(await api('ledger/'+ledger),before,'archiving never becomes an expense');
 
     await page.setViewportSize({width:480,height:620});
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})))); // let narrow-layout sheet animations settle
     assert.equal(await dialog('Bank Reconciliation').evaluate(el=>el.scrollWidth-el.clientWidth),0);
     const imp = await button('Record statement lines').boundingBox();
     assert(imp && imp.y+imp.height<=620,'Primary action should stay reachable');

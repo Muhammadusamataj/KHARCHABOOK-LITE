@@ -79,6 +79,8 @@ async function run() {
 
     await page.setViewportSize({width:480,height:620});
     const shell = dialog('Customer invoice');
+    // Narrow layouts slide the sheet up (0.38 s); measure after the animation settles.
+    await shell.evaluate(el => Promise.all(el.getAnimations({subtree:true}).map(a => a.finished.catch(() => {}))));
     assert.equal(await shell.evaluate(element=>element.scrollWidth-element.clientWidth),0);
     const archive = await button('Archive invoice').boundingBox();
     assert(archive && archive.y+archive.height<=620,'Primary action should stay reachable');

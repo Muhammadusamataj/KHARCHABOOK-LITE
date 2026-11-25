@@ -15,7 +15,7 @@ import store,backup,importer,lan,updates,attachments,project_file,sync,recovery,
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.12'
+VERSION='2.7.13'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -218,6 +218,10 @@ def safe_name(name):
  return ''.join(x for x in name if x.isalnum() or x in '-_ ').strip().replace(' ','_') or 'Register'
 
 def downloads_dir():
+ # Tests and disposable servers set KHARCHABOOK_DOWNLOADS so saved files never land in the user's real Downloads.
+ custom=os.environ.get('KHARCHABOOK_DOWNLOADS')
+ if custom:
+  Path(custom).mkdir(parents=True,exist_ok=True);return Path(custom)
  for p in(Path.home()/'Downloads',Path.home()/'Documents',Path.home()):
   if p.is_dir():return p
  return ROOT

@@ -1,3 +1,10 @@
+## 2.7.13 (sequence 40)
+
+- Expense form: essentials first (Description, Amount, Category, Date, Type, Payment, Paid from); voucher, quantity/rate, discount and plot cost in one optional fold (open in Plot, folded in General, remembered).
+- Accounts: sections grouped as Daily, Reports and For your accountant.
+- Fixes: chosen template no longer resets; a category name typed while the list reloads is kept; Back Up Now re-enables after a background backup.
+- KHARCHABOOK_DOWNLOADS override for disposable/test servers; docs/DESIGN_SYSTEM.md.
+
 ## 2.7.12 (sequence 39)
 
 - Accounting audit fixes: stock no longer disappears or gets erased when a linked entry is deleted; contractor advances count once; Cash/Bank balance equals the trial balance; the balance sheet shows opening balances as Opening Balance Equity; aging shows the needs-review amount and an all-outstanding total; P&L unclassified is net of refunds; unreadable stock/payroll data is reported and never overwritten.

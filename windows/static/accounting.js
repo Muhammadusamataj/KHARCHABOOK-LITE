@@ -14,6 +14,13 @@ const SECTIONS = [
   ['trial-balance','Trial Balance'], ['profit-loss','Profit & Loss'], ['balance-sheet','Balance Sheet'], ['project-report','Project Report'], ['journal-correction','Journal Corrections'],
   ['inventory','Stock Count'], ['payroll','Payroll'], ['parties','Party Master'], ['party-ledger','Party Ledger'], ['review','Mapping Review'], ['audit-log','Audit Log']
 ];
+// The same sections, grouped by who uses them: the owner's daily view first,
+// read-only reports next, and the accountant's setup and correction tools last.
+const SECTION_GROUPS = [
+  ['Daily', ['summary','inventory','payroll']],
+  ['Reports', ['profit-loss','balance-sheet','project-report','trial-balance','account-ledger','party-ledger']],
+  ['For your accountant', ['accounts','opening','parties','review','journal-correction','audit-log']]
+];
 const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement:'Payment',
   settlement_unlink:'Corrected link', advance:'Advance', bill_correction:'Bill correction',
   opening_balance:'Reviewed opening balance', opening_balance_reversal:'Opening balance correction',
@@ -171,9 +178,13 @@ async function viewAccounting(route){
       '<button class="btn" data-ac-section="review">Mapping Review</button>' +
       '<button class="btn primary" data-ac-new="' + (section === 'parties' ? 'party' : section === 'opening' ? 'opening' : 'account') + '">' +
       (section === 'parties' ? 'New party' : section === 'opening' ? 'Review opening balance' : 'New account') + '</button>') + '</div></div>' +
-    '<nav class="ac-tabs" role="tablist" aria-label="Accounting sections">' + SECTIONS.map(([key,label]) =>
-      '<button type="button" role="tab" data-ac-section="' + key + '"' + (key === section ? ' aria-selected="true"' : '') +
-      '>' + esc(label) + '</button>').join('') + '</nav>' + '<p class="ac-help">' + esc(SECTION_HELP[section] || '') + '</p>' +
+    '<nav class="ac-tabgroups" aria-label="Accounting sections">' + SECTION_GROUPS.map(([title, keys]) =>
+      '<div class="ac-tabgroup"><span class="ac-tabgroup-title" id="acg-' + esc(keys[0]) + '">' + esc(title) + '</span>' +
+      '<div class="ac-tabs" role="tablist" aria-labelledby="acg-' + esc(keys[0]) + '">' + keys.map(key => {
+        const label = (SECTIONS.find(s => s[0] === key) || [key, key])[1];
+        return '<button type="button" role="tab" data-ac-section="' + key + '"' + (key === section ? ' aria-selected="true"' : '') +
+          '>' + esc(label) + '</button>';
+      }).join('') + '</div></div>').join('') + '</nav>' + '<p class="ac-help">' + esc(SECTION_HELP[section] || '') + '</p>' +
     '<section class="ac-body" aria-label="' + esc(SECTIONS.find(s => s[0] === section)[1]) + '">' + body + '</section></div>';
 }
 
