@@ -1,0 +1,80 @@
+# P02-M11-N04 reproducible viewport screenshot manifest
+source_git_head=a97c529729d27e8224a705ad65ad274bff34c780
+docs_git_head=79515634a43ccf3db1d7ea39b0a363850138dad8
+windows_version_app_py=2.7.11
+chrome=Chrome/158.0.8127.88
+harness_sha256=2d81dcb116af9a67de2e835f09b4f6d5de9b285d76077acb5e141b28617664b2
+quiet_precision_sha256=5307b602dd3718c79aea403fc3a1511b20c3b2a3cfdae3705e51d279a4498fc8
+started_at=2026-11-24T12:20:31.837Z
+finished_at=2026-11-24T12:21:20.343Z
+index	file	viewport	theme	route	width	height	bytes	sha256	docScrollW	result
+0	w360-light-dashboard.png	360	light	dashboard	360	820	84825	5ad013b94fbce885f5ab49c0bc6cb7ab4adf7f3ec48da4173b2099b93c8befeb	345	PASS
+1	w360-light-ledger.png	360	light	ledger	360	820	52899	67cb9b5117bcbd4a30e8c48f9e7b1883ba461590e3ae09a235fab47ebe5b930b	345	PASS
+2	w360-light-registers.png	360	light	registers	360	820	47051	c5fb836f03e36174ef96cf9854bca7c0e514def22b52a58d4d48ed53334d2846	345	PASS
+3	w360-light-settings-backup.png	360	light	settings-backup	360	820	65487	db54687fe97099c27b1fbc0a4817720d9af9d67f513f824a8302491032221000	345	PASS
+4	w360-light-settings-phone.png	360	light	settings-phone	360	820	62321	7d2d69213665d10fc2fed2f861ae7661cbd04df1a24e75cf2d38f316a2378c23	345	PASS
+5	w360-dark-dashboard.png	360	dark	dashboard	360	820	81488	ee3ef8e5836b42154bb9b248cc7c97a2626b617be729cffaa32f708ef88e712e	345	PASS
+6	w360-dark-ledger.png	360	dark	ledger	360	820	53357	2e1afbf9c082156cfed419f589ccca2291ef0a0a761855804db3a472c5f5165f	345	PASS
+7	w360-dark-registers.png	360	dark	registers	360	820	46593	dfeb79cb7350bbd34695f76bcbd4229943e49d8130055a6f6fb9909d2a0841f8	345	PASS
+8	w360-dark-settings-backup.png	360	dark	settings-backup	360	820	65171	9a4546b00e95d0431083e4f7230e5c3bfbff7b745f66ded5bb7ddbb2f81b6587	345	PASS
+9	w360-dark-settings-phone.png	360	dark	settings-phone	360	820	62011	b003ff39e61b36130e0edd4aed1ad661819cdc35c6a0aeaa98f1517b12f48816	345	PASS
+10	w392-light-dashboard.png	392	light	dashboard	392	820	88837	0b3c9ebb8cf392c03361fef7f9e827cfc1b174ec8f2176b3f3a9af94d4c631a6	377	PASS
+11	w392-light-ledger.png	392	light	ledger	392	820	53306	8aeaa8ac8dc44f0dc95b1735a441ebdefa09280cb2b04b0799dc4eeeef5fa585	377	PASS
+12	w392-light-registers.png	392	light	registers	392	820	46951	ab161215e3765aee25e157241880676b3a05e5336e51ba4f5df241bccc673b2e	377	PASS
+13	w392-light-settings-backup.png	392	light	settings-backup	392	820	75528	d965ebc5689a799f18fb101aa7b9779cef3da380697f0b36595e0d43b525c2af	377	PASS
+14	w392-light-settings-phone.png	392	light	settings-phone	392	820	66927	d7d02d54f15f5f6accab584bcc04589a9bdae67c4d8b14f55e7d7acd34f98815	377	PASS
+15	w392-dark-dashboard.png	392	dark	dashboard	392	820	84270	786da3f303a8e4f5e5b2f7ded5f8138af05046bb1972250faa0af0e7890e739a	377	PASS
+16	w392-dark-ledger.png	392	dark	ledger	392	820	53356	73af4f3675cf97d86f924fed08926be9b4b4eec7bdf4d3e9c301fde55afc8727	377	PASS
+17	w392-dark-registers.png	392	dark	registers	392	820	46614	1aa9f15e94e22bbb49250cdfa9d034ab3128314663bac21b3ef71f835a3dbd86	377	PASS
+18	w392-dark-settings-backup.png	392	dark	settings-backup	392	820	73771	9f7cc02757fc19ddb9120a5e6f9bad0f295fc4ae2368d5f5566fc24c77339a9d	377	PASS
+19	w392-dark-settings-phone.png	392	dark	settings-phone	392	820	66460	6171cf71b4d0ee8518518475a4919ea504c537f8dd103385553eb21729d2b9c2	377	PASS
+20	w412-light-dashboard.png	412	light	dashboard	412	820	90739	293b72dbc5c8e58259267dcc1145599a39b03a7a32666b06e89b9c0c5b235d93	397	PASS
+21	w412-light-ledger.png	412	light	ledger	412	820	55731	3e6d5597b7095ecea61f11d9af9c0e2f415a3278bce542fd6ff2847625dda1c4	397	PASS
+22	w412-light-registers.png	412	light	registers	412	820	46854	50935aa9a1e203a84e0ce3307bcbe8a8ad8f54cb8c9dc45026d9b9783bf67c30	397	PASS
+23	w412-light-settings-backup.png	412	light	settings-backup	412	820	75920	35108871f5ae2623004f616d0365cf8a1b68ff28737b4dc564112fae8b080d81	397	PASS
+24	w412-light-settings-phone.png	412	light	settings-phone	412	820	67468	71a5cb74d74955bc4bc06f71679fe7085ddfa873c1c508053d380b12b730573e	397	PASS
+25	w412-dark-dashboard.png	412	dark	dashboard	412	820	85824	0dcb3d83aa240785c610ba5de95e4689fb3cf2a35955b63240d69a90ba011771	397	PASS
+26	w412-dark-ledger.png	412	dark	ledger	412	820	56250	7026bc369568f7d6bcfea7e3b57f05df940eda42b2d3450a12b048b56b9e628c	397	PASS
+27	w412-dark-registers.png	412	dark	registers	412	820	46764	fe6b3b0a4b648c1020d1edcabdea25aa5e51120692334c3a2087deb68811d261	397	PASS
+28	w412-dark-settings-backup.png	412	dark	settings-backup	412	820	74587	b665ee6d6ff51c2821375152671075db69f2e93dce5606bc905972cadb8317f1	397	PASS
+29	w412-dark-settings-phone.png	412	dark	settings-phone	412	820	66883	724b1172d6a2906c492e6cba40786f382595f9c0ad64d790e8c20e0eff8deddc	397	PASS
+30	w480-light-dashboard.png	480	light	dashboard	480	820	98690	5b4eeecd2d1c31f177ea66effe163df818ab901ed2371b64a0ef5d1ea3e3ec47	465	PASS
+31	w480-light-ledger.png	480	light	ledger	480	820	59120	de0475de6666be2c1f089b3cf4b5b63c0bb7352af7892e376f6fa6611b739e36	465	PASS
+32	w480-light-registers.png	480	light	registers	480	820	47962	edaea101bc6d7b4f3003d2479e0c2c42f65663fe767bea62d2fb5e0fadf25296	465	PASS
+33	w480-light-settings-backup.png	480	light	settings-backup	480	820	77540	e25925e6485b1fa7986bea762638216287bca0e7476e52c11d66e1ab70639fc2	465	PASS
+34	w480-light-settings-phone.png	480	light	settings-phone	480	820	70422	77197886ea2865793e58592afbaf1ba8b2db5b40332ff3a73e5e3258c521566c	465	PASS
+35	w480-dark-dashboard.png	480	dark	dashboard	480	820	94709	27cce66be815413cfe1e502ec68dbbfc129460917826726f0891f1864ebeabbd	465	PASS
+36	w480-dark-ledger.png	480	dark	ledger	480	820	59683	6a8b5e30e2b299d3c1ca7da0bb6d00bfd7eac8ee0a7b94c0d3c9cab518295615	465	PASS
+37	w480-dark-registers.png	480	dark	registers	480	820	47696	50dd327af5b15c74b60a008d5c66f8e5ab037af9d5a91c270b3533f90ad449bc	465	PASS
+38	w480-dark-settings-backup.png	480	dark	settings-backup	480	820	76352	01450fca3dcb05d3a54e2733b7d8d12995c9a571b9cac9444bbd3e9498ea9f4d	465	PASS
+39	w480-dark-settings-phone.png	480	dark	settings-phone	480	820	69153	c52e1a17a26ca35a453199337953822d9a1f305c39ba2dfa808b38aae9aceb7d	465	PASS
+40	w768-light-dashboard.png	768	light	dashboard	768	820	114690	34a885a2e1dace85722a3e6089504b1cbbbb317d71c1056f958083593ce526ae	753	PASS
+41	w768-light-ledger.png	768	light	ledger	768	820	61955	ec958d583065a2f152e1f121a27b850e276918fec8af70ab4c9b4020ea20bb98	753	PASS
+42	w768-light-registers.png	768	light	registers	768	820	49331	e58c7b8f80829a5ce1d51618487c5e1bb8f2bcc5598c07112fc239524e906fca	768	PASS
+43	w768-light-settings-backup.png	768	light	settings-backup	768	820	85966	93d82617078a136bf69e4091fa443e1eebb892d6dabe722475eb861c11409433	753	PASS
+44	w768-light-settings-phone.png	768	light	settings-phone	768	820	76308	0dac071abace7dd1392d6064e9440341c2d2072492368f11cf18231bbd4b2c1b	768	PASS
+45	w768-dark-dashboard.png	768	dark	dashboard	768	820	112012	00d7272e9dd5639892ebaff5cc62051b0eb04c68894f1947d47f83dbe9be6ba5	753	PASS
+46	w768-dark-ledger.png	768	dark	ledger	768	820	63228	ed9fb77c3c5de820b51de748863f6dc4c454ac258675afbe4898f945c33fdbd7	753	PASS
+47	w768-dark-registers.png	768	dark	registers	768	820	48454	e97a86993dfa3fbb7c6f62fca806eb3ed12ffca256de653db325ba8ae55bdc0a	768	PASS
+48	w768-dark-settings-backup.png	768	dark	settings-backup	768	820	87335	fcffd34081dbb1bd08fc4c21a79f7468ed4114e194322ba1fc9a56f52647998e	753	PASS
+49	w768-dark-settings-phone.png	768	dark	settings-phone	768	820	75054	97a6d17abf9fd4cb81367cf071e58435194c23e780c3b7eed4e7d8716756492b	768	PASS
+50	w1280-light-dashboard.png	1280	light	dashboard	1280	820	167043	a5528f5bac36fd689d53ea9c02556d3d629ef94763578c2d7217f90960f1b302	1265	PASS
+51	w1280-light-ledger.png	1280	light	ledger	1280	820	106373	a7df6d73745bed08ed3dc00648fdd294074612e0d1c39e081ff804764fcf8607	1265	PASS
+52	w1280-light-registers.png	1280	light	registers	1280	820	67076	ddec3aa65b22352422eba9d05265f52a508801dc0b39aa6ed741a6b870c0f404	1280	PASS
+53	w1280-light-settings-backup.png	1280	light	settings-backup	1280	820	128338	4753aeb6f0df58eb85317f26bd79c4b469f5147e09710e5cfd8ce9762c910ac0	1265	PASS
+54	w1280-light-settings-phone.png	1280	light	settings-phone	1280	820	103694	a6fcbfa42929d82ebffdc09ef88953874fbdf9fbbea1f6f169cd5766a92f3bbf	1280	PASS
+55	w1280-dark-dashboard.png	1280	dark	dashboard	1280	820	164099	0be819c40a17f3ae2314810c9e8788202132d854f43782aca27efffbbbae438b	1265	PASS
+56	w1280-dark-ledger.png	1280	dark	ledger	1280	820	105042	c6b641b873bf791f70e1942cc722fd73ce5f21823d093344229d1492b5261f9a	1265	PASS
+57	w1280-dark-registers.png	1280	dark	registers	1280	820	66486	ec42c7254761347d1503d7e76c2310ae38d1c5bcec13ed84a69a9a57dd25f4c9	1280	PASS
+58	w1280-dark-settings-backup.png	1280	dark	settings-backup	1280	820	126857	d708639007f0637432cd26aef1c72bd969660fcfe7e9c919ab6ea9ecc71523e8	1265	PASS
+59	w1280-dark-settings-phone.png	1280	dark	settings-phone	1280	820	102723	e3e724c5203917a6db3eb6b7eeaf1badd82522d2152e486994b40d38dcbb29f4	1280	PASS
+60	w1440-light-dashboard.png	1440	light	dashboard	1440	820	175986	9abe58bde7b655a6a406b277f1c6ebea50c2a9e86dc799727b5ab2b1416df7a2	1425	PASS
+61	w1440-light-ledger.png	1440	light	ledger	1440	820	114308	0296df055fd6cb3e5b939da2283a6aa1dbd0a0aab3098c32639c467b5b003fc1	1425	PASS
+62	w1440-light-registers.png	1440	light	registers	1440	820	68450	aa8b189ec1270cd7efbcce8b3329fe57289046625cfdc2ffc1a35c5612164b87	1440	PASS
+63	w1440-light-settings-backup.png	1440	light	settings-backup	1440	820	130410	27339758afce06c5023a7cb2c410dd5ce62fba83d698776624d2a79b3adaabd2	1425	PASS
+64	w1440-light-settings-phone.png	1440	light	settings-phone	1440	820	104770	e4745dec5ca8a4210684109a08227272531fc8c60be311b05872a061e4b7b372	1440	PASS
+65	w1440-dark-dashboard.png	1440	dark	dashboard	1440	820	174272	15f2573aa982871b57404a5709d179bd720969415d3e5d58d408edc19ac21fd9	1425	PASS
+66	w1440-dark-ledger.png	1440	dark	ledger	1440	820	113699	3233fed6c40920b930a3340f731dbe3668e79437be3ddcb250694b16f6591bc2	1425	PASS
+67	w1440-dark-registers.png	1440	dark	registers	1440	820	67755	a65d657cf8f7dbacb5e1c9e6af03f369fceb0ee939a3d0fff7d48c33981a9ac1	1440	PASS
+68	w1440-dark-settings-backup.png	1440	dark	settings-backup	1440	820	129312	ddffa62a81398fc4f1bbccfb47021d9fb6096a25716bbd4f1a3649d3f80a2070	1425	PASS
+69	w1440-dark-settings-phone.png	1440	dark	settings-phone	1440	820	104052	92b9015db184a32e2c2c7f6737b4e4c4f5346a361ac1e6e157e735369d528fd7	1440	PASS
