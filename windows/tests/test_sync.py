@@ -69,6 +69,37 @@ class Sync(unittest.TestCase):
   self.assertEqual((row['created_at'],row['date']),(created,'2026-11-05'))
   self.assertIsNotNone(row['updated_at'])
 
+ def test_entry_note_travels_with_sync_and_can_be_edited(self):
+  self.assertIn('note',self.app.sync.ROW_FIELDS)
+  self.assertIs(self.p.call('hello')[1]['note'],True)
+  op=self.p.create(self.home,'Phone note',500,note='Phone private memo')
+  self.assertEqual(self.p.push([op])[0]['status'],'ok')
+  desktop=add(self.e,self.plot,'Windows note',900,note='Windows private memo')
+  status,pulled=self.p.call('pull',{'ledgers':{}})
+  self.assertEqual(status,200,pulled)
+  self.assertEqual(pulled['changed'][self.home][0]['note'],'Phone private memo')
+  self.assertEqual(pulled['changed'][self.plot][0]['note'],'Windows private memo')
+  with self.e.app.connection() as c:
+   baseline=self.app.sync.ledger_rows(c,self.home)[0]
+  edit={'op_id':uid(),'kind':'edit','id':op['expense']['id'],'revision':baseline['revision'],
+        'epoch':self.app.SYNC.epoch(),'baseline':baseline,'patch':{'note':'Edited on phone'}}
+  self.assertEqual(self.p.push([edit])[0]['status'],'ok')
+  row=next(x for x in self.ledger(self.home)['items'] if x['id']==op['expense']['id'])
+  self.assertEqual(row['note'],'Edited on phone')
+  self.assertEqual(next(x for x in self.ledger(self.plot)['items'] if x['id']==desktop)['note'],'Windows private memo')
+
+ def test_old_phone_edit_without_note_field_keeps_existing_note(self):
+  op=self.p.create(self.home,'Old phone',300,note='Keep this note')
+  self.assertEqual(self.p.push([op])[0]['status'],'ok')
+  with self.e.app.connection() as c:
+   baseline=self.app.sync.ledger_rows(c,self.home)[0]
+  legacy={k:v for k,v in baseline.items() if k!='note'}
+  edit={'op_id':uid(),'kind':'edit','id':op['expense']['id'],'revision':legacy['revision'],
+        'epoch':self.app.SYNC.epoch(),'baseline':legacy,'patch':{'description':'Edited by old phone'}}
+  self.assertEqual(self.p.push([edit])[0]['status'],'ok')
+  row=next(x for x in self.ledger(self.home)['items'] if x['id']==op['expense']['id'])
+  self.assertEqual((row['description'],row['note']),('Edited by old phone','Keep this note'))
+
  # ---- transport and access
  def test_pairing_key_is_single_use_and_wrong_key_is_refused(self):
   k=self.app.SYNC.pair_start()['key']

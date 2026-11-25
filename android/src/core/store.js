@@ -9,9 +9,9 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT)`,
   `CREATE TABLE IF NOT EXISTS relay_outbox(id TEXT PRIMARY KEY, wire TEXT NOT NULL, status TEXT NOT NULL, result TEXT)`,
   `CREATE TABLE IF NOT EXISTS ledgers(id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, address TEXT DEFAULT '', opening INTEGER DEFAULT 0, hash TEXT, count INTEGER DEFAULT 0, expenses INTEGER DEFAULT 0, total INTEGER DEFAULT 0, pos INTEGER DEFAULT 0)`,
-  `CREATE TABLE IF NOT EXISTS rows(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL, seq INTEGER NOT NULL, date TEXT NOT NULL, voucher TEXT DEFAULT '', description TEXT NOT NULL, category TEXT DEFAULT '', subcategory TEXT DEFAULT '', qty REAL DEFAULT 1, rate REAL, unit TEXT DEFAULT '', amount INTEGER NOT NULL, direction TEXT DEFAULT 'expense', created_at TEXT, updated_at TEXT, att INTEGER DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS rows(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL, seq INTEGER NOT NULL, date TEXT NOT NULL, voucher TEXT DEFAULT '', description TEXT NOT NULL, category TEXT DEFAULT '', subcategory TEXT DEFAULT '', qty REAL DEFAULT 1, rate REAL, unit TEXT DEFAULT '', amount INTEGER NOT NULL, direction TEXT DEFAULT 'expense', created_at TEXT, updated_at TEXT, att INTEGER DEFAULT 0, note TEXT NOT NULL DEFAULT '')`,
   `CREATE INDEX IF NOT EXISTS idx_rows_ledger ON rows(ledger_id, seq)`,
-  `CREATE TABLE IF NOT EXISTS local(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL, grp TEXT NOT NULL, date TEXT NOT NULL, voucher TEXT DEFAULT '', provisional INTEGER DEFAULT 0, description TEXT NOT NULL, category TEXT DEFAULT '', subcategory TEXT DEFAULT '', qty REAL DEFAULT 1, rate REAL, unit TEXT DEFAULT '', amount INTEGER NOT NULL CHECK(amount>=0), direction TEXT DEFAULT 'expense', created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', error TEXT DEFAULT '', op_id TEXT NOT NULL, sent INTEGER DEFAULT 0, synced_at TEXT, voucher_op TEXT, voucher_new TEXT)`,
+  `CREATE TABLE IF NOT EXISTS local(id TEXT PRIMARY KEY, ledger_id TEXT NOT NULL, grp TEXT NOT NULL, date TEXT NOT NULL, voucher TEXT DEFAULT '', provisional INTEGER DEFAULT 0, description TEXT NOT NULL, category TEXT DEFAULT '', subcategory TEXT DEFAULT '', qty REAL DEFAULT 1, rate REAL, unit TEXT DEFAULT '', amount INTEGER NOT NULL CHECK(amount>=0), direction TEXT DEFAULT 'expense', created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', error TEXT DEFAULT '', op_id TEXT NOT NULL, sent INTEGER DEFAULT 0, synced_at TEXT, voucher_op TEXT, voucher_new TEXT, note TEXT NOT NULL DEFAULT '')`,
   `CREATE INDEX IF NOT EXISTS idx_local_ledger ON local(ledger_id, status)`,
   `CREATE TABLE IF NOT EXISTS committed_edits(id TEXT PRIMARY KEY,op_id TEXT NOT NULL UNIQUE,ledger_id TEXT NOT NULL,baseline TEXT NOT NULL,patch TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',error TEXT DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, expense_id TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', error TEXT DEFAULT '', created_at TEXT NOT NULL, synced_at TEXT)`,
@@ -34,6 +34,7 @@ export class Store {
     for(const table of ['rows','local']){
       const fields=await this.db.query('PRAGMA table_info('+table+')',[]);
       if(!fields.some(field=>field.name==='rate_basis'))await this.db.run('ALTER TABLE '+table+' ADD COLUMN rate_basis INTEGER',[]);
+      if(!fields.some(field=>field.name==='note'))await this.db.run("ALTER TABLE "+table+" ADD COLUMN note TEXT NOT NULL DEFAULT ''",[]);
     }
     const columns=await this.db.query('PRAGMA table_info(rows)',[]);
     if (!columns.some(column=>column.name==='revision')) await this.db.run('ALTER TABLE rows ADD COLUMN revision INTEGER',[]);
@@ -105,8 +106,8 @@ export class Store {
     voucher = String(voucher || '').trim().slice(0, 60);
     lines.forEach((ln, i) => {
       const x = cleanLine(ln, i + 1), id = newId(); ids.push(id);
-      stmts.push([`INSERT INTO local(id,ledger_id,grp,date,voucher,provisional,description,category,subcategory,qty,rate,unit,amount,direction,created_at,rate_basis,status,op_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)`,
-        [id, ledger_id, grp, date, voucher, voucher ? 0 : (provisional ? 1 : 0), x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, at, x.rate_basis, newId()]]);
+      stmts.push([`INSERT INTO local(id,ledger_id,grp,date,voucher,provisional,description,category,subcategory,qty,rate,unit,amount,direction,created_at,rate_basis,note,status,op_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?)`,
+        [id, ledger_id, grp, date, voucher, voucher ? 0 : (provisional ? 1 : 0), x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, at, x.rate_basis, x.note, newId()]]);
     });
     stmts.push(...this.fileStatements(ids[0], files));
     await this.db.batch(stmts);
@@ -118,8 +119,8 @@ export class Store {
   async updateLocal(id, patch, files = []) {
     const r = await this.local(id); if (!this.canChange(r)) throw new Error('This entry is already with the computer and can only be changed there.');
     const x = cleanLine({ ...r, ...patch }, 1), date = patch.date || r.date, voucher = String(patch.voucher ?? r.voucher).trim().slice(0, 60);
-    await this.db.batch([[`UPDATE local SET date=?,voucher=?,provisional=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,rate_basis=?,status='pending',error='' WHERE id=?`,
-      [date, voucher, voucher ? 0 : r.provisional, x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, x.rate_basis, id]], ...this.fileStatements(id, files)]);
+    await this.db.batch([[`UPDATE local SET date=?,voucher=?,provisional=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,rate_basis=?,note=?,status='pending',error='' WHERE id=?`,
+      [date, voucher, voucher ? 0 : r.provisional, x.description, x.category, x.subcategory, x.qty, x.rate, x.unit, x.amount, x.direction, x.rate_basis, x.note, id]], ...this.fileStatements(id, files)]);
   }
   async committedEdit(id) {
     return (await this.db.query('SELECT * FROM committed_edits WHERE id=?',[id]))[0] || null;
@@ -138,7 +139,7 @@ export class Store {
     const clean=cleanLine({...baseline,...patch},1);
     const date=patch.date;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))) throw new Error('Enter a valid expense date.');
-    const fields=['date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at'];
+    const fields=['date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','note'];
     const expected=Object.fromEntries(fields.map(k=>[k,baseline[k]??null]));
     if (!Number.isSafeInteger(baseline.revision)) throw new Error('Sync with Windows before editing this entry.');
     expected.revision=baseline.revision;
@@ -222,7 +223,9 @@ export function cleanLine(ln, n) {
   const direction = ln.direction === 'adjustment' ? 'adjustment' : 'expense';
   const rate_basis=readBasis(ln.rate_basis);
   if(rate_basis!==null && rate===null)throw new Error(where+'Enter the quoted rate.');
-  return { description, amount, qty, rate, unit, direction, rate_basis, category: String(ln.category || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Other', subcategory: String(ln.subcategory || '').replace(/\s+/g, ' ').trim().slice(0, 80) };
+  const note=String(ln.note || '').replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').map(line=>line.trim()).join('\n').replace(/^\n+|\n+$/g,'');
+  if(note.length>1000)throw new Error(where+'Note is too long (1000 characters max).');
+  return { description, amount, qty, rate, unit, direction, rate_basis, note, category: String(ln.category || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Other', subcategory: String(ln.subcategory || '').replace(/\s+/g, ' ').trim().slice(0, 80) };
 }
 
 // Keep amount and voucher matching in step with Windows register search and exports.
@@ -255,7 +258,7 @@ export function matcher(q) {
   });
   return x => {
     const date = x.date || '';
-    const text = [x.description, x.voucher, x.category, x.subcategory, date, date.split('-').reverse().join('/')]
+    const text = [x.description, x.note, x.voucher, x.category, x.subcategory, date, date.split('-').reverse().join('/')]
       .join(' ').toLowerCase();
     return tests.some(test => test(x, text));
   };

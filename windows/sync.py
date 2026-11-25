@@ -115,12 +115,12 @@ def reserved_summary(c,lid):
 # ---------------------------------------------------------------------------
 # register snapshots
 # ---------------------------------------------------------------------------
-ROW_FIELDS=('id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis')
+ROW_FIELDS=('id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis','note')
 def ledger_rows(c,lid):
  ac=attachments.counts(c) if attachments.has_table(c) else {}
  out=[]
  for r in c.execute("SELECT e.*,(SELECT coalesce(max(h.id),0) FROM history h WHERE h.entity_id=e.id AND h.entity='expense') revision FROM expenses e WHERE ledger_id=? ORDER BY date,created_at,rowid",(lid,)):
-  r=dict(r);x={k:r.get(k) for k in ROW_FIELDS};x['subcategory']=x['subcategory'] or '';x['unit']=x['unit'] or '';x['att']=ac.get(r['id'],0);x['revision']=r['revision'];x['rate_basis']=store.expense_rate_basis(c,r['id']);out.append(x)
+  r=dict(r);x={k:r.get(k) for k in ROW_FIELDS};x['subcategory']=x['subcategory'] or '';x['unit']=x['unit'] or '';x['note']=store.get_meta(c,store.NOTE_PREFIX+r['id']) or '';x['att']=ac.get(r['id'],0);x['revision']=r['revision'];x['rate_basis']=store.expense_rate_basis(c,r['id']);out.append(x)
  return out
 def ledger_hash(led,rows):
  h=hashlib.sha256()
@@ -445,7 +445,7 @@ class Engine:
   return {'index':idx,'total':total,'size':size,'data':b64e(data)}
  def _hello(self):
   with self.connect() as c:db_id=(c.execute("SELECT value FROM app_meta WHERE key='db_id'").fetchone() or [''])[0]
-  return {'server_id':self.server_id(),'db_id':db_id,'epoch':self.epoch(),'protocol':PROTOCOL,'min_protocol':MIN_PROTOCOL,'rate_basis':True,'app_version':self.version,'time':store.now()}
+  return {'server_id':self.server_id(),'db_id':db_id,'epoch':self.epoch(),'protocol':PROTOCOL,'min_protocol':MIN_PROTOCOL,'rate_basis':True,'note':True,'app_version':self.version,'time':store.now()}
  def _pull(self,dev,b):
   known=b.get('ledgers') or {};want=b.get('reserve') or {};ask=[str(x) for x in (b.get('check') or [])][:2000]
   out=self._hello();out.update(ledgers=[],changed={},vouchers={},gone={})
@@ -554,14 +554,18 @@ class Engine:
   if not owner and not (op.get('kind')=='edit_register' and dev.get('edit_register_entries') is True):
    raise store.Invalid('Allow register editing for this phone in Windows Phone Access first.')
   current=store.get_expense(c,eid)
-  fields=('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at')
+  fields=('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','note')
   if op.get('epoch')!=self.epoch():
    return {'status':'conflict','id':eid,'reason':'restored_on_pc','error':'Windows restored a backup. Review the latest entry before trying again.'}
   baseline=op.get('baseline')
   revision=c.execute("SELECT coalesce(max(id),0) FROM history WHERE entity='expense' AND entity_id=?",(eid,)).fetchone()[0]
   if type(op.get('revision')) is not int or op['revision']!=revision:
    return {'status':'conflict','id':eid,'reason':'changed_on_pc','error':'This entry changed on Windows. Review the latest entry before trying again.'}
-  if not current or not isinstance(baseline,dict) or any(k not in baseline or baseline[k]!=current.get(k) for k in fields):
+  if not current or not isinstance(baseline,dict):
+   return {'status':'conflict','id':eid,'reason':'changed_on_pc','error':'This entry changed on Windows. Review the latest entry before trying again.'}
+  # Phones that predate notes omit the key entirely; treat that as "leave the note alone".
+  checks=fields if 'note' in baseline else tuple(k for k in fields if k!='note')
+  if any(k not in baseline or baseline[k]!=current.get(k) for k in checks):
    return {'status':'conflict','id':eid,'reason':'changed_on_pc','error':'This entry changed on Windows. Review the latest entry before trying again.'}
   patch=op.get('patch')
   if not isinstance(patch,dict) or not patch or not patch.keys()<=(set(fields)|{'rate_basis'})-{'voucher','created_at','updated_at'}:

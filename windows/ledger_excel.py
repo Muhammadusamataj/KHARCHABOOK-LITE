@@ -11,17 +11,21 @@ def _openpyxl():
  from openpyxl.utils import get_column_letter
 
 def rows(c,ledger_id,query=None):
+ import store
  q='SELECT * FROM expenses WHERE ledger_id=?';params=[ledger_id]
  if query:
   if query.get('from'):q+=' AND date>=?';params.append(query['from'])
   if query.get('to'):q+=' AND date<=?';params.append(query['to'])
-  if query.get('q'):q+=' AND (description LIKE ? OR voucher LIKE ? OR category LIKE ?)';params += ['%'+query['q']+'%']*3
+  if query.get('q'):
+   prefix=store.NOTE_PREFIX
+   q+=' AND (description LIKE ? OR voucher LIKE ? OR category LIKE ? OR id IN (SELECT substr(key,length(?)+1) FROM app_meta WHERE key LIKE ? AND value LIKE ?))'
+   params += ['%'+query['q']+'%']*3+[prefix,prefix+'%','%'+query['q']+'%']
  q+=' ORDER BY date,created_at,rowid'
  result=[dict(r) for r in c.execute(q,params).fetchall()]
- import store
  for x in result:
   x['supplier']=store.get_meta(c,store.SUPPLIER_PREFIX+x['id'])
   x['rate_basis']=store.expense_rate_basis(c,x['id'])
+  x['note']=store.get_meta(c,store.NOTE_PREFIX+x['id']) or ''
  return result
 
 def sheet_bytes(ledger,items):

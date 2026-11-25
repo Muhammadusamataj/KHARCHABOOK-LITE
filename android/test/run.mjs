@@ -82,15 +82,45 @@ test('pair with one-time code; used code is refused', async () => {
   const v = await store.view(plot); assert.equal(v.items.length, 3); assert.equal(v.totals.computer, 106000);
 });
 test('nothing on the wire is readable', async () => {
-  await store.saveGroup({ ledger_id: home, date: '2026-11-02', lines: [{ description: 'SECRET-MARKER groceries', amount: 4321 }] });
+  await store.saveGroup({ ledger_id: home, date: '2026-11-02', lines: [{ description: 'SECRET-MARKER groceries', amount: 4321, note: 'NOTE-MARKER private\nmemo' }] });
   net.seen = []; assert.equal((await sync()).ok, true);
-  const wire = net.seen.join(''); assert.ok(wire.length > 500); assert.ok(!wire.includes('SECRET-MARKER') && !wire.includes('4321') && !wire.includes('Home'));
+  const wire = net.seen.join(''); assert.ok(wire.length > 500); assert.ok(!wire.includes('SECRET-MARKER') && !wire.includes('NOTE-MARKER') && !wire.includes('4321') && !wire.includes('Home'));
+});
+test('optional note reaches the computer and stays searchable on the phone', async () => {
+  const row = (await pcLedger(home)).items.find(x => x.description === 'SECRET-MARKER groceries');
+  assert.equal(row.note, 'NOTE-MARKER private\nmemo');
+  const v = await store.view(home, 'NOTE-MARKER');
+  assert.deepEqual(v.items.map(x => x.description), ['SECRET-MARKER groceries']);
+  assert.equal(v.items[0].note, 'NOTE-MARKER private\nmemo');
+});
+test('new phone keeps notes safely when the PC is too old to store them', async () => {
+  const register = (await pc('POST','/api/ledgers',{name:'Old PC notes',type:'general'})).data.id;
+  const {ids:[notedId,plainId]} = await store.saveGroup({ledger_id:register,date:'2026-11-16',lines:[
+    {description:'With note',amount:100,note:'Keep me on the phone'},
+    {description:'No note',amount:200},
+  ]});
+  const call = engine.call.bind(engine);
+  const oldPc = async (route,...args) => { const report = await call(route,...args); if(route==='hello') delete report.note; return report; };
+  engine.call = oldPc;
+  assert.equal((await sync()).code,'note');
+  assert.equal((await store.local(notedId)).status,'pending');
+  assert.equal((await pcLedger(register)).items.length,0);
+  engine.call = call;
+  assert.equal((await sync()).ok,true);
+  assert.equal((await pcLedger(register)).items.find(x=>x.id===notedId).note,'Keep me on the phone');
+  const row = (await store.view(register)).items.find(x=>x.id===plainId);
+  await store.queueCommittedEdit(row,{date:row.date,description:'No note edited'});
+  engine.call = oldPc;
+  assert.equal((await sync()).ok,true,'a plain edit must still work on an old PC');
+  assert.equal((await pcLedger(register)).items.find(x=>x.id===plainId).description,'No note edited');
+  engine.call = call;
 });
 test('works with the computer offline; view and totals stay available', async () => {
   net.up = false;
   const r = await sync(); assert.equal(r.ok, false); assert.equal(r.code, 'unreachable');
   const v = await store.view(plot, 'steel'); assert.deepEqual(v.items.map(x => x.description), ['Steel']);
   assert.equal((await store.view(plot, '2000')).items.length, 1); assert.equal((await store.view(plot, 'bricks, sand')).items.length, 2);
+  assert.deepEqual((await store.view(home, 'NOTE-MARKER')).items.map(x => x.description), ['SECRET-MARKER groceries']);
   assert.equal((await store.ledgers()).find(l => l.id === plot).total, 106000);
 });
 let offlineIds = [];
@@ -304,7 +334,7 @@ test('Windows 2.7.10 wire protocol and row fields have not drifted from the phon
   assert.match(w, /^PROTOCOL=1;MIN_PROTOCOL=1$/m, 'Windows protocol must stay 1');
   assert.match(w, /^MAX_OPS=200$/m, 'Windows operation limit must stay 200');
   assert.match(w, /^CHUNK_MAX=600_000\b/m, 'Windows receipt chunk limit must stay 600000');
-  assert.equal(w.match(/^ROW_FIELDS=\((.*)\)$/m)?.[1], "'id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis'", 'pulled row fields must match exactly');
+  assert.equal(w.match(/^ROW_FIELDS=\((.*)\)$/m)?.[1], "'id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis','note'", 'pulled row fields must match exactly');
   assert.equal(PROTOCOL, 1, 'phone protocol must stay 1');
   assert.match(a, /const CHUNK = 256 \* 1024/, 'phone receipt chunks must stay below the Windows limit');
 });

@@ -385,7 +385,7 @@ async function Ledger() {
       ${t.unsynced_count ? `<div class="wide"><div class="k">Expected total after sync (${t.unsynced_count} phone ${t.unsynced_count === 1 ? 'entry' : 'entries'})</div><div class="v num">${money(t.computer + t.unsynced_net)}</div></div>` : ''}
       ${t.attention ? `<div class="wide"><span class="chip bad">${t.attention} need review</span> <span class="small muted">not included in any total</span></div>` : ''}</div></div>
     <section class="qp-ledger-transactions"><div class="qp-ledger-heading"><div><div class="qp-ledger-eyebrow">REGISTER ACTIVITY</div><h2>Entries</h2></div><span class="qp-ledger-count">${v.items.length} total</span></div>
-    <input class="search" id="lQ" type="search" placeholder="Search description, date, voucher or amount" value="${esc(q)}" aria-label="Search this register">
+    <input class="search" id="lQ" type="search" placeholder="Search description, note, date, voucher or amount" value="${esc(q)}" aria-label="Search this register">
     <div class="register-controls qp-ledger-controls" role="group" aria-label="Sort and filter register">
       <label class="register-control" for="lOrder"><span>Sort by</span><select class="input" id="lOrder"><option value="date" ${order === 'date' ? 'selected' : ''}>Expense date</option><option value="recent" ${order === 'recent' ? 'selected' : ''}>Recently added first</option><option value="amount" ${order === 'amount' ? 'selected' : ''}>Amount (highest first)</option></select></label>
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
@@ -432,7 +432,7 @@ async function Ledger() {
   $$('#lList [data-e]').forEach(b => b.onclick = () => detail(b.dataset.e, v.items.find(x => x.id === b.dataset.e))); bindBar(); bindMobileTabs();
 }
 function rowHtml(r, registerName = '') {
-  const adj = r.direction === 'adjustment', meta = [esc(registerName), dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : ''].filter(Boolean).join(' · ');
+  const adj = r.direction === 'adjustment', meta = [esc(registerName), dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : '', r.note ? esc(r.note.replace(/\s+/g, ' ').slice(0, 80)) : ''].filter(Boolean).join(' · ');
   return `<button class="item" data-e="${esc(r.id)}"><div class="m"><b>${esc(r.description)}</b><span>${meta}</span><div>${statusChip(r)}${!r.voucher && r.provisional ? `<span class="chip pending">${r.voucher_new ? 'Voucher ' + esc(r.voucher_new) + ' sending' : 'Voucher number pending'}</span>` : ''}${r.att ? `<span class="chip">${r.att} receipt${r.att === 1 ? '' : 's'}${r.files_open ? ' · sending' : ''}</span>` : ''}${r.origin === 'phone' && r.confirmed ? '<span class="chip acc">From this phone</span>' : ''}</div></div>
     <div class="e"><b class="num ${adj ? 'adj' : ''}">${adj ? '−' : ''}${money(r.amount)}</b>${adj ? '<span>adjustment</span>' : ''}</div></button>`;
 }
@@ -592,6 +592,7 @@ async function detail(id, r, led) {
     <div class="qp-detail-amount"><span>Recorded amount</span><strong class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}</strong><p>${r.confirmed ? 'Confirmed on the computer' : statusChip(r)}</p></div>
     <section class="qp-detail-information"><h3>Entry information</h3><dl class="kv"><dt>Expense date</dt><dd>${dmy(r.date)}</dd><dt>Created at</dt><dd>${esc(createdLabel(r.created_at))}</dd>${led.type === 'plot' ? `<dt>Voucher</dt><dd>${r.voucher ? esc(r.voucher) : mine && mine.voucher_new ? esc(mine.voucher_new) + ' <span class="chip pending">sending</span>' : '<span class="chip pending">No number yet</span>'}</dd>` : ''}
     <dt>Amount</dt><dd class="num">${r.direction === 'adjustment' ? '− ' : ''}${money(r.amount)}${r.direction === 'adjustment' ? ' (adjustment)' : ''}</dd><dt>Category</dt><dd>${esc(r.category || '—')}${r.subcategory ? ' › ' + esc(r.subcategory) : ''}</dd>
+     ${r.note ? `<dt>Note</dt><dd style="white-space:pre-line">${esc(r.note)}</dd>` : ''}
     ${r.qty && (r.qty !== 1 || r.unit || r.rate) ? `<dt>Quantity</dt><dd>${r.qty} ${esc(r.unit || '')}${r.rate != null ? ' @ ' + r.rate + ' per ' + (r.rate_basis ?? 1) : ''}</dd>` : ''}
     <dt>Status</dt><dd>${r.confirmed ? 'On the computer' + (r.origin === 'phone' ? ' (added from this phone)' : '') : statusChip(r)}${mine && mine.error ? `<div class="small" style="color:var(--danger)">${esc(mine.error)}</div>` : ''}</dd></dl></section>
     <section class="qp-detail-files"><h3>Receipts & documents</h3>
@@ -667,10 +668,11 @@ async function Entry() {
   // (1.0.0/1.0.1 candidates had these two statements the other way round: "Cannot access 'neutral' before initialization".)
   const neutral = defaultCategory(cats);
   const st = route.form || (route.form = { date: editing ? editing.date : today(), voucher: editing ? editing.voucher : (free[0] || ''), lines: [editing ? { ...editing, manual:true } : blank()], files: route.firstReceipt ? [route.firstReceipt] : [] });
-  function blank() { return { description: '', category: neutral, subcategory: '', qty: '', unit: '', rate: '', amount: '', direction: 'expense', manual: false }; }
+  function blank() { return { description: '', note: '', category: neutral, subcategory: '', qty: '', unit: '', rate: '', amount: '', direction: 'expense', manual: false }; }
   st.acceptedAmounts ??= new Set();
   const lineHtml = (ln, i) => `<div class="line qp-entry-line" data-i="${i}">${st.lines.length > 1 ? `<div class="line-head"><span>Line ${i + 1}</span><button class="btn sm danger" data-rm="${i}">Remove</button></div>` : ''}
     <div class="field"><label for="d${i}">Description</label><input class="input" id="d${i}" data-f="description" list="sugg" maxlength="500" autocomplete="off" value="${esc(ln.description)}"></div>
+    <div class="field"><label for="n${i}">Note (optional)</label><textarea class="input" id="n${i}" data-f="note" rows="2" maxlength="1000" placeholder="Not printed in reports">${esc(ln.note || '')}</textarea></div>
     <div class="grid2 qp-entry-amount-row"><div class="field"><label for="a${i}">Amount (Rs)</label><input class="input" id="a${i}" data-f="amount" inputmode="numeric" value="${esc(ln.amount ?? '')}"></div>
       <div class="field"><label>Type</label><div class="seg" role="group" aria-label="Entry type"><button type="button" data-dir="expense" aria-pressed="${ln.direction !== 'adjustment'}">Expense</button><button type="button" data-dir="adjustment" aria-pressed="${ln.direction === 'adjustment'}">Adjustment</button></div></div></div>
     <div class="grid2"><div class="field"><label for="c${i}">Category</label><select class="input" id="c${i}" data-f="category">${[...new Set([...cats.map(c => c.name), ln.category].filter(Boolean))].map(c => `<option ${c === ln.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>

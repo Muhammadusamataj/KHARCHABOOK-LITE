@@ -291,7 +291,7 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
 # ---------------------------------------------------------------------------
 # merge planning
 # ---------------------------------------------------------------------------
-FIELDS=('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','plot_acquisition','rate_basis')
+FIELDS=('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','plot_acquisition','rate_basis','note')
 def norm(s):return re.sub(r'\s+',' ',str(s or '').strip()).casefold()
 def fingerprint(x,ledger_id):
  return (ledger_id,x['date'],norm(x['description']),int(x['amount']),x.get('direction') or 'expense',norm(x.get('voucher')),round(float(x.get('qty') or 1),4))
@@ -334,7 +334,7 @@ def plan_merge(cur,inc):
  cur_ids={r[0]:None for r in cur.execute('SELECT id FROM expenses')};acquisition=store.acquisition_ids(inc)
  out={'new':[],'same':[],'conflict':[],'duplicate':[],'deleted_here':[]}
  for x in inc.execute('SELECT * FROM expenses ORDER BY date,created_at,rowid'):
-  x=dict(x);x['rate_basis']=store.expense_rate_basis(inc,x['id']);x['plot_acquisition']=x['id'] in acquisition;target=lmap.get(x['ledger_id']) or x['ledger_id']
+  x=dict(x);x['rate_basis']=store.expense_rate_basis(inc,x['id']);x['plot_acquisition']=x['id'] in acquisition;x['note']=store.get_meta(inc,store.NOTE_PREFIX+x['id']) or '';target=lmap.get(x['ledger_id']) or x['ledger_id']
   if x['id'] in cur_ids:
    mine=store.get_expense(cur,x['id'])
    if same(mine,x) and mine['ledger_id']==target:out['same'].append(x['id'])
@@ -393,7 +393,7 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   nonlocal added
   target=lmap.get(x['ledger_id'])
   if not target:return
-  store.add_expense(cur,{**x,'ledger_id':target,'discount':store.get_meta(inc,store.DISCOUNT_PREFIX+x['id'])},source,batch=batch,eid=x['id'],created_at=x.get('created_at'));added+=1
+  store.add_expense(cur,{**x,'ledger_id':target,'discount':store.get_meta(inc,store.DISCOUNT_PREFIX+x['id']),'note':x.get('note') or ''},source,batch=batch,eid=x['id'],created_at=x.get('created_at'));added+=1
  for x in full['new']:put(x)
  if include_duplicates:
   for x in full['duplicate']:put(x)
