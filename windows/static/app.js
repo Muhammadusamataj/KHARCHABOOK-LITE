@@ -2695,6 +2695,7 @@ async function boot(){
   if (ur){ toast(ur.ok ? {text: `KharchaBook updated to ${ur.to}`, sub: 'Your data was backed up first', duration: 7000} : {text: `The update to ${ur.to} didn’t finish`, sub: `You’re still on ${K.info.version}. Your data is safe.`, err: true, duration: 10000});
     api('updates/ack', {method:'POST'}).catch(() => {}); }
   if (K.info.update && K.info.update.state === 'available') toast({text: `Update available: ${K.info.update.version}`, action: 'View', onAction: () => { history.pushState({}, '', '?view=settings&section=updates'); render(); }, duration: 8000});
+  if (K.info.update && K.info.update.state === 'ready') toast({text: `Update ${K.info.update.version} is downloaded and verified`, sub: 'Install when you are ready — your data is backed up first', action: 'Install…', onAction: () => { history.pushState({}, '', '?view=settings&section=updates'); render(); }, duration: 10000});
   setTimeout(reportWindow, 2000);
 }
 K.refreshAtt = () => { const r = route(); if (r.view === 'ledger' && S.led){ invalidate(S.led.id); refreshView({}); } };
