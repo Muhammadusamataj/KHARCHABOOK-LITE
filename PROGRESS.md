@@ -1,3 +1,7 @@
+## Windows 2.7.17 released - 2026-11-25 (sequence 44)
+
+**Released** (`windows-v2.7.17`, Setup `21a22531…876d`): Smart entry help (AI Phase A) - receipt photo reading, unusual amount note, description understanding, Settings switches. All gates passed; Sandbox upgrade PASS; public feeds verified.
+
 ## Windows 2.7.16 + Android 1.0.13 released - 2026-11-25 (sequences 43 / 14)
 
 **Released** (`windows-v2.7.16`, Setup `17b6a642…86a8`, APK `0df61590…85c5`): faster start and screen changes, optional per-entry Note, Add to Shared Bill for a saved entry. One combined release after reviewing OpenCode's two branches. All gates passed; Sandbox upgrade PASS; public feeds verified.
