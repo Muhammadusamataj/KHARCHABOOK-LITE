@@ -1,3 +1,10 @@
+## 2.7.17 (sequence 44) - Smart help while entering
+
+- Receipt photos are read with the text recognition built into Windows: total, date, shop and bill number are offered; nothing changes until Use these.
+- A note appears when an amount or rate is far from what was paid for the same item before.
+- "Cement 50 bags @1250" in the description offers quantity, rate and amount.
+- Settings > Smart help: each switch on or off. Offline; no AI model is downloaded.
+
 ## 2.7.16 (sequence 43) - faster, Notes, Add to Shared Bill
 
 - Optional Note on every entry (separate from the description; searchable; synced with the phone; not printed in reports).

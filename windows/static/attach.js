@@ -72,7 +72,7 @@ async function removeOne(a, after){
 }
 
 /* ---------------- Expense sheet section ---------------- */
-K.attachSection = function(host, {expenseId, groupId, billId, single = false, label, autoUpload = false, afterUpload = null} = {}){
+K.attachSection = function(host, {expenseId, groupId, billId, single = false, label, autoUpload = false, afterUpload = null, onAdded = null} = {}){
   const multi = touch();
   const shared = !!groupId;
   let currentBillId = billId || null;   // unpaid-bill receipts: owner is `bill:<id>` until first payment
@@ -108,13 +108,15 @@ K.attachSection = function(host, {expenseId, groupId, billId, single = false, la
         : `<button type="button" class="icon-btn sm" data-dl="${i}" aria-label="Download ${esc(name)}" title="Download">${ico.dl}</button><button type="button" class="icon-btn sm" data-rm="${i}" aria-label="Remove ${esc(name)}" title="Remove">${ico.trash}</button>`}</div></div>`;
   };
   const add = files => {
+    const accepted = [];
     for (const f of files){
       if (single && st.items.length + st.pending.length >= 1){ K.toast({text: 'This purchase has one shared bill. Remove it first to replace it.', err: true}); continue; }
       const bad = check(f); if (bad){ K.toast({text: bad, err: true}); continue; }
       if (f.size > MAX && !f.type.startsWith('image/')){ K.toast({text: `“${f.name}” is larger than 25 MB.`, err: true}); continue; }
-      st.pending.push({file: f, url: f.type.startsWith('image/') ? URL.createObjectURL(f) : ''});
+      st.pending.push({file: f, url: f.type.startsWith('image/') ? URL.createObjectURL(f) : ''}); accepted.push(f);
     }
     draw();
+    if (accepted.length && onAdded) onAdded(accepted);   // e.g. smart entry help reads a receipt photo
   };
   host.onchange = e => { if (e.target.matches('[data-pick]')){ add([...e.target.files]); e.target.value = ''; if (autoUpload && api.pendingCount) api.upload(groupId); } if (e.target.matches('[data-compress]')) st.compress = e.target.checked; };
   host.onclick = e => {

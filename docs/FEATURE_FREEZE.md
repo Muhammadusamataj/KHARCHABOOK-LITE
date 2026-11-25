@@ -15,7 +15,13 @@
 
 ## Owner-approved exception (2026-11-25)
 
-- Optional per-entry expense `note` is approved by the owner in chat: "hn main chahata hu", scope "App + search (Recommended)". It is the **only** active exception to this freeze. Allowed scope: add/edit expense form, Entry Preview, Change History, register search, backup/merge preservation and Windows↔phone sync. Excel/PDF layouts stay unchanged. This exception does **not** authorize a release, installer or live-data change.
+- Optional per-entry expense `note` is approved by the owner in chat: "hn main chahata hu", scope "App + search (Recommended)". It was the first exception (shipped in 2.7.16 together with the owner-requested Add to Shared Bill). Allowed scope: add/edit expense form, Entry Preview, Change History, register search, backup/merge preservation and Windows↔phone sync. Excel/PDF layouts stay unchanged. This exception does **not** authorize a release, installer or live-data change.
+
+- **AI Phase A ("smart entry help")** is approved by the owner in chat on 2026-11-25: "Phase A shuru karo". Allowed scope, Windows expense form only, no AI model and no download:
+  1. read a picked receipt photo with the OCR built into Windows and offer amount / date / shop / bill number as suggestions the owner must apply;
+  2. warn inline when an amount or rate is far outside the history for the same item;
+  3. understand "Cement 50 bag @1250" in the description and offer qty / rate / amount.
+  Nothing is saved, changed or posted automatically; one message per field, never duplicated; data never leaves the PC. Phases B (model manager) and C (model features) are NOT approved yet.
 
 ## Who is doing what (updated 2026-11-25)
 - **Done by Claude and released:**

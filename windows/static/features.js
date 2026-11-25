@@ -15,7 +15,7 @@ const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Mat
    Settings
    ===================================================================== */
 const SECTIONS = [
-  ['general','General',I.gear], ['categories','Categories',I.layers], ['backup','Backup & Recovery',I.shield], ['phone','Phone Access',I.phone],
+  ['general','General',I.gear], ['categories','Categories',I.layers], ['assist','Smart help',I.check], ['backup','Backup & Recovery',I.shield], ['phone','Phone Access',I.phone],
   ['branding','Reports & Branding',I.doc], ['data','Data & History',I.clock], ['updates','Software Updates',I.down], ['about','About',I.info]];
 async function viewSettings(r){
   const p = new URLSearchParams(location.search);
@@ -27,6 +27,7 @@ async function viewSettings(r){
   const descriptions = {
     general: 'Appearance and everyday entry preferences.',
     categories: 'Keep expense categories clear and consistent.',
+    assist: 'Suggestions while you enter expenses. Nothing is saved or changed for you.',
     backup: 'Protect your books and manage recovery options.',
     phone: 'Manage companion access and trusted connections.',
     branding: 'Control how your reports are presented.',
@@ -524,6 +525,28 @@ SECTION.data = {
         const x = await api('attachments/forget', {method: 'POST', body: JSON.stringify({ids: r.problems.map(p => p.id)})}); toast({text: `${plural(x.removed, 'record')} removed`}); run(true); });
     };
     if ($('#dtAttCheck')){ run(false).catch(() => {}); $('#dtAttCheck').onclick = async () => { const b = $('#dtAttCheck'); b.disabled = true; try { await run(true); } catch(e){ toast({text: e.message, err: true}); } b.disabled = false; }; }
+  }
+};
+
+/* ---------- Smart help (AI Phase A: no model, no download, nothing leaves this PC) ---------- */
+SECTION.assist = {
+  async html(){
+    const a = (K.prefs && K.prefs.assist) || {};
+    const sw = (key, label) => `<button class="switch" role="switch" data-assist-key="${key}" aria-checked="${a[key] !== false}" aria-label="${label}"></button>`;
+    return group('While entering an expense',
+        srow('Read receipt photos', 'When you add a receipt photo, its total, date, shop name and bill number are offered. You choose Use these.', sw('receipt', 'Read receipt photos')) +
+        srow('Unusual amount warning', 'A note when an amount or rate is far from what you paid for the same item before (an extra or missing zero).', sw('amount', 'Unusual amount warning')) +
+        srow('Understand the description', 'For “Cement 50 bags @1250”, quantity, rate and amount are offered with one click.', sw('parse', 'Understand the description')),
+      'Works offline on this computer. Receipt reading uses the text recognition built into Windows; no AI model is downloaded and no data leaves this PC.');
+  },
+  bind(){
+    $$('[data-assist-key]').forEach(b => b.onclick = async e => {
+      const btn = e.currentTarget, key = btn.dataset.assistKey, next = btn.getAttribute('aria-checked') !== 'true';
+      btn.disabled = true;
+      try { K.prefs = await api('prefs/set', {method: 'POST', body: JSON.stringify({assist: {[key]: next}})}); K.info.prefs = K.prefs; btn.setAttribute('aria-checked', String(next)); }
+      catch(err){ toast({text: err.message, err: true}); }
+      btn.disabled = false;
+    });
   }
 };
 
