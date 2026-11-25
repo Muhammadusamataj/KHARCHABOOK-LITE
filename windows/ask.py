@@ -18,6 +18,7 @@ the of on for in all sab saare sare sara saara kul entries entry list report wis
 dia dye pay paid payment payments rs rupay rupees rupee please plz mujhe mujhy humne hum ne aur and or with ki-entries bataen bataiye
 summary detail details'''.split())
 HEAD_WORDS = {'head', 'heads', 'category', 'categories', 'headwise', 'categorywise'}
+PEOPLE_WORDS = {'people', 'log', 'logon', 'kis', 'kisko', 'kisne', 'who', 'whom', 'person', 'persons', 'contractor', 'contractors', 'supplier', 'suppliers', 'party', 'parties'}
 OWED_WORDS = {'dena', 'dene', 'baqi', 'baki', 'owe', 'owed', 'udhaar', 'udhar', 'payable', 'payables', 'outstanding'}
 PERIOD_WORDS = {'aaj', 'today', 'kal', 'yesterday', 'is', 'this', 'current', 'pichle', 'pichla', 'pichhle', 'last', 'previous',
                 'mahine', 'mahina', 'month', 'saal', 'year', 'se', 'from', 'to', 'till', 'until', 'tak'}
@@ -189,14 +190,15 @@ def understand(question, ledgers, today=None):
     used |= ledger_words
     head = bool(set(words) & HEAD_WORDS) or 'head wise' in low or 'category wise' in low
     owed = bool(set(words) & OWED_WORDS)
-    item = [w for w in words if w not in used and w not in FILLER and w not in HEAD_WORDS and w not in OWED_WORDS
+    people = bool(set(words) & PEOPLE_WORDS) or 'paid to' in low
+    item = [w for w in words if w not in used and w not in FILLER and w not in HEAD_WORDS and w not in OWED_WORDS and w not in PEOPLE_WORDS
             and w not in PERIOD_WORDS and not w.isdigit() and len(w) > 1]
     if ledger:
         item = [w for w in item if w not in ledger_words]
     return {'question': q, 'item_words': item, 'search': _alternatives(item) if item else '',
             'period': {'from': period[0].isoformat(), 'to': period[1].isoformat(), 'label': period[2]} if period else None,
             'ledger': {'id': ledger['id'], 'name': ledger['name']} if ledger else None,
-            'kind': 'owed' if owed else 'heads' if head and not item else 'item' if item else 'total'}
+            'kind': 'owed' if owed else 'people' if people and not item else 'heads' if head and not item else 'item' if item else 'total'}
 
 
 # ---------------------------------------------------------------------------
@@ -275,6 +277,8 @@ def answer(c, question, today=None):
     rows = _rows(c, u['ledger']['id'] if u['ledger'] else None, u['period'])
     if u['kind'] == 'owed':
         return {**out, **_owed(c, u)}
+    if u['kind'] == 'people':
+        return {**out, **people(c, rows)}
     if u['kind'] == 'item':
         match = store.search_matcher(u['search'])
         rows = [r for r in rows if match(r)]
@@ -290,6 +294,57 @@ def answer(c, question, today=None):
         if L['type'] == 'plot' and L['opening']:
             out['plot_price'] = L['opening']
     return out
+
+
+def people(c, rows):
+    """Who was paid how much ("Paid to" / supplier name), with agreed / paid / remaining where a
+    contractor agreement exists for that name."""
+    by = {}
+    unnamed = 0
+    for r in rows:
+        name = ((r.get('supplier') or {}).get('name') or '').strip()
+        if not name:
+            unnamed += 1
+            continue
+        k = name.casefold()
+        p = by.setdefault(k, {'name': name, 'amount': 0, 'count': 0, 'first': r['date'], 'last': r['date'], 'registers': set()})
+        p['amount'] += _signed(r); p['count'] += 1; p['last'] = r['date']; p['registers'].add(r['ledger'])
+    agreements = {}
+    try:
+        import project_file
+        for l in c.execute("SELECT id FROM ledgers WHERE type='plot'"):
+            for a in project_file.commitments(c, l['id'])['items']:
+                v = (a.get('vendor') or '').strip().casefold()
+                if v:
+                    g = agreements.setdefault(v, {'agreed': 0, 'paid': 0})
+                    g['agreed'] += int(a.get('agreed') or 0); g['paid'] += int(a.get('paid') or 0)
+    except Exception:
+        agreements = {}
+    out = []
+    for k, p in by.items():
+        row = {**p, 'registers': sorted(p['registers'])}
+        if k in agreements:
+            row.update(agreed=agreements[k]['agreed'], paid_under_agreement=agreements[k]['paid'], remaining=agreements[k]['agreed'] - agreements[k]['paid'])
+        out.append(row)
+    out.sort(key=lambda x: -x['amount'])
+    explain = []
+    if unnamed:
+        explain.append(f'{unnamed} entr{"y has" if unnamed == 1 else "ies have"} no “Paid to” yet. Fill “Paid to” in the entry form to see who received the money.')
+    return {'kind': 'people', 'people': out, 'count': sum(p['count'] for p in out), 'amount': sum(p['amount'] for p in out), 'unnamed': unnamed, 'explain': explain}
+
+
+def names(c):
+    """Distinct "Paid to" names used in the book, most used first (for typing suggestions)."""
+    from collections import Counter
+    n = Counter()
+    for (value,) in c.execute("SELECT value FROM app_meta WHERE key LIKE 'expense_supplier:%'"):
+        try:
+            name = (json.loads(value) or {}).get('name', '').strip()
+        except Exception:
+            name = ''
+        if name:
+            n[name] += 1
+    return [k for k, _ in n.most_common(300)]
 
 
 def _owed(c, u):
@@ -317,7 +372,7 @@ def _owed(c, u):
     return {'kind': 'owed', 'owed': rows, 'count': sum(r['bills'] for r in rows), 'amount': sum(r['outstanding'] for r in rows), 'explain': explain}
 
 
-EXAMPLES = ['steel', 'cement november', 'steel 1 nov se 20 nov', 'head wise', 'is mahine total', 'pichle mahine labour']
+EXAMPLES = ['steel', 'cement november', 'steel 1 nov se 20 nov', 'head wise', 'is mahine total', 'kis ko kitna diya']
 
 
 # ---------------------------------------------------------------------------

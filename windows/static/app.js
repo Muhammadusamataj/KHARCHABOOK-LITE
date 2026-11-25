@@ -48,8 +48,11 @@ const I = {
 
 /* ---------- formatting ---------- */
 const nf = new Intl.NumberFormat('en-US', {maximumFractionDigits: 0});
-const money = n => 'Rs ' + nf.format(Math.round(Number(n) || 0));
-const moneyParts = n => `<span class="cur">Rs</span>${nf.format(Math.round(Number(n) || 0))}`;
+/* Display only: one negative convention everywhere in the UI. Stored amounts,
+   exports and reports keep their existing values. */
+const absMoney = n => nf.format(Math.abs(Math.round(Number(n) || 0)));
+const money = n => (Number(n) < 0 ? '−' : '') + 'Rs ' + absMoney(n);
+const moneyParts = n => `<span class="cur">${Number(n) < 0 ? '−' : ''}Rs</span>${absMoney(n)}`;
 const signed = x => x.direction === 'expense' ? x.amount : -x.amount;
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fdate = s => { if (!s) return ''; const [y,m,d] = s.split('-'); return `${+d} ${MON[+m-1]} ${y}`; };
@@ -290,6 +293,11 @@ async function viewDashboard(){
     </div>
     <div id="askHome"></div>
     <div id="tidyLine"></div>
+    <section class="qp-home-review" aria-label="Review entries requiring attention">
+      <div class="qp-home-review-icon" aria-hidden="true">${I.alert}</div>
+      <div><strong>Needs Attention</strong><p>Review missing receipts, vouchers and sync conflicts.</p></div>
+      <button class="btn" data-go="attention">Review now ${I.chevR}</button>
+    </section>
     ${K.sampleBanner(d.samples)}
     ${accountingNote(checks)}
     <section class="card hero qp-balance-hero" aria-label="Spending overview">
@@ -347,11 +355,6 @@ async function viewDashboard(){
         </div>`).join('')}</div>` : emptyState(I.wallet, 'No expenses yet', 'Use Quick Add to record your first expense.')}
     </section>
   </div>
-    <section class="qp-home-review" aria-label="Review entries requiring attention">
-      <div class="qp-home-review-icon" aria-hidden="true">${I.alert}</div>
-      <div><strong>Needs Attention</strong><p>Review missing receipts, vouchers and sync conflicts.</p></div>
-      <button class="btn" data-go="attention">Review now ${I.chevR}</button>
-    </section>
   </div>`;
 }
 viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); };
@@ -492,6 +495,7 @@ async function viewLedger(r){
       <button class="btn hide-m" data-pdf="${esc(l.id)}" title="Export PDF (P)">${I.pdf} PDF</button>
       <button class="btn" data-action="supporting-documents">${I.clip} Supporting Documents</button>
       ${plot ? '<button class="btn" data-action="construction-schedule">Construction Schedule</button>' : ''}
+      <button class="btn" data-action="project-picture">${plot ? 'Project picture' : 'Money in &amp; left'}</button>
       <button class="btn" data-action="ledger-menu" aria-label="Project tools and more actions">${I.more} Project Tools</button>
       <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
     </div>
@@ -1150,6 +1154,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       <div class="field c2 m-full qp-amount-field"><label for="exAmt">Amount (Rs)</label><input class="input big money" id="exAmt" name="amount" inputmode="decimal" placeholder="0" value="${v.amount === '' ? '' : esc(v.discount?.gross ?? v.amount)}"><div class="amount-preview" id="exPrev"></div></div>
       <div class="field c2 m-full"><label for="exCat">Category</label><input class="input" id="exCat" name="category" placeholder="Miscellaneous" value="${esc(v.category)}" style="height:48px"><div class="hint" id="exCatHint"></div></div>
       <div class="field c2 m-full" id="exDateF"><label for="exDate">Date</label><input class="input" type="date" id="exDate" name="date" value="${esc(v.date)}" required></div>
+      <div class="field c6 m-full" id="exPaidToF"><label for="exPaidTo">Paid to <span class="faint">(optional — person, shop or contractor)</span></label><input class="input" id="exPaidTo" list="exPaidToList" maxlength="150" autocomplete="off" placeholder="e.g. Ali Traders, Mistri Aslam" value="${esc(v.supplier?.name || '')}"><datalist id="exPaidToList"></datalist></div>
       <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
         <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
       ${!edit && !K.info.remote ? `<div class="c6" id="exPaymentField"><span class="lbl">Payment</span><div class="seg full" role="group" aria-label="Payment" id="exPayMode">
@@ -1226,7 +1231,12 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   function clearSupplierFields(){
     for (const key of supplierKeys) F('supplier_' + key).value = '';
     supplierPick.value = '';
+    if (F('exPaidTo')) F('exPaidTo').value = '';
   }
+  // "Paid to" is the supplier name shown up front; both stay in sync (it is saved as the supplier name).
+  F('exPaidTo')?.addEventListener('input', () => { F('supplier_name').value = F('exPaidTo').value; });
+  F('supplier_name').addEventListener('input', () => { if (F('exPaidTo')) F('exPaidTo').value = F('supplier_name').value; });
+  api('people/names').then(r => { const dl = F('exPaidToList'); if (dl && sheet.isConnected) dl.innerHTML = (r.names || []).map(n => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
   function resetSupplierPicker(){
     pickerRequest = null;
     knownSuppliers = [];
@@ -1274,6 +1284,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if (supplierPick.value === '' || pickerRequest?.ledger !== lid) return;
     const supplier = knownSuppliers[Number(supplierPick.value)];
     if (supplier) for (const key of supplierKeys) F('supplier_' + key).value = supplier[key] || '';
+    if (F('exPaidTo')) F('exPaidTo').value = F('supplier_name').value;
   };
   if (F('exPartyPick')) F('exPartyPick').onchange = () => {
     const party = (books?.parties || []).find(row => row.id === F('exPartyPick').value);
@@ -1285,6 +1296,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     F('supplier_market').value = party.market || '';
     F('supplier_address').value = party.address || '';
     F('supplier_notes').value = party.notes || '';
+    if (F('exPaidTo')) F('exPaidTo').value = F('supplier_name').value;
   };
   F('exDiscountMode').value = v.discount?.mode || draft?.discount?.mode || '';
   F('exDiscountValue').value = v.discount?.value || draft?.discount?.value || '';
@@ -1867,7 +1879,8 @@ async function viewReport(r){
         ${K.info.remote ? '' : `<button class="btn plain sm" data-go="settings" data-sec-link="branding" style="align-self:flex-start;padding:0">Business name, logo &amp; signatures…</button>`}</div>
       <div class="field" id="rpNoteField"><label for="rpNotes">Notes on this report <span class="faint">(optional)</span></label><textarea class="input" id="rpNotes" rows="2" maxlength="600" placeholder="e.g. Figures checked against site vouchers.">${esc(S.rep.notes || '')}</textarea></div>
       </div><div class="qp-report-control-group qp-report-export-group"><div class="qp-report-control-heading"><span>03</span> PREVIEW & DOWNLOAD</div>
-      <div class="report-figs" id="rpFigs"></div>
+      <div class="report-figs" id="rpFigs" aria-live="polite"></div>
+      <p class="faint qp-report-narrow-hint">Preview appears on wide screens. Use Open &amp; Print to view the PDF here.</p>
       <div style="display:flex;flex-direction:column;gap:8px">
         <button class="btn primary lg" id="rpPdf">${I.pdf} Download PDF</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="rpXlsx">${I.table} Excel</button><button class="btn" id="rpOpen">${I.open} Open &amp; Print</button></div>
@@ -1926,12 +1939,14 @@ viewReport.after = () => {
   $('#rpVch') && ($('#rpVch').onchange = e => { S.rep.vouchers = e.target.checked; savePref({export: {pdf_vouchers: e.target.checked}}); sync(); });
   $('#rpRcpt') && ($('#rpRcpt').onchange = e => { S.rep.receipts = e.target.checked; savePref({export: {pdf_receipts: e.target.checked}}); sync(); });
   $('#rpMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.rep.mode = b.dataset.v; $$('#rpMode button').forEach(x => x.setAttribute('aria-pressed', x === b)); savePref({report: {mode: b.dataset.v}}); sync(); });
-  let nt = null; $('#rpNotes').oninput = e => { S.rep.notes = e.target.value; clearTimeout(nt); nt = setTimeout(sync, 700); };
+  let nt = null;
+  const flushNotes = () => { if (nt){ clearTimeout(nt); nt = null; sync(); } };
+  $('#rpNotes').oninput = e => { S.rep.notes = e.target.value; clearTimeout(nt); nt = setTimeout(() => { nt = null; sync(); }, 700); };
   if (navigator.canShare && !MOCK){ try { if (navigator.canShare({files: [new File(['x'], 'x.pdf', {type:'application/pdf'})]})){ $('#rpShare').hidden = false;
-    $('#rpShare').onclick = async () => { try { const b = await (await fetch('/export.pdf?' + S.rep.qs)).blob(); await navigator.share({files: [new File([b], (S.rep.data.ledger.name.replace(/[^\w\- ]/g, '') || 'Statement') + ' statement.pdf', {type:'application/pdf'})], title: S.rep.data.ledger.name + ' — statement'}); } catch(e){ if (e.name !== 'AbortError') toast({text:'Sharing didn’t work on this device', err: true}); } }; } } catch(e){} }
-  $('#rpPdf').onclick = () => { if (S.rep.qs) download('/export.pdf?' + S.rep.qs, S.rep.book ? 'Bill book PDF' : 'PDF statement'); };
-  $('#rpXlsx').onclick = () => { if (S.rep.qs) download('/export.xlsx?' + S.rep.qs, 'Excel file'); };
-  $('#rpOpen').onclick = () => { if (MOCK) return download('', 'PDF'); if (S.rep.qs) window.open('/export.pdf?' + S.rep.qs + '&inline=1', '_blank'); };
+    $('#rpShare').onclick = async () => { flushNotes(); try { const b = await (await fetch('/export.pdf?' + S.rep.qs)).blob(); await navigator.share({files: [new File([b], (S.rep.data.ledger.name.replace(/[^\w\- ]/g, '') || 'Statement') + ' statement.pdf', {type:'application/pdf'})], title: S.rep.data.ledger.name + ' — statement'}); } catch(e){ if (e.name !== 'AbortError') toast({text:'Sharing didn’t work on this device', err: true}); } }; } } catch(e){} }
+  $('#rpPdf').onclick = () => { flushNotes(); if (S.rep.qs) download('/export.pdf?' + S.rep.qs, S.rep.book ? 'Bill book PDF' : 'PDF statement'); };
+  $('#rpXlsx').onclick = () => { flushNotes(); if (S.rep.qs) download('/export.xlsx?' + S.rep.qs, 'Excel file'); };
+  $('#rpOpen').onclick = () => { if (MOCK) return download('', 'PDF'); flushNotes(); if (S.rep.qs) window.open('/export.pdf?' + S.rep.qs + '&inline=1', '_blank'); };
   sync();
 };
 
@@ -2205,7 +2220,10 @@ async function openNeedsAttention(lid){
     const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="attentionTitle">
       <div class="sheet-head"><h2 id="attentionTitle">Needs Attention</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
       <div class="sheet-body"><p class="muted">Review suggested checks for this register. Missing receipts or vouchers can be intentional.</p>
-      <label for="attentionKind">Show</label> <select class="input" id="attentionKind" aria-label="Review type"></select><div id="attentionRows"></div></div>
+      <label for="attentionKind">Show</label> <select class="input" id="attentionKind" aria-label="Review type"></select>
+      <div class="na-bulk" id="naBulk" hidden><label class="check"><input type="checkbox" id="naAll"> Select all without a receipt</label>
+        <button type="button" class="btn sm" id="naNoBill" disabled>Receipt not required</button></div>
+      <div id="attentionRows"></div></div>
       <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
     const all = [...result.items, ...result.documents, ...result.conflicts, ...(result.optional || [])];
     const groups = {'Missing Receipts':['No receipt attached','Receipt file missing or damaged'], 'Possible Duplicates':['Possible duplicate expense','Same receipt file linked to another entry'], 'Sync Conflicts':['Android sync conflict'], 'Receipt Not Required':['Receipt not required']};
@@ -2228,7 +2246,14 @@ async function openNeedsAttention(lid){
       rows.replaceChildren();
       if (!found.length) { rows.textContent = 'No entries or documents to review.'; return; }
       const fragment = document.createDocumentFragment();
+      const missing = found.filter(row => row.flags.includes('No receipt attached') && !row.title);
+      $('#naBulk', sheet).hidden = missing.length < 2;     // a bulk action only helps when there are several
       for (const row of found){
+        if (missing.length >= 2 && row.flags.includes('No receipt attached') && !row.title){
+          const pick = document.createElement('label'); pick.className = 'na-pick';
+          const box = document.createElement('input'); box.type = 'checkbox'; box.dataset.naId = row.id;
+          box.setAttribute('aria-label', 'Select ' + (row.description || 'entry')); pick.append(box); fragment.append(pick);
+        }
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'm-row';
         const title = document.createElement('b'), detail = document.createElement('div');
@@ -2253,7 +2278,25 @@ async function openNeedsAttention(lid){
       }
       rows.append(fragment);
     };
-    kind.onchange = paint; paint();
+    const picked = () => $$('[data-na-id]:checked', sheet).map(x => x.dataset.naId);
+    const updBulk = () => { const n = picked().length, all = $$('[data-na-id]', sheet); $('#naNoBill', sheet).disabled = !n;
+      $('#naNoBill', sheet).textContent = n ? `Receipt not required (${n})` : 'Receipt not required';
+      $('#naAll', sheet).checked = !!all.length && all.every(x => x.checked); };
+    sheet.addEventListener('change', e => {
+      if (e.target.id === 'naAll') $$('[data-na-id]', sheet).forEach(x => { x.checked = e.target.checked; });
+      if (e.target.id === 'naAll' || e.target.matches('[data-na-id]')) updBulk();
+    });
+    $('#naNoBill', sheet).onclick = async () => {
+      const ids = picked(); if (!ids.length) return;
+      const btn = $('#naNoBill', sheet); btn.disabled = true;
+      try {
+        await api('receipt-policy?' + new URLSearchParams({ledger: lid}), {method: 'PUT', body: JSON.stringify({ids, not_required: true})});
+        toast({text: `${ids.length} entr${ids.length === 1 ? 'y' : 'ies'} marked “receipt not required”`, sub: 'They no longer show as missing a receipt', duration: 9000, action: 'Undo',
+          onAction: async () => { await api('receipt-policy?' + new URLSearchParams({ledger: lid}), {method: 'PUT', body: JSON.stringify({ids, not_required: false})}); closeSheet(true); openNeedsAttention(lid); }});
+        closeSheet(true); await openNeedsAttention(lid);
+      } catch (err) { btn.disabled = false; toast({text: err.message, err: true}); }
+    };
+    kind.onchange = () => { paint(); updBulk(); }; paint(); updBulk();
   } catch (err) { toast({text:err.message,err:true}); }
 }
 
@@ -2348,7 +2391,7 @@ function openSupplierHistory(ledger, items){
   </div>`);
   if (!options.length){ $('.sheet-head [data-close]',sh).focus(); return; }
   const select = $('#supplierHistorySelect',sh), panel = $('#supplierHistoryRows',sh);
-  const fmt = value => 'Rs '+nf.format(value);
+  const fmt = money; // one negative-number convention; BigInt values convert safely
   const render = () => {
     const rows = [...options[Number(select.value)].items].sort((a,b) => b.date.localeCompare(a.date) ||
       String(b.created_at || '').localeCompare(String(a.created_at || '')));

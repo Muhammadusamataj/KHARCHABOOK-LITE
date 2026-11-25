@@ -38,6 +38,7 @@ function render(a) {
   if (a.kind === 'empty') return `<div class="ask-help"><p>Type what you want to know, in your own words.</p>${examples()}</div>`;
   const explain = (a.explain || []).map(t => `<p class="ask-explain">${esc(t)}</p>`).join('');
   if (a.kind === 'nothing') return `${chips(u)}<div class="ask-help"><p>No entries match <b>“${esc(u.question)}”</b>${u.period ? ' in ' + esc(u.period.label) : ''}. Try a shorter word, another spelling, or one of these:</p>${examples()}</div>`;
+  if (a.kind === 'people') return `${chips(u)}${explain}${(K.renderPeople && K.renderPeople(a)) || '<div class="ask-help"><p>No “Paid to” names yet.</p></div>'}`;
   if (a.kind === 'owed') {
     return `${chips(u)}${explain}${a.owed.length ? `<div class="ask-total"><div class="faint">Still to pay</div><div class="ask-big money">${money(a.amount)}</div><div class="muted">${a.count} unpaid bill${a.count === 1 ? '' : 's'}</div></div>
       <table class="tbl ask-tbl"><thead><tr><th>Supplier</th><th>Registers</th><th class="r">Bills</th><th class="r">To pay</th></tr></thead><tbody>${a.owed.map(o => `<tr><td><b>${esc(o.party)}</b></td><td>${esc(o.registers.join(', '))}</td><td class="r">${o.bills}</td><td class="r money">${money(o.outstanding)}</td></tr>`).join('')}</tbody></table>` : ''}`;
@@ -66,14 +67,17 @@ function examples() {
 async function askNow(input, out, actions) {
   const q = input.value.trim();
   const my = (askNow.seq = (askNow.seq || 0) + 1);
-  if (!q) { out.innerHTML = render({kind: 'empty'}); actions.hidden = true; return; }
+  const busy = out.parentElement && out.parentElement.querySelector('.ask-loading');
+  if (!q) { out.innerHTML = render({kind: 'empty'}); actions.hidden = true; if (busy) busy.hidden = true; return; }
+  if (busy) busy.hidden = false;
   out.setAttribute('aria-busy', 'true');
   let a;
   try { a = await K.api('ask?q=' + encodeURIComponent(q)); }
-  catch (e) { if (my === askNow.seq) { out.innerHTML = `<p class="ask-explain">${esc(e.message || 'Could not answer right now.')}</p>`; out.removeAttribute('aria-busy'); } return; }
+  catch (e) { if (my === askNow.seq) { out.innerHTML = `<p class="ask-explain">${esc(e.message || 'Could not answer right now.')}</p>`; out.removeAttribute('aria-busy'); if (busy) busy.hidden = true; } return; }
   if (my !== askNow.seq) return;                      // a newer question replaced this one: show only the latest answer
   out.innerHTML = render(a);
   out.removeAttribute('aria-busy');
+  if (busy) busy.hidden = true;
   actions.hidden = !['item', 'heads', 'total'].includes(a.kind) || !a.count;
   const single = a.understood.ledger ? a.understood.ledger.id : (a.by_ledger && a.by_ledger.length === 1 ? a.by_ledger[0].id : null);
   const showReg = actions.querySelector('[data-ask-register]');
@@ -97,7 +101,8 @@ function bindAsk(host, input) {
 
 const panel = (id) => `<div class="ask-box"><span class="ask-icon">${K.I.search}</span><input class="input ask-input" id="${id}" type="search" autocomplete="off" placeholder="Ask: steel, cement november, head wise, is mahine total…" aria-label="Ask KharchaBook"></div>
   <div class="ask-actions" hidden><button type="button" class="btn sm" data-ask-register hidden>Show in register</button><button type="button" class="btn sm" data-ask-print>Print / Save PDF</button></div>
-  <div class="ask-answer" aria-live="polite"></div>`;
+  <div class="ask-answer" aria-live="polite"></div>
+  <div class="ask-loading faint" role="status" hidden>Answering…</div>`;
 
 K.openAsk = function (q) {
   if (sheetEl && sheetEl.isConnected) { const i = sheetEl.querySelector('#askQ'); if (q != null) { i.value = q; i.dispatchEvent(new Event('input')); } i.focus(); return; }

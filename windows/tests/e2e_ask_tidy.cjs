@@ -123,6 +123,24 @@ async function run() {
     await page.locator('.ask-sheet .ask-big').waitFor();
     assert.ok(await overflow(page) <= 2, 'no overflow 480 sheet');
     await shot(page, 'ask-sheet-dark-480.png', 'dark');
+
+    // 7) "Paid to" people rows are keyboard accessible: Enter follows the same path as click.
+    await page.setViewportSize({width: 1280, height: 800});
+    await api('expenses', {ledger_id: plot, date: '2026-11-20', description: 'Bricks from Ali', amount: 12000, category: 'Material', supplier: {name: 'Ali Traders'}});
+    await page.goto(base + '/?view=registers');
+    await page.keyboard.press('Control+k');
+    const askPeople = page.locator('.ask-sheet #askQ');
+    await askPeople.fill('paid to');
+    const prow = page.locator('.ask-sheet tr.ask-row[data-ask="Ali Traders"]');
+    await prow.waitFor();
+    assert.equal(await prow.getAttribute('role'), 'button');
+    assert.equal(await prow.getAttribute('tabindex'), '0');
+    await prow.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => /Ali Traders/.test(document.querySelector('.ask-sheet #askQ')?.value || ''));
+    assert.match(await askPeople.inputValue(), /Ali Traders/);
+    console.log('PASS Paid to people row: Enter opens that person’s answer, same as click');
+
     assert.deepEqual(errors, []);
     console.log('PASS 480 px light/dark without overflow or page errors');
   } finally { await browser.close(); }

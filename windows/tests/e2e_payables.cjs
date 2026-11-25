@@ -88,8 +88,8 @@ async function run() {
     assert.equal(adjusted.total,5500);
     assert.equal(adjusted.items.find(row=>row.voucher==='V42').direction,'adjustment');
     const reversalLabel = await page.locator('.qp-payable-entries li').filter({hasText:'Supplier cash return'}).innerText();
-    assert.match(reversalLabel,/Rs -500/);
-    assert.doesNotMatch(reversalLabel,/Rs 500.*Rs -500/);
+    assert.match(reversalLabel,/−Rs 500/);   // one negative convention on screen (2.7.19)
+    assert.doesNotMatch(reversalLabel,/Rs 500.*−Rs 500/);
 
     await page.screenshot({path:path.join(root,'payable-partial.png'),animations:'disabled'});
     await page.locator('[data-payable-unlink]').first().click();

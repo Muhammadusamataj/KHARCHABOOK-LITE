@@ -583,6 +583,8 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-report-export-group .report-figs { border:1px solid var(--line); background:var(--surface); padding:14px; }
 .qp-report-export-group #rpPdf { min-height:44px; font-weight:670; }
 .qp-report-footnote { font-size:11px!important; line-height:1.55!important; }
+.qp-report-narrow-hint { display:none; }
+@media(max-width:860px){ .qp-report-narrow-hint { display:block; margin:0 0 4px; } }
 .qp-report-preview { position:sticky; top:20px; height:calc(100vh - 190px); min-height:550px; border-radius:18px; border:1px solid var(--line); box-shadow:var(--shadow-1); }
 .qp-report-preview iframe { background:var(--surface); }
 @media(max-width:1100px) {
@@ -1105,7 +1107,7 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 #rpFrame { background:var(--surface-2); }
 
 /* A14: comfortable icon targets; 44 px on touch-size screens. */
-.cat-row .icon-btn, .cat-row button.icon-btn { min-width:30px; min-height:30px; }
+.cat-row .icon-btn, .cat-row button.icon-btn, .cat-move .icon-btn.sm { width:30px; height:30px; min-width:30px; min-height:30px; }
 .crumb { min-height:28px; padding:4px 6px 4px 2px; }
 @media (max-width:760px) {
   .icon-btn, .cat-row .icon-btn, .crumb { min-width:44px; min-height:44px; }
@@ -1252,6 +1254,7 @@ td > .ac-empty p { margin:0; }
 .tidy-check { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:0 0 8px; }
 .tidy-check-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .tidy-check p { margin:4px 0 8px; font-size:13px; }
+.tidy-check .tidy-dismiss-note { margin:-3px 0 8px; font-size:11.5px; }
 .tidy-entries { display:flex; flex-direction:column; gap:4px; margin-bottom:6px; }
 .tidy-entry { display:flex; gap:10px; align-items:baseline; font-size:13px; padding:5px 8px; border-radius:7px; background:var(--surface-2); cursor:pointer; }
 .tidy-entry:hover { background:var(--fill); }
@@ -1298,3 +1301,63 @@ td > .ac-empty p { margin:0; }
 .pv-shared tr.pv-total td { font-weight:600; border-top:1px solid var(--line-2); }
 
 .pv-btns { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+/* ---------- Project picture / money in ---------- */
+.mp-sheet { width:min(820px, calc(100vw - 32px)); }
+.mp-sec { margin:0 0 22px; }
+.mp-sec h3 { font-size:14px; margin:0 0 8px; }
+.mp-sec > p { font-size:13px; margin:6px 0 10px; }
+.mp-grid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.mp-grid.three { grid-template-columns:repeat(3, minmax(0,1fr)); }
+.mp-grid > div { display:flex; flex-direction:column; gap:3px; padding:10px 12px; font-size:12.5px; }
+.mp-grid > div + div { border-left:1px solid var(--line); }
+.mp-grid b { font-size:17px; color:var(--text); }
+.mp-grid .mp-total { background:var(--surface-2); }
+.mp-grid .mp-total.neg b { color:var(--danger); }
+.mp-est { margin:12px 0 6px; font-size:13px; }
+.mp-est-top { display:flex; justify-content:space-between; gap:10px; margin-bottom:6px; }
+.mp-warn { color:var(--danger); font-size:12.5px; margin:6px 0 0; }
+.mp-inline { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; font-size:13px; }
+.mp-inline .input.sm { width:170px; height:32px; }
+.mp-add { display:grid; grid-template-columns:140px minmax(0,1.2fr) 130px minmax(0,1fr) auto; gap:8px; margin-top:10px; }
+.mp-add .input.sm { height:34px; font-size:13px; }
+.mp-tbl td, .mp-tbl th { padding:7px 8px; font-size:13px; }
+.mp-bars { display:flex; flex-direction:column; gap:6px; }
+.mp-bar-row { display:grid; grid-template-columns:minmax(90px,170px) minmax(0,1fr) auto; gap:10px; align-items:center; font-size:13px; }
+.mp-bar-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-2); }
+.mp-bar { height:8px; border-radius:4px; background:var(--fill); overflow:hidden; display:block; }
+.mp-bar.big { height:10px; }
+.mp-bar i { display:block; height:100%; background:var(--accent); border-radius:4px; }
+.mp-bar i.over { background:var(--danger); }
+@media (max-width:760px){
+  .mp-grid, .mp-grid.three { grid-template-columns:1fr 1fr; }
+  .mp-grid > div:nth-child(odd) { border-left:0; }
+  .mp-grid > div:nth-child(n+3) { border-top:1px solid var(--line); }
+  .mp-add { grid-template-columns:1fr 1fr; }
+  .mp-add .btn, .mp-inline .btn, .mp-tbl .btn { min-height:44px; }
+  .mp-bar-row { grid-template-columns:90px minmax(0,1fr) auto; }
+}
+
+/* ---------- Small UI polish (Ask status, compact sample banner) ---------- */
+.ask-loading { padding:8px 2px 0; font-size:12.5px; }
+.ask-loading[hidden] { display:none; }
+.banner.qp-sample-compact { padding:8px 12px; margin-bottom:12px; }
+.banner.qp-sample-compact > summary { display:flex; align-items:center; gap:8px; cursor:pointer; list-style:none; font-size:13px; }
+.banner.qp-sample-compact > summary::-webkit-details-marker { display:none; }
+.banner.qp-sample-compact > summary .qp-sample-more { margin-left:auto; color:var(--accent-text); font-size:12px; }
+.banner.qp-sample-compact[open] > summary { margin-bottom:8px; }
+.banner.qp-sample-compact .main { font-size:13px; }
+/* Category enable switches were 36x22 px — below the 24 px minimum target check. */
+.cat-row .switch.sm { width:40px; height:28px; min-width:40px; min-height:28px; }
+.cat-row .switch.sm::after { width:24px; height:24px; }
+.cat-row .switch.sm[aria-checked="true"]::after { transform:translateX(12px); }
+@media (max-width:760px){
+  .cat-row .switch.sm { width:60px; height:44px; min-width:60px; min-height:44px; }
+  .cat-row .switch.sm::after { width:36px; height:36px; }
+  .cat-row .switch.sm[aria-checked="true"]::after { transform:translateX(20px); }
+}
+
+/* Needs Attention / Tidy: several at once */
+.na-bulk, .tidy-check-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:10px 0; }
+.na-pick { display:inline-flex; align-items:center; margin-right:6px; vertical-align:top; padding-top:10px; }
+.na-pick input, .tidy-check-head input[type=checkbox] { width:18px; height:18px; }
+@media (max-width:760px){ .na-bulk .btn, .tidy-check-tools .btn { min-height:44px; } .na-pick input, .tidy-check-head input[type=checkbox] { width:22px; height:22px; } }
