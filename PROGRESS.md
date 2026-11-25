@@ -1,3 +1,7 @@
+## Android 1.0.14 released - 2026-11-26 (Android sequence 15)
+
+**Released** (`android-v1.0.14`, APK `c0a98647b25e60e38f26f5f6e0ac80559bab18b4f1ef6af5f4c7949fe19aaf9c`): smart entry help on the phone, optional Paid to, automatic daily update check. All Android gates passed; public files verified. Windows 2.7.19 unchanged.
+
 ## Windows 2.7.19 released - 2026-11-26 (sequence 46)
 
 **Released** (`windows-v2.7.19`, Setup `cabdd500…8932`): people and money (Paid to, project picture, money in and left, monthly reminders), bulk tidy-up actions, report note fix; OpenCode work reviewed, finished and combined. All gates passed; Sandbox upgrade PASS; public feeds verified.

@@ -1,0 +1,169 @@
+{
+ "format": "kharchabook-android-updates",
+ "product": "KharchaBook Lite for Android",
+ "sequence": 14,
+ "releases": [
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 113,
+   "version": "1.0.13",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.13.apk",
+   "size": 44162631,
+   "sha256": "0df61590b60f0ac161d9acdcc9f842980c45f0ac675f2609d40cc69d997185c5",
+   "notes": "Note: har entry par ek alag ikhtiyari note - phone par likhein, computer par nazar aaye (aur ulta). Search me bhi milta hai. Add to Shared Bill: computer par bane shared bill me bhooli hui entry phone se jodein - preview dekh kar Confirm; raqam ya receipt nahi badalti. Agar computer purana ho to phone saaf batata hai \"Update KharchaBook on the computer\" - koi entry zaya nahi hoti. Koi hisaab nahi badla.",
+   "released_at": "2026-11-25"
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 112,
+   "version": "1.0.12",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.12.apk",
+   "size": 44160595,
+   "sha256": "b05155339369cf6eb21596297b226e68507a248f5b4d2de3c5ae3326b722bd1d",
+   "notes": "Phone app update theek: GitHub se update download karte waqt app band ho jati thi (memory khatam). Ab update seedha file me save hota hai aur wahin check hota hai - app band nahi hogi. Naya design (Quiet Precision 3.0): upar ki sajawati lines hataayi, status chips chhote, register ke filter ek line me, entry form me Amount/Type saaf, search box theek. Koi hisaab ya sync logic nahi badla.",
+   "released_at": "2026-11-25"
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 111,
+   "version": "1.0.11",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.11.apk",
+   "size": 44159891,
+   "sha256": "dc73bef2279d3fe431394d7476a7b684e04994d13bb71c57ef9a5e410c11a99e",
+   "notes": "Rasid (receipt) viewer theek: nayi rasid chunte hi purani tasveer hat jati hai, aur sheet band karke dobara kholne par \"A file is already downloading\" nahi aata. Baqi app 1.0.10 jaisi; Windows 2.7.12 ke saath test (26/26 PASS).",
+   "released_at": "2026-11-25"
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 110,
+   "version": "1.0.10",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.10.apk",
+   "size": 44159851,
+   "sha256": "5554c01e8fb6b302ef232f77cc0f410e1f97ae3316da032c2f5b19199d7bf72f",
+   "notes": "J:\\KharchaBook_Dev\\QA\\Windows-2.7.11-Candidate\\android-release\\notes-1.0.10.txt",
+   "released_at": "2026-11-23",
+   "min_version_code": 109
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 109,
+   "version": "1.0.9",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.9.apk",
+   "size": 44236538,
+   "sha256": "f287564afaeb0fc7679a5e76ec0bbc0cab4fa5ac35e66519d80d55b533562067",
+   "notes": "Quiet Precision mobile screens, Photo first, easier register sorting and reliable Wi-Fi rediscovery.",
+   "released_at": "2026-11-16"
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 108,
+   "version": "1.0.8",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.8.apk",
+   "size": 43884110,
+   "sha256": "26c035ba9e73f7be450edbe2478b170e9a545a3e731e3241cf917a84d20c2aef",
+   "notes": "Allow authorized paired phones to edit confirmed Windows entries.",
+   "released_at": "2026-11-14",
+   "min_version_code": 106
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 107,
+   "version": "1.0.7",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.7.apk",
+   "size": 43884110,
+   "sha256": "4be0eb2a00853e8c0a9a5de1bbd8495a04a530c6623d96675fe3061bb585de7f",
+   "notes": "KB-22 rate basis and amount confirmation.",
+   "released_at": "2026-11-14",
+   "min_version_code": 106
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 106,
+   "version": "1.0.6",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.6.apk",
+   "size": 43798519,
+   "sha256": "fc63198032d2e31b82f9fbde08abaa0bdf32ac344f325d0527ba9a8a905f95c7",
+   "notes": "Clear receipt actions, image preview and saved-entry attachments.",
+   "released_at": "2026-11-13",
+   "min_version_code": 104
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 105,
+   "version": "1.0.5",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.5.apk",
+   "size": 43798523,
+   "sha256": "552f21ac30bd7c49ee67402bc27337f2a6b9918e9154463ffa13c96bbf0f5b03",
+   "notes": "Receipt display, attachment editing and photo-first button fixes.",
+   "released_at": "2026-11-13",
+   "min_version_code": 104
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 104,
+   "version": "1.0.4",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.4.apk",
+   "size": 43797491,
+   "sha256": "da31cc65d90b4b118c43e044e39c75ac2d72961b0ac6b5da755930df1fd90a32",
+   "notes": "Offline entry, safe editing and receipt viewing.",
+   "released_at": "2026-11-13"
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 103,
+   "version": "1.0.3",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.3.apk",
+   "size": 43790807,
+   "sha256": "2db2ddd05274826714f01e0b44781ea9b76b90c20ed8dc8eb58b03ea9e55cce1",
+   "notes": "Matching launcher icons and optional GitHub signed-update checking. Existing offline data and local updates remain available.",
+   "released_at": "2026-11-12",
+   "min_version_code": 102
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 102,
+   "version": "1.0.2",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.2.apk",
+   "size": 43794715,
+   "sha256": "025deaca037f73ed518e66449f7b01131f0329a60811d15b0f875f495f97ac12",
+   "notes": "Fixes the New Entry screen initialization on Plot and General registers.",
+   "released_at": "2026-11-12",
+   "min_version_code": 101
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 101,
+   "version": "1.0.1",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.1.apk",
+   "size": 43794683,
+   "sha256": "194ebc94d3b9e3b18955dfa786c8efc730b036255e8ae4dae94bf5f50a8d3200",
+   "notes": "UPDATE TEST ONLY: same app as 1.0.0 with a higher version number.",
+   "released_at": "2026-11-12"
+  },
+  {
+   "package": "com.kharchabook.lite",
+   "version_code": 100,
+   "version": "1.0.0",
+   "cert_sha256": "85779dc7618cd4652589a65f67f88d58308f41de4bb6f9e352307be37ec225bb",
+   "apk": "KharchaBook-Lite-Android-1.0.0.apk",
+   "size": 43794683,
+   "sha256": "b23e0148973389dbc7474a722c0d2915df3dc92c89d60eb0f665941a732931fa",
+   "notes": "First release of the KharchaBook Lite Android companion.",
+   "released_at": "2026-11-12"
+  }
+ ],
+ "issued_at": "2026-11-25T18:43:46"
+}

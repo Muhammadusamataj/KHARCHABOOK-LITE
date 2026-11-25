@@ -1,3 +1,10 @@
+## Android 1.0.14 (2026-11-26)
+
+- Smart entry help on the phone, the same rules as Windows: "Cement 50 bags @1250" is understood and offered as qty x rate = amount (one tap fills it, nothing is applied by itself); a gentle warning when an amount looks like an extra or missing zero compared with past entries for the same item. Works offline on the phone; no AI model and no download. Settings > Smart entry help can switch it off.
+- Optional "Paid to" (person or shop) on new phone entries; Windows receives it as the entry's supplier name, so it shows under Paid to and in "kis ko kitna diya". Not offered when editing an entry that is already on Windows.
+- Updates are checked automatically once a day (only the small signed list; Settings > Check automatically). When a verified newer version exists, Home says so; the download starts only when you tap (its size is shown first) and Android always asks before installing.
+- No change to totals, vouchers, receipts or sync rules. Works with Windows 2.7.16 and newer.
+
 ## Android 1.0.10 stable (2026-11-23)
 
 - The same four read-only financial insights as Windows (Mera Hisaab, Udhaar, Party Ledger, Project Summary), built from the existing verified Windows snapshot. No new postings and no invented balances.

@@ -451,3 +451,19 @@ input[type=search]:focus-visible,.qp-insight-period input:focus-visible,.qp-insi
 .sb-summary > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:12.5px; }
 .sb-summary > div span { color:var(--text-2); }
 .sb-summary > div b { font-weight:650; overflow-wrap:anywhere; text-align:right; }
+
+/* Smart entry help (1.0.14): one quiet line per field */
+.kb-assist{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 2px;padding:8px 10px;border-radius:var(--r-sm);background:var(--accent-soft);color:var(--text);font-size:13px;line-height:1.4}
+.kb-assist[hidden]{display:none}
+.kb-assist.warn{background:var(--warn-soft)}
+.kb-assist>span{flex:1 1 200px}
+.kb-assist .faint{color:var(--text-2)}
+.kb-assist .btn.sm{min-height:40px}
+.qp-entry-line>.kb-assist{margin:-4px 0 10px}
+.kb-assist-toggle{cursor:pointer}
+.kb-assist-toggle input{width:24px;height:24px;flex:none;accent-color:var(--accent)}
+
+/* Automatic update check (1.0.14) */
+.kb-update-ready{display:grid;gap:4px;width:100%;text-align:left;margin:0 0 12px;padding:13px 15px;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent-soft);color:var(--text);font:inherit;cursor:pointer}
+.kb-update-ready strong{font-size:15px;color:var(--accent-text)} .kb-update-ready span{font-size:13px;color:var(--text-2)}
+.kb-update-ready:focus-visible{outline:3px solid var(--accent-soft);outline-offset:1px}

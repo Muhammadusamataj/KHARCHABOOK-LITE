@@ -5,6 +5,8 @@ import { RelayClient } from './relay.js';
 // files.read(path) -> Uint8Array
 import { seal, unseal, b64, unb64, randomBytes, newId, sha256Hex } from './crypto.js';
 import { nowIso, RETAIN_DAYS } from './store.js';
+// "Paid to" (1.0.14) travels as Windows' supplier details; Windows has accepted them on create since 2.6.6.
+const paidTo = r => (r.supplier ? { supplier: { name: r.supplier } } : {});
 
 export const PROTOCOL = 1;
 const CHUNK = 256 * 1024;
@@ -242,7 +244,7 @@ export class SyncEngine {
     for (const r of rows) {
       await db.run('UPDATE local SET sent=1 WHERE id=?',[r.id]);
       const {id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,note}=r;
-      await client.enqueue({op_id:r.op_id,kind:'create',expense:{id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,note:note||'',group:r.grp}});
+      await client.enqueue({op_id:r.op_id,kind:'create',expense:{id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,note:note||'',group:r.grp,...paidTo(r)}});
     }
     const edits=await db.query("SELECT e.* FROM committed_edits e LEFT JOIN relay_outbox o ON o.id=e.op_id WHERE e.status='pending' AND (o.status IS NULL OR o.status='pending') ORDER BY e.rowid LIMIT 40",[]);
     for (const e of edits) {
@@ -300,7 +302,7 @@ export class SyncEngine {
         if(!hello.rate_basis && batch.some(r=>r.rate_basis!=null))throw new SyncStop('rate_basis','Update Windows to sync entries with a rate basis. Entries remain on this phone.');
         if(!hello.note && batch.some(r=>(r.note||'')!==''))throw new SyncStop('note','Update Windows to save notes. Entries remain on this phone.');
         await db.batch(batch.map(r => ['UPDATE local SET sent=1 WHERE id=?', [r.id]]));
-        const res = await this.call('push', { ops: batch.map(r => ({ op_id: r.op_id, kind: 'create', expense: { id: r.id, ledger_id: r.ledger_id, date: r.date, voucher: r.voucher, description: r.description, category: r.category, subcategory: r.subcategory, qty: r.qty, rate: r.rate, rate_basis: r.rate_basis, unit: r.unit, amount: r.amount, direction: r.direction, group: r.grp, created_at: r.created_at, note: r.note || '' } })) });
+        const res = await this.call('push', { ops: batch.map(r => ({ op_id: r.op_id, kind: 'create', expense: { id: r.id, ledger_id: r.ledger_id, date: r.date, voucher: r.voucher, description: r.description, category: r.category, subcategory: r.subcategory, qty: r.qty, rate: r.rate, rate_basis: r.rate_basis, unit: r.unit, amount: r.amount, direction: r.direction, group: r.grp, created_at: r.created_at, note: r.note || '', ...paidTo(r) } })) });
         await db.batch(res.results.map(x => x.status === 'ok' ? [`UPDATE local SET status='synced', error='', synced_at=? WHERE op_id=?`, [nowIso(), x.op_id]]
           : x.status === 'conflict' ? [`UPDATE local SET status='conflict', error=? WHERE op_id=?`, [x.error || 'Conflict', x.op_id]]
           : [`UPDATE local SET status='failed', sent=0, error=? WHERE op_id=?`, [x.error || 'Not accepted', x.op_id]]));
