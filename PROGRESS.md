@@ -2,6 +2,10 @@
 
 **Released** (`android-v1.0.15`, APK `24cf3ee2a11de7c30630b5e82401c67d434ea3173dd685572732648f321d3ca1`): receipt reading on the phone (ML Kit, offline), checked on the real phone; app 47 MB. Public files verified.
 
+## Windows 2.7.23 released - 2026-11-26 (sequence 50)
+
+**Released** (`windows-v2.7.23`, Setup `a6080ec0…7397`): AI checked on real hardware with the owner's Phi-3.5 and the llama.cpp engine: answers in clear English only (other script or repetition falls back to the built-in guide), 3 sentences, no book figures given to the model; a model download brings the engine; the engine closes with the app (job object). Tidy up suggests heads for farm/garden words. Gates 48/48 Edge first run; Sandbox upgrade PASS; public feeds verified.
+
 ## Windows 2.7.22 released - 2026-11-26 (sequence 49)
 
 **Released** (`windows-v2.7.22`, Setup `be00ce08…d520`): receipt reading no longer takes a bill number as the largest amount (found on the real phone; Android 1.0.15 already had it). Gates 48/48 Edge first run; Sandbox upgrade PASS; public feeds verified.

@@ -1,3 +1,10 @@
+## 2.7.23 (sequence 50) - AI answers checked on this PC; Tidy up words
+
+- AI answers are now short, clear English (at most 3 sentences). An unclear answer (another script, or repeating itself) is stopped and the built-in guide is shown.
+- Downloading a model also downloads the AI engine it needs; the AI screen says the next step.
+- The AI engine always closes when KharchaBook closes.
+- Tidy up suggests heads for Losan, Cows Minerals, Fertilizer, Maali/gardener, Hal Tractor Plough and store items.
+
 ## 2.7.22 (sequence 49) - Receipt reading fix
 
 - Reading a receipt photo no longer offers the bill number (for example "Bill No 7781") as the amount when it is the biggest number on the receipt; the real total is offered.
