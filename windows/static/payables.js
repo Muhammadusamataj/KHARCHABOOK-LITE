@@ -247,7 +247,7 @@ K.openPayables = async function(id, selected) {
       '<dl class="qp-payable-summary"><div><dt>Billed</dt><dd>'+esc(moneyText(current.amount))+'</dd></div>'+
       '<div><dt>Paid</dt><dd>'+esc(moneyText(current.paid))+'</dd></div>'+
       '<div><dt>Outstanding</dt><dd id="payablesOutstanding">'+esc(moneyText(current.outstanding))+'</dd></div></dl>'+
-      (review?'<p role="status">Review the affected payment links before settling this bill.</p>':'')+
+      (review?'<p role="status" class="notice warn" data-payable-review>A payment entry linked to this bill was changed or deleted. Cash still counts that payment until this is fixed: use “Correct link” below to link the right entry, or record the payment again.</p>':'')+
       '<h3>Payment history</h3>'+(links.length?'<ul class="qp-payable-entries">'+links.join('')+'</ul>':'<p>No payments linked.</p>')+
       '<p id="payablesError" class="err" role="alert" tabindex="-1"></p>',
       '<button type="button" class="btn" id="payablesBack">Back to payables</button>'+flags);

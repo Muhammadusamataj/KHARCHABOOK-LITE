@@ -120,12 +120,12 @@ def ledger_rows(c,lid):
  ac=attachments.counts(c) if attachments.has_table(c) else {}
  out=[]
  for r in c.execute("SELECT e.*,(SELECT coalesce(max(h.id),0) FROM history h WHERE h.entity_id=e.id AND h.entity='expense') revision FROM expenses e WHERE ledger_id=? ORDER BY date,created_at,rowid",(lid,)):
-  r=dict(r);x={k:r.get(k) for k in ROW_FIELDS};x['subcategory']=x['subcategory'] or '';x['unit']=x['unit'] or '';x['note']=store.get_meta(c,store.NOTE_PREFIX+r['id']) or '';x['att']=ac.get(r['id'],0);x['revision']=r['revision'];x['rate_basis']=store.expense_rate_basis(c,r['id']);out.append(x)
+  r=dict(r);x={k:r.get(k) for k in ROW_FIELDS};x['subcategory']=x['subcategory'] or '';x['unit']=x['unit'] or '';x['note']=store.get_meta(c,store.NOTE_PREFIX+r['id']) or '';x['att']=ac.get(r['id'],0);x['revision']=r['revision'];x['rate_basis']=store.expense_rate_basis(c,r['id']);x['paid_to']=((store.get_meta(c,store.SUPPLIER_PREFIX+r['id']) or {}).get('name') or '');out.append(x)   # Paid to, shown read-only on the phone (2026-11-26 audit)
  return out
 def ledger_hash(led,rows):
  h=hashlib.sha256()
  h.update(json.dumps([led['id'],led['name'],led['type'],led.get('address') or '',led['opening']],ensure_ascii=False).encode())
- for i,x in enumerate(rows):h.update(json.dumps([i]+[x.get(k) for k in ROW_FIELDS]+[x['att'],x.get('revision',0)],ensure_ascii=False).encode())
+ for i,x in enumerate(rows):h.update(json.dumps([i]+[x.get(k) for k in ROW_FIELDS]+[x['att'],x.get('revision',0)]+([x['paid_to']] if x.get('paid_to') else []),ensure_ascii=False).encode())   # unchanged hash when there is no Paid to
  return h.hexdigest()
 def category_tree(c,scope):
  return [{'name':x['name'],'subs':[s['name'] for s in x['subs'] if s['active']]} for x in store.list_categories(c,scope,include_inactive=False)]

@@ -40,6 +40,7 @@ export class Store {
     if(!localFields.some(field=>field.name==='supplier'))await this.db.run("ALTER TABLE local ADD COLUMN supplier TEXT NOT NULL DEFAULT ''",[]);   // 1.0.14 "Paid to"
     const columns=await this.db.query('PRAGMA table_info(rows)',[]);
     if (!columns.some(column=>column.name==='revision')) await this.db.run('ALTER TABLE rows ADD COLUMN revision INTEGER',[]);
+    if (!columns.some(column=>column.name==='supplier')) await this.db.run("ALTER TABLE rows ADD COLUMN supplier TEXT NOT NULL DEFAULT ''",[]);   // 1.0.16: Paid to typed on Windows
   }
   async meta(k, d = null) { const r = await this.db.query('SELECT value FROM meta WHERE key=?', [k]); return r.length ? JSON.parse(r[0].value) : d; }
   async setMeta(k, v) { await this.db.run('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [k, JSON.stringify(v)]); }
@@ -286,7 +287,7 @@ export function matcher(q) {
   });
   return x => {
     const date = x.date || '';
-    const text = [x.description, x.note, x.voucher, x.category, x.subcategory, date, date.split('-').reverse().join('/')]
+    const text = [x.description, x.note, x.voucher, x.category, x.subcategory, x.supplier, date, date.split('-').reverse().join('/')]
       .join(' ').toLowerCase();
     return tests.some(test => test(x, text));
   };

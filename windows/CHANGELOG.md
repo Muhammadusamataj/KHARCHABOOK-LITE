@@ -1,3 +1,11 @@
+## 2.7.24 (sequence 51) - Audit fixes
+
+- Backup Merge also brings stock, payroll, money received, project estimates and customer estimates from the backup. It only adds; nothing on this computer is changed.
+- Tidy up suggests a separate Farm head for farm costs (Losan, cattle feed, minerals, fertilizer, plough, chara, wanda).
+- A bill whose payment entry was changed or deleted explains that cash still counts the payment and what to do.
+- The accounting guide answers 12 more kinds of questions (money owed, customers, contractors, opening, vouchers, backup, phone, payroll, stock, budget, undo).
+- Paid to typed on this computer now shows on the phone (Android 1.0.16).
+
 ## 2.7.23 (sequence 50) - AI answers checked on this PC; Tidy up words
 
 - AI answers are now short, clear English (at most 3 sentences). An unclear answer (another script, or repeating itself) is stopped and the built-in guide is shown.

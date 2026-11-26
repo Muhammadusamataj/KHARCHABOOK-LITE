@@ -160,11 +160,13 @@ class Suggest(unittest.TestCase):
         hist = {'cement': __import__('collections').Counter({'Construction Material': 3})}
         self.assertEqual(tidy.suggest('Cement 10 bags', 'plot', hist)[0], 'Construction Material')
         for d, h in [('Matti Trolley', 'Material'), ('Sadqa', 'Charity'), ('Compaction Test', 'Professional Fees'), ('STORE & WATCHMAN ITEMS', 'Security'), ('Rent Fayyaz', 'Rent'),
-                     ('Fertilizer', 'Material'), ('Fertilizer Wheat', 'Material'), ('Hal Tractor Plough', 'Labour'),
+                     ('Fertilizer', 'Farm'), ('Fertilizer Wheat', 'Farm'), ('Hal Tractor Plough', 'Farm'), ('Chara for cows', 'Farm'),
                      ('Maali Plants gardener', 'Labour'), ('Gardener salaries', 'Salary'), ('SITE store items etc', 'Material')]:
             self.assertEqual(tidy.suggest(d, 'plot', {})[0], h, d)
-        self.assertEqual(tidy.suggest('Losan', 'plot', {})[0], 'Material')
-        self.assertEqual(tidy.suggest('Cows Minerals', 'general', {})[0], 'Material')
+        self.assertEqual(tidy.suggest('Losan', 'plot', {})[0], 'Farm', 'farm costs stay apart from construction Material')
+        self.assertEqual(tidy.suggest('Cows Minerals', 'general', {})[0], 'Farm')
+        self.assertEqual(tidy.suggest('Cement 10 bags', 'plot', {})[0], 'Material')
+        self.assertNotEqual(tidy.suggest('khali plot', 'general', {})[0], 'Farm', 'short farm words never match inside other words')
 
 
 if __name__ == '__main__':
