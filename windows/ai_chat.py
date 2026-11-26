@@ -5,11 +5,15 @@ Rules (from the owner's earlier AI app, which answered twice, slowly, and invent
     accounting questions go to the guide. The model never adds a second answer on its own.
   * The guide always works: built-in plain answers for common accounting questions, even with no model downloaded.
     With a downloaded, speed-tested model it gives a fuller answer, streamed word by word, and can be stopped.
-  * Figures come only from the app. The model sees facts the app computed from the database; any amount in its
-    answer that is not one of those facts is removed and replaced by a note. The model never changes an entry.
+  * The model only explains the built-in help note for the question, in simple English (checked on real hardware in
+    2.7.23: a small model writes Roman Urdu badly, mixing Urdu and Hindi script, and misused figures it was given).
+    It is given no figures; any amount in its answer that the user did not type is removed and replaced by a note.
+    An answer in another script, or one that repeats itself, is stopped and the built-in guide is shown instead.
+    The model never changes an entry.
   * The engine starts only when needed and stops after a few idle minutes to free memory.
 """
 import json, re, socket, subprocess, threading, time, urllib.request, uuid, os
+import ai_models
 from pathlib import Path
 
 IDLE_STOP = 10 * 60
@@ -66,31 +70,6 @@ def guide_answer(question):
 
 
 # ---------------------------------------------------------------- facts the model may use (computed by the app)
-def facts(c):
-    regs = []
-    for r in c.execute("SELECT l.id,l.name,l.type,l.opening, count(e.id) n, coalesce(sum(CASE WHEN e.direction='adjustment' THEN -e.amount ELSE e.amount END),0) total "
-                       "FROM ledgers l LEFT JOIN expenses e ON e.ledger_id=l.id GROUP BY l.id ORDER BY l.name"):
-        heads = [dict(h) for h in c.execute("SELECT category head, count(*) n, sum(CASE WHEN direction='adjustment' THEN -amount ELSE amount END) amount FROM expenses "
-                                            "WHERE ledger_id=? GROUP BY category ORDER BY amount DESC LIMIT 6", (r['id'],))]
-        regs.append({'register': r['name'], 'type': r['type'], 'entries': r['n'], 'total_spent': r['total'],
-                     **({'plot_price': r['opening']} if r['type'] == 'plot' and r['opening'] else {}), 'top_heads': heads})
-    return {'registers': regs}
-
-
-def _numbers(obj, out):
-    if isinstance(obj, bool):
-        return out
-    if isinstance(obj, (int, float)):
-        out.add(int(round(obj)))
-    elif isinstance(obj, dict):
-        for v in obj.values():
-            _numbers(v, out)
-    elif isinstance(obj, (list, tuple)):
-        for v in obj:
-            _numbers(v, out)
-    return out
-
-
 MONEYISH = re.compile(r'(?<![\w.])(?:rs\.?\s*)?(\d{1,3}(?:,\d{2,3})+|\d{3,})(?![\w.])', re.I)
 
 
@@ -107,13 +86,41 @@ def check_figures(text, allowed):
     return MONEYISH.sub(fix, text), removed
 
 
-SYSTEM = ('You are the help assistant inside KharchaBook Lite, an offline expense and accounting app used by a non-accountant in Pakistan. '
-          'Answer in the same language as the question (Roman Urdu or English), in at most 6 short sentences, plainly. '
-          'RULES: never state an amount, total or count unless it appears exactly in FACTS; never invent entries; never say you changed, saved or posted anything; '
-          'if the user must decide something (cash or bank, which head, asset or expense), ask ONE short question; '
-          'for exact totals suggest typing the item in the Ask box (for example “steel november”). '
-          'How KharchaBook works: every saved expense is posted automatically (expense head up, Paid-from account down); refunds are Adjustments; '
-          'contractor quotes and advances live in Contractor Agreements; unpaid bills in Payables; wrong postings are fixed with Journal Corrections; History keeps every change.')
+SYSTEM = ('You explain one help note from KharchaBook Lite, an offline expense app for a house-building project in Pakistan, to a user who is not an accountant.\n'
+          'Write ONLY in simple English with English letters, even if the user writes Roman Urdu. Never use Urdu, Arabic or Hindi script.\n'
+          "Use 2 or 3 short sentences. Say only what the HELP NOTE says, applied to the user's question, in plainer words. "
+          'Do not add rules, numbers or amounts. Do not decide for the user: if the note says to ask the accountant or to choose, say so. '
+          'Never say you saved, changed or posted anything.')
+# Another script (Urdu/Arabic, Hindi) means the model has lost the thread: stop and show the built-in guide.
+OTHER_SCRIPT = re.compile('[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0900-\u097F\uFB50-\uFDFF\uFE70-\uFEFF]')
+
+
+def looping(text):
+    """True when the answer keeps repeating the same few words (seen on real hardware)."""
+    w = re.findall(r'\w+', text.lower())
+    if len(w) < 24:
+        return False
+    tail = w[-24:]
+    for n in (2, 3, 4):
+        grams = [' '.join(tail[i:i + n]) for i in range(len(tail) - n + 1)]
+        if max(grams.count(g) for g in set(grams)) * n >= 16:
+            return True
+    return False
+
+
+MAX_SENTENCES = 3
+
+
+def first_sentences(text, n=MAX_SENTENCES):
+    """The first n complete sentences, or None while fewer are written (a small model rambles past its brief)."""
+    ends = [m.end() for m in re.finditer(r'(?<!\bRs)(?<!\brs)(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bNo)[.!?](?=\s)', text)]
+    return text[:ends[n - 1]].strip() if len(ends) >= n else None
+
+
+class _Either:
+    """Stop flag for the stream: the owner pressed Stop, or the answer was judged unclear."""
+    def __init__(self, *events): self.events = events
+    def is_set(self): return any(e.is_set() for e in self.events)
 
 
 class Engine:
@@ -153,6 +160,7 @@ class Engine:
             flags = 0x08000000 if os.name == 'nt' else 0
             self.proc = subprocess.Popen([str(exe), '-m', str(model), '--host', '127.0.0.1', '--port', str(port), '-c', '4096', '--no-webui'],
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+            ai_models.bind_to_app(self.proc)                 # closes with the app, even after os._exit or a crash
             self.base, self.model = f'http://127.0.0.1:{port}', str(model)
         for _ in range(240):
             if self.proc is None or self.proc.poll() is not None:
@@ -166,9 +174,9 @@ class Engine:
         raise RuntimeError('The AI engine took too long to start.')
 
 
-def stream_chat(base, messages, stop, on_text, max_tokens=320):
+def stream_chat(base, messages, stop, on_text, max_tokens=220):
     """OpenAI-style streaming from llama-server; calls on_text(piece). Returns when done or stopped."""
-    body = json.dumps({'messages': messages, 'stream': True, 'max_tokens': max_tokens, 'temperature': 0.3}).encode()
+    body = json.dumps({'messages': messages, 'stream': True, 'max_tokens': max_tokens, 'temperature': 0.2, 'repeat_penalty': 1.15}).encode()
     req = urllib.request.Request(base + '/v1/chat/completions', data=body, headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=300) as r:
         for raw in r:
@@ -221,27 +229,37 @@ class Chat:
             self.cur = ans
         out = self.public(ans)                                # the first answer the screen sees, taken before work starts
         if ready:
-            f = facts(c)
-            threading.Thread(target=self._run, args=(ans, ready, f), daemon=True).start()
+            threading.Thread(target=self._run, args=(ans, ready), daemon=True).start()
         return out
 
-    def _run(self, ans, ready, f):
+    def _run(self, ans, ready):
         exe, model, _ = ready
-        allowed = _numbers(f, set())
+        allowed = {int(m.group(1).replace(',', '')) for m in MONEYISH.finditer(ans['question'])}   # amounts the user typed
+        unclear, enough = threading.Event(), threading.Event()
         try:
             base = self.engine.ensure(exe, model)
             if ans['stop'].is_set():
                 ans['state'] = 'stopped'; return
             ans['state'] = 'writing'
-            msgs = [{'role': 'system', 'content': SYSTEM + '\nGUIDE NOTE: ' + ans['guide'] + '\nFACTS: ' + json.dumps(f, ensure_ascii=False)},
-                    {'role': 'user', 'content': ans['question']}]
+            msgs = [{'role': 'system', 'content': SYSTEM + '\nHELP NOTE: ' + ans['guide']}, {'role': 'user', 'content': ans['question']}]
             raw = []
             def on(piece):
-                raw.append(piece)
-                ans['text'], ans['removed'] = check_figures(''.join(raw), allowed)
+                if unclear.is_set() or enough.is_set():
+                    return
+                raw.append(piece); joined = ''.join(raw)
+                if OTHER_SCRIPT.search(joined) or looping(joined):
+                    unclear.set(); ans['text'], ans['removed'] = '', 0
+                    return
+                short = first_sentences(joined)
+                if short:
+                    enough.set(); joined = short
+                ans['text'], ans['removed'] = check_figures(joined, allowed)
                 self.engine.last = time.time()
-            self.streamer(base, msgs, ans['stop'], on)
-            ans['state'] = 'stopped' if ans['stop'].is_set() else 'done'
+            self.streamer(base, msgs, _Either(ans['stop'], unclear, enough), on)
+            if unclear.is_set():
+                ans['state'], ans['error'], ans['text'] = 'error', 'its answer was not clear', ''
+            else:
+                ans['state'] = 'stopped' if ans['stop'].is_set() and not enough.is_set() else 'done'
         except Exception as e:   # noqa: BLE001 - shown plainly; the built-in guide answer stays visible
             ans['state'], ans['error'] = 'error', str(e)[:200]
 

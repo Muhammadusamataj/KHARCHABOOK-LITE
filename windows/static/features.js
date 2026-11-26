@@ -570,13 +570,14 @@ SECTION.ai = {
     const hw = d.hardware, rec = d.recommended, models = d.items.filter(x => x.kind === 'model'), engine = d.items.find(x => x.kind === 'engine');
     const recName = rec === 'basic' ? 'Basic — no download (smart help only)' : (models.find(m => m.id === rec) || {}).name + ' model';
     const busy = d.job.state === 'running';
+    const needEngine = engine.state === 'missing' || engine.state === 'partial';   // a model download brings the engine with it
     const stateText = x => busy && d.job.id === x.id ? {download: 'Downloading…', check: 'Checking…', speed: 'Testing speed…'}[d.job.kind] || 'Working…' : ({ready: 'Ready — checked', partial: `Paused at ${size(x.partial)} of ${size(x.size)}`, unchecked: 'A file is here — check it before use', folder_missing: 'Folder not found', no_folder: 'Choose the AI folder first', missing: 'Not downloaded'}[x.state] || x.state);
     const action = x => {
       if (busy && d.job.id === x.id) return `<button class="btn sm" data-ai-stop>Stop</button>`;
       if (x.state === 'ready') return `${x.kind === 'model' && engine.state === 'ready' ? `<button class="btn sm" data-ai-speed="${esc(x.id)}" ${busy ? 'disabled' : ''}>Test speed</button>` : ''}<button class="btn sm plain" data-ai-del="${esc(x.id)}" aria-label="Delete ${esc(x.name)}" ${busy ? 'disabled' : ''}>Delete…</button>`;
       if (x.state === 'unchecked') return `<button class="btn sm" data-ai-dl="${esc(x.id)}" ${busy ? 'disabled' : ''}>Check file</button>`;
       if (x.state === 'partial') return `<button class="btn sm primary" data-ai-dl="${esc(x.id)}" ${busy ? 'disabled' : ''}>Resume</button>`;
-      if (x.state === 'missing') return `<button class="btn sm ${x.id === rec || x.kind === 'engine' ? 'primary' : ''}" data-ai-dl="${esc(x.id)}" ${busy ? 'disabled' : ''}>Download ${size(x.size)}</button>`;
+      if (x.state === 'missing') return `<button class="btn sm ${x.id === rec || x.kind === 'engine' ? 'primary' : ''}" data-ai-dl="${esc(x.id)}" ${busy ? 'disabled' : ''}>Download ${size(x.size + (x.kind === 'model' && needEngine ? engine.size : 0))}</button>`;
       return '';
     };
     const row = x => srow(`${esc(x.name)}${x.id === rec ? ' <span class="tag xs">Recommended</span>' : ''}`,
@@ -608,6 +609,10 @@ SECTION.ai = {
     }
     if (j.state === 'error') return `<div class="ai-job err"><span>${esc(j.error || 'Something went wrong.')}</span></div>`;
     if (j.state === 'stopped') return '<div class="ai-job"><span>Stopped. Downloads continue from where they stopped when you click Resume.</span></div>';
+    const eng = d.items.find(x => x.kind === 'engine'), ready = d.items.filter(x => x.kind === 'model' && x.state === 'ready'), sp = d.speed || {};
+    if (ready.length && eng && eng.state !== 'ready') return `<div class="ai-job" data-ai-next="engine"><span>One more step: download the AI engine (${size(eng.size)}) above. The ${esc(ready[0].name)} model needs it to answer.</span></div>`;
+    if (ready.length && !sp.model) return `<div class="ai-job" data-ai-next="speed"><span>Next: click Test speed on the ${esc(ready[0].name)} model. AI answers start after a speed test passes.</span></div>`;
+    if (sp.ok && d.active) return '<div class="ai-job" data-ai-next="ask"><span>Ready. Type a question like “advance kaise likhun” in the Ask box and press Enter.</span></div>';
     return '';
   },
   async poll(){
@@ -633,7 +638,8 @@ SECTION.ai = {
     });
     $$('[data-ai-dl]').forEach(b => b.onclick = () => {
       const x = d.items.find(i => i.id === b.dataset.aiDl);
-      if (x.state === 'missing' && !confirm(`Download ${x.name} (${size(x.size)}) into ${d.folder}? You can stop it and continue later.`)) return;
+      const eng = d.items.find(i => i.kind === 'engine'), withEngine = x.kind === 'model' && (eng.state === 'missing' || eng.state === 'partial');
+      if (x.state === 'missing' && !confirm(`Download ${x.name} (${size(x.size)})${withEngine ? ` and the AI engine it needs (${size(eng.size)})` : ''} into ${d.folder}? You can stop it and continue later.`)) return;
       post('download', {id: x.id});
     });
     $$('[data-ai-del]').forEach(b => b.onclick = () => { const x = d.items.find(i => i.id === b.dataset.aiDel); if (confirm(`Delete ${x.name} (${size(x.size)}) from ${d.folder}? You would need to download it again to use it.`)) post('delete', {id: x.id}); });

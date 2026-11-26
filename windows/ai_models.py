@@ -46,6 +46,39 @@ class AIError(Exception):
     pass
 
 
+# ---------------------------------------------------------------------------- the engine closes with the app
+_JOB = None
+
+
+def bind_to_app(proc):
+    """Windows: put an engine process in a job that Windows closes together with KharchaBook, so the engine never
+    stays in memory after the app ends - even when the app quits with os._exit or crashes (atexit does not run then)."""
+    global _JOB
+    if os.name != 'nt':
+        return False
+    from ctypes import wintypes
+    class BASIC(ctypes.Structure):
+        _fields_ = [('PerProcessUserTimeLimit', ctypes.c_int64), ('PerJobUserTimeLimit', ctypes.c_int64), ('LimitFlags', wintypes.DWORD),
+                    ('MinimumWorkingSetSize', ctypes.c_size_t), ('MaximumWorkingSetSize', ctypes.c_size_t), ('ActiveProcessLimit', wintypes.DWORD),
+                    ('Affinity', ctypes.c_size_t), ('PriorityClass', wintypes.DWORD), ('SchedulingClass', wintypes.DWORD)]
+    class IO(ctypes.Structure):
+        _fields_ = [(n, ctypes.c_uint64) for n in ('r', 'w', 'o', 'rb', 'wb', 'ob')]
+    class EXTENDED(ctypes.Structure):
+        _fields_ = [('Basic', BASIC), ('Io', IO), ('ProcessMemoryLimit', ctypes.c_size_t), ('JobMemoryLimit', ctypes.c_size_t),
+                    ('PeakProcessMemoryUsed', ctypes.c_size_t), ('PeakJobMemoryUsed', ctypes.c_size_t)]
+    k = ctypes.WinDLL('kernel32', use_last_error=True)
+    k.CreateJobObjectW.restype = wintypes.HANDLE; k.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
+    k.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    if _JOB is None:
+        job = k.CreateJobObjectW(None, None)
+        info = EXTENDED(); info.Basic.LimitFlags = 0x2000          # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not job or not k.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            return False
+        _JOB = job                                                  # kept open for the app's lifetime on purpose
+    return bool(k.AssignProcessToJobObject(_JOB, int(proc._handle)))
+
+
 def catalog():
     """The pinned list. Tests may point KHARCHABOOK_AI_CATALOG at a JSON file with the same shape."""
     p = os.environ.get('KHARCHABOOK_AI_CATALOG')
@@ -339,6 +372,13 @@ class Manager:
             raise AIError(f'{x["name"]} is already in the AI folder. It is not downloaded again.')
         if st['state'] == 'unchecked':
             return self._run('check', item_id, lambda: self._adopt(folder))
+        e = dict(catalog()['engine'], kind='engine')
+        est = next(r for r in self.status()['items'] if r['id'] == e['id'])['state']
+        if x['kind'] == 'model' and est in ('missing', 'partial'):
+            def both():          # a model is no use without the engine (found when the owner downloaded only the model)
+                self.job.update(id=e['id']); self._download(folder, e)
+                self.job.update(id=x['id'], done=0); self._download(folder, x)
+            return self._run('download', item_id, both)
         return self._run('download', item_id, lambda: self._download(folder, x))
 
     def _download(self, folder, x):
@@ -457,6 +497,7 @@ def run_engine(exe, model, stop, prompt='Write one short sentence about keeping 
     flags = 0x08000000 if os.name == 'nt' else 0            # CREATE_NO_WINDOW
     p = subprocess.Popen([str(exe), '-m', str(model), '--host', '127.0.0.1', '--port', str(port), '-c', '2048', '--no-webui'],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+    bind_to_app(p)
     try:
         base = f'http://127.0.0.1:{port}'
         for _ in range(240):                                   # loading a model can take a while on a slow disk
