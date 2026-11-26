@@ -27,6 +27,7 @@ const receipts = [
   ['Super Store', 'Total 99.50'], ['Super Store', 'Total 100.50'],
   ['Cash Memo', 'Khan Sanitary', 'Challan No: 0042', 'Net Payable 7,250'],
   [], [''], ['T0TAL 5,000', 'Sub-Total 4,000'],
+  ['MADINA HARDWARE', 'Bill No: 7781', 'Date: 25/11/2026', 'Paint 2 Itr 1,760', 'Brush 250', 'Sub Total 2,010', 'NET TOTAL Rs 2,010', 'Thank you'],   // read on the real phone
 ];
 const words = [
   [{ t: '66,500', x: 400, y: 100, w: 80, h: 20 }, { t: 'TOTAL', x: 10, y: 102, w: 60, h: 20 }, { t: 'GRAND', x: 0, y: 98, w: 8, h: 20 }, { t: 'Thanks', x: 10, y: 160, w: 60, h: 20 }],
@@ -45,5 +46,6 @@ console.log(`PASS receipt suggestions match Windows on ${receipts.length} receip
 assert.deepEqual(extract(receipts[0], TODAY), { amount: 66500, amount_sure: true, date: '2026-11-20', shop: 'ITTEFAQ STEEL & CEMENT', bill_no: '4521' });
 assert.equal(extract(receipts[1], TODAY).amount, null, 'a cut-off total is not offered');
 assert.equal(extract(['Ali Traders', 'Ph: 0300-1234567'], TODAY).amount, null, 'phone numbers are never amounts');
+assert.equal(extract(receipts.at(-1), TODAY).amount, 2010, 'a bill number is not mistaken for the largest amount (phone check 2026-11-26)');
 console.log('PASS known receipts: grand total, cut-off total refused, phone number ignored');
 console.log('ALL RECEIPT TESTS PASSED');

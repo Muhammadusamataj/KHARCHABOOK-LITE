@@ -55,6 +55,10 @@ class Extraction(unittest.TestCase):
         s = rr.extract(['Shop', 'Total qty 12', 'Total 1,800'], TODAY)
         self.assertEqual((s['amount'], s['amount_sure']), (1800, False))
 
+    def test_bill_number_is_not_the_largest_amount(self):
+        rows = ['MADINA HARDWARE', 'Bill No: 7781', 'Date: 25/11/2026', 'Paint 2 Itr 1,760', 'Brush 250', 'Sub Total 2,010', 'NET TOTAL Rs 2,010', 'Thank you']
+        self.assertEqual(rr.extract(rows, TODAY)['amount'], 2010)
+
     def test_no_total_no_guess(self):
         self.assertEqual(rr.extract(['Ali Traders', 'Cement 2 bags'], TODAY)['amount'], None)
 

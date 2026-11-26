@@ -50,7 +50,8 @@ const pyRound = v => { const f = Math.floor(v), d = v - f; return d > 0.5 ? f + 
 function amount(rows) {
   let largest = 0;
   const hasDate = new RegExp(DATE_NUM.source);   // stateless copy: a global regex keeps its position between calls
-  for (const r of rows) { if (hasDate.test(r)) continue; for (const v of moneyValues(r)) largest = Math.max(largest, v); }
+  // Bill / invoice numbers and dates are not amounts: they must not make the real total look like a misread.
+  for (const r of rows) { if (hasDate.test(r) || BILL.test(label(r))) continue; for (const v of moneyValues(r)) largest = Math.max(largest, v); }
   for (const pattern of [TOTAL_STRONG, TOTAL_WEAK]) {
     let best = null;
     rows.forEach((row, i) => {

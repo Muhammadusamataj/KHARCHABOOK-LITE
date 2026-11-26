@@ -156,7 +156,8 @@ def _label(row):
 
 
 def _amount(rows):
-    largest = max((v for r in rows if not _DATE_NUM.search(r) for v in _money_values(r)), default=0)
+    # Bill / invoice numbers and dates are not amounts: they must not make the real total look like a misread.
+    largest = max((v for r in rows if not _DATE_NUM.search(r) and not _BILL.search(_label(r)) for v in _money_values(r)), default=0)
     for pattern in (_TOTAL_STRONG, _TOTAL_WEAK):
         best = None
         for i, row in enumerate(rows):
