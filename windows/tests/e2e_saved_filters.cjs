@@ -157,6 +157,8 @@ async function run(){
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(()=>document.activeElement?.id),'savedFilterLoad');
+    // The popover positions itself after opening: wait until it is inside the 430x600 window (up to 30 s), then measure.
+    await page.waitForFunction(()=>{const r=document.querySelector('#savedFilterSave')?.getBoundingClientRect();return r&&r.x>=0&&r.right<=430&&r.bottom<=600;},null,{timeout:30000}).catch(()=>{});
     const bounds=await page.locator('#savedFilterSave').boundingBox();
     assert(bounds.x>=0 && bounds.x+bounds.width<=430 && bounds.y+bounds.height<=600);
     await page.screenshot({path:path.join(evidence,'saved-filters-dark.png')});

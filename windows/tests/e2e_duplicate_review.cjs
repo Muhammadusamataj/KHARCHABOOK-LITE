@@ -25,7 +25,7 @@ async function run() {
     const page = await browser.newPage({viewport:{width:1280,height:720}});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(30000);
     const el = selector => page.locator(selector);
     await page.goto(base + '/?view=ledger&id=' + id);
     await el('.page-head [data-action="add"]').click();

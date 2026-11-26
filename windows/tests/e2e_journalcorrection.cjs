@@ -99,6 +99,8 @@ async function run() {
     await page.getByRole('button', {name: 'Post reviewed reversal', exact: true}).click();
     await page.getByText('Reviewed reversal posted; original journal unchanged', {exact: false}).waitFor();
     await page.locator('.qp-journal-correction').waitFor();
+    // The list redraws after the toast: wait for it (up to 30 s) instead of counting the old list.
+    await page.waitForFunction(() => document.querySelectorAll('.qp-jc-corrected').length >= 2, null, {timeout: 30000}).catch(() => {});
     assert.ok(await page.locator('.qp-jc-corrected').count() >= 2,
       'a second journal is now flagged corrected after the UI reversal');
 

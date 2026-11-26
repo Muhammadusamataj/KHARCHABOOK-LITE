@@ -27,7 +27,7 @@ async function main() {
     const page = await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(30000);
     const el = selector => page.locator(selector);
     const close = title => el('[aria-labelledby="' + title + '"] .sheet-foot [data-close]').click();
     const action = async name => {

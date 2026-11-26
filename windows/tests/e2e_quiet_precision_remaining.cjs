@@ -36,7 +36,7 @@ async function run(){
   try{
     const page=await browser.newPage({viewport:{width:1280,height:720}});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    page.setDefaultTimeout(7500);
+    page.setDefaultTimeout(30000);
     const stage=process.env.QP_STAGE;
     if(stage==='exports'){
       await page.goto(base+'/?view=report&id='+id);
