@@ -159,9 +159,12 @@ class Suggest(unittest.TestCase):
     def test_history_beats_dictionary_and_words_cover_local_terms(self):
         hist = {'cement': __import__('collections').Counter({'Construction Material': 3})}
         self.assertEqual(tidy.suggest('Cement 10 bags', 'plot', hist)[0], 'Construction Material')
-        for d, h in [('Matti Trolley', 'Material'), ('Sadqa', 'Charity'), ('Compaction Test', 'Professional Fees'), ('STORE & WATCHMAN ITEMS', 'Security'), ('Rent Fayyaz', 'Rent')]:
+        for d, h in [('Matti Trolley', 'Material'), ('Sadqa', 'Charity'), ('Compaction Test', 'Professional Fees'), ('STORE & WATCHMAN ITEMS', 'Security'), ('Rent Fayyaz', 'Rent'),
+                     ('Fertilizer', 'Material'), ('Fertilizer Wheat', 'Material'), ('Hal Tractor Plough', 'Labour'),
+                     ('Maali Plants gardener', 'Labour'), ('Gardener salaries', 'Salary'), ('SITE store items etc', 'Material')]:
             self.assertEqual(tidy.suggest(d, 'plot', {})[0], h, d)
-        self.assertEqual(tidy.suggest('Losan', 'plot', {}), (None, None))
+        self.assertEqual(tidy.suggest('Losan', 'plot', {})[0], 'Material')
+        self.assertEqual(tidy.suggest('Cows Minerals', 'general', {})[0], 'Material')
 
 
 if __name__ == '__main__':

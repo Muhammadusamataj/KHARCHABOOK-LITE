@@ -33,7 +33,7 @@ KEYWORDS_PLOT=[('Material',['cement','sand','bajri','crush','steel','sarya','sar
  ('Professional Fees',['architect','engineer','lawyer','consultant','soil test','design','naqsha','survey']),('Commission',['commission','dalali']),
  ('Transport',['transport','fuel','petrol','diesel','rickshaw','taxi','careem','freight','loader','truck','rent a car']),
  ('Security',['security','guard','chowkidar']),('Office',['stationery','photocopy','photocopies','printing','office'])]
-KEYWORDS_GENERAL=[('Salary',['salary','tankhwah','wages','servant','maid','driver','cook']),('Groceries',['grocery','groceries','sabzi','vegetable','fruit','milk','doodh','atta','flour','rice','meat','chicken','bakery','tea']),
+KEYWORDS_GENERAL=[('Salary',['salary','salaries','tankhwah','wages','servant','maid','driver','cook']),('Groceries',['grocery','groceries','sabzi','vegetable','fruit','milk','doodh','atta','flour','rice','meat','chicken','bakery','tea']),
  ('Education',['school','college','tuition','uniform','books','university','academy','fee']),('Hostel',['hostel','mess']),
  ('Utilities',['electric','electricity','bijli','gas','sui','wapda','internet','ptcl','water bill',' bill','mobile','phone']),
  ('Transport',['fuel','petrol','diesel','rickshaw','taxi','careem','uber','bus','fare','car']),('Medical',['medical','medicine','doctor','hospital','clinic','pharmacy','lab test']),
