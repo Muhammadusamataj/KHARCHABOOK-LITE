@@ -8,6 +8,9 @@ import { App } from '@capacitor/app';
 import { b64, sha256Hex, newId } from './core/crypto.js';
 
 export const KbUpdate = registerPlugin('KbUpdate');
+const KbOcr = registerPlugin('KbOcr');
+/** Receipt photo -> recognised words [{t,x,y,w,h}] (on-device ML Kit; 1.0.15). */
+export async function readReceiptText(path) { return KbOcr.read({ path }); }
 const KbPairing = registerPlugin('KbPairing');
 // Test-only overrides: the USB harness can supply a loopback computer or a one-time QR
 // string without changing normal app behavior (these globals are absent in normal use).

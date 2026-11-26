@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         registerPlugin(KbUpdatePlugin.class);
         registerPlugin(KbPairingPlugin.class);
+        registerPlugin(KbOcrPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

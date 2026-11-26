@@ -1,5 +1,6 @@
 import { purchaseGross, reviewAmount } from './core/rate_basis.js';
 import { parseDescription, itemKey, typical } from './core/assist.js';
+import { extract as receiptSuggestions, rowsFromWords } from './core/receipt.js';
 // KharchaBook Lite for Android — screens. All data comes from the phone's own database (src/core/store.js).
 import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
 import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED } from './core/sync.js';
@@ -7,7 +8,7 @@ import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from 
 import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
 import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
-import { openDb, http, files, takePhoto, scanQr, discoverPairing, appInfo, App, KbUpdate, Filesystem, Directory } from './platform.js';
+import { openDb, http, files, takePhoto, scanQr, discoverPairing, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
 import { unzipSync } from 'fflate';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -675,6 +676,24 @@ async function Entry() {
   function blank() { return { description: '', note: '', category: neutral, subcategory: '', qty: '', unit: '', rate: '', amount: '', direction: 'expense', manual: false }; }
   st.acceptedAmounts ??= new Set();
   st.paidTo ??= editing && !route.committed ? (editing.supplier || '') : '';
+  // ---- receipt reading (1.0.15). One slot, drawn from st.ocr, so a redraw never shows it twice or reads again.
+  const ocrX = '<button type="button" class="icon-btn sm" data-ocr="x" aria-label="Dismiss">×</button>';
+  const ocrHtml = () => {
+    const o = st.ocr; if (!o || !assistOn || o.state === 'dismissed') return '';
+    if (o.state === 'reading') return '<div class="kb-assist" role="status" aria-live="polite"><span class="kb-assist-spin" aria-hidden="true"></span><span>Reading the receipt…</span></div>';
+    if (o.state === 'failed') return `<div class="kb-assist" role="status"><span>This photo could not be read. The receipt will still be attached.</span>${ocrX}</div>`;
+    if (o.state === 'applied') return '<div class="kb-assist ok" role="status"><span>Receipt details filled in — please check them before saving.</span></div>';
+    const s = o.s || {}, bits = [];
+    if (s.amount) bits.push(`<b>${esc(money(s.amount))}</b>${s.amount_sure ? '' : ' <span class="faint">(check)</span>'}`);
+    if (s.date) bits.push(esc(dmy(s.date)));
+    if (s.shop) bits.push(esc(s.shop));
+    if (s.bill_no) bits.push('Bill ' + esc(s.bill_no));
+    if (!bits.length) return `<div class="kb-assist" role="status"><span>No total, date or shop name could be read from this photo. The receipt will still be attached.</span>${ocrX}</div>`;
+    const one = st.lines.length === 1, now = Number(st.lines[0].amount);
+    const clash = one && s.amount && st.lines[0].amount !== '' && Number.isFinite(now) && now !== s.amount;
+    return `<div class="kb-assist${clash ? ' warn' : ''}" role="status"><span>From the receipt: ${bits.join(' · ')}${clash ? ` <span class="faint">(form has ${esc(money(now))})</span>` : ''}${!one && s.amount ? ' <span class="faint">(total for the whole voucher)</span>' : ''}</span>
+      <span class="kb-assist-actions"><button type="button" class="btn sm primary" data-ocr="use">${one || !s.amount ? 'Use these' : 'Use date, shop and bill no'}</button>${ocrX}</span></div>`;
+  };
   const lineHtml = (ln, i) => `<div class="line qp-entry-line" data-i="${i}">${st.lines.length > 1 ? `<div class="line-head"><span>Line ${i + 1}</span><button class="btn sm danger" data-rm="${i}">Remove</button></div>` : ''}
     <div class="field"><label for="d${i}">Description</label><input class="input" id="d${i}" data-f="description" list="sugg" maxlength="500" autocomplete="off" value="${esc(ln.description)}"><div class="kb-assist" id="ap${i}" data-slot="parse" role="status" aria-live="polite" hidden></div></div>
     <div class="field"><label for="n${i}">Note (optional)</label><textarea class="input" id="n${i}" data-f="note" rows="2" maxlength="1000" placeholder="Not printed in reports">${esc(ln.note || '')}</textarea></div>
@@ -698,6 +717,7 @@ async function Entry() {
     ${route.committed ? '' : `<div class="field"><label for="ePaidTo">Paid to (optional)</label><input class="input" id="ePaidTo" list="paidToList" maxlength="150" autocomplete="off" placeholder="Person or shop" value="${esc(st.paidTo)}"><datalist id="paidToList">${paidToNames.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>`}
     </section><section class="qp-entry-section qp-entry-receipts"><div class="qp-entry-section-header"><h2>Receipts</h2></div>
     ${`<div class="thumbs" id="eThumbs" style="margin-bottom:8px">${st.files.map((f, i) => `<div class="thumb">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF<br>' + esc(f.name.slice(0, 14))}<button data-rf="${i}" aria-label="Remove receipt">×</button></div>`).join('')}</div>
+    <div id="eOcr">${ocrHtml()}</div>
     <div class="row-btns" style="margin-bottom:12px"><button class="btn" id="eCam">Take photo</button><button class="btn" id="eFile">Choose file</button></div>`}
     </section><div class="err" id="eErr" role="alert"></div>
     <div class="sticky-foot qp-entry-savebar"><button class="btn" id="eCancel">Cancel</button><button class="btn primary" id="eSave">Save${st.lines.length > 1 ? ` ${st.lines.length} lines` : ''} · <span class="num" id="eTot">${money(total())}</span></button></div></div>`;
@@ -766,6 +786,30 @@ async function Entry() {
   const addFile = async fn => { busy(true); try { st.files.push(await fn()); } catch (e) { if (!/cancel/i.test(e.message || '')) toast(e.message || String(e), true); } finally { busy(false); if (route.name === 'entry') render(); } };
   $('#eCam')?.addEventListener('click', () => addFile(takePhoto));
   $('#eFile')?.addEventListener('click', () => { const p = $('#pick'); p.value = ''; p.onchange = async () => { for (const f of p.files) await addFile(async () => files.keep(new Uint8Array(await f.arrayBuffer()), f.name)); }; p.click(); });
+  const paintOcr = () => { if (route.form === st && route.name === 'entry') { const el = $('#eOcr'); if (el) el.innerHTML = ocrHtml(); } };
+  async function readReceipt() {
+    if (!assistOn) return;
+    const f = [...st.files].reverse().find(x => /^image\//.test(x.mime || ''));
+    if (!f) { if (st.ocr) { st.ocr = null; paintOcr(); } return; }
+    if (st.ocr && st.ocr.path === f.path) return;                       // this photo was already read (or is being read)
+    st.ocr = { path: f.path, state: 'reading' }; paintOcr();
+    let next;
+    try { next = { path: f.path, state: 'done', s: receiptSuggestions(rowsFromWords((await readReceiptText(f.path)).words)) }; }
+    catch (e) { next = { path: f.path, state: 'failed' }; }
+    if (st.ocr?.path !== f.path) return;                                 // a newer photo replaced this one
+    st.ocr = next; paintOcr();
+  }
+  $('#eOcr').addEventListener('click', e => {
+    const b = e.target.closest('[data-ocr]'); if (!b || !st.ocr) return;
+    if (b.dataset.ocr === 'x') { st.ocr = { ...st.ocr, state: 'dismissed' }; return paintOcr(); }
+    const s = st.ocr.s || {}, ln = st.lines[0], one = st.lines.length === 1;
+    if (s.amount && one) { ln.amount = String(s.amount); ln.manual = true; }
+    if (s.date) st.date = s.date;
+    if (s.shop && !route.committed && !String(st.paidTo || '').trim()) st.paidTo = s.shop;
+    if (s.bill_no) { const line = 'Bill no ' + s.bill_no; if (!String(ln.note || '').includes(line)) ln.note = String(ln.note || '').trim() ? String(ln.note).trim() + '\n' + line : line; }
+    st.ocr = { ...st.ocr, state: 'applied' }; render();
+  });
+  readReceipt();
   $$('[data-rf]').forEach(b => b.onclick = async () => { const [f] = st.files.splice(Number(b.dataset.rf), 1); await files.remove(f.path).catch(() => {}); render(); });
   $('#eSave').onclick = async event => {
     const button = event.currentTarget;

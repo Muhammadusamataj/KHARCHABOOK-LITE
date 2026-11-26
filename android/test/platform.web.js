@@ -22,6 +22,8 @@ export const files = {
 };
 export async function takePhoto() { await window.__kbTestPhotoGate; const c = document.createElement('canvas'); c.width = 640; c.height = 480; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#111'; g.font = '28px sans-serif'; g.fillText('SAMPLE BILL ' + Date.now(), 40, 120);
   const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); return files.keep(new Uint8Array(await b.arrayBuffer()), 'Bill sample'); }
+// Receipt reading stand-in: words from the page (screen test); throws like the phone does when a photo cannot be read.
+export async function readReceiptText(path) { window.__kbTestOcrCalls = (window.__kbTestOcrCalls || 0) + 1; await window.__kbTestOcrGate; if (!window.__kbTestOcrWords) throw new Error('This photo could not be read.'); return { words: window.__kbTestOcrWords, ms: 5 }; }
 export async function scanQr() { return window.__pairText || ''; }
 export async function discoverPairing() { return window.__pairComputers || []; }
 export async function appInfo() { return { version: '1.0.0', build: 100 }; }
