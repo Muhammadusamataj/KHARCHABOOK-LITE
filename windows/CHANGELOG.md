@@ -1,3 +1,7 @@
+## 2.7.22 (sequence 49) - Receipt reading fix
+
+- Reading a receipt photo no longer offers the bill number (for example "Bill No 7781") as the amount when it is the biggest number on the receipt; the real total is offered.
+
 ## 2.7.21 (sequence 48) - AI assistant and grouped Project Tools
 
 - Settings > AI assistant: checks this PC and recommends a model; one AI folder chosen once; existing model copies are checked and used, never downloaded again; downloads only on click, can be stopped and resumed; nothing is deleted unless you choose Delete.
