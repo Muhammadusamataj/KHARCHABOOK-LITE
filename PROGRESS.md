@@ -1,3 +1,7 @@
+## Android 1.0.15 released - 2026-11-26 (Android sequence 16)
+
+**Released** (`android-v1.0.15`, APK `24cf3ee2a11de7c30630b5e82401c67d434ea3173dd685572732648f321d3ca1`): receipt reading on the phone (ML Kit, offline), checked on the real phone; app 47 MB. Public files verified.
+
 ## Windows 2.7.21 released - 2026-11-26 (sequence 48)
 
 **Released** (`windows-v2.7.21`, Setup `411a331b…8baf`): AI model manager and accounting guide, grouped Project Tools, stable tests (48/48 Edge first run). Sandbox upgrade PASS; public feeds verified. Android 1.0.15 is built and tested; it is published after a real-phone check.
