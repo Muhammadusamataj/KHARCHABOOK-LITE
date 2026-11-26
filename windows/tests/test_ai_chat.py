@@ -54,6 +54,22 @@ class Routing(unittest.TestCase):
         self.assertEqual(ai_chat.guide_answer('generator asset ya expense')[0], 'asset_expense')
         self.assertEqual(ai_chat.guide_answer('xyz kaise')[0], 'general')
 
+    def test_more_topics_from_the_audit(self):
+        # 2026-11-26 audit: anything outside the first 7 topics only got the general answer.
+        cases = {'udhaar kaise likhun': 'payables', 'supplier ka bill baqi dena hai kaise record karun': 'payables',
+                 'client se paise lene hain kaise likhun': 'receivables', 'thekedar ka agreement kaise banaun': 'contractor',
+                 'project beech mein shuru kiya opening kaise dalun': 'opening', 'voucher number kya hota hai': 'voucher',
+                 'backup kaise lun': 'backup', 'naye computer pe data kaise laun': 'backup', 'phone sync kaise karun': 'phone',
+                 'mistri ki tankhwah kaise likhun': 'payroll', 'stock kitna bacha kaise dekhun': 'stock', 'budget kaise banaun': 'budget',
+                 'galti se entry delete ho gayi kya karun': 'undo', 'contractor ko advance kaise dun': 'advance'}
+        for q, topic in cases.items():
+            self.assertEqual((ai_chat.route(q), ai_chat.guide_answer(q)[0]), ('guide', topic), q)
+        for topic, keys, text in ai_chat.GUIDE:
+            self.assertTrue(keys and 40 < len(text) < 600, topic)
+        self.assertEqual(len({t for t, _, _ in ai_chat.GUIDE}), len(ai_chat.GUIDE), 'topic names are unique')
+        for q in ['steel', 'kis ko kitna diya', 'deleted entries', 'stock']:
+            self.assertEqual(ai_chat.route(q), 'data', q)
+
     def test_only_the_apps_figures_survive(self):
         text, removed = ai_chat.check_figures('Steel was Rs 245,000 and cement 62,500 in 2026; maybe 999,999 too.', {245000, 62500})
         self.assertEqual(removed, 1)

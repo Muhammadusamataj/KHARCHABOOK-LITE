@@ -88,6 +88,27 @@ class Sync(unittest.TestCase):
   self.assertEqual(row['note'],'Edited on phone')
   self.assertEqual(next(x for x in self.ledger(self.plot)['items'] if x['id']==desktop)['note'],'Windows private memo')
 
+ def test_paid_to_from_windows_reaches_the_phone_read_only(self):
+  # 2026-11-26 audit: Paid to typed on the PC never showed on the phone.
+  with_name=add(self.e,self.plot,'Cement 10 bags',12500,supplier={'name':'Ali Traders'})
+  without=add(self.e,self.plot,'Sand trolley',8000)
+  status,pulled=self.p.call('pull',{'ledgers':{}})
+  self.assertEqual(status,200,pulled)
+  rows={x['id']:x for x in pulled['changed'][self.plot]}
+  self.assertEqual((rows[with_name]['paid_to'],rows[without]['paid_to']),('Ali Traders',''))
+  with self.e.app.connection() as c:
+   led=dict(c.execute('SELECT * FROM ledgers WHERE id=?',(self.plot,)).fetchone());r=self.app.sync.ledger_rows(c,self.plot)
+  plain=[{k:v for k,v in x.items() if k!='paid_to'} for x in r if not x['paid_to']]
+  self.assertEqual(self.app.sync.ledger_hash(led,[x for x in r if not x['paid_to']]),self.app.sync.ledger_hash(led,plain),
+                   'rows without Paid to keep the same fingerprint, so phones do not refresh everything')
+  baseline=next(x for x in r if x['id']==with_name)
+  self.assertEqual(self.e.post('/api/lan/sync/register-edit',{'id':self.p.id,'allowed':True})[0],200)
+  edit={'op_id':uid(),'kind':'edit_register','id':with_name,'revision':baseline['revision'],'epoch':self.app.SYNC.epoch(),'baseline':baseline,'patch':{'note':'checked'}}
+  res=self.p.push([edit])[0]
+  self.assertEqual(res['status'],'ok',res)
+  row=next(x for x in self.ledger(self.plot)['items'] if x['id']==with_name)
+  self.assertEqual((row['note'],row['supplier']['name']),('checked','Ali Traders'),'a phone edit keeps the Paid to typed on the PC')
+
  def test_old_phone_edit_without_note_field_keeps_existing_note(self):
   op=self.p.create(self.home,'Old phone',300,note='Keep this note')
   self.assertEqual(self.p.push([op])[0]['status'],'ok')

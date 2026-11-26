@@ -119,6 +119,19 @@ async function run() {
     await page.getByRole('heading',{name:'Merge complete'}).waitFor();
     assert(await page.getByText('Payable bills already here',{exact:true}).isVisible());
     assert.deepEqual(await api('ledger/'+ledger),adjusted);
+    // 2026-11-26 audit: deleting a bill's payment entry leaves the bill "Needs review"; the message says what that means, once.
+    const final = adjusted.items.find(row=>row.description==='Final cement payment');
+    const del = await fetch(base+'/api/expense/'+final.id,{method:'DELETE',headers:{'X-KB':'1','Content-Type':'application/json'},body:'{}'});
+    assert.ok(del.ok,'delete '+del.status+' '+await del.text());
+    await page.goto(base+'/?view=ledger&id='+ledger);
+    await page.locator('[data-action="ledger-menu"]').click();
+    await page.getByRole('menuitem',{name:'Payables',exact:true}).click();
+    await page.getByRole('button',{name:/Synthetic depot.*INV-21/}).click();
+    await page.locator('#payablesStatus').getByText('Needs review',{exact:true}).waitFor();
+    assert.equal(await page.locator('[data-payable-review]').count(),1,'one plain message');
+    assert.match(await page.locator('[data-payable-review]').innerText(),/changed or deleted\. Cash still counts that payment until this is fixed: use “Correct link” below/);
+    assert.equal(await button('Record payment').count(),0,'no new payment until the link is fixed');
+    await page.screenshot({path:path.join(root,'payable-needs-review.png'),animations:'disabled'});
     assert.deepEqual(errors,[]);
     console.log('PASS Edge Payables UI: unpaid bill, existing and new payments, preview, edit, reversal, correction, and reviewed Merge');
   } finally { await browser.close(); }

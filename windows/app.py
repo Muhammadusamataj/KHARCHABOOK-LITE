@@ -15,7 +15,7 @@ import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,re
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.23'
+VERSION='2.7.24'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -328,6 +328,8 @@ def inspect_backup_file(path,name,password=None):
    import purchase_groups
    pg=purchase_groups.merge_plan(cur,inc,plan.get('_lmap'),plan.get('_expense_map'))
    plan['purchase_groups']={k:v for k,v in pg.items() if k!='add'}|{'new':len(pg['add'])}
+   import merge_extras
+   plan['extras']=merge_extras.plan(cur,inc,plan.get('_lmap'),plan.get('_expense_map'))
   finally:cur.close();inc.close()
  info['file']=name
  tok=pend('restore',dir=str(d),db=str(dbp),info=info)
@@ -1723,7 +1725,7 @@ class Handler(BaseHTTPRequestHandler):
     with cur:
      cur.execute('BEGIN IMMEDIATE')
      plan=backup.plan_merge(cur,inc)   # re-plan under the write lock
-     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True,include_credits=d.get('include_credits') is True,include_cashbank=d.get('include_cashbank') is True,include_bankrecon=d.get('include_bankrecon') is True,include_recurring=d.get('include_recurring') is True,include_purchase_groups=d.get('include_purchase_groups') is True)
+     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True,include_credits=d.get('include_credits') is True,include_cashbank=d.get('include_cashbank') is True,include_bankrecon=d.get('include_bankrecon') is True,include_recurring=d.get('include_recurring') is True,include_purchase_groups=d.get('include_purchase_groups') is True,include_extras=d.get('include_extras') is True)
      if d.get('include_expense_templates') is True:
       templates=expense_templates.merge_plan(cur,inc)
       if templates['add']:

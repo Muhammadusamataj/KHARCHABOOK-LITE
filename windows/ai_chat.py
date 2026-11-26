@@ -21,7 +21,8 @@ GUIDE_WORDS = {'kaise', 'kese', 'kaisay', 'kyun', 'kyu', 'kiyon', 'how', 'why', 
                'should', 'chahiye', 'asset', 'liability', 'journal', 'debit', 'credit', 'depreciation', 'capital', 'equity',
                'double', 'accounting', 'accountant', 'record', 'likhun', 'likhna', 'likhein', 'darj', 'treat', 'difference', 'farq'}
 GUIDE_PHRASES = ('kya hai', 'kya hota', 'what is', 'what are', 'kis head', 'konsa head', 'kaunsa head', 'which head', 'cash ya bank',
-                 'cash or bank', 'asset ya expense', 'asset or expense', 'kahan likh', 'kaha likh', 'where do i', 'where should')
+                 'cash or bank', 'asset ya expense', 'asset or expense', 'kahan likh', 'kaha likh', 'where do i', 'where should',
+                 'kya karun', 'kya karu ', 'kya karoon', 'kya karein', 'what do i do', 'what should i do')
 
 # Built-in accounting guide: short, plain, matching how KharchaBook actually records things. (topic, keywords, text)
 GUIDE = [
@@ -32,7 +33,7 @@ GUIDE = [
     ('cash_bank', ('cash', 'bank', 'paid from', 'jazzcash', 'easypaisa', 'cheque'),
      '“Paid from” says where the money came out of: Cash in hand, or a bank/wallet account. The expense head stays the same; only the money side changes. '
      'KharchaBook records the expense under its head and takes the money out of the account you choose. If you do not choose, the register’s default is used, and Needs Attention reminds you.'),
-    ('advance', ('advance', 'peshgi', 'pehle', 'adhaar', 'udhaar'),
+    ('advance', ('advance', 'peshgi', 'pehle'),
      'An advance to a contractor is money paid before the work is done. Record the payment as usual (head = the work, e.g. Labour) and link it to the contractor in Contractor Agreements as an advance; '
      'the agreement then shows paid / remaining. Money you still owe a supplier is a payable: Payables shows what is left to pay.'),
     ('asset_expense', ('asset', 'expense', 'machine', 'furniture', 'generator', 'depreciation'),
@@ -45,9 +46,37 @@ GUIDE = [
      'Accounts › Trial Balance and Balance Sheet show the result; a wrong posting is fixed with Journal Corrections, which keeps the original.'),
     ('refund', ('refund', 'wapas', 'return', 'adjustment', 'minus'),
      'Money that came back (returned material, a refund) is saved as an Adjustment in the same register: it is subtracted from the total, and the original entry stays as it was.'),
+    # 2026-11-26 audit: more topics, written from the app's own screens.
+    ('payables', ('payable', 'unpaid', 'udhaar', 'adhaar', 'baqi dena', 'owe', 'credit pe', 'part payment'),
+     'Money you still owe a supplier is a payable. In the register open Project Tools › Payables, add the bill (supplier, amount, due date), and use Record payment each time you pay; it shows what is paid and what is left. '
+     'A simple unpaid or part-paid expense can also be marked in the expense form.'),
+    ('receivables', ('receivable', 'customer', 'client', 'invoice', 'lene hain', 'lena hai', 'wasooli', 'buyer'),
+     'Money someone owes you (a buyer or client) is a receivable. Project Tools › Receivables records the invoice and each amount received, and shows what is still due; Credit Notes reduce an invoice.'),
+    ('contractor', ('contractor', 'theka', 'thekedar', 'agreement', 'quote', 'quotation'),
+     'Project Tools › Contractor Agreements keeps each contractor’s agreed amount or rate and the advances and payments linked to it, so you can see paid and remaining. '
+     'Each payment is still saved as a normal expense, with the head for the work (for example Labour).'),
+    ('opening', ('opening', 'shuru', 'pehle se', 'starting balance', 'beech mein', 'middle', 'already spent'),
+     'If you start KharchaBook in the middle of a project, set the register’s opening amount in Edit Register (for a plot it is the plot price), then add new expenses as usual. '
+     'Opening cash, bank and other account balances go in Accounts › Opening Balances, best done with your accountant.'),
+    ('voucher', ('voucher', 'bill number', 'bill no', 'parchi', 'slip', 'multi-line', 'multi line'),
+     'The voucher number is the number on the bill or your own slip; it helps you find the paper later. For one bill with several items use Project Tools › New Multi-line Voucher, and Print Bills (PDF) prints them.'),
+    ('backup', ('backup', 'back up', 'restore', 'new pc', 'naya computer', 'naye computer', 'new computer', 'computer badal', 'format', 'merge', 'data safe'),
+     'KharchaBook makes backups by itself; Settings › Backup & Recovery shows where and when, and can add a second folder such as another drive or Google Drive. '
+     'On a new PC, install KharchaBook and choose Restore: Replace brings back everything, Merge adds a backup into the book that is already open.'),
+    ('phone', ('phone', 'mobile app', 'android', 'sync', 'pair'),
+     'Settings › Phone Access pairs the Android app with this PC once. Entries made on the phone are kept on the phone and arrive here when you sync on the same Wi-Fi; this PC keeps the main copy.'),
+    ('payroll', ('payroll', 'salary', 'tankhwah', 'employee', 'staff', 'mulazim', 'naukar'),
+     'Accounts › Payroll keeps each employee’s monthly salary, payments and advances, and shows what is still due. When you record a payment you can also add it to a register as an expense (ticked by default).'),
+    ('stock', ('stock', 'inventory', 'kitna bacha', 'material left', 'store mein'),
+     'Accounts › Stock Count tracks material in, used and left for each register (for example cement bags). It does not change any money total; the purchase itself is still saved as an expense.'),
+    ('budget', ('budget', 'estimate', 'kitna lagega', 'project picture', 'money received', 'paise aaye', 'funds'),
+     'Project Tools › Project Budget and Head Budgets hold what you plan to spend; Project Report and Project picture compare that with what you have spent. Money received records who gave money for the project.'),
+    ('undo', ('undo', 'delete', 'galti', 'ghalat', 'galat', 'mistake', 'wrong entry', 'recently deleted'),
+     'Every change is kept in History (Project Tools › Change History) and can usually be undone. A deleted entry goes to Recently Deleted on the left, where you can restore it. '
+     'A wrong posting in the accounts is fixed with Journal Corrections, which keeps the original.'),
 ]
 GENERAL_GUIDE = ('KharchaBook records each expense under a head, takes the money from the “Paid from” account, and keeps every change in History. '
-                 'Ask about heads, cash or bank, advances, assets, refunds or the plot price — or ask about your spending, like “steel november”.')
+                 'Ask about heads, cash or bank, advances, money owed, contractors, payroll, stock, budgets, backups, the phone or undoing a mistake — or ask about your spending, like “steel november”.')
 
 
 def route(question):

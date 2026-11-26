@@ -381,7 +381,7 @@ def merge_categories(cur,inc,source='restore'):
   cur.execute('INSERT INTO categories(id,scope,name,parent_id,sort,active,builtin,created_at) VALUES (?,?,?,?,?,?,?,?)',(r['id'],r['scope'],r['name'],parent,r['sort'],r['active'],r['builtin'],r['created_at']));n+=1
  return n
 
-def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_deleted=False,source='restore',conflicts_default='keep',inc_att_root=None,live_att_root=None,include_payables=False,include_accounting=False,include_receivables=False,include_credits=False,include_cashbank=False,include_bankrecon=False,include_recurring=False,include_purchase_groups=False):
+def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_deleted=False,source='restore',conflicts_default='keep',inc_att_root=None,live_att_root=None,include_payables=False,include_accounting=False,include_receivables=False,include_credits=False,include_cashbank=False,include_bankrecon=False,include_recurring=False,include_purchase_groups=False,include_extras=False):
  """conflicts: 'keep' | 'theirs' | {entry_id: 'keep'|'theirs'} (per entry, default keep)."""
  batch='merge-'+uuid.uuid4().hex[:10];full=plan['_full'];lmap=dict(plan['_lmap']);added=0;updated=0;new_regs=0
  cats=merge_categories(cur,inc,source)
@@ -565,9 +565,13 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
    store.set_meta(cur,recurring.KEY,recurring.read(cur)+add)
   recurring_result={'recurring_added':len(add),'recurring_conflicts':len(rec.get('conflicts',[])),
                    'recurring_at_limit':rec.get('at_limit',0),'recurring_unreadable':rec.get('unreadable',False)}
+ extras_result={}
+ if include_extras:   # stock, payroll, money received, project estimates, customer estimates (2026-11-26 audit)
+  import merge_extras
+  extras_result={'extras':merge_extras.plan(cur,inc,lmap,plan.get('_expense_map'),apply=True,batch=batch,source=source)}
  c=plan['counts']
  store.hist(cur,'import','backup',batch,None,f'Merged backup: {new_regs} registers and {added} entries added, {updated} updated'+(f', {att} receipts' if att else ''),batch=batch,source=source)
- return {**payable_result,**accounting_result,**receivables_result,**credits_result,**cashbank_result,**bankrecon_result,**recurring_result,**group_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
+ return {**payable_result,**accounting_result,**receivables_result,**credits_result,**cashbank_result,**bankrecon_result,**recurring_result,**group_result,**extras_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
          'skipped_same':c['same'],'skipped_duplicates':0 if include_duplicates else c['duplicate'],
          'skipped_deleted':0 if include_deleted else c['deleted_here'],'conflicts_kept':kept,'attachments_added':att,'documents_added':docs,'document_conflicts_kept':plan.get('document_conflicts',0)}
 
