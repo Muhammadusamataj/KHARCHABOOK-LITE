@@ -1,3 +1,10 @@
+## Android 1.0.16 and Windows 2.7.24 released - 2026-11-26 (Android sequence 17, Windows sequence 51)
+
+**Released** after a full audit of the source and the running app (`QA/Full-Audit-2026-11-26/AUDIT_REPORT.md`):
+- **Windows 2.7.24** (`windows-v2.7.24`, Setup `eed61501…dba5`): Backup Merge now carries stock, payroll, money received, project estimates and customer estimates (add-only); Tidy up has a Farm head for farm costs; plain message when a bill's payment entry is changed or deleted; 12 more guide topics; the phone feed carries Paid to.
+- **Android 1.0.16** (`android-v1.0.16`, APK `6b83517c…faa0`): shows Paid to typed on Windows and finds it in search.
+Gates 49/49 Edge first run, phone 30/30 + screens 24/24; Sandbox upgrade PASS; public feeds verified.
+
 ## Android 1.0.15 released - 2026-11-26 (Android sequence 16)
 
 **Released** (`android-v1.0.15`, APK `24cf3ee2a11de7c30630b5e82401c67d434ea3173dd685572732648f321d3ca1`): receipt reading on the phone (ML Kit, offline), checked on the real phone; app 47 MB. Public files verified.
