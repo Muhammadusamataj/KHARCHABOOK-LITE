@@ -1,3 +1,8 @@
+## Android 1.0.15 (2026-11-26)
+
+- Receipt photos are read on the phone: after "Take photo" or "Choose file", the app suggests the total, date, shop and bill number ("From the receipt: ... [Use these]"). Google ML Kit text recognition runs inside the app (model bundled, no internet, nothing leaves the phone); the rules are the same as Windows, so both suggest the same values. Nothing is filled until you tap; the photo is attached either way. Settings > Smart entry help switches it off.
+- No change to totals, vouchers, receipts or sync.
+
 ## Android 1.0.14 (2026-11-26)
 
 - Smart entry help on the phone, the same rules as Windows: "Cement 50 bags @1250" is understood and offered as qty x rate = amount (one tap fills it, nothing is applied by itself); a gentle warning when an amount looks like an extra or missing zero compared with past entries for the same item. Works offline on the phone; no AI model and no download. Settings > Smart entry help can switch it off.

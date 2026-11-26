@@ -347,6 +347,35 @@ await t('1.0.14 automatic update check: real signed list only, Home notice, tamp
   assert.equal(await page.locator('#hUpdate').count(), 0, 'clearing the feed clears the notice');
   await page.evaluate(() => { delete window.__kbTestFeedFiles; });
 });
+await t('1.0.15 receipt reading: one message, Use these fills amount/date/Paid to/bill no, read once, unreadable photo is said plainly', async () => {
+  const d = new Date(Date.now() - 2 * 86400000), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0'), yyyy = String(d.getFullYear());
+  const rows = ['ITTEFAQ STEEL & CEMENT', 'Main Bazar, Lahore', 'Bill No: 4521', `Date: ${dd}/${mm}/${yyyy}`, 'Cement 50 bags @1250 62, 500', 'Sub Total 67,000', 'Discount 500', 'GRAND T0TAL Rs 66,500', 'Thank you'];
+  await page.evaluate(words => { window.__kbTestOcrWords = words; window.__kbTestOcrCalls = 0; window.__kbTestOcrGate = new Promise(r => { window.__kbTestOcrGo = r; }); },
+    rows.map((row, i) => ({ t: row, x: 10, y: 20 + i * 40, w: 300, h: 22 })));
+  await page.locator('[data-l]').filter({ hasText: 'Sample Home' }).click(); await page.click('#lAdd'); await page.waitForSelector('#eSave');
+  await page.fill('#d0', 'Steel and cement'); await page.fill('#a0', '60000');
+  await page.click('#eCam'); await page.waitForSelector('#eThumbs .thumb');
+  await page.waitForFunction(() => /Reading the receipt/.test(document.querySelector('#eOcr')?.innerText || ''));
+  await page.evaluate(() => window.__kbTestOcrGo());
+  await page.waitForFunction(() => /From the receipt/.test(document.querySelector('#eOcr')?.innerText || ''));
+  const msg = await text('#eOcr');
+  assert.match(msg, new RegExp(`From the receipt: Rs 66,500 · ${dd}/${mm}/${yyyy} · ITTEFAQ STEEL & CEMENT · Bill 4521 \\(form has Rs 60,000\\)`));
+  assert.equal(await page.locator('#eOcr .kb-assist').count(), 1, 'one message only');
+  await captureBoth('12-entry-receipt-read');
+  await page.click('[data-ocr="use"]'); await page.waitForFunction(() => /filled in/.test(document.querySelector('#eOcr')?.innerText || ''));
+  assert.equal(await page.inputValue('#a0'), '66500'); assert.equal(await page.inputValue('#eDate'), `${yyyy}-${mm}-${dd}`);
+  assert.equal(await page.inputValue('#ePaidTo'), 'ITTEFAQ STEEL & CEMENT'); assert.match(await page.inputValue('#n0'), /Bill no 4521/);
+  await page.click('#eAddLine'); await settle(); await page.click('[data-rm="1"]'); await settle();
+  assert.equal(await page.evaluate(() => window.__kbTestOcrCalls), 1, 'the same photo is read once, however often the form redraws');
+  await page.click('[data-rf="0"]'); await settle();
+  assert.equal((await text('#eOcr')).trim(), '', 'removing the photo removes its message');
+  await page.evaluate(() => { delete window.__kbTestOcrWords; window.__kbTestOcrGate = null; });
+  await page.click('#eCam'); await page.waitForFunction(() => /could not be read/.test(document.querySelector('#eOcr')?.innerText || ''));
+  assert.match(await text('#eOcr'), /The receipt will still be attached/);
+  await page.click('[data-ocr="x"]'); await settle(); assert.equal((await text('#eOcr')).trim(), '');
+  await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
+  await page.click('#lBack'); await page.waitForSelector('#hSet');
+});
 await t('no horizontal overflow on any main screen at phone width', async () => {
   for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
 });
