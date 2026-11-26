@@ -1370,3 +1370,12 @@ td > .ac-empty p { margin:0; }
 .tools-foot{grid-column:1 / -1;display:flex;gap:6px;border-top:1px solid var(--border, rgba(0,0,0,.08));padding-top:5px;margin-top:2px}
 .tools-foot .mi{flex:1}
 @media (max-width:640px){.tools-grid{grid-template-columns:1fr}.tools-foot{flex-direction:column}}
+
+/* AI assistant settings (Phase B) */
+.ai-status:empty{display:none}
+.ai-job{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0;padding:12px 14px;border-radius:10px;background:var(--accent-soft, rgba(11,122,117,.1))}
+.ai-job.err{background:var(--danger-soft, rgba(200,40,40,.1))}
+.ai-job>span{flex:1 1 260px}
+.ai-job .progress{flex:1 1 200px;height:6px;border-radius:3px;background:rgba(0,0,0,.08);overflow:hidden}
+.ai-job .progress i{display:block;height:100%;background:var(--accent, #0b7a75)}
+.ai-warn{color:var(--warn-text, #8a5a00)}

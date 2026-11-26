@@ -15,7 +15,7 @@ const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Mat
    Settings
    ===================================================================== */
 const SECTIONS = [
-  ['general','General',I.gear], ['categories','Categories',I.layers], ['assist','Smart help',I.check], ['backup','Backup & Recovery',I.shield], ['phone','Phone Access',I.phone],
+  ['general','General',I.gear], ['categories','Categories',I.layers], ['assist','Smart help',I.check], ['ai','AI assistant',I.layers], ['backup','Backup & Recovery',I.shield], ['phone','Phone Access',I.phone],
   ['branding','Reports & Branding',I.doc], ['data','Data & History',I.clock], ['updates','Software Updates',I.down], ['about','About',I.info]];
 async function viewSettings(r){
   const p = new URLSearchParams(location.search);
@@ -555,6 +555,92 @@ SECTION.assist = {
       catch(err){ toast({text: err.message, err: true}); }
       btn.disabled = false;
     });
+  }
+};
+
+/* ---------- AI assistant: model manager (AI Phase B) ---------- */
+// One folder chosen once; existing copies are adopted after a fingerprint check; downloads only on click and they
+// resume; nothing is deleted unless the owner says so. One status line, replaced in place (never two messages).
+const gb = n => (n / 1073741824).toFixed(n >= 10 * 1073741824 ? 0 : 1);
+const size = n => n >= 1073741824 ? gb(n) + ' GB' : Math.max(1, Math.round(n / 1048576)) + ' MB';
+SECTION.ai = {
+  timer: 0,
+  async html(){
+    const d = await api('ai/status'); SECTION.ai.data = d;
+    const hw = d.hardware, rec = d.recommended, models = d.items.filter(x => x.kind === 'model'), engine = d.items.find(x => x.kind === 'engine');
+    const recName = rec === 'basic' ? 'Basic — no download (smart help only)' : (models.find(m => m.id === rec) || {}).name + ' model';
+    const busy = d.job.state === 'running';
+    const stateText = x => busy && d.job.id === x.id ? {download: 'Downloading…', check: 'Checking…', speed: 'Testing speed…'}[d.job.kind] || 'Working…' : ({ready: 'Ready — checked', partial: `Paused at ${size(x.partial)} of ${size(x.size)}`, unchecked: 'A file is here — check it before use', folder_missing: 'Folder not found', no_folder: 'Choose the AI folder first', missing: 'Not downloaded'}[x.state] || x.state);
+    const action = x => {
+      if (busy && d.job.id === x.id) return `<button class="btn sm" data-ai-stop>Stop</button>`;
+      if (x.state === 'ready') return `${x.kind === 'model' && engine.state === 'ready' ? `<button class="btn sm" data-ai-speed="${esc(x.id)}" ${busy ? 'disabled' : ''}>Test speed</button>` : ''}<button class="btn sm plain" data-ai-del="${esc(x.id)}" aria-label="Delete ${esc(x.name)}" ${busy ? 'disabled' : ''}>Delete…</button>`;
+      if (x.state === 'unchecked') return `<button class="btn sm" data-ai-dl="${esc(x.id)}" ${busy ? 'disabled' : ''}>Check file</button>`;
+      if (x.state === 'partial') return `<button class="btn sm primary" data-ai-dl="${esc(x.id)}" ${busy ? 'disabled' : ''}>Resume</button>`;
+      if (x.state === 'missing') return `<button class="btn sm ${x.id === rec || x.kind === 'engine' ? 'primary' : ''}" data-ai-dl="${esc(x.id)}" ${busy ? 'disabled' : ''}>Download ${size(x.size)}</button>`;
+      return '';
+    };
+    const row = x => srow(`${esc(x.name)}${x.id === rec ? ' <span class="tag xs">Recommended</span>' : ''}`,
+      `${x.model ? esc(x.model) + ' · ' : ''}${size(x.size)} · ${esc(x.license)} · <span data-ai-state="${esc(x.id)}">${esc(stateText(x))}</span>${x.min_ram_gb && hw.ram_total / 1073741824 + 0.5 < x.min_ram_gb ? ` · <span class="ai-warn">needs ${x.min_ram_gb} GB memory</span>` : ''}${x.about ? `<br><span class="faint">${esc(x.about)}</span>` : ''}`,
+      `<span class="actions">${action(x)}</span>`);
+    const sp = d.speed || {};
+    return group('This PC',
+        srow('Memory', `${gb(hw.ram_total)} GB (${gb(hw.ram_free)} GB free right now)`) +
+        srow('Processor', `${hw.threads} threads`) +
+        srow('Recommended for this PC', esc(recName))) +
+      group('AI folder',
+        srow(d.folder ? esc(d.folder) : 'Not chosen yet',
+          d.folder ? (d.folder_exists ? `${gb(d.folder_free)} GB free. Models stay here through updates and reinstalls.` : '<span class="ai-warn">This folder cannot be found (is the drive connected?). Connect it or choose the folder again — nothing is downloaded again by itself.</span>')
+                   : `Suggested: ${esc(d.suggested_folder)} (the drive with the most free space). Choose once; it never changes by itself.`,
+          `<span class="actions">${d.folder ? '' : `<button class="btn sm primary" data-ai-folder="suggested" ${busy ? 'disabled' : ''}>Use suggested</button>`}<button class="btn sm" data-ai-folder="new" ${busy ? 'disabled' : ''}>Choose folder…</button><button class="btn sm" data-ai-folder="existing" ${busy ? 'disabled' : ''}>Use existing folder…</button>${d.folder && d.folder_exists ? `<button class="btn sm" data-ai-folder="move" ${busy ? 'disabled' : ''}>Move…</button>` : ''}</span>`),
+        'Already have the models (for example copied from another PC)? Choose “Use existing folder”: they are checked and used, not downloaded again.') +
+      group('Engine and models', row(engine) + models.map(row).join(''),
+        'Downloads start only when you click, can be stopped, and continue from where they stopped. Every file is checked against its published fingerprint before use.') +
+      `<div class="ai-status" id="aiStatus" role="status" aria-live="polite">${SECTION.ai.statusHtml(d)}</div>` +
+      (sp.model ? group('Speed test', srow(`${esc((models.find(m => m.id === sp.model) || {}).name || sp.model)}: ${esc(String(sp.tps))} words/sec`,
+        sp.ok ? 'Fast enough on this PC. This model will be used for AI answers.' : `Too slow on this PC. ${sp.suggest === 'basic' ? 'Keep AI answers off; smart help still works.' : 'Try the ' + esc((models.find(m => m.id === sp.suggest) || {}).name || sp.suggest) + ' model.'}`)) : '');
+  },
+  statusHtml(d){
+    const j = d.job || {}, what = {download: 'Downloading', check: 'Checking files', move: 'Moving models', speed: 'Testing speed'}[j.kind] || 'Working';
+    const name = (d.items.find(x => x.id === j.id) || {}).name || '';
+    if (j.state === 'running') {
+      const pct = j.total ? Math.min(100, Math.floor(j.done * 100 / j.total)) : 0;
+      return `<div class="ai-job"><span>${what}${name ? ' ' + esc(name) : ''}${j.total ? ` — ${pct}% (${size(j.done)} of ${size(j.total)})` : '…'}</span><div class="progress"><i style="width:${pct}%"></i></div><button class="btn sm" data-ai-stop>Stop</button></div>`;
+    }
+    if (j.state === 'error') return `<div class="ai-job err"><span>${esc(j.error || 'Something went wrong.')}</span></div>`;
+    if (j.state === 'stopped') return '<div class="ai-job"><span>Stopped. Downloads continue from where they stopped when you click Resume.</span></div>';
+    return '';
+  },
+  async poll(){
+    clearTimeout(SECTION.ai.timer);
+    const tick = async () => {
+      if (!document.querySelector('#aiStatus')) return;              // left the page
+      let d; try { d = await api('ai/status'); } catch(e){ return; }
+      SECTION.ai.data = d;
+      if (d.job.state === 'running') { $('#aiStatus').innerHTML = SECTION.ai.statusHtml(d); SECTION.ai.timer = setTimeout(tick, 700); }
+      else render();                                                   // finished: redraw once with the new states
+    };
+    SECTION.ai.timer = setTimeout(tick, 400);
+  },
+  bind(){
+    const A = SECTION.ai, d = A.data;
+    const post = async (act, body) => { try { await api('ai/' + act, {method: 'POST', body: JSON.stringify(body || {})}); await render(); A.poll(); } catch(e){ toast({text: e.message, err: true}); } };
+    const pick = async title => { try { return (await api('pick-folder', {method:'POST', body: JSON.stringify({title})})).path; } catch(e){ return null; } };
+    $$('[data-ai-folder]').forEach(b => b.onclick = async () => {
+      const mode = b.dataset.aiFolder;
+      if (mode === 'suggested') return post('folder', {path: d.suggested_folder, mode: 'new'});
+      const path = await pick({new: 'Choose the folder for KharchaBook AI models', existing: 'Choose the folder that already has the models', move: 'Choose the new folder for the models'}[mode]);
+      if (path) post('folder', {path, mode});
+    });
+    $$('[data-ai-dl]').forEach(b => b.onclick = () => {
+      const x = d.items.find(i => i.id === b.dataset.aiDl);
+      if (x.state === 'missing' && !confirm(`Download ${x.name} (${size(x.size)}) into ${d.folder}? You can stop it and continue later.`)) return;
+      post('download', {id: x.id});
+    });
+    $$('[data-ai-del]').forEach(b => b.onclick = () => { const x = d.items.find(i => i.id === b.dataset.aiDel); if (confirm(`Delete ${x.name} (${size(x.size)}) from ${d.folder}? You would need to download it again to use it.`)) post('delete', {id: x.id}); });
+    $$('[data-ai-speed]').forEach(b => b.onclick = () => post('speed', {id: b.dataset.aiSpeed}));
+    $('#aiStatus').addEventListener('click', e => { if (e.target.closest('[data-ai-stop]')) post('cancel'); });
+    $$('.settings-group [data-ai-stop]').forEach(b => b.onclick = () => post('cancel'));
+    if (d.job.state === 'running') A.poll();
   }
 };
 
