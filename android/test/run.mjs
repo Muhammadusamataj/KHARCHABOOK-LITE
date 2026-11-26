@@ -23,12 +23,12 @@ const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
 const next = async () => JSON.parse((await lines.next()).value);
 const { port, home: pcHome } = await next();
 const PC = `http://127.0.0.1:${port}`;
-// Build metadata must describe the shipped 1.0.15 build 115. Release builds still pass explicit -P values.
+// Build metadata must describe the shipped 1.0.16 build 116. Release builds still pass explicit -P values.
 const gradle = readFileSync(join(here, '..', 'android', 'app', 'build.gradle'), 'utf8');
-assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '115'\) as Integer\)/, 'default versionCode must be 115');
-assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.15'\)/, 'default versionName must be 1.0.15');
+assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '116'\) as Integer\)/, 'default versionCode must be 116');
+assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.16'\)/, 'default versionName must be 1.0.16');
 const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
-assert.equal(pkg.version, '1.0.15', 'npm package version must match the shipped Android release');
+assert.equal(pkg.version, '1.0.16', 'npm package version must match the shipped Android release');
 const pc = async (method, path, body, raw) => {
   const r = await fetch(PC + path, { method, headers: { 'X-KB': '1', 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...(raw ? { 'X-Filename': raw.name } : {}) }, body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body) });
   const ct = r.headers.get('content-type') || ''; return { status: r.status, data: ct.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
@@ -92,6 +92,16 @@ test('optional note reaches the computer and stays searchable on the phone', asy
   const v = await store.view(home, 'NOTE-MARKER');
   assert.deepEqual(v.items.map(x => x.description), ['SECRET-MARKER groceries']);
   assert.equal(v.items[0].note, 'NOTE-MARKER private\nmemo');
+});
+test('Paid to typed on Windows shows on the phone and is searchable (1.0.16)', async () => {
+  const own = (await pc('POST', '/api/ledgers', { name: 'Paid to check', type: 'general' })).data.id;   // its own register: other tests count Home
+  const made = (await pc('POST', '/api/expenses', { ledger_id: own, date: '2026-11-03', description: 'Gas cylinder', amount: 3200, supplier: { name: 'Ali Gas Agency' } })).data.id;
+  assert.equal((await sync()).ok, true);
+  const row = (await store.view(own)).items.find(x => x.id === made);
+  assert.equal(row.supplier, 'Ali Gas Agency', 'Paid to from the computer is stored on the phone');
+  assert.deepEqual((await store.view(own, 'ali gas')).items.map(x => x.id), [made], 'phone search finds Paid to');
+  await restartPhone();
+  assert.equal((await store.view(own)).items.find(x => x.id === made).supplier, 'Ali Gas Agency', 'kept after a restart');
 });
 test('new phone keeps notes safely when the PC is too old to store them', async () => {
   const register = (await pc('POST','/api/ledgers',{name:'Old PC notes',type:'general'})).data.id;

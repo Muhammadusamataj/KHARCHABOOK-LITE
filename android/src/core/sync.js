@@ -404,7 +404,7 @@ export class SyncEngine {
     for (const old of await this.store.db.query('SELECT id FROM ledgers', [])) if (!ids.includes(old.id)) { st.push(['DELETE FROM rows WHERE ledger_id=?', [old.id]]); st.push(['DELETE FROM ledgers WHERE id=?', [old.id]]); st.push(['DELETE FROM vouchers WHERE ledger_id=?', [old.id]]); }
     for (const [lid, rows] of Object.entries(p.changed || {})) {
       st.push(['DELETE FROM rows WHERE ledger_id=?', [lid]]);
-      rows.forEach((r, i) => st.push(['INSERT OR REPLACE INTO rows(id,ledger_id,seq,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,updated_at,att,revision,rate_basis,note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [r.id, lid, i, r.date, r.voucher || '', r.description, r.category || '', r.subcategory || '', r.qty, r.rate, r.unit || '', r.amount, r.direction, r.created_at, r.updated_at, r.att || 0, r.revision ?? null, r.rate_basis ?? null, r.note || '']]));
+      rows.forEach((r, i) => st.push(['INSERT OR REPLACE INTO rows(id,ledger_id,seq,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,updated_at,att,revision,rate_basis,note,supplier) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [r.id, lid, i, r.date, r.voucher || '', r.description, r.category || '', r.subcategory || '', r.qty, r.rate, r.unit || '', r.amount, r.direction, r.created_at, r.updated_at, r.att || 0, r.revision ?? null, r.rate_basis ?? null, r.note || '', String(r.paid_to || '').slice(0, 150)]]));
     }
     st.push(['DELETE FROM vouchers', []]);
     for (const [lid, list] of Object.entries(p.vouchers || {})) for (const v of list) st.push(['INSERT OR IGNORE INTO vouchers(ledger_id,voucher) VALUES (?,?)', [lid, v]]);
