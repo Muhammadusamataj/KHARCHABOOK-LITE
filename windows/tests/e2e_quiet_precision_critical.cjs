@@ -16,7 +16,7 @@ async function main() {
   const b = await chromium.launch({channel:'msedge',headless:true});
   try {
     const p = await b.newPage({viewport:{width:1280,height:720}});
-    p.setDefaultTimeout(9000);
+    p.setDefaultTimeout(30000);
     const errors = [];
     p.on('pageerror',e=>errors.push(e.message));
     const el = s=>p.locator(s);

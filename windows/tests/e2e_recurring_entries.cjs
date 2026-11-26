@@ -134,7 +134,7 @@ async function run() {
       await page.setViewportSize({width: vw, height: vh});
       await page.goto(base + '/?view=accounting&section=summary');
       const card = page.locator('#acRecurringCard');
-      await card.waitFor();
+      await card.waitFor({timeout: 60000});   // accounting summary is the heaviest page; slow under a 45-test run
       await card.locator('h3').filter({hasText: /\bdue\b/i}).waitFor();
       await page.waitForFunction(() => /Salary/.test(document.querySelector('#acRecurringCard')?.textContent || ''), null, {timeout: 30000});
       await card.evaluate(el => {

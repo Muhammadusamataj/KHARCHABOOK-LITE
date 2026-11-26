@@ -11,11 +11,11 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
+import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.20'
+VERSION='2.7.21'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -164,6 +164,10 @@ SYNC=sync.Engine(load_settings,update_settings,connection,WORK,VERSION,protect,u
 BACKUP=backup.BackupManager(DB,load_settings,update_settings,BACKUPS,VERSION,log,backup_password)
 AUTO=BACKUP   # name used by older code paths
 UPD={'state':'idle','error':None,'release':None,'progress':0,'staged':None,'checked_at':None}
+# AI model manager (Phase B): folder chosen once and kept in settings; downloads only when the owner clicks.
+AI=ai_models.Manager(lambda:load_settings().get('ai') or {},lambda fn:update_settings(lambda s:fn(s.setdefault('ai',{}))),lambda m:log(m))
+CHAT=ai_chat.Chat(AI)   # Phase C: one answer at a time; engine starts on demand, stops when idle and on exit
+import atexit;atexit.register(CHAT.engine.stop)
 
 def update_cfg():
  u={'source':'folder','folder':None,'url':'','channel':'stable','auto_check':True,'auto_download':True,'last_sequence':0,**(load_settings().get('updates') or {})}
@@ -339,7 +343,7 @@ def inspect_backup_file(path,name,password=None):
 # HTTP
 # ---------------------------------------------------------------------------
 PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
-LOCAL_ONLY_PREFIX=('/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/purchase-group','/api/attachments/','/api/receipts/','/api/tidy','/api/funds','/api/project-estimate','/api/monthly-reminder')
+LOCAL_ONLY_PREFIX=('/api/ai/','/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/purchase-group','/api/attachments/','/api/receipts/','/api/tidy','/api/funds','/api/project-estimate','/api/monthly-reminder')
 
 class Handler(BaseHTTPRequestHandler):
  server_version='KharchaBook'
@@ -462,6 +466,7 @@ class Handler(BaseHTTPRequestHandler):
    if r is False:self.error('Not found',404)
   except (BrokenPipeError,ConnectionResetError):return   # client navigated away; do not send a second response
   except store.Invalid as e:self.error(str(e))
+  except ai_models.AIError as e:self.error(str(e))
   except backup.BackupError as e:self.error(str(e))
   except KeyError as e:self.error(str(e).strip("'"),404)
   except (ValueError,TypeError,json.JSONDecodeError) as e:log(f'{method} {p}: {e!r}');self.error('That request wasn’t valid.')
@@ -506,6 +511,8 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/ask/print':   # printable answer: the window's Print / Save as PDF
    with connection() as c:a=ask.answer(c,q.get('q',''));brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME
    return self.send(200,ask.printable(a,brand),'text/html')
+  if p=='/api/ai/status':return self.send(200,AI.status())
+  if p=='/api/ai/answer':return self.send(200,CHAT.get(q.get('id','')))
   if p=='/api/people/names':
    with connection() as c:return self.send(200,{'names':ask.names(c)})
   if p=='/api/funds':   # money received for a register, and what is left (not an accounting posting)
@@ -1659,6 +1666,19 @@ class Handler(BaseHTTPRequestHandler):
   # --- software updates
   if p=='/api/updates/check':
    check_updates(manual=True);return self.send(200,self.update_state())
+  if p.startswith('/api/ai/'):
+   d=self.body();act=p[len('/api/ai/'):]
+   if act=='ask':
+    with connection() as c:return self.send(200,CHAT.ask(c,d.get('q'),bool(d.get('force')),d.get('model') is not False))
+   if act=='stop':CHAT.stop(d.get('id'));return self.send(200,{'ok':True})
+   if act in('folder','delete'):CHAT.engine.stop()   # never keep a model open while its folder or file changes
+   if act=='folder':AI.choose_folder(d.get('path'),d.get('mode') or 'new')
+   elif act=='download':AI.download(str(d.get('id') or ''))
+   elif act=='cancel':AI.cancel()
+   elif act=='delete':AI.delete(str(d.get('id') or ''))
+   elif act=='speed':AI.speed_test(str(d.get('id') or ''))
+   else:return False
+   return self.send(200,AI.status())
   if p=='/api/updates/download':
    if UPD['state'] not in('available','error') or not UPD.get('release'):raise store.Invalid('Check for updates first.')
    threading.Thread(target=download_update,daemon=True).start();return self.send(200,self.update_state())

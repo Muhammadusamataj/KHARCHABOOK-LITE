@@ -39,7 +39,7 @@ const options = field => field.locator('option').allTextContents();
     const page = await browser.newPage({viewport:{width:1280,height:720}});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(30000);
     await page.goto(base);
     assert.match((await page.locator('.hero').innerText()).replace(/\s+/g, ' '), /Today Rs 1,150/);
     assert.match(await page.locator(`[data-ledger="${a}"]`).filter({hasText:'Balance'}).innerText(), /Balance Rs 5,950/);

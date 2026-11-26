@@ -1,3 +1,7 @@
+## Windows 2.7.21 released - 2026-11-26 (sequence 48)
+
+**Released** (`windows-v2.7.21`, Setup `411a331b…8baf`): AI model manager and accounting guide, grouped Project Tools, stable tests (48/48 Edge first run). Sandbox upgrade PASS; public feeds verified. Android 1.0.15 is built and tested; it is published after a real-phone check.
+
 ## Windows 2.7.20 released - 2026-11-26 (sequence 47)
 
 **Released** (`windows-v2.7.20`, Setup `c56b2fd5…2a5e`): updates now download automatically in the background (Settings switch, default on); installing still waits for the owner. All gates passed; Sandbox upgrade PASS; public feeds verified.

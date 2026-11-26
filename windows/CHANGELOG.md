@@ -1,3 +1,9 @@
+## 2.7.21 (sequence 48) - AI assistant and grouped Project Tools
+
+- Settings > AI assistant: checks this PC and recommends a model; one AI folder chosen once; existing model copies are checked and used, never downloaded again; downloads only on click, can be stopped and resumed; nothing is deleted unless you choose Delete.
+- Ask box accounting guide: plain answers to "advance kaise likhun", "cash ya bank?", "asset ya expense"; with a model set up, Enter gives a fuller AI answer (one answer, can be stopped, only the app's own figures). Nothing in your books changes.
+- Project Tools menu grouped into six sections in two columns.
+
 ## 2.7.20 (sequence 47) - Updates download by themselves
 
 - Settings > Software Updates > "Download automatically" (on by default): a found update is downloaded and verified in the background so it is ready to install. Installing still waits for you; your data is backed up first.

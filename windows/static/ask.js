@@ -9,6 +9,41 @@ const day = iso => K.fdate(iso);
 const EXAMPLES = ['steel', 'cement november', 'steel 1 nov se 20 nov', 'head wise', 'is mahine total', 'pichle mahine labour'];
 const qn = n => (Number.isInteger(n) ? n.toLocaleString('en-PK') : String(+Number(n).toFixed(3)));
 let sheetEl = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* AI guide (Phase C). How-to and accounting questions get ONE answer box: the built-in guide while typing, or the
+   AI's fuller answer after Enter when a model is set up. Data questions never reach it. */
+function paintAi(out, a) {
+  const live = a.state === 'starting' || a.state === 'writing';
+  const useModel = !!a.model && !(a.state === 'error' && !a.text);
+  const body = useModel ? (a.text || '') : a.guide;
+  const head = useModel ? 'AI guide · on this PC' : 'Accounting guide';
+  const note = a.state === 'starting' ? '<p class="faint ask-ai-note">Starting the AI on this PC… the first answer can take a few seconds.</p>'
+    : a.state === 'error' ? `<p class="faint ask-ai-note">The AI could not answer (${esc(a.error || 'engine problem')}). The built-in guide is shown instead.</p>`
+    : a.state === 'stopped' ? '<p class="faint ask-ai-note">Stopped.</p>'
+    : !a.model && a.ai_available ? '<p class="faint ask-ai-note">Press Enter for a fuller answer from the AI on this PC.</p>' : '';
+  out.innerHTML = `<div class="ask-ai" data-ai-answer="${esc(a.id)}"><div class="ask-ai-head"><b>${head}</b>${live ? '<button type="button" class="btn sm" data-ai-stop>Stop</button>' : ''}</div>
+    <div class="ask-ai-text">${esc(body).replace(/\n/g, '<br>')}${live ? '<span class="ask-caret" aria-hidden="true"></span>' : ''}</div>
+    ${a.removed ? '<p class="faint ask-ai-note">Some amounts were left out because they did not come from your entries. For exact totals, ask about the item (e.g. “steel november”).</p>' : ''}
+    ${note}<p class="faint ask-ai-note">Guidance only — nothing in your books was changed.</p></div>`;
+  const stop = out.querySelector('[data-ai-stop]');
+  if (stop) stop.onclick = () => K.api('ai/stop', {method: 'POST', body: JSON.stringify({id: a.id})}).catch(() => {});
+}
+
+async function aiAnswer(q, out, my, opts) {
+  let a;
+  try { a = await K.api('ai/ask', {method: 'POST', body: JSON.stringify({q, force: !!opts.force, model: !!opts.model})}); } catch (e) { return false; }
+  if (a.route === 'data' || my !== askNow.seq) return a.route !== 'data';
+  paintAi(out, a);
+  while (a.state === 'starting' || a.state === 'writing') {
+    await sleep(250);
+    if (my !== askNow.seq) { K.api('ai/stop', {method: 'POST', body: JSON.stringify({id: a.id})}).catch(() => {}); return true; }
+    try { a = await K.api('ai/answer?id=' + encodeURIComponent(a.id)); } catch (e) { return true; }
+    if (a.state === 'replaced' || my !== askNow.seq) return true;
+    paintAi(out, a);
+  }
+  return true;
+}
 
 function chips(u) {
   const c = [];
@@ -64,18 +99,24 @@ function examples() {
   return `<div class="ask-examples">${EXAMPLES.map(x => `<button type="button" class="chip ask-ex" data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
 }
 
-async function askNow(input, out, actions) {
+async function askNow(input, out, actions, viaEnter) {
   const q = input.value.trim();
   const my = (askNow.seq = (askNow.seq || 0) + 1);
   const busy = out.parentElement && out.parentElement.querySelector('.ask-loading');
   if (!q) { out.innerHTML = render({kind: 'empty'}); actions.hidden = true; if (busy) busy.hidden = true; return; }
   if (busy) busy.hidden = false;
   out.setAttribute('aria-busy', 'true');
+  if (!K.info.remote && await aiAnswer(q, out, my, {model: !!viaEnter})) {   // a how-to / accounting question: the guide answers
+    if (my === askNow.seq) { actions.hidden = true; out.removeAttribute('aria-busy'); if (busy) busy.hidden = true; }
+    return;
+  }
+  if (my !== askNow.seq) return;
   let a;
   try { a = await K.api('ask?q=' + encodeURIComponent(q)); }
   catch (e) { if (my === askNow.seq) { out.innerHTML = `<p class="ask-explain">${esc(e.message || 'Could not answer right now.')}</p>`; out.removeAttribute('aria-busy'); if (busy) busy.hidden = true; } return; }
   if (my !== askNow.seq) return;                      // a newer question replaced this one: show only the latest answer
   out.innerHTML = render(a);
+  if (a.kind === 'nothing' && !K.info.remote) out.insertAdjacentHTML('beforeend', '<p class="ask-ai-offer"><button type="button" class="btn sm" data-ask-ai>Ask the guide instead</button></p>');
   out.removeAttribute('aria-busy');
   if (busy) busy.hidden = true;
   actions.hidden = !['item', 'heads', 'total'].includes(a.kind) || !a.count;
@@ -94,7 +135,8 @@ function bindAsk(host, input) {
   const out = host.querySelector('.ask-answer'), actions = host.querySelector('.ask-actions');
   let t = 0;
   input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => askNow(input, out, actions), 320); });
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(t); askNow(input, out, actions); } });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(t); askNow(input, out, actions, true); } });
+  out.addEventListener('click', e => { if (e.target.closest('[data-ask-ai]')) { const my = (askNow.seq = (askNow.seq || 0) + 1); actions.hidden = true; aiAnswer(input.value.trim(), out, my, {force: true, model: true}); } });
   host.addEventListener('click', e => { const ex = e.target.closest('[data-ask]'); if (ex) { input.value = ex.dataset.ask; askNow(input, out, actions); input.focus(); } });
   askNow(input, out, actions);
 }

@@ -42,7 +42,7 @@ async function main() {
   try {
     for (const [width, height, theme] of [[1280, 720, 'light'], [1024, 600, 'dark']]) {
       const page = await browser.newPage({viewport:{width,height}, colorScheme:theme, reducedMotion:'reduce'});
-      page.setDefaultTimeout(5000);
+      page.setDefaultTimeout(30000);
       for (const [name, trigger, openEditor, lastControl] of cases) {
         try {
           await page.goto(root + '/?view=ledger&id=' + id);

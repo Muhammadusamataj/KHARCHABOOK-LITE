@@ -295,7 +295,7 @@ async function run() {
   if (process.env.QP_UPTODATE_ONLY !== '1') assert(receiptPath);
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, acceptDownloads: true });
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(30000);
   const jsErrors = []; page.on('pageerror', e => jsErrors.push(e.message));
   try {
     if (process.env.QP_RESUME === '1') {

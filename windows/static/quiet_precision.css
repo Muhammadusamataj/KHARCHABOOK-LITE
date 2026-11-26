@@ -1361,3 +1361,30 @@ td > .ac-empty p { margin:0; }
 .na-pick { display:inline-flex; align-items:center; margin-right:6px; vertical-align:top; padding-top:10px; }
 .na-pick input, .tidy-check-head input[type=checkbox] { width:18px; height:18px; }
 @media (max-width:760px){ .na-bulk .btn, .tidy-check-tools .btn { min-height:44px; } .na-pick input, .tidy-check-head input[type=checkbox] { width:22px; height:22px; } }
+
+/* Project Tools menu: grouped in two columns (2.7.21) */
+.menu:has(.tools-grid){max-width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+.tools-grid{display:grid;grid-template-columns:repeat(2,minmax(250px,1fr));gap:2px 8px}
+.tools-group{padding-bottom:4px}
+.tools-group + .tools-group{border-top:1px solid var(--border, rgba(0,0,0,.08));margin-top:4px;padding-top:2px}
+.tools-foot{grid-column:1 / -1;display:flex;gap:6px;border-top:1px solid var(--border, rgba(0,0,0,.08));padding-top:5px;margin-top:2px}
+.tools-foot .mi{flex:1}
+@media (max-width:640px){.tools-grid{grid-template-columns:1fr}.tools-foot{flex-direction:column}}
+
+/* AI assistant settings (Phase B) */
+.ai-status:empty{display:none}
+.ai-job{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0;padding:12px 14px;border-radius:10px;background:var(--accent-soft, rgba(11,122,117,.1))}
+.ai-job.err{background:var(--danger-soft, rgba(200,40,40,.1))}
+.ai-job>span{flex:1 1 260px}
+.ai-job .progress{flex:1 1 200px;height:6px;border-radius:3px;background:rgba(0,0,0,.08);overflow:hidden}
+.ai-job .progress i{display:block;height:100%;background:var(--accent, #0b7a75)}
+.ai-warn{color:var(--warn-text, #8a5a00)}
+
+/* Ask: AI guide answer (Phase C) - one box */
+.ask-ai{margin-top:10px;padding:14px 16px;border-radius:12px;background:var(--surface-2, rgba(11,122,117,.06));border:1px solid var(--border, rgba(0,0,0,.08))}
+.ask-ai-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.ask-ai-text{line-height:1.55;white-space:normal}
+.ask-ai-note{margin:8px 0 0;font-size:12.5px}
+.ask-caret{display:inline-block;width:7px;height:1em;margin-left:2px;vertical-align:-2px;background:currentColor;opacity:.5;animation:askblink 1s steps(2) infinite}
+@keyframes askblink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.ask-caret{animation:none}}
