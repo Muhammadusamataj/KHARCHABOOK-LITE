@@ -11,8 +11,11 @@ import ask, assist, importer, store
 UNCLEAR = ('Miscellaneous', 'Other', '')
 # Extra everyday words seen in real Pakistani construction / household books, on top of the import keywords.
 EXTRA = [('Material', ['rait', 'ret', 'reti', 'matti', 'mitti', 'termite', 'spray', 'hardware', 'nails', 'keel', 'sariya', 'cement', 'sand',
-                       'crush', 'bajri', 'gera', 'brick', 'eent', 'tiles', 'marble', 'pipe', 'paint', 'wood', 'lakri', 'sanitary']),
-         ('Labour', ['labour', 'labor', 'mazdoor', 'mistri', 'mason', 'plumbing', 'plumber', 'electrician', 'carpenter', 'painter', 'dihari']),
+                       'crush', 'bajri', 'gera', 'brick', 'eent', 'tiles', 'marble', 'pipe', 'paint', 'wood', 'lakri', 'sanitary',
+                       'losan', 'cow feed', 'cows minerals', 'cow minerals', 'cattle feed', 'minerals',
+                       'fertilizer', 'fertiliser', 'site store', 'store items']),
+         ('Labour', ['labour', 'labor', 'mazdoor', 'mistri', 'mason', 'plumbing', 'plumber', 'electrician', 'carpenter', 'painter', 'dihari',
+                     'maali', 'gardener', 'plough']),
          ('Water', ['water', 'pani', 'bouzer', 'bowser', 'tanker']),
          ('Security', ['watchman', 'chowkidar', 'guard', 'security']),
          ('Rent', ['rent']),

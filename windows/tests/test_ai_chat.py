@@ -75,15 +75,55 @@ class Answers(unittest.TestCase):
         self.assertEqual((a['route'], a['state'], a['model'], a['topic']), ('guide', 'done', None, 'advance'))
         self.assertIn('Contractor Agreements', a['guide'])
 
-    def test_model_answer_streams_keeps_facts_and_removes_invented_amounts(self):
-        eng = FakeEngine(); chat = Ready(manager=None, engine=eng, streamer=streamer(['Steel ', 'total ', 'Rs 245,000', ' hai; ', 'labour 777,000 bhi.']))
-        a = chat.ask(self.c, 'steel ka kharcha kaise samjhun')
+    def test_model_explains_the_help_note_and_keeps_only_amounts_the_user_typed(self):
+        # Real hardware (2.7.23): given the book's figures, the model misused them; it now gets only the help note.
+        eng = FakeEngine(); chat = Ready(manager=None, engine=eng, streamer=streamer(['A generator ', 'of 85,000 ', 'is kept for years; ', 'maybe 12,500 more.']))
+        a = chat.ask(self.c, 'generator 85000 ka liya, asset ya expense?')
         self.assertEqual(a['state'], 'starting')
         done = until(lambda: (lambda x: x if x['state'] == 'done' else None)(chat.get(a['id'])))
-        self.assertIn('Rs 245,000', done['text']); self.assertNotIn('777,000', done['text']); self.assertEqual(done['removed'], 1)
+        self.assertIn('85,000', done['text'], 'an amount the user typed stays')
+        self.assertNotIn('12,500', done['text']); self.assertEqual(done['removed'], 1)
         sysmsg = chat.streamer.messages[0]['content']
-        self.assertIn('"total_spent": 245000', sysmsg, 'the model is given the app\'s own figures')
-        self.assertIn('never state an amount', sysmsg)
+        self.assertIn('HELP NOTE: ' + a['guide'], sysmsg)
+        self.assertIn('ONLY in simple English', sysmsg); self.assertIn('Do not add rules, numbers or amounts', sysmsg)
+        self.assertNotIn('245000', sysmsg, 'the book\'s figures are not given to the model')
+
+    def test_answer_in_another_script_is_stopped_and_the_guide_is_shown(self):
+        # Real hardware (2.7.21 + Phi-3.5): Roman Urdu questions got answers mixing Urdu and Hindi script.
+        for pieces in (['Advance ka ', 'invent karna, ', 'ایک سزار ', 'more ', 'words'], ['Labour head ', 'पर ', 'more']):
+            chat = Ready(manager=None, engine=FakeEngine(), streamer=streamer(pieces))
+            a = chat.ask(self.c, 'advance kaise likhun')
+            st = until(lambda: (lambda x: x if x['state'] in ('done', 'error') else None)(chat.get(a['id'])))
+            self.assertEqual((st['state'], st['error'], st['text']), ('error', 'its answer was not clear', ''), pieces)
+            self.assertIn('Contractor Agreements', st['guide'], 'the built-in guide answer stays')
+
+    def test_long_answer_stops_after_three_sentences(self):
+        # Real hardware: asked for 2-3 sentences, the model rambled on for a paragraph.
+        seen = []
+        pieces = ['Pay Rs. 500 ', 'from Cash. ', 'The head stays ', 'the same. ', 'Only the money side changes. ', 'If unsure, ', 'ask me again. ', 'More text. '] + ['x '] * 50
+        def run(base, msgs, stop, on):
+            for p in pieces:
+                if stop.is_set(): return
+                seen.append(p); on(p)
+        chat = Ready(manager=None, engine=FakeEngine(), streamer=run)
+        a = chat.ask(self.c, 'cash ya bank?')
+        st = until(lambda: (lambda x: x if x['state'] in ('done', 'error', 'stopped') else None)(chat.get(a['id'])))
+        self.assertEqual(st['state'], 'done')
+        self.assertEqual(st['text'], 'Pay [amount not checked] from Cash. The head stays the same. Only the money side changes.')
+        self.assertLess(len(seen), 10, 'the stream stops once three sentences are written')
+
+    def test_answer_that_repeats_itself_is_stopped(self):
+        seen = []
+        def run(base, msgs, stop, on):
+            for _ in range(200):
+                if stop.is_set(): return
+                seen.append(1); on('kharcha khanaan urdu se ')
+        chat = Ready(manager=None, engine=FakeEngine(), streamer=run)
+        a = chat.ask(self.c, 'generator asset ya expense')
+        st = until(lambda: (lambda x: x if x['state'] in ('done', 'error') else None)(chat.get(a['id'])))
+        self.assertEqual((st['state'], st['text']), ('error', ''))
+        self.assertLess(len(seen), 20, 'the stream is stopped early, not run to the end')
+        self.assertFalse(ai_chat.looping('Record the advance as usual, then link it to the contractor in Contractor Agreements as an advance; the agreement shows what is paid and what remains.'))
 
     def test_a_new_question_replaces_the_old_answer_and_stop_works(self):
         chat = Ready(manager=None, engine=FakeEngine(), streamer=streamer(['word '] * 200, delay=0.02))

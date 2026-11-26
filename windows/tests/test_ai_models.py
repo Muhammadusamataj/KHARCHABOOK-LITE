@@ -117,6 +117,7 @@ class AIModels(unittest.TestCase):
 
     def test_rule4_interrupted_download_resumes_with_range(self):
         folder = self.tmp / 'dl'; m = self.mgr(); m.choose_folder(str(folder))
+        m.download('eng-1'); wait(m)                                 # engine first, so only the model download is cut
         self.srv.cut_after = 1024 * 1024 + 5
         m.download('small'); j = wait(m)
         self.assertEqual(j['state'], 'error'); self.assertIn('Resume', j['error'])
@@ -183,6 +184,35 @@ class AIModels(unittest.TestCase):
         gate.set(); j = wait(m)
         self.assertEqual(j['result']['suggest'], 'basic', 'too slow for the smallest model: AI off suggested')
         self.assertFalse(self.settings['speed']['ok'])
+
+    def test_model_download_brings_the_engine_it_needs(self):
+        # Found on the owner's PC (2.7.21): the model was downloaded, but not the separate engine, so the AI could not run.
+        folder = self.tmp / 'g'; m = self.mgr(); m.choose_folder(str(folder))
+        m.download('medium'); self.assertEqual(wait(m)['state'], 'done')
+        self.assertEqual([h[0] for h in self.srv.hits], ['e.zip', 'm.gguf'], 'engine first, then the model, in one click')
+        self.assertEqual((self.state(m, 'eng-1')['state'], self.state(m, 'medium')['state']), ('ready', 'ready'))
+        self.assertTrue(m.engine_path())
+        m.download('small'); wait(m)
+        self.assertEqual([h[0] for h in self.srv.hits], ['e.zip', 'm.gguf', 's.gguf'], 'the engine is never downloaded twice')
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows job objects')
+    def test_engine_never_outlives_the_app(self):
+        # Found on real hardware: the app quits with os._exit, so llama-server stayed in memory (5.4 GB) after it ended.
+        import subprocess
+        pidfile = self.tmp / 'engine.pid'
+        app = (f"import os, subprocess, sys, time; sys.path.insert(0, {str(Path(ai_models.__file__).parent)!r}); import ai_models\n"
+               f"p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+               f"assert ai_models.bind_to_app(p)\n"
+               f"open({str(pidfile)!r}, 'w').write(str(p.pid)); time.sleep(0.3); os._exit(0)\n")
+        subprocess.run([sys.executable, '-c', app], timeout=30, check=True)
+        pid = int(pidfile.read_text())
+        end = time.time() + 10
+        while time.time() < end:
+            alive = subprocess.run(['tasklist', '/FI', f'PID eq {pid}', '/NH'], capture_output=True, text=True).stdout
+            if str(pid) not in alive:
+                break
+            time.sleep(0.2)
+        self.assertNotIn(str(pid), alive, 'the engine process ended together with the app')
 
     def test_speed_ok_makes_model_active(self):
         folder = self.tmp / 'f'; m = self.mgr(); m.choose_folder(str(folder)); m.download('medium'); wait(m)
