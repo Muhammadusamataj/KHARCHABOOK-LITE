@@ -1379,3 +1379,12 @@ td > .ac-empty p { margin:0; }
 .ai-job .progress{flex:1 1 200px;height:6px;border-radius:3px;background:rgba(0,0,0,.08);overflow:hidden}
 .ai-job .progress i{display:block;height:100%;background:var(--accent, #0b7a75)}
 .ai-warn{color:var(--warn-text, #8a5a00)}
+
+/* Ask: AI guide answer (Phase C) - one box */
+.ask-ai{margin-top:10px;padding:14px 16px;border-radius:12px;background:var(--surface-2, rgba(11,122,117,.06));border:1px solid var(--border, rgba(0,0,0,.08))}
+.ask-ai-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.ask-ai-text{line-height:1.55;white-space:normal}
+.ask-ai-note{margin:8px 0 0;font-size:12.5px}
+.ask-caret{display:inline-block;width:7px;height:1em;margin-left:2px;vertical-align:-2px;background:currentColor;opacity:.5;animation:askblink 1s steps(2) infinite}
+@keyframes askblink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.ask-caret{animation:none}}

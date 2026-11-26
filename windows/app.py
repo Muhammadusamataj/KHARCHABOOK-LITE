@@ -11,7 +11,7 @@ from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
 from contextlib import closing
-import ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
+import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
@@ -166,6 +166,8 @@ AUTO=BACKUP   # name used by older code paths
 UPD={'state':'idle','error':None,'release':None,'progress':0,'staged':None,'checked_at':None}
 # AI model manager (Phase B): folder chosen once and kept in settings; downloads only when the owner clicks.
 AI=ai_models.Manager(lambda:load_settings().get('ai') or {},lambda fn:update_settings(lambda s:fn(s.setdefault('ai',{}))),lambda m:log(m))
+CHAT=ai_chat.Chat(AI)   # Phase C: one answer at a time; engine starts on demand, stops when idle and on exit
+import atexit;atexit.register(CHAT.engine.stop)
 
 def update_cfg():
  u={'source':'folder','folder':None,'url':'','channel':'stable','auto_check':True,'auto_download':True,'last_sequence':0,**(load_settings().get('updates') or {})}
@@ -510,6 +512,7 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:a=ask.answer(c,q.get('q',''));brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME
    return self.send(200,ask.printable(a,brand),'text/html')
   if p=='/api/ai/status':return self.send(200,AI.status())
+  if p=='/api/ai/answer':return self.send(200,CHAT.get(q.get('id','')))
   if p=='/api/people/names':
    with connection() as c:return self.send(200,{'names':ask.names(c)})
   if p=='/api/funds':   # money received for a register, and what is left (not an accounting posting)
@@ -1665,6 +1668,10 @@ class Handler(BaseHTTPRequestHandler):
    check_updates(manual=True);return self.send(200,self.update_state())
   if p.startswith('/api/ai/'):
    d=self.body();act=p[len('/api/ai/'):]
+   if act=='ask':
+    with connection() as c:return self.send(200,CHAT.ask(c,d.get('q'),bool(d.get('force')),d.get('model') is not False))
+   if act=='stop':CHAT.stop(d.get('id'));return self.send(200,{'ok':True})
+   if act in('folder','delete'):CHAT.engine.stop()   # never keep a model open while its folder or file changes
    if act=='folder':AI.choose_folder(d.get('path'),d.get('mode') or 'new')
    elif act=='download':AI.download(str(d.get('id') or ''))
    elif act=='cancel':AI.cancel()
