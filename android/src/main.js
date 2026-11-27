@@ -9,7 +9,7 @@ import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFact
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
 import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
 import { openDb, http, files, takePhoto, scanQr, discoverPairing, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
-import { unzipSync } from 'fflate';
+import { readZipEntries, zipName } from './core/zipread.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,9 +24,11 @@ const I = {
 let store, engine, info = { version: '0', build: 0 }, route = { name: 'home' }, lastAuto = 0, previewGeneration = 0, previewObjectUrl = null;
 
 function toast(text, bad) { const t = $('#toast'); t.innerHTML = `<div class="${bad ? 'bad' : ''}">${esc(text)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => { t.innerHTML = ''; }, bad ? 5000 : 2600); }
-function sheet(html) { if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } const l = $('#layer'); l.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; l.onclick = e => { if (e.target === l || e.target.closest('[data-close]')) closeSheet(); }; return l.firstChild; }
-function closeSheet() { if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
-function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); $('#cfYes', s).onclick = () => { closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
+let pendingAnswer = null;   // 1.0.17: a question closed with Back or by another sheet answers "no"
+const answerNo = () => { if (pendingAnswer) { const r = pendingAnswer; pendingAnswer = null; r(false); } };
+function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } const l = $('#layer'); l.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; l.onclick = e => { if (e.target === l || e.target.closest('[data-close]')) closeSheet(); }; return l.firstChild; }
+function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
+function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
 const go = (name, p = {}) => { route = { name, ...p }; render(); window.scrollTo(0, 0); };
 async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
@@ -610,7 +612,7 @@ async function detail(id, r, led) {
     ${mayEdit ? '<button class="btn" id="dCommittedEdit">Edit</button>' : ''}
     ${r.confirmed && !queued ? '<button class="btn" id="dAddShared">Add to Shared Bill</button>' : ''}
     <div class="row-btns">${can ? '<button class="btn" id="dEdit">Edit</button><button class="btn danger" id="dDel">Delete</button>' : ''}
-    ${mine && led.type === 'plot' && !mine.voucher && !mine.voucher_new && !['discarded', 'deleted_pc', 'conflict'].includes(mine.status) ? '<button class="btn" id="dV">Give voucher number</button>' : ''}
+    ${mine && led.type === 'plot' && !mine.voucher && !mine.voucher_new && !['discarded', 'deleted_pc', 'conflict', 'missing'].includes(mine.status) ? '<button class="btn" id="dV">Give voucher number</button>' : ''}
     ${mine && mine.status === 'missing' ? '<button class="btn primary" id="dResend">Send again</button>' : ''}${mine && ['missing', 'conflict'].includes(mine.status) ? '<button class="btn danger" id="dDiscard">Remove from phone</button>' : ''}
     <button class="btn" data-close style="margin-left:auto">Close</button></div></div>`);
   $('#dPcFiles',s)?.addEventListener('click', () => openComputerFiles(led.id,id));
@@ -626,7 +628,7 @@ async function detail(id, r, led) {
     const status=$('#dReceiptStatus',s); status.textContent='Saving receipt…';
     try {
       const additions=await makeFiles(); if(!additions.length){status.textContent='';return;}
-      await store.addFiles(id,additions);
+      try { await store.addFiles(id,additions); } catch(err) { for (const a of additions) await files.remove(a.path).catch(() => {}); throw err; }   // 1.0.17: no unused file
       closeSheet(); await render(); toast('Receipt saved on phone and queued for Windows'); syncNow(false);
     } catch(err){ status.textContent=/cancel/i.test(err.message||'') ? '' : (err.message || String(err)); }
     finally { attaching=false; }
@@ -676,6 +678,8 @@ async function Entry() {
   function blank() { return { description: '', note: '', category: neutral, subcategory: '', qty: '', unit: '', rate: '', amount: '', direction: 'expense', manual: false }; }
   st.acceptedAmounts ??= new Set();
   st.paidTo ??= editing && !route.committed ? (editing.supplier || '') : '';
+  const snapForm = () => JSON.stringify([st.date, st.voucher, st.paidTo, st.lines.map(l => ['description', 'note', 'category', 'subcategory', 'qty', 'unit', 'rate', 'rate_basis', 'amount', 'direction'].map(k => l[k] ?? ''))]);
+  st.initial ??= snapForm();   // 1.0.17: what the form held when it opened, so changes to an entry are not lost without asking
   // ---- receipt reading (1.0.15). One slot, drawn from st.ocr, so a redraw never shows it twice or reads again.
   const ocrX = '<button type="button" class="icon-btn sm" data-ocr="x" aria-label="Dismiss">×</button>';
   const ocrHtml = () => {
@@ -725,7 +729,7 @@ async function Entry() {
     h.textContent = !v ? 'Saved without a number and marked “voucher number pending”. Give it a number later; it is never invented for you.' : free.includes(v) ? 'Reserved for this phone by the computer — safe to write on the bill.' : 'Not one of this phone’s reserved numbers. Use it only if the bill already has this number.'; };
   hint();
   const leave = async () => { for (const f of st.files) await files.remove(f.path).catch(() => {}); route.form = null; go('ledger', { id: led.id }); };
-  $('#eBack').onclick = async () => { const dirty = st.files.length || st.paidTo || st.lines.some(l => l.description || l.amount); if (dirty && (!editing || st.files.length) && !await confirmSheet('Discard unsaved changes?', 'New receipts and changes in this form will not be saved.', 'Discard', true)) return; leave(); };
+  $('#eBack').onclick = async () => { const dirty = editing ? (st.files.length || snapForm() !== st.initial) : (st.files.length || st.paidTo || st.lines.some(l => l.description || l.amount)); if (dirty && !await confirmSheet('Discard unsaved changes?', 'New receipts and changes in this form will not be saved.', 'Discard', true)) return; leave(); };
   $('#eCancel').onclick = $('#eBack').onclick;
   $('#eDate').onchange = e => { st.date = e.target.value; };
   $('#ePaidTo')?.addEventListener('input', e => { st.paidTo = e.target.value; });
@@ -736,7 +740,7 @@ async function Entry() {
     if (f === 'description') { const s = sugg.find(x => x.description === ln.description); if (s) { if (s.category) ln.category = s.category; ln.subcategory = s.subcategory || ''; if (!ln.unit && s.unit) ln.unit = s.unit; if (!ln.rate && s.rate != null) ln.rate = s.rate; render(); setTimeout(() => $(`#q${i}`)?.focus(), 0); return; } }
     if (f === 'category') { ln.subcategory = ''; render(); return; }
     if(f==='rate_basis' || ((f==='qty'||f==='rate') && editing && ln.rate_basis!=null && ln.rate_basis!==''))ln.manual=false;
-    if (['qty','rate','rate_basis'].includes(f) && !ln.manual && ln.rate !== '' && ln.rate != null) { try {ln.amount=String(purchaseGross(Number(ln.qty)||1,ln.rate,ln.rate_basis)); $(`#a${i}`).value=ln.amount; $('#eErr').textContent='';}catch(err){ln.amount='';$(`#a${i}`).value='';$('#eErr').textContent=err.message;} }
+    if (['qty','rate','rate_basis'].includes(f) && !ln.manual && ln.rate !== '' && ln.rate != null) { try {const q = ln.qty === '' || ln.qty == null ? 1 : Number(ln.qty); if (!(q > 0)) throw new Error('Quantity must be more than zero.'); ln.amount=String(purchaseGross(q,ln.rate,ln.rate_basis)); $(`#a${i}`).value=ln.amount; $('#eErr').textContent='';}catch(err){ln.amount='';$(`#a${i}`).value='';$('#eErr').textContent=err.message;} }
     $('#eTot').textContent = money(total());
     if (['description','amount','qty','rate','rate_basis'].includes(f)) helpLater(i);
   });
@@ -783,7 +787,7 @@ async function Entry() {
   // Save is held back while a receipt is still being copied and hashed, so an entry can never be saved without it.
   const busy = on => { st.busy = Math.max(0, (st.busy || 0) + (on ? 1 : -1)); const b = $('#eSave'); if (b) b.disabled = st.busy > 0; };
   if (st.busy) $('#eSave').disabled = true;
-  const addFile = async fn => { busy(true); try { st.files.push(await fn()); } catch (e) { if (!/cancel/i.test(e.message || '')) toast(e.message || String(e), true); } finally { busy(false); if (route.name === 'entry') render(); } };
+  const addFile = async fn => { busy(true); try { const kept = await fn(); if (route.form !== st || route.name !== 'entry') { await files.remove(kept.path).catch(() => {}); return; } st.files.push(kept); } catch (e) { if (!/cancel/i.test(e.message || '')) toast(e.message || String(e), true); } finally { busy(false); if (route.name === 'entry') render(); } };   // 1.0.17: a photo finished after the form was left is not kept
   $('#eCam')?.addEventListener('click', () => addFile(takePhoto));
   $('#eFile')?.addEventListener('click', () => { const p = $('#pick'); p.value = ''; p.onchange = async () => { for (const f of p.files) await addFile(async () => files.keep(new Uint8Array(await f.arrayBuffer()), f.name)); }; p.click(); });
   const paintOcr = () => { if (route.form === st && route.name === 'entry') { const el = $('#eOcr'); if (el) el.innerHTML = ocrHtml(); } };
@@ -936,8 +940,9 @@ async function Settings() {
     finally { button.disabled = false; }
   };
   if (settingsRoute.startDownload) { settingsRoute.startDownload = false; $('#uOnline').click(); }
-  $('#uFile').onclick = () => { const p = $('#pickZip'); p.value = ''; p.onchange = async () => { const f = p.files[0]; if (!f) return; try { say('Reading the update file…'); const z = unzipSync(new Uint8Array(await f.arrayBuffer())); const find = n => { const k = Object.keys(z).find(x => x === n || x.endsWith('/' + n)); return k ? z[k] : null; };
-      await offerUpdate(find(MANIFEST), find(SIGNATURE), async rel => find(rel.apk), say); } catch (e) { say(e.message || String(e), true); } }; p.click(); };
+  $('#uFile').onclick = () => { const p = $('#pickZip'); p.value = ''; p.onchange = async () => { const f = p.files[0]; if (!f) return; try { say('Reading the update file…'); const pick = (z, n) => { const k = Object.keys(z).find(zipName(n)); return k ? z[k] : null; };   // 1.0.17: only the needed files are read, never the whole ZIP
+      const head = await readZipEntries(f, n => zipName(MANIFEST)(n) || zipName(SIGNATURE)(n)); const find = n => pick(head, n);
+      await offerUpdate(find(MANIFEST), find(SIGNATURE), async rel => { say('Reading the app from the update file…'); return pick(await readZipEntries(f, zipName(rel.apk)), rel.apk); }, say); } catch (e) { say(e.message || String(e), true); } }; p.click(); };
   $('#uPc').onclick = async () => { try { say('Asking the computer…'); const m = await engine.call('apk_manifest'); if (!m.available) return say('The computer has no Android update files. Put the extracted update folder in its “AndroidUpdates” data folder.');
       await offerUpdate(unb64(m.manifest), unb64(m.sig), async rel => { const name = rel.apk, path = `update/${name}`, first = await engine.call('apk_chunk', { apk: name, index: 0 });
         // Each chunk is appended to the file as it arrives, so the whole APK is never held in memory.
@@ -980,6 +985,8 @@ async function offerUpdate(manifest, sig, getApk, say, online = false) {
 // GitHub feed is set and Settings › Check automatically is on. The list must pass the same signature, package and
 // sequence checks as a manual check. Nothing is downloaded or installed here.
 const rememberUpdate = rel => store.setMeta('update_available', rel ? { version: rel.version, version_code: rel.version_code, size: rel.size } : null);
+// Android's Back button (a named function so the screen tests can press it too).
+function androidBack() { if ($('#layer').firstChild) return closeSheet(); if (route.name === 'entry') return $('#eBack')?.click(); if (route.name !== 'home') return go(route.name === 'ledger' || route.name === 'settings' ? 'home' : 'home'); App.minimizeApp(); }
 async function knownUpdate() {
   const u = await store.meta('update_available', null);
   return u && Number(u.version_code) > Number(info.build || 0) ? u : null;   // already installed -> nothing to show
@@ -1008,9 +1015,9 @@ async function autoUpdateCheck(now = false) {
     engine = new SyncEngine({ store, http, files, appVersion: info.version, deviceName: 'Android phone', onChange: refreshBar });
     // USB acceptance harness only. Enabled by the debug test package after an explicit
     // session flag; normal launches (including release builds) never create this object.
-    if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml, readReceiptText, receiptSuggestions, rowsFromWords };
+    if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml, back: androidBack, readReceiptText, receiptSuggestions, rowsFromWords };
     window.addEventListener('error', e => toast(e.message || 'Something went wrong', true));
-    App.addListener('resume', () => { autoSync(); autoUpdateCheck(); }); App.addListener('backButton', () => { if ($('#layer').firstChild) return closeSheet(); if (route.name === 'entry') return $('#eBack')?.click(); if (route.name !== 'home') return go(route.name === 'ledger' || route.name === 'settings' ? 'home' : 'home'); App.minimizeApp(); });
+    App.addListener('resume', () => { autoSync(); autoUpdateCheck(); }); App.addListener('backButton', androidBack);
     setInterval(() => { if (!document.hidden) autoSync(); }, 60000);
     await render(); autoSync(); autoUpdateCheck();
   } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">KharchaBook could not open its data on this phone: ${esc(e.message || e)}</div></div>`; }

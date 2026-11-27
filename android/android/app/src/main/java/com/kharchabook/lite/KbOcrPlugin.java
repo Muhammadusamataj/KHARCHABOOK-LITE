@@ -12,6 +12,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
@@ -51,6 +52,7 @@ public class KbOcrPlugin extends Plugin {
             long started = SystemClock.elapsedRealtime();
             Bitmap bitmap = null;
             TextRecognizer recognizer = null;
+            Task<Text> task = null;
             try {
                 BitmapFactory.Options bounds = new BitmapFactory.Options();
                 bounds.inJustDecodeBounds = true;
@@ -67,7 +69,8 @@ public class KbOcrPlugin extends Plugin {
                     rotation = o == ExifInterface.ORIENTATION_ROTATE_90 ? 90 : o == ExifInterface.ORIENTATION_ROTATE_180 ? 180 : o == ExifInterface.ORIENTATION_ROTATE_270 ? 270 : 0;
                 } catch (Exception ignored) { }
                 recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-                Text text = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, rotation)), 40, TimeUnit.SECONDS);
+                task = recognizer.process(InputImage.fromBitmap(bitmap, rotation));
+                Text text = Tasks.await(task, 40, TimeUnit.SECONDS);
                 JSArray words = new JSArray();
                 for (Text.TextBlock block : text.getTextBlocks()) {
                     for (Text.Line line : block.getLines()) {
@@ -91,8 +94,12 @@ public class KbOcrPlugin extends Plugin {
             } catch (Throwable e) {
                 call.reject("This photo could not be read.");
             } finally {
-                if (recognizer != null) recognizer.close();
-                if (bitmap != null) bitmap.recycle();
+                final TextRecognizer usedRecognizer = recognizer;
+                final Bitmap usedBitmap = bitmap;
+                Runnable release = () -> { if (usedRecognizer != null) usedRecognizer.close(); if (usedBitmap != null) usedBitmap.recycle(); };
+                // 1.0.17: if reading timed out, ML Kit may still be using the picture; free it only after that work ends.
+                if (task != null && !task.isComplete()) task.addOnCompleteListener(done -> release.run());
+                else release.run();
             }
         });
     }
