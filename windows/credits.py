@@ -143,6 +143,9 @@ def create(conn, ledger_id, data, source='desktop'):
                  'income_account_id,created_at) VALUES (:id,:ledger_id,:party,:reference,:description,'
                  ':credit_date,:amount,:income_account_id,:created_at)', credit)
     if data.get('party_id'):
+        linked, state = accounting.party_from_text(conn, credit['party'], create_proposal=False)
+        if state == 'reviewed' and linked and linked != data['party_id']:   # never move an already-reviewed name's history silently
+            raise store.Invalid('This name is already linked to another party. Change the link in Accounts › Party Master first.')
         accounting.link_party(conn, {'source_value': credit['party'], 'party_id': data['party_id']}, source)
     if credit['income_account_id']:
         accounting.review_mapping(conn, {'source_kind': 'credit', 'scope': ledger_id,

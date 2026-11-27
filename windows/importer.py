@@ -87,7 +87,11 @@ def read_table(path,filename,sheet=None):
    except UnicodeDecodeError:continue
   try:dialect=csv.Sniffer().sniff(text[:4096],delimiters=',;\t')
   except Exception:dialect=csv.excel
-  return [r for r in csv.reader(io.StringIO(text),dialect)],['CSV']
+  out=[];cells=0
+  for r in csv.reader(io.StringIO(text),dialect):
+   out.append(r);cells+=len(r)
+   if len(out)>100_000 or cells>2_000_000:raise store.Invalid('This file is too large (100,000 rows or 2 million cells at most).')
+  return out,['CSV']
  raise store.Invalid('Please choose an Excel (.xlsx) or CSV file.')
 
 def detect(rows):
@@ -175,9 +179,11 @@ def parse_amount(v):
  if v is None or v=='' or isinstance(v,bool):return None
  if isinstance(v,(int,float)):
   return float(v) if math.isfinite(v) else None
- s=str(v).strip();neg=s.startswith('(') and s.endswith(')')
+ s=re.sub(r'/-$','',str(v).strip()).strip();neg=s.startswith('(') and s.endswith(')')
+ if neg:s=s[1:-1].strip()                     # (1,200) and (Rs 1,200) are negative amounts
  s=re.sub(r'(?i)^\s*(?:rs\.?|pkr)\s*','',s).strip()
- s=re.sub(r'/-$','',s).strip().strip('()').strip()
+ s=re.sub(r'/-$','',s).strip()
+ if neg and s.startswith('-'):return None     # (-100) is not guessed
  # Commas must be genuine thousands separators; never turn 1,2 into 12.
  if not re.fullmatch(r'-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?',s):return None
  try:n=float(s.replace(',',''))

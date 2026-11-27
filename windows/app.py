@@ -15,7 +15,7 @@ import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,re
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.25'
+VERSION='2.7.26'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -345,7 +345,7 @@ def inspect_backup_file(path,name,password=None):
 # HTTP
 # ---------------------------------------------------------------------------
 PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
-LOCAL_ONLY_PREFIX=('/api/ai/','/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/purchase-group','/api/attachments/','/api/receipts/','/api/tidy','/api/funds','/api/project-estimate','/api/monthly-reminder')
+LOCAL_ONLY_PREFIX=('/api/ai/','/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/purchase-group','/api/attachments/','/api/receipts/','/api/tidy','/api/funds','/api/project-estimate','/api/monthly-reminder','/api/import/','/api/inventory','/api/payroll')
 
 class Handler(BaseHTTPRequestHandler):
  server_version='KharchaBook'
@@ -373,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
  def error(self,msg,code=400,**extra):self.send(code,{'error':msg,**extra})
  def body(self,limit=2_000_000):
   n=int(self.headers.get('Content-Length','0') or 0)
-  if n>limit:raise store.Invalid('Request too large.')
+  if n<0 or n>limit:raise store.Invalid('Request too large.')
   return json.loads(self.rfile.read(n) or b'{}')
  def upload(self,limit=None):
   n=int(self.headers.get('Content-Length','0') or 0)
@@ -409,7 +409,8 @@ class Handler(BaseHTTPRequestHandler):
   return None
  # -- security gate: Host (DNS-rebinding), CSRF, phone sign-in, local-only actions
  def gate(self,path):
-  host=(self.headers.get('Host') or '').rsplit(':',1)[0].strip('[]').lower()
+  try:host=(urlparse('http://'+(self.headers.get('Host') or '').strip()).hostname or '').lower()   # also [::1] without a port
+  except ValueError:host=''
   allowed={'localhost','127.0.0.1','::1'}
   if self.remote:allowed|={getattr(self.server,'lan_ip','') or ''}
   if host not in allowed:
@@ -464,6 +465,8 @@ class Handler(BaseHTTPRequestHandler):
      if PROTECT_CHANGES and not SAFE_MODE and method=='DELETE' and p.startswith(('/api/expense/','/api/ledger/','/api/project-file/')):
       flush_change_recovery();safety_backup('deletion')
      r=fn(p,q)
+   elif p.startswith(('/api/accounting/','/api/payables','/api/receivables','/api/cashbank','/api/bankrecon','/api/credits')) or (p.startswith('/api/expense/') and p.endswith('/insight')):
+    with MUTATION_LOCK:r=fn(p,q)   # these reads can write derived rows; never alongside a save
    else:r=fn(p,q)
    if r is False:self.error('Not found',404)
   except (BrokenPipeError,ConnectionResetError):return   # client navigated away; do not send a second response
@@ -1073,8 +1076,8 @@ class Handler(BaseHTTPRequestHandler):
     if review:
      out=review
     else:
-     party_id=d.get('party_id') or None
-     account_id=d.get('account_id') or None
+     party_id=None if self.remote else (d.get('party_id') or None)
+     account_id=None if self.remote else (d.get('account_id') or None)
      if party_id and not accounting.get_party(c,party_id):raise store.Invalid('Choose a valid party.')
      paid_from=(d.get('paid_from') or None) if not self.remote else None
      if paid_from:accounting._paid_account(c,paid_from)
@@ -1084,6 +1087,8 @@ class Handler(BaseHTTPRequestHandler):
      eid=store.add_expense(c,d,self.source())
      if paid_from:accounting.set_paid_from(c,[eid],paid_from,self.source())
      if party_id and (d.get('supplier') or {}).get('name'):
+      linked,state=accounting.party_from_text(c,d['supplier']['name'],create_proposal=False)
+      if state=='reviewed' and linked and linked!=party_id:raise store.Invalid('This name is already linked to another party. Change the link in Accounts › Party Master first.')
       accounting.link_party(c,{'source_value':d['supplier']['name'],'party_id':party_id},self.source())
      if account_id:
       register=store.get_ledger(c,d.get('ledger_id'))
@@ -1211,7 +1216,8 @@ class Handler(BaseHTTPRequestHandler):
    finally:shutil.rmtree(td,ignore_errors=True)
   if p=='/api/restore/inspect':
    path,name=self.upload()
-   return self.send(200,inspect_backup_file(path,name))
+   try:return self.send(200,inspect_backup_file(path,name))
+   except Exception:shutil.rmtree(path.parent,ignore_errors=True);raise
   if p=='/api/restore/inspect-path':
    d=self.body();path=Path(d.get('path',''))
    if not path.is_file():raise store.Invalid('That backup file can’t be found.')
@@ -1236,8 +1242,10 @@ class Handler(BaseHTTPRequestHandler):
   # --- Excel import
   if p=='/api/import/inspect':
    path,name=self.upload()
-   tbl,sheets=importer.read_table(path,name)
-   if not tbl:raise store.Invalid('This file is empty.')
+   try:
+    tbl,sheets=importer.read_table(path,name)
+    if not tbl:raise store.Invalid('This file is empty.')
+   except Exception:shutil.rmtree(path.parent,ignore_errors=True);raise
    det=importer.detect(tbl)
    tok=pend('import',dir=str(path.parent),path=str(path),rows=tbl,name=name,sheets=sheets)
    return self.send(200,{'token':tok,'detected':det,'sheets':sheets,'rows':len(tbl),'name':name,'sheet':getattr(tbl,'sheet','CSV'),'preview_rows':[[str(v) if v is not None else '' for v in r[:12]] for r in tbl[max(0,det['header_row']):max(0,det['header_row'])+6]]})

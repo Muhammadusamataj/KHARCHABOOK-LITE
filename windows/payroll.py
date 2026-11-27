@@ -175,10 +175,10 @@ def save(conn, payload, source='desktop'):
     if _load(conn).get('load_error'):
         raise store.Invalid('Saved payroll data could not be read, so it was not changed. '
                             'Restore a backup or ask for help before editing payroll.')
-    if payload.get('revision') not in (None, ''):
-        cur = state(conn)
-        if str(payload.get('revision')) != cur['revision']:
-            raise store.Invalid('Payroll data changed. Reload and try again.')
+    cur = state(conn)
+    if cur['employees'] or cur['entries'] or payload.get('revision') not in (None, ''):   # existing records: a save must say which version it replaces
+        if str(payload.get('revision') or '') != cur['revision']:
+            raise store.Invalid('Payroll data changed or this page is out of date. Reload and try again.')
     requests = {}
     data = _clean(payload, requests)
     previous = {entry['id']: entry for entry in _load(conn)['entries']}

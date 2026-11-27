@@ -225,6 +225,9 @@ def create(conn, ledger_id, data, source='desktop'):
                  'income_account_id,created_at) VALUES (:id,:ledger_id,:party,:reference,:description,:invoice_date,'
                  ':due_date,:amount,:income_account_id,:created_at)', invoice)
     if data.get('party_id'):
+        linked, state = accounting.party_from_text(conn, invoice['party'], create_proposal=False)
+        if state == 'reviewed' and linked and linked != data['party_id']:   # never move an already-reviewed name's history silently
+            raise store.Invalid('This name is already linked to another party. Change the link in Accounts › Party Master first.')
         accounting.link_party(conn, {'source_value': invoice['party'], 'party_id': data['party_id']}, source)
     if invoice['income_account_id']:
         accounting.review_mapping(conn, {'source_kind': 'invoice', 'scope': ledger_id,
@@ -276,6 +279,8 @@ def settle(conn, ledger_id, data, source='desktop'):
     if reverses:
         original = next((item for item in active if item['id'] == reverses and item['amount'] > 0), None)
         refunded = -sum(item['amount'] for item in active if item['reverses_id'] == reverses)
+        if refunded:   # the database keeps one refund per receipt; say so instead of failing
+            raise store.Invalid('This receipt already has a refund. Record any further refund against another receipt.')
         if not original or abs(amount) > original['amount'] - refunded:
             raise store.Invalid('The refund exceeds the remaining amount of that receipt.')
     elif applied > invoice['outstanding']:
@@ -330,6 +335,7 @@ def correct(conn, ledger_id, action, data, source='desktop'):
         archived_at = store.now()
         conn.execute('UPDATE receivable_invoices SET archived_at=?,revision=? WHERE id=?',
                      (archived_at, revision, invoice_id))
+        accounting.archive_invoice(conn, invoice, operation_id, source)
         store.hist(conn, 'archive', 'receivable_invoice', invoice_id, ledger_id, 'Customer invoice archived',
                    before={'archived_at': None}, after={'archived_at': archived_at}, source=source)
     elif action == 'unlink':

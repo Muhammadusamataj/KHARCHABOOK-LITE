@@ -251,7 +251,7 @@ def head_budget_report(c,lid,from_date=None,to_date=None, *, _ledger=None, _rows
   pct=None if not budget else round(spent*100/budget,1)
   items.append({'account_id':aid,'code':account.get('code',''),'name':account.get('name',''),
                 'budget':budget,'spent':spent,'left':left,'percent':pct,'entries':int(spent_info.get('entries',0)),
-                'over':spent>budget,'near':bool(budget and spent<=budget and spent*100>=90)})
+                'over':spent>budget,'near':bool(budget and spent<=budget and spent*100>=budget*90)})
  items.sort(key=lambda r:(str(r['code']),r['name']))
  total_budget=sum(r['budget'] for r in items)
  total_spent=sum(r['spent'] for r in items)

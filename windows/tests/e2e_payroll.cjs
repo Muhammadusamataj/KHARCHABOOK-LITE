@@ -51,6 +51,16 @@ async function run() {
     await shot(page, 'payroll-mobile-light.png', 'light');
     await page.setViewportSize({width:1280,height:720});
     await shot(page, 'payroll-dark.png', 'dark');
+    // 2026-11-28 audit: a save used to end with an error, a blank message and no refresh.
+    await page.emulateMedia({colorScheme: 'light'});
+    await page.fill('#payName', 'Audit Mason'); await page.locator('#payAddEmp').click();
+    await page.locator('#toasts .toast', {hasText: 'Payroll saved'}).first().waitFor();
+    await page.locator('td', {hasText: 'Audit Mason'}).first().waitFor();   // the page refreshed with the new employee
+    const names = (await api('payroll')).employees.map(e => e.name).sort();
+    assert.deepEqual(names, ['Ali Mason', 'Audit Mason'], 'adding from the screen keeps the existing employees (it used to save only the new one)');
+    assert.equal(await page.locator('#toasts .toast', {hasText: /^\s*$/}).count(), 0, 'no empty message');
+    await page.locator('#payAddEmp').click();                               // no name: a readable error, not "undefined"
+    await page.locator('#toasts .toast.err', {hasText: 'Enter employee name'}).first().waitFor();
     assert.deepEqual(errors, [], 'no page errors: ' + errors.join('; '));
   } finally { await browser.close(); }
   console.log('PASS e2e_payroll');

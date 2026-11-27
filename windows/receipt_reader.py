@@ -48,6 +48,7 @@ class ReceiptError(ValueError):
 def _prepare(src, work):
     """Upright, grayscale, contrast-stretched copy at a size Windows OCR reads well."""
     from PIL import Image, ImageOps
+    Image.MAX_IMAGE_PIXELS = 60_000_000   # same guard as attachments: a huge image is refused, not decoded
     try:
         im = Image.open(src)
         im = ImageOps.exif_transpose(im)

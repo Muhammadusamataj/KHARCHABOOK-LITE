@@ -549,7 +549,7 @@ def search_matcher(q):
  def one(a):
   if re.fullmatch(AMOUNT_QUERY,a):
    amount=Decimal(re.sub(r'^rs\.?\s*','',a).replace(',',''))
-   return lambda x,t:Decimal(str(x['amount']))==amount
+   return lambda x,t:x.get('amount') is not None and Decimal(str(x['amount']))==amount
   if a.startswith('voucher:'):
    voucher=a.removeprefix('voucher:').strip()
    return lambda x,t:str(x.get('voucher') or '').strip().casefold()==voucher

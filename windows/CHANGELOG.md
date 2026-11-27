@@ -1,3 +1,10 @@
+## 2.7.26 (sequence 53) - Data safety and accounting fixes
+
+- Payroll and Stock Count: adding an employee, entry or item no longer replaces the existing ones; a page that cannot read its data saves nothing, and the computer refuses a save that would remove existing records. Every earlier version is in History.
+- A bill or invoice edited a second time is posted at the right amount; archiving an unpaid bill or invoice removes it from what is owed.
+- Head budget 'near' warning only at 90%; Project Report subtracts unclassified refunds.
+- Stock Count buttons work; Payroll refreshes after saving; part payment retries after a duplicate warning; one refund per receipt is said plainly.
+
 ## 2.7.25 (sequence 52) - Review fixes
 
 - Ask: amount questions such as "november total kya hai" or "how much did I spend on steel" give the exact total again.

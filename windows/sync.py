@@ -291,7 +291,9 @@ class Engine:
    try:req=unseal(key,env,b'kbsync1|req|'+did.encode())
    except SyncError:self._fail(ip);raise
    with self.lock:
-    ctr=int(req.get('ctr') or 0);last=int((self.device(did) or {}).get('counter') or 0)
+    ctr=req.get('ctr')
+    if type(ctr) is not int:raise SyncError('bad_request')
+    last=int((self.device(did) or {}).get('counter') or 0)
     if ctr<=last:raise SyncError('replay',409)
     self._patch(did,counter=ctr,last_seen=store.now(),ip=ip)
    if int(req.get('protocol') or 0)<MIN_PROTOCOL or int(req.get('protocol') or 0)>PROTOCOL:
@@ -466,7 +468,7 @@ class Engine:
    for eid in ask:
     if c.execute('SELECT 1 FROM expenses WHERE id=?',(eid,)).fetchone():out['gone'][eid]='present'
     elif c.execute("SELECT 1 FROM history WHERE entity='expense' AND entity_id=? AND action='delete'",(eid,)).fetchone():out['gone'][eid]='deleted'
-    elif c.execute("SELECT 1 FROM history h WHERE h.entity='ledger' AND h.action='delete' AND instr(h.before,?)>0",(eid,)).fetchone():out['gone'][eid]='deleted'
+    elif c.execute("SELECT 1 FROM history h WHERE h.entity='ledger' AND h.action='delete' AND instr(h.before,?)>0",('"'+eid+'"',)).fetchone() and re.fullmatch(r'[0-9a-f]{32}',eid):out['gone'][eid]='deleted'
     else:out['gone'][eid]='unknown'
    out['categories']={'plot':category_tree(c,'plot'),'general':category_tree(c,'general')}
    out['fixed_categories']=bool(store.get_prefs(c)['entry'].get('fixed_categories'))
@@ -625,7 +627,9 @@ class Engine:
   d=root/dev['id']/aid
   metadata={'sha256':sha,'expense_id':eid,'size':size,'total':total}
   manifest=d/'transfer.json'
-  if manifest.is_file() and json.loads(manifest.read_bytes())!=metadata:
+  try:prior=json.loads(manifest.read_bytes()) if manifest.is_file() else metadata
+  except (ValueError,OSError):prior=None
+  if prior!=metadata:
    return {'status':'conflict','att_id':aid,'error':'Receipt transfer details changed during upload.'}
   data=b64d(b.get('data'))
   if len(data)>CHUNK_MAX:raise SyncError('bad_request')

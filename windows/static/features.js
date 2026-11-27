@@ -777,7 +777,7 @@ SECTION.updates = {
         <div class="sheet-foot"><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="rbGo">Go Back</button></div></div>`);
       $('#rbGo', sh).onclick = async () => { try { await api('rollback', {method:'POST'}); document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><h3>Switching versions…</h3><p>KharchaBook will open again in a moment.</p></div>'; } catch(e){ toast({text: e.message, err: true}); } };
     });
-    if (u.status.state === 'staging') setTimeout(() => { if (route().view === 'settings') render(); }, 1000);
+    if (u.status.state === 'staging') setTimeout(() => { if (route().view === 'settings' && $('#secBody')?.dataset.current === 'updates') render(); }, 1000);
   }
 };
 
@@ -894,7 +894,7 @@ async function openVoucher({ledgerId} = {}){
         <div class="field c2"><label for="vcNo">Voucher no.</label><input class="input" id="vcNo" maxlength="60"></div><div class="c2"></div></div>
       <div class="lines" role="table" aria-label="Voucher lines"><div class="line head" role="row"><span>Description</span><span>Category</span><span class="qcol">Qty</span><span class="qcol r">Rate / per</span><span class="r">Amount</span><span></span></div><datalist id="vcBasisOptions"><option value="1"><option value="10"><option value="100"><option value="1000"></datalist><div id="vcLines"></div></div>
       <button type="button" class="btn plain sm" id="vcAdd" style="align-self:flex-start">${I.plus} Add line</button>
-      <div class="shared-bill-section" id="vcSharedSection">
+      <div class="shared-bill-section" id="vcSharedSection"${REMOTE() ? ' hidden' : ''}>
         <div class="group-label">SHARED BILL / RECEIPT</div>
         <div class="muted" style="font-size:12px;margin:4px 0 8px">One original bill for every item in this voucher. Choose it now or after saving — nothing is posted twice.</div>
         <div id="vcSharedAtt"></div>
@@ -908,7 +908,7 @@ async function openVoucher({ledgerId} = {}){
   // One stable id per voucher attempt makes a repeated Save/retry attach to the exact
   // same purchase group instead of creating a second set of expense rows.
   const groupId = crypto.randomUUID ? crypto.randomUUID().replace(/-/g,'') : Math.random().toString(16).slice(2).padEnd(32,'0').slice(0,32);
-  const sharedAtt = K.attachSection ? K.attachSection(F('vcSharedAtt'), {groupId, single: true}) : null;
+  const sharedAtt = !REMOTE() && K.attachSection ? K.attachSection(F('vcSharedAtt'), {groupId, single: true}) : null;   // shared bills are computer-only
   let plot = true;
   const total = () => { let t = 0; $$('.line[data-l]', sheet).forEach(l => { const a = parseAmount($('.l-amt', l).value); if (a > 0) t += a; }); F('vcTotal').textContent = money(t); };
   const addLine = (focus) => {

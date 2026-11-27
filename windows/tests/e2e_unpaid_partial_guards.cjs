@@ -115,6 +115,41 @@ async function run() {
     assert.ok(summary.reconciles, JSON.stringify(summary));
     assert.equal(summary.owed_to_suppliers, 7000);
 
+    // ---- Guard C (2026-11-28 audit): back to the entry, CHANGE the bill and the payment, save again ----
+    // The bill was already saved by the first try; reusing its operation with new details was refused and the form got stuck.
+    const ledgerC = (await api('ledgers', {name: 'Guard changed retry', type: 'general'})).id;
+    await api('expenses', {ledger_id: ledgerC, date, voucher: 'P-R2', description: 'Retry cement — payment', amount: 3000, category: 'Material'});
+    await page.goto(base + '/?view=ledger&id=' + ledgerC);
+    await page.locator('#tbody').waitFor();
+    await page.locator('.page-head [data-action="add"]').click();
+    const formC = page.getByRole('dialog', {name: 'New Expense'});
+    await formC.waitFor();
+    await formC.locator('#exDate').fill(date);
+    { const more = formC.locator('#exMore'); if (!await more.evaluate(el => el.open)) await more.locator('summary').click(); }
+    await formC.locator('#exVch').fill('R2');
+    await formC.locator('#exDesc').fill('Retry cement');
+    await formC.locator('#exAmt').fill('10000');
+    await formC.locator('#exCat').fill('Material');
+    await formC.locator('#exSupplierDetails summary').click();
+    await formC.locator('#supplier_name').fill('Synthetic Supplier');
+    await formC.locator('#exPayMode button[data-v="partial"]').click();
+    await formC.locator('#exPayNowF').waitFor({state: 'visible'});
+    await formC.locator('#exPayNow').fill('3000');
+    await formC.locator('#exPaidFrom').selectOption(cash);
+    await formC.locator('#exSave').click();
+    await warning.waitFor();
+    await warning.getByRole('button', {name: 'Back to entry'}).click();
+    await formC.locator('#exAmt').fill('12000');     // the bill changes
+    await formC.locator('#exPayNow').fill('2000');   // and so does the payment (no longer a duplicate)
+    await formC.locator('#exSave').click();
+    await formC.waitFor({state: 'detached'});
+    const billsC = (await api('payables?ledger=' + ledgerC)).items;
+    assert.equal(billsC.length, 1, 'the saved bill is edited, never created a second time');
+    assert.deepEqual([billsC[0].amount, billsC[0].paid, billsC[0].outstanding], [12000, 2000, 10000]);
+    const summaryC = await api('accounting/summary');
+    assert.ok(summaryC.reconciles, JSON.stringify(summaryC));
+    assert.equal(summaryC.owed_to_suppliers, 7000 + 10000, 'ledger B still owes 7,000; ledger C owes 10,000');
+
     assert.deepEqual(errors, [], 'no page errors');
     console.log('PASS adjustment guard and stable-op retry; no invented liability, one bill, reconciled');
   } finally {

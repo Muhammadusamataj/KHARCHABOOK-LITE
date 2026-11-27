@@ -389,6 +389,8 @@ def merge(current, incoming, ledger_map, batch, source):
             result['bank_recon_matches_conflicted'] += 1
             continue
         insert('bank_recon_matches', match_fields, item)
+        if not item.get('reversed_at'):   # a merged active match clears its statement line, as a local match does
+            current.execute('UPDATE bank_statement_lines SET cleared=1 WHERE id=? AND cleared=0', (item['statement_line_id'],))
         for op in operations:
             record_operation(current, op['id'], op['subject_id'], op['digest'], json.loads(op['result']))
         store.hist(current, 'import', 'bank_recon_match', item['id'], ledger,
@@ -662,9 +664,10 @@ def statement_import_apply(conn, ledger_id, data, items, selected_rows, reviewed
             raise store.Invalid('Review each flagged statement line before importing.')
         chosen.append(it)
     existing = existing_statement_lines(conn, ledger_id, account['id'])
-    mark_statement_duplicates([dict(i) for i in items], existing)
+    fresh = [dict(i) for i in items]
+    mark_statement_duplicates(fresh, existing)   # the marks are kept now (they were set on throw-away copies)
     # revalidate chosen against fresh duplicate state
-    refreshed = {i['row']: i for i in items}
+    refreshed = {i['row']: i for i in fresh}
     for row_no in selected_rows:
         it = refreshed.get(row_no)
         if not it or it.get('errors'):

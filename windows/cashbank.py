@@ -138,7 +138,7 @@ def clean_account(conn, ledger_id, data):
         raise store.Invalid('Choose a cash or bank account type.')
     gl_id = identifier(data.get('account_id'), 'posting account')
     gl = accounting.get_account(conn, gl_id)
-    if not gl or gl['grouping'] or not gl['active'] or gl['account_type'] != 'asset':
+    if not gl or gl['grouping'] or not gl['active'] or gl['account_type'] != 'asset' or (gl.get('system_key') or '') in accounting.NOT_MONEY_KEYS:
         raise store.Invalid('Choose an active asset posting account.')
     return {'reference': text(data.get('reference'), 60, 'account reference', True),
             'name': text(data.get('name'), 120, 'account name', True),

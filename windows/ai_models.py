@@ -349,6 +349,7 @@ class Manager:
             shutil.copytree(old / 'engine', new / 'engine', dirs_exist_ok=True)
         new_man = read_manifest(new); new_man['files'].update(moved); write_manifest(new, new_man)
         self._set(folder=str(new))
+        shutil.rmtree(old / 'engine', ignore_errors=True)   # the unpacked engine moved too; nothing is left behind
         for k, e in entries:      # only after every copy is verified and the new folder is saved
             try:
                 os.remove(old / e['path'])
@@ -394,18 +395,19 @@ class Manager:
             with open(part, 'rb') as f:          # continue the fingerprint over what is already on disk
                 for b in iter(lambda: f.read(CHUNK), b''):
                     h.update(b)
-        req = urllib.request.Request(x['url'], headers={'User-Agent': 'KharchaBook-Lite', **({'Range': f'bytes={have}-'} if have else {})})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            if have and r.status != 206:
-                raise AIError('The server did not continue the download. Try again later.')
-            with open(part, 'ab') as f:
-                while True:
-                    if self._stop.is_set():
-                        raise AIError('Stopped.')
-                    b = r.read(CHUNK)
-                    if not b:
-                        break
-                    f.write(b); h.update(b); have += len(b); self.job['done'] = have
+        if have < x['size']:   # a part that is already complete (stopped just before the check) is only verified
+            req = urllib.request.Request(x['url'], headers={'User-Agent': 'KharchaBook-Lite', **({'Range': f'bytes={have}-'} if have else {})})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                if have and r.status != 206:
+                    raise AIError('The server did not continue the download. Try again later.')
+                with open(part, 'ab') as f:
+                    while True:
+                        if self._stop.is_set():
+                            raise AIError('Stopped.')
+                        b = r.read(CHUNK)
+                        if not b:
+                            break
+                        f.write(b); h.update(b); have += len(b); self.job['done'] = have
         if have != x['size']:
             raise AIError('The download stopped early. Click Resume to continue from where it stopped.')
         if h.hexdigest() != x['sha256']:

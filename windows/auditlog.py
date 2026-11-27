@@ -12,6 +12,10 @@ import store
 def _document_date(value, label):
     if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         raise store.Invalid(f"Enter a valid {label}.")
+    try:
+        __import__('datetime').date.fromisoformat(value)   # a real calendar date (not 2026-02-31)
+    except ValueError:
+        raise store.Invalid(f"Enter a valid {label}.") from None
     return value
 
 

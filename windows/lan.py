@@ -46,6 +46,7 @@ class Guard:
   if wait>0:return None,f'Too many attempts. Try again in {int(wait)+1} seconds.'
   if not check_pass(str(passcode or ''),self.cfg().get('pass')):
    with self.lock:
+    if len(self.fails)>=2000 and ip not in self.fails:self.fails.clear()   # bounded memory
     n,_=self.fails.get(ip,(0,0));n+=1
     until=time.time()+min(900,30*2**(n-5)) if n>=5 else 0
     self.fails[ip]=(n,until)

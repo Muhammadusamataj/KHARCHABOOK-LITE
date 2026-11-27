@@ -298,7 +298,7 @@ K.openReceivables = async function(id, selected) {
         ' · '+esc(K.fdate(row.receipt_date))+' · '+esc(money(row.amount))+
         (row.unlinked_at?' · Unlinked: '+esc(row.unlink_reason):'')+
         (!archived&&activeLink(row)?' <button type="button" class="btn sm" data-receivable-unlink="'+esc(row.id)+'">Correct link</button>':'')+
-        (!archived&&activeLink(row)&&row.amount>0&&row.amount>returned?' <button type="button" class="btn sm" data-receivable-reverse="'+esc(row.id)+'">Reverse</button>':'')+
+        (!archived&&activeLink(row)&&row.amount>0&&!returned?' <button type="button" class="btn sm" data-receivable-reverse="'+esc(row.id)+'">Reverse</button>':'')+
         '</li>';
     });
     const flags = archived?'': '<button type="button" class="btn" id="receivablesArchive">Archive invoice</button>'+

@@ -1,3 +1,7 @@
+## Windows 2.7.26 released - 2026-11-28 (sequence 53)
+
+**Released** (`windows-v2.7.26`, Setup `aa0d6031…995e`): IMPORTANT data-safety fix - the Payroll and Stock Count screens could not read their own data (HTML-escaped JSON) and saved only the new record, wiping existing employees, entries and items; the server now refuses such a save, and History kept every previous version. Also accounting fixes from an external audit (second bill/invoice edit, archive of unpaid bills/invoices, budget 90%, project report refunds, reversal lines, party links) and about 20 smaller fixes. Gates 50/50 Edge and 312 Python first run; Sandbox upgrade PASS; public feeds verified.
+
 ## Android 1.0.17 released - 2026-11-28 (Android sequence 18)
 
 **Released** (`android-v1.0.17`, APK `e7952a0b…cfb`): update from a file reads only the list, its signature and one APK from the ZIP (the ZIP is now 464 MB; memory +175 MB instead of loading it all); changes to an entry ask before being discarded; Android Back answers a question 'no'; quantity 0 is said at once; unused photo files removed; no voucher button for missing entries; OCR timeout frees the picture safely. Found by checking another agent's 17 claims against the real code (its own edits were on an old copy and are not used). Public files verified.
