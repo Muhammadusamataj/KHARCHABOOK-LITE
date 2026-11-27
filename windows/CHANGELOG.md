@@ -1,3 +1,10 @@
+## 2.7.25 (sequence 52) - Review fixes
+
+- Ask: amount questions such as "november total kya hai" or "how much did I spend on steel" give the exact total again.
+- An update downloaded while KharchaBook is open shows its notice; the notice never removes an Undo message.
+- Voucher chip searches the voucher number; payroll and stock messages are no longer blank; Cash & Bank transfers can go to the first account; Party Ledger has "All types"; removing the backup password asks first.
+- Closing Ask stops the AI answer; dark-mode warning tags are readable; on a phone browser the keyboard no longer hides forms.
+
 ## 2.7.24 (sequence 51) - Audit fixes
 
 - Backup Merge also brings stock, payroll, money received, project estimates and customer estimates from the backup. It only adds; nothing on this computer is changed.
