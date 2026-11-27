@@ -46,6 +46,7 @@ const captureBoth = async name => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
 };
 
+await page.addInitScript(() => localStorage.setItem('kbtest', '1'));   // exposes window.__kbTest (e.g. Android Back)
 await page.goto(`http://127.0.0.1:${port}/`); await page.waitForSelector('#hSet');
 await t('start screen when not paired', async () => { assert.match(await text(), /Not paired with a computer/); assert.match(await text(), /No registers yet/); });
 await t('settings: scanner fallback guidance, invalid QR feedback, and successful QR pairing', async () => {
@@ -275,6 +276,35 @@ await t('discard prompt and back navigation', async () => {
   await page.click('#layer [data-close]'); assert.equal(await page.inputValue('#d0'), 'abandon');
   await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
   await page.click('#lBack'); await page.waitForSelector('#hSet'); assert.match(await text(), /plot registers/i); assert.equal((await pc('GET', '/api/ledger/' + home)).items.length, 1);
+});
+await t('1.0.17: changes to an entry are not lost without asking; quantity 0 is said at once', async () => {
+  await offline(true); await page.click('[data-l] >> nth=0'); await page.waitForSelector('#lAdd');
+  await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.click('[data-v=""]'); await page.fill('#d0', 'Edit check'); await page.fill('#a0', '100'); await page.click('#eSave'); await page.waitForSelector('#lAdd'); await settle();
+  const openEdit = async () => { await page.click('#lList [data-e]:has-text("Edit check")'); await page.click('#dEdit'); await page.waitForSelector('#eSave'); };
+  await openEdit(); await page.click('#eBack'); await page.waitForSelector('#lAdd');   // nothing changed: leaves without a question
+  await openEdit(); await page.fill('#a0', '150'); await page.click('#eBack');
+  await page.waitForSelector('#cfYes'); assert.match(await text('#layer'), /Discard unsaved changes\?/, 'a changed amount asks first (it used to be lost silently)');
+  await page.evaluate(() => window.__kbTest.back()); await settle();                 // Android Back on the question = keep editing
+  assert.equal(await page.inputValue('#a0'), '150');
+  await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd'); await settle();
+  assert.match(await text(), /Edit check[\s\S]*Rs 100/, 'discarding keeps the saved amount');
+  await page.click('#lAdd'); await page.waitForSelector('#eSave'); await page.fill('#d0', 'Bags'); await page.fill('#r0', '100'); await page.fill('#q0', '0'); await settle();
+  assert.match(await text('#eErr'), /Quantity must be more than zero/); assert.equal(await page.inputValue('#a0'), '', 'no amount for quantity 0');
+  await page.fill('#q0', '3'); await settle(); assert.equal(await page.inputValue('#a0'), '300'); assert.equal(await text('#eErr'), '');
+  await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
+  await offline(false); await page.click('#syncBtn'); await upToDate(); await page.click('#lBack'); await page.waitForSelector('#hSet');
+});
+await t('1.0.17: Android Back on a question answers "no", so Check GitHub never stays stuck', async () => {
+  const fx = join(here, 'fixtures', 'live-feed-seq14'), b64f = n => readFileSync(join(fx, n)).toString('base64');
+  await page.evaluate(files => { window.__kbTestFeedFiles = files; }, { 'kharchabook-android-updates.json': b64f('kharchabook-android-updates.json'), 'kharchabook-android-updates.json.sig': b64f('kharchabook-android-updates.json.sig') });
+  await page.click('#hSet'); await page.waitForSelector('#uFeed');
+  await page.click('#uFeed'); await page.fill('#uAddress', 'https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES'); await page.click('#uSaveFeed'); await page.waitForSelector('#uAuto'); await settle();
+  await page.click('#uOnline'); await page.waitForSelector('#layer .sheet'); assert.match(await text('#layer'), /Download KharchaBook Lite 1\.0\.13\?/);
+  await page.evaluate(() => window.__kbTest.back()); await settle();
+  await page.waitForFunction(() => document.querySelector('#uOnline') && !document.querySelector('#uOnline').disabled);
+  assert.match(await text('#uState'), /Version 1\.0\.13 is available/);
+  await page.click('#uFeed'); await page.fill('#uAddress', ''); await page.click('#uSaveFeed'); await page.waitForSelector('#uAuto'); await settle();
+  await page.evaluate(() => { delete window.__kbTestFeedFiles; }); await page.click('#sBack'); await page.waitForSelector('#hSet');
 });
 await t('1.0.14 smart entry help + Paid to: description understood, Fill, unusual amount once, switch off, Paid to reaches Windows', async () => {
   const shown = () => page.locator('.kb-assist:not([hidden])');
