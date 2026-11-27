@@ -28,6 +28,7 @@ async function viewSettings(r){
     general: 'Appearance and everyday entry preferences.',
     categories: 'Keep expense categories clear and consistent.',
     assist: 'Suggestions while you enter expenses. Nothing is saved or changed for you.',
+    ai: 'An optional AI on this PC that explains how KharchaBook works. Your figures always come from the app.',
     backup: 'Protect your books and manage recovery options.',
     phone: 'Manage companion access and trusted connections.',
     branding: 'Control how your reports are presented.',
@@ -208,7 +209,7 @@ SECTION.backup = {
       } catch(err){ toast({text: err.message, err: true}); }
       K.refreshStatus(); render(); };
     $('#bkPw').onclick = () => askPassword(false);
-    $('#bkPwOff')?.addEventListener('click', async () => { await api('backup/password', {method:'POST', body: JSON.stringify({password: ''})}); toast({text:'Backup password removed. New backups are not encrypted.'}); render(); });
+    $('#bkPwOff')?.addEventListener('click', async () => { if (!confirm('Remove the backup password? New backups will not be encrypted. Backups already made with the password still need it to open.')) return; await api('backup/password', {method:'POST', body: JSON.stringify({password: ''})}); toast({text:'Backup password removed. New backups are not encrypted.'}); render(); });
     $('#bkTransfer').onclick = () => saveTransfer();
     $('#bkFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) startRestore({file: f}); };
     const bindList = () => {
@@ -334,7 +335,7 @@ function openRestoreSheet(res){
         ${plan?.purchase_groups?.conflicts?.length ? `<div class="faint">${plan.purchase_groups.conflicts.length} shared bill group${plan.purchase_groups.conflicts.length === 1 ? '' : 's'} already here or unmatched; local details are kept.</div>` : ''}
         ${plan?.extras?.total ? `<label class="check"><input type="checkbox" id="rsExtras" checked> Add ${[['stock','stock item or movement','stock items or movements'],['payroll','payroll employee or payment','payroll employees or payments'],['funds','money-received row','money-received rows'],['project_estimate','project estimate','project estimates'],['estimates','customer estimate','customer estimates']].filter(([k]) => plan.extras[k].new).map(([k, one, many]) => plan.extras[k].new + ' ' + (plan.extras[k].new === 1 ? one : many)).join(', ')} from the backup <span class="faint">(only adds; nothing here is changed)</span></label>` : ''}
         ${plan?.extras?.project_estimate?.kept ? `<div class="faint">${plural(plan.extras.project_estimate.kept,'project estimate')} differ${plan.extras.project_estimate.kept === 1 ? 's' : ''} from this computer’s; this computer’s amount is kept.</div>` : ''}
-        ${['stock','payroll','estimates'].some(k => plan?.extras?.[k]?.unreadable) ? '<div class="notice warn">Some stock, payroll or estimate data in the backup could not be read. It will be skipped during Merge.</div>' : ''}
+        ${['stock','payroll','estimates','funds','project_estimate'].some(k => plan?.extras?.[k]?.unreadable) ? '<div class="notice warn">Some stock, payroll, money-received or estimate data in the backup could not be read. It will be skipped during Merge.</div>' : ''}
         ${inf.branding || inf.prefs ? `<label class="check"><input type="checkbox" id="rsSet"> Also use the backup’s theme and report branding</label>` : ''}
       </div>
       <label class="check danger-check" id="rsConfirmRow" hidden><input type="checkbox" id="rsConfirm"> I understand the current data on this computer will be replaced</label>`}

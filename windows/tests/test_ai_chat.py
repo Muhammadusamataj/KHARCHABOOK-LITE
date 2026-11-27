@@ -43,6 +43,14 @@ class Routing(unittest.TestCase):
         for q in ['steel', 'cement november', 'head wise', 'is mahine total', 'kis ko kitna diya', 'pichle mahine labour', 'Plot 883 steel 1 nov se 20 nov']:
             self.assertEqual(ai_chat.route(q), 'data', q)
 
+    def test_amount_questions_stay_exact_even_with_kya_hai_or_how_much(self):
+        # 2026-11-27 review: these had started going to the guide (Ask answered them exactly before the AI guide).
+        for q in ['november total kya hai', 'is mahine total kya hai?', 'how much did I spend on steel', 'what is my total',
+                  'aaj ka kharcha kya hai', 'pichle mahine labour kitna', 'head wise total']:
+            self.assertEqual(ai_chat.route(q), 'data', q)
+        for q in ['stock kitna bacha kaise dekhun', 'how do I record a refund this month', 'trial balance kya hai']:
+            self.assertEqual(ai_chat.route(q), 'guide', q)
+
     def test_how_to_and_accounting_questions_go_to_the_guide(self):
         for q in ['advance kaise likhun', 'cash ya bank?', 'generator asset ya expense', 'cement konsa head mein', 'refund kahan likhun',
                   'what is a trial balance', 'debit credit ka matlab', 'why is my balance sheet different']:

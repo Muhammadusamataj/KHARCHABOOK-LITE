@@ -214,6 +214,12 @@ function paintNav(){
     foot.innerHTML = st + `<button class="side-item ${cur==='deleted'?'active':''}" data-go="deleted">${I.trash}<span>Recently Deleted</span>${del ? `<span class="count">${del}</span>` : ''}</button><button class="side-item ${cur==='settings'?'active':''}" data-go="settings">${I.gear}<span>Settings</span><span class="kbd">,</span></button>`; }
 }
 async function refreshStatus(){ try { Object.assign(K.info, await api('info')); paintNav(); } catch(e){} }
+let updateNoticeShown = null;
+function updateReadyNotice(){   // once per version; group 'update' so it never pushes away an Undo toast
+  const u = K.info.update; if (!u || u.state !== 'ready' || updateNoticeShown === u.version) return;
+  updateNoticeShown = u.version;
+  toast({text: `Update ${u.version} is downloaded and verified`, sub: 'Install when you are ready — your data is backed up first', action: 'Install…', group: 'update', onAction: () => { history.pushState({}, '', '?view=settings&section=updates'); render(); }, duration: 10000});
+}
 function paintSide(){
   const r = route();
   $('#sideRegisters').innerHTML = S.ledgers.map(l => `<button class="side-reg ${r.view==='ledger' && r.id===l.id ? 'active' : ''}" data-ledger="${esc(l.id)}" title="${esc(l.name)}"><span class="dot ${l.type}"></span><span class="nm">${esc(l.name)}</span>${l.is_sample ? '<span class="tag xs">Sample</span>' : ''}</button>`).join('') ||
@@ -553,7 +559,7 @@ viewLedger.after = () => {
     upd();
   }));
   bindTable(); bindQuick();
-  $('#tbody').addEventListener('click', e => { const v = e.target.closest('[data-vfilter]'); if (v){ $('#q').value = v.dataset.vfilter; upd(); } });
+  $('#tbody').addEventListener('click', e => { const v = e.target.closest('[data-vfilter]'); if (v){ const vf = v.dataset.vfilter; $('#q').value = /^[\d,.\s]+$/.test(vf) ? 'voucher:' + vf : vf; upd(); } });   // a numeric voucher chip searches the voucher, not an amount
   if (S.highlight){ const tr = $(`tr[data-id="${CSS.escape(S.highlight)}"]`); if (tr){ tr.scrollIntoView({block:'center'}); tr.classList.add('flash'); } S.highlight = null; }
 };
 const REGISTER_FILTER_INPUTS = {q:'q',from:'from',to:'to',added:'added',direction:'entryType',sort:'entrySort'};
@@ -2345,7 +2351,7 @@ document.addEventListener('mousedown', e => { if (!e.target.closest('.menu') && 
 /* ---------- Toasts ---------- */
 function toast(o){
   const box = $('#toasts');
-  const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status');
+  const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.dataset.group = o.group || 'action';
   let timer;
   const paint = () => {
     el.className = 'toast' + (o.err ? ' err' : '');
@@ -2354,7 +2360,7 @@ function toast(o){
     clearTimeout(timer); const dur = o.duration ?? (o.err ? 4200 : 2600); if (dur) timer = setTimeout(remove, dur);
   };
   const remove = () => { clearTimeout(timer); el.classList.add('out'); setTimeout(() => el.remove(), 200); };
-  if (o.action) $$('.toast', box).forEach(t => { if (t.querySelector('button')) t.remove(); });
+  if (o.action) $$('.toast', box).forEach(t => { if (t.querySelector('button') && t.dataset.group === el.dataset.group) t.remove(); });   // 2026-11-27: only the same group
   paint(); box.appendChild(el);
   while (box.children.length > 3) box.firstElementChild.remove();
   return {update(n){ o = {...o, spinner: false, action: null, ...n}; paint(); }, remove};
@@ -2710,7 +2716,8 @@ async function boot(){
   if (ur){ toast(ur.ok ? {text: `KharchaBook updated to ${ur.to}`, sub: 'Your data was backed up first', duration: 7000} : {text: `The update to ${ur.to} didn’t finish`, sub: `You’re still on ${K.info.version}. Your data is safe.`, err: true, duration: 10000});
     api('updates/ack', {method:'POST'}).catch(() => {}); }
   if (K.info.update && K.info.update.state === 'available') toast({text: `Update available: ${K.info.update.version}`, action: 'View', onAction: () => { history.pushState({}, '', '?view=settings&section=updates'); render(); }, duration: 8000});
-  if (K.info.update && K.info.update.state === 'ready') toast({text: `Update ${K.info.update.version} is downloaded and verified`, sub: 'Install when you are ready — your data is backed up first', action: 'Install…', onAction: () => { history.pushState({}, '', '?view=settings&section=updates'); render(); }, duration: 10000});
+  updateReadyNotice();
+  setInterval(async () => { if (!K.info.remote){ await refreshStatus(); updateReadyNotice(); } }, 10 * 60 * 1000);
   setTimeout(reportWindow, 2000);
 }
 K.refreshAtt = () => { const r = route(); if (r.view === 'ledger' && S.led){ invalidate(S.led.id); refreshView({}); } };

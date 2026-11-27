@@ -1,3 +1,7 @@
+## Windows 2.7.25 released - 2026-11-28 (sequence 52)
+
+**Released** (`windows-v2.7.25`, Setup `50828a75…b838`): fixes from a code review, each checked first. Amount questions ("november total kya hai", "how much did I spend on steel") are exact again in Ask; the update notice also appears while the app is open and never pushes away Undo; voucher chip, blank payroll/stock toasts, first Cash & Bank account as destination, Party Ledger "All types", confirm before removing the backup password, AI subtitle, Ask stops the AI on close, dark warning tag, phone keyboard. Sandbox upgrade PASS; public feeds verified.
+
 ## Android 1.0.16 and Windows 2.7.24 released - 2026-11-26 (Android sequence 17, Windows sequence 51)
 
 **Released** after a full audit of the source and the running app (`QA/Full-Audit-2026-11-26/AUDIT_REPORT.md`):

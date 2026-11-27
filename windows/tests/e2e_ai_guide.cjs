@@ -35,6 +35,10 @@ async function run() {
 
     await q.fill('steel'); await box.locator('.ask-total').waitFor();
     assert.match(await box.innerText(), /Rs 245,000/); assert.equal(await box.locator('.ask-ai').count(), 0, 'data question: exact answer only');
+    for (const s of ['steel total kya hai', 'how much did I spend on steel']) {   // 2026-11-27 review: these had gone to the guide
+      await q.fill(s); await box.locator('.ask-total').waitFor();
+      assert.match(await box.innerText(), /Rs 245,000/, s); assert.equal(await box.locator('.ask-ai').count(), 0, s + ': exact answer only');
+    }
 
     await q.fill('zzqx'); await box.getByRole('button', {name: 'Ask the guide instead'}).waitFor();
     assert.equal(await box.locator('.ask-ai').count(), 0, 'the guide does not answer by itself');

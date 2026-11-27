@@ -79,10 +79,23 @@ GENERAL_GUIDE = ('KharchaBook records each expense under a head, takes the money
                  'Ask about heads, cash or bank, advances, money owed, contractors, payroll, stock, budgets, backups, the phone or undoing a mistake — or ask about your spending, like “steel november”.')
 
 
+# Questions about amounts go to Ask first (2026-11-27 review: "november total kya hai" and "how much did I spend on
+# steel" had started going to the guide). They reach the guide only when they also clearly ask how to do something.
+DATA_WORDS = {'total', 'totals', 'kitna', 'kitni', 'kitne', 'kitnay', 'much', 'spent', 'spend', 'kharcha', 'kharch', 'kharchay',
+              'kharche', 'kul', 'sum', 'mahine', 'mahina', 'month', 'week', 'hafte', 'year', 'saal', 'aaj', 'today', 'kal',
+              'yesterday', 'headwise', 'jan', 'january', 'feb', 'february', 'mar', 'march', 'apr', 'april', 'may', 'jun', 'june',
+              'jul', 'july', 'aug', 'august', 'sep', 'sept', 'september', 'oct', 'october', 'nov', 'november', 'dec', 'december'}
+HOWTO_WORDS = GUIDE_WORDS - {'how', 'asset', 'liability', 'capital', 'equity', 'double', 'accounting', 'accountant'}
+
+
 def route(question):
     """'guide' for how-to / accounting questions, 'data' for everything Ask can look up."""
     low = ' ' + re.sub(r'\s+', ' ', str(question or '').lower()) + ' '
     words = set(re.findall(r'[a-z]+', low))
+    howto = words & HOWTO_WORDS or any(p in low for p in ('kahan likh', 'kaha likh', 'where do i', 'where should', 'how do i', 'how to ',
+                                                         'how should', 'kya karun', 'kya karu ', 'kya karoon', 'kya karein'))
+    if words & DATA_WORDS and not howto:
+        return 'data'
     if words & GUIDE_WORDS or any(p in low for p in GUIDE_PHRASES) or low.strip().endswith('?') and words & {'kya', 'what', 'kaun', 'which'}:
         return 'guide'
     return 'data'
