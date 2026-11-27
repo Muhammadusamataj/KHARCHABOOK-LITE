@@ -1,3 +1,7 @@
+## Android 1.0.17 released - 2026-11-28 (Android sequence 18)
+
+**Released** (`android-v1.0.17`, APK `e7952a0b…cfb`): update from a file reads only the list, its signature and one APK from the ZIP (the ZIP is now 464 MB; memory +175 MB instead of loading it all); changes to an entry ask before being discarded; Android Back answers a question 'no'; quantity 0 is said at once; unused photo files removed; no voucher button for missing entries; OCR timeout frees the picture safely. Found by checking another agent's 17 claims against the real code (its own edits were on an old copy and are not used). Public files verified.
+
 ## Windows 2.7.25 released - 2026-11-28 (sequence 52)
 
 **Released** (`windows-v2.7.25`, Setup `50828a75…b838`): fixes from a code review, each checked first. Amount questions ("november total kya hai", "how much did I spend on steel") are exact again in Ask; the update notice also appears while the app is open and never pushes away Undo; voucher chip, blank payroll/stock toasts, first Cash & Bank account as destination, Party Ledger "All types", confirm before removing the backup password, AI subtitle, Ask stops the AI on close, dark warning tag, phone keyboard. Sandbox upgrade PASS; public feeds verified.
