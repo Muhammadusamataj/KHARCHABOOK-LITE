@@ -368,6 +368,7 @@ async function partyLedgerHtml(route, params, state){
       '<div class="field"><label for="acLedger">Register</label><select class="input" id="acLedger">' +
       registerOptions(filters.ledger_id) + '</select></div>' +
       '<div class="field"><label for="acKind">Type</label><select class="input" id="acKind">' +
+      '<option value=""' + (kind ? '' : ' selected') + '>All types</option>' +
       ['bill','payment','refund','advance','advance_reversal'].map(k =>
         '<option value="' + k + '"' + (k === kind ? ' selected' : '') + '>' + esc(KIND_LABELS[k]) + '</option>').join('') +
       '</select></div>') +
@@ -1370,7 +1371,7 @@ function bindPayrollActions(page){
   const reload = () => (K.openSection||window.openSection)('payroll', '');
   const save = async (next) => {
     await api('payroll/save', {method:'POST', body: JSON.stringify({revision:data.revision, ...next})});
-    toast('Payroll saved');
+    toast({text: 'Payroll saved'});
     reload();
   };
   $('#payAddEmp', page)?.addEventListener('click', async () => {
@@ -1415,12 +1416,12 @@ function bindInventoryActions(page){
   $('#invAddItem', page)?.addEventListener('click', async () => {
     const name = ($('#invNewName', page)?.value || '').trim();
     const unit = ($('#invNewUnit', page)?.value || '').trim();
-    if (!name) return toast('Enter item name.', 'warn');
+    if (!name) return toast({text: 'Enter the item name.', err: true});
     const items = (data.items || []).slice();
     items.push({id: crypto.randomUUID().replaceAll('-',''), name, unit, moves: []});
     try {
       await api('inventory/save?ledger=' + encodeURIComponent(lid), {method:'POST', body: JSON.stringify({revision:data.revision, items})});
-      toast('Stock item added.');
+      toast({text: 'Stock item added.'});
       reload();
     } catch (e) { toast(e.message || 'Could not save stock.', 'error'); }
   });
@@ -1440,7 +1441,7 @@ function bindInventoryActions(page){
     });
     try {
       await api('inventory/save?ledger=' + encodeURIComponent(lid), {method:'POST', body: JSON.stringify({revision:data.revision, items})});
-      toast('Stock updated.');
+      toast({text: 'Stock updated.'});
       reload();
     } catch (e) { toast(e.message || 'Could not save stock.', 'error'); }
   }));
@@ -1450,7 +1451,7 @@ function bindInventoryActions(page){
     const items = (data.items || []).filter(it => it.id !== id).map(it => ({id:it.id,name:it.name,unit:it.unit,moves:(it.moves||[]).map(m=>({id:m.id,kind:m.kind,qty:m.qty,date:m.date,note:m.note,expense_id:m.expense_id,link_missing:m.link_missing||''}))}));
     try {
       await api('inventory/save?ledger=' + encodeURIComponent(lid), {method:'POST', body: JSON.stringify({revision:data.revision, items})});
-      toast('Stock item deleted.');
+      toast({text: 'Stock item deleted.'});
       reload();
     } catch (e) { toast(e.message || 'Could not save stock.', 'error'); }
   }));

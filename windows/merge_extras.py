@@ -103,7 +103,9 @@ def plan(cur, inc, lmap, expense_map=None, apply=False, batch=None, source='rest
     # -- money received and project estimate: per register
     for lid in inc_lids:
         t = _target(cur, lmap, lid) if apply else (lmap.get(lid) or lid if lid in lmap else None)
-        f_in = _meta(inc, money.FUNDS + lid, []) or []
+        f_in = _meta(inc, money.FUNDS + lid, [])
+        if f_in is None or not isinstance(f_in, list):
+            out['funds']['unreadable'] = True; f_in = []
         if f_in:
             if not t:
                 out['funds']['skipped'] += len(f_in)
@@ -115,6 +117,8 @@ def plan(cur, inc, lmap, expense_map=None, apply=False, batch=None, source='rest
                 if apply and add:
                     store.set_meta(cur, money.FUNDS + t, f_cur + add)
         e_in = _meta(inc, money.ESTIMATE + lid, None)
+        if e_in is not None and (isinstance(e_in, bool) or not isinstance(e_in, int)):
+            out['project_estimate']['unreadable'] = True; e_in = None
         if e_in:
             if not t:
                 out['project_estimate']['skipped'] += 1

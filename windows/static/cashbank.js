@@ -94,7 +94,7 @@ async function newTransfer(id, ledger, accounts) {
     +'<p>A transfer moves money between two reviewed accounts. It never changes a register expense.</p>'
     +'<div class="grid2">'
     +'<div class="field"><label for="cbFrom">From account</label><select class="input" id="cbFrom">'+options(usable)+'</select></div>'
-    +'<div class="field"><label for="cbTo">To account</label><select class="input" id="cbTo">'+options(usable.slice(1))+'</select></div></div>'
+    +'<div class="field"><label for="cbTo">To account</label><select class="input" id="cbTo">'+options(usable).replace('value="'+esc(usable[1].id)+'"','value="'+esc(usable[1].id)+'" selected')+'</select></div></div>'
     +'<div class="grid2">'+field('cbAmount','Amount (Rs)','','type="number" inputmode="numeric" min="1" step="1" required')
     +field('cbDate','Transfer date',today(),'type="date" required')+'</div>'
     +field('cbReference','Reference','','maxlength="120"')

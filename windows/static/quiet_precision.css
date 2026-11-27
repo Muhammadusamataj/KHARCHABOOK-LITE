@@ -101,7 +101,7 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .quick .input { min-width: 0; }
 .form-grid { row-gap: 14px; column-gap: 14px; }
 .field label { font-weight: 580; }
-.sheet { max-height: calc(100vh - 32px); border-radius: 18px; }
+.sheet { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); border-radius: 18px; }
 .sheet-body { overflow-y: auto; }
 .sheet-foot {
   position: sticky;
@@ -117,13 +117,13 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .view { padding: 23px 23px 64px; }
   .toolbar .search { flex-basis: 275px; min-width: min(255px,100%); }
   .page-head .actions { justify-content: flex-start; }
-  .sheet { max-height: calc(100vh - 22px); }
+  .sheet { max-height: calc(100vh - 22px); max-height: calc(100dvh - 22px); }
 }
 @media (max-width: 760px) {
   .view { padding: 20px 15px 74px; }
   .toolbar .search { flex: 1 1 100%; }
   .toolbar .range { flex-wrap: wrap; }
-  .sheet { max-height: calc(100vh - 10px); border-radius: 13px; }
+  .sheet { max-height: calc(100vh - 10px); max-height: calc(100dvh - 10px); border-radius: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

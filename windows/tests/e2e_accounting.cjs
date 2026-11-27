@@ -161,6 +161,8 @@ async function run() {
     await page.getByRole('heading', {name:'Disposable Supplier'}).waitFor();
     await row('ACC-BILL-1').waitFor();
     await row('ACC-PAY-1').waitFor();
+    assert.equal(await page.locator('#acKind').inputValue(), '', 'the Type filter shows "All types" when no type is chosen');
+    assert.equal((await page.locator('#acKind option:checked').innerText()).trim(), 'All types');
     assert.match(await row('ACC-PAY-1').innerText(), /Cash & Bank/);
     assert.match(await row('ACC-PAY-1').innerText(), /Rs 0/);
     await page.screenshot({path:path.join(root,'accounting-party-ledger.png'), animations:'disabled'});

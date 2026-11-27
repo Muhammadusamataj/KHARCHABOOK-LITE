@@ -37,7 +37,7 @@ async function aiAnswer(q, out, my, opts) {
   paintAi(out, a);
   while (a.state === 'starting' || a.state === 'writing') {
     await sleep(250);
-    if (my !== askNow.seq) { K.api('ai/stop', {method: 'POST', body: JSON.stringify({id: a.id})}).catch(() => {}); return true; }
+    if (my !== askNow.seq || !out.isConnected) { K.api('ai/stop', {method: 'POST', body: JSON.stringify({id: a.id})}).catch(() => {}); return true; }   // newer question, or the sheet was closed
     try { a = await K.api('ai/answer?id=' + encodeURIComponent(a.id)); } catch (e) { return true; }
     if (a.state === 'replaced' || my !== askNow.seq) return true;
     paintAi(out, a);

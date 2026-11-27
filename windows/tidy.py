@@ -10,7 +10,7 @@ import ask, assist, importer, store
 
 UNCLEAR = ('Miscellaneous', 'Other', '')
 # Extra everyday words seen in real Pakistani construction / household books, on top of the import keywords.
-EXTRA = [('Farm', ['losan', 'cow feed', 'cows feed', 'cattle feed', 'animal feed', 'cows minerals', 'cow minerals', 'minerals', 'fertilizer',
+EXTRA = [('Farm', ['losan', 'cow feed', 'cows feed', 'cattle feed', 'animal feed', 'cows minerals', 'cow minerals', 'cattle minerals', 'fertilizer',
                    'fertiliser', 'plough', 'hal tractor', 'chara', 'wanda']),   # farm costs kept apart from construction Material
          ('Material', ['rait', 'ret', 'reti', 'matti', 'mitti', 'termite', 'spray', 'hardware', 'nails', 'keel', 'sariya', 'cement', 'sand',
                        'crush', 'bajri', 'gera', 'brick', 'eent', 'tiles', 'marble', 'pipe', 'paint', 'wood', 'lakri', 'sanitary',

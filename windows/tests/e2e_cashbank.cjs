@@ -48,6 +48,9 @@ async function run() {
     await page.getByRole('menuitem',{name:'Cash & Bank',exact:true}).click();
     await dialog('Cash & Bank').getByText('BANK-A',{exact:false}).waitFor();
     await button('New transfer').click();
+    // 2026-11-27 review: the first account was missing from "To", so it could never receive money.
+    assert.deepEqual(await page.locator('#cbTo option').evaluateAll(o=>o.map(x=>x.value)).then(v=>v.includes(source.id)&&v.includes(target.id)),true);
+    assert.equal(await page.locator('#cbTo').inputValue(),target.id,'a different account is chosen by default');
     await page.selectOption('#cbFrom',source.id);
     await page.selectOption('#cbTo',target.id);
     await page.fill('#cbAmount','2500');
