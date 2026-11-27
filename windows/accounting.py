@@ -406,6 +406,8 @@ def update_party(c, pid, data, source='desktop'):
     details = {field: text(data.get(field, row[field]) or '', limit, field) for field, limit in
                (('contact', 150), ('mobile', 60), ('whatsapp', 60), ('market', 200), ('address', 500), ('notes', 2000))}
     active = data.get('active', row['active'])
+    if active not in (True, False, 0, 1):
+        raise store.Invalid('Choose a valid party state.')
     active = 1 if active in (True, 1) else 0
     try:
         c.execute('UPDATE parties SET name=?,kind=?,contact=?,mobile=?,whatsapp=?,market=?,address=?,notes=?,'
@@ -516,7 +518,8 @@ def mapping_preview(c):
         count = c.execute("SELECT count(*) FROM expenses e JOIN ledgers l ON l.id=e.ledger_id"
                           " WHERE l.type=? AND ifnull(e.category,'')=? AND ifnull(e.subcategory,'')=?"
                           + (" AND EXISTS(SELECT 1 FROM app_meta WHERE key='plot_acquisition:'||e.id AND value='true')"
-                             if acquisition else ""),
+                             if acquisition else
+                             " AND NOT EXISTS(SELECT 1 FROM app_meta WHERE key='plot_acquisition:'||e.id AND value='true')"),
                           (mapping['scope'], category, subcategory)).fetchone()[0]
         account = get_account(c, mapping['account_id']) if mapping['account_id'] else None
         out.append({**mapping, 'category': category, 'subcategory': subcategory,
@@ -723,11 +726,15 @@ def on_bill(c, bill, op_id=None, source='desktop', backfilled=False,
 
 
 def bill_lines(c, bill):
-    """Reproduce the exact posted lines of an original bill journal."""
-    row = c.execute("SELECT * FROM journals WHERE source_kind='bill' AND source_id=?", (bill['id'],)).fetchone()
+    """The exact lines of the bill's latest posting (the original, or the repost from its latest edit)."""
+    row = c.execute(
+        "SELECT * FROM journals WHERE (source_kind='bill' AND source_id=?) OR (source_kind='bill_repost' AND source_id LIKE ?)"
+        " ORDER BY rowid DESC LIMIT 1", (bill['id'], bill['id'] + ':%')).fetchone()
     if not row:
         ensure_missing_journals(c)
-        row = c.execute("SELECT * FROM journals WHERE source_kind='bill' AND source_id=?", (bill['id'],)).fetchone()
+    row = c.execute(
+        "SELECT * FROM journals WHERE (source_kind='bill' AND source_id=?) OR (source_kind='bill_repost' AND source_id LIKE ?)"
+        " ORDER BY rowid DESC LIMIT 1", (bill['id'], bill['id'] + ':%')).fetchone()
     if not row:
         return []
     return [dict(line) for line in c.execute(
@@ -746,6 +753,18 @@ def correct_bill(c, before, after, op_id=None, source='desktop'):
                  None, reverse, needs_review=1, source=source)
     return on_bill(c, after, source_kind='bill_repost',
                    source_id=after['id'] + ':' + (op_id or store.now()), source=source)
+
+
+def archive_bill(c, bill, op_id=None, source='desktop'):
+    """An unpaid bill that is archived no longer counts as owed: reverse its latest posting (History keeps it)."""
+    original = bill_lines(c, bill)
+    if not original:
+        return None
+    reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
+                'narration': 'Archived · ' + (line['narration'] or 'bill')} for line in original]
+    return post_journal(c, 'bill_correction', bill['id'] + ':archive:' + (op_id or store.now()), bill['invoice_date'],
+                        'Bill archived · ' + (bill['description'] or bill['reference'] or ''), bill['ledger_id'],
+                        None, reverse, needs_review=1, source=source)
 
 
 def unlink_settlement(c, settlement, op_id=None, source='desktop'):
@@ -820,8 +839,10 @@ def on_invoice(c, invoice, op_id=None, source='desktop', backfilled=False,
 
 
 def invoice_lines(c, invoice):
-    """Reproduce the exact posted lines of an original invoice journal."""
-    row = c.execute("SELECT * FROM journals WHERE source_kind='invoice' AND source_id=?", (invoice['id'],)).fetchone()
+    """The exact lines of the invoice's latest posting (the original, or the repost from its latest edit)."""
+    row = c.execute(
+        "SELECT * FROM journals WHERE (source_kind='invoice' AND source_id=?) OR (source_kind='invoice_repost' AND source_id LIKE ?)"
+        " ORDER BY rowid DESC LIMIT 1", (invoice['id'], invoice['id'] + ':%')).fetchone()
     if not row:
         return []
     return [dict(line) for line in c.execute(
@@ -840,6 +861,18 @@ def correct_invoice(c, before, after, op_id=None, source='desktop'):
                  None, reverse, needs_review=1, source=source)
     return on_invoice(c, after, source_kind='invoice_repost',
                       source_id=after['id'] + ':' + (op_id or store.now()), source=source)
+
+
+def archive_invoice(c, invoice, op_id=None, source='desktop'):
+    """An invoice that is archived with nothing received no longer counts as due: reverse its latest posting."""
+    original = invoice_lines(c, invoice)
+    if not original:
+        return None
+    reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
+                'narration': 'Archived · ' + (line['narration'] or 'invoice')} for line in original]
+    return post_journal(c, 'invoice_correction', invoice['id'] + ':archive:' + (op_id or store.now()), invoice['invoice_date'],
+                        'Invoice archived · ' + (invoice['description'] or invoice['reference'] or ''), invoice['ledger_id'],
+                        None, reverse, needs_review=1, source=source)
 
 
 def unlink_receipt(c, receipt, op_id=None, source='desktop'):
@@ -915,15 +948,22 @@ def on_credit_note(c, credit, op_id=None, source='desktop', backfilled=False):
 
 def on_credit_reversal(c, credit, op_id=None, source='desktop'):
     """Compensate a credit note when it is reversed; the original stays in history."""
-    income_id, _ = reviewed_credit_account(c, credit)
-    party_id, _ = party_from_text(c, credit['party'], create_proposal=False)
-    receivable_id, _ = reviewed_receivable_account(c, party_id)
-    if not income_id or not receivable_id:
-        return None
+    orig = c.execute("SELECT * FROM journals WHERE source_kind='credit' AND source_id=? ORDER BY rowid DESC LIMIT 1", (credit['id'],)).fetchone()
+    if orig:   # undo exactly what was posted, even if the account mapping changed since
+        posted = [{'account_id': l['account_id'], 'debit': l['credit'], 'credit': l['debit'],
+                   'narration': 'Credit note reversed · ' + (l['narration'] or '')} for l in c.execute(
+                   'SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (orig['id'],))]
+        party_id = orig['party_id']
+    else:
+        income_id, _ = reviewed_credit_account(c, credit)
+        party_id, _ = party_from_text(c, credit['party'], create_proposal=False)
+        receivable_id, _ = reviewed_receivable_account(c, party_id)
+        if not income_id or not receivable_id:
+            return None
+        posted = _credit_posting(credit, income_id, receivable_id, reverse=True)
     return post_journal(c, 'credit_reversal', credit['id'] + ':' + (op_id or store.now()),
                         credit['credit_date'][:10], 'Credit note reversed · ' + (credit['description'] or credit['reference']),
-                        credit['ledger_id'], party_id,
-                        _credit_posting(credit, income_id, receivable_id, reverse=True),
+                        credit['ledger_id'], party_id, posted,
                         op_id=op_id, needs_review=1, reversal_of=credit['id'], source=source)
 
 
@@ -968,15 +1008,21 @@ def on_cash_bank_transfer(c, transfer, op_id=None, source='desktop', backfilled=
 
 def on_cash_bank_reversal(c, transfer, op_id=None, source='desktop'):
     """Compensate a cash/bank transfer; the original journal stays in history."""
-    from_gl, _ = reviewed_cash_bank_account(c, transfer['from_account_id'])
-    to_gl, _ = reviewed_cash_bank_account(c, transfer['to_account_id'])
-    if not from_gl or not to_gl or from_gl == to_gl:
-        return None
+    orig = c.execute("SELECT * FROM journals WHERE source_kind='cash_bank_transfer' AND source_id=? ORDER BY rowid DESC LIMIT 1", (transfer['id'],)).fetchone()
+    if orig:   # undo exactly what was posted, even if the account mapping changed since
+        posted = [{'account_id': l['account_id'], 'debit': l['credit'], 'credit': l['debit'],
+                   'narration': 'Transfer reversed · ' + (l['narration'] or '')} for l in c.execute(
+                   'SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (orig['id'],))]
+    else:
+        from_gl, _ = reviewed_cash_bank_account(c, transfer['from_account_id'])
+        to_gl, _ = reviewed_cash_bank_account(c, transfer['to_account_id'])
+        if not from_gl or not to_gl or from_gl == to_gl:
+            return None
+        posted = _transfer_posting(transfer, from_gl, to_gl, reverse=True)
     return post_journal(c, 'cash_bank_transfer_reversal', transfer['id'] + ':' + (op_id or store.now()),
                         transfer['transfer_date'][:10],
                         'Transfer reversed · ' + (transfer['description'] or transfer['reference']),
-                        transfer['ledger_id'], None,
-                        _transfer_posting(transfer, from_gl, to_gl, reverse=True),
+                        transfer['ledger_id'], None, posted,
                         op_id=op_id, needs_review=1, reversal_of=transfer['id'], source=source)
 
 def create_advance(c, data, source='desktop'):

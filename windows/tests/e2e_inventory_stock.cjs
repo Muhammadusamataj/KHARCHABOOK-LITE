@@ -66,11 +66,17 @@ async function run() {
     await shot(page, 'inventory-mobile-light.png', 'light');
     await page.setViewportSize({width: 1280, height: 720});
     await shot(page, 'inventory-dark.png', 'dark');
+    // 2026-11-28 audit: adding an item used to end with "openSection is not defined" and no refresh.
+    await page.emulateMedia({colorScheme: 'light'});
+    await page.fill('#invNewName', 'Audit Bricks'); await page.locator('#invAddItem').click();
+    await page.locator('#toasts .toast', {hasText: 'Stock item added.'}).first().waitFor();
+    await page.getByText('Audit Bricks').first().waitFor();                    // the page refreshed with the new item
     assert.deepEqual(errors, [], 'no page errors: ' + errors.join('; '));
   } finally { await browser.close(); }
 
   const final = await api('inventory?ledger=' + encodeURIComponent(ledger));
-  assert.equal(final.items[0].left_qty, 7);
+  assert.equal(final.items.find(i => i.name === 'Cement').left_qty, 7);
+  assert.ok(final.items.some(i => i.name === 'Audit Bricks'), 'the item added from the screen was saved');
   console.log('PASS e2e_inventory_stock');
 }
 

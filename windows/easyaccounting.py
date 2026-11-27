@@ -85,7 +85,7 @@ def _head_budget_items_checks(conn, data, accts, from_date=None, to_date=None):
             hb_item = {'account_id': aid, 'code': account.get('code', ''), 'name': account.get('name', ''),
                        'budget': budget, 'spent': spent, 'left': left, 'percent': pct,
                        'entries': int(spent_info.get('entries', 0)),
-                       'over': spent > budget, 'near': bool(budget and spent <= budget and spent * 100 >= 90)}
+                       'over': spent > budget, 'near': bool(budget and spent <= budget and spent * 100 >= budget * 90)}
             hb_items.append(hb_item)
         hb_items.sort(key=lambda r: (str(r['code']), r['name']))
         for item in hb_items:

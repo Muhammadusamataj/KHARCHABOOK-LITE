@@ -501,7 +501,7 @@ async function viewLedger(r){
       <button class="btn hide-m" data-pdf="${esc(l.id)}" title="Export PDF (P)">${I.pdf} PDF</button>
       <button class="btn" data-action="supporting-documents">${I.clip} Supporting Documents</button>
       ${plot ? '<button class="btn" data-action="construction-schedule">Construction Schedule</button>' : ''}
-      <button class="btn" data-action="project-picture">${plot ? 'Project picture' : 'Money in &amp; left'}</button>
+      ${K.info.remote ? '' : `<button class="btn" data-action="project-picture">${plot ? 'Project picture' : 'Money in &amp; left'}</button>`}
       <button class="btn" data-action="ledger-menu" aria-label="Project tools and more actions">${I.more} Project Tools</button>
       <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
     </div>
@@ -1730,11 +1730,25 @@ async function saveSupplierPurchase(body, mode, payNow, paidFrom, opts = {}){
     const total = Math.round(body.amount);
     if (!(total > 0)) throw Error('Bill amount 0 se bada hona chahiye.');
     const ops = opts.ops || {bill: crypto.randomUUID().replaceAll('-',''), settle: crypto.randomUUID().replaceAll('-','')};
-    const bill = await api('payables?ledger=' + encodeURIComponent(body.ledger_id), {method:'POST', body:JSON.stringify({
-      op_id: ops.bill, party: supplierName,
-      reference: body.voucher || '', description: body.description, invoice_date: body.date, amount: total,
-      party_id: body.party_id || null, account_id: body.account_id || null,
-    })});
+    const billFields = {party: supplierName, reference: body.voucher || '', description: body.description, invoice_date: body.date, amount: total,
+      party_id: body.party_id || null, account_id: body.account_id || null};
+    const newOp = () => crypto.randomUUID().replaceAll('-','');
+    let bill;
+    if (ops.created){   // saved by an earlier try in this form; reusing its operation with new details would be refused
+      if (JSON.stringify(ops.created.fields) !== JSON.stringify(billFields)){
+        const enc = encodeURIComponent(body.ledger_id);
+        const cur = ((await api('payables?ledger=' + enc)).items || []).find(x => x.id === ops.created.id);
+        if (!cur) throw Error('The bill saved a moment ago was not found. Open Payables to check it.');
+        await api('payables/edit?ledger=' + enc, {method:'POST', body:JSON.stringify({op_id: newOp(), bill_id: cur.id, revision: cur.revision,
+          party: billFields.party, reference: billFields.reference, description: billFields.description,
+          invoice_date: billFields.invoice_date, due_date: cur.due_date || null, amount: billFields.amount})});
+        ops.created.fields = billFields;
+      }
+      bill = {bill_id: ops.created.id};
+    } else {
+      bill = await api('payables?ledger=' + encodeURIComponent(body.ledger_id), {method:'POST', body:JSON.stringify({op_id: ops.bill, ...billFields})});
+      ops.created = {id: bill.bill_id, fields: billFields};
+    }
     let expenseId = null;
     if (mode === 'partial'){
       const source = body.paid_from || paidFrom?.defaults?.[body.ledger_id] || null;
@@ -1745,6 +1759,10 @@ async function saveSupplierPurchase(body, mode, payNow, paidFrom, opts = {}){
                   category: body.category, subcategory: body.subcategory, supplier: body.supplier},
         review_duplicates: true,
       };
+      // Same payment details: same operation (a lost reply never pays twice). Changed details: a new operation.
+      const paySig = JSON.stringify([payload.bill_id, payload.payment_account_id, payload.expense]);
+      if (ops.paySig && ops.paySig !== paySig) payload.op_id = ops.settle = newOp();
+      ops.paySig = paySig;
       for (;;){
         const result = await api('payables/settle?ledger=' + encodeURIComponent(body.ledger_id),
           {method:'POST', body:JSON.stringify(payload)});
@@ -2436,7 +2454,7 @@ async function openEntryPreview(item){
       api('expense/'+encodeURIComponent(item.id)+'/insight').catch(()=>null)
     ]);
     let shared=null;
-    if (item.shared_group && item.shared_group.id){
+    if (!K.info.remote && item.shared_group && item.shared_group.id){
       try { shared=await api('purchase-group/'+encodeURIComponent(item.shared_group.id)); } catch(err){}
     }
     const adj=item.direction==='adjustment';
@@ -2597,7 +2615,7 @@ document.addEventListener('click', async e => {
       const mi = (k, icon, label, kbd) => `<button class="mi" data-m="${k}">${icon || ''}${label}${kbd ? `<span class="end"><span class="kbd">${kbd}</span></span>` : ''}</button>`;
       const grp = (title, items) => { items = items.filter(Boolean); return items.length ? `<div class="tools-group" role="group" aria-label="${title}"><div class="mh">${title}</div>${items.join('')}</div>` : ''; };
       const m = openMenu(a, `<div class="tools-grid"><div class="tools-col">
-        ${grp('Add', [mi('voucher', I.layers, 'New Multi-line Voucher', 'V'), mi('import', I.upload, 'Import from Excel…')])}
+        ${grp('Add', [mi('voucher', I.layers, 'New Multi-line Voucher', 'V'), local && mi('import', I.upload, 'Import from Excel…')])}
         ${grp('Print &amp; export', [mi('x', I.table, 'Export Excel', 'E'), mi('p', I.pdf, 'Export PDF', 'P'), mi('report', I.doc, 'Report &amp; Preview'),
           `<button class="mi" data-action="summary">${I.layers}Summary by Category…</button>`, local && mi('bills', I.pdf, 'Print Bills (PDF)'), mi('rcpt', I.clip, 'Export Receipts (ZIP)')])}
         ${grp('Project', [mi('project-file', I.book, 'Project File'), plot && mi('budget', I.table, 'Project Budget'), plot && mi('contractors', I.layers, 'Contractor Agreements'),

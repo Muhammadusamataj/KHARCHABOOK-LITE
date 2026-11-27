@@ -412,6 +412,19 @@ class EasyAccounting(unittest.TestCase):
         self.assertEqual(checks['budget_near'], 1)
         self.assertTrue(any('90% used' in m for m in checks.get('budget_messages', [])), checks)
 
+    def test_head_budget_near_means_ninety_percent(self):
+        # 2026-11-28 audit: 'near' used spent*100 >= 90, so Rs 1 spent of any budget already counted as near.
+        material = self.account_id('construction_material')
+        self.post('/api/accounting/mappings/review', {'op_id': uuid4().hex, 'source_kind': 'category',
+                  'scope': 'plot', 'source_value': '["Material", "", false]', 'account_id': material})
+        add(self.pc, self.plot, 'Cement', 100, date='2026-11-02', category='Material')
+        self.assertEqual(self.set_head_budget(self.plot, material, 1000000)[0], 200)
+        item = next(i for i in self.head_report(self.plot)['items'] if i['account_id'] == material)
+        self.assertEqual((item['spent'], item['near'], item['over']), (100, False, False), 'Rs 100 of Rs 10 lakh is not near the budget')
+        add(self.pc, self.plot, 'Steel', 899900, date='2026-11-03', category='Material')
+        item = next(i for i in self.head_report(self.plot)['items'] if i['account_id'] == material)
+        self.assertEqual((item['spent'], item['near']), (900000, True), 'exactly 90% is near')
+
     def test_head_budget_period_filter_and_over_budget_check(self):
         material = self.account_id('construction_material')
         self.post('/api/accounting/mappings/review', {'op_id': uuid4().hex, 'source_kind': 'category',

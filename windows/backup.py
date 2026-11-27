@@ -70,7 +70,9 @@ def decrypt_backup(path,password,out_path):
      hd=fi.read(4)
      if not hd:break
      if final:raise BackupError('This backup file is damaged (extra data after the end).')
-     ct=fi.read(int.from_bytes(hd,'big'));n=prefix+i.to_bytes(4,'big')
+     size=int.from_bytes(hd,'big') if len(hd)==4 else -1
+     if not 0<size<=CHUNK+64:raise BackupError('This backup file is damaged or incomplete.')
+     ct=fi.read(size);n=prefix+i.to_bytes(4,'big')
      try:b=aes.decrypt(n,ct,ENC_AAD+i.to_bytes(4,'big')+b'F')
      except InvalidTag:
       try:b=aes.decrypt(n,ct,ENC_AAD+i.to_bytes(4,'big')+b'C')
@@ -868,6 +870,7 @@ class BackupManager:
   if not d['enabled'] or not d['folder']:return False
   st=self.state(d['id'])
   if force:return True
+  if cfg['schedule']['every']=='off':return False      # switched off: no automatic retries either
   if st.get('last_error') and st.get('marker')!=marker:   # failed before: retry with back-off
    n=min(int(st.get('failures',1)),len(RETRY_AFTER))-1
    try:last=datetime.datetime.fromisoformat(st.get('last_attempt'))

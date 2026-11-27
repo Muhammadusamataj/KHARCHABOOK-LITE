@@ -69,8 +69,8 @@ def report(conn, ledger_id, from_date=None, to_date=None):
             review_required += 1
         # Ambiguous register classifications stay in a review asset account;
         # disclose them rather than guessing them as an expense.
-        if unclassified_id and row['account_id'] == unclassified_id and row['debit']:
-            unclassified += row['debit']
+        if unclassified_id and row['account_id'] == unclassified_id and (row['debit'] or row['credit']):
+            unclassified += row['debit'] - row['credit']
             unclassified_lines += 1
 
         if typ == 'income':

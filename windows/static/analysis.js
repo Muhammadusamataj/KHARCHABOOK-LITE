@@ -186,7 +186,7 @@ document.addEventListener('touchstart', e => {
     lp.fired = true; K.selMode = true; setCol('amt'); sel.ids.add(r.dataset.mid); navigator.vibrate && navigator.vibrate(12); K.paintTable(); update(); }, 480)};
 }, {passive: true});
 document.addEventListener('touchmove', e => { if (!lp) return; const t = e.touches[0]; if (Math.abs(t.clientX - lp.x) > 10 || Math.abs(t.clientY - lp.y) > 10){ clearTimeout(lp.timer); lp = null; } }, {passive: true});
-document.addEventListener('touchend', () => { if (lp && !lp.fired){ clearTimeout(lp.timer); lp = null; } }, {passive: true});
+document.addEventListener('touchend', () => { if (!lp) return; if (!lp.fired){ clearTimeout(lp.timer); lp = null; } else { const done = lp; setTimeout(() => { if (lp === done) lp = null; }, 400); } }, {passive: true});
 document.addEventListener('contextmenu', e => { if (e.target.closest('#mlist .m-row')) e.preventDefault(); });
 document.addEventListener('click', e => {
   const r = e.target.closest('#mlist .m-row');

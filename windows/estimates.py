@@ -67,8 +67,9 @@ def clean(conn, ledger_id, data, existing=None):
         status = 'converted'
     party = _text(data.get('party'), 150, 'customer', True)
     if data.get('party_id'):
-        # validate party id shape; actual linking is reviewed/recorded explicitly
-        receivables.identifier(data.get('party_id'), 'party')
+        # the party must exist; linking is still reviewed explicitly
+        if not accounting.get_party(conn, receivables.identifier(data.get('party_id'), 'party')):
+            raise store.Invalid('Choose a party from the party master.')
     return {
         'party': party,
         'party_id': _text(data.get('party_id') or '', 40, 'party') or None,

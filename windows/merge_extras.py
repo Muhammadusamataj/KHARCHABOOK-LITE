@@ -112,7 +112,10 @@ def plan(cur, inc, lmap, expense_map=None, apply=False, batch=None, source='rest
             else:
                 f_cur = list(_meta(cur, money.FUNDS + t, []) or [])
                 have = {x.get('id') for x in f_cur}
-                add = [money.clean_fund(x) for x in f_in if x.get('id') not in have]
+                try:
+                    add = [money.clean_fund(x) for x in f_in if not isinstance(x, dict) or x.get('id') not in have]
+                except store.Invalid:   # one damaged row: report it, do not stop the whole restore preview
+                    out['funds']['unreadable'] = True; add = []
                 out['funds']['new'] += len(add)
                 if apply and add:
                     store.set_meta(cur, money.FUNDS + t, f_cur + add)

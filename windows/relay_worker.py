@@ -40,6 +40,10 @@ class ResultOutbox:
         with closing(sqlite3.connect(self.path, timeout=20)) as db:
             return db.execute('SELECT id,sender,operation,lease FROM relay_acks ORDER BY rowid LIMIT 16').fetchall()
 
+    def forget_ack(self, operation):
+        with closing(sqlite3.connect(self.path, timeout=20)) as db, db:
+            db.execute('DELETE FROM relay_acks WHERE id=?', (operation,))
+
     def forget_acknowledged(self, operation):
         with closing(sqlite3.connect(self.path, timeout=20)) as db, db:
             db.execute('DELETE FROM relay_results WHERE id=?', (operation,))
@@ -95,7 +99,9 @@ def deliver_one(engine, transport, windows_id, result_outbox, mutation_lock=None
         except HTTPError as error:
             if error.code != 400:
                 raise
-            # The previous lease expired. Claim again to obtain a fresh lease.
+            # The lease expired. Drop it (it would be retried for ever and block newer ones);
+            # if the relay delivers the operation again, the stored result is acknowledged with the new lease.
+            result_outbox.forget_ack(result_id)
             continue
         result_outbox.forget_acknowledged(result_id)
     envelope = transport.claim()

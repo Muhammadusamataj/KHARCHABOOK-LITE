@@ -135,6 +135,7 @@ function bindFilterBar(section, extra){
     openSection(section, details.id, {...extra, ...Object.fromEntries(Object.entries(details).filter(([k]) => k !== 'id'))});
   };
   $('#acReset').onclick = () => openSection(section, '', {});
+  document.querySelectorAll('[data-ac-reset]').forEach(b => b.onclick = () => openSection(section, '', {}));
 }
 function registerOptions(selected=''){
   return '<option value="">All registers</option>' + (K.S.ledgers || []).map(l =>
@@ -674,7 +675,7 @@ async function inventoryHtml(params){
     <button class="btn primary" id="invAddItem">Add item</button>
   </div><div class="muted" style="margin-top:8px">Simple stock count only. No costing, no accounting posting. Linked entry ID is optional.</div></div>
   <div id="invList">${rows || '<div class="qp-empty card"><div class="qp-empty-title">No stock items yet</div><div class="qp-empty-copy">Add an item to start tracking in, used, and left.</div></div>'}</div>
-  <script type="application/json" id="invData">${esc(JSON.stringify(data))}</script>`;
+  <script type="application/json" id="invData">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }
 
 async function auditLogHtml(params){
@@ -711,7 +712,7 @@ async function auditLogHtml(params){
   );
   const body = (items.length
     ? tableWrap('<th>When</th><th>What</th><th>Action</th><th>Record</th><th>Register</th><th>Source</th>', rows, 'Audit log')
-    : emptyState('No activity found for these filters.', '<button type="button" class="btn sm" id="acReset">Clear filters</button>')) + more;
+    : emptyState('No activity found for these filters.', '<button type="button" class="btn sm" data-ac-reset>Clear filters</button>')) + more;
   return '<div class="ac-intro"><div><span class="ac-eyebrow">AUDIT LOG</span>' +
     '<h2>Read-only activity record.</h2>' +
     '<p>Shows changes already recorded in History. Nothing here can be edited, posted, or deleted; corrections still happen from the normal screens.</p></div>' +
@@ -1352,7 +1353,7 @@ async function payrollHtml(){
     <div class="field" style="min-width:180px"><label for="payEmp">Employee</label><select class="input" id="payEmp">${(data.employees||[]).map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
     <div class="field" style="min-width:130px"><label for="payKind">Type</label><select class="input" id="payKind"><option value="salary">Salary due</option><option value="payment">Payment</option><option value="advance">Advance/Loan</option></select></div>
     <div class="field" style="min-width:130px"><label for="payMonth">Month</label><input class="input" id="payMonth" type="month" value="${new Date().toISOString().slice(0,7)}"></div>
-    <div class="field" style="min-width:130px"><label for="payDate">Date</label><input class="input" id="payDate" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+    <div class="field" style="min-width:130px"><label for="payDate">Date</label><input class="input" id="payDate" type="date" value="${K.today()}"></div>
     <div class="field" style="min-width:130px"><label for="payAmt">Amount</label><input class="input" id="payAmt" type="number" min="0" step="0.01"></div>
     <div class="field" style="min-width:180px"><label for="payNote">Note</label><input class="input" id="payNote"></div>
     <div class="field" id="payRegisterWrap" style="min-width:220px"><label><input type="checkbox" id="payPostRegister" checked> Also add to register</label>
@@ -1361,14 +1362,14 @@ async function payrollHtml(){
   </div></div>
   <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Employees</h3><div class="table-wrap"><table class="table"><thead><tr><th>Employee</th><th class="num">Monthly</th><th class="num">Salary due</th><th class="num">Paid</th><th class="num">Advance</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="muted">No employees yet.</td></tr>'}</tbody></table></div></div>
   <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Recent entries</h3><div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Employee</th><th>Type</th><th>Month</th><th class="num">Amount</th><th>Note</th><th>Register</th></tr></thead><tbody>${ents||'<tr><td colspan="7" class="muted">No entries yet.</td></tr>'}</tbody></table></div></div>
-  <script type="application/json" id="payData">${esc(JSON.stringify(data))}</script>`;
+  <script type="application/json" id="payData">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }
 function bindPayrollActions(page){
   const K = window.KB || window.K;
   const {$, api, toast} = K;
   const raw = document.getElementById('payData')?.textContent || '{}';
-  let data; try { data = JSON.parse(raw); } catch { data = {employees:[],entries:[],revision:''}; }
-  const reload = () => (K.openSection||window.openSection)('payroll', '');
+  let data; try { data = JSON.parse(raw); } catch { K.toast({text: 'This payroll page could not be read. Reload it before making changes.', err: true}); return; }
+  const reload = () => K.openAccounting('payroll', '');
   const save = async (next) => {
     await api('payroll/save', {method:'POST', body: JSON.stringify({revision:data.revision, ...next})});
     toast({text: 'Payroll saved'});
@@ -1381,7 +1382,7 @@ function bindPayrollActions(page){
       const monthly_salary=Number($('#paySalary',page).value||0);
       const employees=[...(data.employees||[]).map(({salary_due,paid,advance,balance,...e})=>e), {id:crypto.randomUUID?.()||String(Date.now()), name, role, monthly_salary, active:true}];
       await save({employees, entries:data.entries||[]});
-    } catch(e){ K.toast(e.message||'Could not save', true); }
+    } catch(e){ K.toast({text: e.message||'Could not save', err: true}); }
   });
   const syncRegister = () => { const w=$('#payRegisterWrap',page); if (w) w.hidden = ($('#payKind',page)?.value === 'salary'); };
   $('#payKind', page)?.addEventListener('change', syncRegister); syncRegister();
@@ -1401,17 +1402,19 @@ function bindPayrollActions(page){
       const entries=[...(data.entries||[]).map(({register_entry_missing,...r})=>r), entry];
       const employees=(data.employees||[]).map(({salary_due,paid,advance,balance,...e})=>e);
       await save({employees, entries});
-    } catch(e){ K.toast(e.message||'Could not save', true); }
+    } catch(e){ K.toast({text: e.message||'Could not save', err: true}); }
   });
 }
 
 function bindInventoryActions(page){
+  const K = window.KB || window.K;   // this function sits outside the block above, like the payroll one
+  const {api, toast} = K;            // (without these, every Stock Count button failed: "api is not defined")
   const dataEl = $('#invData', page);
   if (!dataEl) return;
   let data = {};
-  try { data = JSON.parse(dataEl.textContent || '{}'); } catch { data = {}; }
+  try { data = JSON.parse(dataEl.textContent || '{}'); } catch { K.toast({text: 'This stock page could not be read. Reload it before making changes.', err: true}); return; }
   const lid = data.ledger_id || $('#invLedger', page)?.value || '';
-  const reload = () => openSection('inventory', '', {ledger: $('#invLedger', page)?.value || lid});
+  const reload = () => K.openAccounting('inventory', '', {ledger: $('#invLedger', page)?.value || lid});
   $('#invLedger', page)?.addEventListener('change', reload);
   $('#invAddItem', page)?.addEventListener('click', async () => {
     const name = ($('#invNewName', page)?.value || '').trim();
@@ -1423,14 +1426,14 @@ function bindInventoryActions(page){
       await api('inventory/save?ledger=' + encodeURIComponent(lid), {method:'POST', body: JSON.stringify({revision:data.revision, items})});
       toast({text: 'Stock item added.'});
       reload();
-    } catch (e) { toast(e.message || 'Could not save stock.', 'error'); }
+    } catch (e) { K.toast({text: e.message || 'Could not save stock.', err: true}); }
   });
   $$('[data-inv-add-move]', page).forEach(btn => btn.addEventListener('click', async () => {
     const id = btn.getAttribute('data-inv-add-move');
     const kind = btn.getAttribute('data-kind') || 'in';
     const qty = prompt('Quantity for ' + kind + '?');
     if (qty === null) return;
-    const date = prompt('Date (YYYY-MM-DD)?', new Date().toISOString().slice(0,10)) || '';
+    const date = prompt('Date (YYYY-MM-DD)?', K.today()) || '';
     const note = prompt('Note (optional)?', '') || '';
     const expense_id = prompt('Linked entry ID (optional)?', '') || '';
     const items = (data.items || []).map(it => {
@@ -1443,7 +1446,7 @@ function bindInventoryActions(page){
       await api('inventory/save?ledger=' + encodeURIComponent(lid), {method:'POST', body: JSON.stringify({revision:data.revision, items})});
       toast({text: 'Stock updated.'});
       reload();
-    } catch (e) { toast(e.message || 'Could not save stock.', 'error'); }
+    } catch (e) { K.toast({text: e.message || 'Could not save stock.', err: true}); }
   }));
   $$('[data-inv-del-item]', page).forEach(btn => btn.addEventListener('click', async () => {
     const id = btn.getAttribute('data-inv-del-item');
@@ -1453,6 +1456,6 @@ function bindInventoryActions(page){
       await api('inventory/save?ledger=' + encodeURIComponent(lid), {method:'POST', body: JSON.stringify({revision:data.revision, items})});
       toast({text: 'Stock item deleted.'});
       reload();
-    } catch (e) { toast(e.message || 'Could not save stock.', 'error'); }
+    } catch (e) { K.toast({text: e.message || 'Could not save stock.', err: true}); }
   }));
 }

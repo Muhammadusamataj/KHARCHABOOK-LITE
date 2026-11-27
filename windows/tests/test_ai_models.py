@@ -129,6 +129,22 @@ class AIModels(unittest.TestCase):
         self.assertFalse((folder / 's.gguf.part').exists())
         self.assertEqual(self.state(m, 'small')['state'], 'ready')
 
+    def test_a_complete_partial_file_is_checked_not_downloaded_again(self):
+        # 2026-11-28 audit: a .part file that was already complete asked the server for 'bytes=<size>-' (an error).
+        folder = self.tmp / 'full'; m = self.mgr(); m.choose_folder(str(folder))
+        m.download('eng-1'); wait(m); hits = len(self.srv.hits)
+        (folder / 's.gguf.part').write_bytes(self.small)
+        m.download('small'); self.assertEqual(wait(m)['state'], 'done')
+        self.assertEqual(len(self.srv.hits), hits, 'nothing was requested')
+        self.assertEqual(self.state(m, 'small')['state'], 'ready')
+
+    def test_move_leaves_no_engine_behind(self):
+        old = self.tmp / 'mv-old'; m = self.mgr(); m.choose_folder(str(old)); m.download('small'); wait(m)
+        self.assertTrue((old / 'engine').is_dir())
+        m.choose_folder(str(self.tmp / 'mv-new'), 'move'); self.assertEqual(wait(m)['state'], 'done')
+        self.assertFalse((old / 'engine').exists(), 'the unpacked engine moved too')
+        self.assertTrue(m.engine_path())
+
     def test_cancel_keeps_partial_and_bad_download_is_set_aside(self):
         folder = self.tmp / 'c'; m = self.mgr(); m.choose_folder(str(folder))
         self.srv.blobs['s.gguf'] = bytes(len(self.small))      # wrong bytes, right size

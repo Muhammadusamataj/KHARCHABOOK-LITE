@@ -133,10 +133,10 @@ def save(conn, ledger_id, payload, source='desktop'):
     if _load(conn, ledger_id).get('load_error'):
         raise store.Invalid('Saved stock data for this register could not be read, so it was not changed. '
                             'Restore a backup or ask for help before editing stock here.')
-    if payload.get('revision') not in (None, ''):
-        cur = state(conn, ledger_id)
-        if str(payload.get('revision')) != cur['revision']:
-            raise store.Invalid('Stock data changed. Reload and try again.')
+    cur = state(conn, ledger_id)
+    if cur['items'] or payload.get('revision') not in (None, ''):   # existing records: a save must say which version it replaces
+        if str(payload.get('revision') or '') != cur['revision']:
+            raise store.Invalid('Stock data changed or this page is out of date. Reload and try again.')
     data = _clean(conn, ledger_id, payload)
     raw = store.get_meta(conn, KEY, {})
     if not isinstance(raw, dict):
