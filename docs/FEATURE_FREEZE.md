@@ -13,6 +13,19 @@
 - Redesigns. Quiet Precision 2.0 stays a prototype until the freeze ends and the owner approves it, using real phone tests and new-user feedback.
 - Starting P03/P04 production UI work, tax, multi-currency, purchase orders, stock valuation, user roles.
 
+## Owner-approved freeze lift (2026-11-29) — 7 auto-accounting items
+
+The owner lifted the freeze in writing for **these 7 items only**: "feature freez lift hata do no problem". They are new features and ship only in a separate 2.7.29 release with the full runbook gates:
+1. Entry-form head suggestion: as the description is typed, suggest the head in plain words ("Head: Construction Material lagta hai ✓"), one tap to accept.
+2. Description → category + head in `static/assist.js`: extend the existing qty x rate parser to also suggest category and head.
+3. Bulk "Approve all like this" for several pending categories (reuse the reviewed mapping endpoint).
+4. Party suggest from history: when a name has a reviewed party mapping, suggest that party in the supplier field; never merge by name alone.
+5. Bank statement line → book line "clear?" suggestion on an exact amount+direction match, keeping the review gate.
+6. Daily "Needs Attention" digest: one line on Overview with counts of pending categories, paid-from choices and other checks.
+7. Opening balance suggest: expose the existing reviewed opening-balance flow with a suggestion; still requires explicit owner review.
+
+Non-negotiable: suggestions only, never auto-write; nothing guessed before review; never invent amount, cash/bank, party or voucher; no party merge by name; no tax, multi-currency, PO, roles or full stock valuation; no schema change unless separately approved. Full gates and stop-at-first-failure apply. A local `Windows-2.7.29-Candidate` worktree from another process exists; do not touch it.
+
 ## Owner-approved exception (2026-11-25)
 
 - Optional per-entry expense `note` is approved by the owner in chat: "hn main chahata hu", scope "App + search (Recommended)". It was the first exception (shipped in 2.7.16 together with the owner-requested Add to Shared Bill). Allowed scope: add/edit expense form, Entry Preview, Change History, register search, backup/merge preservation and Windows↔phone sync. Excel/PDF layouts stay unchanged. This exception does **not** authorize a release, installer or live-data change.
