@@ -347,6 +347,9 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
             raise store.Invalid('Choose an entry of the correct type from this register.')
         if conn.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL', (existing,)).fetchone():
             raise store.Invalid('This ledger entry is already linked to a payable.')
+        if conn.execute('SELECT 1 FROM advances WHERE expense_id=? AND reverses_id IS NULL', (existing,)).fetchone():
+            raise store.Invalid('This ledger entry is already recorded as a contractor advance. '
+                                'One payment cannot be both an advance and a settlement.')
     else:
         if not isinstance(details, dict):
             raise store.Invalid('Enter the new payment details.')

@@ -117,8 +117,44 @@ def lines(conn, ledger_id, account_id=None, from_date=None, to_date=None):
     return {'items': [describe_line(conn, row) for row in conn.execute(sql, params)]}
 
 
+def derived_id(row):
+    """Stable 32-hex identity for a derived register line on a GL account."""
+    raw = f"derived:{row['source_id']}:{row['date']}:{row['debit']}:{row['credit']}".encode()
+    return hashlib.md5(raw).hexdigest()
+
+
+def derived_book_lines(conn, gl_id, from_date=None, to_date=None):
+    """Register entries paid from this reviewed bank account are real book
+    movements even though the account ledger shows them as derived rows."""
+    if not gl_id:
+        return []
+    filters = {'account_id': gl_id}
+    if from_date:
+        filters['from'] = from_date
+    if to_date:
+        filters['to'] = to_date
+    result = []
+    for row in accounting.ledger(conn, filters)['rows']:
+        if row.get('posted') or row.get('source_kind') != 'expense':
+            continue
+        line = {
+            'journal_id': None, 'source_kind': 'expense', 'source_id': row['source_id'],
+            'source_date': row['date'], 'description': row['description'],
+            'journal_line_id': derived_id(row),
+            'direction': 'money_in' if row['debit'] > 0 else 'money_out',
+            'amount': row['debit'] if row['debit'] > 0 else row['credit'],
+        }
+        match = conn.execute('SELECT id FROM bank_recon_matches'
+                             ' WHERE journal_line_id=? AND reversed_at IS NULL',
+                             (line['journal_line_id'],)).fetchone()
+        line['cleared'] = bool(match)
+        line['match_id'] = match['id'] if match else None
+        result.append(line)
+    return result
+
+
 def book_lines(conn, gl_id, from_date=None, to_date=None):
-    """Reviewed cash/bank postings: journal lines on the account's reviewed GL."""
+    """Reviewed cash/bank postings: journal lines plus derived register movements."""
     if not gl_id:
         return []
     sql = ('SELECT j.id journal_id,j.source_kind,j.source_id,j.source_date,j.description,'
@@ -145,6 +181,8 @@ def book_lines(conn, gl_id, from_date=None, to_date=None):
         line['cleared'] = bool(match)
         line['match_id'] = match['id'] if match else None
         result.append(line)
+    result.extend(derived_book_lines(conn, gl_id, from_date, to_date))
+    result.sort(key=lambda r: (r['source_date'], r['journal_id'] or '', r['journal_line_id']))
     return result
 
 
@@ -235,6 +273,9 @@ def _book_line(conn, gl_id, journal_line_id):
                        'l.id journal_line_id,l.debit,l.credit FROM journal_lines l'
                        ' JOIN journals j ON j.id=l.journal_id WHERE l.account_id=? AND l.id=?',
                        (gl_id, journal_line_id)).fetchone()
+    if not row:
+        row = next((r for r in derived_book_lines(conn, gl_id)
+                    if r['journal_line_id'] == journal_line_id), None)
     if not row:
         raise store.Invalid('Choose a posting from this cash/bank account.')
     row = dict(row)

@@ -98,6 +98,16 @@ def journals(c, filters=None):
             'from': from_date, 'to': to_date}
 
 
+# These journals are produced by a document's own correction/archive screens.
+# A generic reversal would leave the sub-ledger open and let the document's
+# screen post the same reversal a second time, so it is not offered here.
+DOCUMENT_CORRECTION_KINDS = {
+    'bill_correction', 'bill_repost', 'invoice_correction', 'invoice_repost',
+    'settlement_unlink', 'receipt_unlink', 'credit_reversal',
+    'cash_bank_transfer_reversal', 'opening_balance_reversal', 'journal_reversal',
+}
+
+
 def reverse(c, data, source='desktop'):
     """Post one balanced compensating reversal; the original stays in history."""
     journal_id = identifier(data.get('journal_id'), 'journal')
@@ -106,8 +116,10 @@ def reverse(c, data, source='desktop'):
     if not journal:
         raise store.Invalid('Journal not found.')
     journal = dict(journal)
-    if journal['reversal_of'] or journal['source_kind'] == 'journal_reversal':
-        raise store.Invalid('A correction journal cannot itself be reversed.')
+    if journal['reversal_of'] or journal['source_kind'] == 'journal_reversal' \
+            or journal['source_kind'] in DOCUMENT_CORRECTION_KINDS:
+        raise store.Invalid('This correction belongs to a bill, invoice or other document. '
+                            'Open that document and use its own correction or archive action.')
     if c.execute("SELECT 1 FROM journals WHERE source_kind='journal_reversal' AND reversal_of=?",
                  (journal_id,)).fetchone():
         raise store.Invalid('This journal already has a reviewed reversal.')

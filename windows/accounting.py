@@ -725,6 +725,37 @@ def on_bill(c, bill, op_id=None, source='desktop', backfilled=False,
                         backfilled=backfilled, source=source)
 
 
+def bill_payable_account(c, bill):
+    """The payable account the bill was actually posted to, so a later payment
+    debits the same control even if the party was relinked as a contractor."""
+    for line in bill_lines(c, bill):
+        if not line.get('credit'):
+            continue
+        row = c.execute('SELECT system_key,active,grouping FROM accounts WHERE id=?',
+                        (line['account_id'],)).fetchone()
+        if row and row['system_key'] in ('trade_payables', 'contractor_payables') \
+                and row['active'] and not row['grouping']:
+            return row['system_key'], line['account_id']
+    return None, None
+
+
+def already_reversed(c, source_kind, source_id, repost_kind=None):
+    """True when a generic reviewed reversal already cancels this document's posting."""
+    ids = [r[0] for r in c.execute(
+        'SELECT id FROM journals WHERE source_kind=? AND source_id=?',
+        (source_kind, source_id))]
+    if repost_kind:
+        ids += [r[0] for r in c.execute(
+            "SELECT id FROM journals WHERE source_kind=? AND source_id LIKE ?",
+            (repost_kind, source_id + ':%'))]
+    if not ids:
+        return False
+    marks = ','.join('?' for _ in ids)
+    return bool(c.execute(
+        f"SELECT 1 FROM journals WHERE source_kind='journal_reversal' AND reversal_of IN ({marks}) LIMIT 1",
+        ids).fetchone())
+
+
 def bill_lines(c, bill):
     """The exact lines of the bill's latest posting (the original, or the repost from its latest edit)."""
     row = c.execute(
@@ -760,6 +791,8 @@ def archive_bill(c, bill, op_id=None, source='desktop'):
     original = bill_lines(c, bill)
     if not original:
         return None
+    if already_reversed(c, 'bill', bill['id'], 'bill_repost'):
+        return None    # a reviewed journal reversal already cancelled this posting
     reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
                 'narration': 'Archived · ' + (line['narration'] or 'bill')} for line in original]
     return post_journal(c, 'bill_correction', bill['id'] + ':archive:' + (op_id or store.now()), bill['invoice_date'],
@@ -789,6 +822,12 @@ def unlink_settlement(c, settlement, op_id=None, source='desktop'):
 def on_settlement(c, settlement, bill, payment_account_id=None, op_id=None, source='desktop', backfilled=False):
     party_id, unresolved_party = party_from_text(c, bill['party'], create_proposal=not backfilled)
     payable_id, unresolved_payable = reviewed_payable_account(c, party_id)
+    # A bill keeps the control account it was posted to. Relinking the party as a
+    # contractor after the bill was created must not send its payment to a
+    # different control and leave both on the balance sheet.
+    _, posted_payable = bill_payable_account(c, bill)
+    if posted_payable:
+        payable_id, unresolved_payable = posted_payable, False
     source_key = payment_account_id or 'unresolved_source'
     source_account = get_account(c, payment_account_id) if payment_account_id else account_by_key(c, source_key)
     if not payable_id or not source_account or source_account['grouping'] or not source_account['active']:
@@ -868,6 +907,8 @@ def archive_invoice(c, invoice, op_id=None, source='desktop'):
     original = invoice_lines(c, invoice)
     if not original:
         return None
+    if already_reversed(c, 'invoice', invoice['id'], 'invoice_repost'):
+        return None    # a reviewed journal reversal already cancelled this posting
     reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
                 'narration': 'Archived · ' + (line['narration'] or 'invoice')} for line in original]
     return post_journal(c, 'invoice_correction', invoice['id'] + ':archive:' + (op_id or store.now()), invoice['invoice_date'],
@@ -1041,6 +1082,9 @@ def create_advance(c, data, source='desktop'):
         identifier(reverses, 'advance')
     if c.execute('SELECT 1 FROM advances WHERE expense_id=? AND reverses_id IS NULL', (exp_id,)).fetchone():
         raise store.Invalid('This ledger entry is already recorded as an advance.')
+    if c.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL', (exp_id,)).fetchone():
+        raise store.Invalid('This ledger entry is already linked to a bill payment. '
+                            'One payment cannot be both an advance and a settlement.')
     party_id = identifier(data['party_id'], 'party') if data.get('party_id') else None
     if party_id and not get_party(c, party_id):
         raise store.Invalid('Choose a valid party.')
@@ -1395,8 +1439,12 @@ def party_ledger(c, filters=None):
     if dfrom and dto and dfrom > dto:
         raise store.Invalid('From date must be on or before To date.')
     rows = []
-    for bill in c.execute('SELECT * FROM payable_bills' + (' WHERE ledger_id=?' if ledger_id else ''),
-                          (ledger_id,) if ledger_id else ()):
+    bill_sql = 'SELECT * FROM payable_bills WHERE archived_at IS NULL'
+    bill_args = []
+    if ledger_id:
+        bill_sql += ' AND ledger_id=?'
+        bill_args.append(ledger_id)
+    for bill in c.execute(bill_sql, bill_args):
         bill = dict(bill)
         pid, status = party_from_text(c, bill['party'], create_proposal=False)
         if party_id and pid != party_id:
@@ -1445,8 +1493,12 @@ def party_ledger(c, filters=None):
                      'balance': item['amount'] if item['reverses_id'] else -item['amount'],
                      'ledger_id': item['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': item['id'], 'status': 'reviewed' if item['party_id'] else 'unresolved', 'posted': 1})
-    for row in c.execute('SELECT * FROM receivable_invoices' + (' WHERE ledger_id=?' if ledger_id else ''),
-                          (ledger_id,) if ledger_id else ()):
+    inv_sql = 'SELECT * FROM receivable_invoices WHERE archived_at IS NULL'
+    inv_args = []
+    if ledger_id:
+        inv_sql += ' AND ledger_id=?'
+        inv_args.append(ledger_id)
+    for row in c.execute(inv_sql, inv_args):
         invoice = dict(row)
         pid, status = party_from_text(c, invoice['party'], create_proposal=False)
         if party_id and pid != party_id:
