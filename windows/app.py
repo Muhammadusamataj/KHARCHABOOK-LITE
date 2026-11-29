@@ -15,7 +15,7 @@ import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,re
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.27'
+VERSION='2.7.28'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -170,7 +170,7 @@ CHAT=ai_chat.Chat(AI)   # Phase C: one answer at a time; engine starts on demand
 import atexit;atexit.register(CHAT.engine.stop)
 
 def update_cfg():
- u={'source':'folder','folder':None,'url':'','channel':'stable','auto_check':True,'auto_download':True,'last_sequence':0,**(load_settings().get('updates') or {})}
+ u={'source':'folder','folder':None,'url':'','channel':'stable','auto_check':True,'auto_download':True,'check_interval':86400,'install_mode':'prompt','last_sequence':0,**(load_settings().get('updates') or {})}
  return u
 
 def setup():
@@ -1011,7 +1011,7 @@ class Handler(BaseHTTPRequestHandler):
                 'destinations':[{'label':x['label'],'kind':x['kind'],'last_ok':x['last_ok'],'error':x['last_error'],'cloud':x['cloud']} for x in en]}
    d['local']={'last_ledger':(s.get('ui') or {}).get('last_ledger')}
    d['change_recovery']=CHANGE_STATE or s.get('change_recovery',{})
-   d['update']={'state':UPD['state'],'version':(UPD.get('release') or {}).get('version')} if UPD['state'] in('available','ready') else None
+   d['update']={'state':UPD['state'],'version':(UPD.get('release') or {}).get('version'),'install_mode':update_cfg().get('install_mode','prompt')} if UPD['state'] in('available','ready') else None
    r=read_update_result()
    if r:d['update_result']=r
   return d
@@ -1044,7 +1044,7 @@ class Handler(BaseHTTPRequestHandler):
   ups=[b for b in backup.list_backups([('safety',str(SAFETY))]) if 'update' in b['name'].lower() or 'upgrade' in b['name'].lower()][:5]
   cfg=update_cfg()
   return {'version':VERSION,'previous':pv if pv and pv!=VERSION else None,'can_rollback':bool(FROZEN and os.name=='nt' and pv and pv!=VERSION),
-          'install_dir':str(INSTALL_DIR),'pre_update_backups':ups,'config':{k:cfg[k] for k in('source','folder','url','channel','auto_check','auto_download')},
+          'install_dir':str(INSTALL_DIR),'pre_update_backups':ups,'config':{k:cfg[k] for k in('source','folder','url','channel','auto_check','auto_download','check_interval','install_mode')},
           'status':{k:UPD[k] for k in('state','error','release','progress','checked_at')},'can_install':bool(FROZEN and os.name=='nt'),
           'schema':store.SCHEMA_VERSION}
 
@@ -1692,7 +1692,7 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/updates/download':
    if UPD['state'] not in('available','error') or not UPD.get('release'):raise store.Invalid('Check for updates first.')
    threading.Thread(target=download_update,daemon=True).start();return self.send(200,self.update_state())
-  if p=='/api/updates/install':return self.install_update()
+  if p=='/api/updates/install':return self.install_update(self.body())
   if p=='/api/updates/ack':clear_update_result();return self.send(200,{'ok':True})
   return False
 
@@ -1854,7 +1854,9 @@ class Handler(BaseHTTPRequestHandler):
    store.set_meta(c,'branding',b)
   return self.send(200,{k:v for k,v in b.items() if k!='logo'}|{'has_logo':bool(b.get('logo'))})
 
- def install_update(self):
+ def install_update(self,d=None):
+  d=d or {}
+  if d.get('auto') and update_cfg().get('install_mode')!='auto':raise store.Invalid('Automatic install is turned off.')
   if UPD['state']!='ready' or not UPD.get('staged'):raise store.Invalid('The update isn’t ready yet.')
   rel=UPD['release'];staged=Path(UPD['staged'])
   if not staged.exists() or updates.sha256_file(staged)!=rel['sha256']:   # verify again right before running it
@@ -1972,6 +1974,15 @@ class Handler(BaseHTTPRequestHandler):
     cfg['channel']=d['channel']
    if 'auto_check' in d:cfg['auto_check']=bool(d['auto_check'])
    if 'auto_download' in d:cfg['auto_download']=bool(d['auto_download'])
+   if 'check_interval' in d:
+    try:iv=int(d['check_interval'])
+    except Exception:raise store.Invalid('Unknown check interval.')
+    if iv not in(1800,3600,86400):raise store.Invalid('Unknown check interval.')
+    cfg['check_interval']=iv
+   if 'install_mode' in d:
+    mode=d['install_mode']
+    if mode not in('prompt','auto','off'):raise store.Invalid('Unknown install mode.')
+    cfg['install_mode']=mode
    if 'source' in d:
     if d['source'] not in('folder','https'):raise store.Invalid('Unknown update source.')
     cfg['source']=d['source']
@@ -2278,7 +2289,7 @@ def auto_update_step(now=None):
  try:
   last=datetime.datetime.fromisoformat(cfg.get('last_check')) if cfg.get('last_check') else None
  except Exception:last=None
- if UPD['state'] in('idle','uptodate','error') and not UPD.get('download_failed') and (not last or (now-last).total_seconds()>20*3600):
+ if UPD['state'] in('idle','uptodate','error') and not UPD.get('download_failed') and (not last or (now-last).total_seconds()>int(cfg.get('check_interval') or 86400)):
   check_updates()
  if cfg.get('auto_download',True) and UPD.get('release') and (UPD['state']=='available' or (UPD['state']=='error' and UPD.get('download_failed'))):
   download_update()

@@ -217,6 +217,7 @@ async function refreshStatus(){ try { Object.assign(K.info, await api('info')); 
 let updateNoticeShown = null;
 function updateReadyNotice(){   // once per version; group 'update' so it never pushes away an Undo toast
   const u = K.info.update; if (!u || u.state !== 'ready' || updateNoticeShown === u.version) return;
+  if (u.install_mode === 'off' || u.install_mode === 'auto') return;   // opt-in modes handle it themselves
   updateNoticeShown = u.version;
   toast({text: `Update ${u.version} is downloaded and verified`, sub: 'Install when you are ready — your data is backed up first', action: 'Install…', group: 'update', onAction: () => { history.pushState({}, '', '?view=settings&section=updates'); render(); }, duration: 10000});
 }
@@ -2736,6 +2737,15 @@ async function boot(){
   if (K.info.update && K.info.update.state === 'available') toast({text: `Update available: ${K.info.update.version}`, action: 'View', onAction: () => { history.pushState({}, '', '?view=settings&section=updates'); render(); }, duration: 8000});
   updateReadyNotice();
   setInterval(async () => { if (!K.info.remote){ await refreshStatus(); updateReadyNotice(); } }, 10 * 60 * 1000);
+  let autoInstallTried = null;
+  setInterval(async () => {   // opt-in auto install: only while no entry/form sheet is open
+    const u = K.info.update;
+    if (K.info.remote || !u || u.install_mode !== 'auto' || u.state !== 'ready' || autoInstallTried === u.version) return;
+    if ($('#layer .scrim:not(.closing)')) return;
+    try { await api('updates/install', {method:'POST', body: JSON.stringify({auto:true})});
+      document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><span class="spinner"></span><h3>Installing the update…</h3><p>KharchaBook will open again in a moment.</p></div>';
+    } catch(e){ autoInstallTried = u.version; toast({text: e.message, err: true}); }
+  }, 60 * 1000);
   setTimeout(reportWindow, 2000);
 }
 K.refreshAtt = () => { const r = route(); if (r.view === 'ledger' && S.led){ invalidate(S.led.id); refreshView({}); } };
