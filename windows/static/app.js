@@ -259,7 +259,8 @@ function accountingNote(checks){
   if (!checks) return '';
   const items = [];
   if (checks.categories) items.push(checks.categories + (checks.categories === 1 ? ' new category needs' : ' categories need') + ' a quick check');
-  if ((checks.unset_registers || []).length) items.push('choose cash or bank for ' + checks.unset_registers.join(', '));
+  const paymentRegisters = checks.unset_registers || [];
+  if (paymentRegisters.length) items.push(`choose cash or bank for ${paymentRegisters.join(', ')} (${paymentRegisters.length} ${paymentRegisters.length === 1 ? 'register' : 'registers'})`);
   if ((checks.budget_messages || []).length) items.push(...checks.budget_messages);
   if ((checks.recurring_messages || []).length) items.push(...checks.recurring_messages);
   if (!items.length) return '';
@@ -1138,7 +1139,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   if (!S.ledgers.length){ try { await loadLedgers(); } catch(e){} }
   if (!S.ledgers.length){ openRegister(); toast({text:'Create a register first'}); return; }
   let books = null;
-  if (!K.info.remote && K.accountingState){ try { books = await K.accountingState(); } catch(e){} }
+  if (!K.info.remote && K.accountingState){ try { books = await K.accountingState(true); } catch(e){} }
   let paidFrom = null;     // {options, defaults, entries} — host computer only
   if (!K.info.remote){ try { paidFrom = await api('accounting/paid-from'); } catch(e){} }
   const r = route();
@@ -1161,7 +1162,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       <div class="field c2 m-full qp-amount-field"><label for="exAmt">Amount (Rs)</label><input class="input big money" id="exAmt" name="amount" inputmode="decimal" placeholder="0" value="${v.amount === '' ? '' : esc(v.discount?.gross ?? v.amount)}"><div class="amount-preview" id="exPrev"></div></div>
       <div class="field c2 m-full"><label for="exCat">Category</label><input class="input" id="exCat" name="category" placeholder="Miscellaneous" value="${esc(v.category)}" style="height:48px"><div class="hint" id="exCatHint"></div></div>
       <div class="field c2 m-full" id="exDateF"><label for="exDate">Date</label><input class="input" type="date" id="exDate" name="date" value="${esc(v.date)}" required></div>
-      <div class="field c6 m-full" id="exPaidToF"><label for="exPaidTo">Paid to <span class="faint">(optional — person, shop or contractor)</span></label><input class="input" id="exPaidTo" list="exPaidToList" maxlength="150" autocomplete="off" placeholder="e.g. Ali Traders, Mistri Aslam" value="${esc(v.supplier?.name || '')}"><datalist id="exPaidToList"></datalist></div>
+      <div class="field c6 m-full" id="exPaidToF"><label for="exPaidTo">Paid to <span class="faint">(optional — person, shop or contractor)</span></label><input class="input" id="exPaidTo" list="exPaidToList" maxlength="150" autocomplete="off" placeholder="e.g. Ali Traders, Mistri Aslam" value="${esc(v.supplier?.name || '')}"><datalist id="exPaidToList"></datalist><div class="hint" id="exPaidToPartyHint" role="status"></div></div>
       <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
         <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
       ${!edit && !K.info.remote ? `<div class="c6" id="exPaymentField"><span class="lbl">Payment</span><div class="seg full" role="group" aria-label="Payment" id="exPayMode">
@@ -1239,10 +1240,25 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     for (const key of supplierKeys) F('supplier_' + key).value = '';
     supplierPick.value = '';
     if (F('exPaidTo')) F('exPaidTo').value = '';
+    F('exPaidToPartyHint').textContent = '';
+  }
+  function showReviewedParty(){
+    const key = F('supplier_name').value.trim().replace(/\s+/g, ' ').toLowerCase();
+    const mapping = books?.party_mappings.find(row => key && row.source_kind === 'party_name' &&
+      row.status === 'reviewed' && row.source_value === key);
+    const party = books?.parties.find(row => row.active && row.id === mapping?.party_id);
+    F('exPaidToPartyHint').textContent = party ? `Reviewed party: ${party.name}` : '';
   }
   // "Paid to" is the supplier name shown up front; both stay in sync (it is saved as the supplier name).
-  F('exPaidTo')?.addEventListener('input', () => { F('supplier_name').value = F('exPaidTo').value; });
-  F('supplier_name').addEventListener('input', () => { if (F('exPaidTo')) F('exPaidTo').value = F('supplier_name').value; });
+  F('exPaidTo')?.addEventListener('input', () => {
+    F('supplier_name').value = F('exPaidTo').value;
+    showReviewedParty();
+  });
+  F('supplier_name').addEventListener('input', () => {
+    if (F('exPaidTo')) F('exPaidTo').value = F('supplier_name').value;
+    showReviewedParty();
+  });
+  showReviewedParty();
   api('people/names').then(r => { const dl = F('exPaidToList'); if (dl && sheet.isConnected) dl.innerHTML = (r.names || []).map(n => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
   function resetSupplierPicker(){
     pickerRequest = null;
@@ -1292,6 +1308,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     const supplier = knownSuppliers[Number(supplierPick.value)];
     if (supplier) for (const key of supplierKeys) F('supplier_' + key).value = supplier[key] || '';
     if (F('exPaidTo')) F('exPaidTo').value = F('supplier_name').value;
+    showReviewedParty();
   };
   if (F('exPartyPick')) F('exPartyPick').onchange = () => {
     const party = (books?.parties || []).find(row => row.id === F('exPartyPick').value);
@@ -1304,6 +1321,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     F('supplier_address').value = party.address || '';
     F('supplier_notes').value = party.notes || '';
     if (F('exPaidTo')) F('exPaidTo').value = F('supplier_name').value;
+    showReviewedParty();
   };
   F('exDiscountMode').value = v.discount?.mode || draft?.discount?.mode || '';
   F('exDiscountValue').value = v.discount?.value || draft?.discount?.value || '';
@@ -1383,6 +1401,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     try {
       const m = await getMeta(selectedLedger);
       if (!sheet.isConnected || request !== ledgerRequest) return;
+      showCategorySuggestion();
       const chips = [];
       if (!edit && plot){ if (m.vouchers[0]) chips.push([m.vouchers[0], 'Same voucher']); chips.push([m.next_voucher, 'Next voucher']); }
       chipsList.innerHTML = chips.length ? chips.map(([vv, lab]) => `<button type="button" class="chip" data-vch="${esc(vv)}">${esc(lab)} · ${esc(vv)}</button>`).join('') : '';
@@ -1410,15 +1429,68 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   });
   F('exDir').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setDirection(b.dataset.v); });
   F('exCat').addEventListener('input', () => { catTouched = true; F('exCatHint').textContent = ''; });
-  const picker = attachCatPicker(F('exCat'), () => lid, () => { catTouched = true; F('exCatHint').textContent = ''; F('exDate').focus(); });
+  const picker = attachCatPicker(F('exCat'), () => lid, () => {
+    catTouched = true; acceptedHead = null; F('exCatHint').textContent = '';
+    showCategorySuggestion(); F('exDate').focus();
+  });
   const acceptedAmounts = new Set();
   let amtTouched = edit || !!draft?.amount;
   const calc = () => { if (amtTouched) return; const qt = parseQty(F('exQty').value).qty, rt = parseRate(F('exRate').value); if (qt > 0 && rt !== null && rt >= 0){ try { F('exAmt').value = String(KBRateBasis.purchaseGross(qt,rt,F('exBasis').value)); amtPrev(); discountPreview(); } catch(err){ F('exAmt').value=''; F('exDiscountPreview').textContent=err.message; } } };
   F('exBasis').addEventListener('input', () => {amtTouched=false;calc();}); for(const key of ['exQty','exRate'])F(key).addEventListener('input',()=>{if(edit && F('exBasis').value)amtTouched=false;calc();}); F('exAmt').addEventListener('input', () => { amtTouched = !!F('exAmt').value; });
-  F('exDesc').addEventListener('change', () => { if (!F('exCat').value && F('exDesc').value.trim()){ const g = suggestCat(F('exDesc').value, lid); F('exCat').placeholder = g; F('exCatHint').textContent = g !== 'Miscellaneous' ? 'Suggested: ' + g : ''; } });
+  const categorySuggestion = document.createElement('div');
+  categorySuggestion.className = 'hint';
+  categorySuggestion.setAttribute('role', 'status');
+  F('exCatHint').after(categorySuggestion);
+  let acceptedHead = null;
+  const categoryContext = () => {
+    const scope = findLedger(lid).type;
+    const {category, subcategory} = parseCat(F('exCat').value || (!catTouched && F('exDesc').value.trim() && suggestCat(F('exDesc').value, lid)) || '');
+    return {scope, category, subcategory, acquisition: scope === 'plot' && F('exPlotCost').checked};
+  };
+  function showCategorySuggestion(){
+    categorySuggestion.replaceChildren();
+    if (!books || edit || payMode() !== 'paid') return;
+    const {scope, category, subcategory, acquisition} = categoryContext();
+    if (!category || category === 'Miscellaneous') return;
+    const mapping = books.mappings.find(m => m.scope === scope && m.category === category &&
+      m.subcategory === subcategory && m.plot_acquisition === acquisition);
+    const rule = books.category_accounts?.find(r => r.scope === scope && r.category === category);
+    const account = books.accounts.find(a => a.active && !a.grouping && (mapping ?
+      a.id === mapping.account_id : a.system_key === (acquisition ? 'plot_acquisition' : rule?.key)));
+    const label = catLabel(category, subcategory);
+    if (F('exAccountPick').value) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn sm';
+    button.dataset.useCategoryHint = '';
+    const review = account && mapping?.status !== 'reviewed';
+    button.textContent = review ? 'Use category and head' : 'Use category';
+    button.onclick = () => {
+      F('exCat').value = label;
+      F('exCat').dispatchEvent(new Event('input', {bubbles:true}));
+      if (review) acceptedHead = {id:account.id, context:JSON.stringify(categoryContext())};
+      categorySuggestion.textContent = review ? `Head: ${account.name}. Saving approves this head for matching entries.` :
+        account ? `Head: ${account.name} (already approved).` : '';
+    };
+    categorySuggestion.append(`Suggested category: ${label}${account ? ` · Head: ${account.name}` : ''} `, button);
+  }
+  for (const id of ['exDesc', 'exCat', 'exPlotCost', 'exLedger', 'exAccountPick']){
+    F(id)?.addEventListener(id === 'exDesc' || id === 'exCat' ? 'input' : 'change', () => {
+      acceptedHead = null;
+      showCategorySuggestion();
+    });
+  }
+  F('exDesc').addEventListener('change', () => {
+    if (!F('exCat').value && F('exDesc').value.trim()){
+      const g = suggestCat(F('exDesc').value, lid);
+      F('exCat').placeholder = g;
+      F('exCatHint').textContent = !books && g !== 'Miscellaneous' ? 'Suggested: ' + g : '';
+    }
+  });
   F('exVoucherLink') && (F('exVoucherLink').onclick = () => { closeSheet(true); K.openVoucher({ledgerId: lid}); });
   attachAC(F('exDesc'), q => suggestionsFor(lid, q), it => {
     if (!catTouched || !F('exCat').value){ F('exCat').value = it.category || ''; F('exCatHint').textContent = it.category ? 'Category from your history' : ''; }
+    showCategorySuggestion();
     if (it.amount && !F('exAmt').value) F('exAmt').placeholder = nf.format(it.amount);
     if (it.rate && !F('exRate').value) F('exRate').placeholder = nf.format(it.rate);
     F('exAmt').focus();
@@ -1586,7 +1658,8 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     let rate_basis;
     try { rate_basis=plotL?KBRateBasis.readBasis(F('exBasis').value):null; if(rate_basis!==null && rate===null)throw Error('Enter the quoted rate.'); if(rate_basis!==null && (!edit || qty!==v.qty || rate!==v.rate || rate_basis!==v.rate_basis || gross!==(v.discount?.gross??v.amount)) && gross!==KBRateBasis.purchaseGross(qty,rate,rate_basis))throw Error('Gross must match quantity × quoted rate ÷ rate basis. Clear the basis to record a manual amount.'); if((!edit || qty!==v.qty || rate!==v.rate || rate_basis!==(v.rate_basis??null) || amount!==v.amount) && !KBRateBasis.reviewAmount(qty,rate,rate_basis,amount,acceptedAmounts,money))return null; } catch(err){toast({text:err.message,err:true});return null;}
     return {rate_basis, ledger_id: lid, date: F('exDate').value, voucher: F('exVch').value.trim(), description, note, category: pc.category, subcategory: pc.subcategory, qty: plotL ? qty : 1, unit: plotL ? pq.unit : '', rate, amount, discount:calculated.details, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), direction: dir, plot_acquisition: plotL && F('exPlotCost').checked, party_id:!edit ? (F('exPartyPick')?.value || '') : '', account_id:!edit ? (F('exAccountPick')?.value || '') : '',
-      ...(F('exPaidFrom') && F('exPaidFrom').value !== '__new' && (edit || F('exPaidFrom').value) ? {paid_from: F('exPaidFrom').value} : {})};
+       ...(payMode() === 'paid' && acceptedHead?.context === JSON.stringify(categoryContext()) ? {suggested_account_id: acceptedHead.id} : {}),
+       ...(F('exPaidFrom') && F('exPaidFrom').value !== '__new' && (edit || F('exPaidFrom').value) ? {paid_from: F('exPaidFrom').value} : {})};
   };
   const payMode = () => F('exPayMode')?.querySelector('button[aria-pressed="true"]')?.dataset.v || 'paid';
   const setPayMode = mode => {
@@ -1629,6 +1702,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     saved = true; if (!edit) store.set('draft', null); setLastDate(body.date); rememberLedger(lid);
     if (again){
       F('exDesc').value = ''; F('exAmt').value = ''; F('exAmt').placeholder = '0'; F('exCat').value = ''; F('exCat').placeholder = 'Miscellaneous'; F('exCatHint').textContent = ''; F('exNote').value = ''; F('exQty').value = '1'; F('exRate').value = ''; F('exBasis').value=''; acceptedAmounts.clear(); catTouched = false; amtTouched = false; amtPrev();
+      acceptedHead = null; categorySuggestion.replaceChildren();
       setDirection('expense'); setPayMode('paid'); if (F('exPayNow')) F('exPayNow').value = '';
       clearSupplierFields();
       suppliersByLedger.delete(body.ledger_id);
@@ -1641,6 +1715,8 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   if (F('exPayMode')) F('exPayMode').addEventListener('click', e => {
     const b = e.target.closest('button[data-v]'); if (!b) return;
     setPayMode(b.dataset.v);
+    acceptedHead = null;
+    showCategorySuggestion();
     if (b.dataset.v === 'partial') F('exPayNow').focus();
   });
   if (F('exPaidFrom')){

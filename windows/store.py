@@ -774,8 +774,9 @@ def undo_batch(c,batch,source='desktop'):
    if delete_expense(c,h['entity_id'],source=source):n+=1
   elif h['entity']=='expense' and h['action']=='update' and get_expense(c,h['entity_id']):
    b=json.loads(h['before'])
-   c.execute('UPDATE expenses SET ledger_id=?,date=?,voucher=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,updated_at=? WHERE id=?',(b['ledger_id'],b['date'],b.get('voucher') or '',b['description'],b['category'],b.get('subcategory') or '',b['qty'],b.get('rate'),b.get('unit') or '',b['amount'],b.get('direction') or 'expense',now(),b['id']))
-   save_note(c,b['id'],b.get('note') or '')
+   # Use the same full-entry restore as a single-item undo: discount, supplier,
+   # rate basis and plot-cost classification must return with the amount.
+   update_expense(c,h['entity_id'],b,source=source)
    hist(c,'restore','expense',b['id'],b['ledger_id'],exp_summary(b)+' — change undone',after=get_expense(c,b['id']),source=source);n+=1
   elif h['entity']=='ledger' and h['action']=='update':
    b=json.loads(h['before']);update_ledger(c,b['id'],b,source=source)

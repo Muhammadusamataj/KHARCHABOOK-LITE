@@ -66,6 +66,15 @@ async function run() {
     await form.waitFor();
 
     // 1) Description understanding: offered, never applied by itself.
+    await form.locator('#exDesc').fill('Cement 50 bags');
+    const useHead = form.getByRole('button', {name: 'Use category and head'});
+    await useHead.waitFor();
+    assert.match(await useHead.locator('..').innerText(), /Material · Head: Construction Material/);
+    assert.equal(await form.locator('#exCat').inputValue(), '');
+    await useHead.click();
+    assert.equal(await form.locator('#exCat').inputValue(), 'Material');
+    assert.ok((await api('accounting/summary')).pending_categories.some(row => row.category === 'Material'),
+      'accepting a hint in an unsaved form does not approve the mapping');
     await form.locator('#exDesc').fill('Cement 50 bags @1250');
     const parse = await once(form, 'parse', 'Understood:');
     assert.match(await parse.innerText(), /50 bags × Rs\s?1,250 = Rs\s?62,500/);

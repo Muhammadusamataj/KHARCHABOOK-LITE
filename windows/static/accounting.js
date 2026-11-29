@@ -1065,8 +1065,11 @@ function bindAccountingActions(){
     accountSheet(state.accounts.find(a => a.id === b.dataset.acEditAccount), state));
   $$('[data-ac-edit-party]', page).forEach(b => b.onclick = () =>
     partySheet(state.parties.find(p => p.id === b.dataset.acEditParty), state));
-  $$('[data-ac-opening-for]', page).forEach(b => b.onclick = () =>
-    openingSheet({account_id:b.dataset.acOpeningFor}, state));
+  $$('[data-ac-opening-for]', page).forEach(b => b.onclick = () => {
+    const accountId = b.dataset.acOpeningFor;
+    const reviewed = (state.opening_balances || []).find(row => row.account_id === accountId);
+    openingSheet(reviewed || {account_id:accountId}, state, true);
+  });
   $$('[data-ac-edit-opening]', page).forEach(b => b.onclick = () =>
     openingSheet((state.opening_balances || []).find(r => r.id === b.dataset.acEditOpening), state));
   $$('[data-ac-save-map]', page).forEach(b => b.onclick = async () => {
@@ -1171,7 +1174,7 @@ function accountSheet(account, state){
   F('acName').focus();
 }
 
-function openingSheet(row, state){
+function openingSheet(row, state, fromMoneyCheck = false){
   const existing = !!(row && row.account_id && row.revision);
   const accounts = postingAccounts(state.accounts);
   if (!accounts.length && !existing) return toast({text:'Create a posting account before reviewing an opening balance', err:true});
@@ -1190,7 +1193,8 @@ function openingSheet(row, state){
     esc(row?.note || '') + '" placeholder="Source of this confirmed balance"></div>' +
     '<p class="hint">' + (existing ? 'Saving posts a reversal of review #' + esc(row.revision) +
       ' and a new balanced journal. The earlier review stays in history.' :
-      'Nothing is inferred from register totals. The reviewed amount posts once with a visible counterpart.') + '</p>';
+      'Nothing is inferred from register totals. The reviewed amount posts once with a visible counterpart.') + '</p>' +
+    (fromMoneyCheck ? '<p class="hint">Use the actual starting amount and date from your cash record or bank statement. The amount shown as minus in Summary is not your starting balance.</p>' : '');
   const form = openSheet('<div class="sheet qp-accounting-sheet" role="dialog" aria-modal="true" aria-labelledby="obTitle">' +
     '<div class="sheet-head"><div><h2 id="obTitle">' + (existing ? 'Correct opening balance' : 'Review opening balance') + '</h2>' +
     '<p class="muted">Chart of Accounts · balanced journal</p></div>' +
