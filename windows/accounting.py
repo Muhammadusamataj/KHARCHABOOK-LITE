@@ -506,6 +506,23 @@ def review_mapping(c, data, source='desktop'):
     return {'source_kind': kind, 'scope': scope, 'source_value': value, 'account_id': aid, 'status': 'reviewed'}
 
 
+def accept_expense_head(c, expense, account_id, source):
+    """Approve a displayed suggestion without replacing an existing review."""
+    scope = store.get_ledger(c, expense['ledger_id'])['type']
+    category, subcategory = expense['category'], expense['subcategory'] or ''
+    acquisition = bool(expense.get('plot_acquisition'))
+    value = json.dumps([category, subcategory, acquisition], ensure_ascii=False)
+    mapping = mapping_status(c, 'category', scope, value)
+    if mapping and mapping['status'] == 'reviewed' and mapping['account_id'] == account_id:
+        return
+    suggested = (get_account(c, mapping['account_id']) if mapping else
+                 account_by_key(c, proposed_account_key(scope, category, subcategory, acquisition)))
+    if ((mapping and mapping['status'] == 'reviewed') or not suggested or
+            not suggested['active'] or suggested['grouping'] or suggested['id'] != account_id):
+        raise store.Invalid('This head suggestion changed. Reopen the entry form to see the current suggestion.')
+    review_mapping(c, {'scope': scope, 'source_value': value, 'account_id': account_id}, source)
+
+
 def mapping_preview(c):
     ensure_account_mappings(c)
     out = []
@@ -1625,6 +1642,8 @@ def state(c):
     ensure_defaults(c)
     ensure_account_mappings(c)
     return {'accounts': accounts(c), 'parties': parties(c), 'mappings': mapping_preview(c),
+            'category_accounts': [{'scope': scope, 'category': category, 'key': key}
+                                  for (scope, category, _), key in CATEGORY_ACCOUNTS.items()],
             'party_mappings': [dict(r) for r in c.execute('SELECT * FROM party_mappings ORDER BY source_value')],
             'opening_balances': opening_balances(c)}
 

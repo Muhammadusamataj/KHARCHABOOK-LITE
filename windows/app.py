@@ -15,7 +15,7 @@ import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,re
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.28'
+VERSION='2.7.29'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -1095,6 +1095,8 @@ class Handler(BaseHTTPRequestHandler):
       accounting.review_mapping(c,{'source_kind':'category','scope':register['type'] if register else 'general',
         'source_value':json.dumps([d.get('category') or '',d.get('subcategory') or '',bool(d.get('plot_acquisition'))],ensure_ascii=False),
         'account_id':account_id},self.source())
+     elif not self.remote and d.get('suggested_account_id'):
+      accounting.accept_expense_head(c,store.get_expense(c,eid),d['suggested_account_id'],self.source())
      sim=store.similar_expense(c,eid)
      out={'id':eid,'success':True,**({'similar':sim} if sim else {})}
    return self.send(200,out)

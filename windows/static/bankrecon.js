@@ -300,6 +300,14 @@ K.openBankRecon = async function(id, selectedAccount) {
     const summaryHtml = '<dl class="qp-payable-meta qp-br-summary">'+summaryRows.map(([k,v]) =>
       '<div><dt>'+esc(k)+'</dt><dd>'+esc(v == null ? '—' : nf.format(v))+'</dd></div>').join('')+'</dl>';
 
+    const exactCounts = new Map();
+    const matchKey = row => `${row.direction}:${row.amount}`;
+    for (const row of (report.book_lines || [])){
+      if (!row.cleared){
+        const key = matchKey(row);
+        exactCounts.set(key, (exactCounts.get(key) || 0) + 1);
+      }
+    }
     const statementRows = (report.statement_lines || []).map(row =>
       '<li class="qp-br-line-item"><div><strong>'+esc(K.fdate(row.statement_date))+' · '+esc(row.description)+'</strong>'
       +'<div class="faint">'+esc(row.reference || row.statement_ref || '—')+' · '+esc(dirText(row.direction))
@@ -307,7 +315,8 @@ K.openBankRecon = async function(id, selectedAccount) {
       +'<div class="qp-br-actions"><span>'+esc(moneyText(row.amount))+(row.cleared ? ' · Cleared' : ' · Uncleared')+'</span>'
       +(row.cleared
         ? '<button type="button" class="btn sm" data-reverse="'+esc(row.match_id)+'">Reverse clearing</button>'
-        : '<button type="button" class="btn sm primary" data-clear="'+esc(row.id)+'">Clear</button>'
+        : (exactCounts.get(matchKey(row)) === 1 ? '<span class="tag">One exact match</span>' : '')
+          +'<button type="button" class="btn sm primary" data-clear="'+esc(row.id)+'">Clear</button>'
           +'<button type="button" class="btn sm" data-archive="'+esc(row.id)+'">Archive</button>')+'</div></li>').join('');
 
     const body = '<p class="muted">A statement line is external evidence. Clearing never posts to the books or changes a register expense; a transfer is never silently reconciled.</p>'

@@ -46,6 +46,28 @@ class AccountingLedgers(unittest.TestCase):
     def setUpLedger(self):
         self.lid = self.post('ledgers', {'name': 'Accounting verification plot', 'type': 'plot', 'opening': 0})['id']
 
+    def test_accepted_head_is_reused_and_never_replaces_a_review(self):
+        self.setUpLedger()
+        material = self.account('construction_material')['id']
+        before = add(self.pc, self.lid, 'Cement bags', 100, category='Material')
+        self.assertEqual(self.ledger(material)['rows'], [])
+        accepted = add(self.pc, self.lid, 'More cement', 200, category='Material',
+                       suggested_account_id=material)
+        later = add(self.pc, self.lid, 'Bricks', 300, category='Material')
+        self.assertEqual({row['source_id'] for row in self.ledger(material)['rows']},
+                         {before, accepted, later})
+        mapping = next(m for m in self.state()['mappings'] if m['category'] == 'Material')
+        corrected = self.account('construction_wip')['id']
+        self.post('accounting/mappings/review', {
+            'op_id': uuid4().hex, 'scope': mapping['scope'], 'source_value': mapping['source_value'],
+            'account_id': corrected})
+        status, result, _ = self.pc.post('/api/expenses', {
+            'ledger_id': self.lid, 'date': '2026-11-05', 'description': 'Stale suggestion',
+            'amount': 400, 'category': 'Material', 'suggested_account_id': material})
+        self.assertEqual(status, 400, result)
+        self.assertEqual(sum(row['debit'] for row in self.ledger(corrected)['rows']), 600)
+        self.assertEqual(sum(row['credit'] for row in self.ledger(self.account('unresolved_source')['id'])['rows']), 600)
+
     def test_automatic_codes_rename_inactive_and_concurrent_creation(self):
         first = self.state()
         self.assertTrue({'Assets', 'Liabilities', 'Equity / Owner Capital', 'Income', 'Expenses'}
