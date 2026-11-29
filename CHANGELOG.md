@@ -1,3 +1,9 @@
+## Windows 2.7.27 stable (2026-11-29)
+
+- Nine accounting correctness fixes from the deep audit, all reproduced on the installed app before fixing: a journal reversal followed by an archive no longer reverses the same bill or invoice twice; one payment can no longer be counted as both a contractor advance and a bill settlement; deleting a linked bill payment reverses its posting and leaves the bill for review; advances are counted once in the easy summary; archived bills and invoices no longer stay owed in party ledgers; paying a bill after its supplier is linked as a contractor no longer splits the payable control; a register with open bills, invoices or bank records can no longer be deleted; bank-paid register entries are available as lines in bank reconciliation; payroll paid/balance follows the linked register entry.
+- No data-format change. Existing entries, voucher numbers, dates and receipt bytes are unchanged. No new feature; automatic download still does not install anything.
+- Signed update sequence 55. Sandbox upgrade from 2.7.26 PASS; public feed verification PASS.
+
 ## Android 1.0.15 (2026-11-26)
 
 - Receipt photos are read on the phone: after "Take photo" or "Choose file", the app suggests the total, date, shop and bill number ("From the receipt: ... [Use these]"). Google ML Kit text recognition runs inside the app (model bundled, no internet, nothing leaves the phone); the rules are the same as Windows, so both suggest the same values. Nothing is filled until you tap; the photo is attached either way. Settings > Smart entry help switches it off.
