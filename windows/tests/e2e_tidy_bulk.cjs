@@ -66,16 +66,55 @@ async function run() {
     await page.getByRole('menuitem', {name: 'Needs Attention'}).click();
     const na = page.getByRole('dialog', {name: 'Needs Attention'});
     await na.locator('#naBulk').waitFor();
-    const boxes = na.locator('[data-na-id]');
+    const boxes = na.locator('[data-na-missing-receipt]');
     const n = await boxes.count();
     assert.ok(n >= 3, 'each entry without a receipt can be ticked, got ' + n);
     await na.locator('#naAll').check();
     await na.getByRole('button', {name: `Receipt not required (${n})`}).click();
     await page.locator('#toasts').getByText(new RegExp(`${n} entries marked “receipt not required”`)).waitFor();
     await page.getByRole('dialog', {name: 'Needs Attention'}).waitFor();
-    assert.equal(await page.locator('[data-na-id]').count(), 0, 'none left without a receipt');
+    assert.equal(await boxes.count(), 0, 'none left without a receipt');
     await shot(page, 'needs-attention-bulk-dark-1280.png', 'dark');
     assert.deepEqual(await api('ledger/' + plot), before, 'no entry, amount or date changed');
+    await page.keyboard.press('Escape');
+    const single = (await api('ledgers', {name:'Single receipt check', type:'general', opening:0})).id;
+    const expense = await api('expenses', {ledger_id:single, date:'2026-11-11', description:'One missing receipt', amount:500});
+    await page.goto(base + '/?view=ledger&id=' + single);
+    await page.locator('#tbody').waitFor({state:'attached'});
+    await page.locator('[data-action="ledger-menu"]').click();
+    await page.getByRole('menuitem', {name:'Needs Attention'}).click();
+    await na.locator('#naAll').waitFor({timeout:5000});
+    await na.locator('#naAll').check();
+    assert.deepEqual(await na.locator('[data-na-id]:checked').evaluateAll(rows => rows.map(r => r.dataset.naId)), [expense.id]);
+    await na.locator('#attentionKind').selectOption('Possible Duplicates');
+    await na.locator('#naAll').waitFor({state:'hidden'});
+    await na.locator('#attentionKind').selectOption('Missing Receipts');
+    assert.equal(await na.locator('#naAll').isChecked(), false, 'changing filters clears selection');
+    await na.locator('#naAll').check();
+    await na.getByRole('button', {name:'Receipt not required (1)'}).click();
+    await page.locator('#toasts').getByText(/1 entry marked “receipt not required”/).waitFor();
+    await na.locator('#naAll').waitFor({state:'hidden'});
+    await page.keyboard.press('Escape');
+    const vouchers = (await api('ledgers', {name:'Missing voucher checks', type:'plot', opening:0})).id;
+    const voucherIds = [];
+    for (let i = 0; i < 11; i++){
+      const row = await api('expenses', {ledger_id:vouchers, date:'2026-11-12', description:`Voucher check ${i}`, amount:600+i});
+      voucherIds.push(row.id);
+    }
+    await api('receipt-policy?ledger=' + vouchers, {ids:voucherIds, not_required:true}, 'PUT');
+    await page.goto(base + '/?view=ledger&id=' + vouchers);
+    await page.locator('#tbody').waitFor({state:'attached'});
+    await page.locator('[data-action="ledger-menu"]').click();
+    await page.getByRole('menuitem', {name:'Needs Attention'}).click();
+    await na.locator('#attentionKind').selectOption('No Voucher');
+    await na.getByRole('checkbox', {name:'Select all shown'}).check();
+    await na.getByText('11 selected', {exact:true}).waitFor();
+    assert.deepEqual(await na.locator('[data-na-id]:checked').evaluateAll(rows => rows.map(r => r.dataset.naId).sort()),
+      voucherIds.sort(), 'only the current register’s visible rows are selected');
+    assert.equal(await na.locator('#naNoBill').isVisible(), false, 'voucher-only checks do not offer a receipt action');
+    await na.locator('[data-na-id]').first().uncheck();
+    assert.equal(await na.locator('#naAll').evaluate(box => box.indeterminate), true);
+    await na.getByText('10 selected', {exact:true}).waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS Needs Attention: select all without a receipt -> Receipt not required; entries unchanged');
   } finally { await browser.close(); }
