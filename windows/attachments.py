@@ -106,7 +106,7 @@ def put_file(src,ext,root=None,expect_sha=None):
  identical content is reused."""
  sha=expect_sha or sha256_file(src)
  dest=file_path(sha,ext,root);dest.parent.mkdir(parents=True,exist_ok=True)
- if dest.exists() and dest.stat().st_size==Path(src).stat().st_size:return sha,dest.stat().st_size
+ if dest.exists() and dest.stat().st_size==Path(src).stat().st_size and sha256_file(dest)==sha:return sha,dest.stat().st_size
  free=shutil.disk_usage(dest.parent).free
  if free<Path(src).stat().st_size+20_000_000:raise AttachmentError('Not enough free disk space to store this file.')
  part=dest.with_name(dest.name+'.'+uuid.uuid4().hex[:6]+'.part')

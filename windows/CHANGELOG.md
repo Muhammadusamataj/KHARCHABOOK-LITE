@@ -1,3 +1,8 @@
+## 2.7.29 - Restore and Merge undo safety fixes
+
+- Restore now checks the fingerprint of an existing receipt file of the same size. A damaged file is replaced by the verified backup bytes instead of being kept while Restore reports success.
+- Undo of a Merge restore that took the backup version of an entry now puts back its discount, supplier, quoted-rate basis and plot-cost classification along with the amount.
+
 ## 2.7.26 (sequence 53) - Data safety and accounting fixes
 
 - Payroll and Stock Count: adding an employee, entry or item no longer replaces the existing ones; a page that cannot read its data saves nothing, and the computer refuses a save that would remove existing records. Every earlier version is in History.
