@@ -581,6 +581,22 @@ def similar_expense(c,eid):
  x=get_expense(c,eid)
  return next(iter(possible_expense_duplicates(c,x,eid)),None) if x else None
 
+def _expense_link_reason(c,eid):
+ """A financial document already posted a journal from this entry. Changing or
+ removing the register entry underneath it would leave that journal stale."""
+ if c.execute("SELECT 1 FROM sqlite_master WHERE name='payable_settlements'").fetchone() \
+    and c.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL',(eid,)).fetchone():
+  return 'bill payment'
+ if c.execute("SELECT 1 FROM sqlite_master WHERE name='advances'").fetchone() \
+    and c.execute('SELECT 1 FROM advances WHERE expense_id=? AND reverses_id IS NULL',(eid,)).fetchone():
+  return 'contractor advance'
+ try:
+  payroll=get_meta(c,'payroll_v1',{})
+  if isinstance(payroll,str):payroll=json.loads(payroll or '{}')
+  if any(e.get('expense_id')==eid for e in (payroll or {}).get('entries',[])):return 'payroll payment'
+ except (ValueError,TypeError,AttributeError):pass
+ return None
+
 def update_expense(c,eid,data,source='desktop',batch=None):
  before=get_expense(c,eid)
  if not before:raise KeyError('Entry not found. It may have been deleted on another device.')
@@ -589,6 +605,9 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if 'unit' not in data:data={**data,'unit':before.get('unit') or ''}   # older clients / phones keep the unit
  if 'note' not in data:data={**data,'note':before.get('note') or ''}   # older clients / phones keep the note
  x=clean_expense(data)
+ reason=_expense_link_reason(c,eid)
+ if reason in ('bill payment','contractor advance') and any(x[k]!=before[k] for k in ('date','ledger_id','amount','direction')):
+  raise Invalid('This entry is a '+reason+'. Change or delete it from that screen so its posting stays in step.')
  discount=clean_discount(data['discount'],x['amount']) if 'discount' in data else before.get('discount')
  supplier=clean_supplier(data['supplier']) if 'supplier' in data else before.get('supplier')
  basis=clean_rate_basis(data['rate_basis']) if 'rate_basis' in data else before.get('rate_basis')
@@ -616,6 +635,19 @@ def update_expense(c,eid,data,source='desktop',batch=None):
 def delete_expense(c,eid,source='desktop',batch=None):
  before=get_expense(c,eid)
  if not before:return False
+ reason=_expense_link_reason(c,eid)
+ if reason=='bill payment':
+  # Keep the books in step: compensate the original settlement journal and
+  # unlink it, so the bill returns to needs_review instead of silently vanishing
+  # from every outstanding total while its GL posting stays behind.
+  import accounting
+  rows=[dict(r) for r in c.execute('SELECT * FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL',(eid,))]
+  for s in rows:
+   # Keep the link so the bill is visibly needs_review; only its GL posting is
+   # compensated, because the evidence entry no longer exists.
+   accounting.unlink_settlement(c,{**s,'ledger_id':before['ledger_id']},source=source)
+ elif reason=='contractor advance':
+  raise Invalid('This entry is a contractor advance. Reverse it from that screen before deleting it.')
  c.execute('DELETE FROM expenses WHERE id=?',(eid,))
  hist(c,'delete','expense',eid,before['ledger_id'],exp_summary(before),before=before,batch=batch,source=source)
  return True
@@ -648,9 +680,17 @@ def update_ledger(c,lid,data,source='desktop',batch=None):
   hist(c,'update','ledger',lid,lid,f"Register “{after['name']}” details changed",before=before,after=after,source=source,batch=batch)
  return lid
 
+FINANCIAL_REGISTER_TABLES=('payable_bills','receivable_invoices','advances','credit_notes',
+ 'cash_bank_accounts','cash_bank_transfers','bank_statement_lines')
+
 def delete_ledger(c,lid,source='desktop',batch=None):
  led=get_ledger(c,lid)
  if not led:return False
+ for table in FINANCIAL_REGISTER_TABLES:
+  if c.execute("SELECT 1 FROM sqlite_master WHERE name=?",(table,)).fetchone() \
+     and c.execute('SELECT 1 FROM '+table+' WHERE ledger_id=? LIMIT 1',(lid,)).fetchone():
+   raise Invalid('This register still has bills, invoices, advances or bank records. '
+                 'Finish or reverse them before deleting the register.')
  items=[dict(r) for r in c.execute('SELECT * FROM expenses WHERE ledger_id=? ORDER BY date,created_at,rowid',(lid,))]
  c.execute('DELETE FROM expenses WHERE ledger_id=?',(lid,))
  c.execute('DELETE FROM ledgers WHERE id=?',(lid,))

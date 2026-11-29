@@ -116,7 +116,7 @@ def _revision(data):
     return hashlib.sha256(enc).hexdigest()[:16]
 
 
-def _summary(data):
+def _summary(conn, data):
     by_emp = {}
     for e in data['employees']:
         by_emp[e['id']] = {**e, 'salary_due': 0.0, 'paid': 0.0, 'advance': 0.0, 'balance': 0.0}
@@ -124,12 +124,19 @@ def _summary(data):
         s = by_emp.get(r['employee_id'])
         if not s:
             continue
+        amount = r['amount']
+        # A posted payment/advance is backed by an ordinary register entry. If
+        # that entry was edited there, the register is the source of truth; if
+        # it was deleted, nothing was paid from this payroll entry.
+        if r['kind'] in ('payment', 'advance') and r.get('expense_id'):
+            posted = store.get_expense(conn, r['expense_id'])
+            amount = posted['amount'] if posted else 0
         if r['kind'] == 'salary':
             s['salary_due'] += r['amount']
         elif r['kind'] == 'payment':
-            s['paid'] += r['amount']
+            s['paid'] += amount
         elif r['kind'] == 'advance':
-            s['advance'] += r['amount']
+            s['advance'] += amount
     for s in by_emp.values():
         s['balance'] = round(s['salary_due'] - s['paid'] - s['advance'] + 1e-12, 2)
         for k in ('salary_due', 'paid', 'advance'):
@@ -144,7 +151,7 @@ def state(conn):
         if entry.get('expense_id') and not store.get_expense(conn, entry['expense_id']):
             entry = {**entry, 'register_entry_missing': True}
         entries.append(entry)
-    out = {'employees': _summary(data), 'entries': entries, 'revision': _revision(data)}
+    out = {'employees': _summary(conn, data), 'entries': entries, 'revision': _revision(data)}
     if data.get('load_error'):
         out['load_error'] = True
     return out

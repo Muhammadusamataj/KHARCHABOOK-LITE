@@ -192,6 +192,14 @@ def report(conn, from_date=None, to_date=None):
         linked_total += _signed(row)
         linked_entries += 1
 
+    # The account ledger deliberately omits original advance entries from its
+    # derived register rows (their money is posted by the advance journal).
+    # Count them here so the quick check does not report a false difference.
+    for row in conn.execute('SELECT e.amount,e.direction FROM advances a'
+                            ' JOIN expenses e ON e.id=a.expense_id WHERE a.reverses_id IS NULL'):
+        linked_total += _signed(row)
+        linked_entries += 1
+
     # --- category mappings still waiting for a quick check
     pending = []
     for m in accounting.mapping_preview(conn):
