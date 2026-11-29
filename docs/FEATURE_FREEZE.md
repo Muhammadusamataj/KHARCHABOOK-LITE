@@ -15,7 +15,7 @@
 
 ## Owner-approved freeze lift (2026-11-29) — 7 auto-accounting items
 
-The owner lifted the freeze in writing for **these 7 items only**: "feature freez lift hata do no problem". They are new features and ship only in a separate 2.7.29 release with the full runbook gates:
+The owner lifted the freeze in writing for **these 7 items only**: "feature freez lift hata do no problem". The separate auto-accounting candidate is 2.7.30, following the published 2.7.29 data-safety release. Full runbook gates apply:
 1. Entry-form head suggestion: as the description is typed, suggest the head in plain words ("Head: Construction Material lagta hai ✓"), one tap to accept.
 2. Description → category + head in `static/assist.js`: extend the existing qty x rate parser to also suggest category and head.
 3. Bulk "Approve all like this" for several pending categories (reuse the reviewed mapping endpoint).
