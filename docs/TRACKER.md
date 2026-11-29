@@ -20,6 +20,8 @@ Owner explicitly corrected the assignment: **'kiro ni opencode kry ga sb'** — 
 
 ## Current state
 
+- **Windows 2.7.31 released and publicly verified:** sequence 59, data format 12, PR #122. No Voucher selection tested with 11 rows, Python and sync 196 passed/4 skipped, Edge 4/4, Sandbox PASS. Installer, source ZIP and verified signed update ZIP: `Deliverables\2026-11-30`.
+
 - **Needs Attention → No Voucher (2026-11-30):** fixed in source. **Select all shown** selects the current register's filtered rows, including rows that already have receipts or do not need one. The receipt action affects only eligible rows, and selecting never changes vouchers. Disposable Edge regression passed with 11 voucher-less rows; existing receipt bulk actions and Undo also passed. Pending release.
 - **Windows 2.7.30 released and publicly verified (2026-11-30):** sequence 58, data format 12, PR #121 merged (`1b6fb52`). Python: 178 run, 4 skipped; sync: 40/40; Edge: 6/6; Sandbox: PASS. Installer, source ZIP (`b09e65f`), and verified signed update ZIP are in `Deliverables\2026-11-30`. Installation has not been independently confirmed on the owner's PC.
 

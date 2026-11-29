@@ -1,3 +1,7 @@
+## Windows 2.7.31 released - 2026-11-30 (sequence 59)
+
+No Voucher selection verified with 11 rows in one register. Python and sync: 196 passed, 4 skipped. Edge: 4/4. Sandbox upgrade and public verification: PASS. PR #122 merged.
+
 ## Windows 2.7.30 released - 2026-11-30 (sequence 58)
 
 **Released and publicly verified:** reviewed accounting suggestions in ordinary expense entry, previously linked parties, exact bank-match hints, Overview payment-source counts and opening-balance guidance. Includes the released 2.7.29 data-safety fixes. Python: 178 run, 4 skipped; sync: 40/40; Edge: 6/6; Sandbox 2.7.29 → 2.7.30: PASS. PR #121 merged.

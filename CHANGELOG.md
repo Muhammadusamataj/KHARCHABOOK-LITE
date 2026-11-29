@@ -1,3 +1,7 @@
+## Windows 2.7.31 stable (2026-11-30)
+
+- Needs Attention has a **No Voucher** filter and **Select all shown** for the current register. Selecting rows does not assign or change vouchers.
+
 ## Windows 2.7.30 stable (2026-11-30)
 
 - Expense entry suggests categories and accounting heads. You can apply a suggestion and review it by saving; existing reviewed mappings are preserved.
