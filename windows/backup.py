@@ -587,7 +587,9 @@ def import_attachment_files(inc,inc_root,live_root,only=None,lenient=False):
   if not src.exists():
    if lenient:continue                # older-format backup: the file may already be here
    raise BackupError('A receipt file from the backup is missing; nothing was changed.')
-  if dest.exists() and dest.stat().st_size==src.stat().st_size:continue
+  # Same size is not enough: a damaged file with the right length must be replaced,
+  # otherwise Restore reports success while the old broken bytes stay on disk.
+  if dest.exists() and dest.stat().st_size==src.stat().st_size and attachments.sha256_file(dest)==r['sha256']:continue
   attachments.put_file(src,r['ext'],live_root,expect_sha=r['sha256']);n+=1
  return n
 
