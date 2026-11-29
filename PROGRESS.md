@@ -1,3 +1,7 @@
+## Windows 2.7.30 released - 2026-11-30 (sequence 58)
+
+**Released and publicly verified:** reviewed accounting suggestions in ordinary expense entry, previously linked parties, exact bank-match hints, Overview payment-source counts and opening-balance guidance. Includes the released 2.7.29 data-safety fixes. Python: 178 run, 4 skipped; sync: 40/40; Edge: 6/6; Sandbox 2.7.29 → 2.7.30: PASS. PR #121 merged.
+
 ## Windows 2.7.28 released - 2026-11-29 (sequence 56)
 
 **Released** (`windows-v2.7.28`, Setup SHA-256 `d950322e9822eec8cae30a03e71e39a0db726fb38ce21da980caaafbe5e3925d`): owner controls for software updates. Settings > Software Updates now has a check interval (30 min / hourly / daily, daily default) and an install mode: Ask me (default), opt-in Auto install, or Off. Auto install runs only while no entry/form is open, only after signature + SHA-256 verification, with a verified pre-update backup and rollback. No accounting/data-format change. Gates: Python 159 OK/4 skipped, sync 40/40, Edge e2e 4/4, Sandbox 2.7.27 -> 2.7.28 PASS, public verify PASS sequence 56. PR #120 merged. Auto accounting was reviewed and left unchanged: the existing one-click suggested-head review already implements the safe Option A; no accounting semantics were changed.

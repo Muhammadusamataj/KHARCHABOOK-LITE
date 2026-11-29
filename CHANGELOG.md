@@ -1,3 +1,9 @@
+## Windows 2.7.30 stable (2026-11-30)
+
+- Expense entry suggests categories and accounting heads. You can apply a suggestion and review it by saving; existing reviewed mappings are preserved.
+- Paid to shows previously linked parties. Bank Reconciliation flags a unique exact match. Overview shows registers that still need a Cash or Bank choice, and the starting-balance form guides review.
+- Includes the 2.7.29 receipt Restore and Merge Undo fixes. Data format 12; signed update sequence 58.
+
 ## Windows 2.7.28 stable (2026-11-29)
 
 - Settings > Software Updates now lets you choose how often the app checks for updates: every 30 minutes, every hour, or every day (default). Checks stay silent and only read the small signed list.
