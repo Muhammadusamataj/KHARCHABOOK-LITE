@@ -2322,12 +2322,13 @@ async function openNeedsAttention(lid){
       <div class="sheet-head"><h2 id="attentionTitle">Needs Attention</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
       <div class="sheet-body"><p class="muted">Review suggested checks for this register. Missing receipts or vouchers can be intentional.</p>
       <label for="attentionKind">Show</label> <select class="input" id="attentionKind" aria-label="Review type"></select>
-      <div class="na-bulk" id="naBulk" hidden><label class="check"><input type="checkbox" id="naAll"> Select all without a receipt</label>
+      <div class="na-bulk" id="naBulk" hidden><label class="check"><input type="checkbox" id="naAll"> Select all shown</label>
+        <span id="naSelected" class="muted" role="status"></span>
         <button type="button" class="btn sm" id="naNoBill" disabled>Receipt not required</button></div>
       <div id="attentionRows"></div></div>
       <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
     const all = [...result.items, ...result.documents, ...result.conflicts, ...(result.optional || [])];
-    const groups = {'Missing Receipts':['No receipt attached','Receipt file missing or damaged'], 'Possible Duplicates':['Possible duplicate expense','Same receipt file linked to another entry'], 'Sync Conflicts':['Android sync conflict'], 'Receipt Not Required':['Receipt not required']};
+    const groups = {'Missing Receipts':['No receipt attached','Receipt file missing or damaged'], 'No Voucher':['No voucher assigned'], 'Possible Duplicates':['Possible duplicate expense','Same receipt file linked to another entry'], 'Sync Conflicts':['Android sync conflict'], 'Receipt Not Required':['Receipt not required']};
     const kind = $('#attentionKind', sheet), rows = $('#attentionRows', sheet);
     kind.innerHTML = '<option value="">All checks</option>' + Object.keys(groups).map(name => `<option>${esc(name)}</option>`).join('');
     const openReviewedEntry = async (id, focusAtt = false) => {
@@ -2345,16 +2346,15 @@ async function openNeedsAttention(lid){
     const paint = () => {
       const found = all.filter(row => kind.value ? row.flags.some(flag => groups[kind.value]?.includes(flag)) : !row.flags.includes('Receipt not required'));
       rows.replaceChildren();
+      $('#naBulk', sheet).hidden = !found.length;
       if (!found.length) { rows.textContent = 'No entries or documents to review.'; return; }
       const fragment = document.createDocumentFragment();
-      const missing = found.filter(row => row.flags.includes('No receipt attached') && !row.title);
-      $('#naBulk', sheet).hidden = missing.length < 2;     // a bulk action only helps when there are several
       for (const row of found){
-        if (missing.length >= 2 && row.flags.includes('No receipt attached') && !row.title){
-          const pick = document.createElement('label'); pick.className = 'na-pick';
-          const box = document.createElement('input'); box.type = 'checkbox'; box.dataset.naId = row.id;
-          box.setAttribute('aria-label', 'Select ' + (row.description || 'entry')); pick.append(box); fragment.append(pick);
-        }
+        const pick = document.createElement('label'); pick.className = 'na-pick';
+        const box = document.createElement('input'); box.type = 'checkbox'; box.dataset.naId = row.id;
+        if (!row.title && row.flags.includes('No receipt attached')) box.dataset.naMissingReceipt = '';
+        box.setAttribute('aria-label', 'Select ' + (row.title || row.description || 'entry'));
+        pick.append(box); fragment.append(pick);
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'm-row';
         const title = document.createElement('b'), detail = document.createElement('div');
@@ -2379,10 +2379,20 @@ async function openNeedsAttention(lid){
       }
       rows.append(fragment);
     };
-    const picked = () => $$('[data-na-id]:checked', sheet).map(x => x.dataset.naId);
-    const updBulk = () => { const n = picked().length, all = $$('[data-na-id]', sheet); $('#naNoBill', sheet).disabled = !n;
-      $('#naNoBill', sheet).textContent = n ? `Receipt not required (${n})` : 'Receipt not required';
-      $('#naAll', sheet).checked = !!all.length && all.every(x => x.checked); };
+    const picked = () => $$('[data-na-missing-receipt]:checked', sheet).map(x => x.dataset.naId);
+    const updBulk = () => {
+      const selected = $$('[data-na-id]:checked', sheet).length;
+      const shown = $$('[data-na-id]', sheet).length;
+      const eligible = picked().length;
+      const action = $('#naNoBill', sheet);
+      action.hidden = !$('[data-na-missing-receipt]', sheet);
+      action.disabled = !eligible || eligible > 500;
+      action.textContent = eligible ? `Receipt not required (${eligible})` : 'Receipt not required';
+      $('#naSelected', sheet).textContent = eligible > 500 ? 'Choose up to 500 missing receipts for one action.' : `${selected} selected`;
+      const selectAll = $('#naAll', sheet);
+      selectAll.checked = shown > 0 && selected === shown;
+      selectAll.indeterminate = selected > 0 && selected < shown;
+    };
     sheet.addEventListener('change', e => {
       if (e.target.id === 'naAll') $$('[data-na-id]', sheet).forEach(x => { x.checked = e.target.checked; });
       if (e.target.id === 'naAll' || e.target.matches('[data-na-id]')) updBulk();
