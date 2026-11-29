@@ -1,3 +1,10 @@
+## Windows 2.7.28 stable (2026-11-29)
+
+- Settings > Software Updates now lets you choose how often the app checks for updates: every 30 minutes, every hour, or every day (default). Checks stay silent and only read the small signed list.
+- You can also choose what happens when an update is ready: Ask me (default, Install button), Auto install (opt-in), or Off (manual only).
+- Auto install runs only after the publisher signature and file fingerprint are verified, only while no entry/form is open, and after a verified backup; you can still go back to the previous version.
+- No change to entries, accounting, reports, receipts or data format (12). Signed update sequence 56. Sandbox upgrade 2.7.27 -> 2.7.28 PASS; public feed verification PASS.
+
 ## Windows 2.7.27 stable (2026-11-29)
 
 - Nine accounting correctness fixes from the deep audit, all reproduced on the installed app before fixing: a journal reversal followed by an archive no longer reverses the same bill or invoice twice; one payment can no longer be counted as both a contractor advance and a bill settlement; deleting a linked bill payment reverses its posting and leaves the bill for review; advances are counted once in the easy summary; archived bills and invoices no longer stay owed in party ledgers; paying a bill after its supplier is linked as a contractor no longer splits the payable control; a register with open bills, invoices or bank records can no longer be deleted; bank-paid register entries are available as lines in bank reconciliation; payroll paid/balance follows the linked register entry.
