@@ -50,6 +50,8 @@
       <div data-stock-reservation>${select('set_aside','Set received stock aside for a stage?',[['','No'],['yes','Yes']])}</div>
       <div data-stock-delivery>${select('delivery','Delivery status',[['booked','Booked only'],['partial','Partly received'],['full','Fully received']])}
       ${input('received','Received quantity','type="number" min="0" step=".001"')}</div>
+      <details data-work-quantity><summary>Work quantity (optional)</summary>
+      ${input('work_quantity','Actual labour or service quantity','type="number" min=".001" step=".001"')}${input('work_unit','Work unit','placeholder="day, hour, trip"')}</details>
       ${stages}<p data-stock-rate class="hint" role="status"></p></details>`;
     const field = name => panel.querySelector(`[name="${name}"]`);
     const detail = panel.querySelector('details');
@@ -95,6 +97,7 @@
       panel.querySelector('[data-stock-freight]').hidden = !isMaterial;
       panel.querySelector('[data-stock-delivery]').hidden = kind !== 'order';
       panel.querySelector('[data-stock-reservation]').hidden = kind !== 'order';
+      panel.querySelector('[data-work-quantity]').hidden = !kind || isMaterial || !!K.parseQty(F('exQty').value).unit;
       field('received').parentElement.hidden = field('delivery').value !== 'partial';
       panel.querySelector('[data-stock-stage]').hidden = !kind || kind === 'order' && field('set_aside').value!=='yes';
       const structured = K.parseQty(F('exQty').value);
@@ -153,7 +156,11 @@
           row.received = row.delivery==='full' ? row.quantity : row.delivery==='partial' ? row.received : '0';
           if (row.set_aside!=='yes') row.stage = row.substage = '';
         }
-        if (!['order','direct'].includes(row.kind)) row.item = body.description.slice(0,120);
+        if (!['order','direct'].includes(row.kind)) {
+          row.item = body.description.slice(0,120);
+          row.quantity = row.work_quantity;
+          row.unit = row.work_unit;
+        }
         return {...row, operation:id};
       },
       reset() {
@@ -285,7 +292,8 @@
       <div class="sheet-body">
       <h3>Available stock</h3><ul>${data.stock.map(r=>`<li>${esc(r.item)} (${esc(r.unit)} ${esc(r.specification)}): ${esc(r.available)} on site · ${esc(r.reserved)} reserved · ${esc(r.free)} free</li>`).join('') || '<li>No recorded deliveries yet.</li>'}</ul>
        <h3>Bookings</h3><ul>${[...data.orders].reverse().map(r=>`<li>${esc(r.date)} · ${esc(r.item)} · ${esc(r.delivery_status)} (${esc(r.received)} / ${esc(r.quantity)} ${esc(r.unit)}) · ${esc(r.payment)} ${esc(r.supplier)} ${esc(r.voucher)}
-       ${Number(r.pending)>0?` <button type="button" class="btn" data-receive-booking="${esc(r.id)}">Receive ${esc(r.pending)} ${esc(r.unit)}</button>`:''}</li>`).join('') || '<li>No bookings yet.</li>'}</ul>
+       ${Number(r.pending)>0?` <button type="button" class="btn" data-receive-booking="${esc(r.id)}">Receive ${esc(r.pending)} ${esc(r.unit)}</button>`:''}
+       ${!r.expense_id && !r.bill_id?` <button type="button" class="btn" data-link-booking="${esc(r.id)}">Link full bill or paid purchase</button>`:''}</li>`).join('') || '<li>No bookings yet.</li>'}</ul>
        <h3>Purchase rate history</h3><ul>${[...data.rates].sort((a,b)=>(b.last_received||b.date).localeCompare(a.last_received||a.date)).map(r=>`<li>${esc(r.last_received||r.date)} · ${esc(r.item)} · ${money(r.display_base_rate)} base / ${money(r.display_unit_rate)} landed per ${r.unit==='brick'?'1,000 ':''}${esc(r.unit)} · ${esc(r.specification)} ${esc(r.supplier)} ${esc(r.voucher)}
        ${r.previous_rate?`<p class="hint">Last comparable: ${money(r.previous_rate.landed_rate)} on ${esc(r.previous_rate.date)} ${esc(r.previous_rate.supplier)} ${esc(r.previous_rate.voucher)} · Difference ${money(r.previous_rate.difference)}${r.previous_rate.percent===null?'':` (${esc(r.previous_rate.percent)}%)`}</p>`:''}</li>`).join('') || '<li>No received purchases yet.</li>'}</ul>
       <h3>Actual stage costs</h3>${data.report.map(r=>`<details><summary>${esc(r.stage)} → ${esc(r.substage)}: ${money(r.known_cost)}${r.unpriced_lines?' · '+r.unpriced_lines+' cost(s) need review':''}</summary>
@@ -296,18 +304,21 @@
        ${data.quotes.map(r=>`<p>${esc(r.title)} · ${money(r.total)} <button type="button" class="btn" data-copy-quote="${esc(r.id)}">Copy draft to share</button></p>`).join('')}
        <h3>Stock counts</h3><ul>${[...counts].reverse().map(r=>`<li>${esc(r.date)} · ${esc(r.item)}: ${esc(r.quantity)} ${esc(r.unit)} counted · difference ${esc(r.difference)}
        ${adjustments.has(r.id)?' · Adjusted':Number(r.difference)?` <button type="button" class="btn" data-adjust-count="${esc(r.id)}">Review adjustment</button>`:''}</li>`).join('') || '<li>No physical counts yet.</li>'}</ul>
-       ${data.movements.filter(r=>r.kind==='return').map(r=>`<p>${esc(r.date)} · Returned ${esc(r.quantity)} ${esc(r.unit)} ${esc(r.item)} · ${r.credit_difference==null?'Supplier credit needs review':`Carrying cost less credit: ${money(r.credit_difference)}`}</p>`).join('')}
+       ${data.movements.filter(r=>r.kind==='return').map(r=>`<p>${esc(r.date)} · Returned ${esc(r.quantity)} ${esc(r.unit)} ${esc(r.item)} · ${r.credit_difference==null?'Supplier credit or carrying cost needs review':`Carrying cost less credit: ${money(r.credit_difference)}`} <button type="button" class="btn" data-review-return="${esc(r.id)}">Review credit</button></p>`).join('')}
        <details><summary>Unassigned review (${esc(data.unlinked_expenses.length)})</summary><ul>${data.unlinked_expenses.map(r=>`<li>${esc(r.date)} · ${esc(r.voucher||'No voucher')} · ${esc(r.description)} · ${money(r.amount)} <button type="button" class="btn" data-review-expense="${esc(r.id)}">Review</button></li>`).join('')}</ul></details>
        <h3>Record an action</h3>
-       ${select('kind','Action',[['issue','Actually used in a stage'],['order','Book stock / link purchase'],['receive','Receive a pending delivery'],['reserve','Set stock aside for a stage'],['release','Release a reservation'],['correct_issue','Correct issued quantity'],['correct_order','Correct an unused booking'],['opening','Verified opening stock'],['return','Return to supplier'],['waste','Waste'],['transfer','Transfer to another Plot'],['mix','Combine mixed bulk pile at weighted average'],['count','Record physical count'],['adjust_count','Review a count adjustment'],['direct','Link direct material expense'],['labour','Link labour expense'],['transport','Link transport expense'],['service','Link other stage expense'],['stage','Add a stage'],['catalogue_item','Add a Plot item'],['measurement','Record actual stage measurement']])}
+       ${select('kind','Action',[['issue','Actually used in a stage'],['order','Book stock / link purchase'],['receive','Receive a pending delivery'],['link_order_purchase','Link a booking to its purchase'],['reserve','Set stock aside for a stage'],['release','Release a reservation'],['correct_issue','Correct issued quantity'],['correct_order','Correct an unused booking'],['opening','Verified opening stock'],['return','Return to supplier'],['return_credit','Review supplier credit'],['waste','Waste'],['transfer','Transfer to another Plot'],['mix','Combine mixed bulk pile at weighted average'],['count','Record physical count'],['adjust_count','Review a count adjustment'],['direct','Link direct material expense'],['labour','Link labour expense'],['transport','Link transport expense'],['service','Link other stage expense'],['stage','Add a stage'],['catalogue_item','Add a Plot item'],['measurement','Record verified stage measurement']])}
        ${select('destination','Destination Plot',[['','Choose a Plot'],...K.S.ledgers.filter(r=>r.type==='plot' && r.id!==lid).map(r=>[r.id,r.name])])}
        <div data-stock-order>${select('order_id','Booking',[['','Choose a booking'],...orderOptions])}${input('receive_quantity','Received quantity','type="number" min=".001" step=".001"')}</div>
        ${select('correction_order','Booking to correct',[['','Choose a booking'],...data.orders.filter(r=>!r.purchase_id).map(r=>[r.id,`${r.date} · ${r.item} · ${r.quantity} ${r.unit}`])])}
+       ${select('unlinked_booking','Booking to link',[['','Choose a booking'],...data.orders.filter(r=>!r.expense_id && !r.bill_id).map(r=>[r.id,`${r.date} · ${r.item} · ${r.quantity} ${r.unit}`])])}
+       ${select('bill_id','Full supplier bill',[['','No supplier bill selected'],...data.unlinked_bills.map(r=>[r.id,`${r.invoice_date} · ${r.party} ${r.reference} · ${money(r.amount)}`])])}
        <div data-count-adjust>${select('count_id','Physical count',[['','Choose a count'],...counts.filter(r=>Number(r.difference) && !adjustments.has(r.id)).map(r=>[r.id,`${r.date} · ${r.item} · difference ${r.difference} ${r.unit}`])])}
        <label><input type="checkbox" name="confirmed_count"> I confirm this adjustment to on-site stock.</label></div>
        <div data-stock-correction>${select('issue_id','Issue',[['','Choose an issue'],...data.movements.filter(r=>r.kind==='issue').map(r=>[r.id,`${r.date} · ${r.substage} · ${r.item} ${r.quantity} ${r.unit}`])])}${input('corrected_quantity','Corrected quantity (in the issued unit)','type="number" min=".001" step=".001"')}</div>
        ${material}${stages}${input('date','Date',`type="date" value="${esc(date())}"`)}
        ${select('category','New item type',[['Material','Material'],['Labour','Labour']])}
+       ${select('return_id','Supplier return',[['','Choose a return'],...data.movements.filter(r=>r.kind==='return').map(r=>[r.id,`${r.date} · ${r.item} · ${r.quantity} ${r.unit}`])])}
        ${input('supplier_credit','Confirmed supplier credit (Rs), if known','type="number" min="0"')}
        ${select('expense_id','Original expense (if already entered)',[['','No linked expense'],...data.unlinked_expenses.map(r=>[r.id,`${r.date} · ${r.voucher||'No voucher'} · ${r.description} · ${money(r.amount)}`])])}${input('cost','Total booking or opening cost (Rs)','type="number" min="0"')}
        ${input('received','Received so far in the ordered unit (blank = booked only)','type="number" min="0" step=".001"')}
@@ -330,7 +341,7 @@
     const lineBox = form.querySelector('[data-purchase-lines]');
     const notes = form.querySelector('[data-legacy-suggestion]');
     form.querySelector('[data-add-purchase-line]').onclick = () => lineBox.insertAdjacentHTML('beforeend', multiLine);
-    const linkedActions = ['order','direct','labour','transport','service'];
+    const linkedActions = ['order','direct','labour','transport','service','link_order_purchase'];
     function change() {
       const kind = field('kind').value;
       const order = kind === 'order';
@@ -343,6 +354,8 @@
       form.querySelector('[data-multi-option]').hidden = !order;
       form.querySelector('[data-multi-items]').hidden = !multi;
       field('correction_order').parentElement.hidden = kind !== 'correct_order';
+      field('unlinked_booking').parentElement.hidden = kind !== 'link_order_purchase';
+      field('bill_id').parentElement.hidden = !linkedActions.includes(kind);
       field('destination').parentElement.hidden = kind !== 'transfer';
       form.querySelector('[data-stock-material]').hidden = multi || !(['opening','count','direct','order','reserve','release','measurement','mix','correct_order','catalogue_item'].includes(kind) || allocated);
       field('quantity').parentElement.hidden = ['mix','catalogue_item'].includes(kind);
@@ -351,10 +364,11 @@
       field('expense_id').parentElement.hidden = !linkedActions.includes(kind);
       field('category').parentElement.hidden = kind !== 'catalogue_item';
       field('received').parentElement.hidden = !order || multi;
-      field('supplier_credit').parentElement.hidden = kind !== 'return';
-      field('cost').parentElement.hidden = !(order && !field('expense_id').value || kind === 'opening');
+      field('supplier_credit').parentElement.hidden = !['return','return_credit'].includes(kind);
+      field('return_id').parentElement.hidden = kind !== 'return_credit';
+      field('cost').parentElement.hidden = !(order && !field('expense_id').value && !field('bill_id').value || kind === 'opening');
       field('freight').parentElement.hidden = !order && kind!=='direct';
-      field('supplier').parentElement.hidden = field('voucher').parentElement.hidden = !order || !!field('expense_id').value;
+      field('supplier').parentElement.hidden = field('voucher').parentElement.hidden = !order || !!(field('expense_id').value || field('bill_id').value);
       form.querySelector('[data-stock-batches]').hidden = !allocated;
       notes.hidden = !linkedActions.includes(kind);
     }
@@ -371,6 +385,7 @@
     };
     field('expense_id').onchange = () => {
       const row = data.unlinked_expenses.find(r=>r.id===field('expense_id').value);
+      if (row) field('bill_id').value='';
       notes.textContent='';
       change();
       if (!row) return;
@@ -391,6 +406,15 @@
       }
       field('date').value=row.date;
     };
+    field('bill_id').onchange = () => {
+      const row = data.unlinked_bills.find(r=>r.id===field('bill_id').value);
+      if (row) {
+        field('expense_id').value='';
+        field('date').value=row.invoice_date;
+        notes.textContent='The full saved bill supplies the cost. Payments stay on that bill.';
+      }
+      change();
+    };
     const id=operation();
     let confirmed = null;
     const previewBox = form.querySelector('[data-stock-preview]');
@@ -410,7 +434,9 @@
     form.addEventListener('click', event => {
       const action = event.target.dataset;
       if (action.receiveBooking) focusAction('receive','order_id',action.receiveBooking);
+      if (action.linkBooking) focusAction('link_order_purchase','unlinked_booking',action.linkBooking);
       if (action.adjustCount) focusAction('adjust_count','count_id',action.adjustCount);
+      if (action.reviewReturn) focusAction('return_credit','return_id',action.reviewReturn);
       if (action.reviewExpense) {
         const row = data.unlinked_expenses.find(r=>r.id===action.reviewExpense);
         const found = suggestion(row.description);
@@ -436,6 +462,7 @@
       if (row.kind === 'receive') row.quantity = row.receive_quantity;
       if (row.kind === 'correct_issue') row.quantity = row.corrected_quantity;
       if (row.kind === 'correct_order') row.order_id = row.correction_order;
+      if (row.kind === 'link_order_purchase') row.order_id = row.unlinked_booking;
       if (row.kind === 'adjust_count') row.confirmed=field('confirmed_count').checked;
       if (row.kind === 'order') {
         row.stage=row.substage='';
@@ -444,6 +471,7 @@
       }
       if (['labour','transport','service'].includes(row.kind)) {
         row.item=(data.unlinked_expenses.find(r=>r.id===row.expense_id)?.description || '').slice(0,120);
+        row.quantity=row.unit='';
       }
       const allocated = allocatedActions.includes(row.kind);
       if (allocated) row.parts = Object.entries(row).filter(([k,v])=>k.startsWith('lot_') && Number(v)>0)

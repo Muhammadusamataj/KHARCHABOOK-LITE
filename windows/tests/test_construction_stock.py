@@ -267,6 +267,9 @@ class ConstructionStock(unittest.TestCase):
                                                         'confirmed_parts': preview['parts']})
         self.assertEqual(status, 200, response)
         day = '2026-11-03'
+        reviewed = self.record('return_credit', day, return_id=response['movements'][-1]['id'],
+                               supplier_credit=2000, note='Supplier credit note V8')
+        self.assertEqual(reviewed['movements'][-1]['credit_difference'], 20)
         observed = self.record('count', day, **self.cement, quantity=7)
         self.assertEqual(observed['stock'][0]['available'], '8')
         count = observed['movements'][-1]
@@ -295,3 +298,35 @@ class ConstructionStock(unittest.TestCase):
         self.assertEqual([(r['unit'], r['cost_per_unit']) for r in quote['historical']['work_unit_costs']],
                          [('m3', '2700.00'), ('m2', '1350.00')])
         self.assertEqual(self.pc.get('/api/ledger/' + self.lid)[1]['items'], [])
+
+    def test_open_booking_can_link_full_bill_without_reposting_or_changing_usage(self):
+        booking = self.record('order', '2026-11-01', **self.cement, quantity=10, received=10, cost=13800)
+        order = booking['orders'][0]
+        _, used = self.issue(5, '2026-11-02', 'Raft')
+        bill_route = '/api/payables?ledger=' + self.lid
+        bill = {'op_id': uuid4().hex, 'party': 'Supplier', 'description': 'Cement',
+                'invoice_date': '2026-11-03', 'amount': 13800}
+        status, saved, _ = self.pc.post(bill_route, bill)
+        self.assertEqual(status, 200, saved)
+        payment = {'ledger_id': self.lid, 'date': '2026-11-03', 'description': 'Cement advance', 'amount': 2000}
+        status, advance, _ = self.pc.post('/api/expenses', payment)
+        self.assertEqual(status, 200, advance)
+        self.record('link_order_purchase', '2026-11-03', status=400, order_id=order['id'], expense_id=advance['id'])
+        linked = self.record('link_order_purchase', '2026-11-03', order_id=order['id'], bill_id=saved['bill_id'])
+        self.assertEqual(linked['orders'][0]['payment_status'], 'unpaid')
+        self.assertEqual(linked['orders'][0]['unit_rate'], '1380.00')
+        self.assertEqual(linked['report'], used['report'])
+        self.assertEqual(linked['stock'], used['stock'])
+        self.assertEqual(len(self.pc.get('/api/ledger/' + self.lid)[1]['items']), 1)
+
+    def test_labour_uses_existing_work_quantity(self):
+        body = {'ledger_id': self.lid, 'date': '2026-11-01', 'description': 'Mistri', 'amount': 6000,
+                'qty': 3, 'unit': 'day',
+                'construction': {'operation': uuid4().hex, 'kind': 'labour', 'item': 'Mistri',
+                                 'stage': 'Foundation', 'substage': 'Raft'}}
+        status, saved, _ = self.pc.post('/api/expenses', body)
+        self.assertEqual(status, 200, saved)
+        report = self.pc.get(self.route)[1]['report'][0]
+        self.assertEqual(report['breakdown']['Labour'], 6000)
+        self.assertEqual(report['quantities'][0]['quantity'], '3')
+        self.assertEqual(report['quantities'][0]['unit'], 'day')

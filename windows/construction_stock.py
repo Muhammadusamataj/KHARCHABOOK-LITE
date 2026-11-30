@@ -485,7 +485,12 @@ def state(c, lid):
               'display_base_rate': _rate(r.get('base_cost', r['cost']), _qty(r['quantity']) / (1000 if r['unit'] == 'brick' else 1))}
              for r in orders + data['work'] if 'quantity' in r and r.get('cost') is not None
              and (r['kind'] == 'direct' or Decimal(r.get('received', '0')) > 0)]
+    bills = [dict(r) for r in c.execute("""SELECT id,party,reference,invoice_date,amount FROM payable_bills
+                                         WHERE ledger_id=? AND archived_at IS NULL
+                                         ORDER BY invoice_date DESC,rowid DESC""", (lid,))
+             if not protects_bill(c, lid, r['id'])]
     return {**data, 'orders': orders, 'rates': _rate_history(rates), 'unlinked_expenses': expenses,
+             'unlinked_bills': bills,
             'lots': [{**lot, 'left': str(lot['left'])} for lot in lots.values()],
             'stock': [{**r, **{k: str(r[k]) for k in ('available', 'reserved', 'free')}} for r in balances.values()],
              'report': _report(data), 'default_stages': STAGES, 'default_items': ITEMS, 'default_labour': LABOUR}
@@ -684,6 +689,26 @@ def quote(c, lid, payload):
              'historical': reference, 'measurements': basis}
 
 
+def _source_purchase(c, lid, payload):
+    eid = _text(payload, 'expense_id', 40)
+    bill_id = _text(payload, 'bill_id', 40)
+    if eid and bill_id:
+        raise store.Invalid('Link either an expense or a supplier bill.')
+    if eid:
+        expense = _linked_expense(c, lid, eid)
+        if protects_expense(c, lid, eid):
+            raise store.Invalid('This expense is already linked to a construction record.')
+        details = {'expense_id': eid, 'voucher': expense['voucher'], 'supplier': (expense.get('supplier') or {}).get('name', '')}
+        return expense, details
+    if bill_id:
+        import payables
+        bill = payables.get_bill(c, lid, bill_id)
+        if bill['archived_at'] or protects_bill(c, lid, bill_id):
+            raise store.Invalid('Choose a current supplier bill without a construction link.')
+        return bill, {'bill_id': bill_id, 'voucher': bill['reference'], 'supplier': bill['party']}
+    return None, {'voucher': _text(payload, 'voucher', 60), 'supplier': _text(payload, 'supplier')}
+
+
 def record(c, lid, payload, source='desktop'):
     if not isinstance(payload, dict):
         raise store.Invalid('Invalid construction entry.')
@@ -701,34 +726,17 @@ def record(c, lid, payload, source='desktop'):
     date = _date(payload)
     event = {'id': operation, 'kind': kind, 'date': date, 'note': _text(payload, 'note', 300)}
     if kind in ('order', 'direct', 'labour', 'transport', 'service'):
-        eid = _text(payload, 'expense_id', 40)
-        bill_id = _text(payload, 'bill_id', 40)
-        if eid and bill_id:
-            raise store.Invalid('Link either an expense or a supplier bill.')
+        purchase, links = _source_purchase(c, lid, payload)
         saved_discount = None
-        if eid:
-            expense = _linked_expense(c, lid, eid)
-            if any(r.get('expense_id') == eid for r in data['orders'] + data['work']):
-                raise store.Invalid('This expense is already linked to a construction record.')
-            cost = expense['amount']
-            if expense.get('discount'):
-                saved_discount = expense['discount']['gross'] - cost
-            event.update(expense_id=eid, voucher=expense['voucher'], supplier=(expense.get('supplier') or {}).get('name', ''))
-        elif bill_id:
-            import payables
-            bill = payables.get_bill(c, lid, bill_id)
-            if bill['archived_at']:
-                raise store.Invalid('Choose a current supplier bill.')
-            if protects_bill(c, lid, bill_id):
-                raise store.Invalid('This bill is already linked to a construction record.')
-            cost = bill['amount']
-            event.update(bill_id=bill_id, voucher=bill['reference'], supplier=bill['party'])
+        if purchase:
+            cost = purchase['amount']
+            if purchase.get('discount'):
+                saved_discount = purchase['discount']['gross'] - cost
         elif kind == 'order':
             cost = _round(_number(payload, 'cost', Decimal(0)))
-            event.update(voucher=_text(payload, 'voucher', 60), supplier=_text(payload, 'supplier'))
         else:
             raise store.Invalid('Link the original expense so the payment is not entered twice.')
-        event['cost'] = cost
+        event.update(links, cost=cost)
         freight = _round(_number(payload, 'freight', Decimal(0))) if payload.get('freight') not in (None, '') else 0
         if freight > cost or freight and kind not in ('order', 'direct'):
             raise store.Invalid('Included freight must be part of the material purchase total.')
@@ -744,6 +752,15 @@ def record(c, lid, payload, source='desktop'):
                     event.update(_stage(payload))
                 _receive_order(data, event, payload)
         if kind != 'order':
+            if kind != 'direct' and purchase.get('unit') and _qty(purchase.get('qty') or 0) > 0:
+                event.update(quantity=str(_qty(purchase['qty']).normalize()), unit=purchase['unit'], specification='')
+            if kind != 'direct' and payload.get('quantity') not in (None, ''):
+                unit = _text(payload, 'unit', 30)
+                if not unit:
+                    raise store.Invalid('Enter the unit for this work quantity.')
+                event.update(quantity=str(_number(payload, 'quantity')), unit=unit, specification='')
+            if event.get('quantity') and kind != 'direct':
+                event['quantity'] = format(_qty(event['quantity']), 'f')
             data['work'].append({**event, **_stage(payload), 'item': event.get('item') or _text(payload, 'item') or kind.title()})
     elif kind == 'receive':
         order = next((r for r in data['orders'] if r['id'] == payload.get('order_id')), None)
@@ -773,6 +790,27 @@ def record(c, lid, payload, source='desktop'):
             receipt['cost'] = _round(order['cost'] * running / quantity) - previous_cost
         data['orders'][data['orders'].index(order)] = corrected
         event.update(original=order, corrected=corrected)
+    elif kind == 'link_order_purchase':
+        order = next((r for r in data['orders'] if r['id'] == payload.get('order_id')), None)
+        purchase, links = _source_purchase(c, lid, payload)
+        if not order or order.get('expense_id') or order.get('bill_id') or not purchase:
+            raise store.Invalid('Choose an unlinked booking and its saved full bill or paid purchase.')
+        group = order.get('purchase_id') or order['id']
+        bookings = [r for r in data['orders'] if (r.get('purchase_id') or r['id']) == group]
+        cost = sum(r['cost'] for r in bookings)
+        if purchase['amount'] != cost:
+            raise store.Invalid(f'The saved purchase must match the full booking cost (Rs {cost:,}). Do not link an advance or a part payment.')
+        for booking in bookings:
+            booking.update(links)
+        event.update(links, order_id=order['id'])
+    elif kind == 'return_credit':
+        returned = next((r for r in data['movements'] if r['id'] == payload.get('return_id') and r['kind'] == 'return'), None)
+        if not returned or not event['note'] or date < returned['date']:
+            raise store.Invalid('Choose a return and enter the supplier credit reference or review reason.')
+        credit = _round(_number(payload, 'supplier_credit', Decimal(0)))
+        event.update(return_id=returned['id'], previous_credit=returned['supplier_credit'], supplier_credit=credit)
+        returned['supplier_credit'] = credit
+        returned['credit_difference'] = returned['cost'] - credit if returned['cost'] is not None else None
     elif kind == 'opening':
         cost = payload.get('cost')
         if not event['note']:
