@@ -20,6 +20,8 @@ Owner explicitly corrected the assignment: **'kiro ni opencode kry ga sb'** — 
 
 ## Current state
 
+- **Construction Stock (`feature/construction-stock`, based on `4927d1d`): doing.** Focused Python 14/14 passed before release-gate changes (prototype migration and construction Replace/Merge, transfer IDs, mixed-pile reservations, multi-item freight, returns, count review and non-posting quotes). Edge passed the normal entry flow through 376 Raft bags / Rs 518,100 and refusal of the 6-bag backdated shortage. Installed 2.7.31 serves its main HTML and all referenced JS/CSS; public 2.7.31 signature and sequence 59 independently verified. Candidate 2.8.0 / data format 13 build metadata is consistent. Full final-tree tests, Sandbox, signing, publication and installation pending. Binary-only rollback into 2.7.31 is blocked because it cannot read format 13; the pre-upgrade backup is retained.
+
 - **Windows 2.7.31 released and publicly verified:** sequence 59, data format 12, PR #122. No Voucher selection tested with 11 rows, Python and sync 196 passed/4 skipped, Edge 4/4, Sandbox PASS. Installer, source ZIP and verified signed update ZIP: `Deliverables\2026-11-30`.
 
 - **Needs Attention → No Voucher (2026-11-30):** fixed in source. **Select all shown** selects the current register's filtered rows, including rows that already have receipts or do not need one. The receipt action affects only eligible rows, and selecting never changes vouchers. Disposable Edge regression passed with 11 voucher-less rows; existing receipt bulk actions and Undo also passed. Pending release.

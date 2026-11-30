@@ -1,3 +1,9 @@
+## 2.8.0 candidate - Construction stock and stage costs
+
+- Plot expense entry can record stock bookings, actual deliveries or direct stage costs. Stock reserved for a stage is charged only when issued.
+- Construction Stock tracks batches, transfers, count adjustments, purchase rates, stage costs and confirmed quotation drafts. These stock and quotation actions do not create register payments.
+- Data format 13 adds linked construction tables. Verified backup Replace preserves the whole book; Merge preserves matching construction timelines with their original purchase links and rejects conflicting timelines.
+
 ## 2.7.29 - Restore and Merge undo safety fixes
 
 - Restore now checks the fingerprint of an existing receipt file of the same size. A damaged file is replaced by the verified backup bytes instead of being kept while Restore reports success.

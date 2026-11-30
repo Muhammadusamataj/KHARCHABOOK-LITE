@@ -345,6 +345,9 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
         expense = store.get_expense(conn, existing)
         if not expense or expense['ledger_id'] != ledger_id or expense['direction'] != direction:
             raise store.Invalid('Choose an entry of the correct type from this register.')
+        import construction_stock
+        if construction_stock.protects_expense(conn, ledger_id, existing):
+            raise store.Invalid('This expense already supplies the cost for a construction record. Choose the actual bill payment.')
         if conn.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL', (existing,)).fetchone():
             raise store.Invalid('This ledger entry is already linked to a payable.')
         if conn.execute('SELECT 1 FROM advances WHERE expense_id=? AND reverses_id IS NULL', (existing,)).fetchone():
@@ -409,6 +412,10 @@ def correct(conn, ledger_id, action, data, source='desktop'):
     bill = get_bill(conn, ledger_id, data.get('bill_id'))
     bill_id = bill['id']
     revision = bill['revision'] + 1
+    if action in ('edit', 'archive'):
+        import construction_stock
+        if construction_stock.protects_bill(conn, ledger_id, bill_id):
+            raise store.Invalid('This supplier bill is linked to construction costing and cannot be edited or archived directly.')
 
     if action == 'edit':
         if type(data.get('revision')) is not int or data['revision'] != bill['revision']:

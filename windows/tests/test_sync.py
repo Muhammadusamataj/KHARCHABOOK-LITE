@@ -532,6 +532,30 @@ class SyncReadFiles(unittest.TestCase):
   self.assertEqual(phone.call('files_list',{'ledger_id':plot})[0],403)
 
 class SyncCommittedEdit(unittest.TestCase):
+ def test_edit_cannot_change_construction_purchase_facts(self):
+  e=Env('sync-construction-edit')
+  self.addCleanup(e.close)
+  e.app.update_settings(lambda s:s.setdefault('lan',{}).update(enabled=True))
+  lid=e.post('/api/ledgers',{'name':'Plot','type':'plot'})[1]['id']
+  phone=Phone(e)
+  self.assertEqual(phone.pair()[0],200)
+  added=phone.create(lid,'Cement 10 bags',13800,voucher='V18',date='2026-11-12')
+  eid=added['expense']['id']
+  self.assertEqual(phone.push([added])[0]['status'],'ok')
+  status, stock, _=e.post('/api/construction-stock?ledger='+lid, {
+   'operation':uid(),'kind':'order','date':'2026-11-12','expense_id':eid,
+   'item':'Cement','unit':'bag','quantity':10,'received':10})
+  self.assertEqual(status,200,stock)
+  with e.app.connection() as c:
+   baseline=e.app.sync.ledger_rows(c,lid)[0]
+  edit={'op_id':uid(),'kind':'edit','id':eid,'revision':baseline['revision'],'epoch':e.app.SYNC.epoch(),
+        'baseline':baseline,'patch':{'amount':13000}}
+  result=phone.push([edit])[0]
+  self.assertEqual(result['status'],'failed',result)
+  self.assertIn('construction',str(result))
+  self.assertEqual(e.get('/api/ledger/'+lid)[1]['items'][0]['amount'],13800)
+  self.assertEqual(e.get('/api/construction-stock?ledger='+lid)[1],stock)
+
  def test_original_device_edit_conflict_retry_and_voucher_safety(self):
   e=Env('sync-committed-edit')
   self.addCleanup(e.close)

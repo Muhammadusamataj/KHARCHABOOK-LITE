@@ -263,6 +263,9 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
  store.migrate(dbp,None,app_version)       # bring old backups to the current format (in the temp copy only)
  c=store.connect(dbp)
  try:
+  import construction_stock
+  try:construction_stock.verify(c)
+  except store.Invalid as exc:raise BackupError(str(exc)) from exc
   s=summarize(c)
   if manifest and manifest.get('counts') and manifest['counts'].get('expenses')!=s['expenses']:
    raise BackupError('This backup is incomplete: it should contain %s entries but has %s.'%(manifest['counts'].get('expenses'),s['expenses']))
@@ -272,6 +275,7 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
     acct[table]=c.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
   info=dict(info);info['counts']={'ledgers':s['ledgers'],'expenses':s['expenses'],**acct};info['registers']=s['registers']
+  info['construction_stock']=construction_stock.backup_summary(c)
   info['db_id']=store.get_meta(c,'db_id','') if not manifest else manifest.get('db_id','')
   info['branding']=store.get_meta(c,'branding',None);info['prefs']=store.get_meta(c,'prefs',None)
   info.pop('attachments',None)
@@ -487,6 +491,8 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   payable_result=payables.merge(cur,inc,lmap,expense_map,batch,source)
   # Bills keep their stable id across merge, so `bill:<id>` receipt owners stay valid.
   bill_owners={payables.OWNER+r['id']:r['ledger_id'] for r in cur.execute('SELECT id,ledger_id FROM payable_bills')}
+ import construction_stock
+ construction_added=construction_stock.merge(cur,inc,lmap,batch,source)
  receivables_result={}
  accounting_result={}
  if include_accounting:
@@ -574,7 +580,7 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
  c=plan['counts']
  store.hist(cur,'import','backup',batch,None,f'Merged backup: {new_regs} registers and {added} entries added, {updated} updated'+(f', {att} receipts' if att else ''),batch=batch,source=source)
  return {**payable_result,**accounting_result,**receivables_result,**credits_result,**cashbank_result,**bankrecon_result,**recurring_result,**group_result,**extras_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
-         'skipped_same':c['same'],'skipped_duplicates':0 if include_duplicates else c['duplicate'],
+          'construction_added':construction_added,'skipped_same':c['same'],'skipped_duplicates':0 if include_duplicates else c['duplicate'],
          'skipped_deleted':0 if include_deleted else c['deleted_here'],'conflicts_kept':kept,'attachments_added':att,'documents_added':docs,'document_conflicts_kept':plan.get('document_conflicts',0)}
 
 def import_attachment_files(inc,inc_root,live_root,only=None,lenient=False):

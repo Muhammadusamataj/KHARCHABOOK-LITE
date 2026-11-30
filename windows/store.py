@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=12
+SCHEMA_VERSION=13
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -134,6 +134,9 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<10:migrate_v10(c)
    if v<11:migrate_v11(c)
    if v<12:migrate_v12(c)
+   if v<13:
+    import construction_stock
+    construction_stock.migrate(c)
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -598,6 +601,7 @@ def _expense_link_reason(c,eid):
  return None
 
 def update_expense(c,eid,data,source='desktop',batch=None):
+ if not c.in_transaction:c.execute('BEGIN IMMEDIATE')
  before=get_expense(c,eid)
  if not before:raise KeyError('Entry not found. It may have been deleted on another device.')
  if 'subcategory' not in data:data={**data,'subcategory':before.get('subcategory') or ''}
@@ -618,6 +622,12 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  led=get_ledger(c,x['ledger_id'])
  if not led:raise Invalid('Register not found.')
  keep=(before['category'],before.get('subcategory') or '')
+ import construction_stock
+ if construction_stock.protects_expense(c,before['ledger_id'],eid) and (
+     discount!=before.get('discount') or basis!=before.get('rate_basis')
+     or bool(data.get('plot_acquisition',before['plot_acquisition']))!=before['plot_acquisition']
+     or any(x[k]!=before[k] for k in ('date','ledger_id','qty','unit','rate','amount','direction'))):
+  raise Invalid('This expense is linked to construction stock or stage costing. Its purchase facts cannot be edited directly.')
  x['category'],x['subcategory']=resolve_category(c,led['type'],x['category'],x['subcategory'],source,keep=keep)
  c.execute('UPDATE expenses SET ledger_id=?,date=?,voucher=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,updated_at=? WHERE id=?',(x['ledger_id'],x['date'],x['voucher'],x['description'],x['category'],x['subcategory'],x['qty'],x['rate'],x['unit'],x['amount'],x['direction'],now(),eid))
  selected=led['type']=='plot' and (data.get('plot_acquisition',before['plot_acquisition']) is True)
@@ -633,8 +643,12 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  return eid
 
 def delete_expense(c,eid,source='desktop',batch=None):
+ if not c.in_transaction:c.execute('BEGIN IMMEDIATE')
  before=get_expense(c,eid)
  if not before:return False
+ import construction_stock
+ if construction_stock.protects_expense(c,before['ledger_id'],eid):
+  raise Invalid('This expense is linked to construction stock or stage costing and cannot be deleted directly.')
  reason=_expense_link_reason(c,eid)
  if reason=='bill payment':
   # Keep the books in step: compensate the original settlement journal and
@@ -684,8 +698,12 @@ FINANCIAL_REGISTER_TABLES=('payable_bills','receivable_invoices','advances','cre
  'cash_bank_accounts','cash_bank_transfers','bank_statement_lines')
 
 def delete_ledger(c,lid,source='desktop',batch=None):
+ if not c.in_transaction:c.execute('BEGIN IMMEDIATE')
  led=get_ledger(c,lid)
  if not led:return False
+ import construction_stock
+ if construction_stock.has_records(c,lid):
+  raise Invalid('This register has construction stock or stage records and cannot be deleted.')
  for table in FINANCIAL_REGISTER_TABLES:
   if c.execute("SELECT 1 FROM sqlite_master WHERE name=?",(table,)).fetchone() \
      and c.execute('SELECT 1 FROM '+table+' WHERE ledger_id=? LIMIT 1',(lid,)).fetchone():
@@ -750,6 +768,8 @@ def undo_batch(c,batch,source='desktop'):
  if get_meta(c,'undone_batch:'+batch):return 0
  changes=[dict(h) for h in c.execute('SELECT * FROM history WHERE batch=? ORDER BY id DESC',(batch,))]
  if not changes:raise Invalid('This operation no longer exists.')
+ if any(h['entity']=='construction' for h in changes):
+  raise Invalid('This merge included linked construction records. Use the verified before-merge backup to replace the whole timeline if needed.')
  created_ids={h['entity_id'] for h in changes if h['entity']=='expense' and h['action']=='create'}
  for h in changes:
   if h['entity']=='expense' and h['action']=='delete':
@@ -1040,6 +1060,9 @@ def delete_selection(c,lid,ids):
  wanted=set(ids)
  items=[dict(x) for x in c.execute('SELECT * FROM expenses WHERE ledger_id=? ORDER BY date,created_at,rowid',(lid,)) if x['id'] in wanted]
  if len(items)!=len(wanted):raise Invalid('Some entries no longer belong to this register. Refresh the selection.')
+ import construction_stock
+ if any(construction_stock.protects_expense(c,lid,eid) for eid in wanted):
+  raise Invalid('Deselect expenses linked to construction before deleting the selection.')
  import attachments
  counts=attachments.counts(c)
  for x in items:x['receipt_count']=counts.get(x['id'],0)

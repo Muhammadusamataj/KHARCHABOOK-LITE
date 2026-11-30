@@ -10,12 +10,13 @@ from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
+import construction_stock
 from contextlib import closing
 import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.7.31'
+VERSION='2.8.0'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -744,6 +745,10 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     result=accounting.party_ledger(c,f) if p.endswith('party-ledger') else accounting.ledger(c,f)
    return self.send(200,result)
+  if p=='/api/construction-stock':
+   if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
+   with connection() as c:result=construction_stock.state(c,q.get('ledger',''))
+   return self.send(200,result)
   if p=='/api/inventory':
    with connection() as c:result=inventory.state(c,q.get('ledger',''))
    return self.send(200,result)
@@ -1043,7 +1048,10 @@ class Handler(BaseHTTPRequestHandler):
    except Exception:pv='previous version'
   ups=[b for b in backup.list_backups([('safety',str(SAFETY))]) if 'update' in b['name'].lower() or 'upgrade' in b['name'].lower()][:5]
   cfg=update_cfg()
-  return {'version':VERSION,'previous':pv if pv and pv!=VERSION else None,'can_rollback':bool(FROZEN and os.name=='nt' and pv and pv!=VERSION),
+  incompatible=bool(pv and (not re.fullmatch(r'\d+\.\d+\.\d+',pv) or updates.vtuple(pv)[:3]<(2,8,0)))
+  return {'version':VERSION,'previous':pv if pv and pv!=VERSION else None,
+           'can_rollback':bool(FROZEN and os.name=='nt' and pv and pv!=VERSION and not incompatible),
+           'rollback_incompatible':incompatible,
           'install_dir':str(INSTALL_DIR),'pre_update_backups':ups,'config':{k:cfg[k] for k in('source','folder','url','channel','auto_check','auto_download','check_interval','install_mode')},
           'status':{k:UPD[k] for k in('state','error','release','progress','checked_at')},'can_install':bool(FROZEN and os.name=='nt'),
           'schema':store.SCHEMA_VERSION}
@@ -1072,6 +1080,16 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/expenses':
    d=self.body()
    with connection() as c:
+    construction=d.get('construction')
+    if construction is not None:
+     if self.remote or not isinstance(construction,dict) or construction.get('kind') not in ('order','direct','labour','transport','service'):
+      raise store.Invalid('Invalid construction expense.')
+     c.execute('BEGIN IMMEDIATE')
+     replay=construction_stock.expense_replay(c,str(construction.get('operation','')))
+     if replay:
+      if replay['request']!={k:v for k,v in d.items() if k!='reviewed_duplicates'}:
+       raise store.Invalid('This construction expense was already saved with different details.')
+      return self.send(200,{'id':replay['id'],'success':True})
     review=self.review_manual_expenses(c,d,[d])
     if review:
      out=review
@@ -1085,6 +1103,10 @@ class Handler(BaseHTTPRequestHandler):
       account=accounting.get_account(c,account_id)
       if not account or account['grouping'] or not account['active']:raise store.Invalid('Choose an active posting account.')
      eid=store.add_expense(c,d,self.source())
+     if construction is not None:
+      construction_stock.record(c,d['ledger_id'],{**construction,'expense_id':eid,'date':d['date']},self.source())
+      construction_stock.save_expense_replay(c,construction['operation'],eid,
+                                            {k:v for k,v in d.items() if k!='reviewed_duplicates'})
      if paid_from:accounting.set_paid_from(c,[eid],paid_from,self.source())
      if party_id and (d.get('supplier') or {}).get('name'):
       linked,state=accounting.party_from_text(c,d['supplier']['name'],create_proposal=False)
@@ -1461,6 +1483,11 @@ class Handler(BaseHTTPRequestHandler):
     c.execute('BEGIN IMMEDIATE')
     if p=='/api/payables':
      result=payables.create(c,q.get('ledger',''),data,self.source())
+     details=data.get('construction')
+     if details is not None:
+      if self.remote or not isinstance(details,dict) or details.get('kind') not in ('order','direct','labour','transport','service'):
+       raise store.Invalid('Invalid construction purchase.')
+      construction_stock.record(c,q.get('ledger',''),{**details,'bill_id':result['bill_id'],'date':data['invoice_date']},self.source())
     elif p=='/api/payables/settle':
      def review(details):
       return self.review_manual_expenses(c,{**data,'review_duplicates':True},[details])
@@ -1603,6 +1630,19 @@ class Handler(BaseHTTPRequestHandler):
      result,_=accounting.replay_operation(c,data,'reverse journal',lambda:journalcorrection.reverse(c,data,self.source()))
     else:
      raise store.Invalid('Unknown accounting action.')
+   return self.send(200,result)
+  if p in ('/api/construction-stock','/api/construction-stock/preview','/api/construction-stock/quote'):
+   if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
+   data=self.body()
+   if not isinstance(data,dict):raise store.Invalid('Invalid construction entry.')
+   with connection() as c:
+    if p.endswith('/preview'):
+     result=construction_stock.preview(c,q.get('ledger',''),data)
+    elif p.endswith('/quote'):
+     result=construction_stock.quote(c,q.get('ledger',''),data)
+    else:
+     c.execute('BEGIN IMMEDIATE')
+     result=construction_stock.record(c,q.get('ledger',''),data,self.source())
    return self.send(200,result)
   if p=='/api/inventory/save':
    data=self.body(512_000)
@@ -1878,6 +1918,8 @@ class Handler(BaseHTTPRequestHandler):
  def rollback(self):
   flush_change_recovery()
   st=self.update_state()
+  if st['rollback_incompatible']:
+   raise store.Invalid('The previous app cannot open data format 13. The verified pre-upgrade backup is kept in Safety.')
   if not st['can_rollback']:raise store.Invalid('There is no previous version to go back to.')
   script=Path(tempfile.gettempdir())/f'kharchabook-rollback-{uuid.uuid4().hex[:6]}.cmd'
   script.write_text(rollback_script(INSTALL_DIR,st['previous']),encoding='utf-8')
@@ -1956,6 +1998,11 @@ class Handler(BaseHTTPRequestHandler):
      paid_given='paid_from' in d and not self.remote
      if paid_given and d.get('paid_from'):accounting._paid_account(c,d['paid_from'])
      store.update_expense(c,eid,d,self.source())
+     construction=d.get('construction')
+     if construction is not None:
+      if self.remote or not isinstance(construction,dict) or construction.get('kind') not in ('order','direct','labour','transport','service'):
+       raise store.Invalid('Invalid construction expense.')
+      construction_stock.record(c,d['ledger_id'],{**construction,'expense_id':eid,'date':d['date']},self.source())
      if paid_given:accounting.set_paid_from(c,[eid],d.get('paid_from') or None,self.source())
      out={'success':True}
    return self.send(200,out)

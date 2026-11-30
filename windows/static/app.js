@@ -503,6 +503,7 @@ async function viewLedger(r){
       <button class="btn hide-m" data-pdf="${esc(l.id)}" title="Export PDF (P)">${I.pdf} PDF</button>
       <button class="btn" data-action="supporting-documents">${I.clip} Supporting Documents</button>
       ${plot ? '<button class="btn" data-action="construction-schedule">Construction Schedule</button>' : ''}
+      ${plot && !K.info.remote ? '<button class="btn" data-action="construction-stock">Construction Stock</button>' : ''}
       ${K.info.remote ? '' : `<button class="btn" data-action="project-picture">${plot ? 'Project picture' : 'Money in &amp; left'}</button>`}
       <button class="btn" data-action="ledger-menu" aria-label="Project tools and more actions">${I.more} Project Tools</button>
       <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
@@ -1175,7 +1176,8 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
         <option value="__new">+ Add a bank or cash account…</option></select>
         <div class="field qp-paid-new" id="exPaidNewF" hidden><input class="input" id="exPaidNew" maxlength="120" placeholder="e.g. Meezan Bank"><button type="button" class="btn sm" id="exPaidNewSave">Add</button></div>
         <div class="hint" id="exPaidHint"></div></div>` : ''}
-      <div class="c6" id="exAtt"></div>
+       ${!K.info.remote ? '<div class="c6" id="exConstruction"></div>' : ''}
+       <div class="c6" id="exAtt"></div>
       <details class="c6 qp-expense-more" id="exMore"><summary>Voucher, note, quantity, rate &amp; discount <span class="faint">(optional)</span></summary><div class="form-grid">
       <div class="field c2" id="exVchF"><label for="exVch">Voucher</label><input class="input" id="exVch" name="voucher" maxlength="60" placeholder="Optional" value="${esc(v.voucher)}"></div>
       <div class="field c6" id="exNoteF"><label for="exNote">Note</label><textarea class="input" id="exNote" name="note" rows="2" maxlength="1000" placeholder="Optional note (not printed in reports)">${esc(v.note || '')}</textarea></div>
@@ -1218,6 +1220,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   </form>`;
   const sheet = openSheet(html);
   const F = id => $('#' + id, sheet);
+  const construction = F('exConstruction') && K.bindConstructionExpense?.(F, item, parseAmount, discountCalculation);
   if (edit) F('exHistory').onclick = async () => {
     const panel = F('exHistoryItems'), button = F('exHistory');
     if (!panel.hidden){ panel.hidden = true; button.textContent = 'View History'; return; }
@@ -1677,6 +1680,10 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
     if (busy) return;                       // Enter / Ctrl+Enter twice must not save twice
     const body = collect(); if (!body) return;
     const mode = payMode();
+    try {
+      const details = construction?.collect(body);
+      if (details) body.construction = details;
+    } catch (err) { toast({text:err.message,err:true}); return; }
     if (mode !== 'paid' && body.direction === 'adjustment'){
       toast({text:'Adjustment (subtract) ke saath udhaar ya part payment nahi hota. Type Expense chunain.', err:true}); return;
     }
@@ -1710,6 +1717,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
       F('exPlotCost').checked = false; F('exDiscountMode').value = ''; F('exDiscountValue').value = ''; discountPreview(); if (F('exPartyPick')) F('exPartyPick').value = ''; if (F('exAccountPick')) F('exAccountPick').value = ''; F('exDesc').focus(); invalidate(lid); setLedger(); assist && assist.reset(); att = K.attachSection ? K.attachSection(F('exAtt'), {onAdded}) : null; saved = false; F('exDraft')?.remove();
       loadSupplierPicker();
       payOps = null;   // new entry gets fresh bill/payment operation IDs
+      construction?.reset();
     } else closeSheet();
   };
   if (F('exPayMode')) F('exPayMode').addEventListener('click', e => {
@@ -1808,7 +1816,7 @@ async function saveSupplierPurchase(body, mode, payNow, paidFrom, opts = {}){
     if (!(total > 0)) throw Error('Bill amount 0 se bada hona chahiye.');
     const ops = opts.ops || {bill: crypto.randomUUID().replaceAll('-',''), settle: crypto.randomUUID().replaceAll('-','')};
     const billFields = {party: supplierName, reference: body.voucher || '', description: body.description, invoice_date: body.date, amount: total,
-      party_id: body.party_id || null, account_id: body.account_id || null};
+      party_id: body.party_id || null, account_id: body.account_id || null, ...(body.construction ? {construction:body.construction} : {})};
     const newOp = () => crypto.randomUUID().replaceAll('-','');
     let bill;
     if (ops.created){   // saved by an earlier try in this form; reusing its operation with new details would be refused
@@ -2535,10 +2543,11 @@ function openSupplierHistory(ledger, items){
 
 async function openEntryPreview(item){
   try {
-    const [receipts,history,info]=await Promise.all([
+    const [receipts,history,info,construction]=await Promise.all([
       api('expense/'+encodeURIComponent(item.id)+'/attachments'),
       api('expense/'+encodeURIComponent(item.id)+'/history'),
-      api('expense/'+encodeURIComponent(item.id)+'/insight').catch(()=>null)
+      api('expense/'+encodeURIComponent(item.id)+'/insight').catch(()=>null),
+      !K.info.remote && findLedger(item.ledger_id)?.type==='plot' && K.constructionExpense?.(item.ledger_id,item.id)
     ]);
     let shared=null;
     if (!K.info.remote && item.shared_group && item.shared_group.id){
@@ -2572,7 +2581,8 @@ async function openEntryPreview(item){
     const smart=[];
     if (sm.typical) smart.push(`Past “${esc(sm.key)}” entries are about <b class="money">${money(sm.typical.value)}</b> ${sm.typical.basis==='unit'?'per '+esc((sm.quantity&&sm.quantity.unit)||'unit'):'per entry'} (${sm.typical.samples} entries)${sm.typical.flag?` — <b>this one is ${sm.typical.flag==='high'?'much higher':'much lower'}</b>`:''}.`);
     if (sm.item) smart.push(`All “${esc(sm.key)}” entries: ${sm.item.count} entries, <b class="money">${money(sm.item.amount)}</b>. <button type="button" class="link" id="pvAsk">See all</button>`);
-    const smartHtml=smart.length?`<section class="qp-preview-section pv-smart"><h4>Same item in your book</h4>${smart.map(s=>`<p>${s}</p>`).join('')}</section>`:'';
+    const smartHtml=(construction?.length ? `<section class="qp-preview-section"><h4>Construction</h4>${construction.map(r=>`<p>${esc(r.item)} ${esc(r.quantity||'')} ${esc(r.unit||'')} · ${r.kind==='order' ? `${esc(r.received)} received · ${esc(r.pending)} pending · ${esc(r.payment)}` : `${esc(r.stage)} → ${esc(r.substage)}`}${r.kind==='order' && r.stage ? ` · Set aside for ${esc(r.substage)}` : ''}</p>`).join('')}</section>`:'')+
+      (smart.length?`<section class="qp-preview-section pv-smart"><h4>Same item in your book</h4>${smart.map(s=>`<p>${s}</p>`).join('')}</section>`:'');
     const tiles=receipts.items.slice(0,6).map((a,i)=>/^image\//.test(a.mime||'')
       ?`<button type="button" class="pv-thumb" data-pv-att="${i}" aria-label="Open ${esc(a.name)}"><img src="/api/attachment/${encodeURIComponent(a.id)}/thumb" alt="" loading="lazy"></button>`
       :`<button type="button" class="pv-thumb pv-file" data-pv-att="${i}" aria-label="Open ${esc(a.name)}">${I.doc}<span>${esc(a.name)}</span></button>`).join('');
@@ -2684,6 +2694,7 @@ document.addEventListener('click', async e => {
     else if (act === 'new-register') openRegister();
     else if (act === 'settings') go('settings');
     else if (act === 'construction-schedule' && S.led?.type === 'plot') K.openConstructionSchedule(S.led.id);
+    else if (act === 'construction-stock' && S.led?.type === 'plot') K.openConstructionStock(S.led.id);
     else if (act === 'voucher') K.openVoucher();
     else if (act === 'import-excel') K.openImport({ledgerId: route().view === 'ledger' ? route().id : null});
     else if (act === 'load-sample'){ await api('sample/load', {method:'POST'}); await loadLedgers(); toast({text:'Sample registers added', sub:'Marked “Sample” everywhere'}); render(); }
