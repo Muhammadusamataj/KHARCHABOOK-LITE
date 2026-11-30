@@ -58,7 +58,7 @@ async function run() {
     await buy('2026-11-01',130,175500,130,/1,350/);
     assert.match(await stock.innerText(),/130 on site/);
     await issue('2026-11-02',104,'Lean / PCC',/104 from .*140,400/);
-    await stock.getByText(/26 on site/).waitFor();
+    await stock.getByRole('listitem').filter({hasText:/26 on site/}).waitFor();
     await stock.getByRole('button',{name:'Close',exact:true}).click();
     await buy('2026-11-03',350,483000,200,/1,380.*1,350.*30 higher/);
     await stock.getByRole('button',{name:'Receive 150 bag'}).click();
