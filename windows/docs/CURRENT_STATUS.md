@@ -1,4 +1,8 @@
-# Current development status — Windows 2.6.4
+# Current status - Windows 2.8.0
+
+Windows 2.8.0 (signed sequence 60, data format 13) is public and installed. Plot Construction Stock, stage completion and quotation drafts passed the packaged workflow and populated Sandbox upgrade. The live upgrade preserved existing accounting rows, vouchers and referenced file hashes. See `../../docs/TRACKER.md` and `../../docs/RELEASE_RUNBOOK.md` for evidence and artifact locations.
+
+# Historical development status - Windows 2.6.4
 
 KB-01–KB-10 are implemented in the development source; see `docs/KB_FEATURES.md` and the root `HANDOFF.txt` for evidence and release gates. Sequence 13 belongs to an earlier 2.6.3 signed candidate with a draft-discard defect; do not deliver it as final. Windows 2.6.4 corrects the defect and requires a fresh signed sequence and disposable upgrade verification. No live installation or final-folder replacement has been authorized.
 

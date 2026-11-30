@@ -1,4 +1,4 @@
-## 2.8.0 candidate - Construction stock and stage costs
+## 2.8.0 (sequence 60) - Construction stock and stage costs
 
 - Plot expense entry can record stock bookings, actual deliveries or direct stage costs. Stock reserved for a stage is charged only when issued.
 - Construction Stock tracks batches, transfers, count adjustments, purchase rates, stage costs and confirmed quotation drafts. These stock and quotation actions do not create register payments.
