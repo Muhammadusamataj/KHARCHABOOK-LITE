@@ -31,7 +31,9 @@ async function run() {
       await page.locator('#exAmt').fill(String(amount));
       const entry = page.locator('#exConstruction');
       await entry.getByRole('button',{name:'Stock',exact:true}).click();
-      await entry.locator('[name="specification"]').fill('OPC 50 kg · delivered');
+      for (const [name,value] of Object.entries({grade:'OPC',size:'50 kg',delivery_terms:'Delivered'})) {
+        await entry.locator(`[name="${name}"]`).fill(value);
+      }
       await entry.locator('[name="delivery"]').selectOption(received===qty?'full':'partial');
       if (received!==qty) await entry.locator('[name="received"]').fill(String(received));
       assert.equal(await entry.locator('[name="quantity"]').inputValue(),String(qty));
@@ -46,7 +48,7 @@ async function run() {
       await material.locator('[name="item"]').fill('Cement');
       await material.locator('[name="quantity"]').fill(String(qty));
       await material.locator('[name="unit"]').fill('bag');
-      await material.locator('[name="specification"]').fill('OPC 50 kg · delivered');
+      await stock.locator('[name="saved_stock"]').selectOption('0');
       await stock.locator('[name="date"]').fill(day);
       await stock.locator('[name="stage"]').fill('Foundation');
       await stock.locator('[name="substage"]').fill(substage);
@@ -76,8 +78,28 @@ async function run() {
     await stock.locator('[name="note"]').fill('Rechecked site count');
     await stock.getByRole('button',{name:'Save stock action'}).click();
     await stock.getByText(/Source for 6 bag.*Raft/).waitFor();
+    await stock.getByRole('button',{name:'Review correction',exact:true}).first().click();
+    await stock.locator('[data-stock-material] [name="quantity"]').fill('400');
+    await stock.locator('[name="date"]').fill('2026-11-06');
+    await stock.locator('[name="note"]').fill('Confirmed order quantity with supplier');
+    await stock.getByRole('button',{name:'Save stock action'}).click();
+    await stock.locator('[data-stock-preview]').getByText(/Raft.*518,100.*457,725/).waitFor();
+    await stock.getByRole('button',{name:'Confirm and save'}).click();
+    await stock.getByText(/Raft:.*457,725/).click();
+    await stock.getByRole('button',{name:'Complete stage',exact:true}).click();
+    await stock.locator('[data-stock-material] [name="item"]').fill('Concrete');
+    await stock.locator('[data-stock-material] [name="quantity"]').fill('10');
+    await stock.locator('[data-stock-material] [name="unit"]').fill('m3');
+    await stock.locator('[name="date"]').fill('2026-11-07');
+    await stock.locator('[name="stage_confirmed"]').check();
+    await stock.getByRole('button',{name:'Save stock action'}).click();
+    await stock.getByText(/Raft:.*457,725.*Completed 2026-11-07/).waitFor();
+    const afterCorrection = await api('construction-stock?ledger='+id);
+    const raft = afterCorrection.report.find(r=>r.substage==='Raft');
+    assert.equal(raft.work_unit_costs[0].cost_per_unit,'45772.50');
+    assert.equal((await api('ledger/'+id)).items.length,2);
     assert.deepEqual(errors,[]);
-    console.log('PASS normal expense form, 130+200+150 deliveries, Lean 104, Raft 376 / Rs 518,100, 6-bag correction refused; 2 original payments.');
+    console.log('PASS 376 Raft bags / Rs 518,100, 6-bag shortage refused, used-booking correction preview, verified stage completion and Rs 45,772.50/m3; 2 original payments.');
   } finally {
     await browser.close();
   }

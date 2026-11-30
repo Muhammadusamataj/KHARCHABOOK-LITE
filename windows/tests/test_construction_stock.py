@@ -330,3 +330,92 @@ class ConstructionStock(unittest.TestCase):
         self.assertEqual(report['breakdown']['Labour'], 6000)
         self.assertEqual(report['quantities'][0]['quantity'], '3')
         self.assertEqual(report['quantities'][0]['unit'], 'day')
+
+    def test_rate_comparison_uses_grade_size_and_delivery_separately(self):
+        for day, size, terms, cost in [
+            ('01', '50 kg', 'Delivered', 13500), ('02', '25 kg', 'Delivered', 8000),
+            ('03', '50 kg', 'Collection', 13000), ('04', '50 kg', '', 19000),
+            ('05', '50 kg', ' delivered ', 13800),
+        ]:
+            saved = self.record('order', f'2026-11-{day}', **self.cement, grade='OPC',
+                                size=size, delivery_terms=terms, quantity=10, received=10, cost=cost)
+        self.assertTrue(all('previous_rate' not in row for row in saved['rates'][:-1]))
+        last = saved['rates'][-1]['previous_rate']
+        self.assertEqual((last['date'], last['difference'], last['percent']), ('2026-11-01', '30.00', '2.22'))
+
+    def test_stage_completion_verifies_measurement_and_reopen_preserves_history(self):
+        self.record('order', '2026-11-01', **self.cement, quantity=10, received=10, cost=13800)
+        self.issue(5, '2026-11-02', 'Raft')
+        stage = {'stage': 'Foundation', 'substage': 'Raft'}
+        day = '2026-11-03'
+        self.record('stage_complete', day, status=400, **stage, confirmed=True)
+        complete = self.record('stage_complete', day, **stage, confirmed=True, item='Concrete', unit='m3', quantity=3)
+        report = complete['report'][0]
+        self.assertEqual(report['completed_on'], day)
+        self.assertEqual(report['work_unit_costs'][0]['cost_per_unit'], '2300.00')
+        self.record('measurement', day, status=400, **stage, item='Concrete', unit='m3', quantity=2)
+        self.record('stage_reopen', day, status=400, **stage)
+        self.record('stage_reopen', day, **stage, note='Remaining surface measurement')
+        saved = self.record('measurement', day, **stage, item='Surface', unit='m2', quantity=10)
+        self.assertIsNone(saved['report'][0]['completed_on'])
+        self.assertEqual([row['cost_per_unit'] for row in saved['report'][0]['work_unit_costs']], ['2300.00', '690.00'])
+
+    def test_used_booking_correction_reprices_origin_and_transfer_atomically(self):
+        booked = self.record('order', '2026-11-01', **self.cement, quantity=10, received=10, cost=13800)
+        order = booked['orders'][0]['id']
+        receipt = booked['lots'][0]['id']
+        self.issue(4, '2026-11-02', 'Raft')
+        destination = self.pc.post('/api/ledgers', {'name':'Second Plot','type':'plot'})[1]['id']
+        transfer = {**self.cement, 'quantity':3, 'destination':destination}
+        transfer_day = '2026-11-03'
+        code, split, _ = self.pc.post(self.route.replace('?', '/preview?'),
+                                      {**transfer, 'kind':'transfer', 'date':transfer_day})
+        self.assertEqual(code, 200, split)
+        self.record('transfer', transfer_day, **transfer, confirmed_parts=split['parts'])
+        source, self.route = self.route, self.route.replace(self.lid, destination)
+        self.issue(3, '2026-11-04', 'Lean / PCC')
+        destination_route, self.route = self.route, source
+        base = {**self.cement, 'kind':'correct_order','date':'2026-11-05','order_id':order,'quantity':12,
+                'note':'Verified ordered quantity on original bill'}
+        preview_route = self.route.replace('?', '/preview?')
+        code, result, _ = self.pc.post(preview_route, {**base,'receipt_id':receipt,'received_quantity':6})
+        self.assertEqual(code, 400, result)
+        self.assertIn('transfer on 2026-11-03: 1 bag short', result['error'])
+        code, review, _ = self.pc.post(preview_route, base)
+        self.assertEqual(code, 200, review)
+        self.assertEqual(self.pc.get(destination_route)[1]['report'][0]['known_cost'], 4140)
+        payload = {**base, 'operation':uuid4().hex}
+        self.assertEqual(self.pc.post(self.route, payload)[0], 400)
+        status, result, _ = self.pc.post(self.route, {**payload, 'confirmed_correction': review['confirmation']})
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result['report'][0]['known_cost'], 4600)
+        self.assertEqual(self.pc.get(destination_route)[1]['report'][0]['known_cost'], 3450)
+        self.assertEqual(self.pc.get('/api/ledger/' + self.lid)[1]['items'], [])
+        setup = self.pc.app
+        with setup.connection() as c:
+            setup.construction_stock.verify(c)
+
+    def test_mixed_pile_is_repriced_and_stale_booking_preview_refused(self):
+        material = {'item':'Gera','unit':'dumper'}
+        first = self.record('order', '2026-11-01', **material, quantity=4, received=4, cost=40000)
+        self.record('order', '2026-11-01', **material, quantity=2, received=2, cost=40000)
+        self.record('mix', '2026-11-02', **material, physically_mixed=True)
+        preview_route = self.route.replace('?', '/preview?')
+        correction = {**material, 'kind':'correct_order','date':'2026-11-04','quantity':8,
+                      'order_id':first['orders'][0]['id'],'note':'Verified quantity on invoice'}
+        code, first_preview, _ = self.pc.post(preview_route, correction)
+        self.assertEqual(code, 200, first_preview)
+        issue = {**material, 'kind':'issue','date':'2026-11-03','quantity':3,'stage':'Foundation','substage':'Raft'}
+        code, split, _ = self.pc.post(preview_route, issue)
+        self.assertEqual(code, 200, split)
+        self.assertEqual(split['cost'], 40000)
+        self.assertEqual(self.pc.post(self.route, {**issue, 'operation':uuid4().hex, 'confirmed_parts':split['parts']})[0], 200)
+        request = {**correction, 'operation':uuid4().hex, 'confirmed_correction':first_preview['confirmation']}
+        self.assertEqual(self.pc.post(self.route, request)[0], 400)
+        code, review, _ = self.pc.post(preview_route, correction)
+        self.assertEqual(code, 200, review)
+        status, corrected, _ = self.pc.post(self.route, {**request,'confirmed_correction':review['confirmation']})
+        self.assertEqual(status, 200, corrected)
+        self.assertEqual(corrected['report'][0]['known_cost'], 30000)
+        self.assertEqual(corrected['report'][0]['lines'][0]['cost_method'], 'Weighted Average (Mixed)')
+        self.assertEqual(corrected['stock'][0]['available'], '3')

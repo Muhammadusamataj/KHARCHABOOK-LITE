@@ -1637,8 +1637,10 @@ class Handler(BaseHTTPRequestHandler):
    if not isinstance(data,dict):raise store.Invalid('Invalid construction entry.')
    with connection() as c:
     if p.endswith('/preview'):
+     c.execute('BEGIN')
      result=construction_stock.preview(c,q.get('ledger',''),data)
     elif p.endswith('/quote'):
+     c.execute('BEGIN')
      result=construction_stock.quote(c,q.get('ledger',''),data)
     else:
      c.execute('BEGIN IMMEDIATE')

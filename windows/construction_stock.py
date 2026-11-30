@@ -1,9 +1,12 @@
 """Plot purchasing and usage. Stock movements never post to the cash ledger."""
+import hashlib
 import json
 import re
 import uuid
+from collections import defaultdict
 from datetime import date as calendar_date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from graphlib import TopologicalSorter
 
 import store
 
@@ -19,6 +22,7 @@ LABOUR = ('Mistri', 'Mazdoor', 'Steel fixing', 'Shuttering', 'Plumber', 'Electri
 ALIASES = {'sand': 'rait', 'sariya': 'steel', 'saria': 'steel', 'brick': 'bricks', 'eent': 'bricks'}
 UNITS = {'bags': 'bag', 'dumpers': 'dumper', 'tons': 'ton', 'tonne': 'ton',
           'tonnes': 'ton', 'bricks': 'brick', 'lengths': 'length', 'trucks': 'truck'}
+RATE_FIELDS = ('grade', 'size', 'delivery_terms')
 
 TABLES = {
     'orders': ('expense_id', 'bill_id'),
@@ -285,13 +289,39 @@ def _stage(data):
     return {'stage': stage, 'substage': substage}
 
 
+def _stage_key(row):
+    return (row.get('stage') or '').casefold(), (row.get('substage') or '').casefold()
+
+
+def _completion(data):
+    return {_stage_key(row): row for row in data['stages'] if row.get('kind') in ('stage_complete', 'stage_reopen')}
+
+
+def _measurement(payload, event):
+    row = {**event, **_stage(payload), 'item': _text(payload, 'item'),
+           'unit': _text(payload, 'unit', 30), 'quantity': str(_number(payload, 'quantity'))}
+    if not row['item'] or not row['unit']:
+        raise store.Invalid('Enter what was measured and its unit.')
+    return row
+
 def _material(data):
     item = _text(data, 'item')
     unit = _text(data, 'unit', 30).casefold()
     if not item or not unit:
         raise store.Invalid('Enter the item and unit.')
-    return {'item': ALIASES.get(item.casefold(), item).title(), 'unit': UNITS.get(unit, unit),
-            'specification': _text(data, 'specification')}
+    material = {'item': ALIASES.get(item.casefold(), item).title(), 'unit': UNITS.get(unit, unit),
+                'specification': _text(data, 'specification', 300)}
+    details = {field: _text(data, field, 90) for field in RATE_FIELDS}
+    if any(details.values()):
+        material.update(details)
+        material['specification'] = ' · '.join(f'{label}: {details[key]}' for key, label in
+                                               zip(RATE_FIELDS, ('Grade', 'Size', 'Delivery'))
+                                               if details[key])
+    return material
+
+
+def _material_fields(row):
+    return {key: row[key] for key in ('item', 'unit', 'specification', *RATE_FIELDS) if key in row}
 
 
 def _material_quantity(data, minimum=Decimal('0.001')):
@@ -347,16 +377,20 @@ def _lots(data):
     return lots
 
 
-def _availability(data):
+def _availability(data, corrected_receipt=None):
     """Validate the timeline, including reservations and fixed receipt allocations."""
     balances, reservations = {}, {}
+    adjusted = {row['count_id'] for row in data['movements'] if row.get('count_id')} if corrected_receipt else set()
+    corrected_material = None
     for row in sorted(data['movements'], key=lambda r: r['date']):
         key = _stock_key(row)
         on_site = balances.get(key, Decimal(0))
         qty = _qty(row['quantity'])
-        stage = (row.get('stage'), row.get('substage'))
+        stage = _stage_key(row)
         book = reservations.setdefault(key, {})
         kind = row['kind']
+        if corrected_receipt and row['id'] == corrected_receipt:
+            corrected_material = key
         if kind == 'receive' and not row.get('mix_id'):
             on_site += qty
         elif kind == 'reserve':
@@ -364,28 +398,35 @@ def _availability(data):
         elif kind == 'release':
             held = book.get(stage, Decimal(0))
             if qty > held:
-                raise store.Invalid(f'{stage[1]} has only {held} {row["unit"]} reserved on {row["date"]}.')
+                raise store.Invalid(f'{row["substage"]} has only {held} {row["unit"]} reserved on {row["date"]}.')
             book[stage] = held - qty
         elif kind in ('issue', 'return', 'waste', 'transfer', 'count_loss'):
             on_site -= qty
             if kind == 'issue':
                 book[stage] = max(Decimal(0), book.get(stage, Decimal(0)) - qty)
+        elif kind == 'count' and key == corrected_material and qty - on_site != _qty(row['difference']):
+            if row['id'] in adjusted:
+                raise store.Invalid(f'This changes the basis of the confirmed {row["item"]} stock adjustment on {row["date"]}. Review the original delivery and count together.')
+            row.update(expected=str(on_site), difference=str(qty - on_site))
         reserved = sum(book.values(), Decimal(0))
         if reserved > on_site:
-            raise store.Invalid(f'{stage[1] or kind} on {row["date"]}: {reserved - on_site} {row["unit"]} short after existing reservations.')
+            raise store.Invalid(f'{row.get("substage") or kind} on {row["date"]}: {reserved - on_site} {row["unit"]} short after existing reservations.')
         balances[key] = on_site
     return balances, reservations
 
 
 def _report(data):
     totals = {}
-    for row in [*data['work'], *(m for m in data['movements'] if m['kind'] == 'issue')]:
-        key = (row.get('stage'), row.get('substage'))
+    completion = _completion(data)
+    for row in [*data['work'], *(m for m in data['movements'] if m['kind'] == 'issue'), *completion.values()]:
+        key = _stage_key(row)
         if not all(key):
             continue
-        group = totals.setdefault(key, {'stage': key[0], 'substage': key[1], 'known_cost': 0,
+        group = totals.setdefault(key, {'stage': row['stage'], 'substage': row['substage'], 'known_cost': 0,
                                         'unpriced_lines': 0, 'lines': [], 'breakdown': {
                                             label: 0 for label in ('Stock issued', 'Direct material', 'Labour', 'Transport', 'Services')}})
+        if row['kind'] in ('stage_complete', 'stage_reopen'):
+            continue
         category = {'issue': 'Stock issued', 'direct': 'Direct material', 'labour': 'Labour',
                     'transport': 'Transport', 'service': 'Services'}[row['kind']]
         known = row.get('cost')
@@ -395,19 +436,21 @@ def _report(data):
         group['known_cost'] += known
         group['breakdown'][category] += known
         group['lines'].append(row)
-    for group in totals.values():
+    for key, group in totals.items():
+        closed = completion.get(key, {})
+        group['completed_on'] = closed['date'] if closed.get('kind') == 'stage_complete' else None
         quantities = {}
         for row in group['lines']:
             if 'quantity' in row:
-                key = _stock_key(row)
-                quantities[key] = quantities.get(key, Decimal(0)) + _qty(row['quantity'])
+                material_key = _stock_key(row)
+                quantities[material_key] = quantities.get(material_key, Decimal(0)) + _qty(row['quantity'])
         group['quantities'] = [{'item': item, 'unit': unit, 'specification': spec, 'quantity': str(qty)}
                                 for (item, unit, spec), qty in quantities.items()]
         measurements = {}
         for row in data['measurements']:
-            if (row['stage'], row['substage']) == (group['stage'], group['substage']):
-                key = row['item'].casefold(), row['unit'].casefold()
-                measurements[key] = measurements.get(key, Decimal(0)) + _qty(row['quantity'])
+            if _stage_key(row) == key:
+                measurement_key = row['item'].casefold(), row['unit'].casefold()
+                measurements[measurement_key] = measurements.get(measurement_key, Decimal(0)) + _qty(row['quantity'])
         group['work_unit_costs'] = [
             {'item': item, 'unit': unit, 'quantity': str(qty),
              'cost_per_unit': None if group['unpriced_lines'] else _rate(group['known_cost'], qty)}
@@ -422,16 +465,21 @@ def _rate(value, quantity):
 def _rate_history(rates):
     previous = {}
     for row in sorted(rates, key=lambda r: r.get('last_received') or r['date']):
-        key = _stock_key(row)
-        prior = previous.get(key)
-        if key[2] and prior and prior.get('purchase_id', prior['id']) != row.get('purchase_id', row['id']):
+        details = tuple(row.get(field, '').casefold() for field in RATE_FIELDS)
+        if any(details) and not all(details):
+            continue
+        key = (*_stock_key(row)[:2], details) if all(details) else _stock_key(row)
+        latest, prior_purchase = previous.get(key, (None, None))
+        same_purchase = latest and latest.get('purchase_id', latest['id']) == row.get('purchase_id', row['id'])
+        prior = prior_purchase if same_purchase else latest
+        if key[2] and prior:
             old = Decimal(prior['display_unit_rate'])
             delta = Decimal(row['display_unit_rate']) - old
             row['previous_rate'] = {'date': prior.get('last_received') or prior['date'],
                                     'landed_rate': str(old), 'base_rate': prior['display_base_rate'],
                                     'supplier': prior.get('supplier', ''), 'voucher': prior.get('voucher', ''),
                                     'difference': str(delta), 'percent': _rate(delta * 100, old) if old else None}
-        previous[key] = row
+        previous[key] = row, prior
     return rates
 
 
@@ -443,7 +491,7 @@ def state(c, lid):
     _, reservations = _availability(data)
     for lot in lots.values():
         key = _stock_key(lot)
-        row = balances.setdefault(key, {**{k: lot[k] for k in ('item', 'unit', 'specification')}, 'available': Decimal(0)})
+        row = balances.setdefault(key, {**_material_fields(lot), 'available': Decimal(0)})
         row['available'] += lot['left']
     for key, row in balances.items():
         row['reserved'] = sum(reservations.get(key, {}).values(), Decimal(0))
@@ -504,12 +552,12 @@ def _receive(data, event, order, quantity):
     if previous + quantity > ordered:
         raise store.Invalid(f'Only {ordered - previous} {order["unit"]} remain on this booking.')
     cost = _round(order['cost'] * (previous + quantity) / ordered) - _round(order['cost'] * previous / ordered)
-    receipt = {**event, **{k: order[k] for k in ('item', 'unit', 'specification')}, 'kind': 'receive',
+    receipt = {**event, **_material_fields(order), 'kind': 'receive',
                'order_id': order['id'], 'quantity': str(quantity), 'cost': cost}
     data['movements'].append(receipt)
     if order.get('stage'):
         data['movements'].append({**receipt, **_stage(order), 'kind': 'reserve', 'id': uuid.uuid4().hex,
-                                  'order_id': None, 'cost': None})
+                                  'order_id': None, 'reserved_receipt': receipt['id'], 'cost': None})
 
 
 def _prorate(total, weights):
@@ -611,10 +659,12 @@ def _issue(data, payload, event):
     if kind not in ('issue', 'return', 'waste', 'transfer'):
         raise store.Invalid('Choose an issue, return, waste or transfer action.')
     material, quantity = _material_quantity(payload)
+    stage = _stage(payload) if kind == 'issue' else {}
+    if kind == 'issue' and _completion(data).get(_stage_key(stage), {}).get('kind') == 'stage_complete':
+        raise store.Invalid('This stage is complete. Reopen it with a reason before adding work.')
     if kind == 'return' and not payload.get('parts'):
         raise store.Invalid('Select the original receipt batch for this supplier return.')
     parts = _allocate(data, material, quantity, payload.get('parts'), event['date'])
-    stage = _stage(payload) if kind == 'issue' else {}
     row = {**event, **material, **stage, 'quantity': str(quantity), 'parts': parts,
              'cost_method': _cost_method(data, payload, parts),
              'cost': None if any(p['cost'] is None for p in parts) else sum(p['cost'] for p in parts)}
@@ -637,6 +687,8 @@ def _cost_method(data, payload, parts):
 
 def preview(c, lid, payload):
     data = _project(c, lid)
+    if payload.get('kind') == 'correct_order':
+        return _booking_correction(c, lid, data, payload)[0]
     if payload.get('kind') == 'transfer':
         _destination(c, lid, payload)
     row = _issue(data, payload, {'id': '', 'kind': payload.get('kind'), 'date': _date(payload)})
@@ -683,8 +735,8 @@ def quote(c, lid, payload):
                       'amount': _round(quantity * rate)})
     extras = {key: _round(_number(payload, key, Decimal(0))) if payload.get(key) not in (None, '') else 0
               for key in ('wastage', 'overhead', 'profit')}
-    reference = next((row for row in _report(data) if all(row[k] == v for k, v in stage.items())), None)
-    basis = [row for row in data['measurements'] if all(row[k] == v for k, v in stage.items())]
+    reference = next((row for row in _report(data) if _stage_key(row) == _stage_key(stage)), None)
+    basis = [row for row in data['measurements'] if _stage_key(row) == _stage_key(stage)]
     return {**stage, 'lines': lines, **extras, 'total': sum(x['amount'] for x in lines) + sum(extras.values()),
              'historical': reference, 'measurements': basis}
 
@@ -707,6 +759,120 @@ def _source_purchase(c, lid, payload):
             raise store.Invalid('Choose a current supplier bill without a construction link.')
         return bill, {'bill_id': bill_id, 'voucher': bill['reference'], 'supplier': bill['party']}
     return None, {'voucher': _text(payload, 'voucher', 60), 'supplier': _text(payload, 'supplier')}
+
+
+def _reprice_receipts(projects, initial):
+    """Carry corrected receipt costs through the original batch split, mixes and transfers."""
+    receipts, movements, consumers, downstream, parents = {}, {}, defaultdict(list), defaultdict(set), {}
+    for project in projects.values():
+        for row in sorted(project['movements'], key=lambda row: row['date']):
+            movements[row['id']] = row
+            if row['kind'] == 'receive':
+                receipts[row['id']] = row
+            for part in row.get('parts', ()):
+                consumers[part['receipt_id']].append((row, part))
+    for rid, receipt in receipts.items():
+        if receipt.get('transfer_id'):
+            parents[rid] = {receipt['origin_receipt_id']}
+        if receipt.get('mix_id'):
+            parents[rid] = {part['receipt_id'] for part in movements[receipt['mix_id']]['parts']}
+        for parent in parents.get(rid, ()):
+            downstream[parent].add(rid)
+    affected = set(initial)
+    queue = list(initial)
+    for rid in queue:
+        new = downstream[rid] - affected
+        affected.update(new)
+        queue.extend(new)
+    touched = {}
+    for rid in TopologicalSorter({rid: parents.get(rid, set()) & affected for rid in affected}).static_order():
+        receipt = receipts[rid]
+        if receipt.get('mix_id'):
+            receipt['cost'] = _parts_cost(movements[receipt['mix_id']]['parts'])
+        if receipt.get('transfer_id'):
+            transfer = movements[receipt['transfer_id']]
+            receipt['cost'] = next(p['cost'] for p in transfer['parts'] if p['receipt_id'] == receipt['origin_receipt_id'])
+        left, balance = _qty(receipt['quantity']), receipt['cost']
+        for row, part in consumers[rid]:
+            quantity = _qty(part['quantity'])
+            if quantity > left:
+                label = row.get('substage') or row['kind']
+                raise store.Invalid(f'{label} on {row["date"]}: {quantity-left} {row["unit"]} short in the original batch.')
+            part['cost'] = None if balance is None else _round(balance * quantity / left)
+            if balance is not None:
+                balance -= part['cost']
+            left -= quantity
+            touched[row['id']] = row
+    for row in touched.values():
+        row['cost'] = _parts_cost(row['parts'])
+        if row.get('supplier_credit') is not None:
+            row['credit_difference'] = None if row['cost'] is None else row['cost'] - row['supplier_credit']
+
+
+def _parts_cost(parts):
+    return None if any(p['cost'] is None for p in parts) else sum(p['cost'] for p in parts)
+
+
+def _booking_correction(c, lid, data, payload):
+    target = next((r for r in data['orders'] if r['id'] == payload.get('order_id')), None)
+    reason = _text(payload, 'note', 300)
+    if not target or not reason:
+        raise store.Invalid('Choose a booking and enter the correction reason.')
+    effective = _date(payload)
+    if effective < target['date']:
+        raise store.Invalid('A correction cannot be recorded before the original booking.')
+    material, quantity = _material_quantity({**_material_fields(target), **payload})
+    receipts = [r for r in data['movements'] if r.get('order_id') == target['id']]
+    if receipts and _stock_key(material) != _stock_key(target):
+        raise store.Invalid('A received batch keeps its original item, unit and grade. Correct its quantities here.')
+    projects = {lid: data, **{other: _project(c, other) for other in _plot_ids(c) if other != lid}}
+    original = {plot: {r['id']: json.dumps(r, sort_keys=True) for r in project['movements']}
+                for plot, project in projects.items()}
+    corrected_receipt = None
+    if payload.get('receipt_id'):
+        receipt = next((r for r in receipts if r['id'] == payload['receipt_id']), None)
+        if not receipt or effective < receipt['date']:
+            raise store.Invalid('Choose a delivery from this booking and a correction date on or after delivery.')
+        corrected_qty = str(_number(payload, 'received_quantity'))
+        if _qty(corrected_qty) != _qty(receipt['quantity']):
+            corrected_receipt = receipt['id']
+        reserved = next((r for r in data['movements'] if r.get('reserved_receipt') == receipt['id']), None)
+        if target.get('stage') and not reserved and _qty(corrected_qty) != _qty(receipt['quantity']):
+            index = data['movements'].index(receipt)
+            following = data['movements'][index + 1:index + 2]
+            # The prototype wrote each automatic reservation immediately after its receipt.
+            archived = {**receipt, **_stage(target), 'kind': 'reserve', 'order_id': None, 'cost': None}
+            if not following or any(following[0].get(key) != value for key, value in archived.items() if key != 'id'):
+                raise store.Invalid('The older delivery reservation could not be matched safely. Check the receipt in History.')
+            reserved = following[0]
+            reserved['reserved_receipt'] = receipt['id']
+        receipt['quantity'] = corrected_qty
+        if reserved:
+            reserved['quantity'] = corrected_qty
+    corrected = {**target, **material, 'quantity': str(quantity)}
+    delivered = sum((_qty(r['quantity']) for r in receipts), Decimal(0))
+    if delivered > quantity:
+        raise store.Invalid(f'The deliveries total {delivered} {target["unit"]}; the booking cannot be smaller.')
+    cumulative = Decimal(0)
+    for receipt in receipts:
+        previous_cost = _round(target['cost'] * cumulative / quantity)
+        cumulative += _qty(receipt['quantity'])
+        receipt['cost'] = _round(target['cost'] * cumulative / quantity) - previous_cost
+    _reprice_receipts(projects, {r['id'] for r in receipts if json.dumps(r, sort_keys=True) != original[lid][r['id']]})
+    changes = []
+    for plot, project in projects.items():
+        _availability(project, corrected_receipt=corrected_receipt if plot == lid else None)
+        _lots(project)
+        for row in project['movements']:
+            before = original[plot][row['id']]
+            if json.dumps(row, sort_keys=True) != before:
+                changes.append({'plot': plot, 'before': json.loads(before), 'after': row})
+    if corrected == target and not changes:
+        raise store.Invalid('Enter a corrected booking or delivery quantity first.')
+    data['orders'][data['orders'].index(target)] = corrected
+    audit = {'original': target, 'corrected': corrected, 'changes': changes}
+    token = hashlib.sha256(json.dumps([effective, reason, audit], sort_keys=True).encode()).hexdigest()
+    return {**audit, 'confirmation': token}, projects
 
 
 def record(c, lid, payload, source='desktop'):
@@ -768,28 +934,15 @@ def record(c, lid, payload, source='desktop'):
             raise store.Invalid('Booking not found.')
         _receive(data, event, order, _number(payload, 'quantity'))
     elif kind == 'correct_order':
-        order = next((r for r in data['orders'] if r['id'] == payload.get('order_id')), None)
-        if not order or not event['note'] or order.get('purchase_id'):
-            raise store.Invalid('Choose a single-item booking and enter a correction reason.')
-        material, quantity = _material_quantity(payload)
-        receipts = [r for r in data['movements'] if r.get('order_id') == order['id']]
-        receipt_ids = {r['id'] for r in receipts}
-        used = any(p['receipt_id'] in receipt_ids for r in data['movements'] for p in r.get('parts', ()))
-        if used:
-            raise store.Invalid('A receipt has already been used, mixed or transferred. Its original purchase cannot be changed directly.')
-        if receipts and _stock_key(material) != _stock_key(order):
-            raise store.Invalid('Received stock cannot change item, unit or grade here. Check the original receipts.')
-        delivered = sum((_qty(r['quantity']) for r in receipts), Decimal(0))
-        if quantity < delivered:
-            raise store.Invalid(f'At least {delivered} {order["unit"]} have already been received.')
-        corrected = {**order, **material, 'quantity': str(quantity), 'correction_id': operation}
-        running = Decimal(0)
-        for receipt in receipts:
-            previous_cost = _round(order['cost'] * running / quantity)
-            running += _qty(receipt['quantity'])
-            receipt['cost'] = _round(order['cost'] * running / quantity) - previous_cost
-        data['orders'][data['orders'].index(order)] = corrected
-        event.update(original=order, corrected=corrected)
+        correction, projects = _booking_correction(c, lid, data, payload)
+        if payload.get('confirmed_correction') != correction.pop('confirmation'):
+            raise store.Invalid('Preview and confirm the current booking correction before saving.')
+        correction['corrected']['correction_id'] = operation
+        event.update(correction)
+        for plot in {change['plot'] for change in correction['changes']} - {lid}:
+            _save(c, plot, projects[plot])
+            store.hist(c, 'construction.correct_order', 'construction', operation, plot,
+                       'Carrying cost corrected at source', after=event, source=source)
     elif kind == 'link_order_purchase':
         order = next((r for r in data['orders'] if r['id'] == payload.get('order_id')), None)
         purchase, links = _source_purchase(c, lid, payload)
@@ -833,7 +986,7 @@ def record(c, lid, payload, source='desktop'):
             event.update(destination=destination, quantity=row['quantity'], cost=row['cost'])
             for part in row['parts']:
                 incoming['movements'].append({
-                    **{k: row[k] for k in ('item', 'unit', 'specification', 'date', 'note')},
+                     **_material_fields(row), 'date': row['date'], 'note': row['note'],
                     'id': uuid.uuid4().hex, 'kind': 'receive', 'quantity': part['quantity'], 'cost': part['cost'],
                     'transfer_id': operation, 'origin_plot': lid, 'origin_receipt_id': part['receipt_id'],
                 })
@@ -867,15 +1020,15 @@ def record(c, lid, payload, source='desktop'):
         target = next((r for r in data['movements'] if r['id'] == payload.get('issue_id') and r['kind'] == 'issue'), None)
         if not target or not event['note']:
             raise store.Invalid('Choose an issue and enter the correction reason.')
-        quantity = _number(payload, 'quantity')
+        quantity = _number(payload, 'quantity', Decimal(0))
         original = _qty(target['quantity'])
         idx = data['movements'].index(target)
-        parts = list(target['parts'])
+        parts = list(target.get('parts', ()))
         if quantity > original:
             try:
                 parts += _allocate(data, target, quantity - original, None, target['date'])
             except store.Invalid as exc:
-                lot_ids = {p['receipt_id'] for p in target['parts']}
+                lot_ids = {p['receipt_id'] for p in target.get('parts', ())}
                 dependent = next((r for r in data['movements'][idx+1:] if any(p['receipt_id'] in lot_ids for p in r.get('parts', ()))), None)
                 if dependent:
                     raise store.Invalid(f'{exc} Later usage affected: {dependent.get("substage") or dependent["kind"]} on {dependent["date"]}.') from None
@@ -883,7 +1036,7 @@ def record(c, lid, payload, source='desktop'):
         else:
             remaining = quantity
             parts = []
-            for part in target['parts']:
+            for part in target.get('parts', ()):
                 if remaining == 0:
                     break
                 old_qty = _qty(part['quantity'])
@@ -914,7 +1067,7 @@ def record(c, lid, payload, source='desktop'):
         difference = _qty(count['quantity']) - balances.get(_stock_key(count), Decimal(0))
         if not difference or difference != _qty(count['difference']):
             raise store.Invalid('There is no confirmed difference to adjust. Record a fresh count if stock changed.')
-        material = {k: count[k] for k in ('item', 'unit', 'specification')}
+        material = _material_fields(count)
         adjustment = {**event, **material, 'count_id': count['id'], 'quantity': str(abs(difference))}
         if difference > 0:
             adjustment.update(kind='receive', cost=None)
@@ -937,11 +1090,30 @@ def record(c, lid, payload, source='desktop'):
             raise store.Invalid('This item is already in this Plot list.')
         data['items'].append({**event, 'item': name, 'category': category})
     elif kind == 'measurement':
-        measurement = {**event, **_stage(payload), 'item': _text(payload, 'item'),
-                       'unit': _text(payload, 'unit', 30), 'quantity': str(_number(payload, 'quantity'))}
-        if not measurement['item'] or not measurement['unit']:
-            raise store.Invalid('Enter what was measured and its unit.')
-        data['measurements'].append(measurement)
+        data['measurements'].append(_measurement(payload, event))
+    elif kind in ('stage_complete', 'stage_reopen'):
+        event.update(_stage(payload))
+        key = _stage_key(event)
+        prior = _completion(data).get(key, {})
+        closed = prior.get('kind') == 'stage_complete'
+        if closed == (kind == 'stage_complete') or date < prior.get('date', date):
+            raise store.Invalid('Review this stage’s current status and action date.')
+        if kind == 'stage_reopen' and not event['note']:
+            raise store.Invalid('Enter why this stage is being reopened.')
+        if kind == 'stage_complete':
+            if payload.get('confirmed') is not True:
+                raise store.Invalid('Confirm the verified measurement and completion date.')
+            if payload.get('quantity') not in ('', None):
+                data['measurements'].append(_measurement(payload, {**event, 'kind': 'measurement'}))
+            if not any(_stage_key(row) == key and row['date'] <= date for row in data['measurements']):
+                raise store.Invalid('Record a verified measurement before completing the stage.')
+            stage_rows = data['work'] + data['measurements'] + [m for m in data['movements'] if m['kind'] == 'issue']
+            if any(_stage_key(row) == key and row['date'] > date for row in stage_rows):
+                raise store.Invalid('Use a completion date on or after all saved work and measurements for this stage.')
+            _, reservations = _availability(data)
+            if any(book.get(key, 0) for book in reservations.values()):
+                raise store.Invalid('Record what was actually used and release leftover reservations before completing this stage.')
+        data['stages'].append(event)
     elif kind == 'quote_draft':
         if payload.get('confirmed') is not True:
             raise store.Invalid('Confirm the new quantities and today’s rates before saving a quote.')
@@ -956,6 +1128,10 @@ def record(c, lid, payload, source='desktop'):
         data['quotes'].append(event)
     else:
         raise store.Invalid('Choose a construction action.')
+    if kind in ('issue', 'direct', 'transport', 'service', 'labour', 'measurement', 'reserve'):
+        closed = _completion(data).get(_stage_key(payload), {})
+        if closed.get('kind') == 'stage_complete':
+            raise store.Invalid('This stage is complete. Reopen it with a reason before adding work or measurements.')
     _availability(data)
     _lots(data)
     _save(c, lid, data)
