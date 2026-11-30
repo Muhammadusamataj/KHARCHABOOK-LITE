@@ -1,3 +1,7 @@
+## Windows 2.8.0 released and installed - 2026-12-01 (sequence 60)
+
+Construction Stock and stage costs for Plot registers, data format 13. Full backend, phone sync, Edge, populated Sandbox and public verification passed. The installed app rendered successfully and preserved 78 expenses, original vouchers and 22 referenced file hashes. Three release artifacts are in `Deliverables/2026-12-01`.
+
 ## Windows 2.7.31 released - 2026-11-30 (sequence 59)
 
 No Voucher selection verified with 11 rows in one register. Python and sync: 196 passed, 4 skipped. Edge: 4/4. Sandbox upgrade and public verification: PASS. PR #122 merged.

@@ -376,7 +376,7 @@ class AccountingLedgers(unittest.TestCase):
         app.setup()
         self.assertIsNone(app.SAFE_MODE)
         with app.store.connect(app.DB) as conn:
-            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 12)
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], app.store.SCHEMA_VERSION)
         self.assertTrue(self.account('opening_balance_offset'))
 
         pre_upgrade, = app.SAFETY.glob('Before migration from data v7 *.kbackup')

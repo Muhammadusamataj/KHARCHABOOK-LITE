@@ -75,6 +75,11 @@ async function main() {
   assert.equal((await api('updates')).previous,V.old, 'updates.previous');
   console.log('CHECK updates-schema');
   assert.equal((await api('updates')).schema,V.schema, 'updates.schema');
+  if (V.old_schema < 13 && V.schema >= 13) {
+    const state = await api('updates');
+    assert.equal(state.rollback_incompatible, true, 'older binary cannot open schema 13');
+    assert.equal(state.can_rollback, false, 'binary-only rollback across schema change must be blocked');
+  }
   console.log('CHECK rollback-binary');
   assert.equal(fileHash(path.join(install,'previous','KharchaBook.exe')),oldAppHash, 'rollback binary hash');
   console.log('CHECK installed-app-hash');

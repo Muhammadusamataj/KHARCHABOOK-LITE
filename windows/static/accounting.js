@@ -668,7 +668,7 @@ async function inventoryHtml(params){
   }).join('');
   const ledgerOpts = ledgers.map(l => `<option value="${esc(l.id)}"${l.id===lid?' selected':''}>${esc(l.name||'Register')}</option>`).join('');
   const loadWarn = data.load_error ? '<div class="card warn" role="alert" style="padding:12px;margin-bottom:10px"><b>Saved stock for this register could not be read.</b> Nothing was changed or deleted. Editing is blocked here until the data is restored from a backup.</div>' : '';
-  return loadWarn + `<div class="card" style="padding:14px"><div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
+  return loadWarn + `${ledgers.find(l=>l.id===lid)?.type==='plot' && K.stockButton ? K.stockButton(lid) : ''}<div class="card" style="padding:14px"><div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
     <div class="field" style="min-width:220px"><label for="invLedger">Register</label><select class="input" id="invLedger">${ledgerOpts}</select></div>
     <div class="field" style="min-width:220px"><label for="invNewName">New item name</label><input class="input" id="invNewName" placeholder="e.g. Cement"></div>
     <div class="field" style="min-width:140px"><label for="invNewUnit">Unit</label><input class="input" id="invNewUnit" placeholder="bags"></div>
@@ -1420,6 +1420,7 @@ function bindInventoryActions(page){
   const lid = data.ledger_id || $('#invLedger', page)?.value || '';
   const reload = () => K.openAccounting('inventory', '', {ledger: $('#invLedger', page)?.value || lid});
   $('#invLedger', page)?.addEventListener('change', reload);
+  $('[data-construction-stock]',page)?.addEventListener('click',()=>K.openConstructionStock(lid));
   $('#invAddItem', page)?.addEventListener('click', async () => {
     const name = ($('#invNewName', page)?.value || '').trim();
     const unit = ($('#invNewUnit', page)?.value || '').trim();
