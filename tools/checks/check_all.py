@@ -192,6 +192,11 @@ def android(run, pattern, full):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):   # test logs contain arrows, Urdu, etc.; never crash while reporting
+        try:
+            stream.reconfigure(encoding='utf-8', errors='replace')
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--full', action='store_true', help='include browser tests and Android integration/screens')
     ap.add_argument('--only', nargs='+', metavar='GROUP_OR_NAME',
