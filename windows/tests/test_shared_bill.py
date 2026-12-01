@@ -281,10 +281,12 @@ class SharedBill(unittest.TestCase):
         self.assertEqual(self.group(e, gid), before_group)
         self.assertEqual(hashlib.sha256(e.get('/api/attachment/' + bill['id'])[1]).hexdigest(), digest)
 
-        tok = e.post('/api/restore/inspect-path', {'path': incoming})[1]['token']
-        again = e.post('/api/restore/apply', {'token': tok, 'mode': 'merge',
+        preview = e.post('/api/restore/inspect-path', {'path': incoming})[1]
+        self.assertEqual(preview['plan']['purchase_groups'], {'new': 0, 'conflicts': [], 'already_here': 1})
+        again = e.post('/api/restore/apply', {'token': preview['token'], 'mode': 'merge',
                                               'include_purchase_groups': True})[1]
-        self.assertEqual((again['purchase_groups_added'], again['purchase_group_conflicts']), (0, 1))
+        self.assertEqual((again['purchase_groups_added'], again['purchase_group_conflicts'],
+                          again['purchase_groups_already_here']), (0, 0, 1))
         self.assertEqual(self.group(e, gid), before_group)
         with e.app.connection() as c:
             self.assertEqual(c.execute('SELECT count(*) FROM attachments WHERE expense_id=?',

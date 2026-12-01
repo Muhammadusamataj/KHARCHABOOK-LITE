@@ -1679,7 +1679,14 @@ def merge(current, incoming, batch=None, source='restore'):
             values = {field: entity.get(field) for field in fields}
             local = current.execute(f'SELECT * FROM {table} WHERE id=?', (entity['id'],)).fetchone()
             if local:
-                if dict(local) == entity:
+                mine = dict(local)
+                same = mine == entity
+                if table == 'accounts' and mine['builtin'] and entity['builtin']:
+                    # Default accounts have stable IDs but each book seeds its own timestamps.
+                    timestamps = ('created_at', 'updated_at')
+                    same = ({k: v for k, v in mine.items() if k not in timestamps}
+                            == {k: v for k, v in entity.items() if k not in timestamps})
+                if same:
                     result[already] += 1
                 else:
                     result[conflict] += 1

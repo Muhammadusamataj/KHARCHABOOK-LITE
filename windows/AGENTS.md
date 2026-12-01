@@ -28,6 +28,7 @@ The owner now wants QuickBooks-like accounting coverage that stays easy for a no
 
 ## How to approach a new task
 - Read `docs/CURRENT_STATUS.md`, the task request, then inspect affected files and run relevant baseline tests.
+- **Research before building each feature (owner instruction, 2026-12-01).** Compare existing KharchaBook behavior with relevant real-world products and primary sources. Identify which workflows save the owner time, where they fail on local data or terminology, and which ideas fit offline use. Define an acceptance check with a realistic example before coding.
 - Explain the existing implementation, concrete gap, minimal patch, risks, and precise acceptance checks. Ask approval only for significant new functionality, destructive changes, schema migrations or changed accounting semantics.
 - Implement minimal diffs with regression tests in the existing structure. Update `CHANGELOG.md` and `docs/CURRENT_STATUS.md` only when the release/state genuinely changes.
 - Supply the agreed **three release artifacts** only when a release is explicitly requested: Windows Installer `.exe`, complete Source `.zip`, and Signed Update Files `.zip`. No separate preview HTML or report files; summarize in chat. Never assume Google Drive upload is necessary: the owner normally updates from a locally extracted signed folder.

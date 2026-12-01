@@ -211,6 +211,15 @@ async function run() {
     assert.equal((await api('expense/' + solo + '/purchase-group')).group, null, 'single expense is not silently grouped');
     assert.deepEqual((await api('ledger/' + ledger)).items.map(x => x.shared_group && x.shared_group.id).filter(Boolean), [gid, gid, gid]);
 
+    const saved = await api('backup/save', {folder:path.join(root,'backups')});
+    await page.evaluate(backup=>window.KB.startRestore({path:backup}),saved.path);
+    const mergeOptions = page.locator('#rsMergeOpts');
+    await mergeOptions.getByText('Already here: 1 shared bill group.',{exact:true}).waitFor();
+    assert.equal(await mergeOptions.getByText(/Different or unmatched/).count(),0);
+    assert.equal(await mergeOptions.locator('#rsPurchaseGroups').count(),0);
+    assert.deepEqual(await api('purchase-group/' + gid),group);
+    console.log('PASS Merge preview classifies an identical Shared Bill as already here, not a conflict.');
+
     assert.deepEqual(errors, [], 'page errors: ' + errors.join('; '));
     await context.close();
   } finally {

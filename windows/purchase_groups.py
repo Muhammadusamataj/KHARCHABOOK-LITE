@@ -342,10 +342,10 @@ def ungroup(c,gid,source='desktop'):
 
 def merge_plan(cur,inc,lmap,expense_map=None):
  """Metadata-only merge plan; local groups always win. Stable group ids are preserved."""
- incoming=_read(inc);local=_read(cur);expense_map=expense_map or {};add=[];conflicts=[]
+ incoming=_read(inc);local=_read(cur);expense_map=expense_map or {};add=[];conflicts=[];already_here=0
  for gid in sorted(incoming):
   g=incoming[gid]
-  if not isinstance(g,dict) or gid in local:conflicts.append(gid);continue
+  if not isinstance(g,dict):conflicts.append(gid);continue
   lid=lmap.get(g.get('ledger_id'))
   if not lid or not store.get_ledger(cur,lid):conflicts.append(gid);continue
   ids=[expense_map.get(x,x) for x in (g.get('expense_ids') or [])]
@@ -353,23 +353,34 @@ def merge_plan(cur,inc,lmap,expense_map=None):
   aid=g.get('attachment_id')
   incoming_bill=attachments.get(inc,aid,include_deleted=True) if aid else None
   a=attachments.get(cur,aid,include_deleted=True) if aid else None
+  new={**g,'id':gid,'ledger_id':lid,'expense_ids':ids,'attachment_id':aid}
+  new['signature']=_signature(new)
+  if gid in local:
+   # Merge records its own attachment batch; it is not a change to the original receipt.
+   same_receipt=not aid or (
+    a and incoming_bill and a['expense_id']==incoming_bill['expense_id']==OWNER+gid
+    and {k:v for k,v in a.items() if k!='batch'}=={k:v for k,v in incoming_bill.items() if k!='batch'})
+   if local[gid]==new and same_receipt:already_here+=1
+   else:conflicts.append(gid)
+   continue
   # The record may still be waiting to be copied from the backup into this PC;
   # keep the stable id when the incoming file is valid and no local row clashes.
   if aid and (not incoming_bill or incoming_bill.get('expense_id')!=OWNER+gid):aid=None
   if aid and a and a.get('expense_id')!=OWNER+gid:aid=None
   # Keep the group's own identity/metadata exactly as it was in the backup;
   # the import itself is recorded separately in History.
-  new={**g,'id':gid,'ledger_id':lid,'expense_ids':ids,'attachment_id':aid}
-  new['signature']=_signature(new)
+  new['attachment_id']=aid
   add.append(new)
- return {'add':add,'conflicts':conflicts}
+ return {'add':add,'conflicts':conflicts,'already_here':already_here}
 
 def merge(cur,inc,result,source='restore'):
- if not result['add']:return {'purchase_groups_added':0,'purchase_group_conflicts':len(result['conflicts'])}
+ counts={'purchase_groups_added':len(result['add']),'purchase_group_conflicts':len(result['conflicts']),
+         'purchase_groups_already_here':result['already_here']}
+ if not result['add']:return counts
  groups=_read(cur)
  for g in result['add']:groups[g['id']]=g
  _write(cur,groups)
  for g in result['add']:
   store.hist(cur,'import','purchase_group',g['id'],g['ledger_id'],
              'Purchase group '+g.get('voucher','')+' brought in from backup',after=g,batch=result.get('batch'),source=source)
- return {'purchase_groups_added':len(result['add']),'purchase_group_conflicts':len(result['conflicts'])}
+ return counts

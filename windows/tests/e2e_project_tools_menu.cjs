@@ -44,10 +44,27 @@ async function run() {
     await page.waitForFunction(() => document.activeElement?.dataset?.m === 'voucher');
     await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.dataset.m), 'import');
     await page.keyboard.press('ArrowDown'); assert.equal(await page.evaluate(() => document.activeElement.dataset.m), 'x');
-    // an action still works from the grouped menu
-    await menu.getByRole('menuitem', {name: 'Needs Attention'}).click();
-    await page.getByRole('dialog', {name: 'Needs Attention'}).waitFor();
-    await page.keyboard.press('Escape');
+    const tools = page.locator('[data-action="ledger-menu"]');
+    const attention = page.getByRole('dialog', {name: 'Needs Attention'});
+    const checkAttentionFocus = async (keyboard) => {
+      const item = menu.getByRole('menuitem', {name: 'Needs Attention'});
+      if (keyboard) await item.press('Enter');
+      else await item.click();
+      await attention.locator('#attentionKind:focus').waitFor();
+      await attention.locator('.sheet-head [data-close]').focus();
+      await page.keyboard.press('Shift+Tab');
+      assert.ok(await attention.locator('.sheet-foot [data-close]').evaluate(el=>el===document.activeElement));
+      await page.keyboard.press('Tab');
+      assert.ok(await attention.locator('.sheet-head [data-close]').evaluate(el=>el===document.activeElement));
+      if (keyboard) await page.keyboard.press('Escape');
+      else await attention.locator('.sheet-foot [data-close]').click();
+      await attention.waitFor({state:'hidden'});
+      assert.ok(await tools.evaluate(el=>el===document.activeElement));
+    };
+    await checkAttentionFocus(true);
+    await page.setViewportSize({width:480,height:720});
+    await tools.press('Enter');
+    await checkAttentionFocus(false);
     // narrow window: one column, still reachable by scrolling
     await page.setViewportSize({width: 390, height: 760}); await open();
     const cols = await page.locator('.menu .tools-grid').evaluate(g => getComputedStyle(g).gridTemplateColumns.split(' ').length);

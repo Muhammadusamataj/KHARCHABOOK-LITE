@@ -1,3 +1,12 @@
+## 2.8.1 (sequence 61) - Trusted Windows maintenance
+
+- Saved receipt review can retry local OCR on a selected area of the original photo; the photo, shared bill links and ledger stay unchanged, and whole-document payment/estimate warnings survive the crop.
+- Unreadable receipts leave unknown fields blank; Review later saves nothing and manual entry remains available.
+- Construction Stock shows verified measurements before a cost is linked, labels whole-stage rates, previews issue corrections with before/after impact, and opens the original expense or supplier bill from linked rows.
+- Quick Add keeps its draft through More details until an explicit save; Needs Attention keeps keyboard focus and return focus; invalid report dates remove the stale PDF preview.
+- Backup Restore handles long Windows paths; Merge counts identical records as already here while genuine differences remain conflicts.
+- No schema change (data format 13). Public verification and Windows Sandbox 2.8.0 -> 2.8.1 PASS.
+
 ## 2.8.0 (sequence 60) - Construction stock and stage costs
 
 - Plot expense entry can record stock bookings, actual deliveries or direct stage costs. Stock reserved for a stage is charged only when issued.

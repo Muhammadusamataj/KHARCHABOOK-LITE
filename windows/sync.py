@@ -116,11 +116,26 @@ def reserved_summary(c,lid):
 # register snapshots
 # ---------------------------------------------------------------------------
 ROW_FIELDS=('id','date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','created_at','updated_at','rate_basis','note')
-def ledger_rows(c,lid):
- ac=attachments.counts(c) if attachments.has_table(c) else {}
+def ledger_rows(c,lid,attachment_counts=None):
+ if attachment_counts is None:
+  attachment_counts=attachments.counts(c) if attachments.has_table(c) else {}
  out=[]
- for r in c.execute("SELECT e.*,(SELECT coalesce(max(h.id),0) FROM history h WHERE h.entity_id=e.id AND h.entity='expense') revision FROM expenses e WHERE ledger_id=? ORDER BY date,created_at,rowid",(lid,)):
-  r=dict(r);x={k:r.get(k) for k in ROW_FIELDS};x['subcategory']=x['subcategory'] or '';x['unit']=x['unit'] or '';x['note']=store.get_meta(c,store.NOTE_PREFIX+r['id']) or '';x['att']=ac.get(r['id'],0);x['revision']=r['revision'];x['rate_basis']=store.expense_rate_basis(c,r['id']);x['paid_to']=((store.get_meta(c,store.SUPPLIER_PREFIX+r['id']) or {}).get('name') or '');out.append(x)   # Paid to, shown read-only on the phone (2026-11-26 audit)
+ rows=c.execute("""SELECT e.*, note.value AS saved_note, basis.value AS saved_basis, supplier.value AS saved_supplier,
+                  (SELECT coalesce(max(h.id),0) FROM history h WHERE h.entity_id=e.id AND h.entity='expense') AS revision
+                  FROM expenses e
+                  LEFT JOIN app_meta note ON note.key=?||e.id
+                  LEFT JOIN app_meta basis ON basis.key=?||e.id
+                  LEFT JOIN app_meta supplier ON supplier.key=?||e.id
+                  WHERE e.ledger_id=? ORDER BY e.date,e.created_at,e.rowid""",
+                (store.NOTE_PREFIX,store.RATE_BASIS_PREFIX,store.SUPPLIER_PREFIX,lid))
+ for row in rows:
+  r=dict(row)
+  x={k:r.get(k) for k in ROW_FIELDS}
+  x.update(subcategory=x['subcategory'] or '',unit=x['unit'] or '',
+           note=store.decode_meta(r['saved_note']) or '',att=attachment_counts.get(r['id'],0),revision=r['revision'],
+           rate_basis=store.decode_meta(r['saved_basis']),
+           paid_to=(store.decode_meta(r['saved_supplier']) or {}).get('name') or '')
+  out.append(x)
  return out
 def ledger_hash(led,rows):
  h=hashlib.sha256()
@@ -453,8 +468,9 @@ class Engine:
   out=self._hello();out.update(ledgers=[],changed={},vouchers={},gone={})
   with self.connect() as c:
    ensure(c);c.execute('BEGIN IMMEDIATE')
+   attachment_counts=attachments.counts(c) if attachments.has_table(c) else {}
    for led in [dict(r) for r in c.execute('SELECT * FROM ledgers ORDER BY created_at,id')]:
-    rows=ledger_rows(c,led['id'])
+    rows=ledger_rows(c,led['id'],attachment_counts)
     if b.get('rate_basis') is not True:
      rows=[{**x,'rate':None} if x['rate_basis'] is not None else x for x in rows]
     h=ledger_hash(led,rows)

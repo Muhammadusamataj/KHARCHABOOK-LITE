@@ -176,11 +176,15 @@ def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_roo
    if part.exists():part.unlink()
  return manifest
 
+def staged_attachments(workdir):
+ # Leave room for the full receipt hash on Windows, including nested safety backups.
+ return Path(workdir)/'a'
+
 def extract_attachments(z,manifest,workdir,object_root=None):
- """Unpack and SHA-256-verify the receipt files of a backup into workdir/attachments."""
+ """Unpack and SHA-256-verify the receipt files into the restore workspace."""
  att=(manifest or {}).get('attachments') or {}
  lst=att.get('list') or []
- root=Path(workdir)/'attachments'
+ root=staged_attachments(workdir)
  if not lst:return root,0
  need=sum(int(x.get('size') or 0) for x in lst)
  try:
@@ -279,7 +283,7 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
   info['db_id']=store.get_meta(c,'db_id','') if not manifest else manifest.get('db_id','')
   info['branding']=store.get_meta(c,'branding',None);info['prefs']=store.get_meta(c,'prefs',None)
   info.pop('attachments',None)
-  refs=attachments.referenced(c);aroot=workdir/'attachments'
+  refs=attachments.referenced(c);aroot=staged_attachments(workdir)
   miss=[r for r in refs if not attachments.file_path(r['sha256'],r['ext'],aroot).exists()]
   older=(not manifest) or int(manifest.get('format_version',1))<2
   if miss and not older:raise BackupError(f'This backup is incomplete: {len(miss)} receipt file(s) it refers to are missing. Make a new transfer file with Settings › Backup & Transfer on the other computer.')
