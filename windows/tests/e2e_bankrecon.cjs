@@ -21,17 +21,30 @@ async function run() {
 
   const gl = async (name, code) => (await api('accounting/accounts',{
     op_id:op(), name, account_type:'asset', code, grouping:0})).id;
+  const sourceGl = await gl('GL Bank A','1190');
   const source = await api('cashbank/accounts?ledger='+ledger,{
-    reference:'BANK-A', name:'Bank A', account_type:'bank', account_id:await gl('GL Bank A','1190')});
+    reference:'BANK-A', name:'Bank A', account_type:'bank', account_id:sourceGl});
   const target = await api('cashbank/accounts?ledger='+ledger,{
     reference:'BANK-B', name:'Bank B', account_type:'bank', account_id:await gl('GL Bank B','1191')});
 
-  // A reviewed transfer posts the book lines that the statement will clear against.
-  await api('cashbank/transfers?ledger='+ledger,{
+  // Two distinct reviewed postings have the same date, amount and direction.
+  const firstTransfer = await api('cashbank/transfers?ledger='+ledger,{
     op_id:op(), from_account_id:source.id, to_account_id:target.id,
-    amount:2500, transfer_date:'2026-11-15', reference:'TR-BR', description:'Move to reserve account'});
+    amount:2500, transfer_date:'2026-11-15', reference:'TR-A', description:'First reserve transfer'});
+  const secondTransfer = await api('cashbank/transfers?ledger='+ledger,{
+    op_id:op(), from_account_id:source.id, to_account_id:target.id,
+    amount:2500, transfer_date:'2026-11-15', reference:'TR-B', description:'Second reserve transfer'});
   const report = () => api('bankrecon/report?ledger='+ledger+'&account_id='+source.id);
-  assert.equal((await report()).summary.book_money_out,2500,'book side has the reviewed posting');
+  const bankLedger = () => api('accounting/ledger?ledger_id='+ledger+'&account_id='+sourceGl);
+  const posted = await bankLedger();
+  const postedReport = await report();
+  assert.equal(postedReport.summary.book_money_out,5000);
+  assert.equal(postedReport.account.balance,-5000);
+  assert.equal(posted.closing,-5000);
+  assert.equal(posted.rows.length,2);
+  const firstPosting = postedReport.book_lines.find(row=>row.source_id===firstTransfer.transfer_id);
+  const selectedPosting = postedReport.book_lines.find(row=>row.source_id===secondTransfer.transfer_id);
+  assert.ok(firstPosting && selectedPosting);
 
   const browser = await chromium.launch({channel:'msedge'});
   try {
@@ -44,8 +57,11 @@ async function run() {
     const dialog = (name) => page.getByRole('dialog',{name,exact:true});
 
     await page.goto(base+'/?view=ledger&id='+ledger);
-    await page.locator('[data-action="ledger-menu"]').click();
-    await page.getByRole('menuitem',{name:'Bank Reconciliation',exact:true}).click();
+    const openReport = async () => {
+      await page.locator('[data-action="ledger-menu"]').click();
+      await page.getByRole('menuitem',{name:'Bank Reconciliation',exact:true}).click();
+    };
+    await openReport();
     const shell = dialog('Bank Reconciliation');
     await shell.getByText('No statement lines recorded',{exact:false}).waitFor();
     await button('Record statement lines').click();
@@ -58,19 +74,48 @@ async function run() {
     await button('Save statement lines').click();
     await shell.getByText('Transfer to reserve',{exact:false}).waitFor();
     await shell.locator('.qp-br-line-item .qp-br-actions > span',{hasText:'Uncleared'}).waitFor();
-    assert.equal((await report()).summary.uncleared_statement_lines,1);
+    const ambiguous = await report();
+    assert.equal(ambiguous.summary.uncleared_statement_lines,1);
+    assert.equal(ambiguous.statement_lines[0].matched_journal_line_id,null);
+    assert.equal(await shell.getByText('One exact match',{exact:true}).count(),0);
     assert.deepEqual(await api('ledger/'+ledger),before,'recording a statement never becomes an expense');
     await page.screenshot({path:path.join(root,'statement-uncleared.png'),animations:'disabled'});
 
     await shell.getByRole('button',{name:'Clear',exact:true}).click();
     const clear = dialog('Clear statement line');
-    await clear.locator('[data-exact="1"]').first().click();
+    const choices = clear.locator('[data-exact="1"]');
+    await choices.nth(1).waitFor();
+    const shown = await choices.evaluateAll(nodes=>nodes.map(node=>node.dataset.post));
+    assert.deepEqual(shown.sort(),[firstPosting.journal_line_id,selectedPosting.journal_line_id].sort());
+    await clear.getByRole('button',{name:'Cancel',exact:true}).click();
+    await shell.getByText('Transfer to reserve',{exact:false}).waitFor();
+    assert.deepEqual(await report(),ambiguous,'opening and cancelling must leave ambiguity unresolved');
+    await page.keyboard.press('Escape');
+    await shell.waitFor({state:'hidden'});
+    await openReport();
+    await shell.getByText('Transfer to reserve',{exact:false}).waitFor();
+    assert.deepEqual(await report(),ambiguous,'reopening must not choose a candidate');
+    await shell.getByRole('button',{name:'Clear',exact:true}).click();
+    await clear.locator(`[data-post="${selectedPosting.journal_line_id}"]`).click();
     await shell.locator('.qp-br-line-item .qp-br-actions > span',{hasText:'Cleared'}).waitFor();
-    const cleared = (await report()).summary;
+    const matched = await report();
+    const cleared = matched.summary;
+    assert.equal(matched.statement_lines[0].matched_journal_line_id,selectedPosting.journal_line_id);
+    assert.equal(matched.book_lines.find(row=>row.journal_line_id===firstPosting.journal_line_id).cleared,false);
+    assert.equal(matched.account.balance,postedReport.account.balance);
     assert.equal(cleared.matched_statement_out,2500,'statement line cleared against the reviewed posting');
     assert.equal(cleared.uncleared_statement_lines,0);
-    assert.equal(cleared.unexplained_difference,0,'statement and book net movements now agree');
+    assert.equal(cleared.unmatched_book_lines,1);
+    assert.equal(cleared.unexplained_difference,2500,'second book posting remains unmatched');
     assert.deepEqual(await api('ledger/'+ledger),before,'clearing never becomes an expense');
+    await page.keyboard.press('Escape');
+    await shell.waitFor({state:'hidden'});
+    await openReport();
+    await shell.getByRole('button',{name:'Reverse clearing',exact:true}).waitFor();
+    assert.deepEqual(await report(),matched);
+    assert.deepEqual(await bankLedger(),posted);
+    assert.deepEqual(await api('ledger/'+ledger),before);
+    console.log('PASS ambiguous Rs 2,500: two exact candidates, no automatic match, only the selected posting cleared; reopen preserved both postings and the Rs -5,000 bank balance.');
     await page.screenshot({path:path.join(root,'statement-cleared.png'),animations:'disabled'});
 
     await shell.getByRole('button',{name:'Reverse clearing',exact:true}).click();

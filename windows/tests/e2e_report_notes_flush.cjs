@@ -7,6 +7,7 @@ const base=process.env.QP_URL, root=process.env.QP_EVIDENCE_DIR;
 assert(process.env.QP_DISPOSABLE==='1' && /^http:\/\/127\.0\.0\.1:\d+$/.test(base||'') && root);
 const api=async(r,body)=>{const x=await fetch(base+'/api/'+r,{method:body?'POST':'GET',headers:{'X-KB':'1','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const t=await x.text();if(!x.ok)throw new Error(r+' '+x.status+' '+t);return JSON.parse(t);};
 async function run(){
+ if (process.env.QP_EXPECT_DB) assert.equal((await api('info')).db,process.env.QP_EXPECT_DB);
  const l=await api('ledgers',{name:'Report notes flush',type:'general',opening:1000});
  await api('expenses',{ledger_id:l.id,date:'2026-11-02',description:'audit entry',amount:500});
  const b=await chromium.launch({channel:'msedge'});
@@ -30,7 +31,23 @@ async function run(){
   assert.ok(payload.includes(marker),'note missing from immediate export payload: '+payload.slice(0,300));
   console.log('PASS note reaches export immediately after typing');
 
-  await p.setViewportSize({width:800,height:900});
+  await p.locator('#rpFrame[src*="/export.pdf"]').waitFor();
+  await p.locator('#rpPeriod').selectOption('custom');
+  await p.locator('#rpFrom').fill('2026-11-30');
+  await p.locator('#rpTo').fill('2026-11-01');
+  await p.locator('#rpDateErr').waitFor();
+  assert.equal(await p.locator('#rpPreview').isVisible(),false,'invalid dates hide the previous statement');
+  assert.equal(await p.locator('#rpFrame').getAttribute('src'),null);
+  for(const id of ['rpPdf','rpXlsx','rpOpen','rpShare']){
+   assert.equal(await p.locator(`#${id}`).isDisabled(),true);
+  }
+  await p.locator('#rpTo').fill('2026-12-01');
+  await p.locator('#rpPreview').waitFor();
+  await p.locator('#rpFrame[src*="from=2026-11-30"][src*="to=2026-12-01"]').waitFor();
+  assert.equal(await p.locator('#rpPdf').isEnabled(),true);
+  console.log('PASS reversed dates clear the old statement and corrected dates load a fresh preview');
+
+  await p.setViewportSize({width:480,height:900});
   await p.goto(base+'/?view=report&id='+l.id);
   await p.locator('.qp-report-narrow-hint').waitFor({state:'visible'});
   assert.equal(await p.locator('#rpPreview').isVisible(),false,'preview hidden at 800px');

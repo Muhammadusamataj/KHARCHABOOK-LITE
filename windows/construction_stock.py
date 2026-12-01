@@ -9,20 +9,197 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from graphlib import TopologicalSorter
 
 import store
+import attachments
+import purchase_groups
+import receipt_reader
 
 
 KEY = 'construction_stock:'
 STAGES = {
-    'Foundation': ['Excavation', 'Lean / PCC', 'Raft', 'DPC', 'Backfilling'],
+    'Foundation': ['Excavation', 'Lean / PCC', 'Footings', 'Raft', 'Plinth Layout', 'Plinth Brick Work',
+                   'Plinth Beam', 'DPC', 'Backfilling', 'Anti-termite Treatment'],
     'Grey Structure': ['Brick Work', 'Columns', 'Beams', 'Slab / Roof', 'Stairs'],
     'Finishing': ['Plaster', 'Flooring / Tiles', 'Plumbing', 'Electrical', 'Paint', 'Doors / Windows'],
 }
-ITEMS = ('Cement', 'Steel', 'Bricks', 'Gera', 'Crush', 'Rait')
+ITEMS = ('Cement', 'Steel', 'Binding Wire', 'Polythene', 'Bricks', 'Gera', 'Crush', 'Rait')
 LABOUR = ('Mistri', 'Mazdoor', 'Steel fixing', 'Shuttering', 'Plumber', 'Electrician', 'Painter')
-ALIASES = {'sand': 'rait', 'sariya': 'steel', 'saria': 'steel', 'brick': 'bricks', 'eent': 'bricks'}
+ALIASES = {'sand': 'rait', 'sariya': 'steel', 'saria': 'steel', 'brick': 'bricks', 'eent': 'bricks',
+           'steel binding wire': 'binding wire'}
 UNITS = {'bags': 'bag', 'dumpers': 'dumper', 'tons': 'ton', 'tonne': 'ton',
           'tonnes': 'ton', 'bricks': 'brick', 'lengths': 'length', 'trucks': 'truck'}
 RATE_FIELDS = ('grade', 'size', 'delivery_terms')
+WORK_KINDS = ('direct', 'labour', 'transport', 'service')
+BATCH_KINDS = ('labour', 'transport', 'service')
+_FIGURE = r'(?:\d{1,3}(?:,\s?\d{3})+|\d{1,12})(?:\.\d{1,3})?'
+_RECEIPT_UNIT = r'bags?|dumpers?|kg|tons?|tonnes?|bricks?|trucks?|feet|ft|sheets?|pcs|cft'
+_RECEIPT_LINE = re.compile(
+    rf'^(.+?)\s+({_FIGURE})\s*({_RECEIPT_UNIT})(?:\s*[×x@]\s*|\s+)(?:Rs\.?\s*)?'
+    rf'({_FIGURE})(?:\s*=\s*|\s+)(?:Rs\.?\s*)?({_FIGURE})$', re.I)
+_RECEIPT_AMOUNT = re.compile(rf'^(.+?)\s+(?:Rs\.?\s*)?({_FIGURE})$', re.I)
+_RECEIPT_WARNING = re.compile(
+    r'\b(?:estimate|quotation|pro\s*forma|advance|deposit|part[\s-]+payment|instal[l]?ment|mixed bill)\b', re.I)
+
+
+def _receipt_evidence_warning(rows):
+    text = ' '.join(rows)
+    if _RECEIPT_WARNING.search(text):
+        return 'Estimate, advance or mixed payment wording. Check the original before linking.'
+    if re.search(r'\b(?:transaction successful|transaction type|purpose of transfer|inter bank)\b', text, re.I):
+        return 'Payment evidence. It does not establish an item, delivery or use.'
+    return ''
+
+
+def _receipt_lines(rows):
+    """Keep printed line arithmetic separate from totals and weak handwritten readings."""
+    lines = []
+    for row in rows:
+        if re.search(r'\b(?:total|balance|discount|tax|change|paid|received|invoice|bill|date)\b', row, re.I):
+            continue
+        row = row.strip().strip('|').replace('|', ' ').strip()
+        match = _RECEIPT_LINE.fullmatch(row)
+        if match:
+            label, qty, unit, rate, amount = match.groups()
+            qty, rate, amount = (_qty(re.sub(r'[,\s]', '', v)) for v in (qty, rate, amount))
+            if qty > 0 and rate > 0 and amount > 0:
+                unit = {'feet': 'ft'}.get(unit.lower(), UNITS.get(unit.lower(), unit.lower()))
+                lines.append(dict(label=label.strip(), quantity=str(qty), unit=unit, rate=str(rate),
+                                  amount=str(amount), clear=qty * rate == amount))
+            continue
+        match = _RECEIPT_AMOUNT.fullmatch(row)
+        if match and re.search(r'\b(?:loader|freight|transport|carriage|polythene|polyethylene|polytene)\b',
+                               match[1], re.I):
+            label, amount = match.groups()
+            lines.append(dict(label=label.strip(), amount=re.sub(r'[,\s]', '', amount),
+                              clear=bool(re.search(r'\b(?:loader|freight|transport|carriage)\b', label, re.I))))
+    return lines
+
+
+def _receipt_index(c, lid):
+    owners = defaultdict(set)
+    expenses = {r['id']: (r['date'], (r['voucher'] or '').strip().casefold()) for r in c.execute(
+        "SELECT id,date,voucher FROM expenses WHERE ledger_id=?", (lid,))}
+    for eid in expenses:
+        owners[eid].add(eid)
+    shared = purchase_groups.by_register(c, lid)
+    active_bills = set()
+    for eid, group in shared.items():
+        if group['bill_id'] and eid in owners:
+            active_bills.add(group['bill_id'])
+            owners[purchase_groups.OWNER + group['id']].add(eid)
+    files, shared_contexts = {}, defaultdict(set)
+    for row in c.execute("""SELECT a.* FROM attachments a LEFT JOIN expenses e ON e.id=a.expense_id
+                            WHERE a.deleted_at IS NULL AND (e.ledger_id=? OR a.expense_id LIKE 'group:%')
+                            ORDER BY a.created_at,a.id""", (lid,)):
+        members = owners.get(row['expense_id'])
+        if not members or row['expense_id'].startswith(purchase_groups.OWNER) and row['id'] not in active_bills:
+            continue
+        file = files.setdefault(row['sha256'], {'file': dict(row), 'members': set()})
+        file['members'].update(members)
+        if row['id'] in active_bills:
+            contexts = {expenses[eid] for eid in members}
+            if len(contexts) == 1:
+                shared_contexts[next(iter(contexts))].add(row['sha256'])
+    explicit = {eid for file in files.values() for eid in file['members']}
+    for eid, context in expenses.items():
+        candidates = shared_contexts.get(context, ())
+        if eid not in explicit and context[1] and len(candidates) == 1:
+            file = files[next(iter(candidates))]
+            file['members'].add(eid)
+            file.setdefault('voucher_only', set()).add(eid)
+    return files
+
+
+def saved_receipts(c, lid, eid):
+    ledger = store.get_ledger(c, lid)
+    if not ledger or ledger['type'] != 'plot':
+        raise store.Invalid('Choose a Plot register.')
+    rows = {r['id']: dict(r) for r in c.execute(
+        'SELECT id,amount,description,voucher,date FROM expenses WHERE ledger_id=? AND direction=?',
+        (lid, 'expense'))}
+    if eid not in rows:
+        raise store.Invalid('Choose a saved Plot expense.')
+    files = [v for v in _receipt_index(c, lid).values() if eid in v['members']]
+    if len(files) > 6:
+        raise store.Invalid('This entry has more than six saved receipts. Check the originals in Entry & receipts.')
+    return files, rows
+
+
+def read_saved_receipts(files, rows, work, already_read=(), *, selection=None):
+    """Read each original once. A line can point to at most one saved expense."""
+    area = None
+    if selection is not None:
+        sha, area = selection
+        files = [entry for entry in files if entry['file']['sha256'] == sha]
+        if not files or files[0]['file']['ext'] not in receipt_reader.IMAGE_SUFFIXES:
+            raise store.Invalid('Choose a saved photo from these receipt results.')
+        already_read = ()
+    reviews = {}
+    for entry in files:
+        a = entry['file']
+        if a['sha256'] in already_read:
+            continue
+        members = {eid: rows[eid] for eid in entry['members'] if eid in rows}
+        path = attachments.file_path(a['sha256'], a['ext'])
+        try:
+            verified = attachments.sha256_file(path) == a['sha256']
+        except OSError:
+            verified = False
+        document_warning = ''
+        full_unchecked = False
+        if not verified:
+            result = {'ok': False, 'reason': 'The saved file is missing or damaged.'}
+        elif path.suffix == '.pdf':
+            # Use the installed PDF library for text PDFs. Scans stay in the existing viewer.
+            from pypdf import PdfReader
+            try:
+                with path.open('rb') as stream:
+                    pdf = PdfReader(stream)
+                    page_count = len(pdf.pages)
+                    text = '\n'.join(page.extract_text() or '' for page in pdf.pages) if page_count <= 3 else ''
+                result = {'ok': bool(text.strip()), 'rows': text.splitlines()[:80],
+                          'reason': 'PDF text could not be read. Open the original to check it.'}
+                if page_count > 3:
+                    result = {'ok': False, 'reason': 'Open the original PDF to check all pages.'}
+            except Exception:
+                result = {'ok': False, 'reason': 'PDF text could not be read. Open the original to check it.'}
+        elif path.suffix in receipt_reader.IMAGE_SUFFIXES:
+            result = receipt_reader.read(path, work)
+            if area:
+                # Recheck document type independently of the requested crop.
+                # A clear crop can omit the estimate or payment heading.
+                full_rows = result.get('rows', [])
+                document_warning = _receipt_evidence_warning(full_rows)
+                full_unchecked = not result['ok'] or not full_rows
+                result = receipt_reader.read(path, work, area=area)
+        else:
+            result = {'ok': False, 'reason': 'Open the original to check this file type.'}
+        rows_read = result.get('rows', [])
+        lines = _receipt_lines(rows_read)
+        document_warning = document_warning or _receipt_evidence_warning(rows_read)
+        if not document_warning and full_unchecked:
+            document_warning = 'Could not check the whole receipt. Check the original before linking.'
+        warning = ''
+        if not result['ok']:
+            warning = result.get('reason') or 'Could not read the receipt.'
+        elif not document_warning and (not lines or any(not line['clear'] for line in lines)):
+            warning = 'Some item lines, handwriting, units or amounts need checking.'
+        for line in lines:
+            candidates = [eid for eid, row in members.items() if _qty(row['amount']) == _qty(line['amount'])]
+            line['expense_id'] = candidates[0] if len(candidates) == 1 else None
+            if len(candidates) > 1:
+                warning = 'More than one saved line has the same amount. Check which entry this belongs to.'
+        for eid in members:
+            matched = [line for line in lines if line['expense_id'] == eid]
+            if len(matched) > 1:
+                warning = 'More than one receipt line matches a saved amount. Check the original.'
+                for line in matched:
+                    line['expense_id'] = None
+            combined_warning = ' '.join(filter(None, (document_warning, warning)))
+            reviews.setdefault(eid, []).append(dict(name=a['name'], sha256=a['sha256'], lines=lines, warning=combined_warning,
+                                                   evidence_only=bool(document_warning),
+                                                   attachment=attachments.public(a), selected_area=area is not None,
+                                                   voucher_only=eid in entry.get('voucher_only', ())))
+    return reviews
 
 TABLES = {
     'orders': ('expense_id', 'bill_id'),
@@ -94,28 +271,43 @@ def migrate(c):
 
 def _save(c, lid, data):
     for name, links in TABLES.items():
+        rows = data.get(name)
+        if not rows:
+            continue
         table = 'construction_' + name
         fields = ('id', 'ledger_id', 'details', *links)
         values = ','.join('?' for _ in fields)
         updates = ','.join(f'{key}=excluded.{key}' for key in fields[2:])
-        for row in data.get(name, ()):
+        # Lookup globally by ID so a collision on another Plot is still rejected.
+        existing = {old['id']: tuple(old) for old in c.execute(
+            f'SELECT {",".join(fields)} FROM {table} WHERE id IN (SELECT value FROM json_each(?))',
+            (json.dumps([row['id'] for row in rows]),))}
+        saved_parts = defaultdict(list)
+        if name == 'movements':
+            movement_ids = [row['id'] for row in rows if 'parts' in row]
+            if movement_ids:
+                for part in c.execute("""SELECT movement_id,receipt_id,quantity,cost FROM construction_parts
+                                         WHERE movement_id IN (SELECT value FROM json_each(?))
+                                         ORDER BY movement_id,ordinal""", (json.dumps(movement_ids),)):
+                    saved_parts[part['movement_id']].append((part['receipt_id'], part['quantity'], part['cost']))
+        for row in rows:
             details = {key: val for key, val in row.items() if key not in ('id', 'parts') and key not in links}
             # Explicit nulls are significant to the API and to equality after Restore.
             details.update({key: None for key in links if key in row and row[key] is None})
             args = (row['id'], lid, json.dumps(details, sort_keys=True), *(row.get(key) for key in links))
-            old = c.execute(f'SELECT {",".join(fields)} FROM {table} WHERE id=?', (row['id'],)).fetchone()
-            if old is not None and old['ledger_id'] != lid:
+            old = existing.get(row['id'])
+            if old is not None and old[1] != lid:
                 raise store.Invalid('A construction record ID already belongs to another Plot.')
-            if old is None or tuple(old) != args:
+            if old != args:
                 c.execute(f'INSERT INTO {table} VALUES ({values}) ON CONFLICT(id) DO UPDATE SET {updates}', args)
+                existing[row['id']] = args
             if name == 'movements' and 'parts' in row:
                 parts = [(part['receipt_id'], part['quantity'], part['cost']) for part in row['parts']]
-                saved = c.execute('SELECT receipt_id,quantity,cost FROM construction_parts '
-                                  'WHERE movement_id=? ORDER BY ordinal', (row['id'],))
-                if [tuple(part) for part in saved] != parts:
+                if saved_parts[row['id']] != parts:
                     c.execute('DELETE FROM construction_parts WHERE movement_id=?', (row['id'],))
                     c.executemany('INSERT INTO construction_parts VALUES (?,?,?,?,?)',
                                   [(row['id'], ordinal, *part) for ordinal, part in enumerate(parts)])
+                    saved_parts[row['id']] = parts
 
 
 def expense_replay(c, operation):
@@ -417,14 +609,21 @@ def _availability(data, corrected_receipt=None):
 
 def _report(data):
     totals = {}
+    measured = defaultdict(dict)
     completion = _completion(data)
-    for row in [*data['work'], *(m for m in data['movements'] if m['kind'] == 'issue'), *completion.values()]:
+    for row in [*data['work'], *(m for m in data['movements'] if m['kind'] == 'issue'),
+                *completion.values(), *data['measurements']]:
         key = _stage_key(row)
         if not all(key):
             continue
         group = totals.setdefault(key, {'stage': row['stage'], 'substage': row['substage'], 'known_cost': 0,
                                         'unpriced_lines': 0, 'lines': [], 'breakdown': {
                                             label: 0 for label in ('Stock issued', 'Direct material', 'Labour', 'Transport', 'Services')}})
+        if row['kind'] == 'measurement':
+            item_unit = row['item'].casefold(), row['unit'].casefold()
+            measurements = measured[key]
+            measurements[item_unit] = measurements.get(item_unit, Decimal(0)) + _qty(row['quantity'])
+            continue
         if row['kind'] in ('stage_complete', 'stage_reopen'):
             continue
         category = {'issue': 'Stock issued', 'direct': 'Direct material', 'labour': 'Labour',
@@ -446,15 +645,10 @@ def _report(data):
                 quantities[material_key] = quantities.get(material_key, Decimal(0)) + _qty(row['quantity'])
         group['quantities'] = [{'item': item, 'unit': unit, 'specification': spec, 'quantity': str(qty)}
                                 for (item, unit, spec), qty in quantities.items()]
-        measurements = {}
-        for row in data['measurements']:
-            if _stage_key(row) == key:
-                measurement_key = row['item'].casefold(), row['unit'].casefold()
-                measurements[measurement_key] = measurements.get(measurement_key, Decimal(0)) + _qty(row['quantity'])
         group['work_unit_costs'] = [
             {'item': item, 'unit': unit, 'quantity': str(qty),
-             'cost_per_unit': None if group['unpriced_lines'] else _rate(group['known_cost'], qty)}
-            for (item, unit), qty in measurements.items()]
+             'cost_per_unit': None if group['unpriced_lines'] or not group['lines'] else _rate(group['known_cost'], qty)}
+            for (item, unit), qty in measured.get(key, {}).items()]
     return list(totals.values())
 
 
@@ -521,12 +715,15 @@ def state(c, lid):
                         'unit_rate': _rate(order['cost'], order['quantity']) if order['cost'] is not None else None})
     linked = {r.get('expense_id') for r in data['orders'] + data['work']}
     expenses = []
+    linked_descriptions = {}
     acquisitions = store.acquisition_ids(c)
-    for row in c.execute("""SELECT id,date,description,voucher,amount,qty,unit,rate,direction
+    for row in c.execute("""SELECT id,date,description,voucher,amount,qty,unit,rate,direction,category,subcategory
                            FROM expenses e WHERE ledger_id=? AND NOT EXISTS (
                                SELECT 1 FROM payable_settlements s WHERE s.expense_id=e.id AND s.unlinked_at IS NULL)
                            ORDER BY date DESC,rowid DESC""", (lid,)):
-        if row['id'] not in linked and row['direction'] == 'expense' and row['id'] not in acquisitions:
+        if row['id'] in linked:
+            linked_descriptions[row['id']] = row['description']
+        elif row['direction'] == 'expense' and row['id'] not in acquisitions:
             expenses.append(dict(row))
     rates = [{**r, 'unit_rate': _rate(r['cost'], r['quantity']), 'base_rate': _rate(r.get('base_cost', r['cost']), r['quantity']),
               'display_unit_rate': _rate(r['cost'], _qty(r['quantity']) / (1000 if r['unit'] == 'brick' else 1)),
@@ -537,8 +734,14 @@ def state(c, lid):
                                          WHERE ledger_id=? AND archived_at IS NULL
                                          ORDER BY invoice_date DESC,rowid DESC""", (lid,))
              if not protects_bill(c, lid, r['id'])]
+    current_stage = next((row for row in reversed(data['stages']) if row.get('kind') == 'stage_focus'), None)
+    receipt_refs = defaultdict(list)
+    for sha, file in _receipt_index(c, lid).items():
+        for eid in file['members']:
+            receipt_refs[eid].append(sha)
     return {**data, 'orders': orders, 'rates': _rate_history(rates), 'unlinked_expenses': expenses,
-             'unlinked_bills': bills,
+             'unlinked_bills': bills, 'linked_descriptions': linked_descriptions,
+             'current_stage': current_stage, 'receipt_refs': dict(receipt_refs),
             'lots': [{**lot, 'left': str(lot['left'])} for lot in lots.values()],
             'stock': [{**r, **{k: str(r[k]) for k in ('available', 'reserved', 'free')}} for r in balances.values()],
              'report': _report(data), 'default_stages': STAGES, 'default_items': ITEMS, 'default_labour': LABOUR}
@@ -686,9 +889,15 @@ def _cost_method(data, payload, parts):
 
 
 def preview(c, lid, payload):
+    if payload.get('kind') == 'link_stage_batch':
+        return _stage_batch_preview(c, lid, payload)[0]
     data = _project(c, lid)
     if payload.get('kind') == 'correct_order':
         return _booking_correction(c, lid, data, payload)[0]
+    if payload.get('kind') == 'correct_work':
+        return _work_correction(data, payload)
+    if payload.get('kind') == 'correct_issue':
+        return _issue_correction(data, payload)
     if payload.get('kind') == 'transfer':
         _destination(c, lid, payload)
     row = _issue(data, payload, {'id': '', 'kind': payload.get('kind'), 'date': _date(payload)})
@@ -813,6 +1022,98 @@ def _parts_cost(parts):
     return None if any(p['cost'] is None for p in parts) else sum(p['cost'] for p in parts)
 
 
+def _work_correction(data, payload):
+    original = next((row for row in data['work'] if row['id'] == payload.get('work_id')), None)
+    reason = _text(payload, 'note', 300)
+    kind = _text(payload, 'work_kind', 20)
+    if not original or not reason or kind not in WORK_KINDS:
+        raise store.Invalid('Choose a saved stage entry, its correct type and a reason.')
+    date = _date(payload)
+    if date < original['date']:
+        raise store.Invalid('Use a correction date on or after the original entry.')
+    stage = _stage(payload)
+    source_stage, destination_stage = _stage_key(original), _stage_key(stage)
+    if source_stage != destination_stage:
+        completion = _completion(data)
+        if any(completion.get(key, {}).get('kind') == 'stage_complete' for key in (source_stage, destination_stage)):
+            raise store.Invalid('Reopen the completed stage before moving this cost to a different stage.')
+    item = _text(payload, 'item')
+    if not item:
+        raise store.Invalid('Enter the corrected item or work name.')
+    corrected = {key: value for key, value in original.items()
+                 if key not in ('quantity', 'unit', 'specification', *RATE_FIELDS)}
+    corrected.update(stage, kind=kind, item=item)
+    if kind == 'direct':
+        material, quantity = _material_quantity(payload)
+        corrected.update(material, quantity=format(quantity.normalize(), 'f'))
+    elif payload.get('quantity') not in (None, ''):
+        unit = _text(payload, 'unit', 30)
+        if not unit:
+            raise store.Invalid('Enter the unit for this work quantity.')
+        corrected.update(unit=unit, specification='', quantity=format(_number(payload, 'quantity').normalize(), 'f'))
+    if corrected == original:
+        raise store.Invalid('Change the item, quantity, type or stage before saving a correction.')
+    details = {'original': original, 'corrected': corrected}
+    token = hashlib.sha256(json.dumps([date, reason, details], sort_keys=True).encode()).hexdigest()
+    return {**details, 'confirmation': token}
+
+
+def _issue_correction(data, payload):
+    movements = data['movements']
+    original = next((row for row in movements if row['id'] == payload.get('issue_id') and row['kind'] == 'issue'), None)
+    reason = _text(payload, 'note', 300)
+    if not original or not reason:
+        raise store.Invalid('Choose an issue and enter the correction reason.')
+    date = _date(payload)
+    if date < original['date']:
+        raise store.Invalid('Use a correction date on or after the original issue.')
+    quantity = _number(payload, 'quantity', Decimal(0))
+    old_quantity = _qty(original['quantity'])
+    if quantity == old_quantity:
+        raise store.Invalid('Enter a different issued quantity.')
+    index = movements.index(original)
+    old_parts = original.get('parts', ())
+    if quantity > old_quantity:
+        try:
+            parts = [*old_parts, *_allocate(data, original, quantity - old_quantity, None, original['date'])]
+        except store.Invalid as exc:
+            receipt_ids = {part['receipt_id'] for part in old_parts}
+            dependent = next((row for row in movements[index+1:]
+                              if any(part['receipt_id'] in receipt_ids for part in row.get('parts', ()))), None)
+            if dependent:
+                raise store.Invalid(f'{exc} Later usage affected: {dependent.get("substage") or dependent["kind"]} on {dependent["date"]}.') from None
+            raise
+    else:
+        remaining = quantity
+        parts = []
+        for part in old_parts:
+            if remaining == 0:
+                break
+            old_part_qty = _qty(part['quantity'])
+            kept = min(remaining, old_part_qty)
+            cost = None if part['cost'] is None else _round(part['cost'] * kept / old_part_qty)
+            parts.append({**part, 'quantity': str(kept), 'cost': cost})
+            remaining -= kept
+    corrected = {**original, 'quantity': str(quantity), 'parts': parts, 'cost': _parts_cost(parts)}
+    material_key, stage_key = _stock_key(original), _stage_key(original)
+
+    def impact(project):
+        balances, reservations = _availability(project)
+        report = next(row for row in _report(project) if _stage_key(row) == stage_key)
+        return {
+            'on_site': str(balances[material_key]),
+            'reserved': str(sum(reservations[material_key].values(), Decimal(0))),
+            'stage_cost': report['known_cost'], 'unpriced_lines': report['unpriced_lines'],
+            'completed_on': report['completed_on'],
+        }
+
+    changes = {**data, 'movements': movements[:index] + [corrected] + movements[index+1:]}
+    _lots(changes)
+    details = {'original': original, 'corrected': corrected, 'before': impact(data), 'after': impact(changes)}
+    token = hashlib.sha256(json.dumps([date, reason, details], sort_keys=True).encode()).hexdigest()
+    return {**details, 'confirmation': token}
+
+
 def _booking_correction(c, lid, data, payload):
     target = next((r for r in data['orders'] if r['id'] == payload.get('order_id')), None)
     reason = _text(payload, 'note', 300)
@@ -875,10 +1176,60 @@ def _booking_correction(c, lid, data, payload):
     return {**audit, 'confirmation': token}, projects
 
 
+def _stage_work(payload, event, purchase):
+    kind = event['kind']
+    if kind != 'direct':
+        if purchase.get('unit') and _qty(purchase.get('qty') or 0) > 0:
+            event.update(quantity=str(_qty(purchase['qty']).normalize()), unit=purchase['unit'], specification='')
+        if payload.get('quantity') not in (None, ''):
+            unit = _text(payload, 'unit', 30)
+            if not unit:
+                raise store.Invalid('Enter the unit for this work quantity.')
+            event.update(quantity=str(_number(payload, 'quantity')), unit=unit, specification='')
+        if event.get('quantity'):
+            event['quantity'] = format(_qty(event['quantity']), 'f')
+    return {**event, **_stage(payload), 'item': event.get('item') or _text(payload, 'item') or kind.title()}
+
+
+def _stage_batch_preview(c, lid, payload, data=None):
+    if data is None:
+        data = _project(c, lid)
+    selection = payload.get('rows')
+    if not isinstance(selection, list) or not 1 <= len(selection) <= 20:
+        raise store.Invalid('Select between 1 and 20 saved stage expenses.')
+    rows, actions, seen = [], [], set()
+    closed = _completion(data)
+    for selected in selection:
+        if not isinstance(selected, dict):
+            raise store.Invalid('Choose a saved stage expense.')
+        kind = _text(selected, 'kind', 20)
+        eid = _text(selected, 'expense_id', 40)
+        if kind not in BATCH_KINDS or not eid or eid in seen:
+            raise store.Invalid('Choose distinct saved labour, transport or service entries.')
+        seen.add(eid)
+        stage = _stage(selected)
+        if closed.get(_stage_key(stage), {}).get('kind') == 'stage_complete':
+            raise store.Invalid('Reopen the completed stage before linking another cost.')
+        expense, links = _source_purchase(c, lid, {'expense_id': eid})
+        item = ' '.join(expense['description'].split())[:120] or kind.title()
+        action = {**stage, 'kind': kind, 'date': expense['date'], 'expense_id': eid, 'item': item}
+        actions.append((action, expense, links))
+        rows.append({**action, **links, 'description': expense['description'], 'amount': expense['amount'],
+                     'quantity': expense['qty'] if expense['unit'] else None, 'unit': expense['unit'],
+                     'category': expense['category'], 'subcategory': expense['subcategory']})
+    token = hashlib.sha256(json.dumps([lid, rows], sort_keys=True).encode()).hexdigest()
+    return {'rows': rows, 'confirmation': token}, actions
+
+
+def _save_operation(c, lid, operation, fingerprint, event, source):
+    c.execute('INSERT INTO construction_operations VALUES (?,?,?,NULL,NULL)', (operation, lid, fingerprint))
+    kind = event['kind']
+    store.hist(c, 'construction.' + kind, 'construction', operation, lid, 'Construction: ' + kind, after=event, source=source)
+
+
 def record(c, lid, payload, source='desktop'):
     if not isinstance(payload, dict):
         raise store.Invalid('Invalid construction entry.')
-    data = _project(c, lid)
     operation = _text(payload, 'operation', 32)
     if not re.fullmatch(r'[a-f0-9]{32}', operation):
         raise store.Invalid('Missing construction operation ID.')
@@ -888,7 +1239,29 @@ def record(c, lid, payload, source='desktop'):
         if previous['fingerprint'] != fingerprint:
             raise store.Invalid('This operation was already saved with different details.')
         return state(c, lid)
+    data = _project(c, lid)
     kind = _text(payload, 'kind', 20)
+    if kind == 'link_stage_batch':
+        previewed, actions = _stage_batch_preview(c, lid, payload, data)
+        if payload.get('confirmed_batch') != previewed['confirmation']:
+            raise store.Invalid('Preview and confirm the current selection before saving.')
+        pending_work, child_operations = [], []
+        for action, expense, links in actions:
+            child = hashlib.sha256(f"{operation}:{action['expense_id']}".encode()).hexdigest()[:32]
+            child_fingerprint = json.dumps([lid, {**action, 'operation': child}], sort_keys=True)
+            if c.execute('SELECT 1 FROM construction_operations WHERE id=?', (child,)).fetchone():
+                raise store.Invalid('This operation was already saved with different details.')
+            event = {**links, 'id': child, 'kind': action['kind'], 'date': _date(action), 'note': '',
+                     'cost': expense['amount'], 'base_cost': expense['amount'], 'freight': 0}
+            pending_work.append(_stage_work(action, event, expense))
+            child_operations.append((child, child_fingerprint, event))
+        _availability(data)
+        _lots(data)
+        _save(c, lid, {'work': pending_work})
+        for child, child_fingerprint, event in child_operations:
+            _save_operation(c, lid, child, child_fingerprint, event, source)
+        c.execute('INSERT INTO construction_operations VALUES (?,?,?,NULL,NULL)', (operation, lid, fingerprint))
+        return state(c, lid)
     date = _date(payload)
     event = {'id': operation, 'kind': kind, 'date': date, 'note': _text(payload, 'note', 300)}
     if kind in ('order', 'direct', 'labour', 'transport', 'service'):
@@ -918,16 +1291,7 @@ def record(c, lid, payload, source='desktop'):
                     event.update(_stage(payload))
                 _receive_order(data, event, payload)
         if kind != 'order':
-            if kind != 'direct' and purchase.get('unit') and _qty(purchase.get('qty') or 0) > 0:
-                event.update(quantity=str(_qty(purchase['qty']).normalize()), unit=purchase['unit'], specification='')
-            if kind != 'direct' and payload.get('quantity') not in (None, ''):
-                unit = _text(payload, 'unit', 30)
-                if not unit:
-                    raise store.Invalid('Enter the unit for this work quantity.')
-                event.update(quantity=str(_number(payload, 'quantity')), unit=unit, specification='')
-            if event.get('quantity') and kind != 'direct':
-                event['quantity'] = format(_qty(event['quantity']), 'f')
-            data['work'].append({**event, **_stage(payload), 'item': event.get('item') or _text(payload, 'item') or kind.title()})
+            data['work'].append(_stage_work(payload, event, purchase))
     elif kind == 'receive':
         order = next((r for r in data['orders'] if r['id'] == payload.get('order_id')), None)
         if not order:
@@ -943,6 +1307,14 @@ def record(c, lid, payload, source='desktop'):
             _save(c, plot, projects[plot])
             store.hist(c, 'construction.correct_order', 'construction', operation, plot,
                        'Carrying cost corrected at source', after=event, source=source)
+    elif kind == 'correct_work':
+        correction = _work_correction(data, payload)
+        if payload.get('confirmed_correction') != correction.pop('confirmation'):
+            raise store.Invalid('Preview and confirm the current stage entry correction before saving.')
+        original, corrected = correction['original'], correction['corrected']
+        corrected['correction_id'] = operation
+        data['work'][data['work'].index(original)] = corrected
+        event.update(correction)
     elif kind == 'link_order_purchase':
         order = next((r for r in data['orders'] if r['id'] == payload.get('order_id')), None)
         purchase, links = _source_purchase(c, lid, payload)
@@ -1017,37 +1389,13 @@ def record(c, lid, payload, source='desktop'):
         data['movements'].append({**material, 'id': uuid.uuid4().hex, 'kind': 'receive', 'date': date,
                                   'quantity': str(quantity), 'cost': total, 'mixed': True, 'mix_id': operation})
     elif kind == 'correct_issue':
-        target = next((r for r in data['movements'] if r['id'] == payload.get('issue_id') and r['kind'] == 'issue'), None)
-        if not target or not event['note']:
-            raise store.Invalid('Choose an issue and enter the correction reason.')
-        quantity = _number(payload, 'quantity', Decimal(0))
-        original = _qty(target['quantity'])
-        idx = data['movements'].index(target)
-        parts = list(target.get('parts', ()))
-        if quantity > original:
-            try:
-                parts += _allocate(data, target, quantity - original, None, target['date'])
-            except store.Invalid as exc:
-                lot_ids = {p['receipt_id'] for p in target.get('parts', ())}
-                dependent = next((r for r in data['movements'][idx+1:] if any(p['receipt_id'] in lot_ids for p in r.get('parts', ()))), None)
-                if dependent:
-                    raise store.Invalid(f'{exc} Later usage affected: {dependent.get("substage") or dependent["kind"]} on {dependent["date"]}.') from None
-                raise
-        else:
-            remaining = quantity
-            parts = []
-            for part in target.get('parts', ()):
-                if remaining == 0:
-                    break
-                old_qty = _qty(part['quantity'])
-                kept = min(remaining, old_qty)
-                cost = None if part['cost'] is None else _round(part['cost'] * kept / old_qty)
-                parts.append({**part, 'quantity': str(kept), 'cost': cost})
-                remaining -= kept
-        corrected = {**target, 'quantity': str(quantity), 'parts': parts, 'correction_id': operation,
-                     'cost': None if any(p['cost'] is None for p in parts) else sum(p['cost'] for p in parts)}
-        data['movements'][idx] = corrected
-        event.update(original=target, corrected=corrected)
+        correction = _issue_correction(data, payload)
+        if payload.get('confirmed_correction') != correction.pop('confirmation'):
+            raise store.Invalid('Review the current issue correction before confirming.')
+        original = correction['original']
+        corrected = {**correction['corrected'], 'correction_id': operation}
+        data['movements'][data['movements'].index(original)] = corrected
+        event.update(original=original, corrected=corrected)
     elif kind == 'count':
         material, actual = _material_quantity(payload, Decimal(0))
         dated = {**data, 'movements': [r for r in data['movements'] if r['date'] <= date]}
@@ -1081,6 +1429,14 @@ def record(c, lid, payload, source='desktop'):
         stage = _stage(payload)
         if not any(all(row[key] == value for key, value in stage.items()) for row in data['stages']):
             data['stages'].append({**stage, 'id': operation})
+    elif kind == 'stage_focus':
+        event.update(_stage(payload))
+        latest = next((row for row in reversed(data['stages']) if row.get('kind') == 'stage_focus'), None)
+        if latest and date < latest['date']:
+            raise store.Invalid('The current stage cannot be set before the last confirmed stage change.')
+        if _completion(data).get(_stage_key(event), {}).get('kind') == 'stage_complete':
+            raise store.Invalid('Choose an active stage or reopen the completed stage first.')
+        data['stages'].append(event)
     elif kind == 'catalogue_item':
         name = _text(payload, 'item')
         category = _text(payload, 'category')
@@ -1135,6 +1491,5 @@ def record(c, lid, payload, source='desktop'):
     _availability(data)
     _lots(data)
     _save(c, lid, data)
-    c.execute('INSERT INTO construction_operations VALUES (?,?,?,NULL,NULL)', (operation, lid, fingerprint))
-    store.hist(c, 'construction.' + kind, 'construction', operation, lid, 'Construction: ' + kind, after=event, source=source)
+    _save_operation(c, lid, operation, fingerprint, event, source)
     return state(c, lid)

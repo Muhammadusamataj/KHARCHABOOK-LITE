@@ -16,7 +16,7 @@ import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,re
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.8.0'
+VERSION='2.8.1'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -408,6 +408,26 @@ class Handler(BaseHTTPRequestHandler):
    k,_,v=part.strip().partition('=')
    if k==name:return v
   return None
+ def reject_request(self,message):
+  self.close_connection=True
+  self.error(message,403)
+  # Windows can reset a rejected POST before the client receives the 403 if
+  # its body is still arriving. Discard small bodies without parsing them.
+  length=self.headers.get('Content-Length','')
+  if self.command in ('GET','HEAD') or not re.fullmatch(r'[0-9]{1,5}',length):return False
+  remaining=int(length)
+  if not 0<remaining<=16384:return False
+  deadline=time.monotonic()+0.2
+  try:
+   while remaining:
+    timeout=deadline-time.monotonic()
+    if timeout<=0:break
+    self.connection.settimeout(timeout)
+    chunk=self.rfile.read1(remaining)
+    if not chunk:break
+    remaining-=len(chunk)
+  except OSError:pass
+  return False
  # -- security gate: Host (DNS-rebinding), CSRF, phone sign-in, local-only actions
  def gate(self,path):
   try:host=(urlparse('http://'+(self.headers.get('Host') or '').strip()).hostname or '').lower()   # also [::1] without a port
@@ -415,11 +435,11 @@ class Handler(BaseHTTPRequestHandler):
   allowed={'localhost','127.0.0.1','::1'}
   if self.remote:allowed|={getattr(self.server,'lan_ip','') or ''}
   if host not in allowed:
-   self.error('Blocked request from an unknown address.',403);return False
+   return self.reject_request('Blocked request from an unknown address.')
   if self.command not in('GET','HEAD'):
-   if self.headers.get('X-KB')!='1':self.error('Blocked request.',403);return False
+   if self.headers.get('X-KB')!='1':return self.reject_request('Blocked request.')
    origin=self.headers.get('Origin')
-   if origin and urlparse(origin).hostname not in allowed:self.error('Blocked cross-site request.',403);return False
+   if origin and urlparse(origin).hostname not in allowed:return self.reject_request('Blocked cross-site request.')
   if self.remote:
    if path in PUBLIC_REMOTE or path.startswith('/static/'):return True
    if not GUARD.session(self.cookie('kb_session')):
@@ -1255,7 +1275,7 @@ class Handler(BaseHTTPRequestHandler):
    if not path.is_file() or SAFETY.resolve() not in path.resolve().parents:raise store.Invalid('That safety copy can’t be found.')
    dd=Path(tempfile.mkdtemp(dir=WORK));dbp,_=backup.inspect(path,dd,VERSION)
    inc=store.connect(dbp)
-   try:backup.import_attachment_files(inc,dd/'attachments',ATTACH,lenient=True)
+   try:backup.import_attachment_files(inc,backup.staged_attachments(dd),ATTACH,lenient=True)
    finally:inc.close()
    flush_change_recovery();backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')
    with connection() as c:
@@ -1631,10 +1651,28 @@ class Handler(BaseHTTPRequestHandler):
     else:
      raise store.Invalid('Unknown accounting action.')
    return self.send(200,result)
-  if p in ('/api/construction-stock','/api/construction-stock/preview','/api/construction-stock/quote'):
+  if p in ('/api/construction-stock','/api/construction-stock/preview','/api/construction-stock/quote','/api/construction-stock/receipts'):
    if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
    data=self.body()
    if not isinstance(data,dict):raise store.Invalid('Invalid construction entry.')
+   if p.endswith('/receipts'):
+    eid=data.get('expense_id')
+    if not isinstance(eid,str) or len(eid)>40:raise store.Invalid('Choose a saved Plot expense.')
+    known=data.get('already_read',[])
+    if not isinstance(known,list) or len(known)>6 or any(not isinstance(sha,str) or not re.fullmatch('[0-9a-f]{64}',sha) for sha in known):
+     raise store.Invalid('Invalid saved receipt selection.')
+    selection=None
+    if 'area' in data:
+     sha,area=data.get('receipt_sha'),data['area']
+     if (not isinstance(sha,str) or not re.fullmatch('[0-9a-f]{64}',sha) or not isinstance(area,list) or len(area)!=4
+         or any(type(point) not in (int,float) or not 0<=point<=1 for point in area)
+         or area[2]-area[0]<.015 or area[3]-area[1]<.015):
+      raise store.Invalid('Select a larger rectangular area of the receipt photo.')
+     selection=(sha,area)
+    with connection() as c:
+     c.execute('BEGIN')
+     files,rows=construction_stock.saved_receipts(c,q.get('ledger',''),eid)
+    return self.send(200,{'reviews':construction_stock.read_saved_receipts(files,rows,WORK,known,selection=selection)})
    with connection() as c:
     if p.endswith('/preview'):
      c.execute('BEGIN')
@@ -1749,7 +1787,7 @@ class Handler(BaseHTTPRequestHandler):
    for ext in('','-wal','-shm'):
     if Path(str(DB)+ext).exists():os.replace(str(DB)+ext,str(broken)+ext)
    inc=store.connect(pd['db'])
-   try:backup.import_attachment_files(inc,Path(pd['dir'])/'attachments',ATTACH,lenient=True)
+   try:backup.import_attachment_files(inc,backup.staged_attachments(pd['dir']),ATTACH,lenient=True)
    finally:inc.close()
    shutil.copyfile(pd['db'],DB)
    with store.connect(DB) as c:
@@ -1761,7 +1799,7 @@ class Handler(BaseHTTPRequestHandler):
   if mode=='replace':
    lenient=bool(pd['info'].get('attachments_without_files'))
    inc=store.connect(pd['db'])
-   try:backup.import_attachment_files(inc,Path(pd['dir'])/'attachments',ATTACH,lenient=lenient)   # files first, then the data that refers to them
+   try:backup.import_attachment_files(inc,backup.staged_attachments(pd['dir']),ATTACH,lenient=lenient)   # files first, then the data that refers to them
    finally:inc.close()
    flush_change_recovery();backup.replace_database(DB,pd['db']);SYNC.bump_epoch('restore')
    with connection() as c:store.protect_history(c)
@@ -1777,7 +1815,7 @@ class Handler(BaseHTTPRequestHandler):
     with cur:
      cur.execute('BEGIN IMMEDIATE')
      plan=backup.plan_merge(cur,inc)   # re-plan under the write lock
-     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=Path(pd['dir'])/'attachments',live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True,include_credits=d.get('include_credits') is True,include_cashbank=d.get('include_cashbank') is True,include_bankrecon=d.get('include_bankrecon') is True,include_recurring=d.get('include_recurring') is True,include_purchase_groups=d.get('include_purchase_groups') is True,include_extras=d.get('include_extras') is True)
+     r=backup.apply_merge(cur,inc,plan,conflicts=d.get('conflicts','keep'),include_duplicates=bool(d.get('include_duplicates')),include_deleted=bool(d.get('include_deleted')),conflicts_default='theirs' if d.get('conflicts_default')=='theirs' else 'keep',inc_att_root=backup.staged_attachments(pd['dir']),live_att_root=ATTACH,include_payables=d.get('include_payables') is True,include_accounting=d.get('include_accounting') is True,include_receivables=d.get('include_receivables') is True,include_credits=d.get('include_credits') is True,include_cashbank=d.get('include_cashbank') is True,include_bankrecon=d.get('include_bankrecon') is True,include_recurring=d.get('include_recurring') is True,include_purchase_groups=d.get('include_purchase_groups') is True,include_extras=d.get('include_extras') is True)
      if d.get('include_expense_templates') is True:
       templates=expense_templates.merge_plan(cur,inc)
       if templates['add']:

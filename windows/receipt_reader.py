@@ -45,7 +45,7 @@ class ReceiptError(ValueError):
     pass
 
 
-def _prepare(src, work):
+def _prepare(src, work, area=None):
     """Upright, grayscale, contrast-stretched copy at a size Windows OCR reads well."""
     from PIL import Image, ImageOps
     Image.MAX_IMAGE_PIXELS = 60_000_000   # same guard as attachments: a huge image is refused, not decoded
@@ -54,6 +54,10 @@ def _prepare(src, work):
         im = ImageOps.exif_transpose(im)
     except Exception:
         raise ReceiptError('This picture could not be opened. Use a JPG or PNG photo of the receipt.')
+    if area is not None:
+        left, top, right, bottom = area
+        im = im.crop((int(left * im.width), int(top * im.height),
+                      min(im.width, int(right * im.width) + 1), min(im.height, int(bottom * im.height) + 1)))
     im = ImageOps.autocontrast(im.convert('L'))
     w, h = im.size
     scale = 1.0
@@ -68,11 +72,11 @@ def _prepare(src, work):
     return out
 
 
-def ocr_words(path, work, timeout=40):
+def ocr_words(path, work, timeout=40, *, area=None):
     """Run Windows OCR on an image file. Returns {'ok', 'words': [{t,x,y,w,h}], 'reason'?}."""
     if os.name != 'nt':
         return {'ok': False, 'reason': 'no_ocr'}
-    prepared = _prepare(path, work)
+    prepared = _prepare(path, work, area)
     try:
         with _LOCK:
             env = {**os.environ, 'KB_OCR_PATH': str(prepared.resolve())}
@@ -239,12 +243,12 @@ def extract(rows, today=None):
             'date': _date(rows, today), 'shop': _shop(rows), 'bill_no': _bill_no(rows)}
 
 
-def read(path, work, today=None):
+def read(path, work, today=None, *, area=None):
     """Full pipeline for one picked receipt image."""
     if Path(path).suffix.lower() not in IMAGE_SUFFIXES:
         raise ReceiptError('Only photos (JPG, PNG, WebP) can be read. PDF receipts are attached as usual.')
     started = datetime.datetime.now()
-    data = ocr_words(path, work)
+    data = ocr_words(path, work, area=area)
     if not data.get('ok'):
         return {'ok': False, 'reason': data.get('reason') or 'error'}
     rows = rows_from_words(data.get('words'))

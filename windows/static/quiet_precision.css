@@ -1388,3 +1388,8 @@ td > .ac-empty p { margin:0; }
 .ask-caret{display:inline-block;width:7px;height:1em;margin-left:2px;vertical-align:-2px;background:currentColor;opacity:.5;animation:askblink 1s steps(2) infinite}
 @keyframes askblink{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.ask-caret{animation:none}}
+
+/* Saved receipt crop retry stays inside the existing review panel. */
+[data-crop-stage]{position:relative;display:inline-block;max-width:100%;margin:6px 0}
+[data-crop-stage] img{display:block;max-width:100%;max-height:360px;cursor:crosshair;touch-action:none}
+[data-crop-box]{position:absolute;border:2px solid #1b6ec2;background:rgba(27,110,194,.12);pointer-events:none}

@@ -430,8 +430,14 @@ function bindQuickAdd(){
     const hit = picked && picked.label === description ? picked : meta?.suggestions.find(s => s.description.toLowerCase() === description.toLowerCase());
     const pc = hit ? parseCat(hit.category ? hit.category + (hit.subcategory ? ' › ' + hit.subcategory : '') : '') : {category: suggestCat(description, led.value), subcategory: ''};
     const body = {ledger_id: led.value, date: $('#qaDate').value || today(), description, note, amount, category: pc.category, subcategory: pc.subcategory, qty: 1, voucher: '', direction: 'expense'};
+    const handoff = f._expenseDraft;
     busy = true;
-    try { if (await saveExpense(body, null, {stay: true})) setLastDate(body.date); } finally { busy = false; }
+    try {
+      if (await saveExpense(body, null, {stay: true})){
+        if (handoff && store.get('draft', null)?.at === handoff.at) store.set('draft', null);
+        setLastDate(body.date);
+      }
+    } finally { busy = false; }
   };
   [desc, amt].forEach(x => x.addEventListener('input', () => x.classList.remove('invalid')));
 }
@@ -1136,7 +1142,7 @@ function readBrowserExpenseTemplates(){
   return Array.isArray(raw) ? raw.slice(0,TEMPLATE_LIMIT).map(normalizeExpenseTemplate).filter(Boolean) : [];
 }
 
-async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
+async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
   if (!S.ledgers.length){ try { await loadLedgers(); } catch(e){} }
   if (!S.ledgers.length){ openRegister(); toast({text:'Create a register first'}); return; }
   let books = null;
@@ -1346,7 +1352,9 @@ async function openExpense({ledgerId, item, prefill, focusAtt} = {}){
   if (!edit) sheet._onClose = () => {
     if (saved) return;
     const d = {ledger_id: lid, description: F('exDesc').value.trim(), amount: F('exAmt').value.trim(), category: F('exCat').value.trim(), date: F('exDate').value, voucher: F('exVch').value.trim(), note: F('exNote').value.trim(), qty: F('exQty').value, rate: F('exRate').value, rate_basis: F('exBasis').value, direction: dir, plot_acquisition: F('exPlotCost').checked, discount: {mode:F('exDiscountMode').value,value:F('exDiscountValue').value}, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), at: Date.now()};
-    store.set('draft', d.description || d.amount ? d : null);
+    const draft = d.description || d.amount ? d : null;
+    store.set('draft', draft);
+    if (quickAdd) quickAdd.form._expenseDraft = draft ? {at:draft.at, key:quickAdd.key} : null;
   };
   let dir = v.direction || 'expense', catTouched = !!v.category;
   let automaticVoucher = null, voucherTouched = false, ledgerRequest = 0;
@@ -2020,10 +2028,17 @@ viewReport.after = () => {
     err.hidden = !reversed;
     ['rpFrom', 'rpTo'].forEach(k => { const f = $('#' + k); f.classList.toggle('invalid', reversed); if (reversed){ f.setAttribute('aria-invalid', 'true'); f.setAttribute('aria-describedby', 'rpDateErr'); } else { f.removeAttribute('aria-invalid'); f.removeAttribute('aria-describedby'); } });
     ['rpPdf', 'rpXlsx', 'rpOpen', 'rpShare'].forEach(k => { const b = $('#' + k); if (b) b.disabled = reversed; });
+    const fr = $('#rpFrame');
+    $('#rpPreview').hidden = reversed;
     if (reversed){
       $('#rpFigs').innerHTML = '<div class="muted">Figures appear once the dates are in order.</div>';
       S.rep.qs = '';
       clearTimeout(sync.t);
+      clearTimeout(sync.f);
+      if (fr?.hasAttribute('src')){
+        fr.onload = null;
+        fr.removeAttribute('src');
+      }
       return;
     }
     const before = d.items.filter(x => from && x.date < from).reduce((a, x) => a + signed(x), 0);
@@ -2033,7 +2048,6 @@ viewReport.after = () => {
     $('#rpFigs').innerHTML = `<div><span class="muted">${from ? 'Brought forward' : (l.type === 'plot' ? 'Plot purchase price' : 'Opening')}</span><b>${money(bf)}</b></div><div><span class="muted">Expenses (${items.length})</span><b>${money(sum)}</b></div><div style="border-top:1px solid var(--line);padding-top:10px"><span style="font-weight:600">Closing total</span><b style="color:var(--accent-text)">${money(bf + sum)}</b></div>`;
     const qs = `ledger=${encodeURIComponent(l.id)}${from ? '&from=' + from : ''}${to ? '&to=' + to : ''}${S.rep.summary === false ? '&summary=0' : ''}${S.rep.vouchers ? '&vouchers=1' : ''}${S.rep.receipts ? '&receipts=1' : ''}${S.rep.mode === 'summary' ? '&mode=summary' : ''}${S.rep.book ? '&book=' + S.rep.book : ''}${S.rep.notes ? '&notes=' + encodeURIComponent(S.rep.notes) : ''}`;
     S.rep.qs = qs;
-    const fr = $('#rpFrame');
     if (fr && window.matchMedia('(min-width: 861px)').matches){ clearTimeout(sync.t); sync.t = setTimeout(() => { fr.style.opacity = .4; fr.onload = () => { fr.style.opacity = 1; clearTimeout(sync.f); $('#rpPreview .loading')?.remove(); }; fr.src = '/export.pdf?' + qs + '&inline=1#view=FitH&toolbar=0&navpanes=0'; clearTimeout(sync.f); sync.f = setTimeout(() => { const ld = $('#rpPreview .loading'); if (ld) ld.innerHTML = emptyState(I.doc, 'Preview unavailable', 'Your browser can’t show PDFs inline. Use Open PDF or Download PDF.'); }, 8000); }, 250); }
   };
   if ($('#rpOutput')) $('#rpOutput').onchange = e => { S.rep.book = e.target.value; $('#rpBillHelp').hidden = !S.rep.book; sync(); };
@@ -2323,7 +2337,7 @@ async function openPlotBudget(lid){
   } catch (err) { toast({text:err.message,err:true}); }
 }
 
-async function openNeedsAttention(lid){
+async function openNeedsAttention(lid, opener = document.activeElement){
   try {
     const result = await api('needs-attention?' + new URLSearchParams({ledger:lid}));
     const sheet = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="attentionTitle">
@@ -2334,7 +2348,7 @@ async function openNeedsAttention(lid){
         <span id="naSelected" class="muted" role="status"></span>
         <button type="button" class="btn sm" id="naNoBill" disabled>Receipt not required</button></div>
       <div id="attentionRows"></div></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`);
+      <div class="sheet-foot"><button type="button" class="btn" data-close>Close</button></div></div>`, opener);
     const all = [...result.items, ...result.documents, ...result.conflicts, ...(result.optional || [])];
     const groups = {'Missing Receipts':['No receipt attached','Receipt file missing or damaged'], 'No Voucher':['No voucher assigned'], 'Possible Duplicates':['Possible duplicate expense','Same receipt file linked to another entry'], 'Sync Conflicts':['Android sync conflict'], 'Receipt Not Required':['Receipt not required']};
     const kind = $('#attentionKind', sheet), rows = $('#attentionRows', sheet);
@@ -2381,7 +2395,7 @@ async function openNeedsAttention(lid){
         if (row.flags.includes('No receipt attached') || row.flags.includes('Receipt not required')){
           const optional=row.flags.includes('Receipt not required'), action=document.createElement('button');
           action.type='button';action.className='btn sm';action.textContent=optional?'Receipt required again':'Mark receipt not required';
-          action.onclick=async()=>{action.disabled=true;try{await api('receipt-policy?'+new URLSearchParams({ledger:lid}),{method:'PUT',body:JSON.stringify({id:row.id,not_required:!optional})});closeSheet(true);await openNeedsAttention(lid);}catch(err){action.disabled=false;toast({text:err.message,err:true});}};
+           action.onclick=async()=>{action.disabled=true;try{await api('receipt-policy?'+new URLSearchParams({ledger:lid}),{method:'PUT',body:JSON.stringify({id:row.id,not_required:!optional})});closeSheet(true);await openNeedsAttention(lid, opener);}catch(err){action.disabled=false;toast({text:err.message,err:true});}};
           fragment.append(action);
         }
       }
@@ -2411,17 +2425,17 @@ async function openNeedsAttention(lid){
       try {
         await api('receipt-policy?' + new URLSearchParams({ledger: lid}), {method: 'PUT', body: JSON.stringify({ids, not_required: true})});
         toast({text: `${ids.length} entr${ids.length === 1 ? 'y' : 'ies'} marked “receipt not required”`, sub: 'They no longer show as missing a receipt', duration: 9000, action: 'Undo',
-          onAction: async () => { await api('receipt-policy?' + new URLSearchParams({ledger: lid}), {method: 'PUT', body: JSON.stringify({ids, not_required: false})}); closeSheet(true); openNeedsAttention(lid); }});
-        closeSheet(true); await openNeedsAttention(lid);
+           onAction: async () => { await api('receipt-policy?' + new URLSearchParams({ledger: lid}), {method: 'PUT', body: JSON.stringify({ids, not_required: false})}); closeSheet(true); openNeedsAttention(lid, opener); }});
+         closeSheet(true); await openNeedsAttention(lid, opener);
       } catch (err) { btn.disabled = false; toast({text: err.message, err: true}); }
     };
-    kind.onchange = () => { paint(); updBulk(); }; paint(); updBulk();
+    kind.onchange = () => { paint(); updBulk(); }; paint(); updBulk(); kind.focus();
   } catch (err) { toast({text:err.message,err:true}); }
 }
 
-function openSheet(html){
+function openSheet(html, opener){
   closeSheet(true);
-  sheetReturn = document.activeElement;
+  sheetReturn = opener || document.activeElement;
   const scrim = document.createElement('div'); scrim.className = 'scrim'; scrim.innerHTML = html;
   scrim.addEventListener('mousedown', e => { if (e.target === scrim) closeSheet(); });
   scrim.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
@@ -2702,7 +2716,13 @@ document.addEventListener('click', async e => {
     else if (act === 'keep-samples'){ await api('sample/keep', {method:'POST'}); await loadLedgers(); toast({text:'Kept as your records'}); render(); }
     else if (act === 'show-all'){ S.showAll = true; paintTable(); }
     else if (act === 'retry') render();
-    else if (act === 'qa-more'){ const f = $('#qaForm'); openExpense({ledgerId: $('#qaLedger').value, prefill: {description: $('#qaDesc').value, amount: $('#qaAmt').value, date: $('#qaDate').value, note: $('#qaNote')?.value || ''}}); f && f.reset(); }
+    else if (act === 'qa-more'){
+      const form = $('#qaForm'), ledgerId = $('#qaLedger').value;
+      const prefill = {description: $('#qaDesc').value, amount: $('#qaAmt').value, date: $('#qaDate').value, note: $('#qaNote')?.value || ''};
+      const key = JSON.stringify([ledgerId,prefill]), handoff = form._expenseDraft;
+      const resume = handoff?.key === key && store.get('draft', null)?.at === handoff.at;
+      openExpense({ledgerId, prefill:resume ? undefined : prefill, quickAdd:{form,key}});
+    }
     else if (act === 'export-menu'){
       const m = openMenu(a, S.ledgers.map(l => `<div class="mh">${esc(l.name)}</div><button class="mi" data-x="${esc(l.id)}">${I.table}Excel (original format)</button><button class="mi" data-p="${esc(l.id)}">${I.pdf}PDF statement</button>`).join('<div class="sep"></div>'));
       m.onclick = ev => { const b = ev.target.closest('.mi'); if (!b) return; closeMenu(); b.dataset.x ? exportXlsx(b.dataset.x) : exportPdf(b.dataset.p); };
@@ -2730,7 +2750,7 @@ document.addEventListener('click', async e => {
         if (k === 'supplier-history') openSupplierHistory(L, S.items);
         if (k === 'payables') K.openPayables(L.id); if (k === 'receivables') K.openReceivables(L.id); if (k === 'credits') K.openCredits(L.id); if (k === 'cashbank') K.openCashBank(L.id); if (k === 'bankrecon') K.openBankRecon(L.id); if (k === 'account-ledger') K.openAccounting('account-ledger'); if (k === 'party-ledger') K.openAccounting('party-ledger'); if (k === 'trial-balance') K.openAccounting('trial-balance'); if (k === 'profit-loss') K.openAccounting('profit-loss'); if (k === 'balance-sheet') K.openAccounting('balance-sheet'); if (k === 'project-report') K.openAccounting('project-report', '', {ledger:L.id}); if (k === 'journal-correction') K.openAccounting('journal-correction', '', {ledger:L.id});
         if (k === 'edit') openRegister(L); if (k === 'report') go('report', L.id); if (k === 'x') exportXlsx(L.id); if (k === 'p') exportPdf(L.id);
-        if (k === 'voucher') K.openVoucher({ledgerId: L.id}); if (k === 'import') K.openImport({ledgerId: L.id}); if (k === 'hist') go('history', L.id); if (k === 'attention') openNeedsAttention(L.id); if (k === 'budget') openPlotBudget(L.id); if (k === 'headbudget') openHeadBudgets(L.id); if (k === 'contractors') openContractorAgreements(L.id);
+         if (k === 'voucher') K.openVoucher({ledgerId: L.id}); if (k === 'import') K.openImport({ledgerId: L.id}); if (k === 'hist') go('history', L.id); if (k === 'attention') openNeedsAttention(L.id, a); if (k === 'budget') openPlotBudget(L.id); if (k === 'headbudget') openHeadBudgets(L.id); if (k === 'contractors') openContractorAgreements(L.id);
         if (k === 'del') confirmDeleteRegister(L);
         if (k === 'bills'){ S.rep = {...(S.rep || {}), book: 'bills', period: (S.filters.from || S.filters.to) ? 'custom' : 'all', from: S.filters.from, to: S.filters.to}; go('report', L.id); }
         if (k === 'rcpt') K.exportReceipts(L.id, Object.fromEntries(Object.entries({from: S.filters.from, to: S.filters.to}).filter(([, v]) => v))); };

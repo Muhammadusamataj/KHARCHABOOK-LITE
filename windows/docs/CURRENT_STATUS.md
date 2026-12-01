@@ -1,6 +1,10 @@
-# Current status - Windows 2.8.0
+# Current status - Windows 2.8.1
 
-Windows 2.8.0 (signed sequence 60, data format 13) is public and installed. Plot Construction Stock, stage completion and quotation drafts passed the packaged workflow and populated Sandbox upgrade. The live upgrade preserved existing accounting rows, vouchers and referenced file hashes. See `../../docs/TRACKER.md` and `../../docs/RELEASE_RUNBOOK.md` for evidence and artifact locations.
+Windows 2.8.1 (signed sequence 61, data format 13) is public as the Latest stable update. It is a maintenance release over 2.8.0: selected-area saved-receipt crop retry, measured-only stage visibility, issue-correction preview, original-source links, HTTP denial and deep restore fixes, Quick Add draft handoff, Reports preview, Needs Attention focus and Merge conflict classification. Gates: Python 188 run/184 passed/4 skipped, sync 41/41, Edge 6/6, packaged smoke, native Excel recalculation, Sandbox 2.8.0 -> 2.8.1 and anonymous public verification all PASS. Installer SHA-256 `cd4039a6c073ad02f37c8ff06d8f9bf210907f7046ef5ab06a89b1adeda9f3e8`. The live installed folder was not changed by this release work; the owner updates in place when ready. See `../../docs/TRACKER.md` and `../../docs/RELEASE_RUNBOOK.md` for evidence and artifact locations.
+
+# Previous release - Windows 2.8.0
+
+Windows 2.8.0 (signed sequence 60, data format 13) is still the installed baseline. Plot Construction Stock, stage completion and quotation drafts passed the packaged workflow and populated Sandbox upgrade. The 2.8.0 live upgrade preserved existing accounting rows, vouchers and referenced file hashes.
 
 # Historical development status - Windows 2.6.4
 

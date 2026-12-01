@@ -139,8 +139,58 @@ async function run() {
     assert.deepEqual(await api('ledger/'+plot),posted);
     assert.deepEqual(await api('ledger/'+home),other);
     assert.equal(sha(await api('attachment/'+oldAttachment)),sha(image));
-    assert.deepEqual(errors,[]);
     console.log('PASS verified backup, original vouchers, source receipt hash and other register stay intact');
+
+    await page.goto(base+'/?view=dashboard');
+    const more = page.locator('[data-action="qa-more"]');
+    const compact = {qaDesc:'Quick Add handoff test',qaAmt:'975',qaDate:'2026-11-14',qaNote:'Keep this draft note'};
+    await page.locator('#qaLedger').selectOption(home);
+    for (const [field,value] of Object.entries(compact)) await page.locator('#'+field).fill(value);
+    await more.click();
+    const full = page.getByRole('dialog',{name:'New Expense'});
+    await full.locator('#exDesc').waitFor();
+    assert.equal(await full.locator('#exLedger').inputValue(),home);
+    for (const [field,value] of Object.entries(compact)) {
+      assert.equal(await full.locator('#ex'+field.slice(2)).inputValue(),value);
+    }
+    const expandedNote = 'Updated in the full form';
+    await full.locator('#exMore summary').click();
+    await full.locator('#exNote').fill(expandedNote);
+    await page.keyboard.press('Escape');
+    await full.waitFor({state:'hidden'});
+    for (const [field,value] of Object.entries(compact)) assert.equal(await page.locator('#'+field).inputValue(),value,field);
+    assert.equal(await page.locator('#qaLedger').inputValue(),home);
+    assert.deepEqual(await api('ledger/'+home),other);
+    await more.click();
+    await full.locator('#exDesc').waitFor();
+    assert.equal(await full.locator('#exNote').inputValue(),expandedNote);
+    await full.locator('#exSave').click();
+    await full.waitFor({state:'hidden'});
+    const afterHandoff = await api('ledger/'+home);
+    const savedHandoff = afterHandoff.items.filter(row=>row.description===compact.qaDesc);
+    assert.equal(savedHandoff.length,1);
+    assert.equal(savedHandoff[0].amount,975);
+    assert.equal(savedHandoff[0].note,expandedNote);
+    assert.equal(savedHandoff[0].date,compact.qaDate);
+    assert.equal(await page.locator('#qaDesc').inputValue(),'');
+    assert.deepEqual(await api('ledger/'+plot),posted);
+    await page.locator('#qaLedger').selectOption(home);
+    await page.locator('#qaDesc').fill('Compact Save after handoff');
+    await page.locator('#qaAmt').fill('135');
+    await more.click();
+    await full.locator('#exDesc').waitFor();
+    await page.keyboard.press('Escape');
+    await full.waitFor({state:'hidden'});
+    await page.locator('#qaForm button[type="submit"]').click();
+    await page.waitForFunction(()=>document.querySelector('#qaDesc')?.value==='');
+    assert.equal((await api('ledger/'+home)).items.filter(row=>row.description==='Compact Save after handoff').length,1);
+    await more.focus();
+    await page.keyboard.press('n');
+    await full.locator('#exDesc').waitFor();
+    assert.equal(await full.locator('#exDesc').inputValue(),'','Compact Save must not leave a duplicate full-form draft');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(errors,[]);
+    console.log('PASS Quick Add → More details: Escape preserves both drafts; either Save path posts once and clears the handoff.');
   } finally { await browser.close(); }
 }
 

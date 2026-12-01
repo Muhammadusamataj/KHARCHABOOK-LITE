@@ -371,9 +371,11 @@ def integrity(db):
 # ---------------------------------------------------------------------------
 def get_meta(c,key,default=None):
  r=c.execute('SELECT value FROM app_meta WHERE key=?',(key,)).fetchone()
- if not r:return default
- try:return json.loads(r[0])
- except Exception:return r[0]
+ return decode_meta(r[0]) if r else default
+def decode_meta(value):
+ if value is None:return None
+ try:return json.loads(value)
+ except (ValueError,TypeError):return value
 def set_meta(c,key,value):
  c.execute('INSERT INTO app_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(key,json.dumps(value)))
 
