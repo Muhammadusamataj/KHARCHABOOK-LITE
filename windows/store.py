@@ -49,11 +49,18 @@ def stamp():return datetime.datetime.now().strftime('%Y-%m-%d %H%M%S')
 class Conn(sqlite3.Connection):
  """Close on context exit, and report committed application writes."""
  after_commit=None
+ before_commit=None   # called inside the open transaction just before a commit; raising rolls it back
  _last_changes=0
+ def _check_before_commit(self):
+  if self.before_commit and self.in_transaction:
+   try:self.before_commit(self)
+   except BaseException:
+    super().rollback();self._last_changes=self.total_changes;raise
  def _committed(self):
   if self.after_commit and self.total_changes>self._last_changes:self.after_commit()
   self._last_changes=self.total_changes
  def commit(self):
+  self._check_before_commit()
   changed=self.in_transaction
   result=super().commit()
   if changed:self._committed()
@@ -63,6 +70,10 @@ class Conn(sqlite3.Connection):
   self._last_changes=self.total_changes
   return result
  def __exit__(self,*a):
+  try:
+   if a[0] is None:self._check_before_commit()
+  except BaseException:
+   self.close();raise
   changed=self.in_transaction
   try:
    result=super().__exit__(*a)

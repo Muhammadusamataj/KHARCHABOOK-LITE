@@ -12,8 +12,10 @@ from urllib.request import urlopen,Request
 import hashlib,sqlite3
 import construction_stock
 from contextlib import closing
-import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups
+import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
+import winshell
+from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args
 
 APP_NAME='KharchaBook Lite'
 VERSION='2.8.1'
@@ -49,6 +51,7 @@ def log(msg):
  try:
   with open(ROOT/'kharchabook.log','a',encoding='utf-8') as f:f.write(f'{datetime.datetime.now():%Y-%m-%d %H:%M:%S}  {msg}\n')
  except Exception:pass
+winshell.log=log
 
 def alternative_databases(install=INSTALL_DIR):
  if os.environ.get('KHARCHABOOK_HOME'):return ()
@@ -113,7 +116,24 @@ def record_change():
 def connection():
  c=store.connect(DB)
  if PROTECT_CHANGES:c.after_commit=record_change
+ if getattr(BOOKS_GUARD,'baseline',None) is not None:c.before_commit=books_guard_check
  return c
+
+# --- Books self-check (integrity.py): a change that would make any bill, payment, invoice, credit,
+# transfer, advance or opening balance disagree with its accounting entries is refused, and nothing
+# of it is saved. Old differences already in a book are tolerated; only new or changed ones block.
+BOOKS_GUARD=threading.local()
+BOOKS_GUARD_OFF=os.environ.get('KHARCHABOOK_BOOKS_GUARD')=='0'   # emergency switch only
+BOOKS_GUARD_SKIP=('/api/restore','/api/backup','/api/backups','/api/sample','/api/ai/','/api/update','/api/rollback','/api/settings',
+                  '/api/prefs','/api/window','/api/client-error','/api/login','/api/logout','/api/lan','/api/local-state','/api/branding')
+def books_guard_check(c):
+ after=integrity.check(c)
+ new=integrity.new_problems(BOOKS_GUARD.baseline,after)
+ if new:
+  log('books check refused a change: '+json.dumps(new,default=str)[:2000])
+  raise store.Invalid('Nothing was saved. This change would make the accounts disagree: '+integrity.describe(new)+
+                      ". Use that document's own Edit, Archive or Unlink action instead.")
+ BOOKS_GUARD.baseline=after
 
 # ---------------------------------------------------------------------------
 # settings (per-computer) — thread-safe, atomic writes
@@ -131,33 +151,6 @@ def update_settings(fn):
   tmp=SETTINGS.with_suffix('.tmp');tmp.write_text(json.dumps(s,indent=1),encoding='utf-8');os.replace(tmp,SETTINGS)
   return s
 
-# ---- small secrets (backup password) protected with Windows DPAPI (this user, this PC)
-def protect(text):
- if os.name=='nt':
-  try:
-   import ctypes,ctypes.wintypes as w
-   class BLOB(ctypes.Structure):_fields_=[('cbData',w.DWORD),('pbData',ctypes.POINTER(ctypes.c_char))]
-   raw=text.encode('utf-8');inp=BLOB(len(raw),ctypes.cast(ctypes.create_string_buffer(raw,len(raw)),ctypes.POINTER(ctypes.c_char)));out=BLOB()
-   if ctypes.windll.crypt32.CryptProtectData(ctypes.byref(inp),None,None,None,None,0,ctypes.byref(out)):
-    data=ctypes.string_at(out.pbData,out.cbData);ctypes.windll.kernel32.LocalFree(out.pbData)
-    return 'dpapi:'+base64.b64encode(data).decode()
-  except Exception as e:log(f'dpapi protect: {e!r}')
- return 'plain:'+base64.b64encode(text.encode('utf-8')).decode()
-def unprotect(blob):
- if not blob:return None
- kind,_,data=blob.partition(':')
- try:raw=base64.b64decode(data)
- except Exception:return None
- if kind=='plain':return raw.decode('utf-8')
- if kind=='dpapi' and os.name=='nt':
-  try:
-   import ctypes,ctypes.wintypes as w
-   class BLOB(ctypes.Structure):_fields_=[('cbData',w.DWORD),('pbData',ctypes.POINTER(ctypes.c_char))]
-   inp=BLOB(len(raw),ctypes.cast(ctypes.create_string_buffer(raw,len(raw)),ctypes.POINTER(ctypes.c_char)));out=BLOB()
-   if ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(inp),None,None,None,None,0,ctypes.byref(out)):
-    d=ctypes.string_at(out.pbData,out.cbData);ctypes.windll.kernel32.LocalFree(out.pbData);return d.decode('utf-8')
-  except Exception as e:log(f'dpapi unprotect: {e!r}')
- return None
 def backup_password():return unprotect(load_settings().get('backup_password'))
 
 GUARD=lan.Guard(load_settings,update_settings)
@@ -345,8 +338,7 @@ def inspect_backup_file(path,name,password=None):
 # ---------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------
-PUBLIC_REMOTE={'/login','/health','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/api/login','/api/sync'}
-LOCAL_ONLY_PREFIX=('/api/ai/','/api/backup','/api/backups','/api/restore','/api/settings','/api/lan','/api/branding/set','/api/pick-folder','/api/reveal','/api/update','/api/rollback','/api/export/save','/api/cloud-folders','/api/sample','/api/window','/api/prefs/set','/api/categories/manage','/api/local-state','/api/expense-templates','/api/recurring','/api/payables','/api/receivables','/api/credits','/api/cashbank','/api/bankrecon','/api/accounting','/api/purchase-group','/api/attachments/','/api/receipts/','/api/tidy','/api/funds','/api/project-estimate','/api/monthly-reminder','/api/import/','/api/inventory','/api/payroll')
+from phone_access import PUBLIC_REMOTE,LOCAL_ONLY_PREFIX,REMOTE_ROUTES,remote_allowed
 
 class Handler(BaseHTTPRequestHandler):
  server_version='KharchaBook'
@@ -446,7 +438,7 @@ class Handler(BaseHTTPRequestHandler):
     if path in('/','/index.html'):self.send(302,'',headers={'Location':'/login'})
     else:self.error('Please sign in on this device.',401,auth=True)
     return False
-   if path.startswith(LOCAL_ONLY_PREFIX) or path=='/__quit' or (path.startswith('/api/ledger/') and self.command=='DELETE'):
+   if path.startswith(LOCAL_ONLY_PREFIX) or path=='/__quit' or not remote_allowed(self.command,path):
     self.error('This can only be done on the main computer.',403);return False
   return True
  def safe_mode_block(self,p):
@@ -483,9 +475,12 @@ class Handler(BaseHTTPRequestHandler):
    fn=getattr(self,f'{method}_routes')
    if method in ('POST','PUT','DELETE'):
     with MUTATION_LOCK:
+     if not BOOKS_GUARD_OFF and not SAFE_MODE and not p.startswith(BOOKS_GUARD_SKIP):
+      with closing(store.connect(DB)) as c0:BOOKS_GUARD.baseline=integrity.check(c0)
      if PROTECT_CHANGES and not SAFE_MODE and method=='DELETE' and p.startswith(('/api/expense/','/api/ledger/','/api/project-file/')):
       flush_change_recovery();safety_backup('deletion')
-     r=fn(p,q)
+     try:r=fn(p,q)
+     finally:BOOKS_GUARD.baseline=None
    elif p.startswith(('/api/accounting/','/api/payables','/api/receivables','/api/cashbank','/api/bankrecon','/api/credits')) or (p.startswith('/api/expense/') and p.endswith('/insight')):
     with MUTATION_LOCK:r=fn(p,q)   # these reads can write derived rows; never alongside a save
    else:r=fn(p,q)
@@ -747,6 +742,9 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/accounting/project-report':
    with connection() as c:result=projectreport.report(c,q.get('ledger') or q.get('ledger_id') or None,q.get('from') or None,q.get('to') or None)
    return self.send(200,result)
+  if p=='/api/accounting/books-check':   # read-only: documents whose accounting entries disagree with them
+   with closing(store.connect(DB)) as c:found=integrity.check(c)
+   return self.send(200,{'ok':not found,'count':len(found),'problems':[{'key':k,**v} for k,v in sorted(found.items())]})
   if p=='/api/accounting/journals':
    with connection() as c:result=journalcorrection.journals(c,q)
    return self.send(200,result)
@@ -1198,6 +1196,10 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,r)
   m=re.fullmatch(r'/api/batch/([\w-]+)/undo',p)
   if m:
+   if self.remote:   # a phone may undo only its own entry batches, never an import, merge or register change
+    with connection() as c:rows=c.execute("SELECT DISTINCT entity,ifnull(source,'') FROM history WHERE batch=?",(m.group(1),)).fetchall()
+    if not rows or any(e!='expense' or s!=self.source() for e,s in rows):raise store.Invalid('Undo this on the main computer.')
+   if PROTECT_CHANGES and not SAFE_MODE:safety_backup('batch-undo')   # an undo can remove many entries at once
    with connection() as c:
     c.execute('BEGIN IMMEDIATE');n=store.undo_batch(c,m.group(1),self.source())
     purchase_groups.undo_batch(c,m.group(1),self.source())
@@ -2134,23 +2136,6 @@ class Handler(BaseHTTPRequestHandler):
 # ---------------------------------------------------------------------------
 # OS helpers
 # ---------------------------------------------------------------------------
-def reveal(path):
- path=Path(path)
- if os.name=='nt':subprocess.Popen(['explorer','/select,',str(path)] if path.is_file() else ['explorer',str(path)])
- elif sys.platform=='darwin':subprocess.Popen(['open','-R',str(path)])
- else:subprocess.Popen(['xdg-open',str(path if path.is_dir() else path.parent)])
-
-def pick_folder(title):
- if os.name!='nt':return None
- ps=("Add-Type -AssemblyName System.Windows.Forms;$o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
-     "$f=New-Object System.Windows.Forms.FolderBrowserDialog;$f.Description='"+title.replace("'","")+"';$f.ShowNewFolderButton=$true;"
-     "if($f.ShowDialog($o) -eq 'OK'){[Console]::Out.Write($f.SelectedPath)}")
- try:
-  r=subprocess.run(['powershell','-NoProfile','-STA','-ExecutionPolicy','Bypass','-Command',ps],capture_output=True,text=True,timeout=600,creationflags=0x08000000)
-  return r.stdout.strip() or None
- except Exception as e:
-  log(f'pick folder: {e!r}');return None
-
 def rollback_script(inst,prev_version):
  inst=str(inst)
  return f'''@echo off
@@ -2252,39 +2237,6 @@ def find_app_browser():
  return shutil.which('msedge') or shutil.which('chrome')
 
 # ---- window placement (computer-specific): maximized by default, remembered, never off-screen
-def monitors():
- """Work areas of connected displays as (left, top, right, bottom); [] when unknown."""
- if os.name!='nt':return []
- try:
-  import ctypes,ctypes.wintypes as w
-  out=[]
-  class MI(ctypes.Structure):_fields_=[('cbSize',w.DWORD),('rcMonitor',w.RECT),('rcWork',w.RECT),('dwFlags',w.DWORD)]
-  Proc=ctypes.WINFUNCTYPE(ctypes.c_int,w.HMONITOR,w.HDC,ctypes.POINTER(w.RECT),w.LPARAM)
-  def cb(hm,hdc,rc,lp):
-   mi=MI();mi.cbSize=ctypes.sizeof(MI)
-   if ctypes.windll.user32.GetMonitorInfoW(hm,ctypes.byref(mi)):
-    r=mi.rcWork;out.append((r.left,r.top,r.right,r.bottom))
-   return 1
-  ctypes.windll.user32.EnumDisplayMonitors(None,None,Proc(cb),0)
-  return out
- except Exception as e:
-  log(f'monitors: {e!r}');return []
-
-def window_args(placement,mons):
- """Edge/Chrome app-window flags. First launch, invalid data, or a window that would land
- outside every connected display -> maximized on the primary screen (taskbar stays visible)."""
- if not placement or placement.get('maximized',True):return ['--start-maximized']
- try:x,y,wd,ht=int(placement['x']),int(placement['y']),int(placement['w']),int(placement['h'])
- except Exception:return ['--start-maximized']
- if wd<640 or ht<480:return ['--start-maximized']
- if mons:
-  def visible(m):   # at least 120x80 px of the title-bar area must be on this display
-   l,t,r,b=m;return min(x+wd,r)-max(x,l)>=120 and min(y+80,b)-max(y,t)>=40
-  if not any(visible(m) for m in mons):return ['--start-maximized']
-  big=max(mons,key=lambda m:(m[2]-m[0])*(m[3]-m[1]))
-  wd=min(wd,big[2]-big[0]);ht=min(ht,big[3]-big[1])
- return [f'--window-position={x},{y}',f'--window-size={wd},{ht}']
-
 def window_mode():
  supported=os.name=='nt' and FROZEN
  can_startup=False
