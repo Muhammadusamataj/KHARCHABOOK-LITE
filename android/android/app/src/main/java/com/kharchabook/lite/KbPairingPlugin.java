@@ -41,13 +41,37 @@ public class KbPairingPlugin extends Plugin {
 
     @PluginMethod
     public void discover(PluginCall call) {
-        getBridge().execute(() -> {
+        new Thread(() -> {
             try {
                 call.resolve(new JSObject().put("computers", new JSArray(discoverComputers().toArray())));
             } catch (Exception e) {
                 call.reject("Could not find the computer. Check that both devices are on the same Wi-Fi.");
             }
-        });
+        }, "kharchabook-pin-discover").start();
+    }
+
+    /** Ordinary LAN discovery: find the paired computer on the phone's current Wi-Fi subnet. */
+    @PluginMethod
+    public void discoverLan(PluginCall call) {
+        new Thread(() -> {
+            try {
+                call.resolve(new JSObject().put("computers", new JSArray(discoverLanComputers().toArray())));
+            } catch (Exception e) {
+                call.reject("Could not find the computer on this Wi-Fi.");
+            }
+        }, "kharchabook-lan-discover").start();
+    }
+
+    private Set<String> discoverLanComputers() throws Exception {
+        ConnectivityManager manager = getContext().getSystemService(ConnectivityManager.class);
+        Set<String> found = new LinkedHashSet<>();
+        for (Network network : manager.getAllNetworks()) {
+            NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
+            LinkProperties properties = manager.getLinkProperties(network);
+            if (capabilities == null || !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || properties == null) continue;
+            found.addAll(discoverOverHttp(network, properties, false));
+        }
+        return found;
     }
 
     private Set<String> discoverComputers() throws Exception {
@@ -62,7 +86,7 @@ public class KbPairingPlugin extends Plugin {
             } catch (Exception ignored) {
                 // Some networks block broadcasts while allowing the app's HTTP connection.
             }
-            if (found.isEmpty()) found.addAll(discoverOverHttp(network, properties));
+            if (found.isEmpty()) found.addAll(discoverOverHttp(network, properties, true));
         }
         return found;
     }
@@ -96,7 +120,7 @@ public class KbPairingPlugin extends Plugin {
     }
 
     // Query only KharchaBook's usual HTTP ports on the local Wi-Fi subnet.
-    private Set<String> discoverOverHttp(Network network, LinkProperties properties) throws InterruptedException {
+    private Set<String> discoverOverHttp(Network network, LinkProperties properties, boolean pinOnly) throws InterruptedException {
         List<Callable<String>> checks = new ArrayList<>();
         for (LinkAddress link : properties.getLinkAddresses()) {
             if (!(link.getAddress() instanceof Inet4Address) || link.getPrefixLength() >= 31) continue;
@@ -107,7 +131,7 @@ public class KbPairingPlugin extends Plugin {
             for (int suffix = first + 1; suffix < last; suffix++) {
                 if (suffix == host) continue;
                 String address = "http://" + (ip[0] & 255) + "." + (ip[1] & 255) + "." + (ip[2] & 255) + "." + suffix + ":";
-                for (int port : DEFAULT_HTTP_PORTS) checks.add(() -> checkHttp(network, address + port));
+                for (int port : DEFAULT_HTTP_PORTS) checks.add(() -> checkHttp(network, address + port, pinOnly));
             }
         }
         Set<String> found = new LinkedHashSet<>();
@@ -127,16 +151,16 @@ public class KbPairingPlugin extends Plugin {
         return found;
     }
 
-    private String checkHttp(Network network, String base) {
+    private String checkHttp(Network network, String base, boolean pinOnly) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) network.openConnection(new URL(base + "/health?pairing=pin"), Proxy.NO_PROXY);
+            connection = (HttpURLConnection) network.openConnection(new URL(base + (pinOnly ? "/health?pairing=pin" : "/health")), Proxy.NO_PROXY);
             connection.setConnectTimeout(350);
             connection.setReadTimeout(350);
             connection.setInstanceFollowRedirects(false);
             if (connection.getResponseCode() != 200) return null;
             try (java.io.InputStream input = connection.getInputStream()) {
-                byte[] reply = new byte[80];
+                byte[] reply = new byte[1024];
                 int size = 0;
                 while (size < reply.length) {
                     int count = input.read(reply, size, reply.length - size);
@@ -144,7 +168,8 @@ public class KbPairingPlugin extends Plugin {
                     size += count;
                 }
                 String json = new String(reply, 0, size, StandardCharsets.US_ASCII);
-                return new JSONObject(json).optString("app").equals("kharchabook-pin-v1") ? base : null;
+                String app = new JSONObject(json).optString("app");
+                return (pinOnly ? "kharchabook-pin-v1".equals(app) : ("kharchabook".equals(app) || "kharchabook-pin-v1".equals(app))) ? base : null;
             }
         } catch (Exception ignored) {
             return null;

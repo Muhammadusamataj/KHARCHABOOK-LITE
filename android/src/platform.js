@@ -10,6 +10,7 @@ import { b64, sha256Hex, newId } from './core/crypto.js';
 export const KbUpdate = registerPlugin('KbUpdate');
 const KbPairing = registerPlugin('KbPairing');
 export async function discoverPairing() { return (await KbPairing.discover()).computers; }
+export async function discoverLan() { return (await KbPairing.discoverLan()).computers || []; }
 export { App, Capacitor, Filesystem, Directory };
 const DB = 'kharchabook';
 const fix = p => (p || []).map(v => v === undefined ? null : typeof v === 'boolean' ? Number(v) : v);
