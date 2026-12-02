@@ -32,7 +32,8 @@ const SOURCE_LABELS = {expense:'Register entry', bill:'Payable bill', settlement
 const KIND_LABELS = {bill:'Bill', payment:'Payment', refund:'Refund', advance:'Advance',
   advance_reversal:'Advance returned', invoice:'Invoice', receipt:'Receipt',
   credit:'Credit note', credit_reversal:'Credit reversed',
-  cash_bank_transfer:'Transfer', cash_bank_transfer_reversal:'Transfer reversed'};
+  cash_bank_transfer:'Transfer', cash_bank_transfer_reversal:'Transfer reversed',
+  journal_reversal:'Reviewed journal reversal'};
 // Plain-language names for the two review accounts (stored names and codes stay unchanged).
 const PLAIN_NAMES = {'9100':'Paid from: not set yet', '9200':'Category not checked yet'};
 function acctName(code, name){ return PLAIN_NAMES[code] || name; }

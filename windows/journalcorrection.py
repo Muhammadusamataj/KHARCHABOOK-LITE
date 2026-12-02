@@ -123,6 +123,11 @@ def reverse(c, data, source='desktop'):
     if c.execute("SELECT 1 FROM journals WHERE source_kind='journal_reversal' AND reversal_of=?",
                  (journal_id,)).fetchone():
         raise store.Invalid('This journal already has a reviewed reversal.')
+    if journal['source_kind'] == 'advance' and c.execute(
+            'SELECT 1 FROM advances WHERE reverses_id=? LIMIT 1', (journal['source_id'],)).fetchone():
+        # the advance screen already reversed it; a second reversal would count the money back twice
+        raise store.Invalid('This advance was already reversed on the advance screen. '
+                            'Reversing it again would count the money back twice.')
     lines = journal_lines(c, journal_id)
     if not lines:
         raise store.Invalid('This journal has no lines to reverse.')

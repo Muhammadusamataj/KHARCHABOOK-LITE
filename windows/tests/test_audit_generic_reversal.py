@@ -6,6 +6,7 @@ outstanding figure (aging, summary) must agree with the books, and the document 
 Bills in review must show what the supplier account still says, not the full billed amount.
 Real backend over HTTP, disposable data only.
 """
+import sys
 import unittest
 from uuid import uuid4
 
@@ -14,6 +15,7 @@ from test_backend import Env
 
 class GenericReversalFollowUps(unittest.TestCase):
     def setUp(self):
+        sys.modules.pop('journalcorrection', None)    # load it with this server's store, so its refusals keep their wording
         self.pc = Env('genrev')
         self.addCleanup(self.pc.close)
         self.lid = self.ok('POST', '/api/ledgers', {'name': 'Reversal plot', 'type': 'plot', 'opening': 0})['id']
@@ -245,6 +247,105 @@ class GenericReversalFollowUps(unittest.TestCase):
         self.assertEqual((row['status'], row['outstanding']), ('partial', 800))
         self.assertEqual(self.payables_total(), 800)
 
+    # Review round 2: advance reversed on its screen, then its journal reversed from Accounts > Journals
+    def advance(self, amount=2500, party_id=None):
+        entry = self.ok('POST', '/api/expenses', {'ledger_id': self.lid, 'date': '2026-11-01', 'description': 'Advance mason', 'amount': amount})['id']
+        body = {'op_id': self.op(), 'expense_id': entry, 'payment_account_id': self.cash}
+        if party_id:
+            body['party_id'] = party_id
+        return self.ok('POST', '/api/accounting/advances', body)['advance_id']
+
+    def advance_back(self, advance, day='2026-11-02', amount=2500):
+        back = self.ok('POST', '/api/expenses', {'ledger_id': self.lid, 'date': day, 'description': 'Advance returned', 'amount': amount})['id']
+        return self.call('POST', '/api/accounting/advances', {'op_id': self.op(), 'expense_id': back,
+                                                              'payment_account_id': self.cash, 'reverses': advance})
+
+    def test_advance_reversed_on_its_screen_cannot_be_reversed_again_from_journals(self):
+        advance = self.advance()
+        code, result = self.advance_back(advance)
+        self.assertEqual(code, 200, result)
+        self.assertEqual(self.gl('contractor_advances'), 0)
+        cash = self.gl('cash_in_hand')
+        result = self.bad('POST', '/api/accounting/journals/reverse', {'op_id': self.op(), 'journal_id': self.journal('advance', advance), 'reason': 'again'})
+        self.assertIn('advance', result['error'].lower())
+        self.assertEqual((self.gl('contractor_advances'), self.gl('cash_in_hand')), (0, cash))
+        # ...and the same advance cannot be reversed a second time on its own screen either
+        code, result = self.advance_back(advance, '2026-11-03')
+        self.assertEqual(code, 400, result)
+        self.assertEqual(self.gl('contractor_advances'), 0)
+
+    def test_books_check_reports_an_advance_cancelled_twice(self):
+        import accounting
+        import integrity
+        import store
+        advance = self.advance()
+        code, result = self.advance_back(advance)
+        self.assertEqual(code, 200, result)
+        jid = self.journal('advance', advance)
+        with store.connect(self.pc.app.DB) as c:     # an old book that already holds both reversals
+            lines = [{'account_id': l['account_id'], 'debit': l['credit'], 'credit': l['debit']}
+                     for l in c.execute('SELECT * FROM journal_lines WHERE journal_id=?', (jid,))]
+            accounting.post_journal(c, 'journal_reversal', jid + ':old', '2026-11-01', 'old', self.lid, None, lines,
+                                    needs_review=1, reversal_of=jid)
+            problems = integrity.check(c)
+            c.rollback()
+        self.assertIn('advance:' + advance, problems)
+
+    # Review round 2: the party ledger agrees with the books after a journal reversal or a deleted payment
+    def party(self, name):
+        rows = self.ok('GET', '/api/accounting/party-ledger')['rows']
+        return sum(r['balance'] for r in rows if r['party'] == name)
+
+    def test_party_ledger_drops_a_bill_cancelled_by_a_journal_reversal(self):
+        bill = self.new_bill(1000, 'Steel Co')
+        self.assertEqual(self.party('Steel Co'), 1000)
+        self.reverse(self.journal('bill', bill))
+        self.assertEqual((self.gl('trade_payables'), self.payables_total(), self.party('Steel Co')), (0, 0, 0))
+        code, result = self.edit_bill(bill, 1200)     # editing posts it again, once
+        self.assertEqual(code, 200, result)
+        self.assertEqual((self.gl('trade_payables'), self.party('Steel Co')), (1200, 1200))
+
+    def test_party_ledger_drops_a_receipt_cancelled_by_a_journal_reversal(self):
+        invoice = self.new_invoice(1000, 'Buyer')
+        receipt = self.ok('POST', f'/api/receivables/settle?ledger={self.lid}', {
+            'op_id': self.op(), 'invoice_id': invoice, 'amount': 400, 'receipt_date': '2026-11-03',
+            'payment_account_id': self.cash})['receipt_id']
+        self.assertEqual(self.party('Buyer'), 600)
+        self.reverse(self.journal('receipt', receipt))
+        self.assertEqual((self.gl('receivables'), self.receivables_total(), self.party('Buyer')), (1000, 1000, 1000))
+
+    def test_party_ledger_drops_invoice_payment_credit_and_advance_cancelled_by_journal_reversals(self):
+        invoice = self.new_invoice(1000, 'Customer F')
+        self.reverse(self.journal('invoice', invoice))
+        self.assertEqual((self.gl('receivables'), self.party('Customer F')), (0, 0))
+        bill = self.new_bill(1000, 'Brick Co')
+        paid = self.pay(bill, 400)
+        self.reverse(self.journal('settlement', paid['settlement_id']))
+        self.assertEqual((self.gl('trade_payables'), self.party('Brick Co')), (1000, 1000))
+        invoice2 = self.new_invoice(1000, 'Customer G')
+        credit = self.ok('POST', f'/api/credits?ledger={self.lid}', {
+            'op_id': self.op(), 'party': 'Customer G', 'description': 'discount', 'credit_date': '2026-11-05',
+            'amount': 200, 'allocations': [{'invoice_id': invoice2, 'amount': 200}]})['credit_id']
+        self.reverse(self.journal('credit', credit))
+        self.assertEqual(self.party('Customer G'), 1000)
+        self.ok('POST', f'/api/credits/reverse?ledger={self.lid}', {'op_id': self.op(), 'credit_id': credit})
+        self.assertEqual(self.party('Customer G'), 1000, 'the screen reversal of a cancelled credit is not counted again')
+        self.assertEqual(self.gl('receivables'), 1000)
+        advance = self.advance()
+        self.assertEqual(self.party(''), -2500)
+        self.reverse(self.journal('advance', advance))
+        self.assertEqual((self.gl('contractor_advances'), self.party('')), (0, 0))
+
+    def test_party_ledger_drops_a_payment_whose_entry_was_deleted(self):
+        bill = self.new_bill(1000, 'Cement Co')
+        first = self.pay(bill, 300)
+        self.pay(bill, 200, '2026-11-03')
+        self.assertEqual(self.party('Cement Co'), 500)
+        self.assertEqual(self.call('DELETE', '/api/expense/' + first['expense_id'])[0], 200)
+        self.assertEqual((self.gl('trade_payables'), self.payables_total(), self.party('Cement Co')), (800, 800, 800))
+        self.ok('POST', f'/api/payables/unlink?ledger={self.lid}', {
+            'op_id': self.op(), 'bill_id': bill, 'settlement_id': first['settlement_id'], 'reason': 'entry deleted'})
+        self.assertEqual((self.gl('trade_payables'), self.party('Cement Co')), (800, 800))
 
 if __name__ == '__main__':
     unittest.main()
