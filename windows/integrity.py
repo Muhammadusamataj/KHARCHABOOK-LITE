@@ -127,7 +127,8 @@ def check(c):
             own = idx.exact(kind, d['id'])
             if not own:
                 continue
-            _compare(problems, f'{kind}:{d["id"]}', label, idx, own + idx.prefixed(undo, d['id']), own[0], bool(d['active']), d['amount'])
+            extra = idx.prefixed('settlement_relink', d['id']) if kind == 'settlement' else []
+            _compare(problems, f'{kind}:{d["id"]}', label, idx, own + idx.prefixed(undo, d['id']) + extra, own[0], bool(d['active']), d['amount'])
 
     if _has_table(c, 'advances'):
         for d in c.execute('SELECT id,description,amount FROM advances'):
@@ -178,3 +179,43 @@ def describe(problems, limit=3):
     if len(items) > limit:
         text += f' and {len(items) - limit} more'
     return text
+
+
+# --- change watch: run the check only when a change touches money records -------------------------
+# Temporary triggers (this connection only, never stored in the book) note that a money table changed.
+WATCHED = ('journals', 'journal_lines', 'payable_bills', 'payable_settlements', 'receivable_invoices',
+           'receivable_receipts', 'credit_notes', 'cash_bank_transfers', 'advances', 'opening_balances')
+
+
+def watch(c):
+    """Install per-connection temporary triggers that mark money changes. Safe on books without the tables."""
+    names = {r[0] for r in c.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
+    c.execute('CREATE TEMP TABLE IF NOT EXISTS kb_money_touched(x INTEGER)')
+    for table in WATCHED:
+        if table not in names:
+            continue
+        for op in ('INSERT', 'UPDATE', 'DELETE'):
+            c.execute(f'CREATE TEMP TRIGGER IF NOT EXISTS kb_watch_{table}_{op.lower()} AFTER {op} ON main.{table} '
+                      'BEGIN INSERT INTO kb_money_touched VALUES (1); END')
+    if 'expenses' in names:
+        # adding or removing a register entry matters only when it is a bill payment or an advance
+        link = [f"EXISTS (SELECT 1 FROM main.{t} WHERE expense_id={{row}}.id)" for t in ('payable_settlements', 'advances') if t in names]
+        for op, row in (('INSERT', 'NEW'), ('DELETE', 'OLD')):
+            when = (' WHEN ' + ' OR '.join(x.format(row=row) for x in link)) if link else ''
+            if link:
+                c.execute(f'CREATE TEMP TRIGGER IF NOT EXISTS kb_watch_expenses_{op.lower()} AFTER {op} ON main.expenses{when} '
+                          'BEGIN INSERT INTO kb_money_touched VALUES (1); END')
+
+
+def touched(c):
+    try:
+        return bool(c.execute('SELECT 1 FROM temp.kb_money_touched LIMIT 1').fetchone())
+    except Exception:
+        return True     # no watch installed: be safe and check
+
+
+def clear(c):
+    try:
+        c.execute('DELETE FROM temp.kb_money_touched')
+    except Exception:
+        pass

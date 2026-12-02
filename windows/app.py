@@ -116,7 +116,8 @@ def record_change():
 def connection():
  c=store.connect(DB)
  if PROTECT_CHANGES:c.after_commit=record_change
- if getattr(BOOKS_GUARD,'baseline',None) is not None:c.before_commit=books_guard_check
+ if getattr(BOOKS_GUARD,'active',False):
+  integrity.watch(c);c.before_commit=books_guard_check
  return c
 
 # --- Books self-check (integrity.py): a change that would make any bill, payment, invoice, credit,
@@ -127,13 +128,19 @@ BOOKS_GUARD_OFF=os.environ.get('KHARCHABOOK_BOOKS_GUARD')=='0'   # emergency swi
 BOOKS_GUARD_SKIP=('/api/restore','/api/backup','/api/backups','/api/sample','/api/ai/','/api/update','/api/rollback','/api/settings',
                   '/api/prefs','/api/window','/api/client-error','/api/login','/api/logout','/api/lan','/api/local-state','/api/branding')
 def books_guard_check(c):
+ # Runs inside the open transaction, just before it commits. Cheap unless money records changed.
+ if not integrity.touched(c):return
  after=integrity.check(c)
- new=integrity.new_problems(BOOKS_GUARD.baseline,after)
- if new:
-  log('books check refused a change: '+json.dumps(new,default=str)[:2000])
-  raise store.Invalid('Nothing was saved. This change would make the accounts disagree: '+integrity.describe(new)+
-                      ". Use that document's own Edit, Archive or Unlink action instead.")
- BOOKS_GUARD.baseline=after
+ if after:
+  # Something disagrees: compare with the last committed state (another connection still sees it in WAL mode)
+  # so a difference that was already in the book never blocks; only a new or changed one does.
+  with closing(store.connect(DB)) as c0:before=integrity.check(c0)
+  new=integrity.new_problems(before,after)
+  if new:
+   log('books check refused a change: '+json.dumps(new,default=str)[:2000])
+   raise store.Invalid('Nothing was saved. This change would make the accounts disagree: '+integrity.describe(new)+
+                       ". Use that document's own Edit, Archive or Unlink action instead.")
+ integrity.clear(c)
 
 # ---------------------------------------------------------------------------
 # settings (per-computer) — thread-safe, atomic writes
@@ -475,12 +482,11 @@ class Handler(BaseHTTPRequestHandler):
    fn=getattr(self,f'{method}_routes')
    if method in ('POST','PUT','DELETE'):
     with MUTATION_LOCK:
-     if not BOOKS_GUARD_OFF and not SAFE_MODE and not p.startswith(BOOKS_GUARD_SKIP):
-      with closing(store.connect(DB)) as c0:BOOKS_GUARD.baseline=integrity.check(c0)
+     BOOKS_GUARD.active=not BOOKS_GUARD_OFF and not SAFE_MODE and not p.startswith(BOOKS_GUARD_SKIP)
      if PROTECT_CHANGES and not SAFE_MODE and method=='DELETE' and p.startswith(('/api/expense/','/api/ledger/','/api/project-file/')):
       flush_change_recovery();safety_backup('deletion')
      try:r=fn(p,q)
-     finally:BOOKS_GUARD.baseline=None
+     finally:BOOKS_GUARD.active=False
    elif p.startswith(('/api/accounting/','/api/payables','/api/receivables','/api/cashbank','/api/bankrecon','/api/credits')) or (p.startswith('/api/expense/') and p.endswith('/insight')):
     with MUTATION_LOCK:r=fn(p,q)   # these reads can write derived rows; never alongside a save
    else:r=fn(p,q)
@@ -1198,7 +1204,7 @@ class Handler(BaseHTTPRequestHandler):
   if m:
    if self.remote:   # a phone may undo only its own entry batches, never an import, merge or register change
     with connection() as c:rows=c.execute("SELECT DISTINCT entity,ifnull(source,'') FROM history WHERE batch=?",(m.group(1),)).fetchall()
-    if not rows or any(e!='expense' or s!=self.source() for e,s in rows):raise store.Invalid('Undo this on the main computer.')
+    if not rows or any(e not in ('expense','batch') or s!=self.source() for e,s in rows):raise store.Invalid('Undo this on the main computer.')
    if PROTECT_CHANGES and not SAFE_MODE:safety_backup('batch-undo')   # an undo can remove many entries at once
    with connection() as c:
     c.execute('BEGIN IMMEDIATE');n=store.undo_batch(c,m.group(1),self.source())

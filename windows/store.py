@@ -733,6 +733,12 @@ def _insert_raw_expense(c,x):
   (x['id'],x['ledger_id'],x['date'],x.get('voucher') or '',x['description'],x.get('category') or FALLBACK_CATEGORY,x.get('subcategory') or '',x.get('qty') or 1,x.get('rate'),x.get('unit') or '',x['amount'],x.get('direction') or 'expense',x.get('created_at'),x.get('updated_at')))
  save_note(c,x['id'],x.get('note') or '')
 
+def _relink_payment(c,eid,source):
+ """Deleting a bill-payment entry compensated its posting but kept the link; bringing it back re-posts it."""
+ if c.execute("SELECT 1 FROM sqlite_master WHERE name='payable_settlements'").fetchone()     and c.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL',(eid,)).fetchone():
+  import accounting
+  accounting.relink_settlements(c,eid,source)
+
 def restore_history(c,hid,source='desktop'):
  """Undo one history record: bring back a deleted entry/register, or revert an edit."""
  h=c.execute('SELECT * FROM history WHERE id=?',(hid,)).fetchone()
@@ -742,6 +748,7 @@ def restore_history(c,hid,source='desktop'):
   if get_expense(c,h['entity_id']):raise Invalid('This entry is already back in its register.')
   if not get_ledger(c,before['ledger_id']):raise Invalid('Restore its register first.')
   _insert_raw_expense(c,before)
+  _relink_payment(c,before['id'],source)
   hist(c,'restore','expense',before['id'],before['ledger_id'],exp_summary(before)+' — restored',after=before,source=source)
   return {'ledger_id':before['ledger_id'],'id':before['id']}
  if h['action']=='delete' and h['entity']=='ledger':
@@ -802,6 +809,7 @@ def undo_batch(c,batch,source='desktop'):
    before=json.loads(h['before'])
    if not get_expense(c,h['entity_id']):
     _insert_raw_expense(c,before)
+    _relink_payment(c,before['id'],source)
     hist(c,'restore','expense',before['id'],before['ledger_id'],exp_summary(before)+' — bulk deletion undone',after=before,source=source);n+=1
   elif h['entity']=='expense' and h['action']=='create':
    if delete_expense(c,h['entity_id'],source=source):n+=1

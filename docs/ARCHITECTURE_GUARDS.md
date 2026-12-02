@@ -12,19 +12,28 @@ active; nothing once archived, reversed or unlinked), and that posting must carr
 amount. Every journal balances. One register entry is at most one of "bill payment" or
 "contractor advance", and neither once deleted.
 
-`app.py` runs `integrity.check()` before each change (POST/PUT/DELETE) and again inside the
-change's own transaction just before it commits (`store.Conn.before_commit`). A change that adds a
-new difference, or changes an existing one, is rolled back with "Nothing was saved ...". Old
-differences already in a book never block unrelated work; `GET /api/accounting/books-check`
-lists them. Emergency switch: environment `KHARCHABOOK_BOOKS_GUARD=0` (never in normal use).
-New money document? Add it to `integrity.check()` and to `tests/test_books_guard.py`.
+During each change (POST/PUT/DELETE), `app.py` installs temporary per-connection triggers that note
+when a money table is touched (`integrity.watch`). Just before the change commits
+(`store.Conn.before_commit`), and only if money records changed, `integrity.check()` runs inside the
+open transaction. If it finds a difference, it compares with the last committed state (read through a
+second connection) and rolls the change back only when the difference is new or changed, with
+"Nothing was saved ...". Plain register entries and other non-money saves are not checked, and a
+clean book needs a single scan. Old differences already in a book never block unrelated work;
+`GET /api/accounting/books-check` lists them. Emergency switch: environment
+`KHARCHABOOK_BOOKS_GUARD=0` (never in normal use). New money document? Add it to
+`integrity.check()`, to `integrity.WATCHED` and to `tests/test_books_guard.py`.
+
+Fixed together with the guard (found by the 2026-12-02 review): restoring a deleted bill-payment entry
+(History or bulk-delete undo) re-posts its payment (`accounting.relink_settlements`); the first posting
+of documents from before accounting existed now also posts an archived bill's archive and a dropped
+payment's compensation; repeated compensations in the same second get distinct identities.
 
 ## 2. Phone access is deny-by-default (`windows/phone_access.py`)
 A signed-in phone browser may use only the routes in `REMOTE_ROUTES`; everything else answers
 "This can only be done on the main computer". A new route is computer-only until someone adds it
 on purpose. `tests/test_phone_routes.py` reads every real route and fails if the table names one
-that does not exist. A phone may undo only its own entry batches; every batch undo first makes a
-safety copy.
+that does not exist. A phone may undo only its own entry and bulk-delete batches (never an import,
+merge or register change); every batch undo first makes a safety copy.
 
 ## 3. One command runs every check (`tools/checks/check_all.py`)
 `python tools/checks/check_all.py` (quick) or `--full` (adds every Windows browser test and the

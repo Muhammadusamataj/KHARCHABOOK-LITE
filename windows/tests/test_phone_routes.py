@@ -122,6 +122,14 @@ class PhoneListener(unittest.TestCase):
         st, r, _ = self.phone('POST', f'/api/batch/{b["batch"]}/undo', {})
         self.assertEqual((st, r.get('removed')), (200, 2), r)
         self.assertGreater(self.safety_copies(), before, 'batch undo must make a safety copy first')
+        # the phone's own bulk delete can be undone from the phone (review 2026-12-02)
+        eid = self.phone('POST', '/api/expenses', {'ledger_id': self.lid, 'date': '2026-11-03', 'description': 'Tiles', 'amount': 900})[1]['id']
+        st, pv, _ = self.phone('POST', '/api/expenses/delete-preview', {'ledger_id': self.lid, 'ids': [eid]})
+        self.assertEqual(st, 200, pv)
+        st, dr, _ = self.phone('POST', '/api/expenses/delete-selected', {'token': pv['token'], 'count': pv['count'], 'confirmation': 'delete-selected'})
+        self.assertEqual(st, 200, dr)
+        st, r, _ = self.phone('POST', f'/api/batch/{dr["batch"]}/undo', {})
+        self.assertEqual((st, r.get('removed')), (200, 1), r)
         # a computer import into a NEW register: the phone must not be able to undo it (it would delete the register)
         csv = self.pc.home / 'in.csv'
         csv.write_text('Date,Description,Amount\n2026-11-01,Cement,1000\n2026-11-02,Sand,2000\n', encoding='utf-8')
