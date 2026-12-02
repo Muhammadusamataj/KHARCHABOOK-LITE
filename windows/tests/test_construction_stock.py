@@ -396,7 +396,7 @@ class ConstructionStock(unittest.TestCase):
             store.set_meta(c, 'construction_stock:expense:' + operation, {'id': eid, 'request': expense})
             original = store.get_expense(c, eid)
         upgraded = store.migrate(legacy, self.pc.home / 'safety')
-        self.assertEqual((upgraded['from'], upgraded['to']), (12, 13))
+        self.assertEqual((upgraded['from'], upgraded['to']), (12, store.SCHEMA_VERSION))
         with store.connect(upgraded['backup']) as c:
             self.assertEqual(c.execute('PRAGMA user_version').fetchone()[0], 12)
             self.assertEqual(store.get_expense(c, eid), original)

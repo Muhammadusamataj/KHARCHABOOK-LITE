@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=13
+SCHEMA_VERSION=14
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -148,6 +148,9 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<13:
     import construction_stock
     construction_stock.migrate(c)
+   if v<14:
+    import construction_stock
+    construction_stock.protect_linked_expenses(c)   # stage costs follow edits of their entries
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -353,22 +356,22 @@ def migrate_v12(c):
             " digest TEXT NOT NULL, result TEXT NOT NULL)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_bank_recon_operations_subject ON bank_recon_operations(subject_id)")
 
-LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
-LEGACY_ROW_DIGESTS={'plot883': '9da377735eb81f6db4f7482b7baf53026bce86885ad9f929e00df274ac91552e', 'home2026': '95e1551fa118c7dfdc9557d75ce91b85d79396ef7163a48c58d2ef1c669d87ee'}
-
-def _legacy_digest(value):
- return hashlib.sha256(repr(value).encode()).hexdigest()
-
-def untouched_legacy_seed(c):
- ids=[r[0] for r in c.execute('SELECT id FROM ledgers')]
- if sorted(ids)!=['home2026','plot883']:return False
- for lid,expected in LEGACY_REGISTER_DIGESTS.items():
-  r=c.execute('SELECT name,type,address,opening FROM ledgers WHERE id=?',(lid,)).fetchone()
-  if _legacy_digest(tuple(r))!=expected:return False
-  got=sorted((x['date'],x['voucher'] or '',x['description'],x['amount'],x['category'],float(x['qty'] or 1)) for x in c.execute('SELECT * FROM expenses WHERE ledger_id=?',(lid,)))
-  if _legacy_digest(got)!=LEGACY_ROW_DIGESTS[lid]:return False
- return True
-
+LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
+LEGACY_ROW_DIGESTS={'plot883': '9da377735eb81f6db4f7482b7baf53026bce86885ad9f929e00df274ac91552e', 'home2026': '95e1551fa118c7dfdc9557d75ce91b85d79396ef7163a48c58d2ef1c669d87ee'}
+
+def _legacy_digest(value):
+ return hashlib.sha256(repr(value).encode()).hexdigest()
+
+def untouched_legacy_seed(c):
+ ids=[r[0] for r in c.execute('SELECT id FROM ledgers')]
+ if sorted(ids)!=['home2026','plot883']:return False
+ for lid,expected in LEGACY_REGISTER_DIGESTS.items():
+  r=c.execute('SELECT name,type,address,opening FROM ledgers WHERE id=?',(lid,)).fetchone()
+  if _legacy_digest(tuple(r))!=expected:return False
+  got=sorted((x['date'],x['voucher'] or '',x['description'],x['amount'],x['category'],float(x['qty'] or 1)) for x in c.execute('SELECT * FROM expenses WHERE ledger_id=?',(lid,)))
+  if _legacy_digest(got)!=LEGACY_ROW_DIGESTS[lid]:return False
+ return True
+
 def integrity(db):
  c=connect(db)
  try:
@@ -636,11 +639,14 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if not led:raise Invalid('Register not found.')
  keep=(before['category'],before.get('subcategory') or '')
  import construction_stock
- if construction_stock.protects_expense(c,before['ledger_id'],eid) and (
+ stage_linked=construction_stock.protects_expense(c,before['ledger_id'],eid)
+ if stage_linked and construction_stock.booked_expense(c,before['ledger_id'],eid) and (
      discount!=before.get('discount') or basis!=before.get('rate_basis')
-     or bool(data.get('plot_acquisition',before['plot_acquisition']))!=before['plot_acquisition']
-     or any(x[k]!=before[k] for k in ('date','ledger_id','qty','unit','rate','amount','direction'))):
-  raise Invalid('This expense is linked to construction stock or stage costing. Its purchase facts cannot be edited directly.')
+     or any(x[k]!=before[k] for k in ('date','qty','unit','rate','amount'))):
+  raise Invalid('This purchase is booked into construction stock. Correct the booking in Construction stock; its amount, date and quantity cannot be changed from the register.')
+ if stage_linked and (x['ledger_id']!=before['ledger_id'] or x['direction']!=before['direction']
+     or bool(data.get('plot_acquisition',before['plot_acquisition']))!=before['plot_acquisition']):
+  raise Invalid('This expense supplies a construction stage cost, so it cannot be moved to another register, changed to income or marked as plot purchase. Its amount, date and quantity can be edited.')
  x['category'],x['subcategory']=resolve_category(c,led['type'],x['category'],x['subcategory'],source,keep=keep)
  c.execute('UPDATE expenses SET ledger_id=?,date=?,voucher=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,updated_at=? WHERE id=?',(x['ledger_id'],x['date'],x['voucher'],x['description'],x['category'],x['subcategory'],x['qty'],x['rate'],x['unit'],x['amount'],x['direction'],now(),eid))
  selected=led['type']=='plot' and (data.get('plot_acquisition',before['plot_acquisition']) is True)
@@ -650,6 +656,7 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if basis!=before.get('rate_basis'):set_meta(c,RATE_BASIS_PREFIX+eid,basis)
  save_note(c,eid,x['note'])
  after=get_expense(c,eid)
+ if stage_linked:construction_stock.follow_expense_edit(c,before['ledger_id'],eid,before,after,source=source)
  norm_=lambda x,k:x.get(k) if k in('qty','rate','amount') else (x.get(k) or '')
  changed=[k for k in('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','ledger_id','plot_acquisition','discount','supplier','rate_basis','note') if norm_(before,k)!=norm_(after,k)]
  if changed:hist(c,'update','expense',eid,x['ledger_id'],exp_summary(after)+' — changed '+', '.join(changed),before=before,after=after,batch=batch,source=source)
@@ -888,14 +895,14 @@ def history_list(c,ledger_id=None,limit=200,before_id=None):
 # ---------------------------------------------------------------------------
 # sample data (only ever on request, always flagged)
 # ---------------------------------------------------------------------------
-def load_sample(c,source='desktop'):
- if get_ledger(c,'sample-plot'):return
- add_ledger(c,{'name':'Sample · Plot No. 101','type':'plot','address':'Example project — not real data','opening':150000},source,lid='sample-plot',is_sample=1)
- add_ledger(c,{'name':'Sample · Home Expenses','type':'general','address':'Example household — not real data','opening':0},source,lid='sample-home',is_sample=1)
- for lid,desc,amount in (('sample-plot','Example gravel',1200),('sample-home','Example groceries',500)):
-  add_expense(c,{'ledger_id':lid,'date':datetime.date.today().isoformat(),'description':desc,'amount':amount},source,record=False)
-
-
+def load_sample(c,source='desktop'):
+ if get_ledger(c,'sample-plot'):return
+ add_ledger(c,{'name':'Sample · Plot No. 101','type':'plot','address':'Example project — not real data','opening':150000},source,lid='sample-plot',is_sample=1)
+ add_ledger(c,{'name':'Sample · Home Expenses','type':'general','address':'Example household — not real data','opening':0},source,lid='sample-home',is_sample=1)
+ for lid,desc,amount in (('sample-plot','Example gravel',1200),('sample-home','Example groceries',500)):
+  add_expense(c,{'ledger_id':lid,'date':datetime.date.today().isoformat(),'description':desc,'amount':amount},source,record=False)
+
+
 def remove_samples(c,source='desktop'):
  n=0
  for r in c.execute('SELECT id FROM ledgers WHERE is_sample>0').fetchall():

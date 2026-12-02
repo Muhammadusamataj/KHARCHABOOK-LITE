@@ -217,6 +217,31 @@ LINKS = {
 }
 
 
+def protect_linked_expenses(c):
+    """Database guard for register entries that supply construction costs (data v14).
+
+    A stock booking keeps all its purchase facts. A stage cost follows its entry's amount, date and
+    quantity (follow_expense_edit), so only moving the entry to another register or changing it to
+    income is refused there. Data v13 refused every purchase-fact edit of both.
+    """
+    c.execute('DROP TRIGGER IF EXISTS protect_construction_expenses')
+    booked = ('ledger_id', 'amount', 'date', 'qty', 'rate', 'unit', 'direction')
+    c.execute(f"""CREATE TRIGGER IF NOT EXISTS protect_construction_booked_expenses
+        BEFORE UPDATE OF {','.join(booked)} ON expenses
+        WHEN ({' OR '.join(f'OLD.{f} IS NOT NEW.{f}' for f in booked)})
+            AND EXISTS (SELECT 1 FROM construction_orders WHERE expense_id=OLD.id)
+        BEGIN SELECT RAISE(ABORT, 'This purchase is linked to construction costing'); END""")
+    c.execute("""CREATE TRIGGER IF NOT EXISTS protect_construction_stage_expenses
+        BEFORE UPDATE OF ledger_id,direction ON expenses
+        WHEN (OLD.ledger_id IS NOT NEW.ledger_id OR OLD.direction IS NOT NEW.direction)
+            AND EXISTS (SELECT 1 FROM construction_work WHERE expense_id=OLD.id)
+        BEGIN SELECT RAISE(ABORT, 'This purchase is linked to construction costing'); END""")
+
+
+def booked_expense(c, lid, eid):
+    return bool(c.execute('SELECT 1 FROM construction_orders WHERE expense_id=? AND ledger_id=?', (eid, lid)).fetchone())
+
+
 def migrate(c):
     """Migrate the development prototype, preserving IDs and same-day insertion order."""
     for name, links in TABLES.items():
@@ -237,8 +262,8 @@ def migrate(c):
     c.execute("""CREATE TABLE IF NOT EXISTS construction_operations (
         id TEXT PRIMARY KEY NOT NULL, ledger_id TEXT NOT NULL REFERENCES ledgers(id),
         fingerprint TEXT NOT NULL, expense_id TEXT REFERENCES expenses(id), expense_request TEXT)""")
+    protect_linked_expenses(c)
     for table, link, fields in (
-        ('expenses', 'expense_id', ('ledger_id', 'amount', 'date', 'qty', 'rate', 'unit', 'direction')),
         ('payable_bills', 'bill_id', ('ledger_id', 'amount', 'invoice_date', 'archived_at')),
     ):
         changed = ' OR '.join(f'OLD.{field} IS NOT NEW.{field}' for field in fields)
@@ -541,6 +566,51 @@ def _linked_expense(c, lid, eid):
 
 def protects_expense(c, lid, eid):
     return _has_link(c, lid, 'expense_id', eid)
+
+
+def follow_expense_edit(c, lid, eid, before, after, source='desktop'):
+    """A register entry that supplies a stage cost was edited: keep that stage cost in step.
+
+    The stage line takes the entry's new amount (less any freight recorded inside it), its new
+    date when it carried the entry's date, and its new quantity when it carried the entry's
+    quantity. A stock booking or a completed stage cannot follow silently, so those refuse.
+    """
+    if all(before.get(k) == after.get(k) for k in ('amount', 'date', 'qty', 'unit')):
+        return
+    data = _project(c, lid)
+    if any(row.get('expense_id') == eid for row in data['orders']):
+        raise store.Invalid('This purchase is booked into construction stock. Correct the booking in Construction '
+                            'stock; its amount, date and quantity cannot be changed from the register.')
+    rows = [row for row in data['work'] if row.get('expense_id') == eid]
+    closed = _completion(data)
+    changed = []
+    for row in rows:
+        if closed.get(_stage_key(row), {}).get('kind') == 'stage_complete':
+            raise store.Invalid(f'{row["stage"]} › {row["substage"]} is marked complete. Reopen it in Construction '
+                                'stock before changing the amount, date or quantity of its expenses.')
+        freight = row.get('freight') or 0
+        if after['amount'] < freight:
+            raise store.Invalid(f'This expense includes Rs {freight:,} freight in its stage cost, '
+                                'so its amount cannot be less than that.')
+        new = {**row, 'cost': after['amount'], 'base_cost': after['amount'] - freight}
+        if row.get('date') == before['date'] and after['date'] != before['date']:
+            new['date'] = after['date']
+        same_unit = row['kind'] == 'direct' or (row.get('unit') or '') == (before.get('unit') or '')
+        if (row.get('quantity') not in (None, '') and before.get('qty') and after.get('qty') and same_unit
+                and _qty(row['quantity']) == _qty(before['qty']) and _qty(after['qty']) != _qty(before['qty'])):
+            new['quantity'] = format(_qty(after['qty']).normalize(), 'f')
+            if row['kind'] != 'direct' and after.get('unit'):
+                new['unit'] = after['unit']
+        if new != row:
+            changed.append((row, new))
+    if not changed:
+        return
+    for row, new in changed:
+        data['work'][data['work'].index(row)] = new
+    _save(c, lid, {'work': [new for _, new in changed]})
+    store.hist(c, 'construction.follow_expense', 'construction', eid, lid,
+               'Stage cost updated with its edited expense', before={'work': [row for row, _ in changed]},
+               after={'work': [new for _, new in changed]}, source=source)
 
 
 def protects_bill(c, lid, bill_id):
