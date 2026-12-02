@@ -1958,14 +1958,15 @@ class Handler(BaseHTTPRequestHandler):
    UPD.update(state='error',error='The downloaded installer changed, so it was discarded.');staged.unlink(missing_ok=True)
    raise store.Invalid(UPD['error'])
   if not (FROZEN and os.name=='nt'):raise store.Invalid('Updates can only be installed in the installed Windows app.')
+  try:script,env=updates.write_update_script(staged,INSTALL_DIR,UPDATE_RESULT,rel['version'])
+  except updates.UpdateError as e:raise store.Invalid(str(e))
   safety=safety_backup(f"update to {rel['version']}")      # verified pre-update backup
   UPDATE_PENDING.write_text(json.dumps({'from':VERSION,'to':rel['version'],'at':store.now(),'safety':safety}))
   UPDATE_RESULT.unlink(missing_ok=True)
-  script=updates.write_update_script(staged,INSTALL_DIR,UPDATE_RESULT,rel['version'])
   log(f"installing update {rel['version']} (safety copy {safety})")
   self.send(200,{'ok':True,'version':rel['version']})
   stop_lan()
-  subprocess.Popen(['cmd','/c',str(script)],creationflags=0x08000000|0x00000008,close_fds=True)
+  subprocess.Popen(updates.helper_command(script),env=env,creationflags=0x08000000|0x00000008,close_fds=True)
   threading.Timer(0.6,lambda:(shutdown_quick(),os._exit(0))).start()
 
  def rollback(self):
@@ -1974,14 +1975,14 @@ class Handler(BaseHTTPRequestHandler):
   if st['rollback_incompatible']:
    raise store.Invalid('The previous app cannot open data format 13. The verified pre-upgrade backup is kept in Safety.')
   if not st['can_rollback']:raise store.Invalid('There is no previous version to go back to.')
-  safety=safety_backup('rollback to previous version')
-  script=Path(tempfile.gettempdir())/f'kharchabook-rollback-{uuid.uuid4().hex[:6]}.cmd'
-  script.write_text(rollback_script(INSTALL_DIR,st['previous']),encoding='utf-8')
-  log(f'rollback requested; safety copy {safety}')
-  log(f'rollback to {st["previous"]} requested')
+  try:script,env=write_rollback_script(INSTALL_DIR,st['previous'])
+  except updates.UpdateError as e:raise store.Invalid(str(e))
+  safety=safety_backup('rollback to previous version')   # verified copy of the data before the program changes
+  log(f'rollback to {st["previous"]} requested; safety copy {safety}')
   self.send(200,{'ok':True,'previous':st['previous']})
-  subprocess.Popen(['cmd','/c',str(script)],creationflags=0x08000000|0x00000008,close_fds=True)
-  threading.Timer(0.5,lambda:os._exit(0)).start()
+  stop_lan()
+  subprocess.Popen(updates.helper_command(script),env=env,creationflags=0x08000000|0x00000008,close_fds=True)
+  threading.Timer(0.5,lambda:(shutdown_quick(),os._exit(0))).start()
 
  def review_manual_expenses(self,c,data,payloads,exclude='',batch=False):
   # The older API saves as before. The current entry forms request a before-save review.
@@ -2149,40 +2150,58 @@ class Handler(BaseHTTPRequestHandler):
 # ---------------------------------------------------------------------------
 # OS helpers
 # ---------------------------------------------------------------------------
-def rollback_script(inst,prev_version):
- inst=str(inst)
- return f'''@echo off
+# H4: the rollback helper. It waits until KharchaBook has exited, then swaps the previous version in one checked
+# step at a time. If a step fails (a file still open, antivirus), the steps already done are undone in reverse
+# order and the current version is started again: the install folder is never left half old and half new, and
+# the previous copy is kept for another attempt. Paths come from the environment (see updates.helper_env), so a
+# non-ASCII install folder works (M10). Folders are only removed with /s after a fully successful swap.
+ROLLBACK_SCRIPT=r'''@echo off
 setlocal
-set "INST={inst}"
+set "INST=%KB_INST%"
+if exist "%INST%\_rb" rmdir "%INST%\_rb" >nul 2>&1
+if exist "%INST%\_rb" goto restart
+mkdir "%INST%\_rb"
 set n=0
 :wait
-ping -n 2 127.0.0.1 >nul
 set /a n+=1
-if %n% gtr 60 goto done
-if exist "%INST%\\_rb" rmdir /s /q "%INST%\\_rb"
-mkdir "%INST%\\_rb"
-move "%INST%\\KharchaBook.exe" "%INST%\\_rb\\KharchaBook.exe" >nul 2>&1
-if errorlevel 1 goto restore
-move "%INST%\\_internal" "%INST%\\_rb\\_internal" >nul 2>&1
-if errorlevel 1 goto restore
-move "%INST%\\previous\\_internal" "%INST%\\_internal" >nul
-if errorlevel 1 goto restore
-move "%INST%\\previous\\KharchaBook.exe" "%INST%\\KharchaBook.exe" >nul
-if errorlevel 1 goto restore
-if exist "%INST%\\previous\\version.txt" copy /y "%INST%\\previous\\version.txt" "%INST%\\version.txt" >nul 2>&1
-reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\KharchaBookLite" /v DisplayVersion /d "{prev_version}" /f >nul 2>&1
-start "" "%INST%\\KharchaBook.exe"
-rmdir /s /q "%INST%\\previous"
-rmdir /s /q "%INST%\\_rb"
+if %n% gtr 60 goto giveup
+ping -n 2 127.0.0.1 >nul
+move "%INST%\KharchaBook.exe" "%INST%\_rb\KharchaBook.exe" >nul 2>&1
+if exist "%INST%\KharchaBook.exe" goto wait
+move "%INST%\_internal" "%INST%\_rb\_internal" >nul 2>&1
+if exist "%INST%\_internal" goto undo1
+move "%INST%\previous\_internal" "%INST%\_internal" >nul 2>&1
+if not exist "%INST%\_internal" goto undo2
+move "%INST%\previous\KharchaBook.exe" "%INST%\KharchaBook.exe" >nul 2>&1
+if not exist "%INST%\KharchaBook.exe" goto undo3
+if exist "%INST%\previous\version.txt" copy /y "%INST%\previous\version.txt" "%INST%\version.txt" >nul 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KharchaBookLite" /v DisplayVersion /d "%KB_PREV_VERSION%" /f >nul 2>&1
+start "" "%INST%\KharchaBook.exe"
+rmdir /s /q "%INST%\previous"
+rmdir /s /q "%INST%\_rb"
 goto done
-:restore
-move "%INST%\\_rb\\KharchaBook.exe" "%INST%\\KharchaBook.exe" >nul 2>&1
-move "%INST%\\_rb\\_internal" "%INST%\\_internal" >nul 2>&1
-rmdir /s /q "%INST%\\_rb"
-:: previous is kept for another attempt
+:undo3
+if not exist "%INST%\previous\_internal" move "%INST%\_internal" "%INST%\previous\_internal" >nul 2>&1
+:undo2
+if not exist "%INST%\_internal" move "%INST%\_rb\_internal" "%INST%\_internal" >nul 2>&1
+:undo1
+if not exist "%INST%\KharchaBook.exe" move "%INST%\_rb\KharchaBook.exe" "%INST%\KharchaBook.exe" >nul 2>&1
+rmdir "%INST%\_rb" >nul 2>&1
+if exist "%INST%\_rb" goto done
+goto restart
+:giveup
+rem KharchaBook.exe stayed in use for a minute: nothing was changed; open the current version again
+rmdir "%INST%\_rb" >nul 2>&1
+:restart
+start "" "%INST%\KharchaBook.exe"
 :done
 endlocal
 '''
+def write_rollback_script(inst,prev_version):
+ """Returns (script, env) for the rollback helper; start it with updates.helper_command(script)."""
+ script=Path(tempfile.gettempdir())/f'kharchabook-rollback-{uuid.uuid4().hex[:6]}.cmd'
+ script.write_text(ROLLBACK_SCRIPT,encoding='ascii',newline='\r\n')
+ return script,updates.helper_env(KB_INST=inst,KB_PREV_VERSION=prev_version)
 
 # ---------------------------------------------------------------------------
 # servers + desktop shell
@@ -2326,27 +2345,31 @@ def check_updates(manual=False):
   man=updates.verify_manifest(data,sig)
   rel=updates.select_release(man,cfg['channel'],VERSION,store.SCHEMA_VERSION,cfg.get('last_sequence',0))
   update_settings(lambda s:s.setdefault('updates',{}).update(last_sequence=max(int(cfg.get('last_sequence') or 0),man['sequence']),last_check=store.now()))
-  UPD.update(state='available' if rel else 'uptodate',release=rel,checked_at=store.now(),progress=0,staged=None)
+  UPD.update(state='available' if rel else 'uptodate',release=rel,checked_at=store.now(),progress=0,staged=None,download_tries=0)
  except updates.UpdateError as e:
   UPD.update(state='error',error=str(e),checked_at=store.now());log('update check: '+str(e))
  except Exception as e:
   UPD.update(state='error',error='Update check failed: '+str(e)[:120],checked_at=store.now());log(f'update check: {e!r}')
 
+DOWNLOAD_TRIES=3   # H8: hourly retries of one release between two checks; the next daily check tries again
+def release_key(rel):return f"{(rel or {}).get('version')}|{(rel or {}).get('sha256')}"
 def download_update():
  rel=UPD.get('release')
  if not rel:return
- UPD.update(state='staging',progress=0,error=None,download_failed=False,failed_release=None)
+ tries=(int(UPD.get('download_tries') or 0) if UPD.get('failed_release')==release_key(rel) else 0)+1
+ UPD.update(state='staging',progress=0,error=None,download_failed=False)
  try:
   prov=updates.make_provider(update_cfg())
   def prog(done,total):UPD['progress']=int(done*100/(total or rel['size'] or 1))
   path=updates.stage(prov,rel,UPDATES_DIR,prog)
-  UPD.update(state='ready',staged=str(path),progress=100)
- except updates.UpdateError as e:UPD.update(state='error',error=str(e),download_failed=True,failed_release=(rel or {}).get('version'))
- except Exception as e:UPD.update(state='error',error='Download failed: '+str(e)[:120],download_failed=True,failed_release=(rel or {}).get('version'));log(f'update download: {e!r}')
+  UPD.update(state='ready',staged=str(path),progress=100,failed_release=None,download_tries=0)
+ except updates.UpdateError as e:UPD.update(state='error',error=str(e),download_failed=True,failed_release=release_key(rel),download_tries=tries)
+ except Exception as e:UPD.update(state='error',error='Download failed: '+str(e)[:120],download_failed=True,failed_release=release_key(rel),download_tries=tries);log(f'update download: {e!r}')
 
 def auto_update_step(now=None):
  """One pass of the background updater: check once a day, then (2.7.20) download a found update so it is
- ready to install. A failed download is retried on the next pass (hourly). Never installs."""
+ ready to install. Never installs. H8: a failed download never stops the daily check (a fixed release is
+ found there), and the same release is retried at most DOWNLOAD_TRIES times (hourly) until the next check."""
  cfg=update_cfg();now=now or datetime.datetime.now()
  if not cfg.get('auto_check',True):return
  try:
@@ -2354,7 +2377,9 @@ def auto_update_step(now=None):
  except Exception:last=None
  if UPD['state'] in('idle','uptodate','error') and (not last or (now-last).total_seconds()>int(cfg.get('check_interval') or 86400)):
   check_updates()
- if cfg.get('auto_download',True) and UPD.get('release') and (UPD['state']=='available' or (UPD['state']=='error' and UPD.get('download_failed') and UPD.get('failed_release') != UPD.get('release',{}).get('version'))):
+ rel=UPD.get('release')
+ retry=UPD['state']=='error' and UPD.get('download_failed') and (UPD.get('failed_release')!=release_key(rel) or int(UPD.get('download_tries') or 0)<DOWNLOAD_TRIES)
+ if cfg.get('auto_download',True) and rel and (UPD['state']=='available' or retry):
   download_update()
 
 def update_loop(stop):

@@ -29,6 +29,14 @@
 - Smart entry: "Bricks 5000 nos x 18000/1000" now also works out to Rs 90,000; "@ 250000 per 1000 kg" and "@ 15000/2 trolley" are no longer divided by 1000 or 2; and a size with a unit before the real quantity ("Marble 2x2 ft 100 sft @ 250") is no longer taken as the quantity.
 - Entry Preview: the unusual-amount note for a saved entry compares a kilogram entry only with kilogram entries, as the entry form does, so it no longer says "much lower" next to ton entries.
 - Ask AI (offline model): any amount the model writes in rupees that the app did not supply is now hidden, including small amounts and an amount at the end of a sentence ("Rs 999.").
+- Going back to the previous version is safer: the helper waits for KharchaBook to close, then swaps the program files one checked step at a time. If a file is still in use, every step already done is put back and the current version opens again, so the program folder is never left with the old program and the new program files mixed, and the previous version is kept for another try. A safety copy of the data is made first.
+- Installing an update or going back to the previous version now also works when the Windows user name or the program folder has letters such as ü or Urdu letters in it.
+- Automatic updates: after a download fails, the daily check for updates keeps running, so a corrected update from the publisher is found the next day. The same failed download is tried at most 3 times (once an hour) until that next check, instead of every hour forever.
+- Updates: a release candidate (rc) is now newer than a beta of the same version, so a beta tester moves from beta to rc and is never offered an older beta again.
+- AI models: the folder's model list can no longer point at a file outside the AI folder. Such an entry is ignored, so moving or deleting models never touches a file outside the folder.
+- AI models: "Use existing folder" checks every model file again and no longer shows a damaged copy as Ready because the copied list said so. Choosing another AI folder while a download, check or move is running is refused until it ends.
+- Phone sync: a receipt sent from the phone is attached only to an entry that phone recorded itself (or one it was allowed to edit and did edit). A computer entry, another phone's entry, or an entry the phone only sent a refused copy of gets a clear "can only be attached to an entry recorded on this phone" answer.
+
 
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance
 

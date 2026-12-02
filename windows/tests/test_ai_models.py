@@ -180,6 +180,53 @@ class AIModels(unittest.TestCase):
         self.assertTrue((folder / 's.gguf').is_file())
         self.assertEqual(m.delete('small'), ['s.gguf']); self.assertEqual(self.state(m, 'small')['state'], 'missing')
 
+    def test_h5_manifest_path_outside_the_folder_is_never_used_moved_or_deleted(self):
+        # Deep audit H5: the folder's own list (kharchabook-models.json) can be edited or copied from anywhere.
+        # A path in it that leaves the AI folder must never make a file Ready, be moved, or be deleted.
+        old = self.tmp / 'h5' / 'ai'; outside = self.tmp / 'h5' / 'victim.gguf'
+        m = self.mgr(); m.choose_folder(str(old))
+        outside.write_bytes(self.small)                                  # a valid model file OUTSIDE the AI folder
+        sha = hashlib.sha256(self.small).hexdigest()
+        man = ai_models.read_manifest(old)
+        man['files']['small'] = {'path': '../victim.gguf', 'size': len(self.small), 'sha256': sha}
+        ai_models.write_manifest(old, man)
+        self.assertEqual(self.state(m, 'small')['state'], 'missing', 'a file outside the AI folder is never Ready')
+        self.assertIsNone(m.model_path('small'))
+        (old / 'victim.gguf').write_bytes(self.small)                    # same name inside the folder
+        m.choose_folder(str(self.tmp / 'h5' / 'new'), 'move'); wait(m)
+        self.assertTrue(outside.is_file(), 'moving the AI folder never deletes a file outside it')
+        self.assertEqual(outside.read_bytes(), self.small)
+        for bad in ('C:/Windows/notepad.exe', '..', '.', '', 5, None):
+            ai_models.write_manifest(old, {'files': {'small': {'path': bad, 'size': 1, 'sha256': sha}, 'junk': 'x'}})
+            self.assertEqual(ai_models.read_manifest(old)['files'], {}, f'unsafe entry {bad!r} is dropped')
+
+    def test_h6_existing_folder_with_a_stale_list_does_not_keep_a_damaged_model_ready(self):
+        # Deep audit H6: a copied folder whose list says Ready, but the model file was damaged in the copy.
+        src = self.tmp / 'h6a'; m = self.mgr(); m.choose_folder(str(src)); m.download('small'); wait(m)
+        copy = self.tmp / 'h6b'; shutil.copytree(src, copy)
+        bad = bytearray(self.small); bad[200] ^= 1; (copy / 's.gguf').write_bytes(bad)
+        other = self.mgr(); other.choose_folder(str(copy), 'existing'); self.assertEqual(wait(other)['state'], 'done')
+        self.assertNotEqual(self.state(other, 'small')['state'], 'ready')
+        self.assertIsNone(other.model_path('small'))
+        self.assertNotIn('small', ai_models.read_manifest(copy)['files'])
+        self.assertTrue((copy / 's.gguf').is_file(), 'a damaged copy is not deleted')
+
+    def test_h7_folder_cannot_change_while_a_download_runs(self):
+        # Deep audit H7: choosing another AI folder during a download switched the saved folder anyway.
+        a = self.tmp / 'h7a'; b = self.tmp / 'h7b'; m = self.mgr(); m.choose_folder(str(a))
+        gate = threading.Event(); real = ai_models._sha256
+        def slow(*args, **kw):
+            gate.wait(10); return real(*args, **kw)
+        ai_models._sha256 = slow; self.addCleanup(setattr, ai_models, '_sha256', real)
+        (a / 's.gguf').write_bytes(self.small); m.choose_folder(str(a), 'existing')   # a check job is now running
+        for mode in ('new', 'existing', 'move'):
+            with self.assertRaisesRegex(ai_models.AIError, 'Wait for the current AI task'):
+                m.choose_folder(str(b), mode)
+        self.assertEqual(m.folder(), str(a), 'the saved AI folder did not change')
+        self.assertFalse(b.exists(), 'nothing was created in the other folder')
+        gate.set(); wait(m)
+        self.assertEqual(self.state(m, 'small')['state'], 'ready')
+
     def test_rule7_another_install_recognises_the_folder(self):
         folder = self.tmp / 'shared'; m = self.mgr(); m.choose_folder(str(folder)); m.download('medium'); wait(m)
         self.settings = {}                                              # a fresh install on another PC

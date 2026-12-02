@@ -394,6 +394,21 @@ class Sync(unittest.TestCase):
   op=self.p.create(self.plot,'With bill',1200);self.p.push([op])
   self.assertEqual(self.p.upload(op['expense']['id'],b'MZ'+bytes(500),'virus.jpg')[1]['reason'],'rejected')
   self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],0)
+ def test_receipt_only_attaches_to_an_entry_this_phone_recorded(self):
+  # H3: a refused or replayed create naming a computer entry must not make that entry the phone's own
+  pc=self.e.post('/api/expenses',{'ledger_id':self.plot,'date':'2026-11-05','description':'PC cement','amount':700})[1]['id']
+  self.assertEqual(self.p.upload(pc,jpeg())[1]['reason'],'not_owner')
+  clash={'op_id':uid(),'kind':'create','expense':{'id':pc,'ledger_id':self.plot,'date':'2026-11-05','description':'Other','amount':701}}
+  self.assertEqual(self.p.push([clash])[0]['status'],'conflict')
+  self.assertEqual(self.p.upload(pc,jpeg())[1]['reason'],'not_owner')
+  same={'op_id':uid(),'kind':'create','expense':{'id':pc,'ledger_id':self.plot,'date':'2026-11-05','description':'PC cement','amount':700}}
+  self.assertTrue(self.p.push([same])[0].get('already'))
+  self.assertEqual(self.p.upload(pc,jpeg())[1]['reason'],'not_owner')
+  other=Phone(self.e,'Other phone');self.assertEqual(other.pair()[0],200)
+  op=other.create(self.plot,'Other phone sand',300);self.assertEqual(other.push([op])[0]['status'],'ok')
+  self.assertEqual(self.p.upload(op['expense']['id'],jpeg())[1]['reason'],'not_owner')
+  self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],0)
+  self.assertEqual(other.upload(op['expense']['id'],jpeg())[1]['status'],'ok')
 
  # ---- restore
  def test_restore_to_older_backup_is_detected_and_resend_does_not_duplicate(self):
