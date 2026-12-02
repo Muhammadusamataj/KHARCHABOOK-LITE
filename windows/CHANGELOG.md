@@ -1,3 +1,11 @@
+## Unreleased
+
+- An entry linked to a stage cost can have its amount, date and quantity edited; the stage cost follows (also on undo). Stock bookings, completed stages and moving to another register still refuse with a clear reason. Data format 14.
+- Backup Merge after such an edit works both ways: keeping this computer's version keeps its stage line too, and taking the backup's version brings the backup's stage line with it. Other entries in the backup still come in; a real difference in the stage history is still refused with its plain reason.
+- Direct material saved in another unit than the entry (steel bought in tons, counted in kg) now follows a quantity edit in kg; a unit the material cannot be counted in is refused instead of leaving a mismatch.
+- Changing only the unit of a labour, transport or service entry now changes the unit on its stage line too.
+- Go Back refuses a previous version that cannot open data format 14 (2.8.1 and older) and says why; the check comes from the data format, not a fixed version. A backup or database from a newer KharchaBook now names its data format in the message.
+
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance
 
 - Saved receipt review can retry local OCR on a selected area of the original photo; the photo, shared bill links and ledger stay unchanged, and whole-document payment/estimate warnings survive the crop.

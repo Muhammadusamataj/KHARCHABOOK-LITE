@@ -14,6 +14,7 @@ import unicodedata
 from pathlib import Path
 
 SCHEMA_VERSION=14
+FIRST_APP_FOR_DATA={13:'2.8.0',14:'2.8.2'}   # oldest app version that opens each data format (Go Back refuses older ones); add a line with every new SCHEMA_VERSION
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']

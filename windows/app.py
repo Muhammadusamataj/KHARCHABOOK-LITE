@@ -185,7 +185,7 @@ def setup():
   if DB.exists():
    with closing(sqlite3.connect(DB.resolve().as_uri()+'?mode=ro',uri=True)) as probe:
     schema=probe.execute('PRAGMA user_version').fetchone()[0]
-   if schema>store.SCHEMA_VERSION:raise backup.BackupError('This database was opened by a newer KharchaBook.')
+   if schema>store.SCHEMA_VERSION:raise backup.BackupError(f'This data was saved by a newer KharchaBook (data format {schema}; this version reads up to {store.SCHEMA_VERSION}). Install the newer version to open it. Nothing was changed.')
    if schema<store.SCHEMA_VERSION:
     identity=recovery.accounting_identity(DB)
     safety_backup(f'migration from data v{schema}')
@@ -496,7 +496,9 @@ class Handler(BaseHTTPRequestHandler):
   except ai_models.AIError as e:self.error(str(e))
   except backup.BackupError as e:self.error(str(e))
   except KeyError as e:self.error(str(e).strip("'"),404)
-  except (ValueError,TypeError,json.JSONDecodeError) as e:log(f'{method} {p}: {e!r}');self.error('That request wasn’t valid.')
+  except (ValueError,TypeError,json.JSONDecodeError) as e:
+   if type(e).__name__=='Invalid':self.error(str(e));return   # a plain reason from a module bound to another copy of store (e.g. after a reload): still show it
+   log(f'{method} {p}: {e!r}');self.error('That request wasn’t valid.')
   except Exception as e:
    log(f'{method} {p}: {e!r}');self.error('Something went wrong: '+str(e)[:200],500)
  def do_GET(self):self.route('GET')
@@ -1072,10 +1074,11 @@ class Handler(BaseHTTPRequestHandler):
    except Exception:pv='previous version'
   ups=[b for b in backup.list_backups([('safety',str(SAFETY))]) if 'update' in b['name'].lower() or 'upgrade' in b['name'].lower()][:5]
   cfg=update_cfg()
-  incompatible=bool(pv and (not re.fullmatch(r'\d+\.\d+\.\d+',pv) or updates.vtuple(pv)[:3]<(2,8,0)))
+  needs=store.FIRST_APP_FOR_DATA[store.SCHEMA_VERSION]   # derived from the data format, not a fixed version
+  incompatible=bool(pv and (not re.fullmatch(r'\d+\.\d+\.\d+',pv) or updates.vtuple(pv)[:3]<updates.vtuple(needs)[:3]))
   return {'version':VERSION,'previous':pv if pv and pv!=VERSION else None,
            'can_rollback':bool(FROZEN and os.name=='nt' and pv and pv!=VERSION and not incompatible),
-           'rollback_incompatible':incompatible,
+           'rollback_incompatible':incompatible,'rollback_needs':needs,
           'install_dir':str(INSTALL_DIR),'pre_update_backups':ups,'config':{k:cfg[k] for k in('source','folder','url','channel','auto_check','auto_download','check_interval','install_mode')},
           'status':{k:UPD[k] for k in('state','error','release','progress','checked_at')},'can_install':bool(FROZEN and os.name=='nt'),
           'schema':store.SCHEMA_VERSION}
@@ -1967,7 +1970,7 @@ class Handler(BaseHTTPRequestHandler):
   flush_change_recovery()
   st=self.update_state()
   if st['rollback_incompatible']:
-   raise store.Invalid('The previous app cannot open data format 13. The verified pre-upgrade backup is kept in Safety.')
+   raise store.Invalid(f"Going back to version {st['previous'] or 'the previous version'} is not possible: it cannot open data format {store.SCHEMA_VERSION}, which needs KharchaBook {st['rollback_needs']} or newer. Your data stays as it is; the verified pre-upgrade backup is kept in Safety.")
   if not st['can_rollback']:raise store.Invalid('There is no previous version to go back to.')
   script=Path(tempfile.gettempdir())/f'kharchabook-rollback-{uuid.uuid4().hex[:6]}.cmd'
   script.write_text(rollback_script(INSTALL_DIR,st['previous']),encoding='utf-8')
