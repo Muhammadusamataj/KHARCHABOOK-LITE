@@ -18,7 +18,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.8.1'
+VERSION='2.8.2'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -1031,7 +1031,7 @@ class Handler(BaseHTTPRequestHandler):
     try:
      d['prefs']=prefs(c);d['counts']={'ledgers':c.execute('SELECT count(*) FROM ledgers').fetchone()[0],'deleted':len(store.deleted_items(c,99))}
     finally:c.close()
-   except Exception:pass
+   except Exception as e:log(f'info: {e!r}')
   if not self.remote:
    st=BACKUP.status();en=[x for x in st['destinations'] if x['enabled']]
    oks=[x['last_ok'] for x in en if x['last_ok']]

@@ -2,10 +2,16 @@ const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const { chromium } = require(process.env.QP_PLAYWRIGHT);
-const base = 'http://127.0.0.1:19053';
-const date = process.env.KB_FIXTURE_DATE;
-if (process.env.KB_DAILY_DISPOSABLE !== '1' || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) {
-  throw new Error('A dedicated disposable server and fixture date are required.');
+// tools/checks/check_all.py starts a disposable server on a free port and passes QP_URL. The fixture
+// date is this machine's own today unless KB_FIXTURE_DATE is given, so no hand-started server on
+// port 19053 is needed any more.
+const base = process.env.QP_URL || 'http://127.0.0.1:19053';
+const disposable = process.env.QP_DISPOSABLE === '1' || process.env.KB_DAILY_DISPOSABLE === '1';
+const now = new Date();
+const pad = n => String(n).padStart(2, '0');
+const date = process.env.KB_FIXTURE_DATE || now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+if (!disposable || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  throw new Error('A dedicated disposable server is required (QP_DISPOSABLE=1 or KB_DAILY_DISPOSABLE=1).');
 }
 async function data(route, payload) {
   const response = await fetch(base + '/api/' + route, {
