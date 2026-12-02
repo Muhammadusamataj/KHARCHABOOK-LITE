@@ -8,7 +8,7 @@ import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from 
 import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
 import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
-import { openDb, http, files, takePhoto, scanQr, discoverPairing, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
+import { openDb, http, files, takePhoto, scanQr, discoverPairing, discoverLan, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
 import { readZipEntries, zipName } from './core/zipread.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -1012,7 +1012,7 @@ async function autoUpdateCheck(now = false) {
 (async () => {
   try {
     store = new Store(await openDb()); await store.init(); info = await appInfo();
-    engine = new SyncEngine({ store, http, files, appVersion: info.version, deviceName: 'Android phone', onChange: refreshBar });
+    engine = new SyncEngine({ discover: discoverLan, store, http, files, appVersion: info.version, deviceName: 'Android phone', onChange: refreshBar });
     // USB acceptance harness only. Enabled by the debug test package after an explicit
     // session flag; normal launches (including release builds) never create this object.
     if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml, back: androidBack, readReceiptText, receiptSuggestions, rowsFromWords };

@@ -14,8 +14,7 @@ export async function readReceiptText(path) { return KbOcr.read({ path }); }
 const KbPairing = registerPlugin('KbPairing');
 // Test-only overrides: the USB harness can supply a loopback computer or a one-time QR
 // string without changing normal app behavior (these globals are absent in normal use).
-export async function discoverPairing() {
-  if (Array.isArray(window.__pairComputers)) return window.__pairComputers;
+$1  if (Array.isArray(window.__pairComputers)) return window.__pairComputers;
   return (await KbPairing.discover()).computers;
 }
 export { App, Capacitor, Filesystem, Directory };
