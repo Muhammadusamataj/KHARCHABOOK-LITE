@@ -8,8 +8,9 @@ import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from 
 import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
 import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
-import { openDb, http, files, takePhoto, scanQr, discoverPairing, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
+import { openDb, http, files, takePhoto, scanQr, discoverPairing, discoverLan, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
 import { readZipEntries, zipName } from './core/zipread.js';
+import { zipSync, strToU8 } from 'fflate';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,6 +27,12 @@ let store, engine, info = { version: '0', build: 0 }, route = { name: 'home' }, 
 function toast(text, bad) { const t = $('#toast'); t.innerHTML = `<div class="${bad ? 'bad' : ''}">${esc(text)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => { t.innerHTML = ''; }, bad ? 5000 : 2600); }
 let pendingAnswer = null;   // 1.0.17: a question closed with Back or by another sheet answers "no"
 const answerNo = () => { if (pendingAnswer) { const r = pendingAnswer; pendingAnswer = null; r(false); } };
+async function applyAppearance() {
+  if (!store) return;
+  const [theme, density] = await Promise.all([store.meta('ui_theme'), store.meta('ui_density')]);
+  document.documentElement.dataset.theme = theme && theme !== 'system' ? theme : '';
+  document.documentElement.classList.toggle('density-compact', density === 'compact');
+}
 function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } const l = $('#layer'); l.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; l.onclick = e => { if (e.target === l || e.target.closest('[data-close]')) closeSheet(); }; return l.firstChild; }
 function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
@@ -116,6 +123,11 @@ async function Home() {
   </div>
   <div class="page qp-mobile-home">
     <div id="syncBar">${syncBar}</div>
+    ${ls.length ? `<section class="qp-mobile-quick"><div class="qp-mobile-section-title"><div><span class="qp-mobile-kicker">QUICK ENTRY</span><h3>Add an expense</h3></div></div><form id="qkForm" class="card qp-settings-card">
+      <div class="field"><label for="qkLedger">Register</label><select class="input" id="qkLedger">${ls.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="qkDesc">Description</label><input class="input" id="qkDesc" maxlength="500" required placeholder="e.g. Bricks"></div>
+      <div class="grid2"><div class="field"><label for="qkAmt">Amount (Rs)</label><input class="input" id="qkAmt" inputmode="numeric" required></div><div class="field"><label for="qkDate">Date</label><input class="input" id="qkDate" type="date" value="${today()}"></div></div>
+      <div class="row-btns" style="margin-top:10px"><button class="btn" data-close-form type="button">Clear</button><button class="btn primary" type="submit">Quick add</button></div><p id="qkMsg" class="small muted" role="status"></p></form></section>` : ''}
     ${upd ? `<button type="button" class="kb-update-ready" id="hUpdate"><strong>KharchaBook Lite ${esc(upd.version)} is available</strong><span>Signed update checked automatically. Tap to download (${(upd.size / 1048576).toFixed(1)} MiB); Android asks before installing.</span></button>` : ''}
     ${primary ? `<section class="qp-mobile-feature" aria-label="Register summary">
       <div class="qp-mobile-feature-top"><span class="qp-mobile-feature-label">Confirmed balance</span></div>
@@ -138,6 +150,24 @@ async function Home() {
     ${recent.length ? `<div class="label">Recently added</div><div class="card" id="hRecentList">${recent.map(row => rowHtml(row, row.register_name)).join('')}</div>` : hasEntries ? '<div class="label">Recently added</div><div class="empty">No entries have a recorded creation time. Open a register to see them.</div>' : ''}
   </div>${mobileTabs(homeRoute.focusRegisters ? 'registers' : 'home', ls.length === 1 ? primary.id : '', ls.length > 1)}`;
   $('#hUpdate')?.addEventListener('click', () => go('settings', { startDownload: true })); $('#hSet').onclick = () => go('settings');
+  $('#qkForm')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('#qkMsg'); const button = $('[type=submit]', $('#qkForm'));
+    button.disabled = true;
+    try {
+      const l = ls.find(x => x.id === $('#qkLedger').value) || primary;
+      const amount = Number(String($('#qkAmt').value).replace(/,/g, '').trim());
+      if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter an amount greater than zero.');
+      const cats = await store.categories(l.type);
+      const line = { description: $('#qkDesc').value.trim(), category: defaultCategory(cats), subcategory: '', qty: '', unit: '', rate: '', amount: String(amount), direction: 'expense', manual: true };
+      if (!line.description) throw new Error('Enter a description.');
+      await store.saveGroup({ ledger_id: l.id, date: $('#qkDate').value || today(), voucher: '', provisional: l.type === 'plot', lines: [line] });
+      $('#qkDesc').value = ''; $('#qkAmt').value = ''; msg.textContent = 'Saved on this phone.';
+      toast('Saved on this phone'); syncNow(false); render();
+    } catch (err) { msg.textContent = err.message || String(err); }
+    finally { button.disabled = false; }
+  });
+  $('[data-close-form]')?.addEventListener('click', () => { $('#qkDesc').value = ''; $('#qkAmt').value = ''; $('#qkMsg').textContent = ''; });
   $('#hOpenPrimary')?.addEventListener('click', () => go('ledger', { id: primary.id }));
   $$('[data-l]').forEach(b => b.onclick = () => go('ledger', { id: b.dataset.l }));
   $$('#hRecentList [data-e]').forEach(button => button.onclick = async () => {
@@ -396,11 +426,12 @@ async function Ledger() {
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
     </div>
     ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
-    <div class="qp-ledger-actions"><button class="btn" id="lDocs">Supporting Documents</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
+    <div class="qp-ledger-actions"><button class="btn" id="lDocs">Supporting Documents</button><button class="btn" id="lExport">Export offline</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
     ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</section></div>
     <div class="fab qp-register-fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>${mobileTabs('registers',route.id)}`;
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
   $('#lDocs').onclick = () => openComputerFiles(v.ledger.id);
+  $('#lExport').onclick = () => openOfflineExport(list, v.ledger.name);
   $('#lReceipt').onclick = async event => {
     const button = event.currentTarget;
     button.disabled = true;
@@ -440,6 +471,43 @@ function rowHtml(r, registerName = '') {
   const adj = r.direction === 'adjustment', meta = [esc(registerName), dmy(r.date), r.voucher ? esc(r.voucher) : '', esc(r.category || '') + (r.subcategory ? ' › ' + esc(r.subcategory) : ''), r.qty && (r.qty !== 1 || r.unit) ? `${r.qty} ${esc(r.unit || '')}`.trim() : '', r.note ? esc(r.note.replace(/\s+/g, ' ').slice(0, 80)) : ''].filter(Boolean).join(' · ');
   return `<button class="item" data-e="${esc(r.id)}"><div class="m"><b>${esc(r.description)}</b><span>${meta}</span><div>${statusChip(r)}${!r.voucher && r.provisional ? `<span class="chip pending">${r.voucher_new ? 'Voucher ' + esc(r.voucher_new) + ' sending' : 'Voucher number pending'}</span>` : ''}${r.att ? `<span class="chip">${r.att} receipt${r.att === 1 ? '' : 's'}${r.files_open ? ' · sending' : ''}</span>` : ''}${r.origin === 'phone' && r.confirmed ? '<span class="chip acc">From this phone</span>' : ''}</div></div>
     <div class="e"><b class="num ${adj ? 'adj' : ''}">${adj ? '−' : ''}${money(r.amount)}</b>${adj ? '<span>adjustment</span>' : ''}</div></button>`;
+}
+// Offline exports from the phone's last-synced copy. Read-only: never changes PC or local transaction records.
+function offlineExportName(name, ext) {
+  const base = String(name || 'Register').replace(/[\\\/:*?"<>|]/g, '_').slice(0, 60) || 'Register';
+  return `KharchaBook/${base}_${today()}.${ext}`;
+}
+function offlineXlsx(rows, name) {
+  const x = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const col = n => { let s = ''; while (n >= 0) { s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } return s; };
+  const data = [['Date', 'Voucher', 'Description', 'Category', 'Qty', 'Unit', 'Amount', 'Direction', 'Running'],
+    ...rows.map(r => [dmy(r.date), r.voucher || '', r.description || '', (r.category || '') + (r.subcategory ? ' > ' + r.subcategory : ''), r.qty || '', r.unit || '', String(r.direction === 'adjustment' ? -r.amount : r.amount), r.direction || 'expense', String(r.running ?? '')])];
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${data.map((row, i) => `<row r="${i + 1}">${row.map((v, j) => /^-?\d+(\.\d+)?$/.test(String(v)) ? `<c r="${col(j)}${i + 1}"><v>${v}</v></c>` : `<c r="${col(j)}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
+  const types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>';
+  const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const wb = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Register" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+  const wbr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
+  return zipSync({ '[Content_Types].xml': strToU8(types), '_rels/.rels': strToU8(rels), 'xl/workbook.xml': strToU8(wb), 'xl/_rels/workbook.xml.rels': strToU8(wbr), 'xl/worksheets/sheet1.xml': strToU8(sheet) }, { level: 6 });
+}
+function offlinePdf(rows, name) {
+  const e = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)').replace(/[^\x20-\x7e]/g, '?');
+  const lines = [`${name} - offline statement from the phone`, `Generated ${today()} from the last synced copy. The computer's books are unchanged.`, '', ...rows.map(r => `${dmy(r.date)} | ${r.voucher || '-'} | ${r.description || ''} | ${r.direction === 'adjustment' ? '-' : ''}${r.amount}`), '', `Entries: ${rows.length}`, `Net: ${rows.reduce((a, r) => a + signed(r), 0)}`];
+  const stream = `BT /F1 10 Tf 40 800 Td 12 TL ${lines.map(l => `(${e(l)}) Tj T*`).join('\n')} ET`;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+  let pdf = '%PDF-1.4\n', offsets = [0];
+  objs.forEach((o, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const start = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`;
+  const out = new Uint8Array(pdf.length); for (let i = 0; i < pdf.length; i++) out[i] = pdf.charCodeAt(i) & 255; return out;
+}
+async function openOfflineExport(rows, name) {
+  try {
+    for (const [ext, bytes, mime] of [['xlsx', offlineXlsx(rows, name), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], ['pdf', offlinePdf(rows, name), 'application/pdf']]) {
+      const path = offlineExportName(name, ext);
+      await Filesystem.writeFile({ path, directory: Directory.Documents, data: b64(bytes), recursive: true });
+    }
+    toast('Offline Excel and PDF saved to Documents');
+  } catch (err) { toast(err.message || String(err), true); }
 }
 async function showReceiptPreview(item, bytes, target) {
   if (bytes.length!==item.size || await sha256Hex(bytes)!==item.sha256) throw new Error('The receipt failed its integrity check.');
@@ -605,7 +673,7 @@ async function detail(id, r, led) {
     ${fs.length ? `<div class="thumbs" style="margin-bottom:12px">${fs.map((f,i) => `<button type="button" class="thumb" data-local-receipt="${i}" aria-label="View ${esc(f.name)}">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF'}<span class="chip ${f.status === 'synced' ? 'ok' : f.status === 'pending' ? 'pending' : 'bad'}" style="position:absolute;bottom:2px;left:2px;margin:0">${f.status === 'synced' ? 'Sent' : f.status === 'pending' ? 'Waiting' : 'Failed'}</span></button>`).join('')}</div>` : ''}
     ${!r.confirmed && !can && mine && mine.status === 'pending' ? '<p class="small muted" style="margin-bottom:10px">This entry was sent and is waiting for the computer to confirm. It can be changed again after the next sync.</p>' : ''}
     <div id="dReceiptPreview"></div><p id="dReceiptStatus" class="small muted" role="status"></p>
-    <div class="row-btns"><button type="button" class="btn" id="dAddPhoto">Take photo</button><button type="button" class="btn" id="dAddFile">Add receipt file</button></div>
+    <div class="row-btns"><button type="button" class="btn" id="dAddPhoto">Take photo</button><button type="button" class="btn" id="dAddFile">Add receipt file</button>${fs.length ? '<button type="button" class="btn" id="dZip">Save receipts ZIP</button>' : ''}</div>
     </section>
     <div class="qp-detail-actions">
     ${queued ? `<p role="status">${!['conflict','failed'].includes(queued.status)?(queued.error ? esc(queued.error) : 'Edit saved locally. Waiting for Windows confirmation.'):esc(queued.error)}</p>${!['conflict','failed'].includes(queued.status)?'':'<button class="btn" id="dDiscardEdit">Discard proposed edit</button>'}` : ''}
@@ -633,6 +701,22 @@ async function detail(id, r, led) {
     } catch(err){ status.textContent=/cancel/i.test(err.message||'') ? '' : (err.message || String(err)); }
     finally { attaching=false; }
   };
+  $('#dZip',s)?.addEventListener('click', async () => {
+    try {
+      const entries = {};
+      const used = new Set();
+      for (const [i, f] of fs.entries()) {
+        let name = String(f.name || `receipt-${i+1}`).replace(/[\\\/:*?"<>|]/g, '_');
+        if (used.has(name)) name = `${i+1}-${name}`;
+        used.add(name);
+        entries[name] = await files.read(f.path);
+      }
+      const bytes = zipSync(entries, { level: 6 });
+      const path = `KharchaBook/receipts-${id.slice(0,8)}.zip`;
+      await Filesystem.writeFile({ path, directory: Directory.Documents, data: b64(bytes), recursive: true });
+      toast(`${fs.length} receipt${fs.length === 1 ? '' : 's'} saved: Documents/${path}`);
+    } catch (err) { toast(err.message || String(err), true); }
+  });
   $('#dAddPhoto',s).onclick=()=>attachReceipts(async()=>[await takePhoto()]);
   $('#dAddFile',s).onclick=()=>{
     const picker=$('#pick');picker.value='';picker.onchange=()=>attachReceipts(async()=>{
@@ -832,6 +916,7 @@ async function Entry() {
 async function Settings() {
   const settingsRoute = route;
   const st = await engine.state(), c = await store.counts(), updateFeed = await store.meta('github_update_feed', ''), relay = await store.meta('relay_config');
+  const uiTheme = await store.meta('ui_theme') || 'system', uiDensity = await store.meta('ui_density') || 'comfortable';
   const registers = await store.ledgers(), assistOn = (await store.meta('assist_off', false)) !== true, updateAuto = (await store.meta('update_auto_off', false)) !== true;
   const syncBar = await barHtml();
   if (route !== settingsRoute) return;
@@ -842,12 +927,19 @@ async function Settings() {
     ${RELAY_RELEASE_ENABLED && st.paired ? `<div class="label">Remote sync</div><div class="card"><div class="item"><div class="m"><b>${relay ? 'Relay configured' : 'Direct connection only'}</b><span>Uses the relay when Windows cannot be reached directly.</span></div><button class="btn" id="sRelay">Configure</button></div></div>` : ''}
     <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>On this phone</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>${c.pending} entries and ${c.files} receipts waiting to sync</b><span>${c.failed + c.files_failed} failed · ${c.attention} need review · ${c.provisional} without a voucher number</span></div></div></div></section>
     <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Smart entry help</h2></div><div class="card qp-settings-card"><label class="item kb-assist-toggle" for="sAssist"><div class="m"><b>Check descriptions and amounts</b><span>Understands “Cement 50 bags @1250” and warns when an amount looks like an extra or missing zero. Works offline; nothing is sent anywhere.</span></div><input type="checkbox" id="sAssist" ${assistOn ? 'checked' : ''}></label></div></section>
+        <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Appearance</h2></div><div class="card qp-settings-card">
+      <div class="item"><div class="m"><b>Theme</b><span>System follows the phone setting.</span></div></div>
+      <div class="item"><div class="row-btns">${[['system','System'],['light','Light'],['dark','Dark']].map(([v,l]) => `<button class="btn sm" data-ui-theme="${v}" ${uiTheme === v ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
+      <div class="item"><div class="m"><b>Row density</b><span>Compact fits more entries.</span></div></div>
+      <div class="item"><div class="row-btns">${[['comfortable','Comfortable'],['compact','Compact']].map(([v,l]) => `<button class="btn sm" data-ui-density="${v}" ${uiDensity === v ? 'disabled' : ''}>${l}</button>`).join('')}</div></div></div></section>
     <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Software updates</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>KharchaBook Lite ${esc(info.version)}</b><span id="uState">Updates are checked for a valid KharchaBook signature before Android is asked to install them.</span></div></div>
       <div class="item"><div class="row-btns"><button class="btn" id="uFile">Choose update file</button><button class="btn" id="uPc" ${st.paired ? '' : 'disabled'}>Check the computer</button></div></div>
       <label class="item kb-assist-toggle" for="uAuto"><div class="m"><b>Check automatically</b><span>${updateFeed ? 'Once a day, only the small signed list is checked. Nothing downloads or installs without you.' : 'Set the GitHub feed first.'}</span></div><input type="checkbox" id="uAuto" ${updateAuto ? 'checked' : ''} ${updateFeed ? '' : 'disabled'}></label>
       <div class="item"><div class="row-btns"><button class="btn" id="uOnline" ${updateFeed ? '' : 'disabled'}>Check GitHub</button><button class="btn" id="uFeed">${updateFeed ? 'Change GitHub feed' : 'Set GitHub feed'}</button></div></div></div></section>
     <p class="small muted qp-settings-disclosure" style="margin:14px 4px">The computer keeps the main books. This phone keeps a copy for offline use and sends new entries and receipts when both are on the same Wi‑Fi. Everything sent is encrypted for your computer only.</p></div>${mobileTabs('settings', registers.length === 1 ? registers[0].id : '', registers.length > 1)}`;
   $('#sBack').onclick = () => go('home'); bindBar(); bindMobileTabs(registers);
+  $$('[data-ui-theme]').forEach(b => b.onclick = async () => { await store.setMeta('ui_theme', b.dataset.uiTheme); await applyAppearance(); render(); });
+  $$('[data-ui-density]').forEach(b => b.onclick = async () => { await store.setMeta('ui_density', b.dataset.uiDensity); await applyAppearance(); render(); });
   $('#uAuto').onchange = async e => { await store.setMeta('update_auto_off', !e.target.checked); if (e.target.checked) autoUpdateCheck(true); };
   $('#sAssist').onchange = async e => { await store.setMeta('assist_off', !e.target.checked); toast(e.target.checked ? 'Smart entry help is on' : 'Smart entry help is off'); };
   $('#sRelay')?.addEventListener('click', () => {
@@ -1011,8 +1103,8 @@ async function autoUpdateCheck(now = false) {
 // ---- start
 (async () => {
   try {
-    store = new Store(await openDb()); await store.init(); info = await appInfo();
-    engine = new SyncEngine({ store, http, files, appVersion: info.version, deviceName: 'Android phone', onChange: refreshBar });
+    store = new Store(await openDb()); await store.init(); info = await appInfo(); await applyAppearance();
+    engine = new SyncEngine({ discover: discoverLan, store, http, files, appVersion: info.version, deviceName: 'Android phone', onChange: refreshBar });
     // USB acceptance harness only. Enabled by the debug test package after an explicit
     // session flag; normal launches (including release builds) never create this object.
     if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml, back: androidBack, readReceiptText, receiptSuggestions, rowsFromWords };

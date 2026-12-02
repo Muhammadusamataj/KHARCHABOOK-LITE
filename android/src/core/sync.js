@@ -1,4 +1,4 @@
-export const RELAY_RELEASE_ENABLED = false;
+export const RELAY_RELEASE_ENABLED = true;   // opt-in: only used when a relay address is configured on the phone
 import { RelayClient } from './relay.js';
 // Sync engine. The computer is the authority; the phone only adds entries and receipts.
 // http(url, jsonBody, timeoutMs) -> {status, data}  (throws on network failure)
@@ -16,7 +16,7 @@ export class SyncUnavailable extends Error {}
 export class SyncStop extends Error { constructor(code, msg) { super(msg || code); this.code = code; } }
 const MESSAGES = {
   not_paired: 'Pair this phone with the computer first.',
-  unreachable: 'The computer was not found on this Wi‑Fi.',
+  unreachable: 'The computer was not found. Check the Tailscale address or the Wi‑Fi connection.',
   revoked: 'This phone was removed on the computer. Pair again to continue.',
   unknown_device: 'The computer does not recognise this phone. Pair again to continue.',
   disabled: 'Phone access is turned off on the computer.',
@@ -31,16 +31,31 @@ export function parsePairing(text) {
   if (p.length < 4 || p[0] !== 'kbpair1' || !/^[0-9a-f]{8,64}$/.test(p[1]) || !/^[\d.]+:\d+$/.test(p[2])) throw new Error('This is not a KharchaBook pairing code.');
   let key; try { key = unb64(p[3]); } catch (e) { key = null; }
   if (!key || key.length !== 32) throw new Error('This is not a KharchaBook pairing code.');
-  return { server_id: p[1], base: 'http://' + p[2], key, name: p[4] || 'Computer' };
+  const tail = p[5] ? manualBase(String(p[5]).includes('://') ? p[5] : 'http://' + p[5]) : '';
+  return { server_id: p[1], base: 'http://' + p[2], key, name: p[4] || 'Computer', tail };
+}
+
+/** A manual remote address for Tailscale. Never guess one: the owner types the PC's tailnet address. */
+export function manualBase(raw) {
+  const s = String(raw || '').trim().replace(/\/+$/, '');
+  if (!s) return '';
+  let u; try { u = new URL(s); } catch (e) { throw new Error('Enter the full address, for example http://100.x.y.z:8765'); }
+  if (u.protocol !== 'http:') throw new Error('Use an http:// address. Tailscale already encrypts the tunnel.');
+  if (u.username || u.password || u.search || u.hash || (u.pathname && u.pathname !== '/')) throw new Error('Use only the address and port, with no extra path.');
+  const host = u.hostname.toLowerCase();
+  if (!(host.startsWith('100.') || host.endsWith('.ts.net'))) throw new Error('Enter a Tailscale address (100.x.x.x or a .ts.net name).');
+  const port = Number(u.port || 80);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Enter a valid port.');
+  return `http://${host}:${port}`;
 }
 
 export class SyncEngine {
-  constructor({ store, http, files, appVersion = '1.0.0', deviceName = 'Android phone', onChange = () => {} }) {
-    Object.assign(this, { store, http, files, appVersion, deviceName, onChange }); this.busy = null; this.progress = '';
+  constructor({ store, http, files, appVersion = '1.0.0', deviceName = 'Android phone', discover = null, onChange = () => {} }) {
+    Object.assign(this, { store, http, files, appVersion, deviceName, discover, onChange }); this.busy = null; this.progress = ''; this.activeBase = null;
   }
   async state() {
     const m = await this.store.metaAll();
-    return { paired: !!m.device_key, pc_name: m.pc_name || '', base: m.base || '', last_sync: m.last_sync || null, last_error: m.last_error || '', epoch_notice: m.epoch_notice || '', syncing: !!this.busy, progress: this.progress };
+    return { paired: !!m.device_key, pc_name: m.pc_name || '', base: m.base || '', manual_base: m.manual_base || '', last_sync: m.last_sync || null, last_error: m.last_error || '', epoch_notice: m.epoch_notice || '', syncing: !!this.busy, progress: this.progress };
   }
   // ---- pairing
   async pair(text) {
@@ -81,15 +96,33 @@ export class SyncEngine {
   async _finishPair(p) {
     const device_id = newId(), key = randomBytes(32);
     const env = await seal(p.key, { device_id, name: this.deviceName, key: b64(key), protocol: PROTOCOL, app_version: this.appVersion }, 'kbsync1|pair');
-    let r; try { r = await this.http(p.base + '/api/sync', { v: 1, ...(p.id ? { pin: 'finish', id: p.id } : { pair: 1 }), ...env }, 8000); } catch (e) { throw new Error('The computer was not reached. Make sure both are on the same Wi‑Fi and try again.'); }
+    const body = { v: 1, ...(p.id ? { pin: 'finish', id: p.id } : { pair: 1 }), ...env };
+    let r = null;
+    for (const base of [p.base, p.tail].filter(Boolean)) {
+      try { r = await this.http(base + '/api/sync', body, 8000); break; } catch (e) { /* try the other address */ }
+    }
+    if (!r) throw new Error('The computer was not reached. Check the Wi‑Fi or Tailscale connection and try again.');
     if (r.status !== 200) throw new Error(r.status === 403 ? 'This pairing code has expired or was already used. Show a new one on the computer.' : 'Pairing was refused by the computer.');
     if (p.id && r.data?.waiting) return null;
     let reply; try { reply = await unseal(p.key, r.data, 'kbsync1|pairres|' + env.n); } catch (e) { throw new Error(MESSAGES.bad_reply); }
     if (reply.server_id !== p.server_id) throw new Error(MESSAGES.wrong_computer);
     if (p.id && reply.pc_name) p.name = reply.pc_name;
     const old = await this.store.meta('server_id');
-    for (const [k, v] of Object.entries({ device_id, device_key: b64(key), server_id: p.server_id, base: p.base, pc_name: p.name, epoch: reply.epoch, last_error: '', ctr: Date.now() })) await this.store.setMeta(k, v);
-    if (old && old !== p.server_id) await this.store.db.batch([['DELETE FROM rows', []], ['DELETE FROM ledgers', []], ['DELETE FROM vouchers', []]]);   // a different computer: its copy is dropped, phone entries stay
+    const meta = { device_id, device_key: b64(key), server_id: p.server_id, base: p.base, pc_name: p.name, epoch: reply.epoch, last_error: '', ctr: Date.now() };
+    if (p.tail) meta.manual_base = p.tail;   // one-time pairing carries the tailnet address; sync is then automatic anywhere
+    for (const [k, v] of Object.entries(meta)) await this.store.setMeta(k, v);
+    if (old && old !== p.server_id) {
+      // a different computer: drop its cached copy and snapshots; phone entries stay
+      await this.store.db.batch([
+        ['DELETE FROM rows', []],
+        ['DELETE FROM ledgers', []],
+        ['DELETE FROM vouchers', []],
+        ['DELETE FROM committed_edits', []],
+        ['DELETE FROM relay_outbox', []],   // queued relay messages belong to the old computer
+        ['DELETE FROM cats', []],
+        ['DELETE FROM sugg', []],
+      ]);
+    }
     this.onChange(); return { name: p.name };
   }
   async unpair() { for (const k of ['device_key', 'device_id']) await this.store.db.run('DELETE FROM meta WHERE key=?', [k]); this.onChange(); }
@@ -106,7 +139,8 @@ export class SyncEngine {
     m = m || await this.store.metaAll();
     if (!m.device_key) throw new SyncStop('not_paired');
     const ctr = await this._reserveCounters(m);
-    return this._send(route, body, { base, timeout, m, ctr });
+    // connect() picks the reachable address (Tailscale or LAN) once; every request then uses it.
+    return this._send(route, body, { base: base || this.activeBase || m.base, timeout, m, ctr });
   }
   // ---- Shared Bill: metadata only. The phone holds no group data; Windows
   // validates eligibility, previews the exact total and performs the write.
@@ -138,7 +172,7 @@ export class SyncEngine {
     if (out.error) throw new Error(out.message || out.error);
     return out;
   }
-  /** Find the paired computer: last address first, then the rest of that subnet. Only the real computer can answer a sealed hello. */
+  /** One pairing stores both addresses. Try Tailscale, then LAN, then the LAN subnet. Only the real computer can answer a sealed hello. */
   async connect() {
     const m = await this.store.metaAll();
     if (!m.device_key) throw new SyncStop('not_paired');
@@ -148,8 +182,24 @@ export class SyncEngine {
       if (h.server_id !== m.server_id) throw new SyncStop('wrong_computer');
       return h;
     };
-    try { return await check(m.base, 5000); } catch (e) { if (e instanceof SyncStop) throw e; }
-    const mm = /^http:\/\/(\d+\.\d+\.\d+)\.(\d+):(\d+)$/.exec(m.base || ''); if (!mm) throw new SyncStop('unreachable');
+    const candidates = [m.manual_base, m.base].filter((b, i, a) => b && a.indexOf(b) === i);
+    for (const base of candidates) {
+      try { const h = await check(base, 5000); this.activeBase = base; return h; }
+      catch (e) { if (e instanceof SyncStop) throw e; }
+    }
+    // The phone may have moved to a different Wi-Fi subnet. Ask the native adapter
+    // to find the paired computer locally before falling back to the old subnet scan.
+    if (this.discover) {
+      try {
+        for (const base of await this.discover()) {
+          if (candidates.includes(base)) continue;
+          try { const h = await check(base, 2500); await this.store.setMeta('base', base); this.activeBase = base; return h; }
+          catch (e) { if (e instanceof SyncStop) throw e; }
+        }
+      } catch (e) { if (e instanceof SyncStop) throw e; /* discovery unavailable: use the older path */ }
+    }
+    const mm = /^http:\/\/(\d+\.\d+\.\d+)\.(\d+):(\d+)$/.exec(m.base || '');
+    if (!mm || mm[1].startsWith('100.')) throw new SyncStop('unreachable');
     this.progress = 'Looking for the computer…'; this.onChange();
     const hosts = []; for (let i = 1; i < 255; i++) if (String(i) !== mm[2]) hosts.push(`http://${mm[1]}.${i}:${mm[3]}`);
     let probeCounter = await this._reserveCounters(m, hosts.length);
@@ -158,7 +208,7 @@ export class SyncEngine {
     await Promise.all(Array.from({ length: 24 }, worker));
     if (stop) throw stop;
     if (!found) throw new SyncStop('unreachable');
-    await this.store.setMeta('base', found.base); return found.h;
+    await this.store.setMeta('base', found.base); this.activeBase = found.base; return found.h;
   }
 
   // ---- one full sync (serialised)

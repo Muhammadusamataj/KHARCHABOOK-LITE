@@ -18,6 +18,7 @@ export async function discoverPairing() {
   if (Array.isArray(window.__pairComputers)) return window.__pairComputers;
   return (await KbPairing.discover()).computers;
 }
+export async function discoverLan() { return (await KbPairing.discoverLan()).computers || []; }
 export { App, Capacitor, Filesystem, Directory };
 const DB = 'kharchabook';
 const fix = p => (p || []).map(v => v === undefined ? null : typeof v === 'boolean' ? Number(v) : v);
