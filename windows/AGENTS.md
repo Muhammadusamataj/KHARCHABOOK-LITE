@@ -1,5 +1,7 @@
 # KharchaBook Lite — AI Collaboration Contract
 
+**First, every time (owner rule, 2026-12-02):** read `docs/WORK_LOCKS.md`. Claim your area with `python tools/checks/work_lock.py claim ...` before changing anything, never work in another agent's folder, and run `python tools/checks/check_all.py` (`--full` before a release) before any merge.
+
 **Start here, regardless of which AI assistant or coding agent is used.** This repository is the portable, authoritative handoff for KharchaBook Lite. Read `docs/AI_PROJECT_CONTEXT.md`, `docs/WORKFLOWS_AND_ACCEPTANCE.md`, `docs/CODE_MAP_AND_TESTS.md`, and `docs/RELEASE_CONTRACT.md` before proposing changes. Check `docs/CURRENT_STATUS.md` and `CHANGELOG.md` for the current version. Do not assume the conversation history will be available.
 
 ## The product in one paragraph

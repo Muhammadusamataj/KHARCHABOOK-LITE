@@ -3,32 +3,13 @@
 // 1. parseDescription: "Cement 50 bags @1250" -> 50 bags x Rs 1,250 = Rs 62,500 (offered, never applied by itself).
 // 2. typical: compares a new amount with this phone's copy of the book for the same item (rows from the computer
 //    plus phone entries not yet on it). An extra or missing zero is the usual cause of a flag.
-// Keep the rules identical to Windows: tests/test_assist_parse.cjs there and test/assist.mjs here use the same cases.
+// Shared with Windows: parseDescription is imported from windows/static/assist.js (one copy for both apps).
 
-const UNITS = 'bags?|bori(?:yan)?|kgs?|tons?|tonnes?|cft|sft|sq\\.?\\s?ft|rft|ft|feet|pcs|pc|pieces?|nag|trolle?y|trolleys|trucks?|dumpers?|loads?|ltrs?|litres?|liters?|bundles?|rolls?|coils?|boxe?s?|dozen|packets?|packs?|meters?|metres?|gaz|maunds?|mann|nos?|units?|days?|din';
-const NUM = '(\\d[\\d,]*(?:\\.\\d+)?)';
-const num = s => { const v = parseFloat(String(s).replace(/,/g, '')); return Number.isFinite(v) && v > 0 ? v : null; };
-
+// parseDescription is NOT copied here: it is the Windows code itself (windows/static/assist.js), bundled into
+// the phone app at build time, so the phone and the computer can never read a description differently.
+import windowsAssist from '../../../windows/static/assist.js';
 /** Understand quantity, unit and rate written inside a description. Null unless BOTH are clearly present. */
-export function parseDescription(text) {
-  const s = String(text || '');
-  if (!s.trim()) return null;
-  let qty = null, unit = '', rate = null, m;
-  const qtyUnit = new RegExp(NUM + '\\s*(' + UNITS + ')\\b', 'i');
-  if ((m = qtyUnit.exec(s))) { qty = num(m[1]); unit = m[2]; }
-  const rateAt = new RegExp('@\\s*(?:rs\\.?\\s*)?' + NUM, 'i');
-  const rateWord = new RegExp('\\b(?:rate|per\\s*unit)\\s*[:=]?\\s*(?:rs\\.?\\s*)?' + NUM, 'i');
-  const ratePer = new RegExp(NUM + '\\s*(?:/|per\\s+)\\s*(' + UNITS + ')\\b', 'i');
-  const times = new RegExp(NUM + '\\s*(' + UNITS + ')?\\s*[x×*]\\s*(?:rs\\.?\\s*)?' + NUM, 'i');
-  if ((m = rateAt.exec(s)) || (m = rateWord.exec(s))) rate = num(m[1]);
-  else if ((m = ratePer.exec(s))) { rate = num(m[1]); if (!unit) unit = m[2]; }
-  if ((m = times.exec(s))) { if (qty == null) { qty = num(m[1]); unit = unit || m[2] || ''; } if (rate == null) rate = num(m[3]); }
-  if (ratePer.test(s) && qty != null && rate === qty) return null;   // "1250/bag" alone is a rate, not a quantity
-  if (qty == null || rate == null) return null;
-  const amount = Math.round(qty * rate);
-  if (!(amount > 0) || amount > 1e12) return null;
-  return { qty, unit: unit.trim(), rate, amount };
-}
+export const parseDescription = windowsAssist.parseDescription;
 
 const FILLER = new Set(['rs', 'pkr', 'per', 'each', 'x', 'no', 'nos', 'qty', 'rate', 'for', 'of', 'and', 'the', 'ka', 'ki', 'ke',
   'bag', 'bags', 'bori', 'boriyan', 'kg', 'kgs', 'ton', 'tons', 'tonne', 'cft', 'sft', 'sqft', 'ft', 'feet', 'rft',

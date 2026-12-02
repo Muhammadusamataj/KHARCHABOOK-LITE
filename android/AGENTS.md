@@ -1,5 +1,7 @@
 # KharchaBook Lite Android — AI collaboration contract
 
+**First, every time (owner rule, 2026-12-02):** read `docs/WORK_LOCKS.md`. Claim your area with `python tools/checks/work_lock.py claim ...` before changing anything, never work in another agent's folder, and run `python tools/checks/check_all.py` (`--full` before a release) before any merge.
+
 Start here. Then read `README.md` and, in the Windows source, `AGENTS.md`, `sync.py` (module docstring) and
 `docs/QUALITY_TRACKER.md` (section "2.6.0 Android companion sync").
 

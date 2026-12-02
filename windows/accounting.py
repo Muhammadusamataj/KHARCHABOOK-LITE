@@ -831,7 +831,13 @@ def unlink_settlement(c, settlement, op_id=None, source='desktop'):
         'SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (row['id'],))]
     reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
                 'narration': 'Corrected link · ' + (line['narration'] or 'payment')} for line in lines]
-    return post_journal(c, 'settlement_unlink', settlement['id'] + ':' + (op_id or store.now()),
+    source_id = settlement['id'] + ':' + (op_id or store.now())
+    if not op_id:   # a second compensation in the same second (delete, restore, delete) must not reuse the first one's identity
+        n = 1
+        while c.execute("SELECT 1 FROM journals WHERE source_kind='settlement_unlink' AND source_id=?", (source_id if n == 1 else source_id + ':' + str(n),)).fetchone():
+            n += 1
+        source_id = source_id if n == 1 else source_id + ':' + str(n)
+    return post_journal(c, 'settlement_unlink', source_id,
                         settlement['created_at'][:10], 'Payment link corrected', settlement.get('ledger_id'),
                         row['party_id'], reverse, needs_review=1, source=source)
 
@@ -1211,6 +1217,8 @@ def ensure_missing_journals(c):
         bill = dict(bill)
         if not c.execute("SELECT 1 FROM journals WHERE source_kind='bill' AND source_id=?", (bill['id'],)).fetchone():
             on_bill(c, bill, backfilled=True)
+            if bill.get('archived_at'):      # archived before journals existed: post its archive too, so it is not owed again
+                archive_bill(c, bill, op_id='backfill', source='desktop')
             made += 1
     for row in c.execute('SELECT s.*,e.date expense_date,e.description FROM payable_settlements s'
                          ' LEFT JOIN expenses e ON e.id=s.expense_id'):
@@ -1220,7 +1228,32 @@ def ensure_missing_journals(c):
             continue
         if not c.execute("SELECT 1 FROM journals WHERE source_kind='settlement' AND source_id=?", (settlement['id'],)).fetchone():
             on_settlement(c, settlement, dict(bill), backfilled=True)
+            # unlinked, or its payment entry deleted, before journals existed: compensate at once (as unlink/delete do)
+            if settlement.get('unlinked_at') or settlement.get('expense_date') is None:
+                unlink_settlement(c, {**settlement, 'ledger_id': bill['ledger_id']}, op_id='backfill')
             made += 1
+    return made
+
+
+def relink_settlements(c, expense_id, source='desktop'):
+    """A deleted payment entry came back (History restore / bulk-delete undo): its bill payment link was kept
+    (needs review) and only its posting compensated, so post the payment again. Returns how many were re-posted."""
+    made = 0
+    for s in [dict(r) for r in c.execute('SELECT s.*, b.ledger_id FROM payable_settlements s JOIN payable_bills b ON b.id=s.bill_id'
+                                         ' WHERE s.expense_id=? AND s.unlinked_at IS NULL', (expense_id,))]:
+        original = c.execute("SELECT * FROM journals WHERE source_kind='settlement' AND source_id=?", (s['id'],)).fetchone()
+        if not original:
+            continue
+        unlinks = c.execute("SELECT count(*) FROM journals WHERE source_kind='settlement_unlink' AND source_id LIKE ?", (s['id'] + ':%',)).fetchone()[0]
+        relinks = c.execute("SELECT count(*) FROM journals WHERE source_kind='settlement_relink' AND source_id LIKE ?", (s['id'] + ':%',)).fetchone()[0]
+        if unlinks <= relinks:
+            continue
+        lines = [{'account_id': l['account_id'], 'debit': l['debit'], 'credit': l['credit'],
+                  'narration': 'Payment entry restored · ' + (l['narration'] or 'payment')}
+                 for l in c.execute('SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (original['id'],))]
+        post_journal(c, 'settlement_relink', s['id'] + ':' + str(relinks + 1), original['source_date'],
+                     'Payment entry restored', s['ledger_id'], original['party_id'], lines, needs_review=1, source=source)
+        made += 1
     return made
 
 

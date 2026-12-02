@@ -5,8 +5,8 @@ accounting, and never invent information. Existing behavior remains unchanged.
 """
 import unittest
 
+from test_backend import Env, add   # first: it puts the app folder on sys.path
 import store
-from test_backend import Env, add
 
 
 class AuditLogView(unittest.TestCase):

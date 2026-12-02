@@ -103,7 +103,7 @@ def journals(c, filters=None):
 # screen post the same reversal a second time, so it is not offered here.
 DOCUMENT_CORRECTION_KINDS = {
     'bill_correction', 'bill_repost', 'invoice_correction', 'invoice_repost',
-    'settlement_unlink', 'receipt_unlink', 'credit_reversal',
+    'settlement_unlink', 'settlement_relink', 'receipt_unlink', 'credit_reversal',
     'cash_bank_transfer_reversal', 'opening_balance_reversal', 'journal_reversal',
 }
 

@@ -49,11 +49,18 @@ def stamp():return datetime.datetime.now().strftime('%Y-%m-%d %H%M%S')
 class Conn(sqlite3.Connection):
  """Close on context exit, and report committed application writes."""
  after_commit=None
+ before_commit=None   # called inside the open transaction just before a commit; raising rolls it back
  _last_changes=0
+ def _check_before_commit(self):
+  if self.before_commit and self.in_transaction:
+   try:self.before_commit(self)
+   except BaseException:
+    super().rollback();self._last_changes=self.total_changes;raise
  def _committed(self):
   if self.after_commit and self.total_changes>self._last_changes:self.after_commit()
   self._last_changes=self.total_changes
  def commit(self):
+  self._check_before_commit()
   changed=self.in_transaction
   result=super().commit()
   if changed:self._committed()
@@ -63,6 +70,10 @@ class Conn(sqlite3.Connection):
   self._last_changes=self.total_changes
   return result
  def __exit__(self,*a):
+  try:
+   if a[0] is None:self._check_before_commit()
+  except BaseException:
+   self.close();raise
   changed=self.in_transaction
   try:
    result=super().__exit__(*a)
@@ -722,6 +733,12 @@ def _insert_raw_expense(c,x):
   (x['id'],x['ledger_id'],x['date'],x.get('voucher') or '',x['description'],x.get('category') or FALLBACK_CATEGORY,x.get('subcategory') or '',x.get('qty') or 1,x.get('rate'),x.get('unit') or '',x['amount'],x.get('direction') or 'expense',x.get('created_at'),x.get('updated_at')))
  save_note(c,x['id'],x.get('note') or '')
 
+def _relink_payment(c,eid,source):
+ """Deleting a bill-payment entry compensated its posting but kept the link; bringing it back re-posts it."""
+ if c.execute("SELECT 1 FROM sqlite_master WHERE name='payable_settlements'").fetchone()     and c.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL',(eid,)).fetchone():
+  import accounting
+  accounting.relink_settlements(c,eid,source)
+
 def restore_history(c,hid,source='desktop'):
  """Undo one history record: bring back a deleted entry/register, or revert an edit."""
  h=c.execute('SELECT * FROM history WHERE id=?',(hid,)).fetchone()
@@ -731,6 +748,7 @@ def restore_history(c,hid,source='desktop'):
   if get_expense(c,h['entity_id']):raise Invalid('This entry is already back in its register.')
   if not get_ledger(c,before['ledger_id']):raise Invalid('Restore its register first.')
   _insert_raw_expense(c,before)
+  _relink_payment(c,before['id'],source)
   hist(c,'restore','expense',before['id'],before['ledger_id'],exp_summary(before)+' — restored',after=before,source=source)
   return {'ledger_id':before['ledger_id'],'id':before['id']}
  if h['action']=='delete' and h['entity']=='ledger':
@@ -791,6 +809,7 @@ def undo_batch(c,batch,source='desktop'):
    before=json.loads(h['before'])
    if not get_expense(c,h['entity_id']):
     _insert_raw_expense(c,before)
+    _relink_payment(c,before['id'],source)
     hist(c,'restore','expense',before['id'],before['ledger_id'],exp_summary(before)+' — bulk deletion undone',after=before,source=source);n+=1
   elif h['entity']=='expense' and h['action']=='create':
    if delete_expense(c,h['entity_id'],source=source):n+=1
