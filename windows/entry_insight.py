@@ -67,7 +67,8 @@ def insight(c, eid):
     key = assist.item_key(e['description'])
     smart = {'key': key}
     if key:
-        t = assist.typical(c, e['description'], e['amount'], e.get('qty'), e.get('rate'), e.get('rate_basis'), exclude=eid)
+        t = assist.typical(c, e['description'], e['amount'], e.get('qty'), e.get('rate'), e.get('rate_basis'),
+                           unit=e.get('unit'), exclude=eid)       # a kg entry is never compared with ton entries
         if t.get('typical') and t.get('samples', 0) >= assist.MIN_SAMPLES:
             smart['typical'] = {'value': t['typical'], 'basis': t['basis'], 'samples': t['samples'], 'flag': t['flag']}
         # The figures ARE the Ask answer for the question "See all" opens, so both always agree. Words Ask

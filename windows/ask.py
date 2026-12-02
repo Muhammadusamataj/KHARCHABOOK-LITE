@@ -38,6 +38,8 @@ UNITS = ('bags', 'bag', 'boriyan', 'bori', 'kgs', 'kg', 'tons', 'ton', 'tonnes',
          'packet', 'meters', 'meter', 'metres', 'metre', 'gaz', 'maunds', 'maund', 'mann', 'days', 'day', 'din')
 _QTY = re.compile(r'(\d[\d,]*(?:\.\d+)?)\s*(' + '|'.join(UNITS) + r')\b', re.I)
 _AT = re.compile(r'@\s*(?:rs\.?\s*)?(\d[\d,]*(?:\.\d+)?)', re.I)
+_ISO_DAY = re.compile(r'(?<![\d/.\-])(20\d{2})-(\d{1,2})-(\d{1,2})(?![\d/\-]|\.\d)')
+_DAY = re.compile(r'(?<![\d/.\-])(\d{1,2})([/\-.])(\d{1,2})(?:\2(\d{4}|\d{2}))?(?![\d/\-]|\.\d)')   # "2.5" alone is not a date
 _RANGE = re.compile(r'(\d{1,2})[\s/\-.]*([a-z]{3,9}|\d{1,2})?[\s/\-.]*(\d{4})?\s*(?:se|to|till|until|-)\s*(\d{1,2})[\s/\-.]*([a-z]{3,9}|\d{1,2})?[\s/\-.]*(\d{4})?(?:\s*tak)?')
 
 GLOSSARY = {
@@ -136,6 +138,16 @@ def parse_period(q, today):
         if a and b and a <= b:
             words = set(re.findall(r'[a-z]+|\d+', m.group(0)))
             return a, b, f'{a.day} {a:%b %Y} – {b.day} {b:%b %Y}', words
+    # One full date: "2026-11-12", "12-11-2026", "12.11.26", "12/11" (day first).
+    one = _ISO_DAY.search(s)
+    if one:
+        d = _date(int(one.group(1)), int(one.group(2)), int(one.group(3)))
+    else:
+        one = _DAY.search(s)
+        y = one and one.group(4) and int(one.group(4))
+        d = one and (y or one.group(2) != '.') and _date((2000 + y if y < 100 else y) if y else today.year, int(one.group(3)), int(one.group(1)))
+    if one and d:
+        return d, d, f'{d.day} {d:%b %Y}', set(re.findall(r'\d+', one.group(0)))
     for w in re.findall(r'[a-z]+', s):
         mon = MONTHS.get(w)
         if mon:
@@ -152,17 +164,18 @@ def parse_period(q, today):
 
 
 def _date_numbers(words, period):
-    """Day numbers that belong to the date ("1 nov se 12 nov", "12 nov", "1/11 se 12/11"), so they
-    cannot pick a register such as "Plot 12". A number right after "plot" / "no" stays a register number."""
+    """Numbers that belong to the date ("1 nov se 12 nov", "12 nov", "12/11", "2026-11-12") or are a
+    quantity ("12 bags"), so they cannot pick a register such as "Plot 12". A number right after
+    "plot" / "no" stays a register number."""
     used = {w for w in (period[3] if period else ()) if w.isdigit()}
     out = set()
     for i, w in enumerate(words):
-        if not (w.isdigit() and int(w) <= 31):
+        if not w.isdigit():
             continue
         before, after = words[i - 1] if i else '', words[i + 1] if i + 1 < len(words) else ''
         if before in ('plot', 'no', 'number', 'register'):
             continue
-        if w in used or before in MONTHS or after in MONTHS:
+        if w in used or after in UNITS or (int(w) <= 31 and (before in MONTHS or after in MONTHS)):
             out.add(w)
     keep = {w for i, w in enumerate(words) if i and words[i - 1] in ('plot', 'no', 'number', 'register')}
     return out - keep
@@ -235,7 +248,7 @@ def _ask_matcher(q):
 def understand(question, ledgers, today=None):
     today = today or datetime.date.today()
     q = re.sub(r'\s+', ' ', str(question or '').strip())
-    low = q.lower()
+    low = re.sub(r'\b(\d{1,2})(?:st|nd|rd|th)\b', r'\1', q.lower())    # "12th nov" is "12 nov"
     period = parse_period(low, today)
     words = re.findall(r'[a-z؀-ۿ]+|\d+', low)
     used = set(period[3]) if period else set()

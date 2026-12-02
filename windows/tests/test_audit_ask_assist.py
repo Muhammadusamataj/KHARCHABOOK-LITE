@@ -31,6 +31,21 @@ class AskUnderstands(unittest.TestCase):
                          'a number right after "plot" is still the register')
         self.assertEqual(self.u('plot 12 1 nov se 12 nov')['ledger']['name'], 'Plot 12')
 
+    def test_c16_ordinals_quantities_and_single_dates(self):
+        """Review of C16: "12th", "12 bags" and one full date ("12/11", "12-11-2026", "2026-11-12") never pick "Plot 12"."""
+        for q, period in (('steel 12th nov', ('2026-11-01', '2026-11-30')), ('steel 1st se 12th nov', ('2026-11-01', '2026-11-12')),
+                          ('cement 12 bags nov', ('2026-11-01', '2026-11-30')), ('steel 12/11', ('2026-11-12', '2026-11-12')),
+                          ('steel 12-11-2026', ('2026-11-12', '2026-11-12')), ('steel 2026-11-12', ('2026-11-12', '2026-11-12')),
+                          ('steel 12.11.26', ('2026-11-12', '2026-11-12'))):
+            u = self.u(q)
+            self.assertIsNone(u['ledger'], q)
+            self.assertEqual((u['period']['from'], u['period']['to']), period, q)
+        self.assertEqual(self.u('steel 12th nov')['item_words'], ['steel'], '"th" is not an item word')
+        self.assertIsNone(self.u('cement 883 bags')['ledger'], 'a quantity is not a register number')
+        self.assertIsNone(self.u('paint 2.5 ltr')['period'], 'a decimal is not a date')
+        for q in ('plot 12 12th nov', 'plot 12 cement 12/11'):
+            self.assertEqual(self.u(q)['ledger']['name'], 'Plot 12', q)
+
     def test_m4_roman_urdu_month_spellings(self):
         for word, month in (('nawambar', 11), ('aktubar', 10), ('disambar', 12), ('agast', 8), ('sitambar', 9), ('julai', 7)):
             u = self.u('steel ' + word)
@@ -73,6 +88,13 @@ class AskAnswers(unittest.TestCase):
         r = self.ask('steel 1 nov se 12 nov')
         self.assertEqual((r['understood']['ledger'], r['amount']), (None, 600000))
 
+    def test_c16_ordinal_day_counts_every_register(self):
+        for q in ('steel 12th nov', 'steel 1st se 30th nov'):
+            r = self.ask(q)
+            self.assertEqual((r['understood']['ledger'], r['amount']), (None, 850000), q)
+        r = self.ask('steel 2026-11-05')
+        self.assertEqual((r['understood']['ledger'], r['amount']), (None, 500000))
+
     def test_c17_whole_words_only(self):
         self.assertEqual(self.ask('sand')['amount'], 15000, '"thousand" is not sand')
         r = self.ask('ali ko kitna diya')
@@ -111,6 +133,20 @@ class UnusualAmount(unittest.TestCase):
             self.assertIsNone(r['flag'], q)
         r = e.get('/api/assist/typical?description=Steel%202%20ton&amount=5000000&qty=2&rate=2500000')[1]
         self.assertEqual((r['flag'], r['basis']), ('high', 'unit'), 'same unit: an extra zero is still caught')
+
+    def test_m6_entry_preview_uses_the_entry_unit(self):
+        """Review of M6: Entry Preview compares a kg entry only with kg entries, like the form does."""
+        e = Env('audit-preview-units'); self.addCleanup(e.close)
+        plot = e.post('/api/ledgers', {'name': 'Plot 9', 'type': 'plot', 'opening': 0})[1]['id']
+        for day in ('2026-09-01', '2026-10-01', '2026-11-01'):
+            add(e, plot, 'Steel', 500000, date=day, qty=2, unit='ton', rate=250000)
+        new = add(e, plot, 'Steel', 25000, date='2026-11-20', qty=100, unit='kg', rate=250)
+        form = e.get('/api/assist/typical?description=Steel&amount=25000&qty=100&unit=kg&rate=250')[1]
+        sm = e.get(f'/api/expense/{new}/insight')[1]['smart']
+        self.assertIsNone(form['flag'])
+        self.assertIsNone((sm.get('typical') or {}).get('flag'), sm)
+        heavy = add(e, plot, 'Steel', 5000000, date='2026-11-21', qty=2, unit='ton', rate=2500000)
+        self.assertEqual(e.get(f'/api/expense/{heavy}/insight')[1]['smart']['typical']['flag'], 'high', 'same unit: still caught')
 
     def test_m6_quantity_written_in_the_description(self):
         e = Env('audit-descqty'); self.addCleanup(e.close)

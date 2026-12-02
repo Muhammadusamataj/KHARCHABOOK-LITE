@@ -25,6 +25,9 @@
 - Unusual-amount note: a quantity written in the description ("Cement 100 bags") is now taken into account, and prices bought per ton are no longer compared with prices per kilogram, so these no longer show a false "extra zero?" or "missing zero?" warning. The phone does the same.
 - Reading a receipt photo: a picture larger than 60 megapixels is now refused with a clear message instead of being processed.
 - Reading a receipt photo: a tax number (NTN / STRN) or a landline number such as "042 35761234" no longer hides the total, "Total Bill 12500" is no longer offered as a bill number, and a quantity printed next to the total ("Total 3 750") is no longer joined to it; such a total is marked "check". The phone reads receipts the same way.
+- Ask: "steel 12th nov", "steel 1st se 12th nov", "cement 12 bags nov" and a single date such as "steel 12/11", "12-11-2026" or "2026-11-12" no longer pick the register "Plot 12"; a single date now means that one day, not the whole year.
+- Smart entry: "Bricks 5000 nos x 18000/1000" now also works out to Rs 90,000; "@ 250000 per 1000 kg" and "@ 15000/2 trolley" are no longer divided by 1000 or 2; and a size with a unit before the real quantity ("Marble 2x2 ft 100 sft @ 250") is no longer taken as the quantity.
+- Entry Preview: the unusual-amount note for a saved entry compares a kilogram entry only with kilogram entries, as the entry form does, so it no longer says "much lower" next to ton entries.
 - Ask AI (offline model): any amount the model writes in rupees that the app did not supply is now hidden, including small amounts and an amount at the end of a sentence ("Rs 999.").
 
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance

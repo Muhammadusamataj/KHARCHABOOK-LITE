@@ -12,35 +12,51 @@ const num = s => { const v = parseFloat(String(s).replace(/,/g, '')); return Num
 
 /* Pure: understand quantity, unit and rate written inside a description. Returns null unless BOTH
    a quantity and a rate are clearly present (nothing is guessed). A rate quoted per hundred or per
-   thousand ("18000 per 1000") comes back with basis 1000. Sizes ("2x2", "12x24", "20 ft x 4 inch")
-   are not a quantity times a rate. */
+   thousand ("18000 per 1000", "x 18000/1000") comes back with basis 1000. A number after "per" / "/"
+   that carries a unit is not a basis ("250000 per 1000 kg", "15000/2 trolley") unless it is the usual
+   "per 1000 nos" quote. Sizes ("2x2", "12x24",
+   "2x2 ft", "20 ft x 4 inch") are not a quantity times a rate. */
 const SIZE_UNIT = '(?:inch(?:es)?|mm|cm|ft|feet|foot|sut|soot|"|\'|″|′)';
-const BASIS = '(?:\\s*(?:/|per)\\s*(\\d[\\d,]*|hundred|sau|thousand|hazaa?r)(?![\\d.]))?';
-const readBasis = b => { if (!b) return 1; const w = b.toLowerCase(); return w === 'hundred' || w === 'sau' ? 100 : /^(thousand|hazaa?r)$/.test(w) ? 1000 : num(b); };
+const BASIS = '(?:\\s*(?:/|per)\\s*(\\d[\\d,]*|hundred|sau|thousand|hazaa?r)(?![\\d.])(?:\\s*(' + UNITS + ')\\b)?)?';
+const unitKey = u => String(u || '').toLowerCase().replace(/\s+/g, '').replace(/e?s$/, '');
+const readBasis = (b, bUnit, unit) => {
+  if (!b) return 1;
+  const w = b.toLowerCase(), v = w === 'hundred' || w === 'sau' ? 100 : /^(thousand|hazaa?r)$/.test(w) ? 1000 : num(b);
+  // A number with its own unit is a basis only for the usual "per 100 / per 1000 <same unit>" quote
+  // ("18000 per 1000 nos"); "250000 per 1000 kg" on a ton quantity or "15000/2 trolley" is not.
+  if (bUnit && (unitKey(bUnit) !== unitKey(unit) || ![100, 1000].includes(v))) return 1;
+  return v;
+};
 function parseDescription(text) {
   const s = String(text || '');
   if (!s.trim()) return null;
-  let qty = null, unit = '', rate = null, basis = 1, m, qtyAt = -1;
-  const qtyUnit = new RegExp(NUM + '\\s*(' + UNITS + ')\\b', 'i');
-  if ((m = qtyUnit.exec(s))) { qty = num(m[1]); unit = m[2]; qtyAt = m.index; }
+  let qty = null, unit = '', rate = null, rawBasis = null, m, qtyAt = -1;
+  // The first "number unit" that is not part of a size: "2x2 ft 100 sft" -> 100 sft, "20 ft x 4 inch" -> none.
+  const qtyUnit = new RegExp(NUM + '\\s*(' + UNITS + ')\\b', 'gi');
+  for (m of s.matchAll(qtyUnit)) {
+    const footage = /^(?:ft|feet|foot)$/i.test(m[2]);
+    if (footage && (/\d\s*[x×*]\s*$/.test(s.slice(0, m.index)) || /^\s*[x×*]\s*\d/.test(s.slice(m.index + m[0].length)))) continue;
+    qty = num(m[1]); unit = m[2]; qtyAt = m.index; break;
+  }
   // Rate: "@1250", "@ Rs 1,250", "rate 1250", "1250/bag", "1250 per bag", "x 1250" / "× 1250" after a quantity.
-  // A basis may follow the rate: "@ 18000 per 1000", "rate 1800 / 100", "@ 18000 per thousand".
+  // A basis may follow the rate: "@ 18000 per 1000", "rate 1800 / 100", "@ 18000 per thousand", "x 18000/1000".
   const rateAt = new RegExp('@\\s*(?:rs\\.?\\s*)?' + NUM + BASIS, 'i');
   const rateWord = new RegExp('\\b(?:rate|per\\s*unit)\\s*[:=]?\\s*(?:rs\\.?\\s*)?' + NUM + BASIS, 'i');
   const ratePer = new RegExp(NUM + '\\s*(?:/|per\\s+)\\s*(' + UNITS + ')\\b', 'i');
-  const times = new RegExp(NUM + '\\s*(' + UNITS + ')?(\\s*)[x×*](\\s*)(?:rs\\.?\\s*)?' + NUM + '(\\s*' + SIZE_UNIT + '(?![a-z])|\\s*[x×*]\\s*\\d)?', 'gi');
-  if ((m = rateAt.exec(s)) || (m = rateWord.exec(s))) { rate = num(m[1]); basis = readBasis(m[2]); }
+  const times = new RegExp(NUM + '\\s*(' + UNITS + ')?(\\s*)[x×*](\\s*)(?:rs\\.?\\s*)?' + NUM + BASIS + '(\\s*' + SIZE_UNIT + '(?![a-z])|\\s*[x×*]\\s*\\d)?', 'gi');
+  if ((m = rateAt.exec(s)) || (m = rateWord.exec(s))) { rate = num(m[1]); rawBasis = [m[2], m[3]]; }
   else if ((m = ratePer.exec(s))) { rate = num(m[1]); if (!unit) unit = m[2]; }
   for (m of s.matchAll(times)) {
     // Measurements are not quantity x rate: "2x2" / "12x24" (no spaces, small numbers), "20 ft x 4 inch",
     // "2x2x4", and a size written before the real quantity ("Tiles 12x24 10 boxes").
-    const compact = !m[2] && !m[3] && !m[4] && num(m[1]) <= 100 && num(m[5]) <= 100;
-    if (compact || m[6] || (qtyAt >= 0 && m.index !== qtyAt)) continue;
+    const compact = !m[2] && !m[3] && !m[4] && !m[6] && num(m[1]) <= 100 && num(m[5]) <= 100;
+    if (compact || m[8] || (qtyAt >= 0 && m.index !== qtyAt)) continue;
     if (qty == null) { qty = num(m[1]); unit = unit || m[2] || ''; }
-    if (rate == null) rate = num(m[5]);
+    if (rate == null) { rate = num(m[5]); rawBasis = [m[6], m[7]]; }
     break;
   }
   if (ratePer.test(s) && qty != null && rate === qty) return null;   // "1250/bag" alone is a rate, not a quantity
+  const basis = rawBasis ? readBasis(rawBasis[0], rawBasis[1], unit) : 1;
   if (qty == null || rate == null || !(basis > 0)) return null;
   const amount = Math.round(qty * rate / basis);
   if (!(amount > 0) || amount > 1e12) return null;
