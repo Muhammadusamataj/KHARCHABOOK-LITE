@@ -1,3 +1,12 @@
+## 2.8.2 (sequence 62) - Maintenance: checks that cannot drift
+
+- Version consistency is now tested: app.py, the installer metadata (version_info.txt, NSIS default) and the top CHANGELOG entry must agree. A mismatched build is refused before packaging and by `python tools/checks/check_all.py`.
+- The signed-update browser gate is version-aware: it accepts the published feed and refuses any release older than the running build (the old fixture waited for 2.6.8, which 2.8.1 correctly ignored); whenever a newer release exists it still verifies download size/SHA-256 and the Not Now cancel path.
+- The daily-expense browser gate runs in the shared disposable harness (free port, today's date) instead of needing a hand-started server on port 19053, so no browser test stays permanently skipped.
+- A dashboard payload that cannot read preferences or counts now writes the reason to kharchabook.log instead of failing silently.
+- windows/migrations/README.md states plainly that the .sql files there are historical notes; migrations live in store.py.
+- No schema change (data format 13).
+
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance
 
 - Saved receipt review can retry local OCR on a selected area of the original photo; the photo, shared bill links and ledger stay unchanged, and whole-document payment/estimate warnings survive the crop.

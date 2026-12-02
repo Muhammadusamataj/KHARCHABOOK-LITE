@@ -17,6 +17,9 @@ def check(requested=None):
   if not re.search(r"StringStruct\('"+label+r"',\s*'"+re.escape(version)+r"'\)",resource):raise ValueError(f'{label} differs from app.py')
  nsis=(ROOT/'packaging/KharchaBook.nsi').read_text(encoding='utf-8')
  if not re.search(r'!define\s+VERSION\s+"'+re.escape(version)+r'"',nsis):raise ValueError('NSIS default differs from app.py')
+ changelog=(ROOT/'CHANGELOG.md').read_text(encoding='utf-8')
+ top=next((l.strip() for l in changelog.splitlines() if l.strip()),'')
+ if not re.match(r'##\s+'+re.escape(version)+r'\b',top):raise ValueError('CHANGELOG.md must open with the current version '+version)
  return version
 
 if __name__=='__main__':

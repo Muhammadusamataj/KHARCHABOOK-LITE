@@ -2,7 +2,7 @@
   "_about": "Checks run by tools/checks/check_all.py. Every windows/tests/test_*.py and e2e_*.cjs runs automatically; a test may be skipped only with a written reason below.",
   "windows_python": {"timeout": 900, "skip": {}},
   "windows_js": {"tests": ["test_assist_parse.cjs", "test_kb_discount_math.cjs"]},
-  "windows_e2e": {"timeout": 600, "skip": {"e2e_daily_expense_windows.cjs": "needs its own fixture server on port 19053 and KB_FIXTURE_DATE; run it with its own harness", "e2e_quiet_precision_final_gates.cjs": "fails on released 2.8.1 too: its update gate waits for a 2.6.8 offer, older than the app (needs a new fixture)"}},
+  "windows_e2e": {"timeout": 600, "skip": {}},
   "android_quick": [
     {"test": "assist.mjs", "args": ["{python}", "{windows}"]},
     {"test": "shared_rules.mjs"},
