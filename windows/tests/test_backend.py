@@ -327,7 +327,20 @@ class T(unittest.TestCase):
   self.assertEqual(rq('POST','/api/login',{'passcode':'wrong'})[0],401)
   st,_,h=rq('POST','/api/login',{'passcode':'kharcha-2026','device':'Test phone'});self.assertEqual(st,200)
   ck=h['Set-Cookie'].split(';')[0];self.assertIn('HttpOnly',h['Set-Cookie']);self.assertIn('SameSite=Strict',h['Set-Cookie'])
+  self.assertIn(f'Max-Age={e.app.GUARD.MAX_DAYS*86400}',h['Set-Cookie'],'cookie lifetime matches the server-side session limit')
   self.assertEqual(rq('GET','/api/summary',cookie=ck)[0],200)
+  real_summaries=e.app.store.ledger_summaries
+  def boom(c):raise RuntimeError(r'C:\Users\secret\kharchabook.sqlite3: no such column ledgers.hidden')
+  e.app.store.ledger_summaries=boom
+  try:
+   st,b,_=rq('GET','/api/summary',cookie=ck);self.assertEqual(st,500)
+   self.assertNotIn('secret',b.decode());self.assertNotIn('no such column',b.decode(),'phone sees a generic error')
+   st,b,_=e.get('/api/summary');self.assertEqual(st,500);self.assertIn('no such column',json.dumps(b),'the computer still sees the detail')
+  finally:e.app.store.ledger_summaries=real_summaries
+  sess=e.app.GUARD.cfg()['sessions'][-1]
+  old=(datetime.datetime.now()-datetime.timedelta(days=e.app.GUARD.IDLE_DAYS)).isoformat(timespec='seconds')
+  self.assertTrue(e.app.GUARD.expired({**sess,'last_seen':old}),'idle session expires after IDLE_DAYS')
+  self.assertFalse(e.app.GUARD.expired(sess))
   st,_,_=rq('POST','/api/expenses',{'ledger_id':lid,'date':'2026-01-01','description':'from phone','amount':5},cookie=ck);self.assertEqual(st,200)
   self.assertEqual(rq('GET','/api/backup',cookie=ck)[0],403,'backup download is desktop-only')
   self.assertEqual(rq('POST','/api/restore/apply',{},cookie=ck)[0],403,'restore is desktop-only')
@@ -335,6 +348,15 @@ class T(unittest.TestCase):
   hist=e.get('/api/history?ledger='+lid)[1]['items'];self.assertTrue(hist[0]['source'].startswith('phone:'))
   for i in range(6):rq('POST','/api/login',{'passcode':'nope'})
   st,b,_=rq('POST','/api/login',{'passcode':'kharcha-2026'});self.assertEqual(st,401);self.assertIn('Too many',b.decode())
+  e.app.GUARD.fails.clear();checked=[];real=e.app.lan.check_pass
+  def slow(p,rec):checked.append(p);time.sleep(0.05);return real(p,rec)
+  e.app.lan.check_pass=slow
+  try:
+   ts=[threading.Thread(target=e.app.GUARD.login,args=('10.9.9.9','guess',None)) for _ in range(40)]
+   for t in ts:t.start()
+   for t in ts:t.join()
+  finally:e.app.lan.check_pass=real
+  self.assertEqual(len(checked),5,'parallel guesses are counted before the slow hash; only 5 reach it')
   sid=e.get('/api/lan')[1]['sessions'][0]['id'];e.post('/api/lan/revoke',{'id':sid})
   self.assertEqual(rq('GET','/api/summary',cookie=ck)[0],401,'signed-out phone is refused')
   st,_,_=rq('GET','/api/summary',cookie=ck)
