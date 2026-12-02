@@ -26,4 +26,5 @@ export async function takePhoto() { await window.__kbTestPhotoGate; const c = do
 export async function readReceiptText(path) { window.__kbTestOcrCalls = (window.__kbTestOcrCalls || 0) + 1; await window.__kbTestOcrGate; if (!window.__kbTestOcrWords) throw new Error('This photo could not be read.'); return { words: window.__kbTestOcrWords, ms: 5 }; }
 export async function scanQr() { return window.__pairText || ''; }
 export async function discoverPairing() { return window.__pairComputers || []; }
+export async function discoverLan() { return window.__lanComputers || []; }
 export async function appInfo() { return { version: '1.0.0', build: 100 }; }
