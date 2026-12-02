@@ -667,7 +667,7 @@ class Engine:
   used=sum(p.stat().st_size for p in d.glob('[0-9][0-9][0-9][0-9]'))
   if used-existing+len(data)>size:raise SyncError('bad_request')
   if shutil.disk_usage(self.work.parent).free<2*size+50_000_000:
-   return {'status':'failed','att_id':aid,'error':'Not enough Windows disk space. Pending receipt data was retained.'}
+   return {'status':'failed','att_id':aid,'error':'Not enough Windows disk space. Pending receipt data was retained.','reason':'disk_space','retry':True}
   d.mkdir(parents=True,exist_ok=True)
   if not manifest.exists():
    pending=manifest.with_suffix('.tmp')
@@ -683,7 +683,7 @@ class Engine:
    for i in range(total):f.write((d/f'{i:04d}').read_bytes())
   try:
    if whole.stat().st_size!=size or attachments.sha256_file(whole)!=sha:
-    return {'status':'failed','att_id':aid,'error':'The receipt did not arrive intact. It will be sent again.','reason':'hash_mismatch'}
+    return {'status':'failed','att_id':aid,'error':'The receipt did not arrive intact. It will be sent again.','reason':'hash_mismatch','retry':True}
    try:info=attachments.validate(whole,str(b.get('name') or ''))
    except Exception as e:return {'status':'conflict','att_id':aid,'error':str(e),'reason':'rejected'}
    with self.connect() as c:

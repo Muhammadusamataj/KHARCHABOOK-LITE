@@ -41,6 +41,10 @@ export function parsePairing(text) {
   return { server_id: p[1], base: 'http://' + p[2], key, name: p[4] || 'Computer' };
 }
 
+/** A failed receipt reply that Windows will accept later (audit M2 review): hash_mismatch, disk space, or anything Windows
+ *  says it kept for a retry. Windows 2.8.1 sends the disk-space reply without a reason, so its wording is also recognised. */
+export const retryable = r => !!r && (r.retry === true || ['hash_mismatch', 'disk_space'].includes(r.reason) || (!r.reason && /\bretained\b/i.test(String(r.error || ''))));
+
 export class SyncEngine {
   constructor({ store, http, files, appVersion = '1.0.0', deviceName = 'Android phone', onChange = () => {} }) {
     Object.assign(this, { store, http, files, appVersion, deviceName, onChange }); this.busy = null; this.progress = '';
@@ -402,7 +406,8 @@ export class SyncEngine {
       }
       // 3. receipts of entries the computer has confirmed
       const files = await db.query(`SELECT f.* FROM files f LEFT JOIN local l ON l.id=f.expense_id WHERE f.status='pending' AND (l.status='synced' OR (l.id IS NULL AND EXISTS(SELECT 1 FROM rows r WHERE r.id=f.expense_id))) ORDER BY f.created_at`, []);
-      for (let i = 0; i < files.length; i++) { step(`Sending receipt ${i + 1} of ${files.length}…`); await this._upload(files[i]); }
+      let held = '';                  // a temporary Windows problem (e.g. disk full): receipts stay pending and are sent on a later sync
+      for (let i = 0; i < files.length && !held; i++) { step(`Sending receipt ${i + 1} of ${files.length}…`); held = await this._upload(files[i]) || ''; }
 
       // 4. registers
       step('Updating registers…');
@@ -440,8 +445,8 @@ export class SyncEngine {
         }
       } catch { /* Preserve the outbox for a later retry. */ }
       await this._retention();
-      await s.setMeta('last_sync', nowIso()); await s.setMeta('last_error', '');
-      return { ok: true };
+      await s.setMeta('last_sync', nowIso()); await s.setMeta('last_error', held);
+      return held ? { ok: true, warning: held } : { ok: true };
     } catch (e) {
       if (!connected && !(e instanceof SyncStop)) {
         try {
@@ -492,8 +497,11 @@ export class SyncEngine {
     if (last.status === 'partial') for (const i of last.missing) last = await this.call('blob', { att_id: f.id, expense_id: f.expense_id, sha256: f.sha256, size: f.size, name: f.name, index: i, total, data: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) }, { timeout: 60000, result: true });
     if (last.status === 'ok' && last.sha256 === f.sha256) await db.run(`UPDATE files SET status='synced', error='', synced_at=? WHERE id=?`, [nowIso(), f.id]);
     else if (last.status === 'conflict') await db.run(`UPDATE files SET status='conflict', error=? WHERE id=?`, [last.error || 'Not accepted by the computer', f.id]);
-    else if (last.reason !== 'hash_mismatch') await db.run(`UPDATE files SET status='failed', error=? WHERE id=?`, [last.error || 'Not accepted by the computer', f.id]);
-    // hash_mismatch: stays pending and is sent again on the next sync
+    else if (retryable(last)) {   // hash_mismatch or a temporary Windows problem: stays pending and is sent again on the next sync
+      if (last.reason === 'hash_mismatch') return '';
+      await db.run(`UPDATE files SET error=? WHERE id=? AND status='pending'`, [last.error || '', f.id]); return last.error || 'The computer could not take the receipt now. It will be sent again.';
+    } else await db.run(`UPDATE files SET status='failed', error=? WHERE id=?`, [last.error || 'Not accepted by the computer', f.id]);
+    return '';
   }
   /** Old confirmed phone entries (and their receipt copies) are removed only when the computer copy contains them. */
   async _retention() {

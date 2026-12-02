@@ -434,6 +434,20 @@ class Sync(unittest.TestCase):
   self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],0)
   aid,last=self.p.upload(eid,data,chunk=max(200,len(data)//3),aid=aid);self.assertEqual(last['status'],'ok')
   self.assertEqual(self.e.get('/api/attachment/'+aid)[1],data)
+ def test_disk_full_receipt_reply_is_marked_retryable_and_upload_succeeds_later(self):
+  # Audit M2 review: the phone keeps a receipt pending only when Windows marks the failure as temporary.
+  from unittest import mock
+  import collections
+  op=self.p.create(self.plot,'With bill',1200);self.p.push([op]);eid=op['expense']['id'];data=jpeg()
+  full=collections.namedtuple('usage','total used free')(10**9,10**9,0)
+  with mock.patch.object(sys.modules['sync'].shutil,'disk_usage',return_value=full):
+   aid,last=self.p.upload(eid,data)
+  self.assertEqual((last['status'],last.get('reason'),last.get('retry')),('failed','disk_space',True),last)
+  aid,last=self.p.upload(eid,data,aid=aid);self.assertEqual(last['status'],'ok',last)
+  self.assertEqual(self.e.get('/api/attachment/'+aid)[1],data)
+  op2=self.p.create(self.plot,'Second bill',1300);self.p.push([op2])
+  bad=self.p.upload(op2['expense']['id'],data,chunk=max(200,len(data)//3),corrupt=1)[1]
+  self.assertEqual((bad.get('reason'),bad.get('retry')),('hash_mismatch',True))
  def test_receipt_for_missing_entry_or_wrong_type_is_a_conflict(self):
   self.assertEqual(self.p.upload(uid(),jpeg())[1]['reason'],'expense_missing')
   op=self.p.create(self.plot,'With bill',1200);self.p.push([op])

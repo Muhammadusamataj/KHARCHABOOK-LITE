@@ -7,6 +7,7 @@
 - H11: After the computer is restored from a backup, an entry that was sent but never confirmed is listed for review (Send again / Remove) instead of being sent again on its own.
 - H12: Pairing the phone again with the same computer no longer leaves an entry stuck as "failed". The phone sees the computer already has it, and Home and the register show the same totals.
 - M2: Receipts that can never be sent (their entry was removed from the phone, deleted on the computer, or needs review) no longer show as "waiting" forever, and a refused receipt no longer stops the whole sync. Removing such an entry, and the 90-day clean-up, also delete its photo files from the phone.
+- M2 (follow-up): When Windows briefly cannot take a receipt (for example its disk is full), the phone no longer marks the receipt as "not sent" for good. It keeps it waiting, shows the reason after sync, and sends it on a later sync once Windows has space.
 - M3: "Paid to" names typed on Windows now appear on phones that already had registers from before version 1.0.16 (the phone downloads every register again once).
 - L8: A voucher number typed on Windows for a phone entry is now recognised on the phone: it no longer counts as "without a voucher number" or offers "Give voucher number".
 - L9: Several phone requests at the same time (for example sync while a summary refreshes) no longer fail with a "replay" error; the phone sends them one after another.

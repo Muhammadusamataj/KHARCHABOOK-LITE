@@ -207,6 +207,39 @@ test('M2: receipts that can never be sent stop "waiting"; discard and retention 
   p.db.close();
 });
 
+test('M2 review: a temporary "Windows disk full" receipt reply keeps the receipt pending and it is sent on a later sync', async () => {
+  const p = await phone('m2-disk'); await p.engine.pair(await pairText());
+  const lid = await ledger('M2 disk register'); await p.engine.sync();
+  const disk = 'Not enough Windows disk space. Pending receipt data was retained.';
+  // 2.8.1 sends this reply without a reason; the updated Windows adds reason/retry
+  for (const reply of [{ status: 'failed', error: disk }, { status: 'failed', error: disk, reason: 'disk_space', retry: true }]) {
+    const f = await keepFile('m2-disk-' + (reply.reason || 'old'));
+    const { ids: [eid] } = await p.store.saveGroup({ ledger_id: lid, date: '2026-11-20', lines: [{ description: 'Bill disk ' + (reply.reason || 'old'), amount: 450 }], files: [f] });
+    const call = p.engine.call.bind(p.engine); let blobs = 0;
+    p.engine.call = async (route, body, ...a) => { if (route === 'blob') { blobs++; return { ...reply, att_id: body.att_id }; } return call(route, body, ...a); };
+    let r = await p.engine.sync(); if (!blobs) r = await p.engine.sync(); p.engine.call = call;   // receipts go once the entry is confirmed
+    assert.equal(r.ok, true); assert.equal(r.warning, disk, 'the owner is told why the receipt was not sent');
+    assert.equal(await p.store.meta('last_error'), disk);
+    assert.equal(blobs, 1);
+    const [row] = await p.store.filesFor(eid);
+    assert.equal(row.status, 'pending', 'a temporary Windows problem never makes the receipt a permanent failure');
+    assert.equal((await p.store.local(eid)).status, 'synced');
+    const r2 = await p.engine.sync();
+    assert.equal(r2.ok, true); assert.equal(r2.warning, undefined);
+    assert.equal((await p.store.filesFor(eid))[0].status, 'synced', 'the next sync sends it');
+    assert.equal((await p.store.meta('last_error')), '');
+    const att = (await pc('GET', `/api/expense/${eid}/attachments`)).data.items;
+    assert.equal(att.length, 1);
+  }
+  // a permanent refusal still becomes "not sent" and does not stop the sync
+  const g = await keepFile('m2-big'); const { ids: [big] } = await p.store.saveGroup({ ledger_id: lid, date: '2026-11-20', lines: [{ description: 'Bill too big', amount: 50 }], files: [g] });
+  const call = p.engine.call.bind(p.engine);
+  p.engine.call = async (route, body, ...a) => route === 'blob' ? { status: 'failed', att_id: body.att_id, error: 'This file is too large. The limit is 20 MB.' } : call(route, body, ...a);
+  assert.equal((await p.engine.sync()).ok, true); assert.equal((await p.engine.sync()).ok, true); p.engine.call = call;
+  assert.equal((await p.store.filesFor(big))[0].status, 'failed');
+  p.db.close();
+});
+
 test('M3: Paid to of registers pulled before 1.0.16 appears after the upgrade', async () => {
   for (const variant of ['from 1.0.15 (no column)', 'already on 1.0.16/1.0.17 (empty column)']) {
     const name = 'm3-' + variant.slice(5, 11).replace(/\W/g, '');
