@@ -1,3 +1,7 @@
+## Windows 2.8.2 / Android 1.0.18 verification - 2026-12-02
+
+Android build metadata now says 1.0.18 (118) in `android/package.json`, `android/package-lock.json` and the Gradle defaults, and `BUILD_INSTRUCTIONS.txt` names the current pair. The Android integration test that still expected a phone receipt on a Windows-created entry was aligned with audit H3: that receipt is refused (`not_owner`, nothing stored on Windows), while a receipt added later to the phone's own entry is still held offline across a restart and stored exactly once with identical bytes. Gates: Android full 10 passed / 1 skipped (`zipread.mjs` needs a signed update ZIP) and `run.mjs` 30/30; Windows Python and JS 61 passed, 0 failed, 0 skipped. Not run: signed build, update manifests and publication.
+
 ## Windows 2.8.0 released and installed - 2026-12-01 (sequence 60)
 
 Construction Stock and stage costs for Plot registers, data format 13. Full backend, phone sync, Edge, populated Sandbox and public verification passed. The installed app rendered successfully and preserved 78 expenses, original vouchers and 22 referenced file hashes. Three release artifacts are in `Deliverables/2026-12-01`.

@@ -47,7 +47,7 @@
 - Changing only the unit of a labour, transport or service entry now changes the unit on its stage line too.
 - Go Back refuses a previous version that cannot open data format 14 (2.8.1 and older) and says why; the check comes from the data format, not a fixed version. A backup or database from a newer KharchaBook now names its data format in the message.
 
-### Android phone app (next version) and phone pairing on Windows
+### Android phone app 1.0.18 and phone pairing on Windows
 - H1: Pairing with a PIN is now safe from a fake computer on the same Wi-Fi. Windows must first prove it shows the same PIN before the phone sends its secret key. Phones that are not updated still pair as before; an updated phone asks you to update Windows (or use the QR code) if Windows is too old.
 - H9: Editing an entry at the very moment the phone is syncing no longer loses the edit: either your change reaches the computer, or the phone tells you the entry is already with the computer.
 - H10: Deleting an entry at the very moment the phone is syncing no longer sends it anyway: either it is deleted and not sent, or the phone tells you it is already with the computer.

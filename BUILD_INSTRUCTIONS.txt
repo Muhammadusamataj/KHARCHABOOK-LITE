@@ -1,5 +1,5 @@
-Windows 2.6.6 unsigned candidate
+Windows 2.8.2 candidate
 Use Windows, Python 3.10+ and NSIS 3. From windows run BUILD_INSTALLER_WINDOWS.bat 2.6.6. The script validates version metadata and builds the installer using the supplied assets and PyInstaller spec. For an offline build, provision requirements.txt and packaging/requirements-build.txt first, then run python -m PyInstaller --noconfirm --distpath dist --workpath build packaging/KharchaBook.spec and makensis /DVERSION=2.6.6 packaging/KharchaBook.nsi. These commands do not issue an update manifest. 
-Android 1.0.7, versionCode 107
+Android 1.0.18, versionCode 118
 Install locked dependencies with npm ci. Set JAVA_HOME to JDK 21 and ANDROID_HOME to SDK 36. Run npm run sync, then android/gradlew.bat assembleRelease from android/android without KB_ANDROID_KEYSTORE_PROPS. See android/README.md for the separately authorized signing workflow.
 Android dependencies and generated assets are recreated by npm ci and npm run sync.
