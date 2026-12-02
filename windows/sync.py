@@ -639,6 +639,10 @@ class Engine:
      return {'status':'conflict','att_id':aid,'error':'The existing receipt was removed or its original file is damaged.'}
     return {'status':'conflict','att_id':aid,'error':'A different receipt already uses this identity.'}
    if not store.get_expense(c,eid):return {'status':'conflict','att_id':aid,'error':'The entry for this receipt is not on the computer.','reason':'expense_missing'}
+   # Same ownership rule as _edit/_assign: own entries only, or register entries when Windows allowed register editing.
+   own=c.execute("SELECT 1 FROM sync_ops WHERE device_id=? AND entity_id=? AND kind='create' AND json_extract(result,'$.status')='ok' AND coalesce(json_extract(result,'$.already'),0)=0",(dev['id'],eid)).fetchone()
+   if not own and dev.get('edit_register_entries') is not True:
+    return {'status':'conflict','att_id':aid,'error':'Allow register editing for this phone in Windows Phone Access before adding receipts to entries made elsewhere.','reason':'not_owner'}
   root=spool or self.work.parent/'Direct Receipt Staging'
   d=root/dev['id']/aid
   metadata={'sha256':sha,'expense_id':eid,'size':size,'total':total}

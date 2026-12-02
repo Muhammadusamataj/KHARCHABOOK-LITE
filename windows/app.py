@@ -498,7 +498,7 @@ class Handler(BaseHTTPRequestHandler):
   except KeyError as e:self.error(str(e).strip("'"),404)
   except (ValueError,TypeError,json.JSONDecodeError) as e:log(f'{method} {p}: {e!r}');self.error('That request wasn’t valid.')
   except Exception as e:
-   log(f'{method} {p}: {e!r}');self.error('Something went wrong: '+str(e)[:200],500)
+   log(f'{method} {p}: {e!r}');self.error('Something went wrong. Details are in the computer’s log.' if self.remote else 'Something went wrong: '+str(e)[:200],500)
  def do_GET(self):self.route('GET')
  def do_HEAD(self):self.route('GET')
  def do_POST(self):self.route('POST')

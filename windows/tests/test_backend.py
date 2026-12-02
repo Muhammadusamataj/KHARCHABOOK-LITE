@@ -335,6 +335,16 @@ class T(unittest.TestCase):
   hist=e.get('/api/history?ledger='+lid)[1]['items'];self.assertTrue(hist[0]['source'].startswith('phone:'))
   for i in range(6):rq('POST','/api/login',{'passcode':'nope'})
   st,b,_=rq('POST','/api/login',{'passcode':'kharcha-2026'});self.assertEqual(st,401);self.assertIn('Too many',b.decode())
+  import threading
+  e.app.GUARD.fails.clear();checked=[];real=e.app.lan.check_pass
+  def slow(p,rec):checked.append(p);time.sleep(0.05);return real(p,rec)
+  e.app.lan.check_pass=slow
+  try:
+   ts=[threading.Thread(target=e.app.GUARD.login,args=('10.9.9.9','guess',None)) for _ in range(40)]
+   for t in ts:t.start()
+   for t in ts:t.join()
+  finally:e.app.lan.check_pass=real
+  self.assertEqual(len(checked),5,'parallel guesses are counted before the slow hash; only 5 reach it')
   sid=e.get('/api/lan')[1]['sessions'][0]['id'];e.post('/api/lan/revoke',{'id':sid})
   self.assertEqual(rq('GET','/api/summary',cookie=ck)[0],401,'signed-out phone is refused')
   st,_,_=rq('GET','/api/summary',cookie=ck)

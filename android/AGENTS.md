@@ -10,8 +10,12 @@ Start here. Then read `README.md` and, in the Windows source, `AGENTS.md`, `sync
 
 ## Rules that must not be broken
 
-1. **The PC is the authority.** The phone may create entries and receipts, and fill a blank voucher number once.
-   It never edits or deletes anything the PC has. Do not add phone-side editing of synced entries without approval.
+1. **The PC is the authority.** The phone may create entries, fill a blank voucher number once, and edit
+   (`edit`) or attach receipts to entries it created itself. It may edit or attach receipts to entries made
+   elsewhere (`edit_register`) only while Windows Phone Access has "register editing" switched on for that
+   phone (`edit_register_entries`); the PC checks ownership on every `push` and `blob` and answers
+   `not_owner` otherwise. Edits carry the row `revision` and conflict if the PC copy changed. The phone never
+   deletes anything the PC has. Do not widen these permissions without approval.
 2. **`rows` and `local` stay separate.** A refresh replaces `rows` only. Nothing may delete or rewrite `local`
    except the user, a confirmed result from the PC, or retention of entries the PC copy already contains.
 3. **Totals never double count.** "Not yet on the computer" = phone entries absent from `rows`
@@ -41,6 +45,17 @@ what is pending on a physical phone, and release blockers.
 
 `POST http://<pc>:<port>/api/sync`, header `X-KB: 1`, JSON `{v:1,d:<device id>,n:<nonce>,c:<ciphertext>}`.
 Plaintext `{ctr,protocol,route,body}`; AAD `kbsync1|req|<device id>`; reply AAD `kbsync1|res|<device id>|<request nonce>`.
-Routes: `hello`, `pull`, `push` (`create`, `assign_voucher`), `blob`, `apk_manifest`, `apk_chunk`.
+Routes: `hello`, `pull`, `push` (`create`, `edit`, `assign_voucher`; `edit_register` only on the direct
+connection and only with register editing allowed), `blob`, `files_list`, `file_chunk`, `apk_manifest`,
+`apk_chunk`, `insights_snapshot`, `sb_list`, `sb_entry`, `sb_preview`, `sb_add`. See `sync.py` `_route` for
+the authoritative list.
+
+## Planned for the next Android release
+
+- **Keystore-wrapped sync key (audit #3).** The paired device key is currently stored in app preferences.
+  Wrap it with an Android Keystore AES-GCM key (non-exportable, `setUserAuthenticationRequired(false)` so
+  background-free manual sync still works), migrate the existing key on first launch of the new version, and
+  keep the old value only until the wrapped copy decrypts successfully. Test the migration on the owner's real
+  phone; a failed unwrap must lead to "Pair again", never to silent key regeneration.
 Pairing: `{v:1,pair:1,n,c}` sealed with the one-time QR key, AAD `kbsync1|pair`.
 Change the protocol only together with `sync.py` and raise `PROTOCOL` on both sides.

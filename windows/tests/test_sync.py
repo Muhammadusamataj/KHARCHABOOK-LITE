@@ -394,6 +394,19 @@ class Sync(unittest.TestCase):
   op=self.p.create(self.plot,'With bill',1200);self.p.push([op])
   self.assertEqual(self.p.upload(op['expense']['id'],b'MZ'+bytes(500),'virus.jpg')[1]['reason'],'rejected')
   self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],0)
+ def test_receipt_only_for_own_entries_unless_register_editing_is_allowed(self):
+  b=Phone(self.e,'Phone B');self.assertEqual(b.pair()[0],200)
+  op=self.p.create(self.plot,'Phone A entry',500);self.p.push([op]);mine=op['expense']['id']
+  desk=add(self.e,self.plot,'Desktop entry',700)
+  for eid in (mine,desk):
+   self.assertEqual(b.upload(eid,jpeg())[1].get('reason'),'not_owner')
+  self.assertEqual(self.p.upload(desk,jpeg())[1].get('reason'),'not_owner')
+  self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],0)
+  self.assertFalse(any((self.app.SYNC.work.parent/'Direct Receipt Staging'/b.id).glob('*/*')),'refused chunks are not staged')
+  self.assertEqual(self.p.upload(mine,jpeg())[1]['status'],'ok','the owning phone may attach')
+  self.assertEqual(self.e.post('/api/lan/sync/register-edit',{'id':b.id,'allowed':True})[0],200)
+  self.assertEqual(b.upload(desk,jpeg())[1]['status'],'ok','register editing allows receipts on register entries')
+  self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],2)
 
  # ---- restore
  def test_restore_to_older_backup_is_detected_and_resend_does_not_duplicate(self):
