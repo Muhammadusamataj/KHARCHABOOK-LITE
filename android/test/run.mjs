@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { Store, signed } from '../src/core/store.js';
-import { SyncEngine, PROTOCOL } from '../src/core/sync.js';
+import { SyncEngine, manualBase, PROTOCOL } from '../src/core/sync.js';
 import { sha256Hex } from '../src/core/crypto.js';
 import { readSnapshot, refreshSnapshot, refreshAllSnapshots } from '../src/core/insights.js';
 
@@ -41,9 +41,9 @@ function sqliteAdapter(file) {
   return { raw: d, async query(sql, p = []) { return d.prepare(sql).all(...fix(p)); }, async run(sql, p = []) { d.prepare(sql).run(...fix(p)); },
     async batch(list) { d.exec('BEGIN'); try { for (const [sql, p] of list) d.prepare(sql).run(...fix(p)); d.exec('COMMIT'); } catch (e) { d.exec('ROLLBACK'); throw e; } }, close() { d.close(); } };
 }
-const net = { up: true, address: '10.0.0.5', dropReplies: 0, failAfter: Infinity, calls: 0, seen: [] };   // the "Wi-Fi"
+const net = { up: true, address: '10.0.0.5', dropReplies: 0, failAfter: Infinity, calls: 0, seen: [], urls: [], discoverEnabled: true };   // the "Wi-Fi"
 async function http(url, body, timeout) {
-  const u = new URL(url); net.calls++; net.seen.push(JSON.stringify(body));
+  const u = new URL(url); net.calls++; net.seen.push(JSON.stringify(body)); net.urls.push(url);
   if (!net.up || u.hostname !== net.address) throw new Error('network unreachable');
   if (net.calls > net.failAfter) throw new Error('connection lost');
   let r;
@@ -60,7 +60,8 @@ async function http(url, body, timeout) {
 }
 const files = { async read(p) { return new Uint8Array(readFileSync(p)); }, async remove() {} };
 let dbFile = join(work, 'phone.sqlite'), db, store, engine;
-async function openPhone() { db = sqliteAdapter(dbFile); store = new Store(db); await store.init(); engine = new SyncEngine({ store, http, files, deviceName: 'Test phone' }); }
+async function openPhone() { db = sqliteAdapter(dbFile); store = new Store(db); await store.init(); engine = new SyncEngine({ store, http, files, deviceName: 'Test phone',
+  discover: async () => (net.discoverEnabled === false || net.address.startsWith('100.')) ? [] : ['http://' + net.address + ':' + port] }); }
 async function restartPhone() { db.close(); await openPhone(); }     // same as force-stop + reopen: only what is on disk survives
 const sync = async () => { net.calls = 0; return engine.sync(); };
 const pcLedger = async id => (await pc('GET', '/api/ledger/' + id)).data;
@@ -213,6 +214,7 @@ test('receipts (JPG and PDF) arrive byte-identical and attach to the right entry
 });
 test('computer address change follows the same authenticated computer', async () => {
   net.address = '10.0.0.77';
+  net.discoverEnabled = false;   // prove the older subnet scan still works when discovery finds nothing
   net.lastReachable = null;
   const r = await sync(); assert.equal(r.ok, true, `${r.error} (reachable address: ${net.lastReachable || 'never probed'})`); assert.equal(await store.meta('base'), `http://10.0.0.77:${port}`);
   assert.ok(net.calls > 20, 'the subnet was searched');
@@ -221,6 +223,7 @@ test('computer address change follows the same authenticated computer', async ()
   assert.equal((await sync()).ok, true, 'the paired computer accepts counters after a restart');
   assert.ok(await store.meta('ctr') > persisted);
   assert.ok(net.calls < 20, 'restart reused the authenticated address');
+  net.discoverEnabled = true;
 });
 test('desktop edit, delete, undo, bulk delete and import-style inserts all reach the phone', async () => {
   const same = async () => { assert.equal((await sync()).ok, true); const s = await pcLedger(plot), v = await store.view(plot); assert.deepEqual(v.items.filter(x => x.confirmed).map(x => [x.id, x.amount, x.voucher, x.description]), s.items.map(x => [x.id, x.amount, x.voucher, x.description])); assert.equal(v.totals.computer, s.total); return s; };
@@ -654,8 +657,50 @@ test('issue 79: sealed Windows snapshots, offline stale cache and no local mutat
   assert.deepEqual((await pc('GET', '/api/ledger/' + insightLedger)).data, before, 'snapshots never touched the Windows register');
 });
 
-const selected = process.argv.includes('--register-edits') ? tests.slice(-3)
-  : process.argv.includes('--kb22') ? tests.slice(-3,-1)
+test('tailscale address is validated and used before Wi-Fi discovery', async () => {
+  assert.equal(manualBase('  http://100.64.0.5:8765/  '), 'http://100.64.0.5:8765');
+  assert.equal(manualBase('http://pc.tail123.ts.net:8765'), 'http://pc.tail123.ts.net:8765');
+  assert.throws(() => manualBase('http://192.168.1.5:8765'), /Tailscale address/);
+  assert.throws(() => manualBase('https://100.64.0.5:8765'), /http:\/\//);
+  assert.throws(() => manualBase('http://100.64.0.5:8765/extra'), /no extra path/);
+  net.address = '100.64.0.5';
+  await store.setMeta('manual_base', 'http://100.64.0.5:' + port);
+  net.calls = 0;
+  const r = await sync(); assert.equal(r.ok, true, r.error);
+  assert.ok(net.calls < 8, 'the tailnet address was used directly, without a /24 scan');
+  assert.equal((await engine.state()).manual_base, 'http://100.64.0.5:' + port);
+});
+test('an unreachable tailscale address falls back to the LAN, never scans the tailnet', async () => {
+  await store.setMeta('manual_base', 'http://100.64.9.9:' + port);
+  net.calls = 0; net.urls = [];
+  const r = await sync(); assert.equal(r.code, 'unreachable');
+  const dead = 'http://100.64.9.9:' + port + '/api/sync';
+  const probes = net.urls.filter(u => u !== dead);
+  assert.ok(!probes.some(u => new URL(u).hostname.startsWith('100.')), 'no tailnet subnet was scanned');
+  assert.ok(probes.some(u => new URL(u).hostname.startsWith('10.0.0.')), 'only the saved LAN subnet was searched');
+  await store.setMeta('manual_base', ''); net.address = '10.0.0.5';
+  assert.equal((await sync()).ok, true, 'Wi-Fi discovery still works after clearing the address');
+});
+test('one pairing works on Tailscale and on local Wi-Fi without re-pairing', async () => {
+  await store.setMeta('manual_base', 'http://100.64.0.5:' + port);
+  net.address = '10.0.0.5';                        // away from the tailnet, back on home Wi-Fi
+  net.seen = [];
+  assert.equal((await sync()).ok, true, 'the LAN address saved by the same pairing still works');
+  assert.ok(net.seen.length > 0, 'hello used one of the two saved addresses');
+  assert.ok(net.seen.some(x => x.length > 200), 'sealed requests were sent');
+  await store.setMeta('manual_base', '');
+});
+
+test('a different Wi-Fi subnet is found automatically with the same pairing', async () => {
+  await store.setMeta('manual_base', '');
+  await store.setMeta('base', 'http://10.0.0.5:' + port);
+  net.address = '192.168.2.5';                 // ghar/office alag subnet, Tailscale off
+  const r = await sync(); assert.equal(r.ok, true, r.error);
+  assert.equal(await store.meta('base'), 'http://192.168.2.5:' + port);
+  net.address = '10.0.0.5';
+});
+const selected = process.argv.includes('--register-edits') ? tests.filter(([n]) => /rate basis|Android offline multiline|Windows register permission/.test(n))
+  : process.argv.includes('--kb22') ? tests.filter(([n]) => /rate basis|Android offline multiline/.test(n))
   : process.argv.includes('--address-move') ? [tests[0], ...tests.filter(([name]) => name.startsWith('computer address change'))]
   : tests;
 let failed = 0;
