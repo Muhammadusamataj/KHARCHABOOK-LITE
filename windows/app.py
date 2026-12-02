@@ -2150,8 +2150,10 @@ class Handler(BaseHTTPRequestHandler):
 # ---------------------------------------------------------------------------
 # OS helpers
 # ---------------------------------------------------------------------------
-# H4: the rollback helper. It waits until KharchaBook has exited, then swaps the previous version in one checked
-# step at a time. If a step fails (a file still open, antivirus), the steps already done are undone in reverse
+# H4: the rollback helper. It waits until the KharchaBook process that asked for the rollback is gone (its PID and
+# program name come in KB_PID and KB_IMAGE and are checked with tasklist; a running .exe and its _internal folder
+# can still be renamed on Windows, so a successful move is no proof that the app closed), then swaps the previous
+# version in one checked step at a time. If a step fails (a file still open, antivirus), the steps already done are undone in reverse
 # order and the current version is started again: the install folder is never left half old and half new, and
 # the previous copy is kept for another attempt. Paths come from the environment (see updates.helper_env), so a
 # non-ASCII install folder works (M10). Folders are only removed with /s after a fully successful swap.
@@ -2164,8 +2166,9 @@ mkdir "%INST%\_rb"
 set n=0
 :wait
 set /a n+=1
-if %n% gtr 60 goto giveup
+if %n% gtr %KB_WAIT% goto giveup
 ping -n 2 127.0.0.1 >nul
+tasklist /NH /FO CSV /FI "PID eq %KB_PID%" /FI "IMAGENAME eq %KB_IMAGE%" 2>nul | findstr /c:"\"%KB_PID%\"" >nul && goto wait
 move "%INST%\KharchaBook.exe" "%INST%\_rb\KharchaBook.exe" >nul 2>&1
 if exist "%INST%\KharchaBook.exe" goto wait
 move "%INST%\_internal" "%INST%\_rb\_internal" >nul 2>&1
@@ -2190,18 +2193,22 @@ rmdir "%INST%\_rb" >nul 2>&1
 if exist "%INST%\_rb" goto done
 goto restart
 :giveup
-rem KharchaBook.exe stayed in use for a minute: nothing was changed; open the current version again
+rem KharchaBook did not exit (or its exe stayed in use) for a minute: nothing was changed; open the current version again
 rmdir "%INST%\_rb" >nul 2>&1
 :restart
 start "" "%INST%\KharchaBook.exe"
 :done
 endlocal
 '''
-def write_rollback_script(inst,prev_version):
- """Returns (script, env) for the rollback helper; start it with updates.helper_command(script)."""
+def write_rollback_script(inst,prev_version,pid=None,image=None,wait=60):
+ """Returns (script, env) for the rollback helper; start it with updates.helper_command(script).
+ pid/image name the process that must exit first (default: this one); wait is the number of ~1 s checks."""
+ pid=int(os.getpid() if pid is None else pid);wait=int(wait)
+ image=str(image or Path(sys.executable).name)
+ if pid<=0 or wait<=0 or not re.fullmatch(r'[A-Za-z0-9 ._-]+',image):raise updates.UpdateError('The rollback helper could not be prepared.')
  script=Path(tempfile.gettempdir())/f'kharchabook-rollback-{uuid.uuid4().hex[:6]}.cmd'
  script.write_text(ROLLBACK_SCRIPT,encoding='ascii',newline='\r\n')
- return script,updates.helper_env(KB_INST=inst,KB_PREV_VERSION=prev_version)
+ return script,updates.helper_env(KB_INST=inst,KB_PREV_VERSION=prev_version,KB_PID=pid,KB_IMAGE=image,KB_WAIT=wait)
 
 # ---------------------------------------------------------------------------
 # servers + desktop shell

@@ -71,7 +71,7 @@ class Helpers(unittest.TestCase):
         (inst / 'previous' / 'version.txt').write_text('2.8.0')
         return inst
 
-    def rollback(self, inst, hold=None, release_after=None):
+    def rollback(self, inst, hold=None, release_after=None, pid=None, image='KharchaBook.exe', wait=60):
         sys.modules.pop('app', None); old = os.environ.get('KHARCHABOOK_HOME')
         os.environ['KHARCHABOOK_HOME'] = str(self.tmp / 'home')
         try:
@@ -81,7 +81,8 @@ class Helpers(unittest.TestCase):
                 os.environ.pop('KHARCHABOOK_HOME', None)
             else:
                 os.environ['KHARCHABOOK_HOME'] = old
-        script, env = app.write_rollback_script(inst, '2.8.0')
+        # By default the "app" is this test process: its program is python.exe, not KharchaBook.exe, so it counts as exited.
+        script, env = app.write_rollback_script(inst, '2.8.0', pid=pid or os.getpid(), image=image, wait=wait)
         text = script.read_text(encoding='ascii'); self.assertNotIn('Install', text)
         start = 'start "" "%INST%\\KharchaBook.exe"'
         self.assertEqual(text.count(start), 2)
@@ -96,7 +97,54 @@ class Helpers(unittest.TestCase):
         finally:
             if f:
                 f.close()
-        return marker.read_text().strip() if marker.is_file() else None
+        return marker.read_text(errors='replace').strip() if marker.is_file() else None
+
+    def start_fake_app(self, inst, seconds):
+        """A real running KharchaBook.exe (a copy of ping.exe) in the install folder, like the app that is closing."""
+        exe = inst / 'KharchaBook.exe'; exe.unlink()
+        shutil.copy(Path(os.environ['SystemRoot']) / 'System32' / 'PING.EXE', exe)
+        proc = subprocess.Popen([str(exe), '-n', str(seconds + 1), '127.0.0.1'], stdout=subprocess.DEVNULL, creationflags=NO_WINDOW)
+        self.addCleanup(lambda: (proc.poll() is None and proc.kill(), proc.wait()))
+        time.sleep(0.3)
+        exe.rename(inst / 'renamed.exe'); (inst / 'renamed.exe').rename(exe)   # a running exe CAN be renamed on Windows
+        return proc, exe.read_bytes()
+
+    def test_h4_rollback_waits_for_the_running_app_process_to_exit(self):
+        inst = self.make_install(); proc, _ = self.start_fake_app(inst, 5)
+        t0 = time.monotonic()
+        started = self.rollback(inst, pid=proc.pid)
+        self.assertIsNotNone(proc.poll(), 'the helper finished only after the app process had exited')
+        self.assertGreater(time.monotonic() - t0, 4)
+        self.assertEqual((inst / 'KharchaBook.exe').read_text(), 'OLD exe')
+        self.assertEqual(sorted(str(x.relative_to(inst)) for x in inst.rglob('*')),
+                         ['KharchaBook.exe', '_internal', '_internal\\old.dll', 'version.txt'], 'no _rb or previous left behind')
+        self.assertEqual(started, 'OLD exe', 'the previous version is started')
+
+    def test_h4_rollback_helper_waits_for_this_process_by_default(self):
+        sys.modules.pop('app', None); old = os.environ.get('KHARCHABOOK_HOME')
+        os.environ['KHARCHABOOK_HOME'] = str(self.tmp / 'home')
+        try:
+            import app
+        finally:
+            if old is None:
+                os.environ.pop('KHARCHABOOK_HOME', None)
+            else:
+                os.environ['KHARCHABOOK_HOME'] = old
+        script, env = app.write_rollback_script(self.make_install(), '2.8.0')   # what rollback() starts
+        self.assertEqual((env['KB_PID'], env['KB_IMAGE'], env['KB_WAIT']), (str(os.getpid()), Path(sys.executable).name, '60'))
+        self.assertIn('tasklist', script.read_text(encoding='ascii'))
+        with self.assertRaises(app.updates.UpdateError):
+            app.write_rollback_script(self.odd, '2.8.0', image='a" & calc.exe')
+
+    def test_h4_rollback_gives_up_unchanged_while_the_app_keeps_running(self):
+        inst = self.make_install(); proc, running = self.start_fake_app(inst, 30)
+        started = self.rollback(inst, pid=proc.pid, wait=3)
+        self.assertIsNone(proc.poll(), 'the app was still running')
+        self.assertEqual((inst / 'KharchaBook.exe').read_bytes(), running, 'the running version was not moved')
+        self.assertEqual((inst / '_internal' / 'new.dll').read_text(), 'NEW runtime')
+        self.assertEqual((inst / 'previous' / 'KharchaBook.exe').read_text(), 'OLD exe', 'the previous copy is kept')
+        self.assertFalse((inst / '_rb').exists())
+        self.assertIsNotNone(started, 'the current version is opened again')
 
     def test_h4_rollback_waits_for_the_app_to_exit_then_swaps_versions(self):
         inst = self.make_install()
