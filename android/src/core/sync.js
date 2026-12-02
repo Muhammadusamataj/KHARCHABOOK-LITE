@@ -69,8 +69,11 @@ export class SyncEngine {
     return { paired: !!m.device_key, pc_name: m.pc_name || '', base: m.base || '', manual_base: m.manual_base || '', last_sync: m.last_sync || null, last_error: m.last_error || '', epoch_notice: m.epoch_notice || '', syncing: !!this.busy, progress: this.progress };
   }
   // ---- pairing
-  async pair(text) {
-    return this._finishPair(parsePairing(text));
+  // confirmLoss(count) -> Promise<boolean>: asked before pairing with a DIFFERENT computer would drop proposed edits (1.0.18)
+  async pair(text, confirmLoss = null) {
+    const p = parsePairing(text);
+    await this._confirmLoss(p.server_id, confirmLoss);
+    return this._finishPair(p);
   }
   async startPin(base, pin) {
     if (!/^\d{6}$/.test(pin)) throw new Error('Enter the six digits shown on the computer.');
@@ -105,6 +108,7 @@ export class SyncEngine {
     const key = new Uint8Array(material, 0, 32);
     let sealed = null;
     return {
+      server_id: offer.server_id,   // lets the screen ask about editsLostOnRepair() before Connect
       match: String(new DataView(material).getUint32(32) % 100000000).padStart(8, '0'),
       finish: async () => {
         // The sealed request is made once and only its SHA-256 is sent first: a hash of random ciphertext cannot be
@@ -124,6 +128,17 @@ export class SyncEngine {
     return { device_id, key, env: await seal(pairKey, { device_id, name: this.deviceName, key: b64(key), protocol: PROTOCOL, app_version: this.appVersion }, 'kbsync1|pair') };
   }
   async _pinCommit(env) { return b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(env.n + '|' + env.c)))); }
+  /** Proposed edits that pairing with `server_id` would discard: they belong to the old computer. 0 for the same computer or a first pairing. */
+  async editsLostOnRepair(server_id) {
+    const old = await this.store.meta('server_id');
+    if (!old || old === server_id) return 0;
+    return (await this.store.db.query('SELECT count(*) n FROM committed_edits', []))[0].n;
+  }
+  async _confirmLoss(server_id, confirmLoss) {
+    if (!confirmLoss) return;
+    const n = await this.editsLostOnRepair(server_id);
+    if (n && !await confirmLoss(n)) throw new SyncStop('pair_cancelled', 'Pairing was cancelled. Nothing was changed on this phone.');
+  }
   async _finishPair(p, sealed = null) {
     const { device_id, key, env } = sealed || await this._pairRequest(p.key);
     const body = { v: 1, ...(p.id ? { pin: 'finish', id: p.id } : { pair: 1 }), ...env };
@@ -138,9 +153,11 @@ export class SyncEngine {
     if (reply.server_id !== p.server_id) throw new Error(MESSAGES.wrong_computer);
     if (p.id && reply.pc_name) p.name = reply.pc_name;
     const old = await this.store.meta('server_id');
-    const meta = { device_id, device_key: b64(key), server_id: p.server_id, base: p.base, pc_name: p.name, epoch: reply.epoch, last_error: '', ctr: Date.now() };
-    if (p.tail) meta.manual_base = p.tail;   // one-time pairing carries the tailnet address; sync is then automatic anywhere
+    // manual_base is always rewritten: an address from an earlier pairing must never outlive it (Tailscale stays hidden in 1.0.18)
+    const meta = { device_id, device_key: b64(key), server_id: p.server_id, base: p.base, manual_base: p.tail || '', pc_name: p.name, epoch: reply.epoch, last_error: '', ctr: Date.now() };
+    const discarded = await this.editsLostOnRepair(p.server_id);
     for (const [k, v] of Object.entries(meta)) await this.store.setMeta(k, v);
+    this.activeBase = null;
     if (old && old !== p.server_id) {
       // a different computer: drop its cached copy and snapshots; phone entries stay
       await this.store.db.batch([
@@ -153,9 +170,9 @@ export class SyncEngine {
         ['DELETE FROM sugg', []],
       ]);
     }
-    this.onChange(); return { name: p.name };
+    this.onChange(); return { name: p.name, discarded };
   }
-  async unpair() { for (const k of ['device_key', 'device_id']) await this.store.db.run('DELETE FROM meta WHERE key=?', [k]); this.onChange(); }
+  async unpair() { for (const k of ['device_key', 'device_id', 'manual_base']) await this.store.db.run('DELETE FROM meta WHERE key=?', [k]); this.activeBase = null; this.onChange(); }
 
   // ---- sealed request
   async _reserveCounters(m, count = 1) {
@@ -231,13 +248,21 @@ export class SyncEngine {
     // The phone may have moved to a different Wi-Fi subnet. Ask the native adapter
     // to find the paired computer locally before falling back to the old subnet scan.
     if (this.discover) {
+      // Another KharchaBook computer on the same Wi-Fi answers unknown_device (or an unreadable reply): skip it and keep
+      // looking (the subnet scan below skips unreadable replies too). Its answer is reported only when no candidate is the paired computer.
+      let other = null;
       try {
         for (const base of await this.discover()) {
           if (candidates.includes(base)) continue;
           try { const h = await check(base, 2500); await this.store.setMeta('base', base); this.activeBase = base; return h; }
-          catch (e) { if (e instanceof SyncStop) throw e; }
+          catch (e) {
+            if (!(e instanceof SyncStop)) continue;
+            if (['bad_reply', 'unknown_device', 'wrong_computer'].includes(e.code)) { other = other || e; continue; }
+            throw e;
+          }
         }
       } catch (e) { if (e instanceof SyncStop) throw e; /* discovery unavailable: use the older path */ }
+      if (other) throw other;
     }
     const mm = /^http:\/\/(\d+\.\d+\.\d+)\.(\d+):(\d+)$/.exec(m.base || '');
     if (!mm || mm[1].startsWith('100.')) throw new SyncStop('unreachable');

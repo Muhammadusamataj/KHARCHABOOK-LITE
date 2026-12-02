@@ -10,7 +10,8 @@ import { TRUSTED_UPDATE_KEYS } from './update_key.js';
 import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
 import { openDb, http, files, takePhoto, scanQr, discoverPairing, discoverLan, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
 import { readZipEntries, zipName } from './core/zipread.js';
-import { zipSync, strToU8 } from 'fflate';
+import { zipSync } from 'fflate';
+import { offlineXlsx, offlinePdf, offlineExportName, exportStamp, receiptZipNames } from './core/export.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -431,7 +432,8 @@ async function Ledger() {
     <div class="fab qp-register-fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>${mobileTabs('registers',route.id)}`;
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
   $('#lDocs').onclick = () => openComputerFiles(v.ledger.id);
-  $('#lExport').onclick = () => openOfflineExport(list, v.ledger.name);
+  const addedLabel = { today: 'Today added', yesterday: 'Yesterday added', week: 'Added in the last 7 days' }[added] || '';
+  $('#lExport').onclick = () => openOfflineExport(list, v.ledger.name, [q.trim() ? `search "${q.trim()}"` : '', addedLabel].filter(Boolean).join(', '));
   $('#lReceipt').onclick = async event => {
     const button = event.currentTarget;
     button.disabled = true;
@@ -472,41 +474,23 @@ function rowHtml(r, registerName = '') {
   return `<button class="item" data-e="${esc(r.id)}"><div class="m"><b>${esc(r.description)}</b><span>${meta}</span><div>${statusChip(r)}${!r.voucher && r.provisional ? `<span class="chip pending">${r.voucher_new ? 'Voucher ' + esc(r.voucher_new) + ' sending' : 'Voucher number pending'}</span>` : ''}${r.att ? `<span class="chip">${r.att} receipt${r.att === 1 ? '' : 's'}${r.files_open ? ' · sending' : ''}</span>` : ''}${r.origin === 'phone' && r.confirmed ? '<span class="chip acc">From this phone</span>' : ''}</div></div>
     <div class="e"><b class="num ${adj ? 'adj' : ''}">${adj ? '−' : ''}${money(r.amount)}</b>${adj ? '<span>adjustment</span>' : ''}</div></button>`;
 }
-// Offline exports from the phone's last-synced copy. Read-only: never changes PC or local transaction records.
-function offlineExportName(name, ext) {
-  const base = String(name || 'Register').replace(/[\\\/:*?"<>|]/g, '_').slice(0, 60) || 'Register';
-  return `KharchaBook/${base}_${today()}.${ext}`;
+// Offline exports from the phone's last-synced copy (src/core/export.js). Read-only: never changes PC or local transaction records.
+// Android 8-10 need storage permission to write in Documents (Android 11+ does not ask). Returns false when it is refused.
+async function documentsAllowed() {
+  let state;
+  try { state = await Filesystem.checkPermissions(); if (state.publicStorage !== 'granted') state = await Filesystem.requestPermissions(); }
+  catch (err) { return true; }   // the permission API is unavailable: the write itself reports any problem
+  if (state.publicStorage === 'granted') return true;
+  toast('Storage permission was not allowed, so nothing was saved. Allow Files and media for KharchaBook in Android Settings, then try again.', true);
+  return false;
 }
-function offlineXlsx(rows, name) {
-  const x = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const col = n => { let s = ''; while (n >= 0) { s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } return s; };
-  const data = [['Date', 'Voucher', 'Description', 'Category', 'Qty', 'Unit', 'Amount', 'Direction', 'Running'],
-    ...rows.map(r => [dmy(r.date), r.voucher || '', r.description || '', (r.category || '') + (r.subcategory ? ' > ' + r.subcategory : ''), r.qty || '', r.unit || '', String(r.direction === 'adjustment' ? -r.amount : r.amount), r.direction || 'expense', String(r.running ?? '')])];
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${data.map((row, i) => `<row r="${i + 1}">${row.map((v, j) => /^-?\d+(\.\d+)?$/.test(String(v)) ? `<c r="${col(j)}${i + 1}"><v>${v}</v></c>` : `<c r="${col(j)}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
-  const types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>';
-  const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
-  const wb = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Register" sheetId="1" r:id="rId1"/></sheets></workbook>`;
-  const wbr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
-  return zipSync({ '[Content_Types].xml': strToU8(types), '_rels/.rels': strToU8(rels), 'xl/workbook.xml': strToU8(wb), 'xl/_rels/workbook.xml.rels': strToU8(wbr), 'xl/worksheets/sheet1.xml': strToU8(sheet) }, { level: 6 });
-}
-function offlinePdf(rows, name) {
-  const e = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)').replace(/[^\x20-\x7e]/g, '?');
-  const lines = [`${name} - offline statement from the phone`, `Generated ${today()} from the last synced copy. The computer's books are unchanged.`, '', ...rows.map(r => `${dmy(r.date)} | ${r.voucher || '-'} | ${r.description || ''} | ${r.direction === 'adjustment' ? '-' : ''}${r.amount}`), '', `Entries: ${rows.length}`, `Net: ${rows.reduce((a, r) => a + signed(r), 0)}`];
-  const stream = `BT /F1 10 Tf 40 800 Td 12 TL ${lines.map(l => `(${e(l)}) Tj T*`).join('\n')} ET`;
-  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
-  let pdf = '%PDF-1.4\n', offsets = [0];
-  objs.forEach((o, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
-  const start = pdf.length;
-  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`;
-  const out = new Uint8Array(pdf.length); for (let i = 0; i < pdf.length; i++) out[i] = pdf.charCodeAt(i) & 255; return out;
-}
-async function openOfflineExport(rows, name) {
+async function saveToDocuments(path, bytes) { await Filesystem.writeFile({ path, directory: Directory.Documents, data: b64(bytes), recursive: true }); }
+async function openOfflineExport(rows, name, filter = '') {
   try {
-    for (const [ext, bytes, mime] of [['xlsx', offlineXlsx(rows, name), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], ['pdf', offlinePdf(rows, name), 'application/pdf']]) {
-      const path = offlineExportName(name, ext);
-      await Filesystem.writeFile({ path, directory: Directory.Documents, data: b64(bytes), recursive: true });
-    }
-    toast('Offline Excel and PDF saved to Documents');
+    if (!await documentsAllowed()) return;
+    const opts = { generated: today(), filter }, stamp = exportStamp();
+    for (const [ext, bytes] of [['xlsx', offlineXlsx(rows, name, opts)], ['pdf', offlinePdf(rows, name, opts)]]) await saveToDocuments(offlineExportName(name, ext, stamp), bytes);
+    toast(`Offline Excel and PDF saved: Documents/${offlineExportName(name, 'xlsx', stamp).replace(/\.xlsx$/, '')} (.xlsx and .pdf)`);
   } catch (err) { toast(err.message || String(err), true); }
 }
 async function showReceiptPreview(item, bytes, target) {
@@ -703,17 +687,13 @@ async function detail(id, r, led) {
   };
   $('#dZip',s)?.addEventListener('click', async () => {
     try {
+      if (!await documentsAllowed()) return;
       const entries = {};
-      const used = new Set();
-      for (const [i, f] of fs.entries()) {
-        let name = String(f.name || `receipt-${i+1}`).replace(/[\\\/:*?"<>|]/g, '_');
-        if (used.has(name)) name = `${i+1}-${name}`;
-        used.add(name);
-        entries[name] = await files.read(f.path);
-      }
+      const names = receiptZipNames(fs.map(f => f.name));   // every receipt gets its own name: none can overwrite another
+      for (const [i, f] of fs.entries()) entries[names[i]] = await files.read(f.path);
       const bytes = zipSync(entries, { level: 6 });
-      const path = `KharchaBook/receipts-${id.slice(0,8)}.zip`;
-      await Filesystem.writeFile({ path, directory: Directory.Documents, data: b64(bytes), recursive: true });
+      const path = `KharchaBook/receipts-${id.slice(0,8)}_${exportStamp()}.zip`;
+      await saveToDocuments(path, bytes);
       toast(`${fs.length} receipt${fs.length === 1 ? '' : 's'} saved: Documents/${path}`);
     } catch (err) { toast(err.message || String(err), true); }
   });
@@ -969,8 +949,11 @@ async function Settings() {
       await store.setMeta('relay_config',null);closeSheet();render();
     });
   });
-  const paired = async r => { closeSheet(); toast('Paired with ' + r.name); await render(); syncNow(true); };
-  const pair = async text => { try { await paired(await engine.pair(text)); } catch (e) { toast(e.message || String(e), true); } };
+  const paired = async r => { closeSheet(); toast('Paired with ' + r.name + (r.discarded ? `. ${r.discarded} proposed edit${r.discarded === 1 ? '' : 's'} for the previous computer ${r.discarded === 1 ? 'was' : 'were'} discarded.` : '')); await render(); syncNow(true); };
+  // 1.0.18: pairing with a DIFFERENT computer drops proposed edits made for the old one; ask first
+  const confirmLoss = n => confirmSheet('Pair with a different computer?', `${n} proposed edit${n === 1 ? '' : 's'} on this phone ${n === 1 ? 'is' : 'are'} waiting for the previous computer. ${n === 1 ? 'It' : 'They'} will be discarded if you pair with this computer. Entries saved on this phone are kept.`, 'Discard and pair', true);
+  const pairFailed = e => toast(e.message || String(e), e?.code !== 'pair_cancelled');
+  const pair = async text => { try { await paired(await engine.pair(text, confirmLoss)); } catch (e) { pairFailed(e); } };
   const scan = async (alternate = false) => {
     let text;
     try { text = await scanQr(alternate); } catch (e) { /* The native scanner can reject on cancel or camera errors. */ }
@@ -993,6 +976,8 @@ async function Settings() {
         if (computers.length > 1) throw new Error('More than one computer is showing a PIN. Close Pair Phone on the other computers.');
         const pin = await engine.startPin(computers[0], $('#pT', s).value);
         if (!s.isConnected) return;
+        const lost = await engine.editsLostOnRepair(pin.server_id);
+        if (lost && !await confirmLoss(lost)) return toast('Pairing was cancelled. Nothing was changed on this phone.');
         const verify = sheet(`<h2>Confirm this phone</h2><p class="muted small">Compare this number with the number on Windows. Approve the phone on Windows only if they match, then tap Connect here.</p><p class="pair-match">${pin.match.slice(0, 4)} ${pin.match.slice(4)}</p><p id="pWait" role="status" class="small muted"></p><div class="row-btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="pConfirm">Connect</button></div>`);
         const finish = $('#pConfirm', verify);
         finish.onclick = async () => {

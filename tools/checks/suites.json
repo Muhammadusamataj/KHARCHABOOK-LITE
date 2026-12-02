@@ -12,7 +12,9 @@
     {"test": "zipread.mjs", "args": ["{zip}"], "needs": "zip"},
     {"test": "relay_retry.mjs", "timeout": 600},
     {"test": "relay_selection.mjs", "timeout": 600},
-    {"test": "relay_receipt_order.mjs", "timeout": 600}
+    {"test": "relay_receipt_order.mjs", "timeout": 600},
+    {"test": "tailscale_pairing.mjs"},
+    {"test": "export_parity.mjs"}
   ],
   "android_full": [
     {"test": "run.mjs", "args": ["{python}", "{windows}"], "timeout": 1800},

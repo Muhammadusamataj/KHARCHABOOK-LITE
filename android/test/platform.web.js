@@ -2,9 +2,10 @@
 // Real SQL (sql.js), real sync engine and real server; camera, QR and installer are simulated.
 import initSqlJs from 'sql.js';
 import { sha256Hex, newId } from '../src/core/crypto.js';
-export const Directory = { Data: 'DATA', Cache: 'CACHE' }, MAX_FILE = 25 * 1024 * 1024;
+export const Directory = { Data: 'DATA', Cache: 'CACHE', Documents: 'DOCUMENTS' }, MAX_FILE = 25 * 1024 * 1024;
 const blobs = new Map();
-export const Filesystem = { async mkdir() {}, async writeFile() {}, async appendFile() {}, async getUri({ path }) { return { uri: 'mem:' + path }; }, async deleteFile() {} };
+export const Filesystem = { async mkdir() {}, async rmdir() {}, async writeFile({ path, directory }) { window.__kbTestSaved = [...(window.__kbTestSaved || []), { path, directory }]; }, async appendFile() {}, async getUri({ path }) { return { uri: 'mem:' + path }; }, async deleteFile() {},
+  async checkPermissions() { return { publicStorage: window.__kbTestStorage || 'granted' }; }, async requestPermissions() { return { publicStorage: window.__kbTestStorage || 'granted' }; } };
 export const App = { addListener() {}, minimizeApp() {}, async getInfo() { return { version: '1.0.0', build: '100' }; } };
 export const KbUpdate = { async selfInfo() { return { packageName: 'com.kharchabook.lite', versionCode: 100, certSha256: null }; }, async apkInfo() { throw new Error('preview'); }, async canInstall() { return { allowed: false }; }, async openInstallPermission() {}, async install() {},
   async getHttpsAsset({ url }) { const f = (window.__kbTestFeedFiles || {})[String(url).split('/').pop()]; if (!f) throw new Error('offline'); return { data: f }; } };
