@@ -476,3 +476,21 @@ input[type=search]:focus-visible,.qp-insight-period input:focus-visible,.qp-insi
 @media (prefers-reduced-motion:reduce){.kb-assist-spin{animation:none}}
 #eOcr .kb-assist{margin:0 0 10px}
 .kb-assist-actions{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+
+/* Appearance toggles (Settings › Appearance). An empty data-theme follows the phone. */
+:root[data-theme="dark"]{
+  --bg:#111113;--surface:#1c1c1e;--surface-2:#232326;--fill:rgba(120,120,128,.24);--fill-2:rgba(120,120,128,.14);
+  --line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.14);--text:#f5f5f7;--text-2:#a1a1a6;--text-3:#8d8d93;
+  --accent:#2bb3a7;--accent-soft:rgba(43,179,167,.15);--accent-text:#4cc9bd;--on-accent:#04201e;
+  --danger:#ff453a;--danger-soft:rgba(255,69,58,.14);--success:#32d74b;--success-soft:rgba(50,215,74,.14);
+  --warn:#ffd60a;--warn-soft:rgba(255,214,10,.14);--shadow:0 0 0 .5px rgba(255,255,255,.07);color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#f5f5f7;--surface:#fff;--surface-2:#fbfbfd;--fill:rgba(120,120,128,.12);--fill-2:rgba(120,120,128,.07);
+  --line:rgba(0,0,0,.08);--line-2:rgba(0,0,0,.14);--text:#1d1d1f;--text-2:#5f5f64;--text-3:#6b6b70;
+  --accent:#0b7a75;--accent-soft:rgba(11,122,117,.10);--accent-text:#0a6d68;--on-accent:#fff;
+  --danger:#d70015;--danger-soft:rgba(215,0,21,.08);--success:#17702f;--success-soft:rgba(31,138,59,.10);
+  --warn:#8a5a00;--warn-soft:rgba(214,142,0,.14);--shadow:0 1px 1px rgba(0,0,0,.03),0 1px 3px rgba(0,0,0,.05);color-scheme:light;
+}
+.density-compact .item{padding-top:7px;padding-bottom:7px}
+.density-compact .item span{line-height:1.3}
