@@ -16,6 +16,16 @@
 - Replacing the data from the "data can't be opened" screen now tells paired phones that the computer's data was replaced, the same as a normal Replace.
 - A phone receipt sent to a computer whose data was never synced (or was just restored) gets a clear "not allowed" answer instead of an error.
 - Merge keeps each copied entry's "last changed" time.
+- Ask: "cement mai kitna laga" now means "cement, all dates". "mai" is read as "in", not as the month May (typing "may" still means May).
+- Ask: a date such as "steel 1 nov se 12 nov" no longer picks the register "Plot 12" because of the 12; every register is counted. "plot 12 november" still means the register Plot 12.
+- Ask: words are matched whole, so "sand" no longer counts "Bricks two thousand", and "ali" no longer finds Bilal or Khalid, in totals, paid-to names and udhaar.
+- Smart entry: a size in the description ("Marble 2x2 100 sft", "Tiles 12x24 10 boxes", "20 ft x 4 inch") is no longer offered as quantity x rate, and "Bricks 5000 nos @ 18000 per 1000" now works out to Rs 90,000 (it offered Rs 90,000,000). On a plot register "Fill" also fills the rate basis. The phone does the same.
+- Ask understands months written in Roman Urdu: nawambar, aktubar, disambar, agast, sitambar, julai and similar spellings.
+- Entry Preview: the "All ... entries" line under "Same item in your book" now shows exactly the entries and total that "See all" opens in Ask (a word like "May" in the description is no longer read as a month).
+- Unusual-amount note: a quantity written in the description ("Cement 100 bags") is now taken into account, and prices bought per ton are no longer compared with prices per kilogram, so these no longer show a false "extra zero?" or "missing zero?" warning. The phone does the same.
+- Reading a receipt photo: a picture larger than 60 megapixels is now refused with a clear message instead of being processed.
+- Reading a receipt photo: a tax number (NTN / STRN) or a landline number such as "042 35761234" no longer hides the total, "Total Bill 12500" is no longer offered as a bill number, and a quantity printed next to the total ("Total 3 750") is no longer joined to it; such a total is marked "check". The phone reads receipts the same way.
+- Ask AI (offline model): any amount the model writes in rupees that the app did not supply is now hidden, including small amounts and an amount at the end of a sentence ("Rs 999.").
 
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance
 

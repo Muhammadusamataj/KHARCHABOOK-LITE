@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { join, resolve } from 'node:path';
-import { parseDescription, itemKey, unitPrice, typical } from '../src/core/assist.js';
+import { parseDescription, itemKey, unitPrice, typical, quantity } from '../src/core/assist.js';
 import { Store, cleanPaidTo } from '../src/core/store.js';
 
 const [py, win] = process.argv.slice(2);
@@ -16,7 +16,8 @@ const windowsAssist = createRequire(import.meta.url)(resolve(win, 'static', 'ass
 const cases = ['Cement 50 bags @1250', 'Cement 50 bags @ Rs 1,250', '50 bag cement 1250/bag', 'Steel 2 ton rate 265000', 'Bajri 2 trolley x 18000',
   'Labour 3 x 1500', 'Labour 3 days × 1,500', 'Sand 1,200 cft @ 45', 'Paint 2.5 ltr @880', 'Bricks 3 trucks 1250 per truck',
   '', 'School fee', 'Cement 50 bags', 'Cement @1250', '1250/bag', 'Electricity bill 3,200', 'Plot 883 registry', 'Paid Ali 5000',
-  'Diesel 20 ltr @280', 'سیمنٹ 50 bags @1250', 'Rs 0 x 0', 'Steel 0 ton @100', '7 nag @ 99.5', 'tiles 120 sft per sft 85'];
+  'Diesel 20 ltr @280', 'سیمنٹ 50 bags @1250', 'Rs 0 x 0', 'Steel 0 ton @100', '7 nag @ 99.5', 'tiles 120 sft per sft 85',
+  'Marble 2x2 100 sft', 'Tiles 12x24 10 boxes', 'PVC pipe 20 ft x 4 inch', 'Bricks 5000 nos @ 18000 per 1000'];
 for (const c of cases) assert.deepEqual(parseDescription(c), windowsAssist.parseDescription(c), 'same as Windows: ' + c);
 assert.deepEqual(parseDescription('Cement 50 bags @1250'), { qty: 50, unit: 'bags', rate: 1250, amount: 62500 });
 assert.equal(parseDescription('Paid Ali 5000'), null);
@@ -45,6 +46,22 @@ r = typical(hist, { description: 'Petrol', amount: 30000 }); assert.equal(r.flag
 r = typical(hist, { description: 'Diesel', amount: 2000, qty: 10, rate: 200, basis: 1 }); assert.equal(r.flag, null);
 assert.equal(typical(hist, { description: 'Rs 500' }).key, '');
 console.log('PASS unusual amount rules (samples, high, low, per unit, per entry)');
+
+// 3b. Deep audit M6: quantities written in the description count, and a ton is never compared with a kilogram.
+const qtyCases = [[1, '', 'GERA 06 DUMPER'], [1, '', 'STEEL 15 TON @ 235,000'], [50, 'bags', 'Cement'], [1, '', 'School fee'], [100, '', 'Steel 100 kg'],
+  [null, null, 'Cement 100 Bags'], [2, 'Tonnes', 'x'], ['', '', 'Diesel 1,200 ltrs'], [1, 'kgs', ''], [3, '', 'Labour 3 din']];
+const pyQty = JSON.parse(execFileSync(py, ['-I', '-X', 'utf8', '-c', `import sys, json; sys.path.insert(0, sys.argv[1]); import assist
+print(json.dumps([list(assist._quantity(*c)) for c in json.loads(sys.stdin.read())]))`, resolve(win)], { input: JSON.stringify(qtyCases), encoding: 'utf8' }));
+assert.deepEqual(qtyCases.map(c => quantity(...c)), pyQty, 'quantity and unit read exactly as on Windows');
+const steel = [1, 2, 3].map(i => ({ date: `2026-1${i - 1}-01`, description: 'Steel 2 ton', amount: 500000, qty: 2, rate: 250000, rate_basis: null, unit: 'ton', ledger: 'Plot 9' }));
+assert.equal(typical(steel, { description: 'Steel 100 kg', amount: 25000, qty: 100, rate: 250 }).flag, null, 'kg is not compared with ton');
+assert.equal(typical(steel, { description: 'Steel', amount: 25000, qty: 100, rate: 250, unit: 'kg' }).flag, null, 'unit from the line');
+assert.equal(typical(steel, { description: 'Steel 2 ton', amount: 5000000, qty: 2, rate: 2500000 }).flag, 'high', 'same unit: extra zero caught');
+const cement = [1, 2, 3].map(i => ({ date: `2026-1${i - 1}-02`, description: 'Cement 10 bags', amount: 12500, qty: 1, rate: null, rate_basis: null, unit: '', ledger: 'Home' }));
+r = typical(cement, { description: 'Cement 100 bags', amount: 125000 });
+assert.deepEqual([r.flag, r.basis, r.typical, r.value], [null, 'unit', 1250, 1250], '100 bags at the usual bag price is not "an extra zero"');
+assert.equal(typical(cement, { description: 'Cement 10 bags', amount: 125000 }).flag, 'high');
+console.log('PASS quantities in descriptions and different units (ton vs kg) handled as on Windows');
 
 // 4. The phone's history: computer rows + phone entries not yet on it; never discarded/conflict/duplicate; edit excluded.
 const d = new DatabaseSync(':memory:');

@@ -754,10 +754,11 @@ async function Entry() {
   function parseHelp(i) {
     const ln = st.lines[i]; if (!ln || !formNode.isConnected) return;
     const r = assistOn ? parseDescription(ln.description) : null, basis = String(ln.rate_basis ?? '').trim();
-    if (!r || (basis && basis !== '1')) return slotClear('ap' + i);
+    const per = (r && r.basis) || 1;                        // "18000 per 1000": the rate basis the description states
+    if (!r || (basis && basis !== '1' && numOf(basis) !== per)) return slotClear('ap' + i);
     const amt = numOf(ln.amount);
-    if (amt === r.amount && numOf(ln.qty) === r.qty && numOf(ln.rate) === r.rate) return slotClear('ap' + i);
-    const what = `${esc(qfmt(r.qty, r.unit))} × ${esc(money(r.rate))} = <b>${esc(money(r.amount))}</b>`;
+    if (amt === r.amount && numOf(ln.qty) === r.qty && numOf(ln.rate) === r.rate && (numOf(basis) || 1) === per) return slotClear('ap' + i);
+    const what = `${esc(qfmt(r.qty, r.unit))} × ${esc(money(r.rate))}${per !== 1 ? ' per ' + esc(per.toLocaleString('en-PK')) : ''} = <b>${esc(money(r.amount))}</b>`;
     const differs = amt != null && !Number.isNaN(amt) && amt !== r.amount;
     slotSet('ap' + i, `<span>${differs ? `Description works out to ${what} (amount says ${esc(money(amt))}).` : 'Understood: ' + what}</span><button type="button" class="btn sm" data-assist-fill="${i}">Fill qty, rate &amp; amount</button>`, differs);
   }
@@ -767,7 +768,7 @@ async function Entry() {
     if (!assistOn || !key || ln.direction === 'adjustment' || amt == null || Number.isNaN(amt) || amt <= 0) return slotClear('aa' + i);
     let hist; try { hist = await store.assistHistory(key.split(' ')[0], editing?.id || ''); } catch { return; }
     if (my !== seqs[i] || !formNode.isConnected) return;     // a newer check replaced this one
-    const r = typical(hist, { description: desc, amount: amt, qty: numOf(ln.qty), rate: numOf(ln.rate), basis: numOf(ln.rate_basis) });
+    const r = typical(hist, { description: desc, amount: amt, qty: numOf(ln.qty), rate: numOf(ln.rate), basis: numOf(ln.rate_basis), unit: ln.unit || null });
     if (!r.flag) return slotClear('aa' + i);
     const last = (r.recent || [])[0];
     const unitWord = u => { u = String(u || '').trim(); return u.length > 3 && /s$/i.test(u) ? u.slice(0, -1) : (u || 'unit'); };
@@ -778,7 +779,7 @@ async function Entry() {
   st.lines.forEach((_, i) => helpLater(i));
   $('#eLines').addEventListener('click', e => { const fill = e.target.closest('[data-assist-fill]');
     if (fill) { const i = Number(fill.dataset.assistFill), ln = st.lines[i], r = ln && parseDescription(ln.description); if (!r) return;
-      ln.qty = String(r.qty); if (!ln.unit) ln.unit = r.unit; ln.rate = String(r.rate); ln.manual = false;
+      ln.qty = String(r.qty); if (!ln.unit) ln.unit = r.unit; ln.rate = String(r.rate); if (r.basis) ln.rate_basis = String(r.basis); ln.manual = false;
       try { ln.amount = String(purchaseGross(r.qty, r.rate, ln.rate_basis)); } catch { ln.amount = String(r.amount); }
       render(); return; } });
   $('#eLines').addEventListener('click', e => { const d = e.target.closest('[data-dir]'), rm = e.target.closest('[data-rm]');

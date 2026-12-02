@@ -11,26 +11,40 @@ const NUM = '(\\d[\\d,]*(?:\\.\\d+)?)';
 const num = s => { const v = parseFloat(String(s).replace(/,/g, '')); return Number.isFinite(v) && v > 0 ? v : null; };
 
 /* Pure: understand quantity, unit and rate written inside a description. Returns null unless BOTH
-   a quantity and a rate are clearly present (nothing is guessed). */
+   a quantity and a rate are clearly present (nothing is guessed). A rate quoted per hundred or per
+   thousand ("18000 per 1000") comes back with basis 1000. Sizes ("2x2", "12x24", "20 ft x 4 inch")
+   are not a quantity times a rate. */
+const SIZE_UNIT = '(?:inch(?:es)?|mm|cm|ft|feet|foot|sut|soot|"|\'|″|′)';
+const BASIS = '(?:\\s*(?:/|per)\\s*(\\d[\\d,]*|hundred|sau|thousand|hazaa?r)(?![\\d.]))?';
+const readBasis = b => { if (!b) return 1; const w = b.toLowerCase(); return w === 'hundred' || w === 'sau' ? 100 : /^(thousand|hazaa?r)$/.test(w) ? 1000 : num(b); };
 function parseDescription(text) {
   const s = String(text || '');
   if (!s.trim()) return null;
-  let qty = null, unit = '', rate = null, m;
+  let qty = null, unit = '', rate = null, basis = 1, m, qtyAt = -1;
   const qtyUnit = new RegExp(NUM + '\\s*(' + UNITS + ')\\b', 'i');
-  if ((m = qtyUnit.exec(s))) { qty = num(m[1]); unit = m[2]; }
+  if ((m = qtyUnit.exec(s))) { qty = num(m[1]); unit = m[2]; qtyAt = m.index; }
   // Rate: "@1250", "@ Rs 1,250", "rate 1250", "1250/bag", "1250 per bag", "x 1250" / "× 1250" after a quantity.
-  const rateAt = new RegExp('@\\s*(?:rs\\.?\\s*)?' + NUM, 'i');
-  const rateWord = new RegExp('\\b(?:rate|per\\s*unit)\\s*[:=]?\\s*(?:rs\\.?\\s*)?' + NUM, 'i');
+  // A basis may follow the rate: "@ 18000 per 1000", "rate 1800 / 100", "@ 18000 per thousand".
+  const rateAt = new RegExp('@\\s*(?:rs\\.?\\s*)?' + NUM + BASIS, 'i');
+  const rateWord = new RegExp('\\b(?:rate|per\\s*unit)\\s*[:=]?\\s*(?:rs\\.?\\s*)?' + NUM + BASIS, 'i');
   const ratePer = new RegExp(NUM + '\\s*(?:/|per\\s+)\\s*(' + UNITS + ')\\b', 'i');
-  const times = new RegExp(NUM + '\\s*(' + UNITS + ')?\\s*[x×*]\\s*(?:rs\\.?\\s*)?' + NUM, 'i');
-  if ((m = rateAt.exec(s)) || (m = rateWord.exec(s))) rate = num(m[1]);
+  const times = new RegExp(NUM + '\\s*(' + UNITS + ')?(\\s*)[x×*](\\s*)(?:rs\\.?\\s*)?' + NUM + '(\\s*' + SIZE_UNIT + '(?![a-z])|\\s*[x×*]\\s*\\d)?', 'gi');
+  if ((m = rateAt.exec(s)) || (m = rateWord.exec(s))) { rate = num(m[1]); basis = readBasis(m[2]); }
   else if ((m = ratePer.exec(s))) { rate = num(m[1]); if (!unit) unit = m[2]; }
-  if ((m = times.exec(s))) { if (qty == null) { qty = num(m[1]); unit = unit || m[2] || ''; } if (rate == null) rate = num(m[3]); }
+  for (m of s.matchAll(times)) {
+    // Measurements are not quantity x rate: "2x2" / "12x24" (no spaces, small numbers), "20 ft x 4 inch",
+    // "2x2x4", and a size written before the real quantity ("Tiles 12x24 10 boxes").
+    const compact = !m[2] && !m[3] && !m[4] && num(m[1]) <= 100 && num(m[5]) <= 100;
+    if (compact || m[6] || (qtyAt >= 0 && m.index !== qtyAt)) continue;
+    if (qty == null) { qty = num(m[1]); unit = unit || m[2] || ''; }
+    if (rate == null) rate = num(m[5]);
+    break;
+  }
   if (ratePer.test(s) && qty != null && rate === qty) return null;   // "1250/bag" alone is a rate, not a quantity
-  if (qty == null || rate == null) return null;
-  const amount = Math.round(qty * rate);
+  if (qty == null || rate == null || !(basis > 0)) return null;
+  const amount = Math.round(qty * rate / basis);
   if (!(amount > 0) || amount > 1e12) return null;
-  return {qty, unit: unit.trim(), rate, amount};
+  return basis === 1 ? {qty, unit: unit.trim(), rate, amount} : {qty, unit: unit.trim(), rate, basis, amount};
 }
 
 const api = {parseDescription};
@@ -74,18 +88,20 @@ api.mount = function (ctx) {
     if (!on('parse')) return parseSlot.clear();
     const r = parseDescription(F('exDesc').value);
     const plot = ctx.isPlot(), basis = (F('exBasis') && F('exBasis').value || '').trim();
-    if (!r || (plot && basis && basis !== '1')) return parseSlot.clear();
+    const per = (r && r.basis) || 1;                        // "18000 per 1000": the rate basis the description states
+    if (!r || (plot && basis && basis !== '1' && Number(basis.replace(/,/g, '')) !== per)) return parseSlot.clear();
     const amt = K.parseAmount ? K.parseAmount(F('exAmt').value) : Number(F('exAmt').value);
     const qtyNow = K.parseQty ? K.parseQty(F('exQty').value) : {qty: null};
     const rateNow = K.parseRate ? K.parseRate(F('exRate').value) : null;
-    const filled = amt === r.amount && (!plot || (qtyNow.qty === r.qty && rateNow === r.rate));
+    const filled = amt === r.amount && (!plot || (qtyNow.qty === r.qty && rateNow === r.rate && Number((basis || '1').replace(/,/g, '')) === per));
     if (filled) return parseSlot.clear();
-    const what = `${esc(qfmt(r.qty, r.unit))} × ${esc(fmt(r.rate))} = <b>${esc(fmt(r.amount))}</b>`;
+    const what = `${esc(qfmt(r.qty, r.unit))} × ${esc(fmt(r.rate))}${per !== 1 ? ' per ' + esc(per.toLocaleString('en-PK')) : ''} = <b>${esc(fmt(r.amount))}</b>`;
     const differs = amt != null && !Number.isNaN(amt) && amt !== r.amount;
     parseSlot.set(`<span>${differs ? 'Description works out to ' + what + ' (amount says ' + esc(fmt(amt)) + ').' : 'Understood: ' + what}</span>
       <button type="button" class="btn sm" data-assist-fill>${plot ? 'Fill qty, rate &amp; amount' : 'Fill amount'}</button>`, differs ? 'warn' : '');
     parseSlot.el.querySelector('[data-assist-fill]').onclick = () => {
-      if (plot) { F('exQty').value = qfmt(r.qty, r.unit).replace(/,/g, ''); fire('exQty'); F('exRate').value = String(r.rate); fire('exRate'); }
+      if (plot) { F('exQty').value = qfmt(r.qty, r.unit).replace(/,/g, ''); fire('exQty'); F('exRate').value = String(r.rate); fire('exRate');
+        if (per !== 1 && F('exBasis')) { F('exBasis').value = String(per); fire('exBasis'); } }
       F('exAmt').value = String(r.amount); fire('exAmt');
       parseSlot.clear(); scheduleAmount();
     };
@@ -99,8 +115,8 @@ api.mount = function (ctx) {
     const plot = ctx.isPlot();
     const qs = new URLSearchParams({description: desc, amount: String(amt)});
     if (plot) {
-      const q = K.parseQty ? K.parseQty(F('exQty').value).qty : null; const rt = K.parseRate ? K.parseRate(F('exRate').value) : null;
-      if (q) qs.set('qty', String(q)); if (rt) qs.set('rate', String(rt)); if (F('exBasis').value.trim()) qs.set('basis', F('exBasis').value.trim());
+      const pq = K.parseQty ? K.parseQty(F('exQty').value) : {qty: null, unit: ''}; const q = pq.qty; const rt = K.parseRate ? K.parseRate(F('exRate').value) : null;
+      if (q) qs.set('qty', String(q)); if (q && pq.unit) qs.set('unit', pq.unit); if (rt) qs.set('rate', String(rt)); if (F('exBasis').value.trim()) qs.set('basis', F('exBasis').value.trim());
     }
     if (ctx.editId) qs.set('exclude', ctx.editId);
     const my = ++amountSeq;

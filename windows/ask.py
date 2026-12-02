@@ -13,6 +13,12 @@ import assist, store
 MONTHS = {'jan': 1, 'january': 1, 'janwari': 1, 'feb': 2, 'february': 2, 'farwari': 2, 'mar': 3, 'march': 3, 'apr': 4, 'april': 4,
           'may': 5, 'jun': 6, 'june': 6, 'jul': 7, 'july': 7, 'aug': 8, 'august': 8, 'sep': 9, 'sept': 9, 'september': 9,
           'oct': 10, 'october': 10, 'nov': 11, 'november': 11, 'dec': 12, 'december': 12}
+# How months are written in Roman Urdu ("steel nawambar"). "mai" is not here: it usually means "in".
+MONTHS.update({'janwary': 1, 'janvari': 1, 'farvari': 2, 'farwary': 2, 'farvary': 2, 'maarch': 3, 'aprail': 4, 'aprel': 4,
+               'apreel': 4, 'joon': 6, 'joun': 6, 'julai': 7, 'jolai': 7, 'julaai': 7, 'agast': 8, 'agust': 8, 'agasat': 8,
+               'sitambar': 9, 'situmber': 9, 'satambar': 9, 'septambar': 9, 'aktubar': 10, 'aktoobar': 10, 'aktobar': 10,
+               'nawambar': 11, 'navambar': 11, 'novambar': 11, 'nawumber': 11, 'disambar': 12, 'dasambar': 12,
+               'disumber': 12})
 FILLER = set('''ka ki ke ko kitna kitni kitne kitnay hua hui huye hue laga lagi lage lagay pe par per mein me main mai ne tak total totals
 kharcha kharch kharchay kharche expense expenses spent spend cost costs show dikhao dikha batao bata btao bta how much what is was were
 the of on for in all sab saare sare sara saara kul entries entry list report wise hai hain tha thi thay kya kia abhi ab diya diye di
@@ -145,13 +151,26 @@ def parse_period(q, today):
     return None
 
 
+def _date_numbers(words, period):
+    """Day numbers that belong to the date ("1 nov se 12 nov", "12 nov", "1/11 se 12/11"), so they
+    cannot pick a register such as "Plot 12". A number right after "plot" / "no" stays a register number."""
+    used = {w for w in (period[3] if period else ()) if w.isdigit()}
+    out = set()
+    for i, w in enumerate(words):
+        if not (w.isdigit() and int(w) <= 31):
+            continue
+        before, after = words[i - 1] if i else '', words[i + 1] if i + 1 < len(words) else ''
+        if before in ('plot', 'no', 'number', 'register'):
+            continue
+        if w in used or before in MONTHS or after in MONTHS:
+            out.add(w)
+    keep = {w for i, w in enumerate(words) if i and words[i - 1] in ('plot', 'no', 'number', 'register')}
+    return out - keep
+
+
 def _ledger_match(words, ledgers):
     """A register named in the question ("plot 883", "home"); only when it is unambiguous."""
-    # A month in the question can contain a day number ("12 nov"). Such a number
-    # is part of the date, not a register number, so it must not choose "Plot 12".
     asked = set(words)
-    if asked & set(MONTHS):
-        asked = {w for w in asked if not (w.isdigit() and int(w) <= 31)}
     best = []
     for l in ledgers:
         toks = [t for t in re.findall(r'[a-z]+|\d+', l['name'].lower()) if len(t) >= 3 or t.isdigit()]
@@ -220,7 +239,7 @@ def understand(question, ledgers, today=None):
     period = parse_period(low, today)
     words = re.findall(r'[a-z؀-ۿ]+|\d+', low)
     used = set(period[3]) if period else set()
-    ledger, ledger_words = _ledger_match(set(words), ledgers)
+    ledger, ledger_words = _ledger_match(set(words) - _date_numbers(words, period), ledgers)
     used |= ledger_words
     head = bool(set(words) & HEAD_WORDS) or 'head wise' in low or 'category wise' in low
     owed = bool(set(words) & OWED_WORDS)

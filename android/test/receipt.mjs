@@ -27,6 +27,11 @@ const receipts = [
   ['Super Store', 'Total 99.50'], ['Super Store', 'Total 100.50'],
   ['Cash Memo', 'Khan Sanitary', 'Challan No: 0042', 'Net Payable 7,250'],
   [], [''], ['T0TAL 5,000', 'Sub-Total 4,000'],
+  // deep audit M8: tax numbers, landlines, "Total Bill", a quantity column next to the total
+  ['Madina Hardware', 'NTN 1234567-8', 'Cement 10 bags 12,500', 'Total 12,500'], ['Madina Hardware', 'STRN 32-77-8761-234-56', 'Grand Total 12,500'],
+  ['Madina Hardware', '042 35761234', 'Cement 10 bags 12,500', 'Grand Total 12,500'], ['Madina Hardware', '(042) 3576 1234', 'Total 4,000'],
+  ['Madina Hardware', '+92 42 35761234', 'Total 4,000'], ['Madina Hardware', 'Cement 10 bags 12500', 'Total Bill 12500'],
+  ['Madina Hardware', 'Bill No: 77', 'Steel 5000', 'Bill 5000'], ['Madina Hardware', 'Total 3 750'], ['Shop', 'Cement 62 500', 'Steel 3 800', 'GRAND TOTAL 66 500'],
   ['MADINA HARDWARE', 'Bill No: 7781', 'Date: 25/11/2026', 'Paint 2 Itr 1,760', 'Brush 250', 'Sub Total 2,010', 'NET TOTAL Rs 2,010', 'Thank you'],   // read on the real phone
 ];
 const words = [
@@ -48,4 +53,9 @@ assert.equal(extract(receipts[1], TODAY).amount, null, 'a cut-off total is not o
 assert.equal(extract(['Ali Traders', 'Ph: 0300-1234567'], TODAY).amount, null, 'phone numbers are never amounts');
 assert.equal(extract(receipts.at(-1), TODAY).amount, 2010, 'a bill number is not mistaken for the largest amount (phone check 2026-11-26)');
 console.log('PASS known receipts: grand total, cut-off total refused, phone number ignored');
+assert.equal(extract(['Madina Hardware', 'NTN 1234567-8', 'Cement 10 bags 12,500', 'Total 12,500'], TODAY).amount, 12500, 'a tax number does not hide the total');
+assert.equal(extract(['Madina Hardware', '042 35761234', 'Cement 10 bags 12,500', 'Grand Total 12,500'], TODAY).amount, 12500, 'a landline does not hide the total');
+assert.deepEqual(['amount', 'bill_no'].map(k => extract(['Madina Hardware', 'Cement 10 bags 12500', 'Total Bill 12500'], TODAY)[k]), [12500, null], '"Total Bill" is not a bill number');
+assert.deepEqual(['amount', 'amount_sure'].map(k => extract(['Madina Hardware', 'Total 3 750'], TODAY)[k]), [750, false], 'a quantity next to the total is not joined to it');
+console.log('PASS tax numbers, landlines, "Total Bill" and a quantity column (deep audit M8)');
 console.log('ALL RECEIPT TESTS PASSED');
