@@ -1,3 +1,9 @@
+## Unreleased - Phone access hardening
+
+- Phone browser sign-ins now expire after 7 days unused and 30 days at most (was 30 and 90). The sign-in cookie lifetime follows the same limit.
+- Phone Access settings and the phone sign-in page say that browser access is for trusted Wi‑Fi only, because it isn't encrypted on the network. Android app sync stays encrypted.
+- Unexpected server errors show phones a generic message. The details stay in the computer's log and are still shown on the computer.
+
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance
 
 - Saved receipt review can retry local OCR on a selected area of the original photo; the photo, shared bill links and ledger stay unchanged, and whole-document payment/estimate warnings survive the crop.

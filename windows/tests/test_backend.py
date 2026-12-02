@@ -327,7 +327,21 @@ class T(unittest.TestCase):
   self.assertEqual(rq('POST','/api/login',{'passcode':'wrong'})[0],401)
   st,_,h=rq('POST','/api/login',{'passcode':'kharcha-2026','device':'Test phone'});self.assertEqual(st,200)
   ck=h['Set-Cookie'].split(';')[0];self.assertIn('HttpOnly',h['Set-Cookie']);self.assertIn('SameSite=Strict',h['Set-Cookie'])
+  self.assertIn(f'Max-Age={e.app.GUARD.MAX_DAYS*86400}',h['Set-Cookie'],'cookie lifetime matches the server-side session limit')
+  self.assertLessEqual(e.app.GUARD.MAX_DAYS,30);self.assertLessEqual(e.app.GUARD.IDLE_DAYS,7)
   self.assertEqual(rq('GET','/api/summary',cookie=ck)[0],200)
+  real_summaries=e.app.store.ledger_summaries
+  def boom(c):raise RuntimeError(r'C:\Users\secret\kharchabook.sqlite3: no such column ledgers.hidden')
+  e.app.store.ledger_summaries=boom
+  try:
+   st,b,_=rq('GET','/api/summary',cookie=ck);self.assertEqual(st,500)
+   self.assertNotIn('secret',b.decode());self.assertNotIn('no such column',b.decode(),'phone sees a generic error')
+   st,b,_=e.get('/api/summary');self.assertEqual(st,500);self.assertIn('no such column',json.dumps(b),'the computer still sees the detail')
+  finally:e.app.store.ledger_summaries=real_summaries
+  sess=e.app.GUARD.cfg()['sessions'][-1]
+  old=(datetime.datetime.now()-datetime.timedelta(days=e.app.GUARD.IDLE_DAYS)).isoformat(timespec='seconds')
+  self.assertTrue(e.app.GUARD.expired({**sess,'last_seen':old}),'idle session expires after IDLE_DAYS')
+  self.assertFalse(e.app.GUARD.expired(sess))
   st,_,_=rq('POST','/api/expenses',{'ledger_id':lid,'date':'2026-01-01','description':'from phone','amount':5},cookie=ck);self.assertEqual(st,200)
   self.assertEqual(rq('GET','/api/backup',cookie=ck)[0],403,'backup download is desktop-only')
   self.assertEqual(rq('POST','/api/restore/apply',{},cookie=ck)[0],403,'restore is desktop-only')

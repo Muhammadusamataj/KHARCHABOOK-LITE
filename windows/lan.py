@@ -77,9 +77,10 @@ class Guard:
      self.update(f)
     return s
   return None
- IDLE_DAYS=30;MAX_DAYS=90
+ # Phone-browser access is plain HTTP on the LAN, so a captured kb_session cookie is reusable; keep its life short.
+ IDLE_DAYS=7;MAX_DAYS=30
  def expired(self,s):
-  """Sessions end after 30 days without use, or 90 days after sign-in."""
+  """Sessions end after IDLE_DAYS without use, or MAX_DAYS after sign-in."""
   try:
    now=datetime.datetime.now()
    return (now-datetime.datetime.fromisoformat(s['last_seen'])).days>=self.IDLE_DAYS or (now-datetime.datetime.fromisoformat(s['created'])).days>=self.MAX_DAYS

@@ -1091,7 +1091,7 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/login':
    d=self.body();tok,err=GUARD.login(self.client_address[0],d.get('passcode'),d.get('device'))
    if err:return self.error(err,401)
-   return self.send(200,{'ok':True},headers={'Set-Cookie':f'kb_session={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7776000'})
+   return self.send(200,{'ok':True},headers={'Set-Cookie':f'kb_session={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age={GUARD.MAX_DAYS*86400}'})
   if p=='/api/logout':
    s=GUARD.session(self.cookie('kb_session'))
    if s:GUARD.revoke(s['id'])
