@@ -1,3 +1,12 @@
+## Unreleased
+
+- Accounts: after a journal is reversed from the Journals screen, the bill, invoice, payment, receipt, credit note, transfer, advance or opening balance it belongs to is never reversed a second time by its own screen. Such a bill or invoice shows "Needs review", is no longer counted as owed, and can still be edited (posted again) or archived; a reversed payment or receipt is cleared with "Correct link"; a reversed transfer or credit note can be marked reversed; a reversed opening balance can be entered again.
+- Bills whose payment entry was deleted: Payables aging and the accounting summary now show exactly what the supplier still owes in the books (the bill less the payments that still exist), and "Correct link" on the deleted payment works instead of being refused.
+- Changing the date of a bill or invoice moves its cost or income to the new month; the old month no longer keeps it.
+- Correcting a bill payment or customer receipt link takes the money out on the date of that payment or receipt, not on the day the link was made or corrected, so month-end cash is right. (A receipt correction had started using the wrong date in the unreleased fix; that is corrected too.)
+- A credit note can only be applied to invoices of the same customer.
+- Amounts with half a rupee round up (2.5 becomes 3) everywhere: typed entries, Excel/CSV imports and a register's opening amount, the same rule as discounts.
+
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance
 
 - Saved receipt review can retry local OCR on a selected area of the original photo; the photo, shared bill links and ledger stay unchanged, and whole-document payment/estimate warnings survive the crop.

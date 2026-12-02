@@ -218,7 +218,7 @@ def report(conn, from_date=None, to_date=None):
     for led_id in registers:
         for bill in payables.bills(conn, led_id)['items']:
             if bill['status'] == 'needs_review':
-                owed_to_suppliers += bill['amount']
+                owed_to_suppliers += bill['booked_outstanding']   # what the supplier account still says
                 open_bills += 1
             elif bill['outstanding']:
                 owed_to_suppliers += bill['outstanding']

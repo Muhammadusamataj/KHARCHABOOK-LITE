@@ -446,6 +446,10 @@ def save_note(c,eid,value):
   if value:set_meta(c,NOTE_PREFIX+eid,value)
   else:c.execute('DELETE FROM app_meta WHERE key=?',(NOTE_PREFIX+eid,))
 
+def whole_rupees(value):
+ """Round a typed or imported amount to whole rupees half up (2.5 -> 3), the same rule as discounts."""
+ return int(Decimal(str(value).strip()).to_integral_value(rounding=ROUND_HALF_UP))
+
 def clean_expense(data):
  try:
   day=str(data.get('date','')).strip();parsed=datetime.date.fromisoformat(day)
@@ -457,7 +461,7 @@ def clean_expense(data):
  try:
   raw=str(data.get('amount')).strip()
   if isinstance(data.get('amount'),bool) or not raw:raise ValueError
-  amount=int(Decimal(raw).quantize(Decimal('1'),rounding=ROUND_HALF_UP))
+  amount=whole_rupees(raw)
  except (ValueError,TypeError,InvalidOperation,ArithmeticError):raise Invalid('Please enter a valid amount.')
  if isinstance(data.get('amount'),bool) or amount<0 or amount>MAX_AMOUNT:raise Invalid('Amount must be between 0 and 10,000,000,000,000.')
  try:qty=float(1 if data.get('qty') in (None,'') else data['qty'])
@@ -704,7 +708,7 @@ def clean_ledger(data,new=True):
  if len(name)>150:raise Invalid('Register name is too long.')
  typ=data.get('type','general')
  if new and typ not in('plot','general'):raise Invalid('Unknown register type.')
- try:opening=int(round(float(data.get('opening') or 0)))
+ try:opening=whole_rupees(float(data.get('opening') or 0))
  except Exception:raise Invalid('Opening amount must be a number.')
  if isinstance(data.get('opening'),bool) or opening<0 or opening>MAX_AMOUNT:raise Invalid('Opening amount is out of range.')
  return {'name':name,'type':typ,'address':str(data.get('address','') or '').strip()[:500],'opening':opening}

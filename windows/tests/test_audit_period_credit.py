@@ -91,6 +91,14 @@ class PeriodAndCredit(unittest.TestCase):
             item = next(r for r in self.ok('get', f'/api/ledger/{lid}')['items'] if r['id'] == eid)
             self.assertEqual(item['amount'], expected)
 
+    def test_imported_amounts_and_register_opening_round_half_up(self):
+        import importer
+        rows = [['Date', 'Description', 'Amount'], ['2026-11-01', 'Sand', 2.5], ['2026-11-02', 'Bricks', 100.5]]
+        items, _ = importer.parse(rows, 0, {'date': 0, 'description': 1, 'amount': 2}, scope='general')
+        self.assertEqual([row['amount'] for row in items], [3, 101])
+        lid = self.ok('post', '/api/ledgers', {'name': 'Audit opening rounding', 'type': 'plot', 'opening': 2.5})['id']
+        self.assertEqual(self.ok('get', f'/api/ledger/{lid}')['ledger']['opening'], 3)
+
 
 if __name__ == '__main__':
     unittest.main()

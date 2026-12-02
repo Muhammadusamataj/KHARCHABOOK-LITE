@@ -72,7 +72,10 @@ def describe(conn, credit):
         status = 'reversed'
     else:
         status = 'active'
-    return {**credit, 'status': status, 'needs_review': needs_review, 'allocations': allocations,
+    # a reviewed journal reversal cancelled the posting: it no longer reduces what the customer owes
+    posting_reversed = status == 'active' and accounting.already_reversed(conn, 'credit', credit['id'])
+    return {**credit, 'status': status, 'needs_review': needs_review or posting_reversed,
+            'posting_reversed': posting_reversed, 'allocations': allocations,
             'applied': sum(row['amount'] for row in allocations if not row['reversed_at'])}
 
 
