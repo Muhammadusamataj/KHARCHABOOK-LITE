@@ -13,7 +13,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import unicodedata
 from pathlib import Path
 
-SCHEMA_VERSION=13
+SCHEMA_VERSION=14
+FIRST_APP_FOR_DATA={13:'2.8.0',14:'2.8.2'}   # oldest app version that opens each data format (Go Back refuses older ones); add a line with every new SCHEMA_VERSION
 LEGACY_DEFAULT_CATEGORIES=['Other','Material','Labour','Excavation','Registry','Government Fees','Professional Fees','Utilities','Water','Security','Office','Commission','Home','Salary','Education','Transport','Food']
 MAX_AMOUNT=10**13
 PLOT_CATEGORIES=['Material','Labour','Excavation','Government Fees','Registry','Commission','Professional Fees','Utilities','Security','Transport','Machinery','Water','Office','Miscellaneous']
@@ -148,6 +149,9 @@ def migrate(db,safety_dir=None,app_version=''):
    if v<13:
     import construction_stock
     construction_stock.migrate(c)
+   if v<14:
+    import construction_stock
+    construction_stock.protect_linked_expenses(c)   # stage costs follow edits of their entries
    c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
    c.execute('COMMIT')
   except Exception:
@@ -644,11 +648,14 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if not led:raise Invalid('Register not found.')
  keep=(before['category'],before.get('subcategory') or '')
  import construction_stock
- if construction_stock.protects_expense(c,before['ledger_id'],eid) and (
+ stage_linked=construction_stock.protects_expense(c,before['ledger_id'],eid)
+ if stage_linked and construction_stock.booked_expense(c,before['ledger_id'],eid) and (
      discount!=before.get('discount') or basis!=before.get('rate_basis')
-     or bool(data.get('plot_acquisition',before['plot_acquisition']))!=before['plot_acquisition']
-     or any(x[k]!=before[k] for k in ('date','ledger_id','qty','unit','rate','amount','direction'))):
-  raise Invalid('This expense is linked to construction stock or stage costing. Its purchase facts cannot be edited directly.')
+     or any(x[k]!=before[k] for k in ('date','qty','unit','rate','amount'))):
+  raise Invalid('This purchase is booked into construction stock. Correct the booking in Construction stock; its amount, date and quantity cannot be changed from the register.')
+ if stage_linked and (x['ledger_id']!=before['ledger_id'] or x['direction']!=before['direction']
+     or bool(data.get('plot_acquisition',before['plot_acquisition']))!=before['plot_acquisition']):
+  raise Invalid('This expense supplies a construction stage cost, so it cannot be moved to another register, changed to income or marked as plot purchase. Its amount, date and quantity can be edited.')
  x['category'],x['subcategory']=resolve_category(c,led['type'],x['category'],x['subcategory'],source,keep=keep)
  c.execute('UPDATE expenses SET ledger_id=?,date=?,voucher=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,updated_at=? WHERE id=?',(x['ledger_id'],x['date'],x['voucher'],x['description'],x['category'],x['subcategory'],x['qty'],x['rate'],x['unit'],x['amount'],x['direction'],now(),eid))
  selected=led['type']=='plot' and (data.get('plot_acquisition',before['plot_acquisition']) is True)
@@ -658,6 +665,7 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if basis!=before.get('rate_basis'):set_meta(c,RATE_BASIS_PREFIX+eid,basis)
  save_note(c,eid,x['note'])
  after=get_expense(c,eid)
+ if stage_linked:construction_stock.follow_expense_edit(c,before['ledger_id'],eid,before,after,source=source)
  norm_=lambda x,k:x.get(k) if k in('qty','rate','amount') else (x.get(k) or '')
  changed=[k for k in('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','ledger_id','plot_acquisition','discount','supplier','rate_basis','note') if norm_(before,k)!=norm_(after,k)]
  if changed:hist(c,'update','expense',eid,x['ledger_id'],exp_summary(after)+' — changed '+', '.join(changed),before=before,after=after,batch=batch,source=source)

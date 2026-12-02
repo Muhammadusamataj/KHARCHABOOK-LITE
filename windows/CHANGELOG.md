@@ -41,6 +41,11 @@
 - AI models: the folder's model list can no longer point at a file outside the AI folder. Such an entry is ignored, so moving or deleting models never touches a file outside the folder.
 - AI models: "Use existing folder" checks every model file again and no longer shows a damaged copy as Ready because the copied list said so. Choosing another AI folder while a download, check or move is running is refused until it ends.
 - Phone sync: a receipt sent from the phone is attached only to an entry that phone recorded itself (or one it was allowed to edit and did edit). A computer entry, another phone's entry, or an entry the phone only sent a refused copy of gets a clear "can only be attached to an entry recorded on this phone" answer.
+- An entry linked to a stage cost can have its amount, date and quantity edited; the stage cost follows (also on undo). Stock bookings, completed stages and moving to another register still refuse with a clear reason. Data format 14.
+- Backup Merge after such an edit works both ways: keeping this computer's version keeps its stage line too, and taking the backup's version brings the backup's stage line with it. Other entries in the backup still come in; a real difference in the stage history is still refused with its plain reason.
+- Direct material saved in another unit than the entry (steel bought in tons, counted in kg) now follows a quantity edit in kg; a unit the material cannot be counted in is refused instead of leaving a mismatch.
+- Changing only the unit of a labour, transport or service entry now changes the unit on its stage line too.
+- Go Back refuses a previous version that cannot open data format 14 (2.8.1 and older) and says why; the check comes from the data format, not a fixed version. A backup or database from a newer KharchaBook now names its data format in the message.
 
 ### Android phone app (next version) and phone pairing on Windows
 - H1: Pairing with a PIN is now safe from a fake computer on the same Wi-Fi. Windows must first prove it shows the same PIN before the phone sends its secret key. Phones that are not updated still pair as before; an updated phone asks you to update Windows (or use the QR code) if Windows is too old.
