@@ -277,6 +277,8 @@ class Manager:
     # -- rule 1/2/3: choosing, adopting, moving
     def choose_folder(self, path, mode='new'):
         """mode 'new' (create/use as the AI folder), 'existing' (adopt models already there), 'move' (bring current models)."""
+        if self.lock.locked():
+            raise AIError('Wait for the current AI task to finish, or stop it first.')
         p = Path(str(path or '').strip())
         if not str(p) or not p.is_absolute():
             raise AIError('Choose a full folder path.')
@@ -299,6 +301,7 @@ class Manager:
     def _adopt(self, folder):
         """Verify files already in the folder (by size, then SHA-256). Matching files are used as they are."""
         man = read_manifest(folder)
+        man['files'] = {}   # adopt only files that verify now; stale manifest entries must not stay Ready
         files = {f.name: f for f in folder.iterdir() if f.is_file()}
         todo = []
         for x in items():
@@ -329,7 +332,7 @@ class Manager:
         done = 0
         moved = {}
         for k, e in entries:
-            src, dst = old / e['path'], new / e['path']
+            src, dst = old / Path(str(e.get('path') or '')).name, new / Path(str(e.get('path') or '')).name
             with open(src, 'rb') as a, open(str(dst) + '.copy', 'wb') as b:
                 while True:
                     if self._stop.is_set():
@@ -444,7 +447,8 @@ class Manager:
         e = man['files'].pop(x['id'], None)
         removed = []
         for name in {x['file'], (e or {}).get('path')} - {None}:
-            for f in (folder / name, folder / (name + '.part')):
+            safe = Path(str(name)).name
+            for f in (folder / safe, folder / (safe + '.part')):
                 if f.is_file():
                     f.unlink(); removed.append(f.name)
         if x['kind'] == 'engine' and (folder / 'engine' / x['id']).is_dir():
@@ -468,7 +472,7 @@ class Manager:
         x = item(item_id)
         e = read_manifest(folder)['files'].get(x['id'])
         if e and e.get('sha256') == x['sha256']:
-            p = Path(folder) / e['path']
+            p = Path(folder) / Path(str(e.get('path') or '')).name
             return p if p.is_file() and p.stat().st_size == x['size'] else None
         return None
 

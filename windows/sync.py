@@ -638,7 +638,15 @@ class Engine:
       return {'status':'ok','att_id':aid,'sha256':sha,'already':True}
      return {'status':'conflict','att_id':aid,'error':'The existing receipt was removed or its original file is damaged.'}
     return {'status':'conflict','att_id':aid,'error':'A different receipt already uses this identity.'}
-   if not store.get_expense(c,eid):return {'status':'conflict','att_id':aid,'error':'The entry for this receipt is not on the computer.','reason':'expense_missing'}
+   expense = store.get_expense(c,eid)
+   if not expense:
+    return {'status':'conflict','att_id':aid,'error':'The entry for this receipt is not on the computer.','reason':'expense_missing'}
+   # A phone may attach a receipt only to an entry it recorded itself. A PC entry
+   # created on the computer (or by another phone) is never overwritten by this.
+   owner = c.execute("SELECT 1 FROM sync_ops WHERE device_id=? AND entity_id=? AND kind IN ('create','edit','edit_register')",
+                     (dev['id'], eid)).fetchone()
+   if not owner:
+    return {'status':'conflict','att_id':aid,'error':'This receipt can only be attached to an entry recorded on this phone.','reason':'expense_missing'}
   root=spool or self.work.parent/'Direct Receipt Staging'
   d=root/dev['id']/aid
   metadata={'sha256':sha,'expense_id':eid,'size':size,'total':total}

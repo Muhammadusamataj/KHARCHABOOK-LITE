@@ -551,7 +551,7 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/tidy':   # Tidy up: suggested heads for unclear entries + plain data checks (read-only)
    with connection() as c:return self.send(200,tidy.review(c))
   if p=='/api/assist/typical':   # read-only: how an amount compares with this book's history for the same item
-   with connection() as c:return self.send(200,assist.typical(c,q.get('description',''),q.get('amount'),q.get('qty'),q.get('rate'),q.get('basis'),q.get('exclude')))
+   with connection() as c:return self.send(200,assist.typical(c,q.get('description',''),q.get('amount'),q.get('qty'),q.get('rate'),q.get('basis'),q.get('unit'),q.get('exclude')))
   if p.startswith('/api/ledger/'):
    lid=unquote(p[12:])
    with connection() as c:
@@ -1969,8 +1969,10 @@ class Handler(BaseHTTPRequestHandler):
   if st['rollback_incompatible']:
    raise store.Invalid('The previous app cannot open data format 13. The verified pre-upgrade backup is kept in Safety.')
   if not st['can_rollback']:raise store.Invalid('There is no previous version to go back to.')
+  safety=safety_backup('rollback to previous version')
   script=Path(tempfile.gettempdir())/f'kharchabook-rollback-{uuid.uuid4().hex[:6]}.cmd'
   script.write_text(rollback_script(INSTALL_DIR,st['previous']),encoding='utf-8')
+  log(f'rollback requested; safety copy {safety}')
   log(f'rollback to {st["previous"]} requested')
   self.send(200,{'ok':True,'previous':st['previous']})
   subprocess.Popen(['cmd','/c',str(script)],creationflags=0x08000000|0x00000008,close_fds=True)
@@ -2155,15 +2157,24 @@ if %n% gtr 60 goto done
 if exist "%INST%\\_rb" rmdir /s /q "%INST%\\_rb"
 mkdir "%INST%\\_rb"
 move "%INST%\\KharchaBook.exe" "%INST%\\_rb\\KharchaBook.exe" >nul 2>&1
-if exist "%INST%\\KharchaBook.exe" goto wait
+if errorlevel 1 goto restore
 move "%INST%\\_internal" "%INST%\\_rb\\_internal" >nul 2>&1
+if errorlevel 1 goto restore
 move "%INST%\\previous\\_internal" "%INST%\\_internal" >nul
+if errorlevel 1 goto restore
 move "%INST%\\previous\\KharchaBook.exe" "%INST%\\KharchaBook.exe" >nul
-if exist "%INST%\\previous\\version.txt" copy /y "%INST%\\previous\\version.txt" "%INST%\\version.txt" >nul
-rmdir /s /q "%INST%\\previous"
-rmdir /s /q "%INST%\\_rb"
+if errorlevel 1 goto restore
+if exist "%INST%\\previous\\version.txt" copy /y "%INST%\\previous\\version.txt" "%INST%\\version.txt" >nul 2>&1
 reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\KharchaBookLite" /v DisplayVersion /d "{prev_version}" /f >nul 2>&1
 start "" "%INST%\\KharchaBook.exe"
+rmdir /s /q "%INST%\\previous"
+rmdir /s /q "%INST%\\_rb"
+goto done
+:restore
+move "%INST%\\_rb\\KharchaBook.exe" "%INST%\\KharchaBook.exe" >nul 2>&1
+move "%INST%\\_rb\\_internal" "%INST%\\_internal" >nul 2>&1
+rmdir /s /q "%INST%\\_rb"
+:: previous is kept for another attempt
 :done
 endlocal
 '''
@@ -2319,14 +2330,14 @@ def check_updates(manual=False):
 def download_update():
  rel=UPD.get('release')
  if not rel:return
- UPD.update(state='staging',progress=0,error=None,download_failed=False)
+ UPD.update(state='staging',progress=0,error=None,download_failed=False,failed_release=None)
  try:
   prov=updates.make_provider(update_cfg())
   def prog(done,total):UPD['progress']=int(done*100/(total or rel['size'] or 1))
   path=updates.stage(prov,rel,UPDATES_DIR,prog)
   UPD.update(state='ready',staged=str(path),progress=100)
- except updates.UpdateError as e:UPD.update(state='error',error=str(e),download_failed=True)
- except Exception as e:UPD.update(state='error',error='Download failed: '+str(e)[:120],download_failed=True);log(f'update download: {e!r}')
+ except updates.UpdateError as e:UPD.update(state='error',error=str(e),download_failed=True,failed_release=(rel or {}).get('version'))
+ except Exception as e:UPD.update(state='error',error='Download failed: '+str(e)[:120],download_failed=True,failed_release=(rel or {}).get('version'));log(f'update download: {e!r}')
 
 def auto_update_step(now=None):
  """One pass of the background updater: check once a day, then (2.7.20) download a found update so it is
@@ -2336,9 +2347,9 @@ def auto_update_step(now=None):
  try:
   last=datetime.datetime.fromisoformat(cfg.get('last_check')) if cfg.get('last_check') else None
  except Exception:last=None
- if UPD['state'] in('idle','uptodate','error') and not UPD.get('download_failed') and (not last or (now-last).total_seconds()>int(cfg.get('check_interval') or 86400)):
+ if UPD['state'] in('idle','uptodate','error') and (not last or (now-last).total_seconds()>int(cfg.get('check_interval') or 86400)):
   check_updates()
- if cfg.get('auto_download',True) and UPD.get('release') and (UPD['state']=='available' or (UPD['state']=='error' and UPD.get('download_failed'))):
+ if cfg.get('auto_download',True) and UPD.get('release') and (UPD['state']=='available' or (UPD['state']=='error' and UPD.get('download_failed') and UPD.get('failed_release') != UPD.get('release',{}).get('version'))):
   download_update()
 
 def update_loop(stop):

@@ -217,7 +217,10 @@ def report(conn, from_date=None, to_date=None):
     open_bills = open_invoices = 0
     for led_id in registers:
         for bill in payables.bills(conn, led_id)['items']:
-            if bill['outstanding']:
+            if bill['status'] == 'needs_review':
+                owed_to_suppliers += bill['amount']
+                open_bills += 1
+            elif bill['outstanding']:
                 owed_to_suppliers += bill['outstanding']
                 open_bills += 1
         for inv in receivables.invoices(conn, led_id)['items']:

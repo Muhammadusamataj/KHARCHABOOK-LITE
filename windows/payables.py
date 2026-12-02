@@ -125,8 +125,9 @@ def aging(conn, ledger_id, as_of=None):
                  'status': bill['status'], 'bucket': None}
         if bill['outstanding'] is None or bill['status'] == 'needs_review':
             review['count'] += 1
-            if bill['outstanding'] is not None:
-                review['amount'] += bill['outstanding']
+            # A needs-review bill still represents the full billed amount that
+            # cannot be cleared yet; do not let it disappear from the owed total.
+            review['amount'] += bill['amount'] if bill['outstanding'] is None else bill['outstanding']
             entry['bucket'] = 'needs_review'
         elif not bill['due_date']:
             no_due['count'] += 1

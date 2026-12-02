@@ -5,14 +5,15 @@
 period, register, intent); the figures always come from the saved entries. One answer per question.
 """
 import calendar, datetime, html, json, re
+from decimal import Decimal
 from collections import defaultdict
 
 import assist, store
 
 MONTHS = {'jan': 1, 'january': 1, 'janwari': 1, 'feb': 2, 'february': 2, 'farwari': 2, 'mar': 3, 'march': 3, 'apr': 4, 'april': 4,
-          'may': 5, 'mai': 5, 'jun': 6, 'june': 6, 'jul': 7, 'july': 7, 'aug': 8, 'august': 8, 'sep': 9, 'sept': 9, 'september': 9,
+          'may': 5, 'jun': 6, 'june': 6, 'jul': 7, 'july': 7, 'aug': 8, 'august': 8, 'sep': 9, 'sept': 9, 'september': 9,
           'oct': 10, 'october': 10, 'nov': 11, 'november': 11, 'dec': 12, 'december': 12}
-FILLER = set('''ka ki ke ko kitna kitni kitne kitnay hua hui huye hue laga lagi lage lagay pe par per mein me main ne tak total totals
+FILLER = set('''ka ki ke ko kitna kitni kitne kitnay hua hui huye hue laga lagi lage lagay pe par per mein me main mai ne tak total totals
 kharcha kharch kharchay kharche expense expenses spent spend cost costs show dikhao dikha batao bata btao bta how much what is was were
 the of on for in all sab saare sare sara saara kul entries entry list report wise hai hain tha thi thay kya kia abhi ab diya diye di
 dia dye pay paid payment payments rs rupay rupees rupee please plz mujhe mujhy humne hum ne aur and or with ki-entries bataen bataiye
@@ -146,14 +147,19 @@ def parse_period(q, today):
 
 def _ledger_match(words, ledgers):
     """A register named in the question ("plot 883", "home"); only when it is unambiguous."""
+    # A month in the question can contain a day number ("12 nov"). Such a number
+    # is part of the date, not a register number, so it must not choose "Plot 12".
+    asked = set(words)
+    if asked & set(MONTHS):
+        asked = {w for w in asked if not (w.isdigit() and int(w) <= 31)}
     best = []
     for l in ledgers:
         toks = [t for t in re.findall(r'[a-z]+|\d+', l['name'].lower()) if len(t) >= 3 or t.isdigit()]
         distinctive = [t for t in toks if t not in ('plot', 'register', 'sample', 'synthetic', 'the')]
         names = [t for t in distinctive if not t.isdigit()]
         nums = [t for t in distinctive if t.isdigit()]
-        hit = [t for t in distinctive if t in words]
-        if (names and all(t in words for t in names)) or any(t in words for t in nums):
+        hit = [t for t in distinctive if t in asked]
+        if (names and all(t in asked for t in names)) or any(t in asked for t in nums):
             best.append((len(hit), l, set(toks)))
     if not best:
         return None, set()
@@ -177,6 +183,34 @@ def _alternatives(words):
     for opts in options:
         combos = [c + [o] for c in combos for o in opts][:24]
     return ', '.join(' '.join(c) for c in combos)
+
+
+def _ask_matcher(q):
+    """Word-boundary matcher for Ask. The register search is intentionally substring-based,
+    but Ask totals must not match "sand" inside "thousand" or "ali" inside another name."""
+    q = re.sub(r'\s+', ' ', str(q or '').strip()).casefold()
+    alts = [m.group(1).strip() for m in store.SEARCH_ALTERNATIVE.finditer(q) if m.group(1).strip()]
+    if not alts:
+        return lambda x: True
+
+    def one(a):
+        if re.fullmatch(store.AMOUNT_QUERY, a):
+            amount = Decimal(re.sub(r'^rs\.?\s*', '', a).replace(',', ''))
+            return lambda x, t: x.get('amount') is not None and Decimal(str(x['amount'])) == amount
+        if a.startswith('voucher:'):
+            voucher = a.removeprefix('voucher:').strip()
+            return lambda x, t: str(x.get('voucher') or '').strip().casefold() == voucher
+        words = a.split()
+        return lambda x, t: all(re.search(r'(?<!\w)' + re.escape(w) + r's?(?!\w)', t) for w in words)
+
+    tests = [one(a) for a in alts]
+
+    def matches(x):
+        text = ' '.join(str(x.get(k) or '') for k in ('description', 'category', 'subcategory', 'voucher', 'note'))
+        text += ' ' + str((x.get('supplier') or {}).get('name') or '')
+        return any(test(x, text.casefold()) for test in tests)
+
+    return matches
 
 
 def understand(question, ledgers, today=None):
@@ -280,7 +314,7 @@ def answer(c, question, today=None):
     if u['kind'] == 'people':
         return {**out, **people(c, rows)}
     if u['kind'] == 'item':
-        match = store.search_matcher(u['search'])
+        match = _ask_matcher(u['search'])
         rows = [r for r in rows if match(r)]
     s = _summary(rows)
     out.update(s)
@@ -360,7 +394,7 @@ def _owed(c, u):
             if out <= 0 or b.get('archived_at'):
                 continue
             party = b.get('party') or 'Unnamed supplier'
-            if names and not all(n in party.lower() for n in names):
+            if names and not all(re.search(r'(?<!\w)' + re.escape(n) + r's?(?!\w)', party.lower()) for n in names):
                 continue
             o = owed[party]; o['outstanding'] += out; o['bills'] += 1; o['registers'].add(lname)
     rows = [{'party': k, 'outstanding': v['outstanding'], 'bills': v['bills'], 'registers': sorted(v['registers'])}

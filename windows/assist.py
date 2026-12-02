@@ -33,7 +33,7 @@ def unit_price(amount, qty, rate, basis):
     return None
 
 
-def typical(c, description, amount=None, qty=None, rate=None, basis=None, exclude=None, limit=200):
+def typical(c, description, amount=None, qty=None, rate=None, basis=None, unit=None, exclude=None, limit=200):
     """Compare a proposed entry with past expenses for the same item across all registers."""
     import store
     key = item_key(description)
@@ -41,15 +41,26 @@ def typical(c, description, amount=None, qty=None, rate=None, basis=None, exclud
     if not key:
         return out
     first = key.split()[0]
+    import ask as _ask
+    new_qty, new_unit = _ask.quantity({'qty': qty, 'unit': unit, 'description': description})
+    new_unit = _ask.unit_name(new_unit or unit or '')
     rows = c.execute("SELECT e.id,e.date,e.description,e.amount,e.qty,e.unit,e.rate,l.name ledger FROM expenses e "
                      "JOIN ledgers l ON l.id=e.ledger_id WHERE e.direction='expense' AND lower(e.description) LIKE ? "
                      "AND e.id<>? ORDER BY e.date DESC,e.created_at DESC LIMIT ?",
                      ('%' + first + '%', exclude or '', limit * 3)).fetchall()
     unit_hist, entry_hist, recent = [], [], []
-    for r in rows:
+    for raw in rows:
+        r = dict(raw)
         if item_key(r['description']) != key:
             continue
-        up = unit_price(r['amount'], r['qty'], r['rate'], store.expense_rate_basis(c, r['id']))
+        row_qty, row_unit = _ask.quantity(r)
+        row_unit = _ask.unit_name(row_unit or r['unit'] or '')
+        # A ton and a kilogram are not the same basis. Compare unit prices only when
+        # both entries use the same unit; otherwise fall back to entry amounts.
+        if new_unit and row_unit and new_unit != row_unit:
+            up = None
+        else:
+            up = unit_price(r['amount'], r['qty'], r['rate'], store.expense_rate_basis(c, r['id']))
         if up:
             unit_hist.append(up)
         entry_hist.append(float(r['amount']))

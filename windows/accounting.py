@@ -794,10 +794,13 @@ def correct_bill(c, before, after, op_id=None, source='desktop'):
     original = bill_lines(c, before)
     if not original:
         return None
+    if already_reversed(c, 'bill', before['id']):
+        return on_bill(c, after, source_kind='bill_repost',
+                       source_id=after['id'] + ':' + (op_id or store.now()), source=source)
     reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
                 'narration': 'Correction of ' + (line['narration'] or 'bill')} for line in original]
     post_journal(c, 'bill_correction', before['id'] + ':' + (op_id or store.now()),
-                 after['invoice_date'], 'Bill corrected · ' + after['description'], after['ledger_id'],
+                 before['invoice_date'], 'Bill corrected · ' + after['description'], after['ledger_id'],
                  None, reverse, needs_review=1, source=source)
     return on_bill(c, after, source_kind='bill_repost',
                    source_id=after['id'] + ':' + (op_id or store.now()), source=source)
@@ -815,6 +818,12 @@ def archive_bill(c, bill, op_id=None, source='desktop'):
     return post_journal(c, 'bill_correction', bill['id'] + ':archive:' + (op_id or store.now()), bill['invoice_date'],
                         'Bill archived · ' + (bill['description'] or bill['reference'] or ''), bill['ledger_id'],
                         None, reverse, needs_review=1, source=source)
+
+
+def _linked_payment_date(c, link):
+    """A link correction belongs to the payment date, not the link's creation day."""
+    expense = store.get_expense(c, link.get('expense_id')) if link.get('expense_id') else None
+    return (expense or {}).get('date') or str(link.get('created_at') or store.now())[:10]
 
 
 def unlink_settlement(c, settlement, op_id=None, source='desktop'):
@@ -838,7 +847,7 @@ def unlink_settlement(c, settlement, op_id=None, source='desktop'):
             n += 1
         source_id = source_id if n == 1 else source_id + ':' + str(n)
     return post_journal(c, 'settlement_unlink', source_id,
-                        settlement['created_at'][:10], 'Payment link corrected', settlement.get('ledger_id'),
+                        _linked_payment_date(c, settlement), 'Payment link corrected', settlement.get('ledger_id'),
                         row['party_id'], reverse, needs_review=1, source=source)
 
 
@@ -916,10 +925,13 @@ def correct_invoice(c, before, after, op_id=None, source='desktop'):
     original = invoice_lines(c, before)
     if not original:
         return None
+    if already_reversed(c, 'invoice', before['id']):
+        return on_invoice(c, after, source_kind='invoice_repost',
+                          source_id=after['id'] + ':' + (op_id or store.now()), source=source)
     reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
                 'narration': 'Correction of ' + (line['narration'] or 'invoice')} for line in original]
     post_journal(c, 'invoice_correction', before['id'] + ':' + (op_id or store.now()),
-                 after['invoice_date'], 'Invoice corrected · ' + after['description'], after['ledger_id'],
+                 before['invoice_date'], 'Invoice corrected · ' + after['description'], after['ledger_id'],
                  None, reverse, needs_review=1, source=source)
     return on_invoice(c, after, source_kind='invoice_repost',
                       source_id=after['id'] + ':' + (op_id or store.now()), source=source)
@@ -950,7 +962,7 @@ def unlink_receipt(c, receipt, op_id=None, source='desktop'):
     reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
                 'narration': 'Corrected link · ' + (line['narration'] or 'receipt')} for line in lines]
     return post_journal(c, 'receipt_unlink', receipt['id'] + ':' + (op_id or store.now()),
-                        receipt['receipt_date'][:10], 'Receipt link corrected', receipt.get('ledger_id'),
+                        _linked_payment_date(c, receipt), 'Receipt link corrected', receipt.get('ledger_id'),
                         row['party_id'], reverse, needs_review=1, source=source)
 
 
@@ -1190,7 +1202,8 @@ def set_opening_balance(c, data, source='desktop'):
         return {'opening_balance_id': prior['id'], 'revision': prior['revision'], 'journal_id': prior['journal_id'],
                 'account_id': account_id, 'status': 'already_reviewed'}
     revision = (prior['revision'] if prior else 0) + 1
-    if prior:
+    if prior and not c.execute("SELECT 1 FROM journals WHERE source_kind='journal_reversal' AND reversal_of=?",
+                               (prior['journal_id'],)).fetchone():
         _reverse_opening_journal(c, prior, revision, source)
     source_id = account_id + ':ob:' + str(revision)
     lines = _opening_lines(account_id, offset['id'], side, value)

@@ -223,6 +223,8 @@ def correct(conn, ledger_id, action, data, source='desktop'):
     if action == 'reverse':
         if transfer['status'] != 'active':
             raise store.Invalid('Only an active cash/bank transfer can be reversed.')
+        if accounting.already_reversed(conn, 'cash_bank_transfer', transfer['id']):
+            raise store.Invalid('This transfer already has a reviewed reversal. Use its correction or history.')
         when = store.now()
         conn.execute('UPDATE cash_bank_transfers SET reversed_at=?,revision=revision+1 WHERE id=?',
                      (when, transfer['id']))
