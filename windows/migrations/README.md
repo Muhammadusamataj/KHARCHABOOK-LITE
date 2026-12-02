@@ -10,6 +10,6 @@ The real, additive migrations live in `windows/store.py`:
 - `migrate_v3()` ... `migrate_v13()` - the Python steps `store.migrate()` calls in order
 - `SCHEMA_VERSION` - the current data format (13)
 
-To add a migration: raise `SCHEMA_VERSION`, add `migrate_v<N>()` (additive only, never drop or
+To add a migration: raise `SCHEMA_VERSION`, add its line to `FIRST_APP_FOR_DATA`, add a step (additive only, never drop or
 rewrite a money column), call it from `migrate()`, and add a test in `windows/tests/` that opens an
 older database and asserts `PRAGMA user_version` and the money totals.
