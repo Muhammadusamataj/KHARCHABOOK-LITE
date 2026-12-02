@@ -468,6 +468,23 @@ class Sync(unittest.TestCase):
   self.assertEqual(self.p.upload(op['expense']['id'],jpeg())[1]['reason'],'not_owner')
   self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],0)
   self.assertEqual(other.upload(op['expense']['id'],jpeg())[1]['status'],'ok')
+ def test_receipt_on_a_desk_entry_needs_an_accepted_register_edit_by_that_phone(self):
+  # H3: switching register editing on is not enough; the phone must have an accepted edit_register on the entry
+  b=Phone(self.e,'Phone B');self.assertEqual(b.pair()[0],200)
+  desk=add(self.e,self.plot,'Desktop entry',700)
+  staging=self.app.SYNC.work.parent/'Direct Receipt Staging'
+  for phone in (self.p,b):self.assertEqual(phone.upload(desk,jpeg())[1].get('reason'),'not_owner')
+  self.assertEqual(self.e.post('/api/lan/sync/register-edit',{'id':b.id,'allowed':True})[0],200)
+  self.assertEqual(b.upload(desk,jpeg())[1].get('reason'),'not_owner','register editing alone does not grant receipts')
+  self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],0)
+  for phone in (self.p,b):self.assertFalse(any((staging/phone.id).glob('*/*')),'refused chunks are not staged')
+  with self.e.app.connection() as c:
+   baseline=next(x for x in self.app.sync.ledger_rows(c,self.plot) if x['id']==desk)
+  edit={'op_id':uid(),'kind':'edit_register','id':desk,'revision':baseline['revision'],'epoch':self.app.SYNC.epoch(),'baseline':baseline,'patch':{'note':'bill attached'}}
+  self.assertEqual(b.push([edit])[0]['status'],'ok')
+  self.assertEqual(b.upload(desk,jpeg())[1]['status'],'ok','an accepted register edit lets that phone attach')
+  self.assertEqual(self.p.upload(desk,jpeg())[1].get('reason'),'not_owner','the other phone is still refused')
+  self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],1)
 
  # ---- restore
  def test_restore_to_older_backup_is_detected_and_resend_does_not_duplicate(self):

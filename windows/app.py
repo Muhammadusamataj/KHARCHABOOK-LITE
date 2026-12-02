@@ -500,7 +500,7 @@ class Handler(BaseHTTPRequestHandler):
    if type(e).__name__=='Invalid':self.error(str(e));return   # a plain reason from a module bound to another copy of store (e.g. after a reload): still show it
    log(f'{method} {p}: {e!r}');self.error('That request wasn’t valid.')
   except Exception as e:
-   log(f'{method} {p}: {e!r}');self.error('Something went wrong: '+str(e)[:200],500)
+   log(f'{method} {p}: {e!r}');self.error('Something went wrong. Details are in the computer’s log.' if self.remote else 'Something went wrong: '+str(e)[:200],500)
  def do_GET(self):self.route('GET')
  def do_HEAD(self):self.route('GET')
  def do_POST(self):self.route('POST')
@@ -1094,7 +1094,7 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/login':
    d=self.body();tok,err=GUARD.login(self.client_address[0],d.get('passcode'),d.get('device'))
    if err:return self.error(err,401)
-   return self.send(200,{'ok':True},headers={'Set-Cookie':f'kb_session={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7776000'})
+   return self.send(200,{'ok':True},headers={'Set-Cookie':f'kb_session={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age={GUARD.MAX_DAYS*86400}'})
   if p=='/api/logout':
    s=GUARD.session(self.cookie('kb_session'))
    if s:GUARD.revoke(s['id'])
