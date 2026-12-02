@@ -1,5 +1,5 @@
 """Disposable KharchaBook Lite server for Android sync tests. Uses a fresh temporary data
-folder; never touches the real one. Commands on stdin: pair | quit"""
+folder; never touches the real one. Commands on stdin: pair | pin | pin-approve <session> | quit"""
 import sys,os,json,tempfile,threading
 from pathlib import Path
 win=Path(sys.argv[1]).resolve()
@@ -19,6 +19,12 @@ for line in sys.stdin:
  cmd=line.strip()
  if cmd=='pair':
   k=app.SYNC.pair_start();print(json.dumps({'text':'|'.join(['kbpair1',k['server_id'],f"{sys.argv[2] if len(sys.argv)>2 else '10.0.0.5'}:{srv.server_address[1]}",k['key'],'Test PC'])}),flush=True)
+ elif cmd=='pin':
+  k=app.SYNC.pair_start();print(json.dumps({'session':k['id'],'code':app.SYNC.pin_start(k['id'])['code']}),flush=True)
+ elif cmd.startswith('pin-approve '):
+  st=app.SYNC.pin_status(cmd.split(' ',1)[1])
+  if st.get('state')=='confirm':app.SYNC.pin_decide(st['id'],True)
+  print(json.dumps(st),flush=True)
  elif cmd.startswith('creation-times '):
   updates=json.loads(cmd.removeprefix('creation-times '))
   with app.store.connect(app.DB) as connection:
