@@ -62,10 +62,14 @@ def active_credits(conn):
     """Credited amount per invoice from credits that are neither reversed nor archived."""
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='credit_allocations'").fetchone():
         return {}
+    # A credit whose posting a reviewed journal reversal cancelled no longer reduces the receivable.
+    cancelled = (" AND NOT EXISTS (SELECT 1 FROM journals j JOIN journals r ON r.reversal_of=j.id"
+                 " AND r.source_kind='journal_reversal' WHERE j.source_kind='credit' AND j.source_id=cn.id)"
+                 if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='journals'").fetchone() else '')
     rows = conn.execute(
         'SELECT ca.invoice_id, COALESCE(SUM(ca.amount),0) total FROM credit_allocations ca'
         ' JOIN credit_notes cn ON cn.id=ca.credit_id'
-        ' WHERE ca.reversed_at IS NULL AND cn.reversed_at IS NULL AND cn.archived_at IS NULL'
+        ' WHERE ca.reversed_at IS NULL AND cn.reversed_at IS NULL AND cn.archived_at IS NULL' + cancelled +
         ' GROUP BY ca.invoice_id')
     return {row['invoice_id']: row['total'] for row in rows}
 
@@ -74,18 +78,28 @@ def describe(conn, invoice):
     invoice = dict(invoice)
     receipts = [dict(row) for row in conn.execute(
         'SELECT * FROM receivable_receipts WHERE invoice_id=? ORDER BY rowid', (invoice['id'],))]
-    received = sum(row['amount'] for row in receipts if not row['unlinked_at'])
+    # A reviewed journal reversal (journal register) cancels a receipt's or the invoice's latest posting
+    # (2.8.1 design). Count only what the books still count, so aging and the summary agree with the
+    # receivable account, and mark the invoice for review until its own screen is used.
+    for row in receipts:
+        row['posting_reversed'] = not row['unlinked_at'] and accounting.already_reversed(conn, 'receipt', row['id'])
+    received = sum(row['amount'] for row in receipts if not row['unlinked_at'] and not row['posting_reversed'])
     journal = conn.execute("SELECT needs_review FROM journals WHERE source_kind='invoice' AND source_id=?",
                            (invoice['id'],)).fetchone()
     needs_review = bool(journal and journal['needs_review'])
     credited = active_credits(conn).get(invoice['id'], 0)
+    posting_reversed = not invoice['archived_at'] and accounting.already_reversed(conn, 'invoice', invoice['id'], 'invoice_repost')
     if invoice['archived_at']:
         status, outstanding = 'archived', None
+    elif posting_reversed or any(row['posting_reversed'] for row in receipts):
+        needs_review = True
+        status, outstanding = 'needs_review', (0 if posting_reversed else invoice['amount']) - received - credited
     else:
         outstanding = invoice['amount'] - received - credited
         status = ('unpaid' if not received and not credited
                   else 'paid' if outstanding == 0 else 'partial')
-    return {**invoice, 'status': status, 'needs_review': needs_review, 'received': received,
+    return {**invoice, 'status': status, 'needs_review': needs_review, 'posting_reversed': posting_reversed,
+            'received': received,
             'credited': credited, 'outstanding': outstanding, 'receipts': receipts}
 
 
@@ -277,7 +291,8 @@ def settle(conn, ledger_id, data, source='desktop'):
     applied = -abs(amount) if reverses else abs(amount)
     active = active_receipts(invoice)
     if reverses:
-        original = next((item for item in active if item['id'] == reverses and item['amount'] > 0), None)
+        original = next((item for item in active if item['id'] == reverses and item['amount'] > 0
+                         and not item['posting_reversed']), None)
         refunded = -sum(item['amount'] for item in active if item['reverses_id'] == reverses)
         if refunded:   # the database keeps one refund per receipt; say so instead of failing
             raise store.Invalid('This receipt already has a refund. Record any further refund against another receipt.')
@@ -330,7 +345,7 @@ def correct(conn, ledger_id, action, data, source='desktop'):
     elif action == 'archive':
         if data.get('confirmed') is not True:
             raise store.Invalid('Confirm that you want to archive this invoice.')
-        if invoice['received'] or invoice.get('credited'):
+        if invoice['received'] or invoice.get('credited') or any(r['posting_reversed'] for r in active_receipts(invoice)):
             raise store.Invalid('Reverse the recorded receipts and credits before archiving this invoice.')
         archived_at = store.now()
         conn.execute('UPDATE receivable_invoices SET archived_at=?,revision=? WHERE id=?',

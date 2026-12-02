@@ -756,21 +756,48 @@ def bill_payable_account(c, bill):
     return None, None
 
 
-def already_reversed(c, source_kind, source_id, repost_kind=None):
-    """True when a generic reviewed reversal already cancels this document's posting."""
-    ids = [r[0] for r in c.execute(
-        'SELECT id FROM journals WHERE source_kind=? AND source_id=?',
-        (source_kind, source_id))]
+def has_reviewed_reversal(c, journal_id):
+    """True when a reviewed journal reversal (journal register) cancels this journal."""
+    return bool(journal_id and c.execute(
+        "SELECT 1 FROM journals WHERE source_kind='journal_reversal' AND reversal_of=? LIMIT 1",
+        (journal_id,)).fetchone())
+
+
+def latest_posting(c, source_kind, source_id, repost_kind=None):
+    """The document's own latest posting: the original journal, or the repost from its latest edit."""
     if repost_kind:
-        ids += [r[0] for r in c.execute(
-            "SELECT id FROM journals WHERE source_kind=? AND source_id LIKE ?",
-            (repost_kind, source_id + ':%'))]
-    if not ids:
+        return c.execute('SELECT * FROM journals WHERE (source_kind=? AND source_id=?) OR (source_kind=? AND source_id LIKE ?)'
+                         ' ORDER BY rowid DESC LIMIT 1', (source_kind, source_id, repost_kind, source_id + ':%')).fetchone()
+    return c.execute('SELECT * FROM journals WHERE source_kind=? AND source_id=? ORDER BY rowid DESC LIMIT 1',
+                     (source_kind, source_id)).fetchone()
+
+
+def already_reversed(c, source_kind, source_id, repost_kind=None):
+    """True when a generic reviewed reversal cancels this document's latest posting (2.8.1 design).
+    Only the latest posting counts: an older posting reversed before an edit does not cancel the
+    edit's repost, and the document's own correction must then reverse that repost as usual."""
+    row = latest_posting(c, source_kind, source_id, repost_kind)
+    return bool(row) and has_reviewed_reversal(c, row['id'])
+
+
+def reviewed_reversal_of(c, source_kind, source_id, repost_kind=None):
+    """The reviewed journal reversal that cancels this document's latest posting, or None."""
+    row = latest_posting(c, source_kind, source_id, repost_kind)
+    return row and c.execute("SELECT * FROM journals WHERE source_kind='journal_reversal' AND reversal_of=? ORDER BY rowid LIMIT 1",
+                             (row['id'],)).fetchone()
+
+
+def settlement_posted(c, settlement_id):
+    """True when a bill payment's journal still counts in the books: it was posted, no reviewed journal
+    reversal cancelled it, and it was not compensated (unlink / deleted entry) more often than re-posted."""
+    row = c.execute("SELECT id FROM journals WHERE source_kind='settlement' AND source_id=?", (settlement_id,)).fetchone()
+    if not row or has_reviewed_reversal(c, row['id']):
         return False
-    marks = ','.join('?' for _ in ids)
-    return bool(c.execute(
-        f"SELECT 1 FROM journals WHERE source_kind='journal_reversal' AND reversal_of IN ({marks}) LIMIT 1",
-        ids).fetchone())
+    unlinks = c.execute("SELECT count(*) FROM journals WHERE source_kind='settlement_unlink' AND source_id LIKE ?",
+                        (settlement_id + ':%',)).fetchone()[0]
+    relinks = c.execute("SELECT count(*) FROM journals WHERE source_kind='settlement_relink' AND source_id LIKE ?",
+                        (settlement_id + ':%',)).fetchone()[0]
+    return unlinks <= relinks
 
 
 def bill_lines(c, bill):
@@ -794,10 +821,13 @@ def correct_bill(c, before, after, op_id=None, source='desktop'):
     original = bill_lines(c, before)
     if not original:
         return None
+    if already_reversed(c, 'bill', before['id'], 'bill_repost'):
+        return on_bill(c, after, source_kind='bill_repost',
+                       source_id=after['id'] + ':' + (op_id or store.now()), source=source)
     reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
                 'narration': 'Correction of ' + (line['narration'] or 'bill')} for line in original]
     post_journal(c, 'bill_correction', before['id'] + ':' + (op_id or store.now()),
-                 after['invoice_date'], 'Bill corrected · ' + after['description'], after['ledger_id'],
+                 before['invoice_date'], 'Bill corrected · ' + after['description'], after['ledger_id'],
                  None, reverse, needs_review=1, source=source)
     return on_bill(c, after, source_kind='bill_repost',
                    source_id=after['id'] + ':' + (op_id or store.now()), source=source)
@@ -825,8 +855,8 @@ def unlink_settlement(c, settlement, op_id=None, source='desktop'):
         ensure_missing_journals(c)
         row = c.execute("SELECT * FROM journals WHERE source_kind='settlement' AND source_id=?",
                         (settlement['id'],)).fetchone()
-    if not row:
-        return None
+    if not row or not settlement_posted(c, settlement['id']):
+        return None     # nothing left to compensate: a journal reversal or an earlier compensation already did
     lines = [dict(line) for line in c.execute(
         'SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (row['id'],))]
     reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
@@ -837,8 +867,9 @@ def unlink_settlement(c, settlement, op_id=None, source='desktop'):
         while c.execute("SELECT 1 FROM journals WHERE source_kind='settlement_unlink' AND source_id=?", (source_id if n == 1 else source_id + ':' + str(n),)).fetchone():
             n += 1
         source_id = source_id if n == 1 else source_id + ':' + str(n)
+    # dated like the payment it cancels (the payment entry's date), not the day the link was made or corrected
     return post_journal(c, 'settlement_unlink', source_id,
-                        settlement['created_at'][:10], 'Payment link corrected', settlement.get('ledger_id'),
+                        row['source_date'], 'Payment link corrected', settlement.get('ledger_id'),
                         row['party_id'], reverse, needs_review=1, source=source)
 
 
@@ -916,10 +947,13 @@ def correct_invoice(c, before, after, op_id=None, source='desktop'):
     original = invoice_lines(c, before)
     if not original:
         return None
+    if already_reversed(c, 'invoice', before['id'], 'invoice_repost'):
+        return on_invoice(c, after, source_kind='invoice_repost',
+                          source_id=after['id'] + ':' + (op_id or store.now()), source=source)
     reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
                 'narration': 'Correction of ' + (line['narration'] or 'invoice')} for line in original]
     post_journal(c, 'invoice_correction', before['id'] + ':' + (op_id or store.now()),
-                 after['invoice_date'], 'Invoice corrected · ' + after['description'], after['ledger_id'],
+                 before['invoice_date'], 'Invoice corrected · ' + after['description'], after['ledger_id'],
                  None, reverse, needs_review=1, source=source)
     return on_invoice(c, after, source_kind='invoice_repost',
                       source_id=after['id'] + ':' + (op_id or store.now()), source=source)
@@ -943,14 +977,15 @@ def unlink_receipt(c, receipt, op_id=None, source='desktop'):
     """Compensate a receipt journal when its evidence link is corrected."""
     row = c.execute("SELECT * FROM journals WHERE source_kind='receipt' AND source_id=?",
                     (receipt['id'],)).fetchone()
-    if not row:
-        return None
+    if not row or has_reviewed_reversal(c, row['id']):
+        return None     # a reviewed journal reversal already cancelled this receipt's posting
     lines = [dict(line) for line in c.execute(
         'SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (row['id'],))]
     reverse = [{'account_id': line['account_id'], 'debit': line['credit'], 'credit': line['debit'],
                 'narration': 'Corrected link · ' + (line['narration'] or 'receipt')} for line in lines]
+    # dated like the receipt it cancels (its receipt date), not the day the link is corrected
     return post_journal(c, 'receipt_unlink', receipt['id'] + ':' + (op_id or store.now()),
-                        receipt['receipt_date'][:10], 'Receipt link corrected', receipt.get('ledger_id'),
+                        row['source_date'], 'Receipt link corrected', receipt.get('ledger_id'),
                         row['party_id'], reverse, needs_review=1, source=source)
 
 
@@ -1013,6 +1048,8 @@ def on_credit_note(c, credit, op_id=None, source='desktop', backfilled=False):
 def on_credit_reversal(c, credit, op_id=None, source='desktop'):
     """Compensate a credit note when it is reversed; the original stays in history."""
     orig = c.execute("SELECT * FROM journals WHERE source_kind='credit' AND source_id=? ORDER BY rowid DESC LIMIT 1", (credit['id'],)).fetchone()
+    if orig and has_reviewed_reversal(c, orig['id']):
+        return None    # a reviewed journal reversal already cancelled this credit note's posting
     if orig:   # undo exactly what was posted, even if the account mapping changed since
         posted = [{'account_id': l['account_id'], 'debit': l['credit'], 'credit': l['debit'],
                    'narration': 'Credit note reversed · ' + (l['narration'] or '')} for l in c.execute(
@@ -1073,6 +1110,8 @@ def on_cash_bank_transfer(c, transfer, op_id=None, source='desktop', backfilled=
 def on_cash_bank_reversal(c, transfer, op_id=None, source='desktop'):
     """Compensate a cash/bank transfer; the original journal stays in history."""
     orig = c.execute("SELECT * FROM journals WHERE source_kind='cash_bank_transfer' AND source_id=? ORDER BY rowid DESC LIMIT 1", (transfer['id'],)).fetchone()
+    if orig and has_reviewed_reversal(c, orig['id']):
+        return None    # a reviewed journal reversal already cancelled this transfer's posting
     if orig:   # undo exactly what was posted, even if the account mapping changed since
         posted = [{'account_id': l['account_id'], 'debit': l['credit'], 'credit': l['debit'],
                    'narration': 'Transfer reversed · ' + (l['narration'] or '')} for l in c.execute(
@@ -1103,6 +1142,11 @@ def create_advance(c, data, source='desktop'):
     reverses = data.get('reverses') or None
     if reverses:
         identifier(reverses, 'advance')
+        if already_reversed(c, 'advance', reverses):
+            raise store.Invalid('This advance was already cancelled by a reviewed journal reversal. '
+                                'Reversing it again would count the money back twice.')
+        if c.execute('SELECT 1 FROM advances WHERE reverses_id=? LIMIT 1', (reverses,)).fetchone():
+            raise store.Invalid('This advance was already reversed. Reversing it again would count the money back twice.')
     if c.execute('SELECT 1 FROM advances WHERE expense_id=? AND reverses_id IS NULL', (exp_id,)).fetchone():
         raise store.Invalid('This ledger entry is already recorded as an advance.')
     if c.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL', (exp_id,)).fetchone():
@@ -1186,11 +1230,12 @@ def set_opening_balance(c, data, source='desktop'):
     if not offset or not offset['active']:
         raise store.Invalid('The opening balance counterpart account is not ready.')
     prior = current_opening_balance(c, account_id)
-    if prior and (prior['effective_date'], prior['side'], prior['amount'], prior['note']) == (effective, side, value, note):
+    prior_reversed = bool(prior) and has_reviewed_reversal(c, prior['journal_id'])
+    if prior and not prior_reversed and (prior['effective_date'], prior['side'], prior['amount'], prior['note']) == (effective, side, value, note):
         return {'opening_balance_id': prior['id'], 'revision': prior['revision'], 'journal_id': prior['journal_id'],
                 'account_id': account_id, 'status': 'already_reviewed'}
     revision = (prior['revision'] if prior else 0) + 1
-    if prior:
+    if prior and not prior_reversed:     # a reviewed journal reversal already cancelled the previous review
         _reverse_opening_journal(c, prior, revision, source)
     source_id = account_id + ':ob:' + str(revision)
     lines = _opening_lines(account_id, offset['id'], side, value)
@@ -1246,7 +1291,7 @@ def relink_settlements(c, expense_id, source='desktop'):
             continue
         unlinks = c.execute("SELECT count(*) FROM journals WHERE source_kind='settlement_unlink' AND source_id LIKE ?", (s['id'] + ':%',)).fetchone()[0]
         relinks = c.execute("SELECT count(*) FROM journals WHERE source_kind='settlement_relink' AND source_id LIKE ?", (s['id'] + ':%',)).fetchone()[0]
-        if unlinks <= relinks:
+        if unlinks <= relinks or has_reviewed_reversal(c, original['id']):
             continue
         lines = [{'account_id': l['account_id'], 'debit': l['debit'], 'credit': l['credit'],
                   'narration': 'Payment entry restored · ' + (l['narration'] or 'payment')}
@@ -1489,6 +1534,13 @@ def party_ledger(c, filters=None):
     if dfrom and dto and dfrom > dto:
         raise store.Invalid('From date must be on or before To date.')
     rows = []
+
+    def cancelled(row, rev):
+        # a reviewed journal reversal cancelled this posting (2.8.1 design): show it, so the party agrees with the books
+        if rev:
+            rows.append({**row, 'date': rev['source_date'][:10], 'kind': 'journal_reversal', 'balance': -row['balance'],
+                         'description': 'Reviewed journal reversal · ' + (row['description'] or ''),
+                         'status': 'reviewed', 'posted': 1})
     bill_sql = 'SELECT * FROM payable_bills WHERE archived_at IS NULL'
     bill_args = []
     if ledger_id:
@@ -1507,6 +1559,7 @@ def party_ledger(c, filters=None):
                      'ledger_id': bill['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': bill['id'], 'status': status,
                      'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='bill' AND source_id=?", (bill['id'],)).fetchone() else 0})
+        cancelled(rows[-1], reviewed_reversal_of(c, 'bill', bill['id'], 'bill_repost'))
     for row in c.execute('SELECT s.*,e.date expense_date,e.voucher,e.description expense_description FROM payable_settlements s'
                          ' LEFT JOIN expenses e ON e.id=s.expense_id'):
         item = dict(row)
@@ -1518,6 +1571,11 @@ def party_ledger(c, filters=None):
         pid, status = party_from_text(c, bill['party'], create_proposal=False)
         if party_id and pid != party_id:
             continue
+        posting = c.execute("SELECT id FROM journals WHERE source_kind='settlement' AND source_id=?", (item['id'],)).fetchone()
+        reversed_by = posting and c.execute("SELECT * FROM journals WHERE source_kind='journal_reversal' AND reversal_of=? ORDER BY rowid LIMIT 1",
+                                            (posting['id'],)).fetchone()
+        if posting and not reversed_by and not settlement_posted(c, item['id']):
+            continue    # its payment entry was deleted and the posting compensated; the bill is in review
         party = get_party(c, pid) if pid else None
         context = source_context(c, 'settlement', item['id'], bill['ledger_id'])
         rows.append({'date': item['expense_date'] or item['created_at'][:10],
@@ -1528,7 +1586,8 @@ def party_ledger(c, filters=None):
                      'amount': item['amount'], 'balance': -item['amount'],
                      'ledger_id': bill['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': item['id'], 'status': status,
-                     'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='settlement' AND source_id=?", (item['id'],)).fetchone() else 0})
+                     'posted': 1 if posting else 0})
+        cancelled(rows[-1], reversed_by)
     for row in c.execute('SELECT * FROM advances' + (' WHERE ledger_id=?' if ledger_id else ''),
                           (ledger_id,) if ledger_id else ()):
         item = dict(row)
@@ -1543,6 +1602,8 @@ def party_ledger(c, filters=None):
                      'balance': item['amount'] if item['reverses_id'] else -item['amount'],
                      'ledger_id': item['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': item['id'], 'status': 'reviewed' if item['party_id'] else 'unresolved', 'posted': 1})
+        if not item['reverses_id']:
+            cancelled(rows[-1], reviewed_reversal_of(c, 'advance', item['id']))
     inv_sql = 'SELECT * FROM receivable_invoices WHERE archived_at IS NULL'
     inv_args = []
     if ledger_id:
@@ -1561,6 +1622,7 @@ def party_ledger(c, filters=None):
                      'ledger_id': invoice['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': invoice['id'], 'status': status,
                      'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='invoice' AND source_id=?", (invoice['id'],)).fetchone() else 0})
+        cancelled(rows[-1], reviewed_reversal_of(c, 'invoice', invoice['id'], 'invoice_repost'))
     for row in c.execute('SELECT r.*,i.party,i.ledger_id FROM receivable_receipts r'
                          ' JOIN receivable_invoices i ON i.id=r.invoice_id'
                          + (' WHERE i.ledger_id=?' if ledger_id else ''),
@@ -1581,6 +1643,7 @@ def party_ledger(c, filters=None):
                      'ledger_id': item['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': item['id'], 'status': status,
                      'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='receipt' AND source_id=?", (item['id'],)).fetchone() else 0})
+        cancelled(rows[-1], reviewed_reversal_of(c, 'receipt', item['id']))
     for row in c.execute('SELECT * FROM credit_notes' + (' WHERE ledger_id=?' if ledger_id else ''),
                           (ledger_id,) if ledger_id else ()):
         credit = dict(row)
@@ -1597,7 +1660,9 @@ def party_ledger(c, filters=None):
                      'ledger_id': credit['ledger_id'], 'ledger': context['ledger'], 'accounts': context['accounts'],
                      'source_id': credit['id'], 'status': status,
                      'posted': 1 if c.execute("SELECT 1 FROM journals WHERE source_kind='credit' AND source_id=?", (credit['id'],)).fetchone() else 0})
-        if credit['reversed_at']:
+        reversed_by = reviewed_reversal_of(c, 'credit', credit['id'])
+        cancelled(rows[-1], reversed_by)
+        if credit['reversed_at'] and not reversed_by:     # its screen reversal posts nothing after a journal reversal
             rows.append({'date': credit['credit_date'][:10], 'reference': credit['reference'] or credit['id'],
                          'description': 'Credit note reversed', 'party': party['name'] if party else credit['party'],
                          'party_id': pid, 'kind': 'credit_reversal', 'amount': credit['amount'], 'balance': credit['amount'],

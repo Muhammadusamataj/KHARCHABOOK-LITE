@@ -135,6 +135,19 @@ def check(c):
             own = idx.exact('advance', d['id'])
             if own:
                 _compare(problems, f'advance:{d["id"]}', 'Contractor advance · ' + (d['description'] or ''), idx, own, own[0], True, d['amount'])
+        # an advance is cancelled at most once: by its screen reversal or by a reviewed journal reversal, never both
+        screen = defaultdict(int)
+        for d in c.execute('SELECT id,reverses_id FROM advances WHERE reverses_id IS NOT NULL'):
+            own = idx.exact('advance', d['id'])
+            if not (own and idx.reversals.get(own[0])):
+                screen[d['reverses_id']] += 1
+        for d in c.execute('SELECT id,description FROM advances WHERE reverses_id IS NULL'):
+            own = idx.exact('advance', d['id'])
+            times = screen.get(d['id'], 0) + (len(idx.reversals.get(own[0], [])) if own else 0)
+            if times > 1:
+                key = f'advance:{d["id"]}'
+                problems.setdefault(key, {'label': 'Contractor advance · ' + (d['description'] or ''), 'difference': {}})
+                problems[key]['difference']['reversed_times'] = times
 
     if _has_table(c, 'opening_balances'):
         current = {}

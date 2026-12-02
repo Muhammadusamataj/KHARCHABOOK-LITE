@@ -2594,7 +2594,7 @@ async function openEntryPreview(item){
     const sm=info&&info.smart||{};
     const smart=[];
     if (sm.typical) smart.push(`Past “${esc(sm.key)}” entries are about <b class="money">${money(sm.typical.value)}</b> ${sm.typical.basis==='unit'?'per '+esc((sm.quantity&&sm.quantity.unit)||'unit'):'per entry'} (${sm.typical.samples} entries)${sm.typical.flag?` — <b>this one is ${sm.typical.flag==='high'?'much higher':'much lower'}</b>`:''}.`);
-    if (sm.item) smart.push(`All “${esc(sm.key)}” entries: ${sm.item.count} entries, <b class="money">${money(sm.item.amount)}</b>. <button type="button" class="link" id="pvAsk">See all</button>`);
+    if (sm.item) smart.push(`All “${esc(sm.item.question)}” entries: ${sm.item.count} entries, <b class="money">${money(sm.item.amount)}</b>. <button type="button" class="link" id="pvAsk">See all</button>`);
     const smartHtml=(construction?.length ? `<section class="qp-preview-section"><h4>Construction</h4>${construction.map(r=>`<p>${esc(r.item)} ${esc(r.quantity||'')} ${esc(r.unit||'')} · ${r.kind==='order' ? `${esc(r.received)} received · ${esc(r.pending)} pending · ${esc(r.payment)}` : `${esc(r.stage)} → ${esc(r.substage)}`}${r.kind==='order' && r.stage ? ` · Set aside for ${esc(r.substage)}` : ''}</p>`).join('')}</section>`:'')+
       (smart.length?`<section class="qp-preview-section pv-smart"><h4>Same item in your book</h4>${smart.map(s=>`<p>${s}</p>`).join('')}</section>`:'');
     const tiles=receipts.items.slice(0,6).map((a,i)=>/^image\//.test(a.mime||'')
@@ -2657,7 +2657,7 @@ async function openEntryPreview(item){
     $('#entryPreviewEdit',sheet)?.addEventListener('click',()=>{ closeSheet(true); openExpense({item}); });
     $('#entryPreviewDup',sheet)?.addEventListener('click',()=>{ closeSheet(true); duplicateItem(item.id); });
     $('#entryPreviewPrint',sheet).onclick=()=>window.open('/entry/print?id='+encodeURIComponent(item.id),'_blank');
-    $('#pvAsk',sheet)?.addEventListener('click',()=>{ closeSheet(true); K.openAsk && K.openAsk(sm.key); });
+    $('#pvAsk',sheet)?.addEventListener('click',()=>{ closeSheet(true); K.openAsk && K.openAsk(sm.item.question); });
     $('.qp-preview-body',sheet).focus({preventScroll:true});
   } catch(err) { toast({text:err.message,err:true}); }
 }

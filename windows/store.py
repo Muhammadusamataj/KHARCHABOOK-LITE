@@ -430,6 +430,10 @@ def save_note(c,eid,value):
   if value:set_meta(c,NOTE_PREFIX+eid,value)
   else:c.execute('DELETE FROM app_meta WHERE key=?',(NOTE_PREFIX+eid,))
 
+def whole_rupees(value):
+ """Round a typed or imported amount to whole rupees half up (2.5 -> 3), the same rule as discounts."""
+ return int(Decimal(str(value).strip()).to_integral_value(rounding=ROUND_HALF_UP))
+
 def clean_expense(data):
  try:
   day=str(data.get('date','')).strip();parsed=datetime.date.fromisoformat(day)
@@ -438,8 +442,11 @@ def clean_expense(data):
  desc=re.sub(r'\s+',' ',str(data.get('description','')).strip())
  if not desc:raise Invalid('Please enter a description.')
  if len(desc)>500:raise Invalid('Description is too long (500 characters max).')
- try:amount=int(round(float(data.get('amount'))))
- except Exception:raise Invalid('Please enter a valid amount.')
+ try:
+  raw=str(data.get('amount')).strip()
+  if isinstance(data.get('amount'),bool) or not raw:raise ValueError
+  amount=whole_rupees(raw)
+ except (ValueError,TypeError,InvalidOperation,ArithmeticError):raise Invalid('Please enter a valid amount.')
  if isinstance(data.get('amount'),bool) or amount<0 or amount>MAX_AMOUNT:raise Invalid('Amount must be between 0 and 10,000,000,000,000.')
  try:qty=float(1 if data.get('qty') in (None,'') else data['qty'])
  except Exception:raise Invalid('Quantity must be a number.')
@@ -534,7 +541,7 @@ def get_ledger(c,lid):
 
 _DEFAULT_CREATED_AT = object()
 
-def add_expense(c,data,source='desktop',batch=None,eid=None,created_at=_DEFAULT_CREATED_AT,record=True):
+def add_expense(c,data,source='desktop',batch=None,eid=None,created_at=_DEFAULT_CREATED_AT,record=True,updated_at=None):
  x=clean_expense(data)
  discount=clean_discount(data.get('discount'),x['amount'])
  supplier=clean_supplier(data.get('supplier'))
@@ -546,6 +553,7 @@ def add_expense(c,data,source='desktop',batch=None,eid=None,created_at=_DEFAULT_
  eid=eid or uuid.uuid4().hex
  c.execute('INSERT INTO expenses(id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction'+(',created_at' if created_at is not _DEFAULT_CREATED_AT else '')+') VALUES (?,?,?,?,?,?,?,?,?,?,?,?'+(',?' if created_at is not _DEFAULT_CREATED_AT else '')+')',
   (eid,x['ledger_id'],x['date'],x['voucher'],x['description'],x['category'],x['subcategory'],x['qty'],x['rate'],x['unit'],x['amount'],x['direction'])+((created_at,) if created_at is not _DEFAULT_CREATED_AT else ()))
+ if updated_at:c.execute('UPDATE expenses SET updated_at=? WHERE id=?',(updated_at,eid))   # merge keeps the copied entry's last-change time
  if led['type']=='plot' and data.get('plot_acquisition') is True:classify_plot_cost(c,eid,True)
  if discount is not None:save_discount(c,eid,discount)
  if supplier is not None:set_meta(c,SUPPLIER_PREFIX+eid,supplier)
@@ -685,7 +693,7 @@ def clean_ledger(data,new=True):
  if len(name)>150:raise Invalid('Register name is too long.')
  typ=data.get('type','general')
  if new and typ not in('plot','general'):raise Invalid('Unknown register type.')
- try:opening=int(round(float(data.get('opening') or 0)))
+ try:opening=whole_rupees(float(data.get('opening') or 0))
  except Exception:raise Invalid('Opening amount must be a number.')
  if isinstance(data.get('opening'),bool) or opening<0 or opening>MAX_AMOUNT:raise Invalid('Opening amount is out of range.')
  return {'name':name,'type':typ,'address':str(data.get('address','') or '').strip()[:500],'opening':opening}
@@ -722,7 +730,7 @@ def delete_ledger(c,lid,source='desktop',batch=None):
      and c.execute('SELECT 1 FROM '+table+' WHERE ledger_id=? LIMIT 1',(lid,)).fetchone():
    raise Invalid('This register still has bills, invoices, advances or bank records. '
                  'Finish or reverse them before deleting the register.')
- items=[dict(r) for r in c.execute('SELECT * FROM expenses WHERE ledger_id=? ORDER BY date,created_at,rowid',(lid,))]
+ items=[get_expense(c,r['id']) for r in c.execute('SELECT id FROM expenses WHERE ledger_id=? ORDER BY date,created_at,rowid',(lid,))]
  c.execute('DELETE FROM expenses WHERE ledger_id=?',(lid,))
  c.execute('DELETE FROM ledgers WHERE id=?',(lid,))
  hist(c,'delete','ledger',lid,lid,f"Register “{led['name']}” deleted with {len(items)} entries",before={'ledger':led,'expenses':items},batch=batch,source=source)
@@ -731,7 +739,18 @@ def delete_ledger(c,lid,source='desktop',batch=None):
 def _insert_raw_expense(c,x):
  c.execute('INSERT INTO expenses(id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
   (x['id'],x['ledger_id'],x['date'],x.get('voucher') or '',x['description'],x.get('category') or FALLBACK_CATEGORY,x.get('subcategory') or '',x.get('qty') or 1,x.get('rate'),x.get('unit') or '',x['amount'],x.get('direction') or 'expense',x.get('created_at'),x.get('updated_at')))
- save_note(c,x['id'],x.get('note') or '')
+ # Metadata lives in app_meta and survives the row's deletion. A full snapshot
+ # (get_expense) restores every field; an older raw-row snapshot has no metadata
+ # keys, so whatever is still saved for the entry is kept instead of erased.
+ if 'note' in x:save_note(c,x['id'],x.get('note') or '')
+ if 'supplier' in x:
+  if x['supplier'] is None:c.execute('DELETE FROM app_meta WHERE key=?',(SUPPLIER_PREFIX+x['id'],))
+  else:set_meta(c,SUPPLIER_PREFIX+x['id'],x['supplier'])
+ if 'discount' in x:save_discount(c,x['id'],x['discount'])
+ if 'rate_basis' in x:
+  if x['rate_basis'] is None:c.execute('DELETE FROM app_meta WHERE key=?',(RATE_BASIS_PREFIX+x['id'],))
+  else:set_meta(c,RATE_BASIS_PREFIX+x['id'],x['rate_basis'])
+ if 'plot_acquisition' in x:classify_plot_cost(c,x['id'],bool(x['plot_acquisition']))
 
 def _relink_payment(c,eid,source):
  """Deleting a bill-payment entry compensated its posting but kept the link; bringing it back re-posts it."""
@@ -804,7 +823,12 @@ def undo_batch(c,batch,source='desktop'):
    if remaining:raise Invalid('This imported register now contains unrelated entries. Review its history before undoing.')
    if c.execute("SELECT 1 FROM sqlite_master WHERE name='project_documents'").fetchone() and c.execute('SELECT 1 FROM project_documents WHERE ledger_id=? AND deleted_at IS NULL LIMIT 1',(h['entity_id'],)).fetchone():raise Invalid('This imported register now contains supporting documents. Review its history before undoing.')
  n=0
- for h in changes:
+ # Restore the category name before reverting entries that use it. Otherwise an
+ # entry restored to the old name can recreate that category and collide with
+ # the still-renamed category row (ux_categories_name).
+ ordered=[h for h in changes if h['entity']=='category' and h['action']=='update'] + \
+         [h for h in changes if not (h['entity']=='category' and h['action']=='update')]
+ for h in ordered:
   if h['entity']=='expense' and h['action']=='delete':
    before=json.loads(h['before'])
    if not get_expense(c,h['entity_id']):

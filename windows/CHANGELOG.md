@@ -1,11 +1,46 @@
-## 2.8.2 (sequence 62) - Maintenance: checks that cannot drift
+## 2.8.2 (sequence 62) - Deep audit fixes, safer updates and editable stage costs
 
 - Version consistency is now tested: app.py, the installer metadata (version_info.txt, NSIS default) and the top CHANGELOG entry must agree. A mismatched build is refused before packaging and by `python tools/checks/check_all.py`.
 - The signed-update browser gate is version-aware: it accepts the published feed and refuses any release older than the running build (the old fixture waited for 2.6.8, which 2.8.1 correctly ignored); whenever a newer release exists it still verifies download size/SHA-256 and the Not Now cancel path.
 - The daily-expense browser gate runs in the shared disposable harness (free port, today's date) instead of needing a hand-started server on port 19053, so no browser test stays permanently skipped.
 - A dashboard payload that cannot read preferences or counts now writes the reason to kharchabook.log instead of failing silently.
 - windows/migrations/README.md states plainly that the .sql files there are historical notes; migrations live in store.py.
-- No schema change (data format 13).
+- Accounts: after a journal is reversed from the Journals screen, the bill, invoice, payment, receipt, credit note, transfer, advance or opening balance it belongs to is never reversed a second time by its own screen. Such a bill or invoice shows "Needs review", is no longer counted as owed, and can still be edited (posted again) or archived; a reversed payment or receipt is cleared with "Correct link"; a reversed transfer or credit note can be marked reversed; a reversed opening balance can be entered again.
+- Bills whose payment entry was deleted: Payables aging and the accounting summary now show exactly what the supplier still owes in the books (the bill less the payments that still exist), and "Correct link" on the deleted payment works instead of being refused.
+- Contractor advances: an advance that was already returned on the advance screen can no longer be reversed again from the Journals screen, and the same advance cannot be returned twice, so the money is never counted back two times. The books self-check also reports an advance cancelled twice.
+- Party ledger: a bill, invoice, payment, receipt, credit note or advance reversed from the Journals screen now shows a "Reviewed journal reversal" line that cancels it, and a bill payment whose entry was deleted is no longer counted, so each party's balance matches the books, Payables/Receivables aging and the summary.
+- Changing the date of a bill or invoice moves its cost or income to the new month; the old month no longer keeps it.
+- Correcting a bill payment or customer receipt link takes the money out on the date of that payment or receipt, not on the day the link was made or corrected, so month-end cash is right. (A receipt correction had started using the wrong date in the unreleased fix; that is corrected too.)
+- A credit note can only be applied to invoices of the same customer.
+- Amounts with half a rupee round up (2.5 becomes 3) everywhere: typed entries, Excel/CSV imports and a register's opening amount, the same rule as discounts.
+- Bringing back a deleted register from Deleted items keeps every entry's note, supplier, discount, quoted-rate basis and plot-cost mark. A register deleted with an older version also keeps the notes and suppliers that were still saved.
+- Undoing a category rename that also renamed the entries now works (it used to stop with an error) and keeps the entries' notes.
+- Restore or Merge from a good backup now repairs a receipt photo on this computer that was damaged but kept its size. Before, the safety copy refused the damaged photo and blocked the restore. The damaged copy is kept in the Safety backups folder.
+- After a Merge, the result and the History line show the number of entries added, not a list of budget numbers.
+- A filtered Excel export keeps its "Filtered: ..." note when some entries have a quoted-rate basis.
+- Replacing the data from the "data can't be opened" screen now tells paired phones that the computer's data was replaced, the same as a normal Replace.
+- A phone receipt sent to a computer whose data was never synced (or was just restored) gets a clear "not allowed" answer instead of an error.
+- Merge keeps each copied entry's "last changed" time.
+- Ask: "cement mai kitna laga" now means "cement, all dates". "mai" is read as "in", not as the month May (typing "may" still means May).
+- Ask: a date such as "steel 1 nov se 12 nov" no longer picks the register "Plot 12" because of the 12; every register is counted. "plot 12 november" still means the register Plot 12.
+- Ask: words are matched whole, so "sand" no longer counts "Bricks two thousand", and "ali" no longer finds Bilal or Khalid, in totals, paid-to names and udhaar.
+- Smart entry: a size in the description ("Marble 2x2 100 sft", "Tiles 12x24 10 boxes", "20 ft x 4 inch") is no longer offered as quantity x rate, and "Bricks 5000 nos @ 18000 per 1000" now works out to Rs 90,000 (it offered Rs 90,000,000). On a plot register "Fill" also fills the rate basis. The phone does the same.
+- Ask understands months written in Roman Urdu: nawambar, aktubar, disambar, agast, sitambar, julai and similar spellings.
+- Entry Preview: the "All ... entries" line under "Same item in your book" now shows exactly the entries and total that "See all" opens in Ask (a word like "May" in the description is no longer read as a month).
+- Unusual-amount note: a quantity written in the description ("Cement 100 bags") is now taken into account, and prices bought per ton are no longer compared with prices per kilogram, so these no longer show a false "extra zero?" or "missing zero?" warning. The phone does the same.
+- Reading a receipt photo: a picture larger than 60 megapixels is now refused with a clear message instead of being processed.
+- Reading a receipt photo: a tax number (NTN / STRN) or a landline number such as "042 35761234" no longer hides the total, "Total Bill 12500" is no longer offered as a bill number, and a quantity printed next to the total ("Total 3 750") is no longer joined to it; such a total is marked "check". The phone reads receipts the same way.
+- Ask: "steel 12th nov", "steel 1st se 12th nov", "cement 12 bags nov" and a single date such as "steel 12/11", "12-11-2026" or "2026-11-12" no longer pick the register "Plot 12"; a single date now means that one day, not the whole year.
+- Smart entry: "Bricks 5000 nos x 18000/1000" now also works out to Rs 90,000; "@ 250000 per 1000 kg" and "@ 15000/2 trolley" are no longer divided by 1000 or 2; and a size with a unit before the real quantity ("Marble 2x2 ft 100 sft @ 250") is no longer taken as the quantity.
+- Entry Preview: the unusual-amount note for a saved entry compares a kilogram entry only with kilogram entries, as the entry form does, so it no longer says "much lower" next to ton entries.
+- Ask AI (offline model): any amount the model writes in rupees that the app did not supply is now hidden, including small amounts and an amount at the end of a sentence ("Rs 999.").
+- Going back to the previous version is safer: the helper waits until KharchaBook itself has really closed (up to a minute; if it does not close, nothing changes), then swaps the program files one checked step at a time. If a file is still in use, every step already done is put back and the current version opens again, so the program folder is never left with the old program and the new program files mixed, and the previous version is kept for another try. A safety copy of the data is made first.
+- Installing an update or going back to the previous version now also works when the Windows user name or the program folder has letters such as ü or Urdu letters in it.
+- Automatic updates: after a download fails, the daily check for updates keeps running, so a corrected update from the publisher is found the next day. The same failed download is tried at most 3 times (once an hour) until that next check, instead of every hour forever.
+- Updates: a release candidate (rc) is now newer than a beta of the same version, so a beta tester moves from beta to rc and is never offered an older beta again.
+- AI models: the folder's model list can no longer point at a file outside the AI folder. Such an entry is ignored, so moving or deleting models never touches a file outside the folder.
+- AI models: "Use existing folder" checks every model file again and no longer shows a damaged copy as Ready because the copied list said so. Choosing another AI folder while a download, check or move is running is refused until it ends.
+- Phone sync: a receipt sent from the phone is attached only to an entry that phone recorded itself (or one it was allowed to edit and did edit). A computer entry, another phone's entry, or an entry the phone only sent a refused copy of gets a clear "can only be attached to an entry recorded on this phone" answer.
 
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance
 

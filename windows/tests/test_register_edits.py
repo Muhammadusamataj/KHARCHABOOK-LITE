@@ -25,8 +25,10 @@ class HistoricalEdits(unittest.TestCase):
   self.permission(True)
   self.assertTrue(self.p.call('hello')[1]['register_edits'])
   image=test_sync.jpeg()
-  aid,reply=self.p.upload(self.row['id'],image)
   self.assertEqual(self.p.push([op])[0]['status'],'ok')
+  # H3: receipts need a same-device sync_ops owner; upload after the accepted edit.
+  aid,reply=self.p.upload(self.row['id'],image)
+  self.assertEqual(reply['status'],'ok',reply)
   self.assertTrue(self.p.push([op])[0]['replayed'])
   rows=self.lab.ledger(self.lid)['items']
   self.assertEqual(len(rows),1)

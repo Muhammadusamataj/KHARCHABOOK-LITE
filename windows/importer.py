@@ -256,7 +256,7 @@ def parse(rows,header_row,mapping,known=None,scope='plot',date_order='auto',carr
   rawqty=g('qty');qty=parse_amount(rawqty) if rawqty not in(None,'') else 1
   if qty is None or not 0<qty<=1e12:errors.append('Quantity must be a finite positive number')
   if not items and opening is None and scope=='plot' and desc.lower()=='plot' and direction=='expense' and value and not voucher and not errors and not warnings:
-   opening=int(round(value));continue
+   opening=store.whole_rupees(value);continue
   if not items and scope=='plot' and desc.lower()=='plot' and not voucher:errors.append('Correct this plot opening row before importing; it must not become a transaction.')
   cat=str(g('category') or '').strip()[:80] or (known or {}).get(desc.casefold()) or guess_category(desc,scope=scope)
   rate=basis=None
@@ -277,7 +277,7 @@ def parse(rows,header_row,mapping,known=None,scope='plot',date_order='auto',carr
    year,month,day=d.split('-')
    if ambiguous_parts(int(month),int(day)):swapped_date=f'{year}-{day}-{month}'
   items.append({'row':i+1,'date':d,'raw_date':str(raw_date) if raw_date is not None else '','date_source':date_source,'date_format':date_format,'swapped_date':swapped_date,
-                'voucher':voucher,'description':desc,'category':cat,'qty':qty,'rate':rate,'rate_basis':basis,'amount':int(round(value)) if value is not None and math.isfinite(value) else None,'direction':direction,
+                'voucher':voucher,'description':desc,'category':cat,'qty':qty,'rate':rate,'rate_basis':basis,'amount':store.whole_rupees(value) if value is not None and math.isfinite(value) else None,'direction':direction,
                 'errors':errors,'warnings':warnings,'requires_review':bool(warnings)})
  return items,opening
 

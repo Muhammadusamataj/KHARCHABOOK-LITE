@@ -112,16 +112,26 @@ def guide_answer(question):
 
 
 # ---------------------------------------------------------------- facts the model may use (computed by the app)
-MONEYISH = re.compile(r'(?<![\w.])(?:rs\.?\s*)?(\d{1,3}(?:,\d{2,3})+|\d{3,})(?![\w.])', re.I)
+# A figure, with an optional "Rs" / "PKR" / "rupees" marker. A full stop after it ends the sentence ("Rs 999.");
+# only digits after the point make it a decimal.
+MONEYISH = re.compile(r'(?<![\w.])((?:rs\.?|pkr|rupees?)\s*)?(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?(\s*(?:rupees?|rupay|rupaye|rs)\b)?(?!\w)(?!\.\d)', re.I)
+
+
+def figures(text):
+    """Amounts typed in the text (the user's own figures may come back in the answer)."""
+    return {int(m.group(2).replace(',', '')) for m in MONEYISH.finditer(str(text or ''))}
 
 
 def check_figures(text, allowed):
-    """Remove any amount (3+ digits) that is not one of the app's facts. Returns (text, removed_count)."""
+    """Remove any amount that is not one of the app's facts: every figure marked as rupees, and any other
+    figure of 3+ digits except a year. Returns (text, removed_count)."""
     removed = 0
     def fix(m):
         nonlocal removed
-        v = int(m.group(1).replace(',', ''))
-        if v in allowed or 1900 <= v <= 2100:          # years are fine
+        money = bool(m.group(1) or m.group(3))
+        digits = m.group(2).replace(',', '')
+        v = int(digits)
+        if v in allowed or (not money and (len(digits) < 3 or 1900 <= v <= 2100)):   # small counts and years are fine
             return m.group(0)
         removed += 1
         return '[amount not checked]'
@@ -276,7 +286,7 @@ class Chat:
 
     def _run(self, ans, ready):
         exe, model, _ = ready
-        allowed = {int(m.group(1).replace(',', '')) for m in MONEYISH.finditer(ans['question'])}   # amounts the user typed
+        allowed = figures(ans['question'])   # amounts the user typed
         unclear, enough = threading.Event(), threading.Event()
         try:
             base = self.engine.ensure(exe, model)

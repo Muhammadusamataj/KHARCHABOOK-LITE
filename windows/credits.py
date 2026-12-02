@@ -72,7 +72,10 @@ def describe(conn, credit):
         status = 'reversed'
     else:
         status = 'active'
-    return {**credit, 'status': status, 'needs_review': needs_review, 'allocations': allocations,
+    # a reviewed journal reversal cancelled the posting: it no longer reduces what the customer owes
+    posting_reversed = status == 'active' and accounting.already_reversed(conn, 'credit', credit['id'])
+    return {**credit, 'status': status, 'needs_review': needs_review or posting_reversed,
+            'posting_reversed': posting_reversed, 'allocations': allocations,
             'applied': sum(row['amount'] for row in allocations if not row['reversed_at'])}
 
 
@@ -98,6 +101,7 @@ def clean_credit(conn, ledger_id, data, known=None):
         if not account or account['grouping'] or not account['active'] or account['account_type'] != 'income':
             raise store.Invalid('Choose an active income posting account.')
 
+    party = text(data.get('party'), 150, 'customer', True)
     raw = data.get('allocations')
     if not isinstance(raw, list) or not raw:
         raise store.Invalid('Apply this credit note to at least one customer invoice.')
@@ -115,6 +119,11 @@ def clean_credit(conn, ledger_id, data, known=None):
         if type(value) is not int or value <= 0:
             raise store.Invalid('Enter positive allocation amounts in whole rupees.')
         invoice = receivables.get_invoice(conn, ledger_id, invoice_id)
+        if str(invoice.get('party') or '').casefold() != party.casefold():
+            credit_party, _ = accounting.party_from_text(conn, party, create_proposal=False)
+            invoice_party, _ = accounting.party_from_text(conn, invoice.get('party') or '', create_proposal=False)
+            if not credit_party or credit_party != invoice_party:
+                raise store.Invalid('A credit note must use the same customer as every invoice it pays.')
         available = invoice['outstanding']
         if known and invoice_id in known:
             available -= known[invoice_id]
@@ -126,7 +135,7 @@ def clean_credit(conn, ledger_id, data, known=None):
         raise store.Invalid('The invoice allocations must add up to the credit amount.')
 
     return {
-        'party': text(data.get('party'), 150, 'customer', True),
+        'party': party,
         'reference': text(data.get('reference', ''), 120, 'credit reference'),
         'description': text(data.get('description'), 500, 'credit description', True),
         'credit_date': credit_date, 'amount': amount, 'income_account_id': income_account_id,

@@ -67,16 +67,17 @@ def insight(c, eid):
     key = assist.item_key(e['description'])
     smart = {'key': key}
     if key:
-        t = assist.typical(c, e['description'], e['amount'], e.get('qty'), e.get('rate'), e.get('rate_basis'), exclude=eid)
+        t = assist.typical(c, e['description'], e['amount'], e.get('qty'), e.get('rate'), e.get('rate_basis'),
+                           unit=e.get('unit'), exclude=eid)       # a kg entry is never compared with ton entries
         if t.get('typical') and t.get('samples', 0) >= assist.MIN_SAMPLES:
             smart['typical'] = {'value': t['typical'], 'basis': t['basis'], 'samples': t['samples'], 'flag': t['flag']}
-        # Same matching as the Ask box, so "See all" opens exactly these entries.
-        u = ask.understand(key, [], None)
-        match = store.search_matcher(u['search'])
-        rows = [r for r in (dict(x) for x in c.execute("SELECT * FROM expenses")) if match({**r, 'note': '', 'supplier': None})]
-        if len(rows) > 1:
-            smart['item'] = {'count': len(rows), 'amount': sum(r['amount'] if r['direction'] == 'expense' else -r['amount'] for r in rows),
-                             'question': key}
+        # The figures ARE the Ask answer for the question "See all" opens, so both always agree. Words Ask
+        # reads as a date, register or intent ("Cement May delivery" -> "may") are left out of that question.
+        ledgers = [dict(r) for r in c.execute('SELECT id,name,type,opening FROM ledgers')]
+        question = ' '.join(ask.understand(key, ledgers)['item_words'])
+        a = ask.answer(c, question) if question else {}
+        if a.get('kind') == 'item' and not a['understood']['period'] and not a['understood']['ledger'] and a.get('count', 0) > 1:
+            smart['item'] = {'count': a['count'], 'amount': a['amount'], 'question': question}
     q, u = ask.quantity(e)
     if q and u:
         smart['quantity'] = {'qty': q, 'unit': u, 'unit_price': ask.unit_price(e)}

@@ -629,6 +629,7 @@ class Engine:
   if size<=0 or size>attachments.MAX_BYTES:return {'status':'failed','att_id':aid,'error':f'This file is too large. The limit is {attachments.MAX_BYTES//1048576} MB.'}
   if total<1 or total>200 or idx<0 or idx>=total:raise SyncError('bad_request')
   with self.connect() as c:
+   ensure(c)   # receipt ownership is read from sync_ops, absent on a never-synced database
    a=c.execute('SELECT * FROM attachments WHERE id=?',(aid,)).fetchone()
    if a:
     if a['sha256']==sha and a['expense_id']==eid:
@@ -639,6 +640,10 @@ class Engine:
      return {'status':'conflict','att_id':aid,'error':'The existing receipt was removed or its original file is damaged.'}
     return {'status':'conflict','att_id':aid,'error':'A different receipt already uses this identity.'}
    if not store.get_expense(c,eid):return {'status':'conflict','att_id':aid,'error':'The entry for this receipt is not on the computer.','reason':'expense_missing'}
+   # H3: a phone attaches receipts only to an entry it recorded (accepted create, not a replayed or refused one)
+   # or one it was allowed to edit (accepted register edit). A refused operation naming a PC entry is no ownership.
+   owner=c.execute("SELECT 1 FROM sync_ops WHERE device_id=? AND entity_id=? AND json_extract(result,'$.status')='ok' AND ((kind='create' AND coalesce(json_extract(result,'$.already'),0)=0) OR kind IN ('edit','edit_register'))",(dev['id'],eid)).fetchone()
+   if not owner:return {'status':'conflict','att_id':aid,'error':'This receipt can only be attached to an entry recorded on this phone.','reason':'not_owner'}
   root=spool or self.work.parent/'Direct Receipt Staging'
   d=root/dev['id']/aid
   metadata={'sha256':sha,'expense_id':eid,'size':size,'total':total}

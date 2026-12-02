@@ -227,6 +227,7 @@ K.openPayables = async function(id, selected) {
     const records = new Map(entries.map(row=>[row.id,row]));
     const archived = current.status === 'archived';
     const review = current.status === 'needs_review';
+    const linkReview = review && current.payment_review !== false;   // false: only the bill's posting was cancelled in the journal register
     const links = current.settlements.map(row=>{
       const entry = records.get(row.expense_id);
       const returned = -current.settlements.filter(item=>activeLink(item)&&item.reverses_id===row.id).reduce((sum,item)=>sum+item.amount,0);
@@ -237,7 +238,7 @@ K.openPayables = async function(id, selected) {
       '</li>';
     });
     const flags = archived?'': '<button type="button" class="btn" id="payablesArchive">Archive bill</button>'+
-      (!review?'<button type="button" class="btn" id="payablesEdit">Edit bill</button>':'')+
+      (!linkReview?'<button type="button" class="btn" id="payablesEdit">Edit bill</button>':'')+
       (!review&&current.outstanding>0?'<button type="button" class="btn primary" id="payablesPayment">Record payment</button>':'');
     const detail = sheet('Payable bill',ledger.name,'<h3>'+esc(current.party)+'</h3><p>'+esc(current.description)+'</p>'+
       '<dl class="qp-payable-meta"><div><dt>Status</dt><dd id="payablesStatus">'+esc(statuses[current.status])+'</dd></div>'+
@@ -247,7 +248,8 @@ K.openPayables = async function(id, selected) {
       '<dl class="qp-payable-summary"><div><dt>Billed</dt><dd>'+esc(moneyText(current.amount))+'</dd></div>'+
       '<div><dt>Paid</dt><dd>'+esc(moneyText(current.paid))+'</dd></div>'+
       '<div><dt>Outstanding</dt><dd id="payablesOutstanding">'+esc(moneyText(current.outstanding))+'</dd></div></dl>'+
-      (review?'<p role="status" class="notice warn" data-payable-review>A payment entry linked to this bill was changed or deleted. Cash still counts that payment until this is fixed: use “Correct link” below to link the right entry, or record the payment again.</p>':'')+
+      (review&&!linkReview?'<p role="status" class="notice warn" data-payable-review>This bill was cancelled by a reviewed journal reversal in Accounts, so the books no longer count it as owed. Edit the bill to post it again, or archive it.</p>':'')+
+      (linkReview?'<p role="status" class="notice warn" data-payable-review>A payment entry linked to this bill was changed or deleted. Cash still counts that payment until this is fixed: use “Correct link” below to link the right entry, or record the payment again.</p>':'')+
       '<h3>Payment history</h3>'+(links.length?'<ul class="qp-payable-entries">'+links.join('')+'</ul>':'<p>No payments linked.</p>')+
       '<p id="payablesError" class="err" role="alert" tabindex="-1"></p>',
       '<button type="button" class="btn" id="payablesBack">Back to payables</button>'+flags);

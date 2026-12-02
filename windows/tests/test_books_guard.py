@@ -71,9 +71,12 @@ class BooksGuard(unittest.TestCase):
                        'amount': 3000, 'transfer_date': '2026-11-01', 'description': 'ATM'})['transfer_id']
 
     def test_double_counting_after_a_reviewed_reversal_is_refused(self):
-        """A reviewed journal reversal is allowed (2.8.1 design); counting the same document again is not (finding C3)."""
+        """A reviewed journal reversal is allowed (2.8.1 design); counting the same document again is not (finding C3).
+        Since the C3 follow-up fix the document's own Edit / Reverse / revision no longer reverse a cancelled
+        posting again (they succeed without a second reversal); a reversal that would still count a document
+        twice, such as reversing an older posting the document already corrected, is refused by the guard."""
         total = lambda kind: len(self.journals(kind))
-        # bill: reversal, then an edit would reverse the same posting a second time
+        # bill: reversal, then an edit reposts once (no second reversal); reversing a superseded posting is refused
         bill = self.ok('POST', f'/api/payables?ledger={self.lid}', {'op_id': op(), 'party': 'Steel Co', 'description': 'Rods',
                                                                     'invoice_date': '2026-11-01', 'amount': 1000})['bill_id']
         j = next(x for x in self.journals('bill') if x['source_id'] == bill)
@@ -81,35 +84,51 @@ class BooksGuard(unittest.TestCase):
         self.assertEqual(self.problems(), {})
         bill_row = next(r for r in self.ok('GET', f'/api/payables?ledger={self.lid}')['items'] if r['id'] == bill)
         before = total('bill_correction')
-        st, r, _ = self.pc.post(f'/api/payables/edit?ledger={self.lid}', {'op_id': op(), 'bill_id': bill, 'party': 'Steel Co',
-                                                                         'description': 'Rods', 'invoice_date': '2026-11-01',
-                                                                         'amount': 1200, 'revision': bill_row['revision']})
-        self.assertEqual(st, 400, r)
-        self.assertIn('Nothing was saved', r['error'])
-        self.assertEqual(total('bill_correction'), before, 'a refused edit must leave no journal behind')
+        self.ok('POST', f'/api/payables/edit?ledger={self.lid}', {'op_id': op(), 'bill_id': bill, 'party': 'Steel Co',
+                                                                  'description': 'Rods', 'invoice_date': '2026-11-01',
+                                                                  'amount': 1200, 'revision': bill_row['revision']})
+        self.assertEqual(total('bill_correction'), before, 'the cancelled posting is not reversed a second time')
+        self.assertEqual(self.problems(), {})
+        bill2 = self.ok('POST', f'/api/payables?ledger={self.lid}', {'op_id': op(), 'party': 'Cement Co', 'description': 'Bags',
+                                                                     'invoice_date': '2026-11-01', 'amount': 700})['bill_id']
+        row = next(r for r in self.ok('GET', f'/api/payables?ledger={self.lid}')['items'] if r['id'] == bill2)
+        self.ok('POST', f'/api/payables/edit?ledger={self.lid}', {'op_id': op(), 'bill_id': bill2, 'party': 'Cement Co',
+                                                                  'description': 'Bags', 'invoice_date': '2026-11-01',
+                                                                  'amount': 800, 'revision': row['revision']})
+        old = next(x for x in self.journals('bill') if x['source_id'] == bill2)
+        self.refused('/api/accounting/journals/reverse', {'op_id': op(), 'journal_id': old['id'], 'reason': 'already corrected'})
         self.ok('POST', f'/api/payables/archive?ledger={self.lid}', {'op_id': op(), 'bill_id': bill, 'confirmed': True})
         self.assertEqual(self.problems(), {})
-        # transfer: reversal, then the transfer's own Reverse would cancel it twice
+        # transfer: reversal, then the transfer's own Reverse only marks it reversed (no second reversal journal)
         t = self.transfer()
         j = next(x for x in self.journals('cash_bank_transfer') if x['source_id'] == t)
         self.ok('POST', '/api/accounting/journals/reverse', {'op_id': op(), 'journal_id': j['id'], 'reason': 'test'})
         before = total('cash_bank_transfer_reversal')
-        st, r, _ = self.pc.post(f'/api/cashbank/transfers/reverse?ledger={self.home}', {'op_id': op(), 'transfer_id': t})
-        self.assertEqual(st, 400, r)
-        self.assertIn('Nothing was saved', r['error'])
-        self.assertEqual(total('cash_bank_transfer_reversal'), before, 'a refused change must leave no journal behind')
-        # opening balance: reversal, then a revision would reverse the first review again
+        self.ok('POST', f'/api/cashbank/transfers/reverse?ledger={self.home}', {'op_id': op(), 'transfer_id': t})
+        self.assertEqual(total('cash_bank_transfer_reversal'), before, 'the cancelled transfer is not reversed a second time')
+        self.assertEqual(self.problems(), {})
+        # ...and a transfer reversed on its own screen cannot be cancelled again from the journal register
+        first = self.ok('GET', f'/api/cashbank/transfers?ledger={self.home}')['items'][0]
+        t2 = self.ok('POST', f'/api/cashbank/transfers?ledger={self.home}', {
+            'op_id': op(), 'from_account_id': first['from_account_id'], 'to_account_id': first['to_account_id'],
+            'amount': 500, 'transfer_date': '2026-11-02', 'description': 'ATM 2'})['transfer_id']
+        self.ok('POST', f'/api/cashbank/transfers/reverse?ledger={self.home}', {'op_id': op(), 'transfer_id': t2})
+        j2 = next(x for x in self.journals('cash_bank_transfer') if x['source_id'] == t2)
+        self.refused('/api/accounting/journals/reverse', {'op_id': op(), 'journal_id': j2['id'], 'reason': 'again'})
+        # opening balance: reversal, then a revision posts the new figure only; reversing a superseded review is refused
         cash = self.key_account('cash_in_hand')
         self.ok('POST', '/api/accounting/opening-balances', {'op_id': op(), 'account_id': cash, 'effective_date': '2026-10-31',
                                                              'side': 'debit', 'amount': 1000})
         j = self.journals('opening_balance')[0]
         self.ok('POST', '/api/accounting/journals/reverse', {'op_id': op(), 'journal_id': j['id'], 'reason': 'test'})
-        st, r, _ = self.pc.post('/api/accounting/opening-balances', {'op_id': op(), 'account_id': cash, 'effective_date': '2026-10-31',
-                                                                     'side': 'debit', 'amount': 1500})
-        self.assertEqual(st, 400, r)
-        self.assertIn('Nothing was saved', r['error'])
-        self.assertEqual(len(self.journals('opening_balance')), 1)
+        self.ok('POST', '/api/accounting/opening-balances', {'op_id': op(), 'account_id': cash, 'effective_date': '2026-10-31',
+                                                             'side': 'debit', 'amount': 1500})
+        self.assertEqual(total('opening_balance_reversal'), 0, 'the cancelled first review is not reversed a second time')
         self.assertEqual(self.problems(), {})
+        self.ok('POST', '/api/accounting/opening-balances', {'op_id': op(), 'account_id': cash, 'effective_date': '2026-10-31',
+                                                             'side': 'debit', 'amount': 1800})
+        second = self.journals('opening_balance')[1]
+        self.refused('/api/accounting/journals/reverse', {'op_id': op(), 'journal_id': second['id'], 'reason': 'already revised'})
 
     def test_deleted_payment_entry_is_compensated_and_allowed(self):
         cash = self.key_account('cash_in_hand')
