@@ -118,6 +118,7 @@ export class SyncEngine {
         ['DELETE FROM ledgers', []],
         ['DELETE FROM vouchers', []],
         ['DELETE FROM committed_edits', []],
+        ['DELETE FROM relay_outbox', []],   // queued relay messages belong to the old computer
         ['DELETE FROM cats', []],
         ['DELETE FROM sugg', []],
       ]);
