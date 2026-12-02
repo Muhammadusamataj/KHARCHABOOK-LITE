@@ -1,5 +1,5 @@
 // Offline exports from the phone's last-synced copy (Android 1.0.18). Read-only: never changes PC or local records.
-// Pure functions (no Capacitor) so test/export.mjs can check them on Windows; main.js only writes the bytes.
+// Pure functions (no Capacitor) so test/export_parity.mjs can check them on Windows; main.js only writes the bytes.
 import { zipSync, strToU8 } from 'fflate';
 import { signed } from './store.js';
 

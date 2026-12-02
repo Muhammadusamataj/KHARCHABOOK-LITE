@@ -247,35 +247,35 @@ export class SyncEngine {
     }
     // The phone may have moved to a different Wi-Fi subnet. Ask the native adapter
     // to find the paired computer locally before falling back to the old subnet scan.
+    // Another KharchaBook computer on the same Wi-Fi answers unknown_device / wrong_computer (or an unreadable reply):
+    // skip it and keep looking, in discovery and in the subnet scan. Its answer is reported only when the paired computer is not found.
+    const OTHER = ['bad_reply', 'unknown_device', 'wrong_computer'];
+    let other = null;
     if (this.discover) {
-      // Another KharchaBook computer on the same Wi-Fi answers unknown_device (or an unreadable reply): skip it and keep
-      // looking (the subnet scan below skips unreadable replies too). Its answer is reported only when no candidate is the paired computer.
-      let other = null;
       try {
         for (const base of await this.discover()) {
           if (candidates.includes(base)) continue;
           try { const h = await check(base, 2500); await this.store.setMeta('base', base); this.activeBase = base; return h; }
           catch (e) {
             if (!(e instanceof SyncStop)) continue;
-            if (['bad_reply', 'unknown_device', 'wrong_computer'].includes(e.code)) { other = other || e; continue; }
+            if (OTHER.includes(e.code)) { other = other || e; continue; }
             throw e;
           }
         }
       } catch (e) { if (e instanceof SyncStop) throw e; /* discovery unavailable: use the older path */ }
-      if (other) throw other;
     }
     const mm = /^http:\/\/(\d+\.\d+\.\d+)\.(\d+):(\d+)$/.exec(m.base || '');
-    if (!mm || mm[1].startsWith('100.')) throw new SyncStop('unreachable');
+    if (!mm || mm[1].startsWith('100.')) throw other || new SyncStop('unreachable');
     this.progress = 'Looking for the computer…'; this.onChange();
     const hosts = []; for (let i = 1; i < 255; i++) if (String(i) !== mm[2]) hosts.push(`http://${mm[1]}.${i}:${mm[3]}`);
     let found = null, stop = null;
     await this._serial(async () => {   // no other sealed request may overtake the probe counters
       let probeCounter = await this._reserveCounters(m, hosts.length);
-      const worker = async () => { while (hosts.length && !found && !stop) { const base = hosts.shift(); try { const h = await check(base, 1500, probeCounter++); found = { base, h }; } catch (e) { if (e instanceof SyncStop && e.code !== 'bad_reply') stop = e; } } };
+      const worker = async () => { while (hosts.length && !found && !stop) { const base = hosts.shift(); try { const h = await check(base, 1500, probeCounter++); found = { base, h }; } catch (e) { if (e instanceof SyncStop && e.code !== 'bad_reply') { if (OTHER.includes(e.code)) other = other || e; else stop = e; } } } };
       await Promise.all(Array.from({ length: 24 }, worker));
     });
     if (stop) throw stop;
-    if (!found) throw new SyncStop('unreachable');
+    if (!found) throw other || new SyncStop('unreachable');
     await this.store.setMeta('base', found.base); this.activeBase = found.base; return found.h;
   }
 

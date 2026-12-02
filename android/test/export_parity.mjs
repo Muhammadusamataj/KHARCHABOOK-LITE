@@ -135,6 +135,27 @@ const memStore = async () => {
   pass('discovery skips unknown_device / bad_reply candidates, reaches the paired computer, and keeps the old message when none is found');
 }
 
+// ---- the subnet scan also skips another KharchaBook computer and reaches the paired one
+{
+  const store = await memStore();
+  for (const [k, v] of Object.entries({ device_key: Buffer.alloc(32, 1).toString('base64'), device_id: 'phone1', server_id: 'aaaa1111', base: 'http://10.0.0.5:8765', manual_base: '' })) await store.setMeta(k, v);
+  const engine = new SyncEngine({ store, http: async () => { throw new Error('no network in this test'); }, files: {} });
+  engine.call = async () => { throw new SyncUnavailable('The computer could not be reached.'); };
+  let answers;
+  engine._send = async (route, body, { base }) => { const a = answers[base]; if (a instanceof Error) throw a; if (a) return a; throw new SyncUnavailable('no answer'); };
+  answers = { 'http://10.0.0.7:8765': new SyncStop('unknown_device'), 'http://10.0.0.8:8765': { server_id: 'bbbb2222' }, 'http://10.0.0.200:8765': { server_id: 'aaaa1111' } };
+  assert.equal((await engine.connect()).server_id, 'aaaa1111');
+  assert.equal(await store.meta('base'), 'http://10.0.0.200:8765');
+  answers = { 'http://10.0.0.7:8765': new SyncStop('unknown_device') };
+  await store.setMeta('base', 'http://10.0.0.5:8765');
+  await assert.rejects(engine.connect(), e => e instanceof SyncStop && e.code === 'unknown_device', 'only another computer on the subnet: the old message');
+  answers = {};
+  await assert.rejects(engine.connect(), e => e instanceof SyncStop && e.code === 'unreachable', 'nobody answers: unreachable');
+  answers = { 'http://10.0.0.7:8765': new SyncStop('revoked'), 'http://10.0.0.200:8765': { server_id: 'aaaa1111' } };
+  await assert.rejects(engine.connect(), e => e.code === 'revoked', 'a refusal from the paired computer still stops the scan');
+  pass('subnet scan skips another computer (unknown_device / wrong_computer), reaches the paired one, keeps old messages otherwise');
+}
+
 // ---- pairing: manual_base always rewritten, cleared by unpair; re-pairing elsewhere asks before dropping edits
 {
   const store = await memStore();

@@ -46,6 +46,10 @@
 - Direct material saved in another unit than the entry (steel bought in tons, counted in kg) now follows a quantity edit in kg; a unit the material cannot be counted in is refused instead of leaving a mismatch.
 - Changing only the unit of a labour, transport or service entry now changes the unit on its stage line too.
 - Go Back refuses a previous version that cannot open data format 14 (2.8.1 and older) and says why; the check comes from the data format, not a fixed version. A backup or database from a newer KharchaBook now names its data format in the message.
+- Phone sign-in: wrong passcodes sent all at once are now counted before the passcode is checked, so the lockout after 5 wrong tries also works against fast parallel guessing. Lockout times are unchanged.
+- Phones now see a plain "Something went wrong" message on an unexpected error. The full detail stays in the computer's log and on the computer's screen.
+- The phone sign-in cookie lifetime now follows the server session limit (still 90 days after sign-in, 30 days without use).
+- Phone Access and the phone sign-in page now say to use phone browser access only on a Wi-Fi you trust, because browser access is not encrypted on the network. Turn Off or changing the passcode signs out every phone. Android app sync is encrypted separately.
 
 ### Android phone app 1.0.18 and phone pairing on Windows
 - H1: Pairing with a PIN is now safe from a fake computer on the same Wi-Fi. Windows must first prove it shows the same PIN before the phone sends its secret key. Phones that are not updated still pair as before; an updated phone asks you to update Windows (or use the QR code) if Windows is too old.
@@ -58,6 +62,12 @@
 - M3: "Paid to" names typed on Windows now appear on phones that already had registers from before version 1.0.16 (the phone downloads every register again once).
 - L8: A voucher number typed on Windows for a phone entry is now recognised on the phone: it no longer counts as "without a voucher number" or offers "Give voucher number".
 - L9: Several phone requests at the same time (for example sync while a summary refreshes) no longer fail with a "replay" error; the phone sends them one after another.
+- New on the phone: quick entry from Home, offline Excel/PDF export of a register from the phone's last-synced copy, a ZIP of an entry's receipts, and an Appearance setting. None of these change computer records.
+- The phone finds its computer again after the Wi-Fi changes (asks Android for KharchaBook computers nearby before the older address scan). When another KharchaBook computer answers on the same Wi-Fi, the phone skips it and keeps looking for its own.
+- Offline PDF export covers every row across several pages, with the Entries/Net footer on the last page. Excel/PDF exports show the active search or filter, have a Status column (confirmed / phone only / conflict / not on computer), keep voucher numbers like 0012 as text, and leave conflict / not-on-computer entries out of Net (shown on their own line); the register's filtered net line does the same. The PDF notes that Urdu text needs the Excel file.
+- Saving exports and receipt ZIPs to Documents works on Android 8-10: the phone asks for storage permission when needed, says so plainly if it is refused, and uses dated file names so an old file never blocks a save. The receipts ZIP never overwrites one receipt with another of the same name.
+- Pairing with a different computer asks first if proposed edits for the previous computer would be discarded, and says how many were discarded.
+- Internet (relay) and Tailscale sync stay switched off in this version; pairing and unpairing clear any leftover remote address.
 
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance
 

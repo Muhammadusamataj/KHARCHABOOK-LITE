@@ -11,7 +11,7 @@ import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
 import { openDb, http, files, takePhoto, scanQr, discoverPairing, discoverLan, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
 import { readZipEntries, zipName } from './core/zipread.js';
 import { zipSync } from 'fflate';
-import { offlineXlsx, offlinePdf, offlineExportName, exportStamp, receiptZipNames } from './core/export.js';
+import { offlineXlsx, offlinePdf, offlineExportName, exportStamp, receiptZipNames, needsReview } from './core/export.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -426,7 +426,7 @@ async function Ledger() {
       <label class="register-control" for="lOrder"><span>Sort by</span><select class="input" id="lOrder"><option value="date" ${order === 'date' ? 'selected' : ''}>Expense date</option><option value="recent" ${order === 'recent' ? 'selected' : ''}>Recently added first</option><option value="amount" ${order === 'amount' ? 'selected' : ''}>Amount (highest first)</option></select></label>
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
     </div>
-    ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
+    ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.filter(row => !needsReview(row)).reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
     <div class="qp-ledger-actions"><button class="btn" id="lDocs">Supporting Documents</button><button class="btn" id="lExport">Export offline</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
     ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</section></div>
     <div class="fab qp-register-fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>${mobileTabs('registers',route.id)}`;
