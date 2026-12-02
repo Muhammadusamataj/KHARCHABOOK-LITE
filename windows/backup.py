@@ -403,7 +403,7 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   nonlocal added
   target=lmap.get(x['ledger_id'])
   if not target:return
-  store.add_expense(cur,{**x,'ledger_id':target,'discount':store.get_meta(inc,store.DISCOUNT_PREFIX+x['id']),'note':x.get('note') or ''},source,batch=batch,eid=x['id'],created_at=x.get('created_at'));added+=1
+  store.add_expense(cur,{**x,'ledger_id':target,'discount':store.get_meta(inc,store.DISCOUNT_PREFIX+x['id']),'note':x.get('note') or ''},source,batch=batch,eid=x['id'],created_at=x.get('created_at'),updated_at=x.get('updated_at'));added+=1
  for x in full['new']:put(x)
  if include_duplicates:
   for x in full['duplicate']:put(x)
@@ -458,15 +458,15 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   incoming_heads=store.get_meta(inc,project_file.HEAD_BUDGET_PREFIX+incoming)
   if not isinstance(incoming_heads,dict):continue
   if not isinstance(local,dict):local={}
-  added={}
+  heads_added={}
   for aid,amount in incoming_heads.items():
    if not isinstance(aid,str):continue
    if type(amount) is not int or not 0<=amount<=1_000_000_000_000:continue
    if aid in local:continue
-   local[aid]=amount;added[aid]=amount
-  if added:
+   local[aid]=amount;heads_added[aid]=amount
+  if heads_added:
    store.set_meta(cur,key,local)
-   store.hist(cur,'import','head_budget',target,target,'Head budgets brought in from backup',after=added,batch=batch,source=source)
+   store.hist(cur,'import','head_budget',target,target,'Head budgets brought in from backup',after=heads_added,batch=batch,source=source)
  for incoming,target in lmap.items():
   if not target:continue
   key=project_file.COMMITMENT_PREFIX+target
@@ -600,6 +600,23 @@ def import_attachment_files(inc,inc_root,live_root,only=None,lenient=False):
   # Same size is not enough: a damaged file with the right length must be replaced,
   # otherwise Restore reports success while the old broken bytes stay on disk.
   if dest.exists() and dest.stat().st_size==src.stat().st_size and attachments.sha256_file(dest)==r['sha256']:continue
+  attachments.put_file(src,r['ext'],live_root,expect_sha=r['sha256']);n+=1
+ return n
+
+def repair_damaged_files(inc,inc_root,live_root,keep_dir):
+ """A local receipt file whose bytes no longer match its fingerprint (same size or not)
+ is replaced by the verified copy inside the backup being restored. Runs before the
+ safety backup, which would otherwise refuse the damaged file and block the very restore
+ that repairs it. The damaged bytes are kept in keep_dir; nothing is deleted."""
+ n=0
+ for r in attachments.referenced(inc):
+  src=attachments.file_path(r['sha256'],r['ext'],inc_root)
+  dest=attachments.file_path(r['sha256'],r['ext'],live_root)
+  if not src.is_file() or not dest.is_file():continue
+  if attachments.sha256_file(dest)==r['sha256']:continue
+  if attachments.sha256_file(src)!=r['sha256']:continue
+  Path(keep_dir).mkdir(parents=True,exist_ok=True)
+  shutil.copy2(dest,unique(Path(keep_dir)/dest.name))
   attachments.put_file(src,r['ext'],live_root,expect_sha=r['sha256']);n+=1
  return n
 

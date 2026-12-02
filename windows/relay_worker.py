@@ -67,6 +67,7 @@ def consume_operation(engine, sender, operation, ciphertext):
             blob=message.get('blob')
             if not isinstance(blob,dict):raise sync.SyncError('bad_request')
             with engine.connect() as db:
+                sync.ensure(db)   # a restored or never-synced database has no sync tables yet
                 owner=db.execute("SELECT 1 FROM sync_ops WHERE device_id=? AND entity_id=? AND kind='create' AND json_extract(result,'$.status')='ok' AND coalesce(json_extract(result,'$.already'),0)=0",
                                  (sender,blob.get('expense_id'))).fetchone()
             if owner:

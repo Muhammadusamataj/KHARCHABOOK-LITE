@@ -135,7 +135,9 @@ def filtered_sheet_bytes(ledger,items,carry=None,carry_date=None,note='',carry_l
   cell.alignment=Alignment(vertical='center')
  ws.row_dimensions[header_row].height=19
  if note:
-  nc=ws.cell(header_row,len(headers)+2,note);nc.font=Font(name='Calibri',size=10,italic=True,color='666666')
+  # Leave the two optional rate-basis columns (written by write_rate_basis) free.
+  gap=4 if any(x.get('rate_basis') is not None for x in items) else 2
+  nc=ws.cell(header_row,len(headers)+gap,note);nc.font=Font(name='Calibri',size=10,italic=True,color='666666')
  row=header_row+1;first=row;base=None
  if carry is not None:
   ws.cell(row,1,datetime.date.fromisoformat(carry_date))

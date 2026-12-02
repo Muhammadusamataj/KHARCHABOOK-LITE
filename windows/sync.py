@@ -629,6 +629,7 @@ class Engine:
   if size<=0 or size>attachments.MAX_BYTES:return {'status':'failed','att_id':aid,'error':f'This file is too large. The limit is {attachments.MAX_BYTES//1048576} MB.'}
   if total<1 or total>200 or idx<0 or idx>=total:raise SyncError('bad_request')
   with self.connect() as c:
+   ensure(c)   # receipt ownership is read from sync_ops, absent on a never-synced database
    a=c.execute('SELECT * FROM attachments WHERE id=?',(aid,)).fetchone()
    if a:
     if a['sha256']==sha and a['expense_id']==eid:

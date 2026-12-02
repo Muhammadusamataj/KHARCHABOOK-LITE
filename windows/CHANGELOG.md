@@ -8,6 +8,14 @@
 - Correcting a bill payment or customer receipt link takes the money out on the date of that payment or receipt, not on the day the link was made or corrected, so month-end cash is right. (A receipt correction had started using the wrong date in the unreleased fix; that is corrected too.)
 - A credit note can only be applied to invoices of the same customer.
 - Amounts with half a rupee round up (2.5 becomes 3) everywhere: typed entries, Excel/CSV imports and a register's opening amount, the same rule as discounts.
+- Bringing back a deleted register from Deleted items keeps every entry's note, supplier, discount, quoted-rate basis and plot-cost mark. A register deleted with an older version also keeps the notes and suppliers that were still saved.
+- Undoing a category rename that also renamed the entries now works (it used to stop with an error) and keeps the entries' notes.
+- Restore or Merge from a good backup now repairs a receipt photo on this computer that was damaged but kept its size. Before, the safety copy refused the damaged photo and blocked the restore. The damaged copy is kept in the Safety backups folder.
+- After a Merge, the result and the History line show the number of entries added, not a list of budget numbers.
+- A filtered Excel export keeps its "Filtered: ..." note when some entries have a quoted-rate basis.
+- Replacing the data from the "data can't be opened" screen now tells paired phones that the computer's data was replaced, the same as a normal Replace.
+- A phone receipt sent to a computer whose data was never synced (or was just restored) gets a clear "not allowed" answer instead of an error.
+- Merge keeps each copied entry's "last changed" time.
 
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance
 

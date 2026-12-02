@@ -354,37 +354,21 @@ def migrate_v12(c):
   c.execute("CREATE INDEX IF NOT EXISTS idx_bank_recon_operations_subject ON bank_recon_operations(subject_id)")
 
 LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
-
 LEGACY_ROW_DIGESTS={'plot883': '9da377735eb81f6db4f7482b7baf53026bce86885ad9f929e00df274ac91552e', 'home2026': '95e1551fa118c7dfdc9557d75ce91b85d79396ef7163a48c58d2ef1c669d87ee'}
 
-
-
 def _legacy_digest(value):
-
  return hashlib.sha256(repr(value).encode()).hexdigest()
 
-
-
 def untouched_legacy_seed(c):
-
  ids=[r[0] for r in c.execute('SELECT id FROM ledgers')]
-
  if sorted(ids)!=['home2026','plot883']:return False
-
  for lid,expected in LEGACY_REGISTER_DIGESTS.items():
-
   r=c.execute('SELECT name,type,address,opening FROM ledgers WHERE id=?',(lid,)).fetchone()
-
   if _legacy_digest(tuple(r))!=expected:return False
-
   got=sorted((x['date'],x['voucher'] or '',x['description'],x['amount'],x['category'],float(x['qty'] or 1)) for x in c.execute('SELECT * FROM expenses WHERE ledger_id=?',(lid,)))
-
   if _legacy_digest(got)!=LEGACY_ROW_DIGESTS[lid]:return False
-
  return True
 
-
-
 def integrity(db):
  c=connect(db)
  try:
@@ -557,7 +541,7 @@ def get_ledger(c,lid):
 
 _DEFAULT_CREATED_AT = object()
 
-def add_expense(c,data,source='desktop',batch=None,eid=None,created_at=_DEFAULT_CREATED_AT,record=True):
+def add_expense(c,data,source='desktop',batch=None,eid=None,created_at=_DEFAULT_CREATED_AT,record=True,updated_at=None):
  x=clean_expense(data)
  discount=clean_discount(data.get('discount'),x['amount'])
  supplier=clean_supplier(data.get('supplier'))
@@ -569,6 +553,7 @@ def add_expense(c,data,source='desktop',batch=None,eid=None,created_at=_DEFAULT_
  eid=eid or uuid.uuid4().hex
  c.execute('INSERT INTO expenses(id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction'+(',created_at' if created_at is not _DEFAULT_CREATED_AT else '')+') VALUES (?,?,?,?,?,?,?,?,?,?,?,?'+(',?' if created_at is not _DEFAULT_CREATED_AT else '')+')',
   (eid,x['ledger_id'],x['date'],x['voucher'],x['description'],x['category'],x['subcategory'],x['qty'],x['rate'],x['unit'],x['amount'],x['direction'])+((created_at,) if created_at is not _DEFAULT_CREATED_AT else ()))
+ if updated_at:c.execute('UPDATE expenses SET updated_at=? WHERE id=?',(updated_at,eid))   # merge keeps the copied entry's last-change time
  if led['type']=='plot' and data.get('plot_acquisition') is True:classify_plot_cost(c,eid,True)
  if discount is not None:save_discount(c,eid,discount)
  if supplier is not None:set_meta(c,SUPPLIER_PREFIX+eid,supplier)
@@ -754,11 +739,18 @@ def delete_ledger(c,lid,source='desktop',batch=None):
 def _insert_raw_expense(c,x):
  c.execute('INSERT INTO expenses(id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
   (x['id'],x['ledger_id'],x['date'],x.get('voucher') or '',x['description'],x.get('category') or FALLBACK_CATEGORY,x.get('subcategory') or '',x.get('qty') or 1,x.get('rate'),x.get('unit') or '',x['amount'],x.get('direction') or 'expense',x.get('created_at'),x.get('updated_at')))
- save_note(c,x['id'],x.get('note') or '')
- if x.get('supplier') is not None:set_meta(c,SUPPLIER_PREFIX+x['id'],x['supplier'])
- if x.get('discount') is not None:save_discount(c,x['id'],x['discount'])
- if x.get('rate_basis') is not None:set_meta(c,RATE_BASIS_PREFIX+x['id'],x['rate_basis'])
- if x.get('plot_acquisition'):classify_plot_cost(c,x['id'],True)
+ # Metadata lives in app_meta and survives the row's deletion. A full snapshot
+ # (get_expense) restores every field; an older raw-row snapshot has no metadata
+ # keys, so whatever is still saved for the entry is kept instead of erased.
+ if 'note' in x:save_note(c,x['id'],x.get('note') or '')
+ if 'supplier' in x:
+  if x['supplier'] is None:c.execute('DELETE FROM app_meta WHERE key=?',(SUPPLIER_PREFIX+x['id'],))
+  else:set_meta(c,SUPPLIER_PREFIX+x['id'],x['supplier'])
+ if 'discount' in x:save_discount(c,x['id'],x['discount'])
+ if 'rate_basis' in x:
+  if x['rate_basis'] is None:c.execute('DELETE FROM app_meta WHERE key=?',(RATE_BASIS_PREFIX+x['id'],))
+  else:set_meta(c,RATE_BASIS_PREFIX+x['id'],x['rate_basis'])
+ if 'plot_acquisition' in x:classify_plot_cost(c,x['id'],bool(x['plot_acquisition']))
 
 def _relink_payment(c,eid,source):
  """Deleting a bill-payment entry compensated its posting but kept the link; bringing it back re-posts it."""
@@ -921,21 +913,13 @@ def history_list(c,ledger_id=None,limit=200,before_id=None):
 # sample data (only ever on request, always flagged)
 # ---------------------------------------------------------------------------
 def load_sample(c,source='desktop'):
-
  if get_ledger(c,'sample-plot'):return
-
  add_ledger(c,{'name':'Sample · Plot No. 101','type':'plot','address':'Example project — not real data','opening':150000},source,lid='sample-plot',is_sample=1)
-
  add_ledger(c,{'name':'Sample · Home Expenses','type':'general','address':'Example household — not real data','opening':0},source,lid='sample-home',is_sample=1)
-
  for lid,desc,amount in (('sample-plot','Example gravel',1200),('sample-home','Example groceries',500)):
-
   add_expense(c,{'ledger_id':lid,'date':datetime.date.today().isoformat(),'description':desc,'amount':amount},source,record=False)
 
 
-
-
-
 def remove_samples(c,source='desktop'):
  n=0
  for r in c.execute('SELECT id FROM ledgers WHERE is_sample>0').fetchall():

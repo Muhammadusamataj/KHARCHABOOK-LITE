@@ -1798,11 +1798,16 @@ class Handler(BaseHTTPRequestHandler):
    try:backup.import_attachment_files(inc,backup.staged_attachments(pd['dir']),ATTACH,lenient=True)
    finally:inc.close()
    shutil.copyfile(pd['db'],DB)
+   SYNC.bump_epoch('restore')   # phones must hold their sent entries for review, as after any Replace
    with store.connect(DB) as c:
     if attachments.has_table(c):backup.drop_rows_without_files(c,ATTACH)
    setup()
    if not SAFE_MODE:BACKUP.start()
    return self.send(200,{'ok':True,'mode':'replace','safety':str(broken),'recovered':not SAFE_MODE})
+  inc=store.connect(pd['db'])
+  try:repaired=backup.repair_damaged_files(inc,backup.staged_attachments(pd['dir']),ATTACH,SAFETY/f'Damaged receipts {store.stamp()}')
+  finally:inc.close()
+  if repaired:log(f'restore: {repaired} damaged receipt file(s) replaced by the verified copy from the backup')
   safety=safety_backup('restore' if mode=='replace' else 'merge')
   if mode=='replace':
    lenient=bool(pd['info'].get('attachments_without_files'))
@@ -1816,7 +1821,7 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     store.hist(c,'restore','backup',None,None,f"Replaced all data with backup “{pd['info'].get('file','')}”",source='desktop')
     s=backup.summarize(c)
-   res={'ok':True,'mode':'replace','safety':safety,'counts':{'ledgers':s['ledgers'],'expenses':s['expenses']}}
+   res={'ok':True,'mode':'replace','safety':safety,'receipts_repaired':repaired,'counts':{'ledgers':s['ledgers'],'expenses':s['expenses']}}
   else:
    cur=connection();inc=store.connect(pd['db'])
    try:
@@ -1835,7 +1840,7 @@ class Handler(BaseHTTPRequestHandler):
        v=store.get_meta(inc,k,None)
        if v is not None:store.set_meta(cur,k,v)
    finally:cur.close();inc.close()
-   res={'ok':True,'mode':'merge','safety':safety,**r}
+   res={'ok':True,'mode':'merge','safety':safety,'receipts_repaired':repaired,**r}
   ok,msg=store.integrity(DB)
   if not ok:   # should never happen; put the data back
    flush_change_recovery();dd=Path(tempfile.mkdtemp(dir=WORK));dbp,_=backup.inspect(safety,dd,VERSION);backup.replace_database(DB,dbp);SYNC.bump_epoch('restore-undo')   # its receipt files are already here (nothing is deleted)
