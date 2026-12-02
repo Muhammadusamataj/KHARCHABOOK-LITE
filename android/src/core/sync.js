@@ -26,6 +26,13 @@ const MESSAGES = {
   bad_reply: 'The reply from the computer could not be verified.',
 };
 
+/** HMAC-SHA256(pinKey, "kb-pin-v1|pc-confirm|<id>|<commit>") in base64: Windows' proof that it holds the PIN-derived key. */
+export async function pinProof(pinKey, id, commit) {
+  const k = await crypto.subtle.importKey('raw', pinKey, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64(new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('kb-pin-v1|pc-confirm|' + id + '|' + commit))));
+}
+const MISSING = 'This entry is no longer on the computer (its data may have been restored from a backup).';
+
 export function parsePairing(text) {
   const p = String(text || '').trim().split('|');
   if (p.length < 4 || p[0] !== 'kbpair1' || !/^[0-9a-f]{8,64}$/.test(p[1]) || !/^[\d.]+:\d+$/.test(p[2])) throw new Error('This is not a KharchaBook pairing code.');
@@ -63,6 +70,9 @@ export class SyncEngine {
     };
     const offer = await request({ pin: 'offer', commit });
     if (!/^[a-f0-9]{32}$/.test(offer.id) || !/^[a-f0-9]{8,64}$/.test(offer.server_id)) throw new Error(MESSAGES.bad_reply);
+    // 1.0.18 (audit H1): the computer must prove it knows the PIN before this phone sends anything sealed with it.
+    // A computer that cannot do that (older Windows, or an impostor on the Wi-Fi) is never sent the phone's key.
+    if (offer.confirm !== 1) throw new Error('Update KharchaBook on the computer to pair with a PIN, or scan the QR code instead.');
     const pc = unb64(offer.public);
     const publicKey = await crypto.subtle.importKey('raw', pc, curve, false, []);
     const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: publicKey }, keys.privateKey, 256);
@@ -73,14 +83,30 @@ export class SyncEngine {
     const ikm = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits']);
     const material = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: encoder.encode(pin), info: context }, ikm, 288);
     await request({ pin: 'reveal', id: offer.id, public: b64(phone) });
+    const key = new Uint8Array(material, 0, 32);
+    let sealed = null;
     return {
       match: String(new DataView(material).getUint32(32) % 100000000).padStart(8, '0'),
-      finish: () => this._finishPair({ server_id: offer.server_id, base, key: new Uint8Array(material, 0, 32), name: 'Computer', id: offer.id }),
+      finish: async () => {
+        // The sealed request is made once and only its SHA-256 is sent first: a hash of random ciphertext cannot be
+        // used to test PIN guesses. The computer answers with an HMAC that only a holder of the PIN-derived key can make.
+        sealed = sealed || await this._pairRequest(key);
+        const digest = await this._pinCommit(sealed.env);
+        const confirm = await request({ pin: 'confirm', id: offer.id, commit: digest });
+        if (confirm.waiting) return null;
+        const expected = await pinProof(key, offer.id, digest);
+        if (typeof confirm.proof !== 'string' || confirm.proof !== expected) throw new Error('The computer could not prove it shows this PIN. Pairing was stopped; nothing was sent.');
+        return this._finishPair({ server_id: offer.server_id, base, key, name: 'Computer', id: offer.id }, sealed);
+      },
     };
   }
-  async _finishPair(p) {
+  async _pairRequest(pairKey) {
     const device_id = newId(), key = randomBytes(32);
-    const env = await seal(p.key, { device_id, name: this.deviceName, key: b64(key), protocol: PROTOCOL, app_version: this.appVersion }, 'kbsync1|pair');
+    return { device_id, key, env: await seal(pairKey, { device_id, name: this.deviceName, key: b64(key), protocol: PROTOCOL, app_version: this.appVersion }, 'kbsync1|pair') };
+  }
+  async _pinCommit(env) { return b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(env.n + '|' + env.c)))); }
+  async _finishPair(p, sealed = null) {
+    const { device_id, key, env } = sealed || await this._pairRequest(p.key);
     let r; try { r = await this.http(p.base + '/api/sync', { v: 1, ...(p.id ? { pin: 'finish', id: p.id } : { pair: 1 }), ...env }, 8000); } catch (e) { throw new Error('The computer was not reached. Make sure both are on the same Wi‑Fi and try again.'); }
     if (r.status !== 200) throw new Error(r.status === 403 ? 'This pairing code has expired or was already used. Show a new one on the computer.' : 'Pairing was refused by the computer.');
     if (p.id && r.data?.waiting) return null;
@@ -102,11 +128,21 @@ export class SyncEngine {
     await this.store.setMeta('ctr', this._ctr);
     return first;
   }
-  async call(route, body = {}, { base = null, timeout = 30000, m = null } = {}) {
-    m = m || await this.store.metaAll();
-    if (!m.device_key) throw new SyncStop('not_paired');
-    const ctr = await this._reserveCounters(m);
-    return this._send(route, body, { base, timeout, m, ctr });
+  call(route, body = {}, { base = null, timeout = 30000, m = null, result = false } = {}) {
+    return this._serial(async () => {
+      m = m || await this.store.metaAll();
+      if (!m.device_key) throw new SyncStop('not_paired');
+      const ctr = await this._reserveCounters(m);
+      return this._send(route, body, { base, timeout, m, ctr, result });
+    });
+  }
+  /** Store lock for picking + marking entries (a minimal store without one runs fn directly). */
+  _exclusive(fn) { return this.store.exclusive ? this.store.exclusive(fn) : fn(); }
+  /** Sealed requests go one at a time: Windows refuses a counter lower than the last one it saw as a replay (audit L9). */
+  _serial(fn) {
+    const run = (this._calls || Promise.resolve()).then(() => fn());
+    this._calls = run.catch(() => {});
+    return run;
   }
   // ---- Shared Bill: metadata only. The phone holds no group data; Windows
   // validates eligibility, previews the exact total and performs the write.
@@ -119,7 +155,8 @@ export class SyncEngine {
   async sharedBillAdd(groupId, ledgerId, expenseIds, opId = newId()) {
     return this.call('sb_add', { op_id: opId, group_id: groupId, ledger_id: ledgerId, expense_ids: expenseIds });
   }
-  async _send(route, body, {base, timeout, m, ctr}) {
+  // result: the reply is a per-item result ({status, error}); a refused receipt is a result, not a failed sync (audit M2).
+  async _send(route, body, {base, timeout, m, ctr, result = false}) {
     const key = unb64(m.device_key);
     const env = await seal(key, { ctr, protocol: PROTOCOL, route, body }, 'kbsync1|req|' + m.device_id);
     let r;
@@ -135,7 +172,7 @@ export class SyncEngine {
     }
     let out; try { out = await unseal(key, r.data, 'kbsync1|res|' + m.device_id + '|' + env.n); } catch (e) { throw new SyncStop('bad_reply'); }
     if (out.error === 'protocol') throw new SyncStop('protocol');
-    if (out.error) throw new Error(out.message || out.error);
+    if (out.error && !(result && typeof out.status === 'string')) throw new Error(out.message || out.error);
     return out;
   }
   /** Find the paired computer: last address first, then the rest of that subnet. Only the real computer can answer a sealed hello. */
@@ -152,10 +189,12 @@ export class SyncEngine {
     const mm = /^http:\/\/(\d+\.\d+\.\d+)\.(\d+):(\d+)$/.exec(m.base || ''); if (!mm) throw new SyncStop('unreachable');
     this.progress = 'Looking for the computer…'; this.onChange();
     const hosts = []; for (let i = 1; i < 255; i++) if (String(i) !== mm[2]) hosts.push(`http://${mm[1]}.${i}:${mm[3]}`);
-    let probeCounter = await this._reserveCounters(m, hosts.length);
     let found = null, stop = null;
-    const worker = async () => { while (hosts.length && !found && !stop) { const base = hosts.shift(); try { const h = await check(base, 1500, probeCounter++); found = { base, h }; } catch (e) { if (e instanceof SyncStop && e.code !== 'bad_reply') stop = e; } } };
-    await Promise.all(Array.from({ length: 24 }, worker));
+    await this._serial(async () => {   // no other sealed request may overtake the probe counters
+      let probeCounter = await this._reserveCounters(m, hosts.length);
+      const worker = async () => { while (hosts.length && !found && !stop) { const base = hosts.shift(); try { const h = await check(base, 1500, probeCounter++); found = { base, h }; } catch (e) { if (e instanceof SyncStop && e.code !== 'bad_reply') stop = e; } } };
+      await Promise.all(Array.from({ length: 24 }, worker));
+    });
     if (stop) throw stop;
     if (!found) throw new SyncStop('unreachable');
     await this.store.setMeta('base', found.base); return found.h;
@@ -240,9 +279,12 @@ export class SyncEngine {
     if (!client) return null;
     const db=this.store.db;
     await this.relayResults(client);
-    const rows=await db.query("SELECT l.* FROM local l LEFT JOIN relay_outbox o ON o.id=l.op_id WHERE l.status='pending' AND (o.status IS NULL OR o.status='pending') ORDER BY l.created_at,l.rowid LIMIT 40",[]);
+    const rows=await this._exclusive(async()=>{
+      const picked=await db.query("SELECT l.* FROM local l LEFT JOIN relay_outbox o ON o.id=l.op_id WHERE l.status='pending' AND (o.status IS NULL OR o.status='pending') ORDER BY l.created_at,l.rowid LIMIT 40",[]);
+      if (picked.length) await db.batch(picked.map(r=>['UPDATE local SET sent=1 WHERE id=?',[r.id]]));
+      return picked;
+    });
     for (const r of rows) {
-      await db.run('UPDATE local SET sent=1 WHERE id=?',[r.id]);
       const {id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,note}=r;
       await client.enqueue({op_id:r.op_id,kind:'create',expense:{id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,note:note||'',group:r.grp,...paidTo(r)}});
     }
@@ -291,17 +333,25 @@ export class SyncEngine {
         await s.setMeta('epoch_notice', 'The computer’s data was restored from a backup. Entries from this phone that are missing there are listed for review.');
         // An attachment to a Windows-origin row must not be replayed against a restored ledger.
         await db.run(`UPDATE files SET status='conflict',error='Windows data was restored; review this receipt before sending.' WHERE status='pending' AND NOT EXISTS(SELECT 1 FROM local l WHERE l.id=files.expense_id)`, []);
+        // An entry sent before the restore but never confirmed may be missing there: it is held for review, never replayed (audit H11).
+        // If the restored computer still has it, the pull below marks it synced again.
+        await this._exclusive(() => db.run(`UPDATE local SET status='missing', error=? WHERE status='pending' AND sent=1`, [MISSING]));
       }
       await s.setMeta('epoch', hello.epoch);
 
       // 1. entries (oldest first, in small batches). "sent" is recorded before the request so an unanswered entry is never edited.
+      // Picking and marking run under the store lock, so an edit or delete is either in what is sent or refused (audit H9/H10).
       for (;;) {
-        const batch = await db.query(`SELECT * FROM local WHERE status='pending' ORDER BY created_at, rowid LIMIT ${PUSH_BATCH}`, []);
+        const batch = await this._exclusive(async () => {
+          const picked = await db.query(`SELECT * FROM local WHERE status='pending' ORDER BY created_at, rowid LIMIT ${PUSH_BATCH}`, []);
+          if (!picked.length) return picked;
+          if(!hello.rate_basis && picked.some(r=>r.rate_basis!=null))throw new SyncStop('rate_basis','Update Windows to sync entries with a rate basis. Entries remain on this phone.');
+          if(!hello.note && picked.some(r=>(r.note||'')!==''))throw new SyncStop('note','Update Windows to save notes. Entries remain on this phone.');
+          await db.batch(picked.map(r => ['UPDATE local SET sent=1 WHERE id=?', [r.id]]));
+          return picked;
+        });
         if (!batch.length) break;
         step(`Sending entries…`);
-        if(!hello.rate_basis && batch.some(r=>r.rate_basis!=null))throw new SyncStop('rate_basis','Update Windows to sync entries with a rate basis. Entries remain on this phone.');
-        if(!hello.note && batch.some(r=>(r.note||'')!==''))throw new SyncStop('note','Update Windows to save notes. Entries remain on this phone.');
-        await db.batch(batch.map(r => ['UPDATE local SET sent=1 WHERE id=?', [r.id]]));
         const res = await this.call('push', { ops: batch.map(r => ({ op_id: r.op_id, kind: 'create', expense: { id: r.id, ledger_id: r.ledger_id, date: r.date, voucher: r.voucher, description: r.description, category: r.category, subcategory: r.subcategory, qty: r.qty, rate: r.rate, rate_basis: r.rate_basis, unit: r.unit, amount: r.amount, direction: r.direction, group: r.grp, created_at: r.created_at, note: r.note || '', ...paidTo(r) } })) });
         await db.batch(res.results.map(x => x.status === 'ok' ? [`UPDATE local SET status='synced', error='', synced_at=? WHERE op_id=?`, [nowIso(), x.op_id]]
           : x.status === 'conflict' ? [`UPDATE local SET status='conflict', error=? WHERE op_id=?`, [x.error || 'Conflict', x.op_id]]
@@ -362,6 +412,7 @@ export class SyncEngine {
       let pull = await this.call('pull', { ledgers: known, reserve, rate_basis:true }, { timeout: 120000 });
       await this._applyPull(pull);
       await db.run("DELETE FROM committed_edits WHERE status='accepted' AND EXISTS (SELECT 1 FROM rows WHERE rows.id=committed_edits.id)",[]);
+      await this._reconcile();
 
       // 5. were any of this phone's confirmed entries removed or lost on the computer?
       const lost = await db.query(`SELECT l.id FROM local l WHERE l.status='synced' AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=l.id)`, []);
@@ -370,10 +421,15 @@ export class SyncEngine {
         const st = [];
         for (const [id, what] of Object.entries(pull.gone || {})) {
           if (what === 'deleted') st.push([`UPDATE local SET status='deleted_pc', error='Deleted on the computer' WHERE id=?`, [id]]);
-          else if (what === 'unknown') st.push([`UPDATE local SET status='missing', error='This entry is no longer on the computer (its data may have been restored from a backup).' WHERE id=?`, [id]]);
+          else if (what === 'unknown') st.push([`UPDATE local SET status='missing', error=? WHERE id=?`, [MISSING, id]]);
         }
         if (st.length) await db.batch(st);
       }
+      // Receipts that can no longer reach an entry on the computer stop counting as "waiting" (audit M2).
+      await db.batch([
+        [`UPDATE files SET status='failed', error='The entry was deleted on the computer, so this receipt was not sent.' WHERE status='pending' AND EXISTS(SELECT 1 FROM local l WHERE l.id=files.expense_id AND l.status='deleted_pc')`, []],
+        [`UPDATE files SET status='failed', error='The entry is no longer on the computer, so this receipt was not sent.' WHERE status='pending' AND NOT EXISTS(SELECT 1 FROM local l WHERE l.id=files.expense_id) AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=files.expense_id)`, []],
+      ]);
       // A direct sync can finish a relay operation before the relay response arrives.
       // Drain outstanding acknowledgements without making LAN sync depend on the relay.
       try {
@@ -398,6 +454,18 @@ export class SyncEngine {
       return { ok: false, code: e instanceof SyncStop ? e.code : 'error', error: msg };
     }
   }
+  /** The computer copy is the authority: phone entries it already contains are synced, and a voucher number
+   *  typed on Windows replaces the phone's "number pending" mark (audit H11, H12, L8). */
+  async _reconcile() {
+    const db = this.store.db;
+    const at = nowIso(), same = 'r.amount=local.amount AND r.date=local.date AND r.description=local.description AND r.direction=local.direction';
+    await db.batch([
+      // e.g. re-paired with the same computer: Windows answers "belongs to another device" for an entry it already has
+      [`UPDATE local SET status='synced', sent=1, error='', synced_at=coalesce(synced_at,?) WHERE ((status='failed' AND EXISTS(SELECT 1 FROM rows r WHERE r.id=local.id AND ${same})) OR status='missing') AND EXISTS(SELECT 1 FROM rows r WHERE r.id=local.id)`, [at]],
+      [`UPDATE local SET status='conflict', sent=1, error='This entry is already on the computer with different details. Change it on the computer.' WHERE status='failed' AND EXISTS(SELECT 1 FROM rows r WHERE r.id=local.id)`, []],
+    ]);
+    await db.run(`UPDATE local SET voucher=(SELECT r.voucher FROM rows r WHERE r.id=local.id), provisional=0 WHERE voucher='' AND voucher_new IS NULL AND EXISTS(SELECT 1 FROM rows r WHERE r.id=local.id AND r.voucher<>'')`, []);
+  }
   async _applyPull(p) {
     const st = [], ids = p.ledgers.map(l => l.id);
     p.ledgers.forEach((l, i) => st.push(['INSERT INTO ledgers(id,name,type,address,opening,hash,count,expenses,total,pos) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,type=excluded.type,address=excluded.address,opening=excluded.opening,hash=excluded.hash,count=excluded.count,expenses=excluded.expenses,total=excluded.total,pos=excluded.pos', [l.id, l.name, l.type, l.address || '', l.opening, l.hash, l.count, l.expenses, l.total, i]]));
@@ -420,8 +488,8 @@ export class SyncEngine {
     try { bytes = await this.files.read(f.path); } catch (e) { await db.run(`UPDATE files SET status='failed', error='The receipt file could not be read on this phone.' WHERE id=?`, [f.id]); return; }
     if (bytes.length !== f.size || await sha256Hex(bytes) !== f.sha256) { await db.run(`UPDATE files SET status='failed', error='The receipt file on this phone has changed and was not sent.' WHERE id=?`, [f.id]); return; }
     const total = Math.max(1, Math.ceil(bytes.length / CHUNK)); let last = null;
-    for (let i = 0; i < total; i++) last = await this.call('blob', { att_id: f.id, expense_id: f.expense_id, sha256: f.sha256, size: f.size, name: f.name, index: i, total, data: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) }, { timeout: 60000 });
-    if (last.status === 'partial') for (const i of last.missing) last = await this.call('blob', { att_id: f.id, expense_id: f.expense_id, sha256: f.sha256, size: f.size, name: f.name, index: i, total, data: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) }, { timeout: 60000 });
+    for (let i = 0; i < total && !(last && (last.status === 'conflict' || last.status === 'failed')); i++) last = await this.call('blob', { att_id: f.id, expense_id: f.expense_id, sha256: f.sha256, size: f.size, name: f.name, index: i, total, data: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) }, { timeout: 60000, result: true });
+    if (last.status === 'partial') for (const i of last.missing) last = await this.call('blob', { att_id: f.id, expense_id: f.expense_id, sha256: f.sha256, size: f.size, name: f.name, index: i, total, data: b64(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) }, { timeout: 60000, result: true });
     if (last.status === 'ok' && last.sha256 === f.sha256) await db.run(`UPDATE files SET status='synced', error='', synced_at=? WHERE id=?`, [nowIso(), f.id]);
     else if (last.status === 'conflict') await db.run(`UPDATE files SET status='conflict', error=? WHERE id=?`, [last.error || 'Not accepted by the computer', f.id]);
     else if (last.reason !== 'hash_mismatch') await db.run(`UPDATE files SET status='failed', error=? WHERE id=?`, [last.error || 'Not accepted by the computer', f.id]);
@@ -435,6 +503,10 @@ export class SyncEngine {
       for (const f of await db.query('SELECT path FROM files WHERE expense_id=?', [r.id])) await this.files.remove?.(f.path).catch(() => {});
       await db.batch([['DELETE FROM files WHERE expense_id=?', [r.id]], ['DELETE FROM local WHERE id=?', [r.id]]]);
     }
-    await db.run(`DELETE FROM local WHERE status IN ('discarded','deleted_pc') AND created_at<?`, [cut]);
+    const gone = await db.query(`SELECT id FROM local WHERE status IN ('discarded','deleted_pc') AND created_at<?`, [cut]);
+    for (const r of gone) {
+      for (const f of await db.query('SELECT path FROM files WHERE expense_id=?', [r.id])) await this.files.remove?.(f.path).catch(() => {});
+      await db.batch([['DELETE FROM files WHERE expense_id=?', [r.id]], ['DELETE FROM local WHERE id=?', [r.id]]]);
+    }
   }
 }

@@ -20,6 +20,7 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sugg(description TEXT PRIMARY KEY, category TEXT, subcategory TEXT, rate REAL, unit TEXT)`,
 ];
 export const RETAIN_DAYS = 90;                    // keep synced phone entries + receipt files this long (restore recovery)
+const ROWS_SCHEMA = 2;                            // raise when a rows column is added: forces one full re-pull
 const OPEN = "('pending','failed')";              // not yet confirmed by the computer
 const ATTENTION = "('conflict','missing')";
 
@@ -39,8 +40,21 @@ export class Store {
     const localFields=await this.db.query('PRAGMA table_info(local)',[]);
     if(!localFields.some(field=>field.name==='supplier'))await this.db.run("ALTER TABLE local ADD COLUMN supplier TEXT NOT NULL DEFAULT ''",[]);   // 1.0.14 "Paid to"
     const columns=await this.db.query('PRAGMA table_info(rows)',[]);
+    const added=!columns.some(column=>column.name==='revision') || !columns.some(column=>column.name==='supplier');
     if (!columns.some(column=>column.name==='revision')) await this.db.run('ALTER TABLE rows ADD COLUMN revision INTEGER',[]);
     if (!columns.some(column=>column.name==='supplier')) await this.db.run("ALTER TABLE rows ADD COLUMN supplier TEXT NOT NULL DEFAULT ''",[]);   // 1.0.16: Paid to typed on Windows
+    // A rows column added by an upgrade is empty for registers pulled before it. Forget the register
+    // hashes once so the next sync pulls every register again (1.0.18: Paid to of older pulls, audit M3).
+    if (added || Number(await this.meta('rows_schema', 0)) < ROWS_SCHEMA) {
+      await this.db.run("UPDATE ledgers SET hash=''", []);
+      await this.setMeta('rows_schema', ROWS_SCHEMA);
+    }
+  }
+  /** Runs fn alone: sync's "pick entries + mark sent" and the user's edit/delete of an unsent entry never interleave (audit H9/H10). */
+  exclusive(fn) {
+    const run = (this._queue || Promise.resolve()).then(() => fn());
+    this._queue = run.catch(() => {});
+    return run;
   }
   async meta(k, d = null) { const r = await this.db.query('SELECT value FROM meta WHERE key=?', [k]); return r.length ? JSON.parse(r[0].value) : d; }
   async setMeta(k, v) { await this.db.run('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [k, JSON.stringify(v)]); }
@@ -49,7 +63,7 @@ export class Store {
   // ---- registers
   async ledgers() {
     const out = await this.db.query('SELECT * FROM ledgers ORDER BY pos', []);
-    const pend = await this.db.query(`SELECT ledger_id, count(*) n, coalesce(sum(CASE WHEN direction='adjustment' THEN -amount ELSE amount END),0) net FROM local l WHERE status IN ${OPEN} OR (status='synced' AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=l.id)) GROUP BY ledger_id`, []);
+    const pend = await this.db.query(`SELECT ledger_id, count(*) n, coalesce(sum(CASE WHEN direction='adjustment' THEN -amount ELSE amount END),0) net FROM local l WHERE (status IN ${OPEN} OR status='synced') AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=l.id) GROUP BY ledger_id`, []);
     const att = await this.db.query(`SELECT ledger_id, count(*) n FROM local WHERE status IN ${ATTENTION} GROUP BY ledger_id`, []);
     const pm = Object.fromEntries(pend.map(p => [p.ledger_id, p])), am = Object.fromEntries(att.map(p => [p.ledger_id, p.n]));
     return out.map(l => ({ ...l, pending_count: pm[l.id]?.n || 0, pending_net: pm[l.id]?.net || 0, attention: am[l.id] || 0, combined: l.total + (pm[l.id]?.net || 0) }));
@@ -120,7 +134,8 @@ export class Store {
   async local(id) { return (await this.db.query('SELECT * FROM local WHERE id=?', [id]))[0] || null; }
   /** Editing and deleting are only allowed while the computer cannot have the entry. */
   canChange(r) { return !!r && (r.status === 'pending' || r.status === 'failed') && !r.sent; }
-  async updateLocal(id, patch, files = []) {
+  updateLocal(id, patch, files = []) { return this.exclusive(() => this._updateLocal(id, patch, files)); }
+  async _updateLocal(id, patch, files) {
     const r = await this.local(id); if (!this.canChange(r)) throw new Error('This entry is already with the computer and can only be changed there.');
     const x = cleanLine({ ...r, ...patch }, 1), date = patch.date || r.date, voucher = String(patch.voucher ?? r.voucher).trim().slice(0, 60);
     const supplier = cleanPaidTo(patch.paid_to ?? r.supplier);
@@ -156,16 +171,25 @@ export class Store {
   async discardCommittedEdit(id) {
     await this.db.run("DELETE FROM committed_edits WHERE id=? AND status IN ('conflict','failed')",[id]);
   }
-  async deleteLocal(id) {
-    const r = await this.local(id); if (!this.canChange(r)) throw new Error('This entry is already with the computer and can only be deleted there.');
-    const files = await this.db.query('SELECT path FROM files WHERE expense_id=?', [id]);
-    await this.db.batch([['DELETE FROM files WHERE expense_id=?', [id]], ['DELETE FROM local WHERE id=?', [id]]]);
+  deleteLocal(id) {
+    return this.exclusive(async () => {
+      const r = await this.local(id); if (!this.canChange(r)) throw new Error('This entry is already with the computer and can only be deleted there.');
+      const files = await this.db.query('SELECT path FROM files WHERE expense_id=?', [id]);
+      await this.db.batch([['DELETE FROM files WHERE expense_id=?', [id]], ['DELETE FROM local WHERE id=?', [id]]]);
+      return files.map(f => f.path);
+    });
+  }
+  /** "Remove from phone" for a conflict/missing entry. Its receipts can never be sent: they are dropped too. Returns their file paths (audit M2). */
+  async discard(id) {
+    const r = await this.local(id); if (!r || !['conflict', 'missing'].includes(r.status)) return [];
+    const files = await this.db.query("SELECT path FROM files WHERE expense_id=? AND status<>'synced'", [id]);
+    await this.db.batch([[`UPDATE local SET status='discarded' WHERE id=? AND status IN ${ATTENTION}`, [id]], ["DELETE FROM files WHERE expense_id=? AND status<>'synced'", [id]]]);
     return files.map(f => f.path);
   }
-  async discard(id) { await this.db.run(`UPDATE local SET status='discarded' WHERE id=? AND status IN ${ATTENTION}`, [id]); }
   async resend(id) { await this.db.run(`UPDATE local SET status='pending', sent=0, error='', op_id=? WHERE id=? AND status='missing'`, [newId(), id]); await this.db.run(`UPDATE files SET status='pending', error='' WHERE expense_id=?`, [id]); }
   /** Give a number to an entry saved without one. Before sync it is a plain edit; after sync it becomes a one-time operation. */
-  async assignVoucher(id, voucher) {
+  assignVoucher(id, voucher) { return this.exclusive(() => this._assignVoucher(id, voucher)); }
+  async _assignVoucher(id, voucher) {
     voucher = String(voucher || '').trim().slice(0, 60); if (!voucher) throw new Error('Enter a voucher number.');
     const r = await this.local(id); if (!r) throw new Error('Entry not found.');
     if (r.voucher) throw new Error('This entry already has a voucher number.');
@@ -219,8 +243,8 @@ export class Store {
   async counts() {
     const one = async sql => (await this.db.query(sql, []))[0].n;
     return { pending: await one(`SELECT count(*) n FROM local WHERE status='pending'`), failed: await one(`SELECT count(*) n FROM local WHERE status='failed'`),
-      attention: await one(`SELECT count(*) n FROM local WHERE status IN ${ATTENTION}`) + await one("SELECT count(*) n FROM committed_edits WHERE status IN ('conflict','failed')"), edits_waiting: await one("SELECT count(*) n FROM committed_edits WHERE status IN ('pending','accepted')"), files: await one(`SELECT count(*) n FROM files WHERE status='pending'`),
-      files_failed: await one(`SELECT count(*) n FROM files WHERE status IN ('failed','conflict')`), provisional: await one(`SELECT count(*) n FROM local WHERE provisional=1 AND voucher='' AND voucher_new IS NULL AND status NOT IN ('discarded','deleted_pc')`) };
+      attention: await one(`SELECT count(*) n FROM local WHERE status IN ${ATTENTION}`) + await one("SELECT count(*) n FROM committed_edits WHERE status IN ('conflict','failed')"), edits_waiting: await one("SELECT count(*) n FROM committed_edits WHERE status IN ('pending','accepted')"), files: await one(`SELECT count(*) n FROM files f WHERE status='pending' AND NOT EXISTS(SELECT 1 FROM local l WHERE l.id=f.expense_id AND l.status IN ('conflict','discarded','deleted_pc'))`),
+      files_failed: await one(`SELECT count(*) n FROM files WHERE status IN ('failed','conflict')`), provisional: await one(`SELECT count(*) n FROM local l WHERE provisional=1 AND voucher='' AND voucher_new IS NULL AND status NOT IN ('discarded','deleted_pc') AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=l.id AND r.voucher<>'')`) };
   }
 }
 

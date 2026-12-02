@@ -43,4 +43,7 @@ what is pending on a physical phone, and release blockers.
 Plaintext `{ctr,protocol,route,body}`; AAD `kbsync1|req|<device id>`; reply AAD `kbsync1|res|<device id>|<request nonce>`.
 Routes: `hello`, `pull`, `push` (`create`, `assign_voucher`), `blob`, `apk_manifest`, `apk_chunk`.
 Pairing: `{v:1,pair:1,n,c}` sealed with the one-time QR key, AAD `kbsync1|pair`.
+PIN pairing (1.0.18): `offer` (commit to phone key) -> `reveal` -> `confirm` (SHA-256 of the sealed finish request; Windows answers
+`waiting` until approved, then `proof` = HMAC(PIN key, `kb-pin-v1|pc-confirm|<id>|<commit>`)) -> `finish`. The phone sends nothing sealed
+with the PIN key before the proof checks out, and refuses a computer whose offer lacks `confirm:1`. Windows still accepts 1.0.17's finish without confirm.
 Change the protocol only together with `sync.py` and raise `PROTOCOL` on both sides.

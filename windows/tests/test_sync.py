@@ -157,6 +157,51 @@ class Sync(unittest.TestCase):
    self.assertEqual(s.pin_status(session)['state'],'locked')
    with self.assertRaises(socket.timeout):discover()
   worker.join(1)
+ def _pin_phone(self):
+  """Phone side of PIN pairing up to the shared key: offer, reveal. Returns (session, offer, PIN-derived key)."""
+  from cryptography.hazmat.primitives.asymmetric import ec
+  from cryptography.hazmat.primitives import hashes,serialization
+  from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+  s=self.app.SYNC;session=s.pair_start()['id'];code=s.pin_start(session)['code']
+  private=ec.generate_private_key(ec.SECP256R1())
+  phone=private.public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
+  st,offer,_=self.e.post('/api/sync',{'v':1,'pin':'offer','commit':b64(hashlib.sha256(phone).digest())});self.assertEqual(st,200,offer)
+  pc=base64.b64decode(offer['public'])
+  shared=private.exchange(ec.ECDH(),ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(),pc))
+  material=HKDF(algorithm=hashes.SHA256(),length=36,salt=code.encode(),info=b'kb-pin-v1|'+offer['id'].encode()+offer['server_id'].encode()+phone+pc).derive(shared)
+  self.assertEqual(self.e.post('/api/sync',{'v':1,'pin':'reveal','id':offer['id'],'public':b64(phone)})[1],{'waiting':True})
+  return session,offer,material[:32]
+ def _pin_finish_env(self,key,device=None):
+  n=os.urandom(12);body=json.dumps({'device_id':device or uid(),'name':'PIN phone','key':b64(os.urandom(32)),'protocol':1,'app_version':'1.0.18'}).encode()
+  return {'n':b64(n),'c':b64(AESGCM(key).encrypt(n,body,b'kbsync1|pair'))}
+ def test_pin_pairing_proves_the_pin_before_the_phone_sends_its_key(self):
+  # Audit H1: the phone commits to SHA-256 of its sealed request; Windows answers with an HMAC only a PIN holder can make.
+  import hmac
+  s=self.app.SYNC;session,offer,key=self._pin_phone()
+  self.assertEqual(offer.get('confirm'),1)
+  env=self._pin_finish_env(key);commit=b64(hashlib.sha256((env['n']+'|'+env['c']).encode()).digest())
+  self.assertEqual(self.e.post('/api/sync',{'v':1,'pin':'confirm','id':offer['id'],'commit':commit})[1],{'waiting':True})
+  status=s.pin_status(session);self.assertEqual(status['state'],'confirm');s.pin_decide(status['id'],True)
+  st,r,_=self.e.post('/api/sync',{'v':1,'pin':'confirm','id':offer['id'],'commit':commit});self.assertEqual(st,200,r)
+  self.assertEqual(r['proof'],b64(hmac.new(key,b'kb-pin-v1|pc-confirm|'+offer['id'].encode()+b'|'+commit.encode(),hashlib.sha256).digest()))
+  st,r,_=self.e.post('/api/sync',{'v':1,'pin':'finish','id':offer['id'],**env});self.assertEqual(st,200,r)
+  self.assertEqual(json.loads(AESGCM(key).decrypt(base64.b64decode(r['n']),base64.b64decode(r['c']),b'kbsync1|pairres|'+env['n'].encode()))['server_id'],s.server_id())
+ def test_pin_commitment_cannot_be_swapped_and_old_phones_still_pair(self):
+  s=self.app.SYNC;session,offer,key=self._pin_phone()
+  first=self._pin_finish_env(key);commit=b64(hashlib.sha256((first['n']+'|'+first['c']).encode()).digest())
+  self.assertEqual(self.e.post('/api/sync',{'v':1,'pin':'confirm','id':offer['id'],'commit':commit})[1],{'waiting':True})
+  status=s.pin_status(session);s.pin_decide(status['id'],True)
+  other=self._pin_finish_env(key)       # a request made after seeing the proof does not match the commitment
+  self.assertEqual(self.e.post('/api/sync',{'v':1,'pin':'finish','id':offer['id'],**other})[0],403)
+  self.assertEqual(s.pin_status(session)['state'],'locked')
+  self.assertEqual(self.e.post('/api/sync',{'v':1,'pin':'offer','commit':b64(os.urandom(32))})[0],429)
+  # An Android 1.0.17 phone finishes without the confirm step and still pairs after approval on Windows.
+  session,offer,key=self._pin_phone()
+  env=self._pin_finish_env(key,device='ab'*16)
+  self.assertEqual(self.e.post('/api/sync',{'v':1,'pin':'finish','id':offer['id'],**env})[1],{'waiting':True})
+  status=s.pin_status(session);s.pin_decide(status['id'],True)
+  st,r,_=self.e.post('/api/sync',{'v':1,'pin':'finish','id':offer['id'],**env});self.assertEqual(st,200,r)
+  self.assertTrue(s.device('ab'*16))
  def test_pin_expires_and_desktop_actions_are_local_only(self):
   remote=self.app.ThreadingHTTPServer(('127.0.0.2',self.e.port),self.app.Handler)
   remote.remote=True;remote.lan_ip='127.0.0.2';remote.daemon_threads=True

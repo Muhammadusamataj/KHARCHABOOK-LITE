@@ -650,9 +650,9 @@ async function detail(id, r, led) {
     await store.discardCommittedEdit(id); await render();
   });
   $('#dEdit', s)?.addEventListener('click', () => { closeSheet(); go('entry', { ledger: led.id, edit: id }); });
-  $('#dDel', s)?.addEventListener('click', async () => { if (!await confirmSheet('Delete this entry?', 'It has not reached the computer, so it will be removed completely.', 'Delete', true)) return; for (const p of await store.deleteLocal(id)) await files.remove(p).catch(() => {}); toast('Entry deleted'); render(); });
+  $('#dDel', s)?.addEventListener('click', async () => { if (!await confirmSheet('Delete this entry?', 'It has not reached the computer, so it will be removed completely.', 'Delete', true)) return; let paths; try { paths = await store.deleteLocal(id); } catch (e) { toast(e.message, true); render(); return; } for (const p of paths) await files.remove(p).catch(() => {}); toast('Entry deleted'); render(); });
   $('#dResend', s)?.addEventListener('click', async () => { await store.resend(id); closeSheet(); toast('It will be sent on the next sync'); render(); syncNow(false); });
-  $('#dDiscard', s)?.addEventListener('click', async () => { if (!await confirmSheet('Remove from this phone?', 'The entry will not be sent to the computer.', 'Remove', true)) return; await store.discard(id); render(); });
+  $('#dDiscard', s)?.addEventListener('click', async () => { if (!await confirmSheet('Remove from this phone?', 'The entry will not be sent to the computer.', 'Remove', true)) return; for (const p of await store.discard(id)) await files.remove(p).catch(() => {}); render(); });
   $('#dV', s)?.addEventListener('click', async () => {
     const free = await store.freeVouchers(led.id);
     const v = sheet(`<h2>Voucher number</h2><p class="muted small" style="margin-bottom:10px">Use the number you write on the paper bill. Numbers shown below are reserved for this phone by the computer.</p><input class="input" id="vIn" placeholder="e.g. V125" maxlength="60">

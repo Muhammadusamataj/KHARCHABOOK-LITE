@@ -1,3 +1,16 @@
+## Unreleased
+
+### Android phone app (next version) and phone pairing on Windows
+- H1: Pairing with a PIN is now safe from a fake computer on the same Wi-Fi. Windows must first prove it shows the same PIN before the phone sends its secret key. Phones that are not updated still pair as before; an updated phone asks you to update Windows (or use the QR code) if Windows is too old.
+- H9: Editing an entry at the very moment the phone is syncing no longer loses the edit: either your change reaches the computer, or the phone tells you the entry is already with the computer.
+- H10: Deleting an entry at the very moment the phone is syncing no longer sends it anyway: either it is deleted and not sent, or the phone tells you it is already with the computer.
+- H11: After the computer is restored from a backup, an entry that was sent but never confirmed is listed for review (Send again / Remove) instead of being sent again on its own.
+- H12: Pairing the phone again with the same computer no longer leaves an entry stuck as "failed". The phone sees the computer already has it, and Home and the register show the same totals.
+- M2: Receipts that can never be sent (their entry was removed from the phone, deleted on the computer, or needs review) no longer show as "waiting" forever, and a refused receipt no longer stops the whole sync. Removing such an entry, and the 90-day clean-up, also delete its photo files from the phone.
+- M3: "Paid to" names typed on Windows now appear on phones that already had registers from before version 1.0.16 (the phone downloads every register again once).
+- L8: A voucher number typed on Windows for a phone entry is now recognised on the phone: it no longer counts as "without a voucher number" or offers "Give voucher number".
+- L9: Several phone requests at the same time (for example sync while a summary refreshes) no longer fail with a "replay" error; the phone sends them one after another.
+
 ## 2.8.1 (sequence 61) - Trusted Windows maintenance
 
 - Saved receipt review can retry local OCR on a selected area of the original photo; the photo, shared bill links and ledger stay unchanged, and whole-document payment/estimate warnings survive the crop.
