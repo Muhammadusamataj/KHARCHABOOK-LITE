@@ -14,6 +14,7 @@ signed update, so the list cannot be changed from outside). Only one job (downlo
 """
 import ctypes, datetime, hashlib, json, os, shutil, string, subprocess, threading, time, urllib.request, zipfile
 from pathlib import Path
+import ai_server
 
 MANIFEST = 'kharchabook-models.json'
 FOLDER_NAME = 'KharchaBook AI'
@@ -252,12 +253,70 @@ class Manager:
         a = self._get() or {}
         return {'hardware': hw, 'recommended': recommend(hw, free if exists else None), 'suggested_folder': suggest_folder(hw),
                 'folder': folder, 'folder_exists': exists, 'folder_free': free if exists else None,
-                'items': rows, 'job': dict(self.job), 'speed': a.get('speed') or {}, 'active': a.get('active')}
+                'items': rows, 'job': dict(self.job), 'speed': a.get('speed') or {}, 'active': a.get('active'),
+                'server': self.server()}
+
+    # -- the owner's own AI server (Ollama over Tailscale; see ai_server.py)
+    def server(self):
+        """{'url', 'model', 'on', 'speed'} or {} when none is set up."""
+        srv = (self._get() or {}).get('server') or {}
+        return {k: srv.get(k) for k in ('url', 'model', 'on', 'speed')} if srv.get('url') else {}
+
+    def server_in_use(self):
+        """(base, model) when answers should come from the owner's server, else None."""
+        srv = self.server()
+        if srv.get('on') and srv.get('model') and (srv.get('speed') or {}).get('ok'):
+            return srv['url'], srv['model']
+        return None
+
+    def server_models(self, url):
+        """Find the models a server offers. Saves nothing."""
+        try:
+            base = ai_server.ready(url)
+            names = ai_server.list_models(base)
+        except ai_server.ServerError as e:
+            raise AIError(str(e)) from None
+        if not names:
+            raise AIError('The AI server has no models yet. On that computer run: ollama pull qwen2.5:7b')
+        return {'url': base, 'models': names}
+
+    def server_use(self, url, model, streamer=None):
+        """Check the server and model, time a short answer, and use it only when it is fast enough."""
+        model = str(model or '').strip()
+        if not model:
+            raise AIError('Choose a model first (click Find models).')
+        try:
+            base = ai_server.normalize(url)
+        except ai_server.ServerError as e:
+            raise AIError(str(e)) from None
+        return self._run('server', 'server', lambda: self._server_test(base, model, streamer or ai_server.stream_chat))
+
+    def _server_test(self, base, model, streamer):
+        try:
+            ai_server.check_private(base)
+            ai_server.reach(base)
+            if model not in ai_server.list_models(base):
+                raise AIError(f'The AI server does not have “{model}”. Click Find models and choose one it has.')
+            tps, first, _ = ai_server.speed(base, model, self._stop, streamer)
+        except ai_server.ServerError as e:
+            raise AIError(str(e)) from None
+        ok = tps >= SPEED_OK
+        result = {'tps': round(tps, 1), 'first_s': round(first, 1), 'ok': ok, 'at': datetime.datetime.now().isoformat(timespec='seconds')}
+        self._set(server={'url': base, 'model': model, 'on': ok, 'speed': result})
+        self.job.update(result=result)
+        self.log(f'ai server: {base} {model} {result}')
+
+    def server_off(self):
+        """Stop using the server; the address and model are kept so it can be turned on again with one test."""
+        def off(a):
+            if a.get('server'):
+                a['server']['on'] = False
+        self._put(off)
 
     # -- jobs (one at a time)
     def _run(self, kind, item_id, fn):
         if not self.lock.acquire(blocking=False):
-            raise AIError('Please wait: ' + {'download': 'a download', 'check': 'a check', 'move': 'a move', 'speed': 'the speed test'}.get(self.job.get('kind'), 'another task') + ' is running.')
+            raise AIError('Please wait: ' + {'download': 'a download', 'check': 'a check', 'move': 'a move', 'speed': 'the speed test', 'server': 'the AI server test'}.get(self.job.get('kind'), 'another task') + ' is running.')
         return self._start(kind, item_id, fn)
 
     def _start(self, kind, item_id, fn):

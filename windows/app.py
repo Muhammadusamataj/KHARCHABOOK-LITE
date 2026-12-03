@@ -169,6 +169,17 @@ UPD={'state':'idle','error':None,'release':None,'progress':0,'staged':None,'chec
 # AI model manager (Phase B): folder chosen once and kept in settings; downloads only when the owner clicks.
 AI=ai_models.Manager(lambda:load_settings().get('ai') or {},lambda fn:update_settings(lambda s:fn(s.setdefault('ai',{}))),lambda m:log(m))
 CHAT=ai_chat.Chat(AI)   # Phase C: one answer at a time; engine starts on demand, stops when idle and on exit
+PHONE_CHAT=ai_chat.Chat(AI,engine=CHAT.engine)   # phones' questions (sync route ai_ask); same engine, own answer slot
+PHONE_AI_KEYS=('id','route','topic','guide','state','text','removed','model','error','source','ai_available','ai_source')
+def phone_ai(act,b):
+ """A paired phone's guide question (sync routes ai_ask / ai_answer / ai_stop). Each call returns at once; the
+ phone asks again for the growing answer, so its other sealed requests are never held up. Only the question and
+ the help note go to the AI, exactly as on this computer; nothing in the books changes."""
+ if act=='ask':a=PHONE_CHAT.ask(None,str(b.get('q') or ''),bool(b.get('force')))
+ elif act=='answer':a=PHONE_CHAT.get(str(b.get('id') or ''))
+ else:PHONE_CHAT.stop(str(b.get('id') or '') or None);return {'ok':True}
+ return {k:a.get(k) for k in PHONE_AI_KEYS if k in a}
+SYNC.ai=phone_ai
 import atexit;atexit.register(CHAT.engine.stop)
 
 def update_cfg():
@@ -1859,12 +1870,15 @@ class Handler(BaseHTTPRequestHandler):
    if act=='ask':
     with connection() as c:return self.send(200,CHAT.ask(c,d.get('q'),bool(d.get('force')),d.get('model') is not False))
    if act=='stop':CHAT.stop(d.get('id'));return self.send(200,{'ok':True})
+   if act=='server-models':return self.send(200,AI.server_models(d.get('url')))   # the owner's own AI server (ai_server.py)
    if act in('folder','delete'):CHAT.engine.stop()   # never keep a model open while its folder or file changes
    if act=='folder':AI.choose_folder(d.get('path'),d.get('mode') or 'new')
    elif act=='download':AI.download(str(d.get('id') or ''))
    elif act=='cancel':AI.cancel()
    elif act=='delete':AI.delete(str(d.get('id') or ''))
    elif act=='speed':AI.speed_test(str(d.get('id') or ''))
+   elif act=='server-use':AI.server_use(d.get('url'),d.get('model'))
+   elif act=='server-off':AI.server_off()
    else:return False
    return self.send(200,AI.status())
   if p=='/api/updates/download':

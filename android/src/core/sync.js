@@ -26,6 +26,9 @@ const MESSAGES = {
   bad_reply: 'The reply from the computer could not be verified.',
 };
 
+/** A plain message for a sync error (SyncStop codes, or the error's own text). */
+export const syncMessage = e => e instanceof SyncStop ? (MESSAGES[e.code] || e.message) : (e && e.message) || String(e);
+
 /** HMAC-SHA256(pinKey, "kb-pin-v1|pc-confirm|<id>|<commit>") in base64: Windows' proof that it holds the PIN-derived key. */
 export async function pinProof(pinKey, id, commit) {
   const k = await crypto.subtle.importKey('raw', pinKey, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -210,6 +213,15 @@ export class SyncEngine {
   async sharedBillAdd(groupId, ledgerId, expenseIds, opId = newId()) {
     return this.call('sb_add', { op_id: opId, group_id: groupId, ledger_id: ledgerId, expense_ids: expenseIds });
   }
+  // ---- Accounting guide (Windows 2.8.4+): the computer answers how-to questions with its own guide and the AI it
+  // uses (its model or the owner's AI server). ai_ask returns at once; the answer is fetched with ai_answer while it
+  // grows, so other sealed requests are never held up. Read-only: nothing is written on either side.
+  async aiAsk(q, force = false) {
+    try { return await this.call('ai_ask', { q, force }, { timeout: 15000 }); }
+    catch (e) { if (!(e instanceof SyncUnavailable)) throw e; await this.connect(); return this.call('ai_ask', { q, force }, { timeout: 15000 }); }
+  }
+  aiAnswer(id) { return this.call('ai_answer', { id }, { timeout: 15000 }); }
+  aiStop(id) { return this.call('ai_stop', { id }, { timeout: 8000 }); }
   // result: the reply is a per-item result ({status, error}); a refused receipt is a result, not a failed sync (audit M2).
   async _send(route, body, {base, timeout, m, ctr, result = false}) {
     const key = unb64(m.device_key);

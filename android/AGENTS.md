@@ -49,7 +49,7 @@ what is pending on a physical phone, and release blockers.
 Plaintext `{ctr,protocol,route,body}`; AAD `kbsync1|req|<device id>`; reply AAD `kbsync1|res|<device id>|<request nonce>`.
 Routes: `hello`, `pull`, `push` (`create`, `edit`, `assign_voucher`; `edit_register` only on a direct `push`,
 not through the relay, and only with register edits allowed), `blob`, `files_list`, `file_chunk`, `apk_manifest`,
-`apk_chunk`, `insights_snapshot`, `sb_list`, `sb_entry`, `sb_preview`, `sb_add`. See `sync.py` `_route` for
+`apk_chunk`, `insights_snapshot`, `sb_list`, `sb_entry`, `sb_preview`, `sb_add`, `ai_ask`, `ai_answer`, `ai_stop` (1.0.19 + Windows 2.8.4: Ask the guide; read-only, the computer's guide and AI answer, owner-approved 2026-12-04). See `sync.py` `_route` for
 the authoritative list.
 Pairing: `{v:1,pair:1,n,c}` sealed with the one-time QR key, AAD `kbsync1|pair`.
 PIN pairing (1.0.18): `offer` (commit to phone key) -> `reveal` -> `confirm` (SHA-256 of the sealed finish request; Windows answers

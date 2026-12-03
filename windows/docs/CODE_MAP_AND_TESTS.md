@@ -31,6 +31,7 @@ Run `python -m unittest discover -s tests -v` after installing the runtime depen
 | `ledger_excel.py` | **Legacy full-register Excel generator** `sheet_bytes` — protected compatibility area; separate `filtered_sheet_bytes` for v2.4 period/search exports. |
 | `report_pdf.py` | Branded PDF reports, periods, brought-forward totals. |
 | `updates.py` | Signed update manifest verification/provider selection/staging/update scripts. |
+| `ai_models.py`, `ai_chat.py`, `ai_server.py` | AI guide: model manager (one folder, pinned downloads, speed test), one-answer Ask guide with figure/script/loop guards, and the owner's own AI server (Ollama over Tailscale; private addresses only, no proxy/redirects, only the question and help note are sent). Tests: `test_ai_models.py`, `test_ai_chat.py`, `test_ai_server.py`, `e2e_ai_*.cjs`. |
 | `static/index.html`, `static/app.css` | Frontend markup/styles and responsive layout. |
 | `static/app.js` | Main register UI, search/filter, footer, expense editing and shortcuts, exports and routing. |
 | `static/analysis.js` | v2.4 register numeric selection/summary/copy logic; read-only. |

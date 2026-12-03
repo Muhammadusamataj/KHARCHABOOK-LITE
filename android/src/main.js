@@ -3,7 +3,7 @@ import { parseDescription, itemKey, typical } from './core/assist.js';
 import { extract as receiptSuggestions, rowsFromWords } from './core/receipt.js';
 // KharchaBook Lite for Android — screens. All data comes from the phone's own database (src/core/store.js).
 import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
-import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED } from './core/sync.js';
+import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED, syncMessage } from './core/sync.js';
 import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from './core/insights.js';
 import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
@@ -22,6 +22,7 @@ const ago = iso => { if (!iso) return 'never'; const s = (Date.now() - new Date(
 const I = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00-1.2-2.9H3a2 2 0 110-4h.1a1.7 1.7 0 001.2-2.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 002.9-1.2V3a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 001.2 2.9h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>',
   sync: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0014.5 4.5L20 16m0 4v-4h-4"/></svg>',
+  ask: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 114 2c-.9.6-1.6 1.1-1.6 2.3M12 17h.01"/></svg>',
 };
 let store, engine, info = { version: '0', build: 0 }, route = { name: 'home' }, lastAuto = 0, previewGeneration = 0, previewObjectUrl = null;
 
@@ -120,7 +121,7 @@ async function Home() {
   const hasEntries = ls.some(l => l.count || l.pending_count || l.attention);
   $('#app').innerHTML = `<div class="bar qp-mobile-topbar">
     <div class="qp-mobile-brand"><span class="qp-mobile-logo" aria-hidden="true">K</span><h1>KharchaBook</h1></div>
-    <button class="icon-btn" id="hSet" aria-label="Settings">${I.gear}</button>
+    <div class="qp-mobile-top-actions"><button class="icon-btn" id="hAsk" aria-label="Ask the guide">${I.ask}</button><button class="icon-btn" id="hSet" aria-label="Settings">${I.gear}</button></div>
   </div>
   <div class="page qp-mobile-home">
     <div id="syncBar">${syncBar}</div>
@@ -150,7 +151,7 @@ async function Home() {
       : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}
     ${recent.length ? `<div class="label">Recently added</div><div class="card" id="hRecentList">${recent.map(row => rowHtml(row, row.register_name)).join('')}</div>` : hasEntries ? '<div class="label">Recently added</div><div class="empty">No entries have a recorded creation time. Open a register to see them.</div>' : ''}
   </div>${mobileTabs(homeRoute.focusRegisters ? 'registers' : 'home', ls.length === 1 ? primary.id : '', ls.length > 1)}`;
-  $('#hUpdate')?.addEventListener('click', () => go('settings', { startDownload: true })); $('#hSet').onclick = () => go('settings');
+  $('#hUpdate')?.addEventListener('click', () => go('settings', { startDownload: true })); $('#hSet').onclick = () => go('settings'); $('#hAsk').onclick = () => askGuide();
   $('#qkForm')?.addEventListener('submit', async e => {
     e.preventDefault();
     const msg = $('#qkMsg'); const button = $('[type=submit]', $('#qkForm'));
@@ -191,6 +192,61 @@ async function Home() {
 // A refresh can fail while a verified copy still exists. Carry the failed refresh into the
 // next render so the screen shows the cached figures together with the offline/stale warning.
 let forcedInsight = null;
+/* Ask the guide (Android 1.0.19 + Windows 2.8.4): how-to questions answered by the computer's accounting guide and
+   the AI it uses (its own model or the owner's AI server over Tailscale). ONE answer at a time; a new question or
+   closing the sheet stops the previous one. Amount questions point to Hisab. Read-only. */
+const pause = ms => new Promise(r => setTimeout(r, ms));
+function guideError(err) {
+  const m = String(err && err.message || err);
+  if (/unknown_route/.test(m)) return 'Update KharchaBook on the computer (2.8.4 or later) to ask from the phone.';
+  if (err instanceof SyncUnavailable) return 'The computer could not be reached. Open KharchaBook on the computer and connect to the same Wi‑Fi, or turn on Tailscale.';
+  return syncMessage(err);
+}
+function paintGuide(out, a) {
+  const live = a.state === 'starting' || a.state === 'writing';
+  const useModel = !!a.model && !(a.state === 'error' && !a.text);
+  const server = a.source === 'server';
+  const head = useModel ? (server ? 'AI guide · your AI server' : 'AI guide · on the computer') : 'Accounting guide';
+  const note = a.state === 'starting' ? `<p class="small muted">${server ? 'Asking your AI server…' : 'Starting the AI on the computer…'} the first answer can take a few seconds.</p>`
+    : a.state === 'error' ? `<p class="small muted">The AI could not answer (${esc(a.error || 'engine problem')})${/[.?!]$/.test(a.error || '') ? '' : '.'} The built-in guide is shown instead.</p>`
+    : a.state === 'stopped' ? '<p class="small muted">Stopped.</p>' : '';
+  out.innerHTML = `<div class="card ag-answer" data-ag="${esc(a.id || '')}"><div class="ag-head"><b>${head}</b>${live ? '<button type="button" class="btn sm" id="agStop">Stop</button>' : ''}</div>
+    <p class="ag-text">${esc(useModel ? (a.text || '') : a.guide)}${live ? '<span class="ag-caret" aria-hidden="true"></span>' : ''}</p>
+    ${a.removed ? '<p class="small muted">Some amounts were left out because they did not come from your entries.</p>' : ''}
+    ${note}<p class="small muted">Guidance only — nothing in your books was changed.</p></div>`;
+  const stop = $('#agStop', out); if (stop) stop.onclick = () => engine.aiStop(a.id).catch(() => {});
+}
+function askGuide() {
+  const s = sheet(`<h2>Ask the guide</h2><p class="muted small" style="margin-bottom:10px">How do I record something? The computer answers; nothing in your books is changed.</p>
+    <form id="agForm" class="ag-form"><input class="input" id="agQ" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="e.g. advance kaise likhun" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
+    <div id="agOut" role="status" aria-live="polite"></div>
+    <div class="row-btns" style="margin-top:12px"><button class="btn" data-close style="flex:1">Close</button></div>`);
+  const out = $('#agOut', s);
+  let seq = 0, cur = null;
+  $('#agForm', s).onsubmit = async e => {
+    e.preventDefault();
+    const q = $('#agQ', s).value.trim(); if (!q) return;
+    const my = ++seq; if (cur) { engine.aiStop(cur).catch(() => {}); cur = null; }
+    out.innerHTML = '<p class="small muted">Asking the computer…</p>';
+    let a;
+    try { a = await engine.aiAsk(q); } catch (err) { if (my === seq && out.isConnected) out.innerHTML = `<div class="notice bad">${esc(guideError(err))}</div>`; return; }
+    if (my !== seq || !out.isConnected) { if (a && a.id) engine.aiStop(a.id).catch(() => {}); return; }
+    if (a.route === 'data') { out.innerHTML = '<div class="notice">This looks like a question about your amounts. Open <strong>Hisab</strong> on the home screen for totals by head, month and register.</div>'; return; }
+    cur = a.id; paintGuide(out, a);
+    while (a.state === 'starting' || a.state === 'writing') {
+      await pause(600);
+      if (my !== seq || !out.isConnected) { engine.aiStop(a.id).catch(() => {}); return; }   // newer question, or the sheet was closed
+      try { a = await engine.aiAnswer(a.id); } catch (err) { if (my === seq && out.isConnected) out.innerHTML = `<div class="notice bad">${esc(guideError(err))}</div>`; return; }
+      if (my !== seq || !out.isConnected) return;
+      if (a.state === 'replaced') { out.innerHTML = '<div class="notice">Another question was asked on the computer at the same time. Ask again.</div>'; return; }
+      paintGuide(out, a);
+    }
+    cur = null;
+  };
+  setTimeout(() => $('#agQ', s)?.focus(), 60);
+  return s;
+}
+
 async function insightSnapshot(view, body = {}, refresh = false) {
   const key = view + ':' + JSON.stringify(body || {});
   if (forcedInsight && forcedInsight.key === key) { const snap = forcedInsight.snap; forcedInsight = null; return snap; }
