@@ -15,7 +15,7 @@ Needs: Python 3.12 with the Windows app's requirements, Node 22+. Browser tests 
 Playwright: set KB_PLAYWRIGHT to the playwright package folder (or have `playwright`
 resolvable by Node) and Microsoft Edge installed.
 """
-import argparse, fnmatch, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
+import argparse, fnmatch, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -83,7 +83,7 @@ class Run:
             tail = Path(log).read_text(encoding='utf-8', errors='replace').splitlines()[-15:]
             print('     ' + '\n     '.join(tail), flush=True)
 
-    def proc(self, group, name, cmd, cwd, env, timeout, log):
+    def proc(self, group, name, cmd, cwd, env, timeout, log, unittest_module=False):
         t = time.time()
         with open(log, 'w', encoding='utf-8', errors='replace') as f:
             try:
@@ -91,6 +91,9 @@ class Run:
                 note = ''
             except subprocess.TimeoutExpired:
                 rc, note = -1, f'timed out after {timeout}s'
+        # A test file whose tests never ran (e.g. pytest-style functions under unittest) is a failure, not a pass.
+        if unittest_module and (rc == 5 or re.search(r'^Ran 0 tests', Path(log).read_text(encoding='utf-8', errors='replace'), re.M)):
+            rc, note = rc or 5, 'ran 0 tests'
         self.record(group, name, rc == 0, time.time() - t, log, note)
 
 
@@ -110,7 +113,7 @@ def windows_python(run, pattern):
             continue
         d = run.folder('py-' + m)
         run.proc('windows-python', m, [sys.executable, '-B', '-m', 'unittest', m], WIN / 'tests',
-                 run.env(d, KHARCHABOOK_PORT=free_port()), CFG['windows_python'].get('timeout', 900), d / 'test.log')
+                 run.env(d, KHARCHABOOK_PORT=free_port()), CFG['windows_python'].get('timeout', 900), d / 'test.log', unittest_module=True)
 
 
 def windows_js(run, pattern):
