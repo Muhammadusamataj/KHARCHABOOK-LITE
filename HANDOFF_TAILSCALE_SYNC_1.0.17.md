@@ -1,6 +1,8 @@
 # Handoff — Tailscale sync + safe phone parity on 1.0.17 (2026-12-02)
 
 > **Status in Android 1.0.18 / Windows 2.8.2 (owner decision 2026-12-03):** the phone parity features ship; Tailscale stays hidden and inert. Windows does not send a tailnet address in its pairing code (the Windows side, PR #128, was not included), and `RELAY_RELEASE_ENABLED` is false. Turning Tailscale on needs a properly designed Windows side first and the owner's approval.
+>
+> **Status update (owner approval 2026-12-03, Windows 2.8.4):** that Windows side is now built from `docs/TAILSCALE_SYNC_DESIGN.md` (branch `claude/tailscale-sync`, not yet released): an owner switch "Sync away from home (Tailscale)", off by default, starts a sync-only listener on the confirmed tailnet address, and new pairing codes then carry `p[5]`. Android 1.0.18 needs no change; every phone scans a new QR code once. PR #128 stays closed. `RELAY_RELEASE_ENABLED` stays false. No Android 1.0.19.
 
 Ported from `fix/verify-1.0.9-release` (`13bb616`, `1fcf1ea`) onto `main` (1.0.17, versionCode 117). That branch was closed as PR #127: it sat on a 1.0.8-era tree, 830 commits behind, so merging it would have reverted 1.0.9–1.0.17 work.
 

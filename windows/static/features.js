@@ -28,7 +28,7 @@ async function viewSettings(r){
     general: 'Appearance and everyday entry preferences.',
     categories: 'Keep expense categories clear and consistent.',
     assist: 'Suggestions while you enter expenses. Nothing is saved or changed for you.',
-    ai: 'An optional AI on this PC that explains how KharchaBook works. Your figures always come from the app.',
+    ai: 'An optional AI on this PC, or on your own AI server, that explains how KharchaBook works. Your figures always come from the app.',
     backup: 'Protect your books and manage recovery options.',
     phone: 'Manage companion access and trusted connections.',
     branding: 'Control how your reports are presented.',
@@ -377,6 +377,22 @@ function showRestoreDone(r){
 }
 
 /* ---------- Phone access ---------- */
+// Away-from-home sync over the owner's own Tailscale network (2.8.4). Messages: docs/TAILSCALE_SYNC_DESIGN.md section 8.
+const TS_REASON = {
+  not_installed: 'Tailscale isn’t installed on this computer. Install it from tailscale.com, sign in, then turn this on again.',
+  not_connected: 'Tailscale isn’t connected on this computer. Open Tailscale and sign in; KharchaBook will retry every minute.',
+  mismatch: 'KharchaBook couldn’t confirm the Tailscale address. Restart Tailscale; KharchaBook will retry every minute.',
+  exit_node: 'Tailscale is using an exit node; away-from-home sync is paused. Turn off the exit node on this computer.',
+};
+const tailscaleStatus = t => !t.enabled ? 'Off: phones sync only on the same Wi‑Fi.'
+  : t.running ? `Ready at ${t.ip}:${t.port}. On each phone, scan a new pairing code once.`
+  : t.reason === 'bind_error' ? `Away-from-home sync couldn’t start (${t.error || 'unknown error'}). KharchaBook will retry every minute.`
+  : TS_REASON[t.reason] || TS_REASON.not_connected;
+const tailscaleGroup = t => group('Away from home',
+  srow('Sync away from home (Tailscale)', `<span id="tsStatus">${esc(tailscaleStatus(t))}</span>`, `<button class="switch" role="switch" id="tsSwitch" aria-checked="${!!t.enabled}" aria-label="Sync away from home (Tailscale)"></button>`) +
+  (t.enabled && t.ip_changed ? `<div class="settings-row"><div class="notice warn" role="status" id="tsChanged">Your Tailscale address changed. Scan a new pairing code on each phone to sync away from home; Wi‑Fi sync still works.</div></div>` : '') +
+  `<details class="settings-row trouble"><summary>Away-from-home sync not working?</summary><p>Away from home the phone needs the Tailscale app connected, and this computer must be on, awake and running KharchaBook. If it still fails, open Windows Security › Firewall › Allow an app and allow KharchaBook on Private networks.</p></details>`,
+  'Use Scan pairing code, not PIN, to set up away-from-home sync. Phones paired before turning this on need one new scan.');
 SECTION.phone = {
   async html(){
     if (REMOTE()) return group('This device', srow('Signed in', 'You’re using the KharchaBook data on the main computer over Wi‑Fi.', `<button class="btn sm" id="phOut">Sign Out</button>`));
@@ -401,14 +417,24 @@ SECTION.phone = {
         'Trusted Wi‑Fi only: phone browser access isn’t encrypted on the network. If you think someone else on this Wi‑Fi may have seen the traffic, click Turn Off to sign out every phone, or change the passcode. Sync with the Android app is encrypted separately.')}
       ${group('Signed-in devices', s.sessions.length ? s.sessions.slice().reverse().map(x => srow(esc(x.device), `Signed in ${esc(ago(x.created))} · last used ${esc(ago(x.last_seen))}`, `<button class="btn sm" data-revoke="${esc(x.id)}">Sign Out</button>`)).join('') : srow('No devices yet', 'Phones appear here after they sign in.'),
         `Phones can add, edit and export entries. Backups, restore, categories and settings can only be changed on this computer. Phones are signed out after ${s.session_days?.idle || 7} days without use (or ${s.session_days?.max || 30} days after sign-in).`)}
-      ${group('KharchaBook Android app', (s.sync_devices || []).filter(d => !d.revoked_at).map(d => srow(esc(d.name), `Paired ${esc(ago(d.created))} · last sync ${esc(ago(d.last_seen))}`, `<button class="btn sm" data-syedit="${esc(d.id)}" data-allowed="${!d.edit_register_entries}">${d.edit_register_entries ? "Disable register edits" : "Allow register edits"}</button> <button class="btn sm" data-syrevoke="${esc(d.id)}">Remove</button>`)).join('') + srow('Pair a phone', s.running ? 'Shows a one-time QR code to scan in the Android app.' : 'Turn on phone access first.', `<button class="btn sm" id="syPair" ${s.running ? '' : 'disabled'}>Pair Phone</button>`),
-        'The Android app keeps a copy of your registers for offline use and can add new entries and receipts. Everything it sends is encrypted for this computer only. It cannot edit or delete existing entries.')}`;
+      ${group('KharchaBook Android app', (s.sync_devices || []).filter(d => !d.revoked_at).map(d => srow(esc(d.name), `Paired ${esc(ago(d.created))} · last sync ${esc(ago(d.last_seen))}${d.last_route === 'tailscale' ? ' over Tailscale' : d.last_route === 'wifi' ? ' on Wi‑Fi' : ''}`,`<button class="btn sm" data-syedit="${esc(d.id)}" data-allowed="${!d.edit_register_entries}">${d.edit_register_entries ? "Disable register edits" : "Allow register edits"}</button> <button class="btn sm" data-syrevoke="${esc(d.id)}">Remove</button>`)).join('') + srow('Pair a phone', s.running ? 'Shows a one-time QR code to scan in the Android app.' : 'Turn on phone access first.', `<button class="btn sm" id="syPair" ${s.running ? '' : 'disabled'}>Pair Phone</button>`),
+        'The Android app keeps a copy of your registers for offline use and can add new entries and receipts. Everything it sends is encrypted for this computer only. It cannot edit or delete existing entries.')}
+      ${tailscaleGroup(s.tailscale || {})}`;
   },
   bind(){
     $('#phOut')?.addEventListener('click', async () => { await api('logout', {method:'POST'}).catch(() => {}); location.href = '/login'; });
     $('#phOn')?.addEventListener('click', async () => { const p = $('#phPass').value; try { await api('lan/enable', {method:'POST', body: JSON.stringify({passcode: p})}); toast({text:'Phone access is on'}); render(); } catch(e){ $('#phErr').textContent = e.message; $('#phPass').classList.add('invalid'); $('#phPass').focus(); } });
     $('#phPass')?.addEventListener('keydown', e => { if (e.key === 'Enter') $('#phOn').click(); });
     $('#phOff')?.addEventListener('click', async () => { await api('lan/disable', {method:'POST'}); toast({text:'Phone access is off. All phones were signed out.'}); render(); });
+    $('#tsSwitch')?.addEventListener('click', async e => {
+      const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+      b.disabled = true; if (on) $('#tsStatus').textContent = 'Checking Tailscale…';
+      try {
+        const s = await api('lan/tailscale/' + (on ? 'enable' : 'disable'), {method:'POST'});
+        toast({text: on ? tailscaleStatus(s.tailscale || {}) : 'Away-from-home sync is off. Phones still sync on the same Wi‑Fi.', err: on && !(s.tailscale || {}).running, duration: 8000});
+      } catch (err) { toast({text: err.message, err: true}); }
+      render();
+    });
     $('#phCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(SECTION.phone.data.url); toast({text:'Address copied'}); } catch(e){ toast({text: SECTION.phone.data.url}); } });
     $('#phPassChg')?.addEventListener('click', () => {
       const sh = openSheet(`<form class="sheet" role="dialog" aria-modal="true" aria-labelledby="pcT"><div class="sheet-head"><h2 id="pcT">Change Passcode</h2><button type="button" class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
@@ -426,7 +452,9 @@ SECTION.phone = {
       let d; try { d = await api('lan/sync/pair', {method:'POST'}); } catch(e){ toast({text: e.message, err: true}); return; }
       const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="syT"><div class="sheet-head"><h2 id="syT">Pair Phone</h2></div>
         <div class="sheet-body" style="text-align:center"><p class="muted" style="margin-top:0">On the phone open KharchaBook › Settings › Scan pairing code. Keep the whole QR code in the frame.</p>
+        ${d.tailscale ? '<p class="muted" id="syTail">This code also sets up away-from-home sync over Tailscale.</p>' : ''}
         ${d.qr ? `<div class="qr-pair"><img src="${esc(d.qr)}" alt="KharchaBook phone pairing QR code"></div>` : '<p role="alert">The QR code could not be generated. Choose Use PIN below.</p>'}
+        ${SECTION.phone.data?.tailscale?.enabled ? '<p class="faint" id="syPinTail">PIN pairing works on the same Wi‑Fi only and turns off away-from-home sync on that phone.</p>' : ''}
         <div id="syPinBox" hidden><p>Enter this six-digit PIN on the phone within two minutes.</p><p class="pair-match" id="syPinCode"></p></div>
         <div id="syConfirm" hidden><p>Compare this number with the one on the phone. Approve only if they match.</p><p class="pair-match" id="syMatch"></p><button type="button" class="btn" id="syReject">Reject</button> <button type="button" class="btn primary" id="syApprove">Approve phone</button></div>
         <p id="syStatus" class="muted" role="status"></p></div>
@@ -593,7 +621,7 @@ SECTION.ai = {
       `${x.model ? esc(x.model) + ' · ' : ''}${size(x.size)} · ${esc(x.license)} · <span data-ai-state="${esc(x.id)}">${esc(stateText(x))}</span>${x.min_ram_gb && hw.ram_total / 1073741824 + 0.5 < x.min_ram_gb ? ` · <span class="ai-warn">needs ${x.min_ram_gb} GB memory</span>` : ''}${x.about ? `<br><span class="faint">${esc(x.about)}</span>` : ''}`,
       `<span class="actions">${action(x)}</span>`);
     const sp = d.speed || {};
-    return group('This PC',
+    return SECTION.ai.serverHtml(d, busy) + group('This PC',
         srow('Memory', `${gb(hw.ram_total)} GB (${gb(hw.ram_free)} GB free right now)`) +
         srow('Processor', `${hw.threads} threads`) +
         srow('Recommended for this PC', esc(recName))) +
@@ -609,8 +637,26 @@ SECTION.ai = {
       (sp.model ? group('Speed test', srow(`${esc((models.find(m => m.id === sp.model) || {}).name || sp.model)}: ${esc(String(sp.tps))} words/sec`,
         sp.ok ? 'Fast enough on this PC. This model will be used for AI answers.' : `Too slow on this PC. ${sp.suggest === 'basic' ? 'Keep AI answers off; smart help still works.' : 'Try the ' + esc((models.find(m => m.id === sp.suggest) || {}).name || sp.suggest) + ' model.'}`)) : '');
   },
+  // The owner's own AI server (Ollama over Tailscale, 2026-12-04). Its address is checked as private on the PC side.
+  serverHtml(d, busy){
+    const A = SECTION.ai, srv = d.server || {}, ss = srv.speed || {};
+    const found = A.found && A.found.models || [];
+    const opts = found.length ? found : (srv.model ? [srv.model] : []);
+    const pick = opts.includes(srv.model) ? srv.model : opts[0];
+    const url = A.draftUrl != null ? A.draftUrl : (srv.url || '');
+    const state = srv.on ? `In use: ${esc(srv.model)} · ${esc(String(ss.tps))} words/sec${ss.first_s >= 1 ? ` · first word after ${esc(String(ss.first_s))} s` : ''}`
+      : ss.ok === false ? `<span class="ai-warn">Too slow (${esc(String(ss.tps))} words/sec), so it is not used. Try a smaller model on that computer.</span>`
+      : 'Off. Click Test and use to turn it on again.';
+    return group('Your own AI server (optional)',
+      `<div class="settings-row col"><div class="field" style="width:100%"><label for="aiSrvUrl">Server address</label>
+        <div class="pass-row"><input class="input" id="aiSrvUrl" autocomplete="off" spellcheck="false" maxlength="200" placeholder="computer-name:11434 or 100.x.x.x:11434" value="${esc(url)}"><button class="btn" id="aiSrvFind" ${busy ? 'disabled' : ''}>Find models</button></div></div>
+        <div class="field" style="width:100%"><label for="aiSrvModel">Model</label>
+        <div class="pass-row"><select class="input" id="aiSrvModel" ${opts.length ? '' : 'disabled'}>${opts.length ? opts.map(m => `<option value="${esc(m)}" ${m === pick ? 'selected' : ''}>${esc(m)}</option>`).join('') : '<option value="">Click Find models first</option>'}</select><button class="btn primary" id="aiSrvUse" ${busy || !opts.length ? 'disabled' : ''}>Test and use</button></div></div></div>` +
+      (srv.url ? srow(esc(srv.url), state, srv.on ? `<span class="actions"><button class="btn sm" id="aiSrvOff" ${busy ? 'disabled' : ''}>Stop using</button></span>` : '', 'aiSrvState') : ''),
+      'Ollama on another computer in your Tailscale network, or on this PC. While it is in use it answers instead of a model on this PC. Only your question and the help note are sent to it, never your entries or amounts. Only addresses on this PC, your own network or Tailscale are accepted.');
+  },
   statusHtml(d){
-    const j = d.job || {}, what = {download: 'Downloading', check: 'Checking files', move: 'Moving models', speed: 'Testing speed'}[j.kind] || 'Working';
+    const j = d.job || {}, what = {download: 'Downloading', check: 'Checking files', move: 'Moving models', speed: 'Testing speed', server: 'Testing your AI server'}[j.kind] || 'Working';
     const name = (d.items.find(x => x.id === j.id) || {}).name || '';
     if (j.state === 'running') {
       const pct = j.total ? Math.min(100, Math.floor(j.done * 100 / j.total)) : 0;
@@ -618,6 +664,7 @@ SECTION.ai = {
     }
     if (j.state === 'error') return `<div class="ai-job err"><span>${esc(j.error || 'Something went wrong.')}</span></div>`;
     if (j.state === 'stopped') return '<div class="ai-job"><span>Stopped. Downloads continue from where they stopped when you click Resume.</span></div>';
+    if (d.server && d.server.on) return `<div class="ai-job" data-ai-next="ask"><span>Ready. Your AI server (${esc(d.server.model)}) answers questions like “advance kaise likhun” in the Ask box.</span></div>`;
     const eng = d.items.find(x => x.kind === 'engine'), ready = d.items.filter(x => x.kind === 'model' && x.state === 'ready'), sp = d.speed || {};
     if (ready.length && eng && eng.state !== 'ready') return `<div class="ai-job" data-ai-next="engine"><span>One more step: download the AI engine (${size(eng.size)}) above. The ${esc(ready[0].name)} model needs it to answer.</span></div>`;
     if (ready.length && !sp.model) return `<div class="ai-job" data-ai-next="speed"><span>Next: click Test speed on the ${esc(ready[0].name)} model. AI answers start after a speed test passes.</span></div>`;
@@ -653,6 +700,16 @@ SECTION.ai = {
     });
     $$('[data-ai-del]').forEach(b => b.onclick = () => { const x = d.items.find(i => i.id === b.dataset.aiDel); if (confirm(`Delete ${x.name} (${size(x.size)}) from ${d.folder}? You would need to download it again to use it.`)) post('delete', {id: x.id}); });
     $$('[data-ai-speed]').forEach(b => b.onclick = () => post('speed', {id: b.dataset.aiSpeed}));
+    const urlIn = $('#aiSrvUrl'), find = $('#aiSrvFind');
+    urlIn.oninput = () => { A.draftUrl = urlIn.value; };
+    urlIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); find.click(); } };
+    find.onclick = async () => {
+      find.disabled = true; find.textContent = 'Finding…';
+      try { A.found = await api('ai/server-models', {method: 'POST', body: JSON.stringify({url: urlIn.value})}); A.draftUrl = A.found.url; await render(); }
+      catch(e){ toast({text: e.message, err: true}); find.disabled = false; find.textContent = 'Find models'; }
+    };
+    $('#aiSrvUse').onclick = () => post('server-use', {url: urlIn.value, model: $('#aiSrvModel').value});
+    const off = $('#aiSrvOff'); if (off) off.onclick = () => post('server-off');
     $('#aiStatus').addEventListener('click', e => { if (e.target.closest('[data-ai-stop]')) post('cancel'); });
     $$('.settings-group [data-ai-stop]').forEach(b => b.onclick = () => post('cancel'));
     if (d.job.state === 'running') A.poll();

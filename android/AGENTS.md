@@ -49,10 +49,17 @@ what is pending on a physical phone, and release blockers.
 Plaintext `{ctr,protocol,route,body}`; AAD `kbsync1|req|<device id>`; reply AAD `kbsync1|res|<device id>|<request nonce>`.
 Routes: `hello`, `pull`, `push` (`create`, `edit`, `assign_voucher`; `edit_register` only on a direct `push`,
 not through the relay, and only with register edits allowed), `blob`, `files_list`, `file_chunk`, `apk_manifest`,
-`apk_chunk`, `insights_snapshot`, `sb_list`, `sb_entry`, `sb_preview`, `sb_add`. See `sync.py` `_route` for
+`apk_chunk`, `insights_snapshot`, `sb_list`, `sb_entry`, `sb_preview`, `sb_add`, `ai_ask`, `ai_answer`, `ai_stop` (1.0.19 + Windows 2.8.4: Ask the guide; read-only, the computer's guide and AI answer, owner-approved 2026-12-04). See `sync.py` `_route` for
 the authoritative list.
 Pairing: `{v:1,pair:1,n,c}` sealed with the one-time QR key, AAD `kbsync1|pair`.
 PIN pairing (1.0.18): `offer` (commit to phone key) -> `reveal` -> `confirm` (SHA-256 of the sealed finish request; Windows answers
 `waiting` until approved, then `proof` = HMAC(PIN key, `kb-pin-v1|pc-confirm|<id>|<commit>`)) -> `finish`. The phone sends nothing sealed
 with the PIN key before the proof checks out, and refuses a computer whose offer lacks `confirm:1`. Windows still accepts 1.0.17's finish without confirm.
 Change the protocol only together with `sync.py` and raise `PROTOCOL` on both sides.
+
+Tailscale (away from home, Windows 2.8.4, owner approval 2026-12-03, `docs/TAILSCALE_SYNC_DESIGN.md`): no Android change. A pairing code
+may carry a 6th field `p[5]` = `<100.64/10 ip>:<port>`, which 1.0.18 stores as `manual_base` and tries first in `connect()`. Windows sends it
+only while its sync-only Tailscale listener is running (the switch is off by default). That listener serves only `POST /api/sync`, refuses PIN
+(`pin_lan_only`), and answers `503 tailscale_off` when the switch is off: that code must stay a plain error, never a `SyncStop`, so the phone
+falls back to its Wi-Fi address. Do not add `tailscale_off` to the stop list in `_send`. PIN re-pairing clears `manual_base` (needs a new QR scan).
+`test/tailscale_pairing.mjs` checks the Windows golden 6-field code, the oldest parser (`b81b649`) and the 503 fallback.

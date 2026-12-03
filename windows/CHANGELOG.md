@@ -1,3 +1,10 @@
+## 2.8.4 (sequence 64) - Away-from-home phone sync and your own AI server
+
+- Sync away from home (Tailscale): Settings > Phone Access has a new switch, off by default. While it is on and this PC is connected to Tailscale, a paired phone with Tailscale on can sync from anywhere. The extra listener serves only the encrypted sync (no phone-browser pages, no PIN pairing) and only on this PC's Tailscale address. Phones need one new QR scan after the switch is turned on. Android 1.0.18 already supports it.
+- Your own AI server: Settings > AI assistant > "Your own AI server (optional)". Type the address of Ollama on another computer in your Tailscale network (or on this PC), Find models, Test and use. While it is in use, the Ask box's AI guide answers from it instead of a model on this PC. Only addresses on this PC, your own network or Tailscale are accepted, and only your question and the built-in help note are sent, never your entries, amounts or names. A server that is off gives one plain message and the built-in guide.
+- Ask the guide from the phone (Android 1.0.19): the phone sends how-to questions over the encrypted sync channel, and this PC answers with the same guide and AI. Nothing is written on either side.
+- No data-format change (data format 14).
+
 ## 2.8.3 (sequence 63) - Shorter phone browser sign-in
 
 - Phone browser access now signs a phone out after 7 days without use (was 30) and at least every 30 days after sign-in (was 90), because browser access is not encrypted on the Wi-Fi. Sign in again with the passcode. The Android app is not affected.

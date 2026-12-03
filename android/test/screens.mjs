@@ -60,6 +60,24 @@ await t('settings: scanner fallback guidance, invalid QR feedback, and successfu
   await page.click('#sScan'); await upToDate();
   assert.match(await text(), /Test PC/); assert.equal(await page.locator('#uPc').isDisabled(), false);
 });
+await t('Ask the guide: one answer from the computer, amount questions point to Hisab, works at 320 px (1.0.19)', async () => {
+  await page.click('#sBack'); await page.waitForSelector('#hAsk');
+  await page.click('#hAsk'); await page.waitForSelector('#agQ');
+  await page.fill('#agQ', 'advance kaise likhun'); await page.press('#agQ', 'Enter');
+  await page.waitForSelector('.ag-answer'); const a = await text('#layer');
+  assert.match(a, /Accounting guide[\s\S]*Contractor Agreements[\s\S]*nothing in your books was changed/);
+  assert.equal(await page.locator('.ag-answer').count(), 1, 'one answer');
+  await captureBoth('ask-guide');
+  await page.fill('#agQ', 'steel november'); await page.click('#agForm button[type=submit]');
+  await page.waitForFunction(() => /Open Hisab on the home screen/.test(document.querySelector('#agOut')?.innerText || ''));
+  assert.equal(await page.locator('.ag-answer').count(), 0, 'the guide does not answer amount questions');
+  await page.setViewportSize({ width: 320, height: 700 }); await settle();
+  const over = await page.evaluate(() => [...document.querySelectorAll('#agQ, #agForm button, #hAsk, #hSet')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.id || e.textContent));
+  assert.deepEqual(over, [], 'nothing runs off a 320 px screen');
+  await page.setViewportSize({ width: 392, height: 850 });
+  await page.click('#layer [data-close]'); await page.waitForFunction(() => !document.querySelector('#layer').firstChild);
+  await page.click('#hSet'); await page.waitForSelector('#sBack');
+});
 if (photoOnly) await t('Photo first ignores a late capture, queues offline and syncs the same original bytes once', async () => {
   const openPlot = async () => {
     await page.locator('[data-l]').filter({ hasText: 'Sample Plot 883' }).click();

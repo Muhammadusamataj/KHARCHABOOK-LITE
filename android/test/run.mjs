@@ -23,12 +23,12 @@ const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
 const next = async () => JSON.parse((await lines.next()).value);
 const { port, home: pcHome } = await next();
 const PC = `http://127.0.0.1:${port}`;
-// Build metadata must describe the shipped 1.0.18 build 118. Release builds still pass explicit -P values.
+// Build metadata must describe the shipped 1.0.19 build 119. Release builds still pass explicit -P values.
 const gradle = readFileSync(join(here, '..', 'android', 'app', 'build.gradle'), 'utf8');
-assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '118'\) as Integer\)/, 'default versionCode must be 118');
-assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.18'\)/, 'default versionName must be 1.0.18');
+assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '119'\) as Integer\)/, 'default versionCode must be 119');
+assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.19'\)/, 'default versionName must be 1.0.19');
 const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
-assert.equal(pkg.version, '1.0.18', 'npm package version must match the shipped Android release');
+assert.equal(pkg.version, '1.0.19', 'npm package version must match the shipped Android release');
 const pc = async (method, path, body, raw) => {
   const r = await fetch(PC + path, { method, headers: { 'X-KB': '1', 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...(raw ? { 'X-Filename': raw.name } : {}) }, body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body) });
   const ct = r.headers.get('content-type') || ''; return { status: r.status, data: ct.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
@@ -86,6 +86,17 @@ test('nothing on the wire is readable', async () => {
   await store.saveGroup({ ledger_id: home, date: '2026-11-02', lines: [{ description: 'SECRET-MARKER groceries', amount: 4321, note: 'NOTE-MARKER private\nmemo' }] });
   net.seen = []; assert.equal((await sync()).ok, true);
   const wire = net.seen.join(''); assert.ok(wire.length > 500); assert.ok(!wire.includes('SECRET-MARKER') && !wire.includes('NOTE-MARKER') && !wire.includes('4321') && !wire.includes('Home'));
+});
+test('Ask the guide: the computer answers how-to questions over the sealed channel (1.0.19 + Windows 2.8.4)', async () => {
+  net.seen = [];
+  const a = await engine.aiAsk('advance kaise likhun');
+  assert.equal(a.route, 'guide'); assert.equal(a.state, 'done', 'no AI set up on the computer: the built-in guide answers at once');
+  assert.equal(a.model, null); assert.equal(a.topic, 'advance'); assert.match(a.guide, /Contractor Agreements/);
+  assert.deepEqual(await engine.aiAsk('steel november'), { route: 'data' }, 'amount questions are not answered by the guide');
+  const wire = net.seen.join(''); assert.ok(!/advance kaise|steel november|Contractor Agreements/.test(wire), 'questions and answers are sealed');
+  assert.equal((await engine.aiAnswer(a.id)).state, 'done');
+  assert.deepEqual(await engine.aiStop(a.id), { ok: true });
+  await assert.rejects(engine.aiAsk('   '), /Type a question/);
 });
 test('optional note reaches the computer and stays searchable on the phone', async () => {
   const row = (await pcLedger(home)).items.find(x => x.description === 'SECRET-MARKER groceries');

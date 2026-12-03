@@ -53,7 +53,7 @@ async function run() {
     // 3. AI settings page has its subtitle.
     await page.goto(base + '/?view=settings&section=ai');
     await page.getByText('Recommended for this PC').waitFor();
-    assert.match(await page.locator('body').innerText(), /An optional AI on this PC that explains how KharchaBook works/);
+    assert.match(await page.locator('body').innerText(), /An optional AI on this PC, or on your own AI server, that explains how KharchaBook works/);
 
     // 4. Dark mode: the warning tag reads at 4.5:1 or better.
     await page.goto(base + '/?view=ledger&id=' + plot);

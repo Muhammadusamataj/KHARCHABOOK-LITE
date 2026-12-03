@@ -10,6 +10,7 @@ from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from urllib.parse import urlparse,parse_qs,unquote,quote
 from urllib.request import urlopen,Request
 import hashlib,sqlite3
+import ipaddress,socketserver
 import construction_stock
 from contextlib import closing
 import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
@@ -18,7 +19,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.8.3'
+VERSION='2.8.4'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -168,6 +169,17 @@ UPD={'state':'idle','error':None,'release':None,'progress':0,'staged':None,'chec
 # AI model manager (Phase B): folder chosen once and kept in settings; downloads only when the owner clicks.
 AI=ai_models.Manager(lambda:load_settings().get('ai') or {},lambda fn:update_settings(lambda s:fn(s.setdefault('ai',{}))),lambda m:log(m))
 CHAT=ai_chat.Chat(AI)   # Phase C: one answer at a time; engine starts on demand, stops when idle and on exit
+PHONE_CHAT=ai_chat.Chat(AI,engine=CHAT.engine)   # phones' questions (sync route ai_ask); same engine, own answer slot
+PHONE_AI_KEYS=('id','route','topic','guide','state','text','removed','model','error','source','ai_available','ai_source')
+def phone_ai(act,b):
+ """A paired phone's guide question (sync routes ai_ask / ai_answer / ai_stop). Each call returns at once; the
+ phone asks again for the growing answer, so its other sealed requests are never held up. Only the question and
+ the help note go to the AI, exactly as on this computer; nothing in the books changes."""
+ if act=='ask':a=PHONE_CHAT.ask(None,str(b.get('q') or ''),bool(b.get('force')))
+ elif act=='answer':a=PHONE_CHAT.get(str(b.get('id') or ''))
+ else:PHONE_CHAT.stop(str(b.get('id') or '') or None);return {'ok':True}
+ return {k:a.get(k) for k in PHONE_AI_KEYS if k in a}
+SYNC.ai=phone_ai
 import atexit;atexit.register(CHAT.engine.stop)
 
 def update_cfg():
@@ -218,6 +230,64 @@ def local_ip():
  except Exception:
   try:return socket.gethostbyname(socket.gethostname())
   except Exception:return None
+
+# Tailscale away-from-home sync (2.8.4, docs/TAILSCALE_SYNC_DESIGN.md). Detection runs when the owner turns the switch on,
+# at start-up and on the network-watch tick, never per request. There is deliberately no environment override:
+# tests replace tailnet_ip (or the helpers below) on the module.
+TAILNET=ipaddress.ip_network('100.64.0.0/10')
+PRIVATE_LANS=tuple(ipaddress.ip_network(n) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'))
+def in_tailnet(ip):
+ try:a=ipaddress.ip_address(str(ip or '').strip())
+ except ValueError:return False
+ return a.version==4 and a in TAILNET
+def tailscale_exe():
+ found=shutil.which('tailscale')
+ if found:return found
+ exe=Path(os.environ.get('ProgramFiles') or r'C:\Program Files')/'Tailscale'/'tailscale.exe'
+ return str(exe) if exe.is_file() else None
+def tailnet_probe():
+ """The source address Windows picks to reach Tailscale's service address. connect() on UDP sends no packet."""
+ try:
+  with closing(socket.socket(socket.AF_INET,socket.SOCK_DGRAM)) as s:
+   s.connect(('100.100.100.100',53));return s.getsockname()[0]
+ except OSError:return None
+def tailscale_cli_ip(exe):
+ """First line of `tailscale ip -4` (read-only), or None on any error or timeout."""
+ try:r=subprocess.run([exe,'ip','-4'],capture_output=True,timeout=5,creationflags=0x08000000 if os.name=='nt' else 0)
+ except (OSError,ValueError,subprocess.SubprocessError):return None
+ if r.returncode!=0:return None
+ lines=(r.stdout or b'').decode('ascii','replace').strip().splitlines()
+ return lines[0].strip() if lines else None
+def tailnet_ip():
+ """(ip, reason): this PC's Tailscale IPv4 address. tailscale.exe must confirm it, so an internet provider's CGNAT
+ 100.x address on the Wi-Fi adapter is never taken for it. reason: ok, not_installed, not_connected or mismatch."""
+ exe=tailscale_exe()
+ if not exe:return None,'not_installed'
+ ip=tailnet_probe()
+ if not in_tailnet(ip):return None,'not_connected'
+ cli=tailscale_cli_ip(exe)
+ if not in_tailnet(cli):return None,'not_connected'
+ if cli!=ip:return None,'mismatch'
+ return ip,'ok'
+def private_lan_ip():
+ try:infos=socket.getaddrinfo(socket.gethostname(),None,socket.AF_INET)
+ except OSError:return None
+ for info in infos:
+  ip=info[4][0]
+  try:
+   if any(ipaddress.ip_address(ip) in n for n in PRIVATE_LANS):return ip
+  except ValueError:pass
+ return None
+def lan_address():
+ """(ip, exit_node_ip) for the phone-access listener. With a Tailscale exit node the default route belongs to Tailscale,
+ so local_ip() answers with the tailnet address: then use this PC's own Wi-Fi/LAN address, so the phone-browser
+ listener is never bound to the tailnet. An unconfirmed 100.x address (an ISP's CGNAT) keeps today's behaviour."""
+ ip=local_ip()
+ if not in_tailnet(ip):return ip,None
+ if ip!=LAN_SERVER.get('exit_node'):
+  confirmed,_=tailnet_ip()
+  if confirmed!=ip:return ip,None
+ return private_lan_ip(),ip
 
 def safe_name(name):
  return ''.join(x for x in name if x.isalnum() or x in '-_ ').strip().replace(' ','_') or 'Register'
@@ -407,9 +477,9 @@ class Handler(BaseHTTPRequestHandler):
    k,_,v=part.strip().partition('=')
    if k==name:return v
   return None
- def reject_request(self,message):
+ def reject_request(self,message,code=403):
   self.close_connection=True
-  self.error(message,403)
+  self.error(message,code)
   # Windows can reset a rejected POST before the client receives the 403 if
   # its body is still arriving. Discard small bodies without parsing them.
   length=self.headers.get('Content-Length','')
@@ -433,12 +503,16 @@ class Handler(BaseHTTPRequestHandler):
   except ValueError:host=''
   allowed={'localhost','127.0.0.1','::1'}
   if self.remote:allowed|={getattr(self.server,'lan_ip','') or ''}
+  if getattr(self.server,'sync_only',False):allowed={getattr(self.server,'lan_ip',None)}   # Tailscale: the literal address only (no MagicDNS, no localhost)
   if host not in allowed:
    return self.reject_request('Blocked request from an unknown address.')
   if self.command not in('GET','HEAD'):
    if self.headers.get('X-KB')!='1':return self.reject_request('Blocked request.')
    origin=self.headers.get('Origin')
    if origin and urlparse(origin).hostname not in allowed:return self.reject_request('Blocked cross-site request.')
+  # The Tailscale listener is sync-only: no phone-browser pages, no passcode login, nothing but the sealed sync endpoint.
+  if getattr(self.server,'sync_only',False) and not (self.command=='POST' and path=='/api/sync'):
+   return self.reject_request('Not found',404)
   if self.remote:
    if path in PUBLIC_REMOTE or path.startswith('/static/'):return True
    if not GUARD.session(self.cookie('kb_session')):
@@ -1062,9 +1136,15 @@ class Handler(BaseHTTPRequestHandler):
     import segno;qr=segno.make(url,error='m').svg_inline(scale=4,border=2,dark='#1d1d1f',light='#ffffff')
    except Exception:qr=None
   ip=local_ip()
+  devices=SYNC.public_devices();seen={d.get('id'):d.get('ip') for d in SYNC.devices()}
+  for d in devices:   # the address of each phone's last sync is already saved by sync.py
+   last=seen.get(d['id']);d['last_route']=('tailscale' if in_tailnet(last) else 'wifi') if last else None
+  ts=bool(TS_SERVER.get('srv'))
+  tailscale={'enabled':bool(l.get('tailscale')),'running':ts,'ip':TS_SERVER['ip'] if ts else None,'port':TS_SERVER['port'] if ts else None,
+             'reason':TS_SERVER.get('reason'),'error':TS_SERVER.get('error'),'ip_changed':bool(l.get('tailscale_ip_changed_at')),'pair_tail':ts}
   return {'enabled':bool(l.get('enabled')),'running':bool(srv),'url':url,'qr':qr,'has_passcode':bool((l.get('pass') or {}).get('hash')),
-          'sessions':GUARD.public_sessions(),'sync_devices':SYNC.public_devices(),'error':LAN_SERVER.get('error'),'network_ip':ip,'ip_changed':bool(srv and ip and ip!=LAN_SERVER['ip']),
-          'session_days':{'idle':GUARD.IDLE_DAYS,'max':GUARD.MAX_DAYS}}
+          'sessions':GUARD.public_sessions(),'sync_devices':devices,'error':LAN_SERVER.get('error'),'network_ip':ip,'ip_changed':bool(srv and ip and ip!=LAN_SERVER['ip'] and ip!=LAN_SERVER.get('exit_node')),
+          'tailscale':tailscale,'session_days':{'idle':GUARD.IDLE_DAYS,'max':GUARD.MAX_DAYS}}
 
  def update_state(self):
   prev=INSTALL_DIR/'previous'
@@ -1089,8 +1169,16 @@ class Handler(BaseHTTPRequestHandler):
    if self.remote or self.headers.get('X-KB-Token')!=TOKEN:return self.error('Forbidden',403)
    self.send(200,{'ok':True});log('quit requested');threading.Timer(0.3,lambda:os._exit(0)).start();return
   if p=='/api/sync':            # Android companion: every body is sealed with a per-device key (see sync.py)
-   if not (load_settings().get('lan') or {}).get('enabled'):return self.error('disabled',403)
-   code,out=SYNC.handle(self.body(3_000_000),self.client_address[0]);return self.send(code,out)
+   lan_cfg=load_settings().get('lan') or {}
+   if not lan_cfg.get('enabled'):return self.error('disabled',403)
+   tail=getattr(self.server,'sync_only',False)
+   # Not 'disabled': the phone treats disabled as a stop, but any other error lets it fall back to its Wi-Fi address.
+   if tail and not lan_cfg.get('tailscale'):return self.reject_request('tailscale_off',503)
+   d=self.body(3_000_000)
+   if tail and isinstance(d,dict) and 'pin' in d:return self.error('pin_lan_only',403)   # PIN pairing stays on the same Wi-Fi
+   code,out=SYNC.handle(d,self.client_address[0])
+   if code==200 and isinstance(d,dict) and d.get('pair') and 'pin' not in d:qr_paired()
+   return self.send(code,out)
   if p=='/api/login':
    d=self.body();tok,err=GUARD.login(self.client_address[0],d.get('passcode'),d.get('device'))
    if err:return self.error(err,401)
@@ -1460,13 +1548,21 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/lan/disable':
    update_settings(lambda s:s.setdefault('lan',{}).update(enabled=False));stop_lan();GUARD.revoke(None)
    return self.send(200,self.lan_state())
+  if p=='/api/lan/tailscale/enable':
+   if not (load_settings().get('lan') or {}).get('enabled'):raise store.Invalid('Turn on Phone Access first.')
+   update_settings(lambda s:s.setdefault('lan',{}).update(tailscale=True))
+   start_tailnet();return self.send(200,self.lan_state())
+  if p=='/api/lan/tailscale/disable':   # phones stay paired and keep syncing on Wi-Fi
+   update_settings(lambda s:s.setdefault('lan',{}).update(tailscale=False))
+   stop_tailnet();return self.send(200,self.lan_state())
   if p=='/api/lan/passcode':
    err=GUARD.set_passcode(self.body().get('passcode'))
    if err:raise store.Invalid(err)
    return self.send(200,self.lan_state())
   if p=='/api/lan/sync/pair':
    if not LAN_SERVER.get('srv'):raise store.Invalid('Turn on phone access first.')
-   k=SYNC.pair_start();text='|'.join(['kbpair1',k['server_id'],f"{LAN_SERVER['ip']}:{LAN_SERVER['port']}",k['key'],re.sub(r'[^\w .-]','',socket.gethostname())[:40]])
+   k=SYNC.pair_start();tail=tail_address();text=pair_code(k,LAN_SERVER['ip'],LAN_SERVER['port'],tail)
+   PAIR_TAIL.update(id=k['id'],ip=TS_SERVER.get('ip') if tail else None)
    qr=None
    try:
     import segno
@@ -1474,7 +1570,7 @@ class Handler(BaseHTTPRequestHandler):
     segno.make_qr(text,error='m').save(image,kind='png',scale=8,border=4,dark='#000000',light='#ffffff')
     qr='data:image/png;base64,'+base64.b64encode(image.getvalue()).decode('ascii')
    except Exception:pass
-   return self.send(200,{'id':k['id'],'qr':qr,'text':text,'expires_in':k['expires_in']})
+   return self.send(200,{'id':k['id'],'qr':qr,'text':text,'expires_in':k['expires_in'],'tailscale':bool(tail)})
   if p=='/api/lan/sync/pin':
    if not LAN_SERVER.get('srv'):raise store.Invalid('Turn on phone access first.')
    if not LAN_SERVER.get('discovery') and LAN_SERVER['port'] not in (8765,8766,8767):raise store.Invalid('PIN discovery could not start. Try scanning the QR code.')
@@ -1774,12 +1870,15 @@ class Handler(BaseHTTPRequestHandler):
    if act=='ask':
     with connection() as c:return self.send(200,CHAT.ask(c,d.get('q'),bool(d.get('force')),d.get('model') is not False))
    if act=='stop':CHAT.stop(d.get('id'));return self.send(200,{'ok':True})
+   if act=='server-models':return self.send(200,AI.server_models(d.get('url')))   # the owner's own AI server (ai_server.py)
    if act in('folder','delete'):CHAT.engine.stop()   # never keep a model open while its folder or file changes
    if act=='folder':AI.choose_folder(d.get('path'),d.get('mode') or 'new')
    elif act=='download':AI.download(str(d.get('id') or ''))
    elif act=='cancel':AI.cancel()
    elif act=='delete':AI.delete(str(d.get('id') or ''))
    elif act=='speed':AI.speed_test(str(d.get('id') or ''))
+   elif act=='server-use':AI.server_use(d.get('url'),d.get('model'))
+   elif act=='server-off':AI.server_off()
    else:return False
    return self.send(200,AI.status())
   if p=='/api/updates/download':
@@ -2230,7 +2329,12 @@ def listen_for_pairing(discovery,port):
   except OSError:return
 def start_lan():
  stop_lan()
- ip=local_ip()
+ try:_bind_lan()
+ finally:start_tailnet()   # on every exit path: Tailscale can still serve when the Wi-Fi listener could not start
+def _bind_lan():
+ ip,exit_ip=lan_address();LAN_SERVER['exit_node']=exit_ip
+ if exit_ip and not ip:
+  LAN_SERVER['error']='Phone access found only the Tailscale network; connect to Wi-Fi.';return
  if not ip or ip.startswith('127.'):
   LAN_SERVER['error']='This computer isn’t connected to a network.';return
  try:
@@ -2248,6 +2352,7 @@ def start_lan():
  except OSError as e:
   LAN_SERVER['error']='Phone access couldn’t start ('+(e.strerror or str(e))+').';log('lan: '+repr(e))
 def stop_lan():
+ stop_tailnet()
  discovery=LAN_SERVER.pop('discovery',None)
  if discovery:discovery.close()
  SYNC.pair_cancel()
@@ -2256,6 +2361,65 @@ def stop_lan():
   try:srv.shutdown();srv.server_close()
   except Exception:pass
  LAN_SERVER.update(srv=None)
+
+# Away-from-home sync over the owner's tailnet: a third listener in this process (same SYNC, GUARD and locks),
+# bound only to the confirmed Tailscale address on the phone-access port, and serving only POST /api/sync.
+TS_SERVER={'srv':None,'ip':None,'port':None,'error':None,'reason':None}
+PAIR_TAIL={'id':None,'ip':None}   # the pairing code on screen, and the tailnet address it carries
+_TS_LOCK=threading.RLock()
+class TailnetServer(ThreadingHTTPServer):
+ """ThreadingHTTPServer without HTTPServer's reverse-DNS lookup of its own address, which can take seconds while the
+ owner waits on the switch. Nothing reads server_name."""
+ def server_bind(self):
+  socketserver.TCPServer.server_bind(self);self.server_name,self.server_port=self.server_address[:2]
+def start_tailnet(found=None):
+ """found: a (ip, reason) result from tailnet_ip() the caller already has. Never binds 0.0.0.0, never moves to another
+ port (the port is in the pairing code), and never cancels a pairing code that is on screen."""
+ with _TS_LOCK:
+  before=(TS_SERVER.get('reason'),TS_SERVER.get('error'))
+  stop_tailnet()
+  l=load_settings().get('lan') or {}
+  if not (l.get('enabled') and l.get('tailscale')):return
+  try:ip,reason=found or tailnet_ip()
+  except Exception as e:ip,reason=None,'not_connected';log(f'tailnet detect: {e!r}')
+  TS_SERVER['reason']=reason
+  if not ip:return
+  if LAN_SERVER.get('exit_node') or ip==LAN_SERVER.get('ip'):TS_SERVER['reason']='exit_node';return
+  port=MAIN['port']
+  try:srv=TailnetServer((ip,port),Handler)
+  except OSError as e:
+   TS_SERVER.update(reason='bind_error',error=e.strerror or str(e))
+   if before!=(TS_SERVER['reason'],TS_SERVER['error']):log('tailnet: '+repr(e))
+   return
+  srv.remote=True;srv.lan_ip=ip;srv.sync_only=True;srv.daemon_threads=True
+  threading.Thread(target=srv.serve_forever,daemon=True,name='tailnet').start()
+  TS_SERVER.update(srv=srv,ip=ip,port=port);log(f'away-from-home sync (Tailscale) listening on port {port}')
+  if l.get('tailscale_ip')!=ip:
+   def remember(s):
+    cfg=s.setdefault('lan',{})
+    if cfg.get('tailscale_ip') and cfg['tailscale_ip']!=ip:cfg['tailscale_ip_changed_at']=store.now()
+    cfg['tailscale_ip']=ip
+   update_settings(remember)
+def stop_tailnet():
+ with _TS_LOCK:
+  srv=TS_SERVER.get('srv')
+  TS_SERVER.update(srv=None,ip=None,port=None,error=None,reason=None)
+  if srv:
+   try:srv.shutdown();srv.server_close()
+   except Exception:pass
+def tail_address():
+ """Pairing-code field p[5]: only while the tailnet listener is really running. Never empty, guessed or a DNS name."""
+ return f"{TS_SERVER['ip']}:{TS_SERVER['port']}" if TS_SERVER.get('srv') and TS_SERVER.get('ip') else None
+def pair_code(k,lan_ip,port,tail=None):
+ """kbpair1|server_id|LAN ip:port|key|computer name[|tailnet ip:port]; without tail it is byte-for-byte the 2.8.3 code."""
+ fields=['kbpair1',k['server_id'],f'{lan_ip}:{port}',k['key'],re.sub(r'[^\w .-]','',socket.gethostname())[:40]]
+ return '|'.join(fields+([tail] if tail else []))
+def qr_paired():
+ """A QR pairing finished: if its code carried the current tailnet address, the 'address changed' notice is done."""
+ if not (PAIR_TAIL.get('ip') and SYNC.last_pair==PAIR_TAIL.get('id')):return
+ cfg=load_settings().get('lan') or {}
+ if cfg.get('tailscale_ip_changed_at') and cfg.get('tailscale_ip')==PAIR_TAIL['ip']:
+  update_settings(lambda s:s.setdefault('lan',{}).pop('tailscale_ip_changed_at',None))
 
 def read_instance():
  try:return json.loads(INSTANCE.read_text())
@@ -2310,7 +2474,7 @@ def desktop_loop(url,server_thread,start_in_tray=False):
  while not STOP.is_set() and not SAFE_MODE and (start_in_tray or window_mode()['close_to_tray']):
   start_in_tray=False
   try:
-   reopen=windows_tray.wait_for_user(STATIC/'icon.png',lambda: 'Phone access listening on this PC' if LAN_SERVER['srv'] else 'Phone access off')
+   reopen=windows_tray.wait_for_user(STATIC/'icon.png',lambda: ('Phone access listening on this PC'+(' + Tailscale' if TS_SERVER['srv'] else '')) if LAN_SERVER['srv'] else ('Phone access: Tailscale only' if TS_SERVER['srv'] else 'Phone access off'))
   except Exception as e:
    log(f'tray unavailable: {e!r}');return
   if not reopen:return
@@ -2415,14 +2579,23 @@ def relay_loop(stop):
 
 def network_watch(stop):
  """If phone access is on and the PC's Wi-Fi address changes, move the listener to the new address."""
- while not stop.wait(60):
-  try:
-   if LAN_SERVER.get('srv'):
-    ip=local_ip()
-    if ip and ip!=LAN_SERVER['ip'] and not ip.startswith('127.'):log(f'network address changed {LAN_SERVER["ip"]} -> {ip}');start_lan()
-   elif (load_settings().get('lan') or {}).get('enabled') and LAN_SERVER.get('error'):
-    start_lan()            # e.g. Wi-Fi came back after the app started
-  except Exception as e:log(f'network watch: {e!r}')
+ while not stop.wait(60):network_tick()
+def network_tick():
+ try:
+  if LAN_SERVER.get('srv'):
+   ip,exit_ip=lan_address()
+   if ip and ip!=LAN_SERVER['ip'] and not ip.startswith('127.'):log(f'network address changed {LAN_SERVER["ip"]} -> {ip}');start_lan();return
+   LAN_SERVER['exit_node']=exit_ip   # a Tailscale exit node was turned on or off; the Wi-Fi address is the same
+  elif (load_settings().get('lan') or {}).get('enabled') and LAN_SERVER.get('error'):
+   start_lan();return       # e.g. Wi-Fi came back after the app started (start_lan also restarts Tailscale)
+ except Exception as e:log(f'network watch: {e!r}')
+ # Tailscale on its own branch: only the tailnet listener is moved or retried, so a pairing code on screen stays valid.
+ try:
+  l=load_settings().get('lan') or {}
+  if l.get('enabled') and l.get('tailscale'):
+   found=tailnet_ip()
+   if LAN_SERVER.get('exit_node') or not TS_SERVER.get('srv') or found[0]!=TS_SERVER.get('ip'):start_tailnet(found)
+ except Exception as e:log(f'network watch (Tailscale): {e!r}')
 
 STOP=threading.Event()
 
