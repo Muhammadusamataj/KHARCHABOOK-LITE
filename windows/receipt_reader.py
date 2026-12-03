@@ -4,7 +4,7 @@ Nothing here saves or changes data. The result is a list of *suggestions* (amoun
 shop name, bill number) that the owner must apply in the expense form. No AI model, no
 download and no network: Windows.Media.Ocr runs on this PC.
 """
-import base64, datetime, json, os, re, subprocess, tempfile, threading, uuid
+import base64, datetime, json, os, re, subprocess, tempfile, threading, uuid, warnings
 from pathlib import Path
 
 # PowerShell 5.1 + WinRT. Reads the image path from KB_OCR_PATH (never from the command line,
@@ -39,6 +39,8 @@ _LOCK = threading.Lock()          # one OCR at a time; a second request waits in
 IMAGE_SUFFIXES = ('.jpg', '.jpeg', '.png', '.webp', '.bmp')
 MAX_SIDE = 9000                   # Windows OCR limit is 10000 px per side
 MIN_SIDE = 1400                   # small photos are enlarged first: small digits are misread
+MAX_PIXELS = 60_000_000           # same limit as attachments
+TOO_LARGE = 'This picture is too large to read (more than 60 megapixels). Use a smaller photo of the receipt.'
 
 
 class ReceiptError(ValueError):
@@ -48,9 +50,21 @@ class ReceiptError(ValueError):
 def _prepare(src, work, area=None):
     """Upright, grayscale, contrast-stretched copy at a size Windows OCR reads well."""
     from PIL import Image, ImageOps
-    Image.MAX_IMAGE_PIXELS = 60_000_000   # same guard as attachments: a huge image is refused, not decoded
+    Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+    # A huge image is refused, not decoded. Pillow itself only warns between 1x and 2x its limit,
+    # so the warning is an error here and the size is checked again (same rule as attachments).
     try:
-        im = Image.open(src)
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', Image.DecompressionBombWarning)
+            im = Image.open(src)            # reads the header only: the size is known before any decoding
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise ReceiptError(TOO_LARGE)
+    except Exception:
+        raise ReceiptError('This picture could not be opened. Use a JPG or PNG photo of the receipt.')
+    if im.width * im.height > MAX_PIXELS:
+        im.close()
+        raise ReceiptError(TOO_LARGE)
+    try:
         im = ImageOps.exif_transpose(im)
     except Exception:
         raise ReceiptError('This picture could not be opened. Use a JPG or PNG photo of the receipt.')
@@ -125,12 +139,15 @@ def rows_from_words(words):
 # ---------------------------------------------------------------------------
 # A figure: 66500, 66,500, "66, 500" (OCR often adds a space), optional paisa. A figure cut off by the
 # OCR ("66," followed by nothing usable) is rejected: no total is better than a wrong total.
-_MONEY = re.compile(r'(?<![\d/.:-])(\d{1,3}(?:(?:,\s?|\s)\d{3})+|\d+)(?:\.(\d{1,2}))?(?![\d/:])(?![,.]\s?(?!\d))')
+# Numbers split only by a space ("Total 3 750") are separate figures: often a quantity next to the amount.
+_MONEY = re.compile(r'(?<![\d/.:-])(\d{1,3}(?:,\s?\d{3})+|\d+)(?:\.(\d{1,2}))?(?![\d/:])(?![,.]\s?(?!\d))')
+_JOINED = re.compile(r'(?<![\d/.:,-])(\d{1,3}(?:\s\d{3})+)(?:\.(\d{1,2}))?(?![\d/:])(?![,.]\s?(?!\d))')
 _TOTAL_STRONG = re.compile(r'\b(grand\s*total|net\s*(?:total|amount|payable)|total\s*(?:amount|payable|bill)|amount\s*(?:due|payable)|balance\s*due|bill\s*amount|payable)\b', re.I)
 _TOTAL_WEAK = re.compile(r'\btotal\b', re.I)
 _NOT_TOTAL = re.compile(r'\b(sub\s*-?\s*total|total\s*(?:qty|quantity|items?)|discount|tax|gst|change|cash\s*tendered|paid|received)\b', re.I)
-_PHONE = re.compile(r'(\+?92|0)3\d{2}[-\s]?\d{7}|\bph(?:one)?\b|\btel\b|\bmob(?:ile)?\b|\bcell\b|\bwhats\s*app\b', re.I)
-_BILL = re.compile(r'\b(?:bill|invoice|inv|receipt|memo|slip|challan)\s*(?:no\.?|number|num|#)?\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-/]{0,19})', re.I)
+_PHONE = re.compile(r'(\+?92|0)3\d{2}[-\s]?\d{7}|\bph(?:one)?\b|\btel\b|\bmob(?:ile)?\b|\bcell\b|\bwhats\s*app\b|\bntn\b|\bstrn\b'
+                    r'|(?<![\d,.])(?:\+92[\s-]?|\(?0)\d{2,4}\)?[\s-]?\d{3,4}[\s-]?\d{4}(?!\d)', re.I)   # landline: 042 35761234
+_BILL = re.compile(r'(?<!total\s)\b(?:bill|invoice|inv|receipt|memo|slip|challan)\s*(?:no\.?|number|num|#)?\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-/]{0,19})', re.I)
 _MONTHS = {m: i + 1 for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'])}
 _DATE_NUM = re.compile(r'(?<!\d)(\d{1,4})[/.\-](\d{1,2})[/.\-](\d{2,4})(?!\d)')
 _DATE_TXT = re.compile(r'(?<!\d)(\d{1,2})(?:st|nd|rd|th)?[\s\-.,]*([A-Za-z]{3,9})[\s\-.,]*(\d{2,4})(?!\d)')
@@ -138,11 +155,11 @@ _DATE_TXT2 = re.compile(r'\b([A-Za-z]{3,9})[\s\-.]*(\d{1,2})(?:st|nd|rd|th)?,?[\
 _SHOP_SKIP = re.compile(r'\b(bill|invoice|receipt|memo|date|time|ntn|strn|gst|address|cash|customer|order|table|counter|cashier|tel|ph|mob|phone|www|http|email|thank)\b|@', re.I)
 
 
-def _money_values(text):
+def _money_values(text, pattern=_MONEY):
     out = []
     if _PHONE.search(text):
         return out
-    for m in _MONEY.finditer(text):
+    for m in pattern.finditer(text):
         whole = re.sub(r'[,\s]', '', m.group(1))
         if len(whole) > 9:
             continue
@@ -163,20 +180,29 @@ def _label(row):
 def _amount(rows):
     # Bill / invoice numbers and dates are not amounts: they must not make the real total look like a misread.
     largest = max((v for r in rows if not _DATE_NUM.search(r) and not _BILL.search(_label(r)) for v in _money_values(r)), default=0)
+    spaced = sum(1 for r in rows if _money_values(r, _JOINED)) >= 2
     for pattern in (_TOTAL_STRONG, _TOTAL_WEAK):
-        best = None
+        best, sure = None, pattern is _TOTAL_STRONG
         for i, row in enumerate(rows):
             label = _label(row)
             if not pattern.search(label) or (pattern is _TOTAL_WEAK and _NOT_TOTAL.search(label)):
                 continue
-            vals = _money_values(row)
+            src, vals = row, _money_values(row)
             if not vals and i + 1 < len(rows):              # label on one line, figure on the next
-                vals = _money_values(rows[i + 1])
+                src, vals = rows[i + 1], _money_values(rows[i + 1])
             if vals:
-                best = max(vals)                           # the last strong total wins (grand total below subtotal)
+                best, sure = max(vals), pattern is _TOTAL_STRONG   # the last strong total wins (grand total below subtotal)
+                joined = _money_values(src, _JOINED)
+                if joined:
+                    # "3 750" is a quantity and an amount, or "3,750" with the comma lost: the reading is never sure.
+                    # It is one figure when other rows also write figures that way, or when the split reading is a
+                    # misread next to the other figures and the joined one fits them.
+                    sure = False
+                    if spaced or (best < largest * 0.5 <= max(joined)):
+                        best = max(joined)
         # A total far below the other figures on the same receipt is a misread, not a total.
         if best and best >= largest * 0.5:
-            return {'value': round(best), 'sure': pattern is _TOTAL_STRONG}
+            return {'value': round(best), 'sure': sure}
     return None
 
 

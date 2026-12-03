@@ -23,12 +23,12 @@ const lines = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
 const next = async () => JSON.parse((await lines.next()).value);
 const { port, home: pcHome } = await next();
 const PC = `http://127.0.0.1:${port}`;
-// Build metadata must describe the shipped 1.0.17 build 117. Release builds still pass explicit -P values.
+// Build metadata must describe the shipped 1.0.18 build 118. Release builds still pass explicit -P values.
 const gradle = readFileSync(join(here, '..', 'android', 'app', 'build.gradle'), 'utf8');
-assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '117'\) as Integer\)/, 'default versionCode must be 117');
-assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.17'\)/, 'default versionName must be 1.0.17');
+assert.match(gradle, /versionCode\(\(project\.findProperty\('kbVersionCode'\) \?: '118'\) as Integer\)/, 'default versionCode must be 118');
+assert.match(gradle, /versionName\(project\.findProperty\('kbVersionName'\) \?: '1\.0\.18'\)/, 'default versionName must be 1.0.18');
 const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
-assert.equal(pkg.version, '1.0.17', 'npm package version must match the shipped Android release');
+assert.equal(pkg.version, '1.0.18', 'npm package version must match the shipped Android release');
 const pc = async (method, path, body, raw) => {
   const r = await fetch(PC + path, { method, headers: { 'X-KB': '1', 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...(raw ? { 'X-Filename': raw.name } : {}) }, body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body) });
   const ct = r.headers.get('content-type') || ''; return { status: r.status, data: ct.includes('json') ? await r.json() : new Uint8Array(await r.arrayBuffer()) };
@@ -265,19 +265,31 @@ test('unsynced entries can be edited and deleted; confirmed ones cannot', async 
   const rows = (await pcLedger(home)).items; assert.equal(rows.find(x => x.id === ids[0]).amount, 15); assert.ok(!rows.some(x => x.id === ids[1]));
   await assert.rejects(store.updateLocal(ids[0], { amount: 1 }), /only be changed there/); await assert.rejects(store.deleteLocal(ids[0]), /only be deleted there/);
 });
-test('receipts added later to Windows entries survive offline and sync exactly once', async () => {
+test('a receipt for a Windows entry is refused; a later receipt on this phone\u2019s own entry syncs exactly once', async () => {
+  // H3 (2.8.2): a phone may attach a receipt only to an entry it recorded itself or was allowed to edit and did edit.
   const created=(await pc('POST','/api/expenses',{ledger_id:plot,date:'2026-11-13',voucher:'V91',description:'PC receipt target',amount:456})).data.id;
   assert.equal((await sync()).ok,true);
-  const before=await pcLedger(plot), file=join(work,'later-pc-receipt.pdf');writeFileSync(file,sample.pdf);
-  const f={path:file,name:'later-pc-receipt.pdf',mime:'application/pdf',size:sample.pdf.length,sha256:await sha256Hex(sample.pdf)};
-  net.up=false;const aid=await store.addFile(created,f);await restartPhone();
-  assert.equal((await store.filesFor(created))[0].status,'pending');assert.equal((await sync()).ok,false);
+  const pcFile=join(work,'later-pc-receipt.pdf');writeFileSync(pcFile,sample.pdf);
+  const refused=await store.addFile(created,{path:pcFile,name:'later-pc-receipt.pdf',mime:'application/pdf',size:sample.pdf.length,sha256:await sha256Hex(sample.pdf)});
+  assert.equal((await sync()).ok,true);
+  const held=(await store.filesFor(created))[0];
+  assert.equal(held.status,'conflict');assert.match(held.error,/recorded on this phone/);
+  assert.equal((await pc('GET','/api/attachment/'+refused)).status,404);
+  const pcRow=(await pcLedger(plot)).items.find(x=>x.id===created);assert.equal(pcRow.att,0);assert.equal(pcRow.voucher,'V91');
+
+  // The same receipt flow on an entry this phone recorded: held offline, then stored exactly once.
+  const {ids}=await store.saveGroup({ledger_id:plot,date:'2026-11-13',lines:[{description:'Phone receipt target',amount:457}]});
+  assert.equal((await sync()).ok,true);
+  const before=await pcLedger(plot), file=join(work,'later-phone-receipt.pdf');writeFileSync(file,sample.pdf);
+  const f={path:file,name:'later-phone-receipt.pdf',mime:'application/pdf',size:sample.pdf.length,sha256:await sha256Hex(sample.pdf)};
+  net.up=false;const aid=await store.addFile(ids[0],f);await restartPhone();
+  assert.equal((await store.filesFor(ids[0]))[0].status,'pending');assert.equal((await sync()).ok,false);
   net.up=true;assert.equal((await sync()).ok,true);assert.equal((await sync()).ok,true);
-  const after=await pcLedger(plot);assert.equal(after.total,before.total);
-  assert.equal(after.items.filter(x=>x.id===created).length,1);
-  assert.equal(after.items.find(x=>x.id===created).voucher,'V91');
-  assert.equal(Buffer.compare(Buffer.from((await pc('GET','/api/attachment/'+aid)).data),sample.pdf),0);
-  assert.equal((await store.filesFor(created))[0].status,'synced');
+  const after=await pcLedger(plot);assert.equal(after.total,before.total,'a receipt never changes the register total');
+  assert.equal(after.items.filter(x=>x.id===ids[0]).length,1);assert.equal(after.items.filter(x=>x.id===ids[0])[0].att,1);
+  const attached=await pc('GET','/api/attachment/'+aid);assert.equal(attached.status,200);
+  assert.equal(Buffer.compare(Buffer.from(attached.data),sample.pdf),0);
+  assert.equal((await store.filesFor(ids[0]))[0].status,'synced');
 });
 test('receipt insertion with a new or edited entry is atomic', async () => {
   const before=(await db.query('SELECT count(*) n FROM local'))[0].n;

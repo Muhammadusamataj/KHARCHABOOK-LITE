@@ -385,7 +385,7 @@ SECTION.phone = {
       <div class="card phone-intro"><div class="ph-art">${I.phone}</div><div><h3>Use KharchaBook on your phone</h3><p class="muted">Phones on the same Wi‑Fi can add and look up expenses in this computer’s books. A passcode keeps other devices out. Nothing goes to the internet.</p></div></div>
       ${group('Turn on phone access', `<div class="settings-row col"><div class="field" style="width:100%"><label for="phPass">Choose a passcode (at least 6 characters)</label>
         <div class="pass-row"><input class="input" type="password" id="phPass" autocomplete="new-password" minlength="6" placeholder="Passcode for your phones"><button class="btn primary" id="phOn">Turn On</button></div><div class="hint" id="phErr"></div></div></div>`,
-        'Use only on your home or office Wi‑Fi. Windows may ask once to allow KharchaBook on private networks — choose Allow.')}`;
+        'Use only on a Wi‑Fi you trust, such as your home or office. Phone browser access isn’t encrypted, so anyone else on the same Wi‑Fi could take over a signed-in phone’s session. Don’t turn it on at cafés, hotels or other shared networks. Windows may ask once to allow KharchaBook on private networks — choose Allow.')}`;
     return `
       <div class="card phone-on">${s.qr ? `<div class="qr" aria-hidden="true">${s.qr}</div>` : ''}<div class="main">
         <div class="lbl">${s.running ? '<span class="dot-live"></span> Phone access is on' : 'Phone access is on, but not running'}</div>
@@ -397,7 +397,8 @@ SECTION.phone = {
           <li>When Windows asked about KharchaBook and the firewall, it needs <b>Allow on private networks</b>. Fix: Windows Security › Firewall › Allow an app › KharchaBook › tick Private.</li>
           <li>Your Wi‑Fi should be set to <b>Private</b> in Windows (Settings › Network › Wi‑Fi › your network › Private network).</li>
           <li>If the computer’s address changed (after a restart of the router), scan the new QR code.</li>
-          <li>This is local-network access only. It doesn’t sync to the cloud and doesn’t work over the internet.</li></ol></details>`)}
+          <li>This is local-network access only. It doesn’t sync to the cloud and doesn’t work over the internet.</li></ol></details>`,
+        'Trusted Wi‑Fi only: phone browser access isn’t encrypted on the network. If you think someone else on this Wi‑Fi may have seen the traffic, click Turn Off to sign out every phone, or change the passcode. Sync with the Android app is encrypted separately.')}
       ${group('Signed-in devices', s.sessions.length ? s.sessions.slice().reverse().map(x => srow(esc(x.device), `Signed in ${esc(ago(x.created))} · last used ${esc(ago(x.last_seen))}`, `<button class="btn sm" data-revoke="${esc(x.id)}">Sign Out</button>`)).join('') : srow('No devices yet', 'Phones appear here after they sign in.'),
         `Phones can add, edit and export entries. Backups, restore, categories and settings can only be changed on this computer. Phones are signed out after ${s.session_days?.idle || 30} days without use (or ${s.session_days?.max || 90} days after sign-in).`)}
       ${group('KharchaBook Android app', (s.sync_devices || []).filter(d => !d.revoked_at).map(d => srow(esc(d.name), `Paired ${esc(ago(d.created))} · last sync ${esc(ago(d.last_seen))}`, `<button class="btn sm" data-syedit="${esc(d.id)}" data-allowed="${!d.edit_register_entries}">${d.edit_register_entries ? "Disable register edits" : "Allow register edits"}</button> <button class="btn sm" data-syrevoke="${esc(d.id)}">Remove</button>`)).join('') + srow('Pair a phone', s.running ? 'Shows a one-time QR code to scan in the Android app.' : 'Turn on phone access first.', `<button class="btn sm" id="syPair" ${s.running ? '' : 'disabled'}>Pair Phone</button>`),

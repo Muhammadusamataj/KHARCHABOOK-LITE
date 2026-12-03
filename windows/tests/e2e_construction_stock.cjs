@@ -15,6 +15,18 @@ async function api(path, payload) {
   return response.json();
 }
 
+async function eventually(read, check, ms=10000) {
+  const until=Date.now()+ms; let value;
+  for (;;) {
+    value=await read();
+    if (check instanceof RegExp ? check.test(value) : value===check) return value;
+    if (Date.now()>until) break;
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  if (check instanceof RegExp) assert.match(value,check); else assert.equal(value,check);
+  return value;
+}
+
 async function run() {
   assert.equal((await api('info')).db, process.env.QP_EXPECT_DB);
   const {id} = await api('ledgers', {type:'plot',name:'Disposable construction Plot'});
@@ -38,7 +50,7 @@ async function run() {
       await entry.locator('[name="delivery"]').selectOption(received===qty?'full':'partial');
       if (received!==qty) await entry.locator('[name="received"]').fill(String(received));
       assert.equal(await entry.locator('[name="quantity"]').inputValue(),String(qty));
-      assert.match(await entry.locator('[data-stock-rate]').innerText(),expectedRate);
+      await eventually(()=>entry.locator('[data-stock-rate]').innerText(),expectedRate);
       await page.locator('#exSave').click();
       await page.locator('#exForm').waitFor({state:'hidden'});
       await page.locator('[data-action="construction-stock"]').click();
@@ -153,7 +165,7 @@ async function run() {
     assert.match(await guide.locator('option:checked').innerText(),/Foundation \/ Raft/);
     await guide.locator('select').selectOption({label:'Foundation / Plinth Layout'});
     await guide.getByRole('button',{name:'Next',exact:true}).click();
-    assert.equal(await stock.locator('[name="substage"]').inputValue(),'Plinth Layout');
+    await eventually(()=>stock.locator('[name="substage"]').inputValue(),'Plinth Layout');
     await stock.locator('[name="date"]').fill('2026-11-30');
     await stock.getByRole('button',{name:'Save stock action'}).click();
     await stock.getByText(/Current stage selected: Foundation \/ Plinth Layout/).waitFor();
@@ -162,7 +174,7 @@ async function run() {
     await page.locator('#exDesc').fill('Mistri labour');
     const entry = page.locator('#exConstruction');
     await entry.getByRole('button',{name:'Stage',exact:true}).click();
-    assert.equal(await entry.locator('[name="substage"]').inputValue(),'Plinth Layout');
+    await eventually(()=>entry.locator('[name="substage"]').inputValue(),'Plinth Layout');
 
     const {id:receiptPlot} = await api('ledgers',{type:'plot',name:'Saved receipt review'});
     const expense = async (description, amount, category='Material')=>(await api('expenses',{

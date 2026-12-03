@@ -33,23 +33,64 @@ export function unitPrice(amount, qty, rate, basis) {
   return null;
 }
 
+// Quantity written in a description ("Cement 100 bags"): the same units and rules as windows/ask.py
+// (UNITS, unit_name, quantity), so the phone and the computer compare the same prices.
+const QTY_UNITS = ['bags', 'bag', 'boriyan', 'bori', 'kgs', 'kg', 'tons', 'ton', 'tonnes', 'tonne', 'cft', 'sft', 'rft', 'ft', 'feet', 'pcs', 'pc',
+  'pieces', 'piece', 'nag', 'trolleys', 'trolley', 'trolly', 'trucks', 'truck', 'dumpers', 'dumper', 'loads', 'load', 'ltrs', 'ltr',
+  'litres', 'litre', 'liters', 'liter', 'bundles', 'bundle', 'rolls', 'roll', 'coils', 'coil', 'boxes', 'box', 'dozen', 'packets',
+  'packet', 'meters', 'meter', 'metres', 'metre', 'gaz', 'maunds', 'maund', 'mann', 'days', 'day', 'din'];
+const QTY = new RegExp('(\\d[\\d,]*(?:\\.\\d+)?)\\s*(' + QTY_UNITS.join('|') + ')\\b', 'i');
+const SAME_UNIT = { tonnes: 'ton', tonne: 'ton', tons: 'ton', boriyan: 'bori', kgs: 'kg', trolly: 'trolley', litres: 'litre', liters: 'litre',
+  liter: 'litre', ltrs: 'litre', ltr: 'litre', metres: 'meter', metre: 'meter', pieces: 'pc', piece: 'pc', pcs: 'pc', maunds: 'maund' };
+/** 'Bags' -> 'bag', 'tonnes' -> 'ton' (windows/ask.py unit_name). */
+export function unitName(u) {
+  u = String(u ?? '').trim().toLowerCase();
+  if (SAME_UNIT[u]) return SAME_UNIT[u];
+  if (u.length > 3 && u.endsWith('s') && QTY_UNITS.includes(u.slice(0, -1))) return u.slice(0, -1);
+  return u;
+}
+/** [qty, unit] from the quantity fields, else as written in the description; [null, ''] if unknown. */
+export function quantity(qty, unit, description) {
+  const u = String(unit ?? '').trim();
+  let q = null, name = '';
+  if (u || (!blank(qty) && Number(qty) !== 1)) {
+    q = Number(qty || 1); name = unitName(u);
+    if (!Number.isFinite(q)) return [null, ''];
+  } else {
+    const m = QTY.exec(String(description || ''));
+    const v = m ? Number(m[1].replace(/,/g, '')) : 0;
+    if (v) { q = v; name = unitName(m[2]); }
+  }
+  if (!name) { const m = QTY.exec(String(description || '')); name = m ? unitName(m[2]) : ''; }
+  return [q, name];
+}
+function perUnit(amount, qty, unit, rate, basis) {
+  const up = unitPrice(amount, qty, rate, basis);
+  if (up == null && unit && qty && !blank(amount) && Number.isFinite(Number(amount))) return Number(amount) / Number(qty);   // "Steel 1 ton"
+  return up;
+}
+
 const median = list => { const s = [...list].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 const r2 = v => Math.round(v * 100) / 100;
 
 /** history: newest first, [{date, description, amount, qty, rate, rate_basis, unit, ledger}] (expenses only). */
-export function typical(history, { description, amount = null, qty = null, rate = null, basis = null, limit = 200 } = {}) {
+// Prices are compared per unit when the quantity is known (fields or description), and only between entries
+// of the same unit: a ton is not a kilogram (windows/assist.py typical).
+export function typical(history, { description, amount = null, qty = null, rate = null, basis = null, unit = null, limit = 200 } = {}) {
   const key = itemKey(description), out = { key, samples: 0, flag: null };
   if (!key) return out;
+  const [newQty, newUnit] = quantity(qty, unit, description);
   const unitHist = [], entryHist = [], recent = [];
   for (const h of history || []) {
     if (itemKey(h.description) !== key) continue;
-    const up = unitPrice(h.amount, h.qty, h.rate, h.rate_basis);
+    const [rowQty, rowUnit] = quantity(h.qty, h.unit, h.description);
+    const up = newUnit && rowUnit && newUnit !== rowUnit ? null : perUnit(h.amount, rowQty, rowUnit, h.rate, h.rate_basis);
     if (up) unitHist.push(up);
     entryHist.push(Number(h.amount));
-    if (recent.length < 3) recent.push({ date: h.date, description: h.description, amount: h.amount, unit_price: up ? r2(up) : null, unit: h.unit || '', ledger: h.ledger || '' });
+    if (recent.length < 3) recent.push({ date: h.date, description: h.description, amount: h.amount, unit_price: up ? r2(up) : null, unit: h.unit || rowUnit || '', ledger: h.ledger || '' });
     if (entryHist.length >= limit) break;
   }
-  const newUp = unitPrice(amount, qty, rate, basis);
+  const newUp = perUnit(amount, newQty, newUnit, rate, basis);
   let base, value, kind, samples;
   if (newUp && unitHist.length >= MIN_SAMPLES) { base = median(unitHist); value = newUp; kind = 'unit'; samples = unitHist.length; }
   else if (!blank(amount) && entryHist.length >= MIN_SAMPLES && !newUp) { base = median(entryHist); value = Number(amount); kind = 'entry'; samples = entryHist.length; }

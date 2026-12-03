@@ -42,14 +42,16 @@ class Guard:
    n,until=self.fails.get(ip,(0,0))
    return max(0,until-time.time())
  def login(self,ip,passcode,device):
-  wait=self.locked(ip)
-  if wait>0:return None,f'Too many attempts. Try again in {int(wait)+1} seconds.'
+  # Check and count the attempt in one locked step before the slow hash, so parallel guesses cannot all
+  # pass the lockout check before the first failure is recorded. A correct passcode clears the count.
+  with self.lock:
+   n,until=self.fails.get(ip,(0,0))
+   wait=until-time.time()
+   if wait>0:return None,f'Too many attempts. Try again in {int(wait)+1} seconds.'
+   if len(self.fails)>=2000 and ip not in self.fails:self.fails.clear()   # bounded memory
+   n+=1
+   self.fails[ip]=(n,time.time()+min(900,30*2**(n-5)) if n>=5 else 0)
   if not check_pass(str(passcode or ''),self.cfg().get('pass')):
-   with self.lock:
-    if len(self.fails)>=2000 and ip not in self.fails:self.fails.clear()   # bounded memory
-    n,_=self.fails.get(ip,(0,0));n+=1
-    until=time.time()+min(900,30*2**(n-5)) if n>=5 else 0
-    self.fails[ip]=(n,until)
    return None,'That passcode isn’t right.'
   with self.lock:self.fails.pop(ip,None)
   token=secrets.token_urlsafe(32);sid=secrets.token_hex(6)

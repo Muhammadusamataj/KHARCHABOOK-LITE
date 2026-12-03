@@ -173,10 +173,20 @@ def _sha256(path, progress=None, stop=None):
     return h.hexdigest()
 
 
+def _plain_name(p):
+    """A file name directly inside the AI folder, or None. The list travels with the folder and can be edited or
+    copied from anywhere, so a path that leaves the folder ('..\\x', 'C:\\x', a sub folder) is never trusted (H5)."""
+    if not isinstance(p, str) or not p or p in ('.', '..') or p != Path(p).name or any(ch in p for ch in '/\\:'):
+        return None
+    return p
+
+
 def read_manifest(folder):
     try:
         m = json.loads((Path(folder) / MANIFEST).read_text(encoding='utf-8'))
         if isinstance(m, dict) and isinstance(m.get('files'), dict):
+            # Unsafe or malformed entries are dropped: the file is then simply not Ready (checked again on adoption).
+            m['files'] = {k: e for k, e in m['files'].items() if isinstance(e, dict) and _plain_name(e.get('path'))}
             return m
     except (OSError, ValueError):
         pass
@@ -248,6 +258,10 @@ class Manager:
     def _run(self, kind, item_id, fn):
         if not self.lock.acquire(blocking=False):
             raise AIError('Please wait: ' + {'download': 'a download', 'check': 'a check', 'move': 'a move', 'speed': 'the speed test'}.get(self.job.get('kind'), 'another task') + ' is running.')
+        return self._start(kind, item_id, fn)
+
+    def _start(self, kind, item_id, fn):
+        """Start a job; the caller already holds self.lock, which the job releases when it ends."""
         self._stop.clear()
         self.job = {'state': 'running', 'kind': kind, 'id': item_id, 'done': 0, 'total': 0, 'error': None}
         def go():
@@ -277,28 +291,38 @@ class Manager:
     # -- rule 1/2/3: choosing, adopting, moving
     def choose_folder(self, path, mode='new'):
         """mode 'new' (create/use as the AI folder), 'existing' (adopt models already there), 'move' (bring current models)."""
-        p = Path(str(path or '').strip())
-        if not str(p) or not p.is_absolute():
-            raise AIError('Choose a full folder path.')
-        old = self.folder()
-        if mode == 'move':
-            if not old or not Path(old).is_dir():
-                raise AIError('There is no current AI folder to move from.')
-            if p.resolve() == Path(old).resolve():
-                raise AIError('That is already the AI folder.')
+        # H7: the folder never changes under a running download, check or move. The job lock is taken first and
+        # handed straight to the check or move this choice starts, so no other job can start in between.
+        if not self.lock.acquire(blocking=False):
+            raise AIError('Wait for the current AI task to finish, or stop it first.')
+        try:
+            p = Path(str(path or '').strip())
+            if not str(p) or not p.is_absolute():
+                raise AIError('Choose a full folder path.')
+            old = self.folder()
+            if mode == 'move':
+                if not old or not Path(old).is_dir():
+                    raise AIError('There is no current AI folder to move from.')
+                if p.resolve() == Path(old).resolve():
+                    raise AIError('That is already the AI folder.')
+                p.mkdir(parents=True, exist_ok=True)
+                return self._start('move', None, lambda: self._move(Path(old), p))
             p.mkdir(parents=True, exist_ok=True)
-            return self._run('move', None, lambda: self._move(Path(old), p))
-        p.mkdir(parents=True, exist_ok=True)
-        self._set(folder=str(p))
-        if mode == 'existing' or any(p.glob('*.gguf')) or (p / MANIFEST).exists():
-            return self._run('check', None, lambda: self._adopt(p))
-        if not (p / MANIFEST).exists():
-            write_manifest(p, {'files': {}})
+            self._set(folder=str(p))
+            if mode == 'existing' or any(p.glob('*.gguf')) or (p / MANIFEST).exists():
+                return self._start('check', None, lambda: self._adopt(p))
+            if not (p / MANIFEST).exists():
+                write_manifest(p, {'files': {}})
+        except BaseException:
+            self.lock.release()
+            raise
+        self.lock.release()
         return None
 
     def _adopt(self, folder):
         """Verify files already in the folder (by size, then SHA-256). Matching files are used as they are."""
         man = read_manifest(folder)
+        man['files'] = {}   # adopt only files that verify now; stale manifest entries must not stay Ready
         files = {f.name: f for f in folder.iterdir() if f.is_file()}
         todo = []
         for x in items():
@@ -329,7 +353,7 @@ class Manager:
         done = 0
         moved = {}
         for k, e in entries:
-            src, dst = old / e['path'], new / e['path']
+            src, dst = old / Path(str(e.get('path') or '')).name, new / Path(str(e.get('path') or '')).name
             with open(src, 'rb') as a, open(str(dst) + '.copy', 'wb') as b:
                 while True:
                     if self._stop.is_set():
@@ -444,7 +468,8 @@ class Manager:
         e = man['files'].pop(x['id'], None)
         removed = []
         for name in {x['file'], (e or {}).get('path')} - {None}:
-            for f in (folder / name, folder / (name + '.part')):
+            safe = Path(str(name)).name
+            for f in (folder / safe, folder / (safe + '.part')):
                 if f.is_file():
                     f.unlink(); removed.append(f.name)
         if x['kind'] == 'engine' and (folder / 'engine' / x['id']).is_dir():
@@ -468,7 +493,7 @@ class Manager:
         x = item(item_id)
         e = read_manifest(folder)['files'].get(x['id'])
         if e and e.get('sha256') == x['sha256']:
-            p = Path(folder) / e['path']
+            p = Path(folder) / Path(str(e.get('path') or '')).name
             return p if p.is_file() and p.stat().st_size == x['size'] else None
         return None
 

@@ -217,6 +217,31 @@ LINKS = {
 }
 
 
+def protect_linked_expenses(c):
+    """Database guard for register entries that supply construction costs (data v14).
+
+    A stock booking keeps all its purchase facts. A stage cost follows its entry's amount, date and
+    quantity (follow_expense_edit), so only moving the entry to another register or changing it to
+    income is refused there. Data v13 refused every purchase-fact edit of both.
+    """
+    c.execute('DROP TRIGGER IF EXISTS protect_construction_expenses')
+    booked = ('ledger_id', 'amount', 'date', 'qty', 'rate', 'unit', 'direction')
+    c.execute(f"""CREATE TRIGGER IF NOT EXISTS protect_construction_booked_expenses
+        BEFORE UPDATE OF {','.join(booked)} ON expenses
+        WHEN ({' OR '.join(f'OLD.{f} IS NOT NEW.{f}' for f in booked)})
+            AND EXISTS (SELECT 1 FROM construction_orders WHERE expense_id=OLD.id)
+        BEGIN SELECT RAISE(ABORT, 'This purchase is linked to construction costing'); END""")
+    c.execute("""CREATE TRIGGER IF NOT EXISTS protect_construction_stage_expenses
+        BEFORE UPDATE OF ledger_id,direction ON expenses
+        WHEN (OLD.ledger_id IS NOT NEW.ledger_id OR OLD.direction IS NOT NEW.direction)
+            AND EXISTS (SELECT 1 FROM construction_work WHERE expense_id=OLD.id)
+        BEGIN SELECT RAISE(ABORT, 'This purchase is linked to construction costing'); END""")
+
+
+def booked_expense(c, lid, eid):
+    return bool(c.execute('SELECT 1 FROM construction_orders WHERE expense_id=? AND ledger_id=?', (eid, lid)).fetchone())
+
+
 def migrate(c):
     """Migrate the development prototype, preserving IDs and same-day insertion order."""
     for name, links in TABLES.items():
@@ -237,8 +262,8 @@ def migrate(c):
     c.execute("""CREATE TABLE IF NOT EXISTS construction_operations (
         id TEXT PRIMARY KEY NOT NULL, ledger_id TEXT NOT NULL REFERENCES ledgers(id),
         fingerprint TEXT NOT NULL, expense_id TEXT REFERENCES expenses(id), expense_request TEXT)""")
+    protect_linked_expenses(c)
     for table, link, fields in (
-        ('expenses', 'expense_id', ('ledger_id', 'amount', 'date', 'qty', 'rate', 'unit', 'direction')),
         ('payable_bills', 'bill_id', ('ledger_id', 'amount', 'invoice_date', 'archived_at')),
     ):
         changed = ' OR '.join(f'OLD.{field} IS NOT NEW.{field}' for field in fields)
@@ -364,11 +389,18 @@ def _verify_transfers(c, lid, data):
             raise store.Invalid('A Plot transfer is missing its matching quantities or carrying cost.')
 
 
-def merge(c, incoming, ledger_map, batch, source):
-    """Bring in an intact timeline or its continuation; reject diverged stock histories."""
+def merge(c, incoming, ledger_map, batch, source, taken=()):
+    """Bring in an intact timeline or its continuation; reject diverged stock histories.
+
+    A stage line follows its register entry when that entry is edited (follow_expense_edit), so the
+    same line can differ between two computers in exactly those followed facts. When Merge took the
+    backup's version of that entry (`taken`: entry IDs), the backup's line comes along with it;
+    otherwise this computer's entry was kept, and so is its line.
+    """
     if not store.cols(incoming, 'construction_operations'):
         return 0
     additions = 0
+    kept = set()
     plots = _plot_ids(incoming)
     for lid in plots:
         if ledger_map.get(lid) != lid:
@@ -376,11 +408,19 @@ def merge(c, incoming, ledger_map, batch, source):
         remote, local = _project(incoming, lid), _project(c, lid)
         for name, rows in remote.items():
             overlap = min(len(rows), len(local[name]))
-            if rows[:overlap] != local[name][:overlap]:
-                raise store.Invalid('Construction histories differ for this Plot. Merge stopped without changing either timeline.')
+            for index, (theirs, mine) in enumerate(zip(rows[:overlap], local[name][:overlap])):
+                if theirs == mine:
+                    continue
+                chosen = _followed_line(c, incoming, lid, theirs, mine, taken) if name == 'work' else None
+                if chosen is None:
+                    raise store.Invalid('Construction histories differ for this Plot. Merge stopped without changing either timeline.')
+                rows[index] = chosen
+                if chosen is mine:
+                    kept.add(mine['id'])
         for name in ('orders', 'work'):
             for row in remote[name]:
-                _verify_purchase_links(c, incoming, lid, row)
+                if row['id'] not in kept:   # a kept line was matched to this computer's entry above
+                    _verify_purchase_links(c, incoming, lid, row)
         additions += sum(max(0, len(rows) - len(local[name])) for name, rows in remote.items())
         _save(c, lid, remote)
         _availability(_project(c, lid))
@@ -398,6 +438,9 @@ def merge(c, incoming, ledger_map, batch, source):
         verify(c)
         for row in incoming.execute("""SELECT entity_id, ledger_id, action, summary, before, after, at, source
                                        FROM history WHERE entity='construction' ORDER BY id"""):
+            if row['action'] == 'construction.follow_expense' and kept & {
+                    line['id'] for line in json.loads(row['after'] or '{}').get('work', ())}:
+                continue   # that stage follow-up belongs to the other computer's edit, which was not taken
             if not c.execute("""SELECT 1 FROM history WHERE entity='construction' AND entity_id IS ?
                                 AND ledger_id IS ? AND action=? AND before IS ? AND after IS ?""",
                              (row['entity_id'], row['ledger_id'], row['action'], row['before'], row['after'])).fetchone():
@@ -406,6 +449,23 @@ def merge(c, incoming, ledger_map, batch, source):
         store.hist(c, 'import', 'construction', batch, None, 'Linked construction stock merged',
                    after={'linked_rows_and_operations_added': additions}, batch=batch, source=source)
     return additions
+
+
+FOLLOWED = ('cost', 'base_cost', 'date', 'quantity', 'unit')
+
+
+def _followed_line(c, incoming, lid, theirs, mine, taken):
+    """The stage line to keep when two copies differ only in what follows its register entry, else None."""
+    eid = mine.get('expense_id')
+    if not eid or theirs['id'] != mine['id'] or theirs.get('expense_id') != eid or any(
+            theirs.get(key) != mine.get(key) for key in theirs.keys() | mine.keys() if key not in FOLLOWED):
+        return None
+    original, target = store.get_expense(incoming, eid), store.get_expense(c, eid)
+    if (not original or not target or original['ledger_id'] != lid or target['ledger_id'] != lid
+            or original['direction'] != target['direction']):
+        return None
+    chosen = theirs if eid in taken else mine
+    return chosen if chosen.get('cost') == target['amount'] else None
 
 
 def _verify_purchase_links(c, incoming, lid, row):
@@ -541,6 +601,83 @@ def _linked_expense(c, lid, eid):
 
 def protects_expense(c, lid, eid):
     return _has_link(c, lid, 'expense_id', eid)
+
+
+def follow_expense_edit(c, lid, eid, before, after, source='desktop'):
+    """A register entry that supplies a stage cost was edited: keep that stage cost in step.
+
+    The stage line takes the entry's new amount (less any freight recorded inside it), its new
+    date when it carried the entry's date, and its new quantity when it carried the entry's
+    quantity. A stock booking or a completed stage cannot follow silently, so those refuse.
+    """
+    if all(before.get(k) == after.get(k) for k in ('amount', 'date', 'qty', 'unit')):
+        return
+    data = _project(c, lid)
+    if any(row.get('expense_id') == eid for row in data['orders']):
+        raise store.Invalid('This purchase is booked into construction stock. Correct the booking in Construction '
+                            'stock; its amount, date and quantity cannot be changed from the register.')
+    rows = [row for row in data['work'] if row.get('expense_id') == eid]
+    closed = _completion(data)
+    changed = []
+    for row in rows:
+        if closed.get(_stage_key(row), {}).get('kind') == 'stage_complete':
+            raise store.Invalid(f'{row["stage"]} › {row["substage"]} is marked complete. Reopen it in Construction '
+                                'stock before changing the amount, date or quantity of its expenses.')
+        freight = row.get('freight') or 0
+        if after['amount'] < freight:
+            raise store.Invalid(f'This expense includes Rs {freight:,} freight in its stage cost, '
+                                'so its amount cannot be less than that.')
+        new = {**row, 'cost': after['amount'], 'base_cost': after['amount'] - freight}
+        if row.get('date') == before['date'] and after['date'] != before['date']:
+            new['date'] = after['date']
+        new.update(_followed_quantity(row, before, after))
+        if new != row:
+            changed.append((row, new))
+    if not changed:
+        return
+    for row, new in changed:
+        data['work'][data['work'].index(row)] = new
+    _save(c, lid, {'work': [new for _, new in changed]})
+    store.hist(c, 'construction.follow_expense', 'construction', eid, lid,
+               'Stage cost updated with its edited expense', before={'work': [row for row, _ in changed]},
+               after={'work': [new for _, new in changed]}, source=source)
+
+
+def _direct_quantity(row, entry):
+    """A register entry's quantity in a direct stage line's own unit, converted the way
+    _material_quantity stored it (steel tons -> kg), or None when it cannot be."""
+    if entry.get('qty') in (None, '', 0):
+        return None
+    try:
+        material, quantity = _material_quantity(
+            {'item': row['item'], 'unit': entry.get('unit') or row.get('unit') or '', 'quantity': entry['qty']})
+    except store.Invalid:
+        return None
+    return quantity if material['unit'].casefold() == (row.get('unit') or '').casefold() else None
+
+
+def _followed_quantity(row, before, after):
+    """The quantity (and unit) a stage line takes when it carried its entry's quantity, else {}."""
+    if row.get('quantity') in (None, '') or not before.get('qty'):
+        return {}
+    if row['kind'] == 'direct':
+        old = _direct_quantity(row, before)
+        if old is None or old != _qty(row['quantity']) or not after.get('qty'):
+            return {}   # the stage quantity was entered separately (or the entry no longer has one)
+        new = _direct_quantity(row, after)
+        if new is None:
+            raise store.Invalid(f'{row["item"]} in {row["stage"]} › {row["substage"]} counts this expense’s quantity in '
+                                f'{row["unit"]}. Enter the quantity in {row["unit"]}'
+                                f'{" or tons" if row["item"] == "Steel" else ""} (up to three decimals), or correct the '
+                                'stage line in Construction stock first.')
+        return {'quantity': format(new.normalize(), 'f')} if new != old else {}
+    if (row.get('unit') or '') != (before.get('unit') or '') or _qty(row['quantity']) != _qty(before['qty']):
+        return {}   # the work quantity was entered separately
+    if not after.get('qty') or not after.get('unit'):
+        return {}
+    if _qty(after['qty']) == _qty(before['qty']) and after['unit'] == before['unit']:
+        return {}
+    return {'quantity': format(_qty(after['qty']).normalize(), 'f'), 'unit': after['unit']}
 
 
 def protects_bill(c, lid, bill_id):

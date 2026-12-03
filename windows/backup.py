@@ -260,7 +260,8 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
     names={r[0] for r in c.execute("SELECT name FROM sqlite_master")}
     if not names and head==b'SQLite format 3\x00':raise BackupError('This database file looks incomplete — it was probably copied while KharchaBook was open. Use Settings › Backup & Transfer › Save Transfer File on the other computer instead.')
     raise BackupError('This database isn’t from KharchaBook.')
-   if c.execute('PRAGMA user_version').fetchone()[0]>store.SCHEMA_VERSION:raise BackupError('This backup was made by a newer KharchaBook. Please update this computer first.')
+   schema=c.execute('PRAGMA user_version').fetchone()[0]
+   if schema>store.SCHEMA_VERSION:raise BackupError(f'This backup was made by a newer KharchaBook (data format {schema}; this version reads up to {store.SCHEMA_VERSION}). Please update this computer first. Nothing was changed.')
   finally:c.close()
  except sqlite3.DatabaseError as e:
   raise BackupError('This file is not a readable database ('+str(e)[:60]+').')
@@ -403,18 +404,18 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   nonlocal added
   target=lmap.get(x['ledger_id'])
   if not target:return
-  store.add_expense(cur,{**x,'ledger_id':target,'discount':store.get_meta(inc,store.DISCOUNT_PREFIX+x['id']),'note':x.get('note') or ''},source,batch=batch,eid=x['id'],created_at=x.get('created_at'));added+=1
+  store.add_expense(cur,{**x,'ledger_id':target,'discount':store.get_meta(inc,store.DISCOUNT_PREFIX+x['id']),'note':x.get('note') or ''},source,batch=batch,eid=x['id'],created_at=x.get('created_at'),updated_at=x.get('updated_at'));added+=1
  for x in full['new']:put(x)
  if include_duplicates:
   for x in full['duplicate']:put(x)
  if include_deleted:
   for x in full['deleted_here']:put(x)
- kept=0
+ kept=0;taken=set()   # taken: entries whose backup version was brought in (their stage lines come along)
  for cf in full['conflict']:
   choice=conflicts.get(cf['id'],conflicts_default) if isinstance(conflicts,dict) else conflicts
   if choice=='theirs':
    t=cf['theirs'];target=lmap.get(t['ledger_id']) or cf['mine']['ledger_id']
-   store.update_expense(cur,t['id'],{**t,'ledger_id':target,'discount':store.get_meta(inc,store.DISCOUNT_PREFIX+t['id'])},source,batch=batch);updated+=1
+   store.update_expense(cur,t['id'],{**t,'ledger_id':target,'discount':store.get_meta(inc,store.DISCOUNT_PREFIX+t['id'])},source,batch=batch);updated+=1;taken.add(t['id'])
   else:kept+=1
  import project_file
  expense_map=dict(plan.get('_expense_map',{}))
@@ -458,15 +459,15 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   incoming_heads=store.get_meta(inc,project_file.HEAD_BUDGET_PREFIX+incoming)
   if not isinstance(incoming_heads,dict):continue
   if not isinstance(local,dict):local={}
-  added={}
+  heads_added={}
   for aid,amount in incoming_heads.items():
    if not isinstance(aid,str):continue
    if type(amount) is not int or not 0<=amount<=1_000_000_000_000:continue
    if aid in local:continue
-   local[aid]=amount;added[aid]=amount
-  if added:
+   local[aid]=amount;heads_added[aid]=amount
+  if heads_added:
    store.set_meta(cur,key,local)
-   store.hist(cur,'import','head_budget',target,target,'Head budgets brought in from backup',after=added,batch=batch,source=source)
+   store.hist(cur,'import','head_budget',target,target,'Head budgets brought in from backup',after=heads_added,batch=batch,source=source)
  for incoming,target in lmap.items():
   if not target:continue
   key=project_file.COMMITMENT_PREFIX+target
@@ -496,7 +497,7 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   # Bills keep their stable id across merge, so `bill:<id>` receipt owners stay valid.
   bill_owners={payables.OWNER+r['id']:r['ledger_id'] for r in cur.execute('SELECT id,ledger_id FROM payable_bills')}
  import construction_stock
- construction_added=construction_stock.merge(cur,inc,lmap,batch,source)
+ construction_added=construction_stock.merge(cur,inc,lmap,batch,source,taken=taken)
  receivables_result={}
  accounting_result={}
  if include_accounting:
@@ -600,6 +601,23 @@ def import_attachment_files(inc,inc_root,live_root,only=None,lenient=False):
   # Same size is not enough: a damaged file with the right length must be replaced,
   # otherwise Restore reports success while the old broken bytes stay on disk.
   if dest.exists() and dest.stat().st_size==src.stat().st_size and attachments.sha256_file(dest)==r['sha256']:continue
+  attachments.put_file(src,r['ext'],live_root,expect_sha=r['sha256']);n+=1
+ return n
+
+def repair_damaged_files(inc,inc_root,live_root,keep_dir):
+ """A local receipt file whose bytes no longer match its fingerprint (same size or not)
+ is replaced by the verified copy inside the backup being restored. Runs before the
+ safety backup, which would otherwise refuse the damaged file and block the very restore
+ that repairs it. The damaged bytes are kept in keep_dir; nothing is deleted."""
+ n=0
+ for r in attachments.referenced(inc):
+  src=attachments.file_path(r['sha256'],r['ext'],inc_root)
+  dest=attachments.file_path(r['sha256'],r['ext'],live_root)
+  if not src.is_file() or not dest.is_file():continue
+  if attachments.sha256_file(dest)==r['sha256']:continue
+  if attachments.sha256_file(src)!=r['sha256']:continue
+  Path(keep_dir).mkdir(parents=True,exist_ok=True)
+  shutil.copy2(dest,unique(Path(keep_dir)/dest.name))
   attachments.put_file(src,r['ext'],live_root,expect_sha=r['sha256']);n+=1
  return n
 

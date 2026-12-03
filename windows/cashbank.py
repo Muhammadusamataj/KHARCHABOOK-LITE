@@ -117,7 +117,10 @@ def describe(conn, transfer):
         status = 'reversed'
     else:
         status = 'active'
-    return {**transfer, 'status': status, 'needs_review': needs_review,
+    # a reviewed journal reversal cancelled the posting: the books no longer move this money
+    posting_reversed = status == 'active' and accounting.already_reversed(conn, 'cash_bank_transfer', transfer['id'])
+    return {**transfer, 'status': status, 'needs_review': needs_review or posting_reversed,
+            'posting_reversed': posting_reversed,
             'from_name': names.get(transfer['from_account_id'], ''),
             'to_name': names.get(transfer['to_account_id'], '')}
 
@@ -223,6 +226,8 @@ def correct(conn, ledger_id, action, data, source='desktop'):
     if action == 'reverse':
         if transfer['status'] != 'active':
             raise store.Invalid('Only an active cash/bank transfer can be reversed.')
+        # If a reviewed journal reversal already cancelled the posting, this only marks the transfer
+        # reversed so the screen agrees with the books; no second reversal is posted.
         when = store.now()
         conn.execute('UPDATE cash_bank_transfers SET reversed_at=?,revision=revision+1 WHERE id=?',
                      (when, transfer['id']))

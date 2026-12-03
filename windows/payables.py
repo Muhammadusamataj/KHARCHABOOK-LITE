@@ -63,22 +63,37 @@ def describe(conn, bill):
         ' FROM payable_settlements s LEFT JOIN expenses e ON e.id=s.expense_id'
         ' WHERE s.bill_id=? ORDER BY s.rowid', (bill['id'],))]
     requires_review = False
+    booked_paid = 0
     for item in settlements:
+        entry_exists = item['current_id'] is not None
         item['matches'] = (item.pop('current_id'), item.pop('current_ledger'), item.pop('current_amount'),
                            item.pop('current_direction'), item.pop('current_created_at')) == (
             item['expense_id'], bill['ledger_id'], abs(item['amount']),
             'expense' if item['amount'] > 0 else 'adjustment', item['expense_created_at'])
-        if not item['unlinked_at'] and not item['matches']:
+        # a reviewed journal reversal cancelled this payment's posting (2.8.1 design): unlink it to finish
+        item['posting_reversed'] = not item['unlinked_at'] and accounting.already_reversed(conn, 'settlement', item['id'])
+        if not item['unlinked_at'] and (not item['matches'] or item['posting_reversed']):
             requires_review = True
+        if not item['unlinked_at'] and entry_exists and not item['posting_reversed']:
+            booked_paid += item['amount']   # a deleted payment entry's posting is compensated
     paid = sum(row['amount'] for row in settlements if not row['unlinked_at'])
+    # A reviewed journal reversal of the bill's latest posting cancels it in the books.
+    posting_reversed = not bill['archived_at'] and accounting.already_reversed(conn, 'bill', bill['id'], 'bill_repost')
     if bill['archived_at']:
-        status, outstanding = 'archived', None
-    elif requires_review:
-        status, paid, outstanding = 'needs_review', None, None
+        status, outstanding, booked = 'archived', None, None
     else:
-        outstanding = bill['amount'] - paid
-        status = 'unpaid' if not paid else ('paid' if not outstanding else 'partial')
-    return {**bill, 'status': status, 'paid': paid, 'outstanding': outstanding, 'settlements': settlements,
+        # what the supplier account still says is owed for this bill; aging and the summary use it
+        # for bills in review, so they always agree with the books
+        booked = (0 if posting_reversed else bill['amount']) - booked_paid
+        if requires_review:
+            status, paid, outstanding = 'needs_review', None, None
+        elif posting_reversed:
+            status, outstanding = 'needs_review', None
+        else:
+            outstanding = bill['amount'] - paid
+            status = 'unpaid' if not paid else ('paid' if not outstanding else 'partial')
+    return {**bill, 'status': status, 'paid': paid, 'outstanding': outstanding, 'booked_outstanding': booked,
+            'posting_reversed': posting_reversed, 'payment_review': requires_review, 'settlements': settlements,
             'receipt_count': len(attachments.list_for(conn, OWNER + bill['id']))}
 
 
@@ -125,8 +140,9 @@ def aging(conn, ledger_id, as_of=None):
                  'status': bill['status'], 'bucket': None}
         if bill['outstanding'] is None or bill['status'] == 'needs_review':
             review['count'] += 1
-            if bill['outstanding'] is not None:
-                review['amount'] += bill['outstanding']
+            # A bill in review still counts what the supplier account says is owed for it
+            # (its posting less the payments still posted), so aging agrees with the books.
+            review['amount'] += bill['booked_outstanding']
             entry['bucket'] = 'needs_review'
         elif not bill['due_date']:
             no_due['count'] += 1
@@ -329,6 +345,8 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
     bill = get_bill(conn, ledger_id, data.get('bill_id'))
     bill_id = bill['id']
     if bill['status'] == 'needs_review':
+        if not bill['payment_review']:
+            raise store.Invalid('This bill was cancelled by a reviewed journal reversal. Edit it to post it again, or archive it.')
         raise store.Invalid('Review the changed or missing linked payments before settling this bill.')
 
     existing = data.get('expense_id')
@@ -420,7 +438,7 @@ def correct(conn, ledger_id, action, data, source='desktop'):
     if action == 'edit':
         if type(data.get('revision')) is not int or data['revision'] != bill['revision']:
             raise store.Invalid('This bill changed. Reopen it before saving.')
-        if bill['status'] == 'needs_review':
+        if bill['payment_review']:
             raise store.Invalid('Review the changed or missing linked payments before editing this bill.')
         edited = clean_bill(conn, ledger_id, data)
         if edited['amount'] < bill['paid']:
@@ -436,7 +454,7 @@ def correct(conn, ledger_id, action, data, source='desktop'):
     elif action == 'archive':
         if data.get('confirmed') is not True:
             raise store.Invalid('Confirm that you want to archive this bill.')
-        if bill['status'] == 'needs_review' or bill['paid']:
+        if bill['payment_review'] or bill['paid']:
             raise store.Invalid('Review or reverse the applied payments before archiving this bill.')
         archived_at = store.now()
         conn.execute('UPDATE payable_bills SET archived_at=?,revision=? WHERE id=?',

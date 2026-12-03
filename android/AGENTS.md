@@ -10,8 +10,14 @@ Start here. Then read `README.md` and, in the Windows source, `AGENTS.md`, `sync
 
 ## Rules that must not be broken
 
-1. **The PC is the authority.** The phone may create entries and receipts, and fill a blank voucher number once.
-   It never edits or deletes anything the PC has. Do not add phone-side editing of synced entries without approval.
+1. **The PC is the authority.** The phone may create entries, fill a blank voucher number once on an entry it
+   created, and edit (`edit`) entries it created itself. It may edit entries made elsewhere (`edit_register`) only
+   while Windows Phone Access has "register edits" allowed for that phone (`edit_register_entries`). Receipts only
+   on entries this phone created, or entries it has an accepted edit/edit_register on; allowing register edits
+   does not by itself allow receipts. The PC checks ownership on every `push` and `blob` (`sync.py` `_edit`,
+   `_assign`, `_receive_blob`): a refused edit or voucher fails, a refused receipt answers `not_owner`. Edits carry
+   the row `revision` and conflict if the PC copy changed. The phone never deletes anything the PC has.
+   Do not widen these permissions without approval.
 2. **`rows` and `local` stay separate.** A refresh replaces `rows` only. Nothing may delete or rewrite `local`
    except the user, a confirmed result from the PC, or retention of entries the PC copy already contains.
 3. **Totals never double count.** "Not yet on the computer" = phone entries absent from `rows`
@@ -41,6 +47,12 @@ what is pending on a physical phone, and release blockers.
 
 `POST http://<pc>:<port>/api/sync`, header `X-KB: 1`, JSON `{v:1,d:<device id>,n:<nonce>,c:<ciphertext>}`.
 Plaintext `{ctr,protocol,route,body}`; AAD `kbsync1|req|<device id>`; reply AAD `kbsync1|res|<device id>|<request nonce>`.
-Routes: `hello`, `pull`, `push` (`create`, `assign_voucher`), `blob`, `apk_manifest`, `apk_chunk`.
+Routes: `hello`, `pull`, `push` (`create`, `edit`, `assign_voucher`; `edit_register` only on a direct `push`,
+not through the relay, and only with register edits allowed), `blob`, `files_list`, `file_chunk`, `apk_manifest`,
+`apk_chunk`, `insights_snapshot`, `sb_list`, `sb_entry`, `sb_preview`, `sb_add`. See `sync.py` `_route` for
+the authoritative list.
 Pairing: `{v:1,pair:1,n,c}` sealed with the one-time QR key, AAD `kbsync1|pair`.
+PIN pairing (1.0.18): `offer` (commit to phone key) -> `reveal` -> `confirm` (SHA-256 of the sealed finish request; Windows answers
+`waiting` until approved, then `proof` = HMAC(PIN key, `kb-pin-v1|pc-confirm|<id>|<commit>`)) -> `finish`. The phone sends nothing sealed
+with the PIN key before the proof checks out, and refuses a computer whose offer lacks `confirm:1`. Windows still accepts 1.0.17's finish without confirm.
 Change the protocol only together with `sync.py` and raise `PROTOCOL` on both sides.

@@ -115,8 +115,11 @@ class DeepAuditFixes(unittest.TestCase):
         self.assertEqual(bal.get(ap, 0), 1000, 'the bill liability is fully restored')
         row = next(r for r in self.ok('GET', f'/api/payables?ledger={lid}')['items'] if r['id'] == bill)
         self.assertEqual(row['status'], 'needs_review')
-        self.assertEqual(self.ok('GET', f'/api/payables/aging?ledger={lid}')['grand_total'], 0)
-        self.assertEqual(self.ok('GET', '/api/accounting/summary')['owed_to_suppliers'], 0)
+        aging = self.ok('GET', f'/api/payables/aging?ledger={lid}')
+        # C5: a needs-review bill is not hidden from aging; its restored amount stays visible.
+        self.assertEqual(aging['grand_total'], 1000)
+        self.assertEqual(aging['review_outstanding'], 1000)
+        self.assertEqual(self.ok('GET', '/api/accounting/summary')['owed_to_suppliers'], 1000)
 
     def test_04_advance_counts_once_and_cannot_be_deleted_directly(self):
         lid = self.ledger('Advance plot')

@@ -32,7 +32,7 @@ class UpdateError(Exception):pass
 def vtuple(v):
  m=re.match(r'^\s*(\d+)\.(\d+)\.(\d+)(?:[-.]?(beta|rc|b)\.?(\d+))?\s*$',str(v or ''))
  if not m:raise UpdateError(f'Invalid version “{v}”.')
- pre=(0,int(m.group(5) or 0)) if m.group(4) else (1,0)   # 2.3.0-beta.1 < 2.3.0
+ pre=({'beta':0,'b':0,'rc':1}[m.group(4)],int(m.group(5) or 0)) if m.group(4) else (2,0)   # beta < rc < final (L7)
  return (int(m.group(1)),int(m.group(2)),int(m.group(3)))+pre
 
 def sha256_file(p):
@@ -167,15 +167,33 @@ def stage(provider,release,folder,progress=None):
 
 def write_update_script(installer,inst_dir,result_file,version):
  """A tiny helper that runs after KharchaBook exits: runs the verified installer silently,
- records the result and re-opens KharchaBook (the new version, or the old one if it failed)."""
+ records the result and re-opens KharchaBook (the new version, or the old one if it failed).
+ Returns (script, env). cmd.exe reads a batch file in the console code page, so a path with a
+ non-ASCII letter (a user named Müller, an Urdu name) written into the file is misread and the
+ installer never runs (M10). The file holds plain ASCII only; the paths travel in the environment
+ (Unicode on Windows). Start it with helper_command(script) and env=env."""
  script=Path(tempfile.gettempdir())/f'kharchabook-update-{version}.cmd'
- script.write_text(f'''@echo off
+ script.write_text('''@echo off
 setlocal
 ping -n 3 127.0.0.1 >nul
-"{installer}" /S
+"%KB_INSTALLER%" /S
 set RC=%ERRORLEVEL%
->"{result_file}" echo %RC%
-start "" "{Path(inst_dir)/'KharchaBook.exe'}"
+>"%KB_RESULT%" echo %RC%
+start "" "%KB_INST%\\KharchaBook.exe"
 endlocal
-''',encoding='utf-8')
- return script
+''',encoding='ascii',newline='\r\n')
+ return script,helper_env(KB_INSTALLER=installer,KB_RESULT=result_file,KB_INST=inst_dir)
+
+def helper_env(**values):
+ """The environment for a helper script: this process's environment plus the given values (paths
+ or plain text), so the script itself never contains a non-ASCII path. cmd expands %NAME% once,
+ so a value is never read as commands; only a quote or a line break could end the quoted text."""
+ env=dict(os.environ)
+ for k,v in values.items():
+  v=str(v)
+  if not v or any(ch in v for ch in '"\r\n'):raise UpdateError('The update helper cannot use this folder name.')
+  env[k]=v
+ return env
+
+def helper_command(script):
+ return ['cmd','/d','/c',str(script)]

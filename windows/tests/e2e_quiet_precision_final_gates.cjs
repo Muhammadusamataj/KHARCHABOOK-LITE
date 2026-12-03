@@ -253,7 +253,17 @@ async function receiptRecoveryGate(page) {
   console.log('PASS Gate D: viewer removal → Recently Deleted UI restore; same attachment ID, original entry/voucher/timestamp/totals, original SHA-256, preview and downloaded original verified');
   return { ledger, before: before.data, after: after.data, originalHash };
 }
+const newerVersion = (a, b) => {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+};
 async function updateGate(page) {
+  // Version-aware gate: the published feed decides. A release newer than this build must be offered,
+  // downloaded and verified; when the feed has nothing newer, "up to date" is the only correct answer
+  // (an older release must never be offered). The old fixture waited for 2.6.8, which 2.8.1 rightly
+  // ignored, so the gate failed for the right reason and could not be trusted either way.
+  const appVersion = (await api('info')).data.version;
   await page.goto(base + '/?view=settings&section=updates');
   const saveFeed = async url => {
     await page.locator('#upUrl').click(); await page.locator('#nmIn').fill(url);
@@ -263,25 +273,32 @@ async function updateGate(page) {
   assert((await api('updates')).data.config.url === sourceFeed, 'valid signed HTTPS repository should persist');
   const check = page.waitForResponse(r => r.url().includes('/api/updates/check') && r.request().method() === 'POST');
   await page.locator('#upCheck').click(); assert((await check).ok());
-  await page.getByText(/KharchaBook 2\.6\.8 is available/).waitFor({ timeout: 60000 });
-  const available = (await api('updates')).data.status.release;
-  assert.equal(available.version, '2.6.8');
-  const dl = page.waitForResponse(r => r.url().includes('/api/updates/download') && r.request().method() === 'POST');
-  await page.locator('#upDl').click(); assert((await dl).ok());
-  await page.locator('#upInstall').waitFor({ timeout: 60000 });
-  await page.getByText('2.6.8 is ready to install', { exact: true }).waitFor();
-  const staged = path.join(home, 'Updates', available.installer);
-  assert(fs.existsSync(staged)); const downloaded = fs.readFileSync(staged);
-  assert.equal(downloaded.length, available.size); assert.equal(crypto.createHash('sha256').update(downloaded).digest('hex'), available.sha256);
-  let installRequests = 0;
-  await page.route('**/api/updates/install', async route => { installRequests++; await route.continue(); });
-  await page.locator('#upInstall').click();
-  await page.getByRole('heading', { name: 'Install KharchaBook 2.6.8?' }).waitFor();
-  await page.getByRole('button', { name: 'Not Now', exact: true }).click();
-  await page.locator('#inGo').waitFor({ state: 'detached' });
-  assert.equal(installRequests, 0, 'Cancel must not call install or execute the downloaded installer');
-  assert.equal((await api('info')).data.version, '2.6.7', 'cancel must keep test app version unchanged');
-  console.log('PASS Gate B signed update: valid hosted HTTPS feed saved; actual publisher-signed 2.6.8 installer downloaded and SHA-256/size verified; install confirmation opened and Not Now canceled without invoking install');
+  const status = (await api('updates')).data.status;
+  const available = status.release;
+  if (!available || !newerVersion(available.version, appVersion)) {
+    assert.equal(status.state, 'uptodate', 'a feed without a newer release must never offer one');
+    await page.getByText('KharchaBook is up to date', { exact: true }).waitFor({ timeout: 60000 });
+    console.log('PASS Gate B up-to-date: packaged ' + appVersion + ' accepted the published signed feed and refused every release older than itself');
+  } else {
+    assert.equal(status.state, 'available', 'a newer signed release should be offered');
+    await page.getByText(new RegExp('KharchaBook ' + available.version.replace(/\./g, '\\.') + ' is available')).waitFor({ timeout: 60000 });
+    const dl = page.waitForResponse(r => r.url().includes('/api/updates/download') && r.request().method() === 'POST');
+    await page.locator('#upDl').click(); assert((await dl).ok());
+    await page.locator('#upInstall').waitFor({ timeout: 60000 });
+    await page.getByText(available.version + ' is ready to install', { exact: true }).waitFor();
+    const staged = path.join(home, 'Updates', available.installer);
+    assert(fs.existsSync(staged)); const downloaded = fs.readFileSync(staged);
+    assert.equal(downloaded.length, available.size); assert.equal(crypto.createHash('sha256').update(downloaded).digest('hex'), available.sha256);
+    let installRequests = 0;
+    await page.route('**/api/updates/install', async route => { installRequests++; await route.continue(); });
+    await page.locator('#upInstall').click();
+    await page.getByRole('heading', { name: 'Install KharchaBook ' + available.version + '?' }).waitFor();
+    await page.getByRole('button', { name: 'Not Now', exact: true }).click();
+    await page.locator('#inGo').waitFor({ state: 'detached' });
+    assert.equal(installRequests, 0, 'Cancel must not call install or execute the downloaded installer');
+    assert.equal((await api('info')).data.version, appVersion, 'cancel must keep the running app version unchanged');
+    console.log('PASS Gate B signed update: valid hosted HTTPS feed saved; publisher-signed ' + available.version + ' installer downloaded and SHA-256/size verified; install confirmation opened and Not Now canceled without invoking install');
+  }
 
   await saveFeed('https://github.com/Muhammadusamataj/KharchaBook-Lite-QA-Does-Not-Exist');
   const bad = page.waitForResponse(r => r.url().includes('/api/updates/check') && r.request().method() === 'POST');
@@ -322,7 +339,7 @@ async function run() {
       await page.locator('#upCheck').click(); assert((await check).ok());
       await page.getByText('KharchaBook is up to date', { exact: true }).waitFor({ timeout: 60000 });
       assert.equal((await api('updates')).data.status.state, 'uptodate');
-      console.log('PASS Gate B up-to-date: packaged 2.6.8 accepted the published signed feed and reported no newer stable release');
+      console.log('PASS Gate B up-to-date: packaged ' + (await api('info')).data.version + ' accepted the published signed feed and reported no newer stable release');
       assert.deepEqual(jsErrors, []); return;
     }
     const phone = await phoneGate(page);

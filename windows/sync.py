@@ -253,7 +253,8 @@ class Engine:
     pub=private.public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
     ident=secrets.token_hex(16)
     pin['request']={'id':ident,'commit':commit,'private':private,'public':pub,'until':time.monotonic()+12}
-    return {'id':ident,'public':b64e(pub),'server_id':self.server_id()}
+    # confirm=1: this computer proves it holds the PIN-derived key before the phone sends its key (Android 1.0.18, audit H1)
+    return {'id':ident,'public':b64e(pub),'server_id':self.server_id(),'confirm':1}
    if not r or env.get('id')!=r['id']:raise SyncError('pin_closed',403)
    if op=='reveal' and not r.get('match') and r['until']>time.monotonic():
     phone=b64d(env.get('public'))
@@ -266,8 +267,20 @@ class Engine:
     material=HKDF(algorithm=hashes.SHA256(),length=36,salt=pin['code'].encode(),info=context).derive(shared)
     r['key']=material[:32];r['match']=f'{int.from_bytes(material[32:],"big") % 100_000_000:08d}'
     return {'waiting':True}
+   if op=='confirm' and r.get('match'):
+    # The phone commits to SHA-256 of its sealed finish request first; the commitment is fixed for this request.
+    commit=b64d(env.get('commit'))
+    if len(commit)!=32:raise SyncError('bad_request')
+    if r.get('finish_commit') is None:r['finish_commit']=commit
+    elif not hmac.compare_digest(r['finish_commit'],commit):pin['request']=None;pin['attempts']=PIN_ATTEMPTS;raise SyncError('pin_closed',403)
+    if not r.get('approved'):return {'waiting':True}
+    proof=hmac.new(r['key'],b'kb-pin-v1|pc-confirm|'+r['id'].encode()+b'|'+b64e(commit).encode(),hashlib.sha256).digest()
+    return {'proof':b64e(proof)}
    if op=='finish' and r.get('match'):
     if not r.get('approved'):return {'waiting':True}
+    if r.get('finish_commit') is not None:
+     sent=hashlib.sha256((str(env.get('n'))+'|'+str(env.get('c'))).encode()).digest()
+     if not hmac.compare_digest(sent,r['finish_commit']):pin['request']=None;pin['attempts']=PIN_ATTEMPTS;raise SyncError('pin_closed',403)
     return self._pair(env,key=r['key'])
    raise SyncError('pin_closed',403)
  def _pair(self,env,key=None):
@@ -629,6 +642,7 @@ class Engine:
   if size<=0 or size>attachments.MAX_BYTES:return {'status':'failed','att_id':aid,'error':f'This file is too large. The limit is {attachments.MAX_BYTES//1048576} MB.'}
   if total<1 or total>200 or idx<0 or idx>=total:raise SyncError('bad_request')
   with self.connect() as c:
+   ensure(c)   # receipt ownership is read from sync_ops, absent on a never-synced database
    a=c.execute('SELECT * FROM attachments WHERE id=?',(aid,)).fetchone()
    if a:
     if a['sha256']==sha and a['expense_id']==eid:
@@ -639,6 +653,10 @@ class Engine:
      return {'status':'conflict','att_id':aid,'error':'The existing receipt was removed or its original file is damaged.'}
     return {'status':'conflict','att_id':aid,'error':'A different receipt already uses this identity.'}
    if not store.get_expense(c,eid):return {'status':'conflict','att_id':aid,'error':'The entry for this receipt is not on the computer.','reason':'expense_missing'}
+   # H3: a phone attaches receipts only to an entry it recorded (accepted create, not a replayed or refused one)
+   # or one it was allowed to edit (accepted register edit). A refused operation naming a PC entry is no ownership.
+   owner=c.execute("SELECT 1 FROM sync_ops WHERE device_id=? AND entity_id=? AND json_extract(result,'$.status')='ok' AND ((kind='create' AND coalesce(json_extract(result,'$.already'),0)=0) OR kind IN ('edit','edit_register'))",(dev['id'],eid)).fetchone()
+   if not owner:return {'status':'conflict','att_id':aid,'error':'This receipt can only be attached to an entry recorded on this phone.','reason':'not_owner'}
   root=spool or self.work.parent/'Direct Receipt Staging'
   d=root/dev['id']/aid
   metadata={'sha256':sha,'expense_id':eid,'size':size,'total':total}
@@ -654,7 +672,7 @@ class Engine:
   used=sum(p.stat().st_size for p in d.glob('[0-9][0-9][0-9][0-9]'))
   if used-existing+len(data)>size:raise SyncError('bad_request')
   if shutil.disk_usage(self.work.parent).free<2*size+50_000_000:
-   return {'status':'failed','att_id':aid,'error':'Not enough Windows disk space. Pending receipt data was retained.'}
+   return {'status':'failed','att_id':aid,'error':'Not enough Windows disk space. Pending receipt data was retained.','reason':'disk_space','retry':True}
   d.mkdir(parents=True,exist_ok=True)
   if not manifest.exists():
    pending=manifest.with_suffix('.tmp')
@@ -670,7 +688,7 @@ class Engine:
    for i in range(total):f.write((d/f'{i:04d}').read_bytes())
   try:
    if whole.stat().st_size!=size or attachments.sha256_file(whole)!=sha:
-    return {'status':'failed','att_id':aid,'error':'The receipt did not arrive intact. It will be sent again.','reason':'hash_mismatch'}
+    return {'status':'failed','att_id':aid,'error':'The receipt did not arrive intact. It will be sent again.','reason':'hash_mismatch','retry':True}
    try:info=attachments.validate(whole,str(b.get('name') or ''))
    except Exception as e:return {'status':'conflict','att_id':aid,'error':str(e),'reason':'rejected'}
    with self.connect() as c:

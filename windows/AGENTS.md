@@ -45,7 +45,7 @@ The owner's latest consolidated instruction authorizes six sequential phases on 
 
 ## Android companion (approved 2026-11-12)
 
-The owner approved a KharchaBook Lite Android app with offline entry and LAN sync. This overrides the earlier "Android/offline sync excluded" notes for the `feature/android-sync` branch only. Tailscale/internet sync, cloud services and background sync remain excluded. Rules: the PC stays authoritative; the phone only adds entries and receipts; no separate phone voucher series; nothing is renumbered; do not start the Android emulator. Read `sync.py` and the 2.6.0 section of `docs/QUALITY_TRACKER.md` before touching sync.
+The owner approved a KharchaBook Lite Android app with offline entry and LAN sync. This overrides the earlier "Android/offline sync excluded" notes for the `feature/android-sync` branch only. Tailscale/internet sync, cloud services and background sync remain excluded. Rules: the PC stays authoritative; the phone adds entries; it edits only its own entries (`edit`), or register entries (`edit_register`) while Windows Phone Access allows register edits for that phone; receipts only on entries this phone created, or entries it has an accepted edit/edit_register on (enforced in `sync.py` `_edit`, `_assign` and `_receive_blob`); it never deletes PC data; no separate phone voucher series; nothing is renumbered; do not start the Android emulator. Read `sync.py` and the 2.6.0 section of `docs/QUALITY_TRACKER.md` before touching sync.
 
 ## Current handoff
 
