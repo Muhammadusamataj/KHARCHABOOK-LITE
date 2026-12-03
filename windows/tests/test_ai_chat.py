@@ -93,7 +93,7 @@ class Answers(unittest.TestCase):
         self.c = self.e.app.connection().__enter__(); self.addCleanup(self.c.close)
 
     def test_without_a_model_the_builtin_guide_answers_once_and_instantly(self):
-        chat = ai_chat.Chat(manager=type('M', (), {'_get': lambda s: {}, 'engine_path': lambda s: None, 'model_path': lambda s, i: None})(), engine=FakeEngine())
+        chat = ai_chat.Chat(manager=type('M', (), {'_get': lambda s: {}, 'server_in_use': lambda s: None, 'engine_path': lambda s: None, 'model_path': lambda s, i: None})(), engine=FakeEngine())
         self.assertEqual(chat.ask(self.c, 'steel november'), {'route': 'data'}, 'data questions: no guide, no model')
         a = chat.ask(self.c, 'advance kaise likhun')
         self.assertEqual((a['route'], a['state'], a['model'], a['topic']), ('guide', 'done', None, 'advance'))

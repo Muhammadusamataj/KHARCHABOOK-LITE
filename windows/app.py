@@ -1774,12 +1774,15 @@ class Handler(BaseHTTPRequestHandler):
    if act=='ask':
     with connection() as c:return self.send(200,CHAT.ask(c,d.get('q'),bool(d.get('force')),d.get('model') is not False))
    if act=='stop':CHAT.stop(d.get('id'));return self.send(200,{'ok':True})
+   if act=='server-models':return self.send(200,AI.server_models(d.get('url')))   # the owner's own AI server (ai_server.py)
    if act in('folder','delete'):CHAT.engine.stop()   # never keep a model open while its folder or file changes
    if act=='folder':AI.choose_folder(d.get('path'),d.get('mode') or 'new')
    elif act=='download':AI.download(str(d.get('id') or ''))
    elif act=='cancel':AI.cancel()
    elif act=='delete':AI.delete(str(d.get('id') or ''))
    elif act=='speed':AI.speed_test(str(d.get('id') or ''))
+   elif act=='server-use':AI.server_use(d.get('url'),d.get('model'))
+   elif act=='server-off':AI.server_off()
    else:return False
    return self.send(200,AI.status())
   if p=='/api/updates/download':

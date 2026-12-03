@@ -28,7 +28,7 @@ async function viewSettings(r){
     general: 'Appearance and everyday entry preferences.',
     categories: 'Keep expense categories clear and consistent.',
     assist: 'Suggestions while you enter expenses. Nothing is saved or changed for you.',
-    ai: 'An optional AI on this PC that explains how KharchaBook works. Your figures always come from the app.',
+    ai: 'An optional AI on this PC, or on your own AI server, that explains how KharchaBook works. Your figures always come from the app.',
     backup: 'Protect your books and manage recovery options.',
     phone: 'Manage companion access and trusted connections.',
     branding: 'Control how your reports are presented.',
@@ -593,7 +593,7 @@ SECTION.ai = {
       `${x.model ? esc(x.model) + ' · ' : ''}${size(x.size)} · ${esc(x.license)} · <span data-ai-state="${esc(x.id)}">${esc(stateText(x))}</span>${x.min_ram_gb && hw.ram_total / 1073741824 + 0.5 < x.min_ram_gb ? ` · <span class="ai-warn">needs ${x.min_ram_gb} GB memory</span>` : ''}${x.about ? `<br><span class="faint">${esc(x.about)}</span>` : ''}`,
       `<span class="actions">${action(x)}</span>`);
     const sp = d.speed || {};
-    return group('This PC',
+    return SECTION.ai.serverHtml(d, busy) + group('This PC',
         srow('Memory', `${gb(hw.ram_total)} GB (${gb(hw.ram_free)} GB free right now)`) +
         srow('Processor', `${hw.threads} threads`) +
         srow('Recommended for this PC', esc(recName))) +
@@ -609,8 +609,26 @@ SECTION.ai = {
       (sp.model ? group('Speed test', srow(`${esc((models.find(m => m.id === sp.model) || {}).name || sp.model)}: ${esc(String(sp.tps))} words/sec`,
         sp.ok ? 'Fast enough on this PC. This model will be used for AI answers.' : `Too slow on this PC. ${sp.suggest === 'basic' ? 'Keep AI answers off; smart help still works.' : 'Try the ' + esc((models.find(m => m.id === sp.suggest) || {}).name || sp.suggest) + ' model.'}`)) : '');
   },
+  // The owner's own AI server (Ollama over Tailscale, 2026-12-04). Its address is checked as private on the PC side.
+  serverHtml(d, busy){
+    const A = SECTION.ai, srv = d.server || {}, ss = srv.speed || {};
+    const found = A.found && A.found.models || [];
+    const opts = found.length ? found : (srv.model ? [srv.model] : []);
+    const pick = opts.includes(srv.model) ? srv.model : opts[0];
+    const url = A.draftUrl != null ? A.draftUrl : (srv.url || '');
+    const state = srv.on ? `In use: ${esc(srv.model)} · ${esc(String(ss.tps))} words/sec${ss.first_s >= 1 ? ` · first word after ${esc(String(ss.first_s))} s` : ''}`
+      : ss.ok === false ? `<span class="ai-warn">Too slow (${esc(String(ss.tps))} words/sec), so it is not used. Try a smaller model on that computer.</span>`
+      : 'Off. Click Test and use to turn it on again.';
+    return group('Your own AI server (optional)',
+      `<div class="settings-row col"><div class="field" style="width:100%"><label for="aiSrvUrl">Server address</label>
+        <div class="pass-row"><input class="input" id="aiSrvUrl" autocomplete="off" spellcheck="false" maxlength="200" placeholder="computer-name:11434 or 100.x.x.x:11434" value="${esc(url)}"><button class="btn" id="aiSrvFind" ${busy ? 'disabled' : ''}>Find models</button></div></div>
+        <div class="field" style="width:100%"><label for="aiSrvModel">Model</label>
+        <div class="pass-row"><select class="input" id="aiSrvModel" ${opts.length ? '' : 'disabled'}>${opts.length ? opts.map(m => `<option value="${esc(m)}" ${m === pick ? 'selected' : ''}>${esc(m)}</option>`).join('') : '<option value="">Click Find models first</option>'}</select><button class="btn primary" id="aiSrvUse" ${busy || !opts.length ? 'disabled' : ''}>Test and use</button></div></div></div>` +
+      (srv.url ? srow(esc(srv.url), state, srv.on ? `<span class="actions"><button class="btn sm" id="aiSrvOff" ${busy ? 'disabled' : ''}>Stop using</button></span>` : '', 'aiSrvState') : ''),
+      'Ollama on another computer in your Tailscale network, or on this PC. While it is in use it answers instead of a model on this PC. Only your question and the help note are sent to it, never your entries or amounts. Only addresses on this PC, your own network or Tailscale are accepted.');
+  },
   statusHtml(d){
-    const j = d.job || {}, what = {download: 'Downloading', check: 'Checking files', move: 'Moving models', speed: 'Testing speed'}[j.kind] || 'Working';
+    const j = d.job || {}, what = {download: 'Downloading', check: 'Checking files', move: 'Moving models', speed: 'Testing speed', server: 'Testing your AI server'}[j.kind] || 'Working';
     const name = (d.items.find(x => x.id === j.id) || {}).name || '';
     if (j.state === 'running') {
       const pct = j.total ? Math.min(100, Math.floor(j.done * 100 / j.total)) : 0;
@@ -618,6 +636,7 @@ SECTION.ai = {
     }
     if (j.state === 'error') return `<div class="ai-job err"><span>${esc(j.error || 'Something went wrong.')}</span></div>`;
     if (j.state === 'stopped') return '<div class="ai-job"><span>Stopped. Downloads continue from where they stopped when you click Resume.</span></div>';
+    if (d.server && d.server.on) return `<div class="ai-job" data-ai-next="ask"><span>Ready. Your AI server (${esc(d.server.model)}) answers questions like “advance kaise likhun” in the Ask box.</span></div>`;
     const eng = d.items.find(x => x.kind === 'engine'), ready = d.items.filter(x => x.kind === 'model' && x.state === 'ready'), sp = d.speed || {};
     if (ready.length && eng && eng.state !== 'ready') return `<div class="ai-job" data-ai-next="engine"><span>One more step: download the AI engine (${size(eng.size)}) above. The ${esc(ready[0].name)} model needs it to answer.</span></div>`;
     if (ready.length && !sp.model) return `<div class="ai-job" data-ai-next="speed"><span>Next: click Test speed on the ${esc(ready[0].name)} model. AI answers start after a speed test passes.</span></div>`;
@@ -653,6 +672,16 @@ SECTION.ai = {
     });
     $$('[data-ai-del]').forEach(b => b.onclick = () => { const x = d.items.find(i => i.id === b.dataset.aiDel); if (confirm(`Delete ${x.name} (${size(x.size)}) from ${d.folder}? You would need to download it again to use it.`)) post('delete', {id: x.id}); });
     $$('[data-ai-speed]').forEach(b => b.onclick = () => post('speed', {id: b.dataset.aiSpeed}));
+    const urlIn = $('#aiSrvUrl'), find = $('#aiSrvFind');
+    urlIn.oninput = () => { A.draftUrl = urlIn.value; };
+    urlIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); find.click(); } };
+    find.onclick = async () => {
+      find.disabled = true; find.textContent = 'Finding…';
+      try { A.found = await api('ai/server-models', {method: 'POST', body: JSON.stringify({url: urlIn.value})}); A.draftUrl = A.found.url; await render(); }
+      catch(e){ toast({text: e.message, err: true}); find.disabled = false; find.textContent = 'Find models'; }
+    };
+    $('#aiSrvUse').onclick = () => post('server-use', {url: urlIn.value, model: $('#aiSrvModel').value});
+    const off = $('#aiSrvOff'); if (off) off.onclick = () => post('server-off');
     $('#aiStatus').addEventListener('click', e => { if (e.target.closest('[data-ai-stop]')) post('cancel'); });
     $$('.settings-group [data-ai-stop]').forEach(b => b.onclick = () => post('cancel'));
     if (d.job.state === 'running') A.poll();

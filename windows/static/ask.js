@@ -17,11 +17,12 @@ function paintAi(out, a) {
   const live = a.state === 'starting' || a.state === 'writing';
   const useModel = !!a.model && !(a.state === 'error' && !a.text);
   const body = useModel ? (a.text || '') : a.guide;
-  const head = useModel ? 'AI guide · on this PC' : 'Accounting guide';
-  const note = a.state === 'starting' ? '<p class="faint ask-ai-note">Starting the AI on this PC… the first answer can take a few seconds.</p>'
-    : a.state === 'error' ? `<p class="faint ask-ai-note">The AI could not answer (${esc(a.error || 'engine problem')}). The built-in guide is shown instead.</p>`
+  const server = a.source === 'server';
+  const head = useModel ? (server ? 'AI guide · your AI server' : 'AI guide · on this PC') : 'Accounting guide';
+  const note = a.state === 'starting' ? `<p class="faint ask-ai-note">${server ? 'Asking your AI server…' : 'Starting the AI on this PC…'} the first answer can take a few seconds.</p>`
+    : a.state === 'error' ? `<p class="faint ask-ai-note">The AI could not answer (${esc(a.error || 'engine problem')})${/[.?!]$/.test(a.error || '') ? '' : '.'} The built-in guide is shown instead.</p>`
     : a.state === 'stopped' ? '<p class="faint ask-ai-note">Stopped.</p>'
-    : !a.model && a.ai_available ? '<p class="faint ask-ai-note">Press Enter for a fuller answer from the AI on this PC.</p>' : '';
+    : !a.model && a.ai_available ? `<p class="faint ask-ai-note">Press Enter for a fuller answer from ${a.ai_source === 'server' ? 'your AI server' : 'the AI on this PC'}.</p>` : '';
   out.innerHTML = `<div class="ask-ai" data-ai-answer="${esc(a.id)}"><div class="ask-ai-head"><b>${head}</b>${live ? '<button type="button" class="btn sm" data-ai-stop>Stop</button>' : ''}</div>
     <div class="ask-ai-text">${esc(body).replace(/\n/g, '<br>')}${live ? '<span class="ask-caret" aria-hidden="true"></span>' : ''}</div>
     ${a.removed ? '<p class="faint ask-ai-note">Some amounts were left out because they did not come from your entries. For exact totals, ask about the item (e.g. “steel november”).</p>' : ''}

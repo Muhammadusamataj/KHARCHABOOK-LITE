@@ -11,9 +11,11 @@ Rules (from the owner's earlier AI app, which answered twice, slowly, and invent
     An answer in another script, or one that repeats itself, is stopped and the built-in guide is shown instead.
     The model never changes an entry.
   * The engine starts only when needed and stops after a few idle minutes to free memory.
+  * The owner's own AI server (Ollama over Tailscale, 2026-12-04, see ai_server.py), when set up and tested, answers
+    instead of the PC's model, under the same rules; only the question and the help note are sent to it.
 """
 import json, re, socket, subprocess, threading, time, urllib.request, uuid, os
-import ai_models
+import ai_models, ai_server
 from pathlib import Path
 
 IDLE_STOP = 10 * 60
@@ -250,12 +252,17 @@ def stream_chat(base, messages, stop, on_text, max_tokens=220):
 
 class Chat:
     """One answer at a time: a new question stops the previous one, so the screen never shows two answers."""
-    def __init__(self, manager, engine=None, streamer=None):
+    def __init__(self, manager, engine=None, streamer=None, server_streamer=None):
         self.m, self.engine, self.streamer = manager, engine or Engine(), streamer or stream_chat
+        self.server_streamer = server_streamer or ai_server.stream_chat
         self.cur = None
         self.lock = threading.Lock()
 
     def model_ready(self):
+        """('server', base, model) for the owner's tested AI server, (exe, model, id) for the PC's model, or None."""
+        srv = self.m.server_in_use()
+        if srv:
+            return ('server',) + tuple(srv)
         a = self.m._get() or {}
         active = a.get('active')
         if not active or not (a.get('speed') or {}).get('ok'):
@@ -272,12 +279,15 @@ class Chat:
             return {'route': 'data'}                         # Ask answers this exactly; the model stays silent
         topic, text = guide_answer(q)
         ready = self.model_ready() if use_model else None
-        available = bool(self.model_ready()) if not use_model else bool(ready)
+        probe = ready if use_model else self.model_ready()
+        available = bool(probe)
+        kind = lambda x: ('server' if x[0] == 'server' else 'pc') if x else None
         with self.lock:
             if self.cur:
                 self.cur['stop'].set()                        # the newer question replaces the older answer
             ans = {'id': uuid.uuid4().hex, 'route': 'guide', 'question': q, 'topic': topic, 'guide': text, 'state': 'done' if not ready else 'starting',
-                   'text': '', 'removed': 0, 'model': ready[2] if ready else None, 'ai_available': available, 'stop': threading.Event(), 'started': time.time()}
+                   'text': '', 'removed': 0, 'model': ready[2] if ready else None, 'ai_available': available,
+                   'source': kind(ready), 'ai_source': kind(probe), 'stop': threading.Event(), 'started': time.time()}
             self.cur = ans
         out = self.public(ans)                                # the first answer the screen sees, taken before work starts
         if ready:
@@ -285,11 +295,14 @@ class Chat:
         return out
 
     def _run(self, ans, ready):
-        exe, model, _ = ready
+        exe, model, name = ready
+        server = exe == 'server'
         allowed = figures(ans['question'])   # amounts the user typed
         unclear, enough = threading.Event(), threading.Event()
         try:
-            base = self.engine.ensure(exe, model)
+            # For the server, `model` holds its address and `name` the model. The address is checked again before
+            # every answer (still private, still reachable).
+            base = ai_server.ready(model) if server else self.engine.ensure(exe, model)
             if ans['stop'].is_set():
                 ans['state'] = 'stopped'; return
             ans['state'] = 'writing'
@@ -307,7 +320,10 @@ class Chat:
                     enough.set(); joined = short
                 ans['text'], ans['removed'] = check_figures(joined, allowed)
                 self.engine.last = time.time()
-            self.streamer(base, msgs, _Either(ans['stop'], unclear, enough), on)
+            if server:
+                self.server_streamer(base, msgs, _Either(ans['stop'], unclear, enough), on, model=name)
+            else:
+                self.streamer(base, msgs, _Either(ans['stop'], unclear, enough), on)
             if unclear.is_set():
                 ans['state'], ans['error'], ans['text'] = 'error', 'its answer was not clear', ''
             else:
@@ -330,4 +346,4 @@ class Chat:
 
     @staticmethod
     def public(a):
-        return {k: a.get(k) for k in ('id', 'route', 'question', 'topic', 'guide', 'state', 'text', 'removed', 'model', 'error', 'ai_available')} | {'ms': int((time.time() - a['started']) * 1000)}
+        return {k: a.get(k) for k in ('id', 'route', 'question', 'topic', 'guide', 'state', 'text', 'removed', 'model', 'error', 'ai_available', 'source', 'ai_source')} | {'ms': int((time.time() - a['started']) * 1000)}
