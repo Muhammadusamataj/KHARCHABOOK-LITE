@@ -155,6 +155,7 @@ class Engine:
   self.get=get;self.update=update;self.connect=connect;self.work=Path(work);self.version=version
   self.protect=protect or (lambda t:'plain:'+t);self.unprotect=unprotect or (lambda b:b.split(':',1)[1])
   self.log=log or (lambda m:None);self.lock=threading.RLock();self.pairing=None;self.last_pair=None;self.fails={}
+  self.ai=None   # set by the app: (act, body) -> guide answer for ai_ask/ai_answer/ai_stop (2026-12-04); None = not offered
  # ---- settings
  def cfg(self):return self.get().get('sync') or {}
  def server_id(self):
@@ -355,7 +356,17 @@ class Engine:
   if route=='sb_entry':return self._shared_bill_entry(b)
   if route=='sb_preview':return self._shared_bill_preview(b)
   if route=='sb_add':return self._shared_bill_add(dev,b)
+  if route in('ai_ask','ai_answer','ai_stop') and self.ai:return self._ai(route[3:],b)
   raise SyncError('unknown_route')
+ def _ai(self,act,b):
+  # Additive, authenticated, read-only (2026-12-04): a phone's how-to question gets the same guide answer as the
+  # computer's Ask box, from the AI the computer uses (its own model or the owner's AI server). Nothing is written.
+  # ai_ask returns at once; the phone polls ai_answer. Old phones never call these; older Windows: unknown_route.
+  if act=='ask':
+   q=str(b.get('q') or '').strip()
+   if not q:raise SyncError('invalid',400,'Type a question.')
+   b={'q':q[:500],'force':bool(b.get('force'))}
+  return self.ai(act,b)
  def _insights_snapshot(self,b):
   # Additive, authenticated, read-only. Old phones never call it; old Windows returns unknown_route.
   view=str(b.get('view') or '')

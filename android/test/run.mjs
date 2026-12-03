@@ -87,6 +87,17 @@ test('nothing on the wire is readable', async () => {
   net.seen = []; assert.equal((await sync()).ok, true);
   const wire = net.seen.join(''); assert.ok(wire.length > 500); assert.ok(!wire.includes('SECRET-MARKER') && !wire.includes('NOTE-MARKER') && !wire.includes('4321') && !wire.includes('Home'));
 });
+test('Ask the guide: the computer answers how-to questions over the sealed channel (1.0.19 + Windows 2.8.4)', async () => {
+  net.seen = [];
+  const a = await engine.aiAsk('advance kaise likhun');
+  assert.equal(a.route, 'guide'); assert.equal(a.state, 'done', 'no AI set up on the computer: the built-in guide answers at once');
+  assert.equal(a.model, null); assert.equal(a.topic, 'advance'); assert.match(a.guide, /Contractor Agreements/);
+  assert.deepEqual(await engine.aiAsk('steel november'), { route: 'data' }, 'amount questions are not answered by the guide');
+  const wire = net.seen.join(''); assert.ok(!/advance kaise|steel november|Contractor Agreements/.test(wire), 'questions and answers are sealed');
+  assert.equal((await engine.aiAnswer(a.id)).state, 'done');
+  assert.deepEqual(await engine.aiStop(a.id), { ok: true });
+  await assert.rejects(engine.aiAsk('   '), /Type a question/);
+});
 test('optional note reaches the computer and stays searchable on the phone', async () => {
   const row = (await pcLedger(home)).items.find(x => x.description === 'SECRET-MARKER groceries');
   assert.equal(row.note, 'NOTE-MARKER private\nmemo');

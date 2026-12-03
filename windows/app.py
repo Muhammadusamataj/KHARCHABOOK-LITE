@@ -168,6 +168,17 @@ UPD={'state':'idle','error':None,'release':None,'progress':0,'staged':None,'chec
 # AI model manager (Phase B): folder chosen once and kept in settings; downloads only when the owner clicks.
 AI=ai_models.Manager(lambda:load_settings().get('ai') or {},lambda fn:update_settings(lambda s:fn(s.setdefault('ai',{}))),lambda m:log(m))
 CHAT=ai_chat.Chat(AI)   # Phase C: one answer at a time; engine starts on demand, stops when idle and on exit
+PHONE_CHAT=ai_chat.Chat(AI,engine=CHAT.engine)   # phones' questions (sync route ai_ask); same engine, own answer slot
+PHONE_AI_KEYS=('id','route','topic','guide','state','text','removed','model','error','source','ai_available','ai_source')
+def phone_ai(act,b):
+ """A paired phone's guide question (sync routes ai_ask / ai_answer / ai_stop). Each call returns at once; the
+ phone asks again for the growing answer, so its other sealed requests are never held up. Only the question and
+ the help note go to the AI, exactly as on this computer; nothing in the books changes."""
+ if act=='ask':a=PHONE_CHAT.ask(None,str(b.get('q') or ''),bool(b.get('force')))
+ elif act=='answer':a=PHONE_CHAT.get(str(b.get('id') or ''))
+ else:PHONE_CHAT.stop(str(b.get('id') or '') or None);return {'ok':True}
+ return {k:a.get(k) for k in PHONE_AI_KEYS if k in a}
+SYNC.ai=phone_ai
 import atexit;atexit.register(CHAT.engine.stop)
 
 def update_cfg():

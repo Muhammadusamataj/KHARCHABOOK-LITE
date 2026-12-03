@@ -246,5 +246,56 @@ class Answers(unittest.TestCase):
         self.assertEqual(self.e.app.load_settings()['ai']['server']['url'], o.base, 'saved in settings, survives restarts')
 
 
+class Phone(unittest.TestCase):
+    """A paired phone asks over the sealed sync channel (ai_ask / ai_answer / ai_stop) and gets the same guide answer."""
+    def setUp(self):
+        from test_sync import Phone as P
+        sys.modules.pop('sync', None)
+        self.e = Env('ai-phone'); self.addCleanup(self.e.close)
+        self.e.app.update_settings(lambda s: s.setdefault('lan', {}).update(enabled=True))
+        lid = self.e.post('/api/ledgers', {'name': 'Plot 883', 'type': 'plot', 'opening': 0})[1]['id']
+        add(self.e, lid, 'Steel 2 ton', 245000, date='2026-11-01', category='Material')
+        self.p = P(self.e); st, _ = self.p.pair(); self.assertEqual(st, 200)
+
+    def answer(self, a):
+        end = time.time() + 15
+        while a.get('state') in ('starting', 'writing') and time.time() < end:
+            time.sleep(0.1); st, a = self.p.call('ai_answer', {'id': a['id']}); self.assertEqual(st, 200)
+        return a
+
+    def test_without_ai_the_phone_gets_the_builtin_guide(self):
+        st, a = self.p.call('ai_ask', {'q': 'advance kaise likhun'})
+        self.assertEqual(st, 200)
+        self.assertEqual((a['route'], a['state'], a['model'], a['topic']), ('guide', 'done', None, 'advance'))
+        self.assertIn('Contractor Agreements', a['guide'])
+        self.assertEqual(self.p.call('ai_ask', {'q': 'steel november'})[1], {'route': 'data'})
+        self.assertEqual(self.p.call('ai_ask', {'q': '  '})[1]['error'], 'invalid')
+
+    def test_phone_question_uses_the_computers_ai_server_and_sends_no_entries(self):
+        o = FakeOllama(); self.addCleanup(o.close)
+        self.e.app.update_settings(lambda s: s.setdefault('ai', {}).update(server={'url': o.base, 'model': 'qwen2.5:7b', 'on': True, 'speed': {'ok': True, 'tps': 20}}))
+        st, a = self.p.call('ai_ask', {'q': 'advance kaise likhun'})
+        self.assertEqual((st, a['state'], a['source']), (200, 'starting', 'server'))
+        done = self.answer(a)
+        self.assertEqual(done['state'], 'done', done); self.assertIn('advance', done['text'].lower())
+        sent = json.dumps(o.bodies[-1])
+        for private in ('245000', 'Steel', 'Plot 883'):
+            self.assertNotIn(private, sent)
+        st, a = self.p.call('ai_ask', {'q': 'cash ya bank?'})
+        self.assertEqual(self.p.call('ai_stop', {'id': a['id']})[1], {'ok': True})
+        self.assertIn(self.answer(self.p.call('ai_answer', {'id': a['id']})[1])['state'], ('stopped', 'done'))
+
+    def test_a_question_on_the_computer_does_not_replace_the_phones_answer(self):
+        o = FakeOllama(delay=0.05); self.addCleanup(o.close)
+        self.e.app.update_settings(lambda s: s.setdefault('ai', {}).update(server={'url': o.base, 'model': 'qwen2.5:7b', 'on': True, 'speed': {'ok': True, 'tps': 20}}))
+        a = self.p.call('ai_ask', {'q': 'advance kaise likhun'})[1]
+        self.e.post('/api/ai/ask', {'q': 'cash ya bank?'})
+        self.assertEqual(self.answer(a)['state'], 'done')
+
+    def test_routes_are_not_offered_without_the_app_hook(self):
+        self.e.app.SYNC.ai = None
+        self.assertEqual(self.p.call('ai_ask', {'q': 'advance kaise likhun'})[1]['error'], 'unknown_route')
+
+
 if __name__ == '__main__':
     unittest.main()
