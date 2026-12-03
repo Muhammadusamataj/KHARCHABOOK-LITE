@@ -1,3 +1,8 @@
+## 2.8.3 (sequence 63) - Shorter phone browser sign-in
+
+- Phone browser access now signs a phone out after 7 days without use (was 30) and at least every 30 days after sign-in (was 90), because browser access is not encrypted on the Wi-Fi. Sign in again with the passcode. The Android app is not affected.
+- No data-format change (data format 14). Android 1.0.18 is unchanged.
+
 ## 2.8.2 (sequence 62) - Deep audit fixes, safer updates and editable stage costs
 
 - Version consistency is now tested: app.py, the installer metadata (version_info.txt, NSIS default) and the top CHANGELOG entry must agree. A mismatched build is refused before packaging and by `python tools/checks/check_all.py`.
