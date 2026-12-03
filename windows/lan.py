@@ -77,9 +77,9 @@ class Guard:
      self.update(f)
     return s
   return None
- IDLE_DAYS=30;MAX_DAYS=90
+ IDLE_DAYS=7;MAX_DAYS=30   # owner 2026-12-03: the session cookie travels over plain HTTP on the LAN, so keep it short
  def expired(self,s):
-  """Sessions end after 30 days without use, or 90 days after sign-in."""
+  """Sessions end after 7 days without use, or 30 days after sign-in."""
   try:
    now=datetime.datetime.now()
    return (now-datetime.datetime.fromisoformat(s['last_seen'])).days>=self.IDLE_DAYS or (now-datetime.datetime.fromisoformat(s['created'])).days>=self.MAX_DAYS

@@ -328,6 +328,7 @@ class T(unittest.TestCase):
   st,_,h=rq('POST','/api/login',{'passcode':'kharcha-2026','device':'Test phone'});self.assertEqual(st,200)
   ck=h['Set-Cookie'].split(';')[0];self.assertIn('HttpOnly',h['Set-Cookie']);self.assertIn('SameSite=Strict',h['Set-Cookie'])
   self.assertIn(f'Max-Age={e.app.GUARD.MAX_DAYS*86400}',h['Set-Cookie'],'cookie lifetime matches the server-side session limit')
+  self.assertEqual((e.app.GUARD.IDLE_DAYS,e.app.GUARD.MAX_DAYS),(7,30),'owner 2026-12-03: phone browser sessions end after 7 idle days or 30 days')
   self.assertEqual(rq('GET','/api/summary',cookie=ck)[0],200)
   real_summaries=e.app.store.ledger_summaries
   def boom(c):raise RuntimeError(r'C:\Users\secret\kharchabook.sqlite3: no such column ledgers.hidden')
