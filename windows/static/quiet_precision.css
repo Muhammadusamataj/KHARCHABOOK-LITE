@@ -1472,3 +1472,36 @@ td > .ac-empty p { margin:0; }
 .qp-settings-main .backup-hero .s { word-break:normal; overflow-wrap:anywhere; }
 /* Reports & Branding: the form wrapper sat outside the settings spacing, so "Statement header" touched its card. */
 .qp-settings-main #brForm { display:flex; flex-direction:column; gap:15px; }
+/* Payroll (UX review 2026-12-04): same table style as the other Accounts screens, editable rows,
+   full-width form fields on narrow screens, and each row as a labelled card on a phone. */
+.qp-payroll .pay-card { padding:14px; margin-top:12px; }
+.qp-payroll .pay-card:first-child { margin-top:0; }
+.qp-payroll .pay-card h3 { margin:0 0 10px; }
+.qp-payroll .pay-form { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+.qp-payroll .pay-form .field { flex:1 1 160px; min-width:0; margin:0; }
+.qp-payroll .pay-buttons { display:flex; gap:8px; }
+.qp-payroll .pay-note { margin:10px 0 0; }
+.qp-payroll .pay-table { display:block; overflow-x:auto; max-width:100%; }
+.qp-payroll .ac-table { min-width:0; width:100%; }
+.qp-payroll .ac-table td { height:auto; padding-top:10px; padding-bottom:10px; }
+.qp-payroll .ac-table td.r, .qp-payroll .ac-table th.r { white-space:nowrap; }
+.qp-payroll .pay-acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.qp-payroll .pay-acts .btn.sm, .qp-payroll td > .btn.sm { white-space:nowrap; }
+@media (max-width:640px){
+  .qp-payroll .pay-form .field, .qp-payroll .pay-buttons { flex-basis:100%; }
+  .qp-payroll .pay-buttons .btn { flex:1; }
+  .qp-payroll .ac-table { min-width:0; }
+  .qp-payroll .ac-table thead { display:none; }
+  .qp-payroll .ac-table, .qp-payroll .ac-table tbody, .qp-payroll .ac-table tr, .qp-payroll .ac-table td { display:block; width:100%; }
+  .qp-payroll .ac-table tr { padding:10px 0; border-top:1px solid var(--line); }
+  .qp-payroll .ac-table tr:first-child { border-top:0; }
+  .qp-payroll .ac-table td { display:flex; justify-content:space-between; gap:12px; height:auto; min-height:26px; padding:3px 0; border:0; text-align:right; white-space:normal; }
+  .qp-payroll .ac-table td[data-label]::before { content:attr(data-label); color:var(--text-3); text-align:left; }
+  .qp-payroll .ac-table td[data-label="Employee"] { display:block; text-align:left; }
+  .qp-payroll .ac-table td[data-label="Employee"]::before { display:none; }
+  .qp-payroll .ac-table td[colspan] { display:block; text-align:left; }
+  .qp-payroll .ac-table td:empty { display:none; }
+  .qp-payroll .ac-table td[data-label="Register"] { flex-wrap:wrap; }
+  .qp-payroll .ac-table td[data-label="Register"] > .pay-acts, .qp-payroll .ac-table td[data-label="Register"] > small { flex-basis:100%; justify-content:flex-end; text-align:right; }
+  .qp-payroll .pay-acts .btn.sm { min-height:44px; }
+}

@@ -1351,60 +1351,106 @@ async function payrollHtml(){
   if (!ledgers.some(l => l.id === lastRegister)) lastRegister = ledgers[0]?.id || '';
   const ledgerName = id => (ledgers.find(l => l.id === id) || {}).name || 'register';
   const fmt = n => 'Rs ' + Number(n||0).toLocaleString('en-PK', {maximumFractionDigits:2});
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const fmonth = m => { const [y, mo] = String(m||'').split('-'); return y && mo ? MON[+mo-1] + ' ' + y : esc(m||''); };
+  const KIND = {salary:'Salary due', payment:'Payment', advance:'Advance/Loan'};
+  const used = new Set((data.entries||[]).map(r => r.employee_id));
+  const thisMonth = K.today().slice(0,7);
   const rows = (data.employees||[]).map(e => `<tr>
-    <td>${esc(e.name)}<div class="muted">${esc(e.role||'')}</div></td>
-    <td class="num">${fmt(e.monthly_salary)}</td><td class="num">${fmt(e.salary_due)}</td>
-    <td class="num">${fmt(e.paid)}</td><td class="num">${fmt(e.advance)}</td>
-    <td class="num"><strong>${fmt(e.balance)}</strong></td>
-    <td><span class="pill ${e.active?'good':'warn'}">${e.active?'Active':'Inactive'}</span></td></tr>`).join('');
+    <td data-label="Employee"><b>${esc(e.name)}</b>${e.role?`<small>${esc(e.role)}</small>`:''}<div class="pay-acts"><button type="button" class="btn sm" data-pay-edit="${esc(e.id)}">Edit</button>
+      <button type="button" class="btn sm" data-pay-active="${esc(e.id)}">${e.active?'Mark inactive':'Mark active'}</button>
+      ${used.has(e.id)?'':`<button type="button" class="btn sm" data-pay-remove-emp="${esc(e.id)}">Remove</button>`}</div></td>
+    <td class="r" data-label="Monthly">${fmt(e.monthly_salary)}</td><td class="r" data-label="Salary due">${fmt(e.salary_due)}</td>
+    <td class="r" data-label="Paid">${fmt(e.paid)}</td><td class="r" data-label="Advance">${fmt(e.advance)}</td>
+    <td class="r" data-label="Balance"><strong>${fmt(e.balance)}</strong></td>
+    <td data-label="Status"><span class="pill ${e.active?'good':'warn'}">${e.active?'Active':'Inactive'}</span></td></tr>`).join('');
   const ents = (data.entries||[]).slice().reverse().slice(0,50).map(r => {
     const emp=(data.employees||[]).find(e=>e.id===r.employee_id);
     const where = r.register_entry_missing ? '<span class="pill warn">Register entry deleted</span>'
       : r.expense_id ? '<span class="pill good">In '+esc(ledgerName(r.ledger_id))+'</span>'
       : (r.kind === 'salary' ? '<span class="muted">Salary due only</span>' : '<span class="muted">Payroll only</span>');
-    return `<tr><td>${esc(r.date||'')}</td><td>${esc(emp?.name||r.employee_id)}</td><td>${esc(r.kind)}</td><td>${esc(r.month||'')}</td><td class="num">${fmt(r.amount)}</td><td>${esc(r.note||'')}</td><td>${where}</td></tr>`;
+    const act = r.expense_id ? '<small>Change it in the register</small>'
+      : `<div class="pay-acts"><button type="button" class="btn sm" data-pay-remove-entry="${esc(r.id)}">Remove</button></div>`;
+    return `<tr><td data-label="Date">${esc(K.fdate(r.date||''))}</td><td data-label="Employee">${esc(emp?.name||r.employee_id)}</td><td data-label="Type">${esc(KIND[r.kind]||r.kind)}</td><td data-label="Month">${fmonth(r.month)}</td><td class="r" data-label="Amount">${fmt(r.amount)}</td><td data-label="Note">${esc(r.note||'')}</td><td data-label="Register">${where}${act}</td></tr>`;
   }).join('');
-  return `<div class="card" style="padding:14px"><div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
-    <div class="field" style="min-width:180px"><label for="payName">Employee name</label><input class="input" id="payName"></div>
-    <div class="field" style="min-width:140px"><label for="payRole">Role</label><input class="input" id="payRole"></div>
-    <div class="field" style="min-width:140px"><label for="paySalary">Monthly salary</label><input class="input" id="paySalary" type="number" min="0" step="0.01"></div>
-    <button class="btn primary" id="payAddEmp">Add employee</button>
-  </div><div class="muted" style="margin-top:8px">Simple payroll only: monthly salary, payment, advance/loan deduction. No attendance, overtime, or tax. Salary due stays in payroll; a payment or advance can also be added to a register so cash and expense reports include it once.</div></div>
-  <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Add entry</h3><div class="row" style="gap:10px;align-items:end;flex-wrap:wrap">
-    <div class="field" style="min-width:180px"><label for="payEmp">Employee</label><select class="input" id="payEmp">${(data.employees||[]).map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
-    <div class="field" style="min-width:130px"><label for="payKind">Type</label><select class="input" id="payKind"><option value="salary">Salary due</option><option value="payment">Payment</option><option value="advance">Advance/Loan</option></select></div>
-    <div class="field" style="min-width:130px"><label for="payMonth">Month</label><input class="input" id="payMonth" type="month" value="${new Date().toISOString().slice(0,7)}"></div>
-    <div class="field" style="min-width:130px"><label for="payDate">Date</label><input class="input" id="payDate" type="date" value="${K.today()}"></div>
-    <div class="field" style="min-width:130px"><label for="payAmt">Amount</label><input class="input" id="payAmt" type="number" min="0" step="0.01"></div>
-    <div class="field" style="min-width:180px"><label for="payNote">Note</label><input class="input" id="payNote"></div>
-    <div class="field" id="payRegisterWrap" style="min-width:220px"><label><input type="checkbox" id="payPostRegister" checked> Also add to register</label>
+  return `<div class="qp-payroll"><div class="card pay-card"><h3 id="payFormTitle">Add employee</h3><div class="pay-form">
+    <div class="field"><label for="payName">Employee name</label><input class="input" id="payName"></div>
+    <div class="field"><label for="payRole">Role</label><input class="input" id="payRole"></div>
+    <div class="field"><label for="paySalary">Monthly salary</label><input class="input" id="paySalary" type="number" min="0" step="0.01"></div>
+    <div class="pay-buttons"><button class="btn primary" id="payAddEmp">Add employee</button><button type="button" class="btn" id="payCancelEdit" hidden>Cancel</button></div>
+  </div><p class="muted pay-note">Salary due stays in payroll. A payment or advance can also be added to a register, so cash and expense reports include it once.</p></div>
+  <div class="card pay-card"><h3>Add entry</h3><div class="pay-form">
+    <div class="field"><label for="payEmp">Employee</label><select class="input" id="payEmp">${(data.employees||[]).filter(e=>e.active).map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
+    <div class="field"><label for="payKind">Type</label><select class="input" id="payKind"><option value="salary">Salary due</option><option value="payment">Payment</option><option value="advance">Advance/Loan</option></select></div>
+    <div class="field"><label for="payMonth">Month</label><input class="input" id="payMonth" type="month" value="${thisMonth}"></div>
+    <div class="field"><label for="payDate">Date</label><input class="input" id="payDate" type="date" value="${K.today()}"></div>
+    <div class="field"><label for="payAmt">Amount</label><input class="input" id="payAmt" type="number" min="0" step="0.01"></div>
+    <div class="field"><label for="payNote">Note</label><input class="input" id="payNote"></div>
+    <div class="field" id="payRegisterWrap"><label><input type="checkbox" id="payPostRegister" checked> Also add to register</label>
       <select class="input" id="payRegister" aria-label="Register for this payment">${ledgers.map(l=>`<option value="${esc(l.id)}"${l.id===lastRegister?' selected':''}>${esc(l.name||'Register')}</option>`).join('')}</select></div>
-    <button class="btn primary" id="payAddEntry">Add entry</button>
+    <div class="pay-buttons"><button class="btn primary" id="payAddEntry">Add entry</button></div>
   </div></div>
-  <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Employees</h3><div class="table-wrap"><table class="table"><thead><tr><th>Employee</th><th class="num">Monthly</th><th class="num">Salary due</th><th class="num">Paid</th><th class="num">Advance</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="muted">No employees yet.</td></tr>'}</tbody></table></div></div>
-  <div class="card" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px">Recent entries</h3><div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Employee</th><th>Type</th><th>Month</th><th class="num">Amount</th><th>Note</th><th>Register</th></tr></thead><tbody>${ents||'<tr><td colspan="7" class="muted">No entries yet.</td></tr>'}</tbody></table></div></div>
+  <div class="card pay-card"><h3>Employees</h3><div class="pay-table"><table class="tbl ac-table" aria-label="Employees"><thead><tr><th>Employee</th><th class="r">Monthly</th><th class="r">Salary due</th><th class="r">Paid</th><th class="r">Advance</th><th class="r">Balance</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="muted">No employees yet.</td></tr>'}</tbody></table></div></div>
+  <div class="card pay-card"><h3>Recent entries</h3><div class="pay-table"><table class="tbl ac-table" aria-label="Recent payroll entries"><thead><tr><th>Date</th><th>Employee</th><th>Type</th><th>Month</th><th class="r">Amount</th><th>Note</th><th>Register</th></tr></thead><tbody>${ents||'<tr><td colspan="7" class="muted">No entries yet.</td></tr>'}</tbody></table></div></div></div>
   <script type="application/json" id="payData">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }
 function bindPayrollActions(page){
   const K = window.KB || window.K;
-  const {$, api, toast} = K;
+  const {$, $$, api, toast} = K;
   const raw = document.getElementById('payData')?.textContent || '{}';
   let data; try { data = JSON.parse(raw); } catch { K.toast({text: 'This payroll page could not be read. Reload it before making changes.', err: true}); return; }
   const reload = () => K.openAccounting('payroll', '');
-  const save = async (next) => {
+  const plainEmployees = () => (data.employees||[]).map(({salary_due,paid,advance,balance,...e})=>e);
+  const plainEntries = () => (data.entries||[]).map(({register_entry_missing,...r})=>r);
+  const save = async (next, text) => {
     await api('payroll/save', {method:'POST', body: JSON.stringify({revision:data.revision, ...next})});
-    toast({text: 'Payroll saved'});
+    toast({text: text || 'Payroll saved'});
     reload();
   };
-  $('#payAddEmp', page)?.addEventListener('click', async () => {
+  let editing = '';
+  const addBtn = $('#payAddEmp', page), cancelBtn = $('#payCancelEdit', page), title = $('#payFormTitle', page);
+  const resetForm = () => {
+    editing = '';
+    ['#payName','#payRole','#paySalary'].forEach(s => { const i = $(s, page); if (i) i.value = ''; });
+    if (addBtn) addBtn.textContent = 'Add employee';
+    if (title) title.textContent = 'Add employee';
+    if (cancelBtn) cancelBtn.hidden = true;
+  };
+  cancelBtn?.addEventListener('click', resetForm);
+  addBtn?.addEventListener('click', async () => {
     try {
       const name=$('#payName',page).value.trim(); if(!name) throw new Error('Enter employee name');
       const role=$('#payRole',page).value.trim();
       const monthly_salary=Number($('#paySalary',page).value||0);
-      const employees=[...(data.employees||[]).map(({salary_due,paid,advance,balance,...e})=>e), {id:crypto.randomUUID?.()||String(Date.now()), name, role, monthly_salary, active:true}];
-      await save({employees, entries:data.entries||[]});
+      const employees = editing
+        ? plainEmployees().map(e => e.id === editing ? {...e, name, role, monthly_salary} : e)
+        : [...plainEmployees(), {id:crypto.randomUUID?.()||String(Date.now()), name, role, monthly_salary, active:true}];
+      await save({employees, entries:plainEntries()}, editing ? 'Employee updated' : 'Payroll saved');
     } catch(e){ K.toast({text: e.message||'Could not save', err: true}); }
   });
+  $$('[data-pay-edit]', page).forEach(b => b.addEventListener('click', () => {
+    const e = (data.employees||[]).find(x => x.id === b.dataset.payEdit); if (!e) return;
+    editing = e.id;
+    $('#payName',page).value = e.name; $('#payRole',page).value = e.role || ''; $('#paySalary',page).value = e.monthly_salary || '';
+    addBtn.textContent = 'Save changes'; title.textContent = 'Edit ' + e.name; cancelBtn.hidden = false;
+    title.scrollIntoView({block:'start'}); $('#payName',page).focus();
+  }));
+  $$('[data-pay-active]', page).forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const employees = plainEmployees().map(e => e.id === b.dataset.payActive ? {...e, active: !e.active} : e);
+      await save({employees, entries:plainEntries()}, 'Employee updated');
+    } catch(e){ K.toast({text: e.message||'Could not save', err: true}); b.disabled = false; }
+  }));
+  const twoStep = (b, label, run) => b.addEventListener('click', async () => {
+    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = label; return; }
+    b.disabled = true;
+    try { await run(); } catch(e){ K.toast({text: e.message||'Could not save', err: true}); b.disabled = false; }
+  });
+  $$('[data-pay-remove-emp]', page).forEach(b => twoStep(b, 'Confirm: remove', () =>
+    save({employees: plainEmployees().filter(e => e.id !== b.dataset.payRemoveEmp), entries: plainEntries()}, 'Employee removed')));
+  $$('[data-pay-remove-entry]', page).forEach(b => twoStep(b, 'Confirm: remove', () =>
+    save({employees: plainEmployees(), entries: plainEntries().filter(r => r.id !== b.dataset.payRemoveEntry)}, 'Payroll entry removed')));
   const syncRegister = () => { const w=$('#payRegisterWrap',page); if (w) w.hidden = ($('#payKind',page)?.value === 'salary'); };
   $('#payKind', page)?.addEventListener('change', syncRegister); syncRegister();
   $('#payAddEntry', page)?.addEventListener('click', async () => {
@@ -1420,9 +1466,7 @@ function bindPayrollActions(page){
         Object.assign(entry, {post_register:true, register_id});
         try { localStorage.setItem('kb.payroll.register', register_id); } catch {}
       }
-      const entries=[...(data.entries||[]).map(({register_entry_missing,...r})=>r), entry];
-      const employees=(data.employees||[]).map(({salary_due,paid,advance,balance,...e})=>e);
-      await save({employees, entries});
+      await save({employees: plainEmployees(), entries: [...plainEntries(), entry]});
     } catch(e){ K.toast({text: e.message||'Could not save', err: true}); }
   });
 }
