@@ -1,3 +1,13 @@
+## 2.8.5 (sequence 65) - Your AI server answers everyday questions and learns from you
+
+These features work only when Settings > AI assistant > "Your own AI server" is in use.
+- Everyday questions: the Ask box now sends any question to your AI server when you press Enter. That includes building tips, general advice and a "why" about your spending. Answers are short, in simple English, and add a reminder to confirm rates and site decisions locally and to ask an engineer about the structure.
+- "Why is spending so high this month?": Ask works out the exact figures first: total, heads, rates and last month. The AI then explains only those figures. Any amount the AI writes that is not in those figures is shown as "[amount not checked]". Only those figures and your question are sent, never names, receipts or other entries.
+- The AI reads the KharchaBook guide: a built-in guide to every screen. It picks the parts that match the question, so answers use the real menu names.
+- Teach your AI: Settings > AI assistant > "Teach your AI server". "Open notes" opens your own AI notes.txt (rates, site rules, words you use), which the AI follows. Every AI answer has Right / Wrong buttons and a box for the right answer. Ratings are saved on this PC (ai-feedback.jsonl), and your corrections are used as examples for similar questions.
+- Phone (Android 1.0.20): Ask the guide gets the same answers and Right / Wrong.
+- No data-format change (data format 14).
+
 ## 2.8.4 (sequence 64) - Away-from-home phone sync and your own AI server
 
 - Sync away from home (Tailscale): Settings > Phone Access has a new switch, off by default. While it is on and this PC is connected to Tailscale, a paired phone with Tailscale on can sync from anywhere. The extra listener serves only the encrypted sync (no phone-browser pages, no PIN pairing) and only on this PC's Tailscale address. Phones need one new QR scan after the switch is turned on. Android 1.0.18 already supports it.
