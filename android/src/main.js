@@ -204,21 +204,41 @@ function guideError(err) {
 }
 function paintGuide(out, a) {
   const live = a.state === 'starting' || a.state === 'writing';
-  const useModel = !!a.model && !(a.state === 'error' && !a.text);
+  const routine = a.route === 'chat' || a.route === 'explain';   // Windows 2.8.5+: the owner's AI server, any question
+  const useModel = !!a.model && (routine || !(a.state === 'error' && !a.text));
   const server = a.source === 'server';
-  const head = useModel ? (server ? 'AI guide · your AI server' : 'AI guide · on the computer') : 'Accounting guide';
+  const head = a.route === 'explain' ? 'Your figures, explained · your AI server' : a.route === 'chat' ? 'AI answer · your AI server'
+    : useModel ? (server ? 'AI guide · your AI server' : 'AI guide · on the computer') : 'Accounting guide';
   const note = a.state === 'starting' ? `<p class="small muted">${server ? 'Asking your AI server…' : 'Starting the AI on the computer…'} the first answer can take a few seconds.</p>`
-    : a.state === 'error' ? `<p class="small muted">The AI could not answer (${esc(a.error || 'engine problem')})${/[.?!]$/.test(a.error || '') ? '' : '.'} The built-in guide is shown instead.</p>`
+    : a.state === 'error' ? `<p class="small muted">The AI could not answer (${esc(a.error || 'engine problem')})${/[.?!]$/.test(a.error || '') ? '' : '.'}${routine ? '' : ' The built-in guide is shown instead.'}</p>`
     : a.state === 'stopped' ? '<p class="small muted">Stopped.</p>' : '';
+  const rate = a.state !== 'done' || !a.model || !a.text ? ''
+    : a.rated ? `<p class="small muted ag-rated">${a.rated === 'good' ? 'Marked as right' : 'Marked as wrong'}. Saved on the computer to teach the AI.</p>`
+    : `<div class="ag-rate"><span class="small muted">Was this answer right?</span><button type="button" class="btn sm" id="agGood">Right</button><button type="button" class="btn sm" id="agBad">Wrong</button></div>
+       <form class="ag-fix" id="agFix" hidden><label class="small muted" for="agFixText">The right answer (optional). The AI will use it for similar questions.</label>
+       <textarea class="input" id="agFixText" rows="3" maxlength="1000"></textarea><div class="ag-rate"><button type="submit" class="btn sm primary">Save</button><button type="button" class="btn sm" id="agFixCancel">Cancel</button></div></form>`;
   out.innerHTML = `<div class="card ag-answer" data-ag="${esc(a.id || '')}"><div class="ag-head"><b>${head}</b>${live ? '<button type="button" class="btn sm" id="agStop">Stop</button>' : ''}</div>
     <p class="ag-text">${esc(useModel ? (a.text || '') : a.guide)}${live ? '<span class="ag-caret" aria-hidden="true"></span>' : ''}</p>
     ${a.removed ? '<p class="small muted">Some amounts were left out because they did not come from your entries.</p>' : ''}
-    ${note}<p class="small muted">Guidance only — nothing in your books was changed.</p></div>`;
+    ${a.route === 'explain' ? '<p class="small muted">Figures calculated on the computer from your entries. Open <strong>Hisab</strong> for the full list.</p>' : ''}
+    ${a.route === 'chat' ? '<p class="small muted">General advice. Confirm rates and site decisions locally; ask an engineer about the structure.</p>' : ''}
+    ${note}<p class="small muted">Guidance only — nothing in your books was changed.</p>${rate}</div>`;
   const stop = $('#agStop', out); if (stop) stop.onclick = () => engine.aiStop(a.id).catch(() => {});
+  const save = async (good, better) => {
+    try { const r = await engine.aiRate(a.id, good, better); if (r && r.ok === false) throw new Error(r.error || 'Could not save.'); a.rated = good ? 'good' : 'wrong'; paintGuide(out, a); }
+    catch (err) { toast(/unknown_route/.test(String(err && err.message || err)) ? 'Update KharchaBook on the computer (2.8.5 or later) to rate answers.' : guideError(err), true); }
+  };
+  const good = $('#agGood', out), fix = $('#agFix', out);
+  if (good) {
+    good.onclick = () => save(true, '');
+    $('#agBad', out).onclick = () => { fix.hidden = false; $('#agFixText', out).focus(); };
+    $('#agFixCancel', out).onclick = () => { fix.hidden = true; };
+    fix.onsubmit = e => { e.preventDefault(); save(false, $('#agFixText', out).value.trim()); };
+  }
 }
 function askGuide() {
-  const s = sheet(`<h2>Ask the guide</h2><p class="muted small" style="margin-bottom:10px">How do I record something? The computer answers; nothing in your books is changed.</p>
-    <form id="agForm" class="ag-form"><input class="input" id="agQ" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="e.g. advance kaise likhun" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
+  const s = sheet(`<h2>Ask the guide</h2><p class="muted small" style="margin-bottom:10px">Ask how to record something, why spending went up, or any building question. The computer answers; nothing in your books is changed.</p>
+    <form id="agForm" class="ag-form"><input class="input" id="agQ" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="e.g. advance kaise likhun · is mahine kharcha zyada kyun" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
     <div id="agOut" role="status" aria-live="polite"></div>
     <div class="row-btns" style="margin-top:12px"><button class="btn" data-close style="flex:1">Close</button></div>`);
   const out = $('#agOut', s);

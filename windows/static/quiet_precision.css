@@ -1388,6 +1388,13 @@ td > .ac-empty p { margin:0; }
 .ask-caret{display:inline-block;width:7px;height:1em;margin-left:2px;vertical-align:-2px;background:currentColor;opacity:.5;animation:askblink 1s steps(2) infinite}
 @keyframes askblink{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.ask-caret{animation:none}}
+/* Ask: the owner's verdict on an AI answer (2026-12-04) */
+.ask-ai-slot{margin:10px 0}
+.ask-ai-slot>.ask-ai{margin-top:0}
+.ask-ai-rate{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:12.5px}
+.ask-ai-fix{display:grid;gap:6px;margin-top:8px}
+.ask-ai-fix[hidden]{display:none}
+.ask-ai-fix textarea{width:100%;resize:vertical;min-height:64px}
 
 /* Saved receipt crop retry stays inside the existing review panel. */
 [data-crop-stage]{position:relative;display:inline-block;max-width:100%;margin:6px 0}

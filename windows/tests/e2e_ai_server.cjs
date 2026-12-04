@@ -3,6 +3,8 @@
 // for Ollama. Checks: Find models fills the list, Test and use turns it on with one status line, the Ask box answers
 // from the server (and says so), an internet address is refused with one message, Stop using, and a server that is
 // off gives one plain note with the built-in guide. Light, dark and a 480 px window.
+// 2026-12-04: routine questions (a general answer when no entries match, "why" questions explained from Ask's exact
+// figures, only after Enter), Right / Wrong with the right answer written in, and the "Teach your AI server" group.
 const assert = require('node:assert/strict');
 const path = require('node:path'), http = require('node:http');
 const { chromium } = require(process.env.QP_PLAYWRIGHT);
@@ -81,6 +83,64 @@ async function run() {
     assert.equal(bodies.at(-1).model, 'qwen2.5:7b');
     for (const s of ['245000', 'Steel', 'Plot 883']) assert.ok(!sent.includes(s), 'no entries are sent: ' + s);
     await page.screenshot({path: path.join(root, 'ask-ai-server-light.png'), animations: 'disabled'});
+    assert.match(bodies.at(-1).messages[0].content, /KHARCHABOOK GUIDE[\s\S]*Advance to a contractor/, 'the server reads the matching part of the guide');
+
+    // Right: saved once, shown once.
+    await box.locator('[data-ai-rate="good"]').click();
+    await box.getByText('Marked as right. Saved on this PC to teach the AI.').waitFor();
+    assert.equal((await api('ai/status')).feedback.good, 1);
+
+    // "Why" about spending: Ask's exact figures stay on top; after Enter the server explains them, and gets them.
+    await q.fill('november kharcha zyada kyun');
+    await box.getByText('Press Enter to have your AI server explain these figures.').waitFor();
+    assert.equal(await box.locator('.ask-total').count(), 1, 'Ask’s total is shown');
+    const before = bodies.length;
+    await q.press('Enter');
+    await box.getByText('AI explains these figures · your AI server').waitFor();
+    await page.waitForFunction(() => /before the work\./.test(document.querySelector('.ask-sheet .ask-ai-text')?.innerText || ''));
+    assert.equal(bodies.length, before + 1, 'one request');
+    assert.match(bodies.at(-1).messages[0].content, /FACTS:[\s\S]*Rs 245,000/, 'the app’s figures go with a "why" question');
+    assert.equal(await box.locator('.ask-ai').count(), 1, 'one AI answer');
+    assert.equal(await box.locator('.ask-total').count(), 1, 'still one total, above it');
+    assert.ok(await page.evaluate(() => { const t = document.querySelector('.ask-sheet .ask-total'), a = document.querySelector('.ask-sheet .ask-ai'); return t.getBoundingClientRect().top < a.getBoundingClientRect().top; }), 'figures first');
+
+    // No entries match: typing shows only a hint; Enter gets one general answer (no "Ask the guide instead" button).
+    const n = bodies.length;
+    await q.fill('ghar ka rang kaun sa acha hai');
+    await box.getByText('Press Enter to ask your AI server.').waitFor();
+    await page.waitForTimeout(500); assert.equal(bodies.length, n, 'typing never asks the server');
+    await q.press('Enter');
+    await box.getByText('AI answer · your AI server').waitFor();
+    await page.waitForFunction(() => /before the work\./.test(document.querySelector('.ask-sheet .ask-ai-text')?.innerText || ''));
+    assert.equal(await box.locator('[data-ask-ai]').count(), 0);
+    assert.match(await box.innerText(), /General advice\. Confirm rates/);
+    // Wrong, with the right answer written in.
+    await box.locator('[data-ai-rate="wrong"]').click();
+    await box.locator('.ask-ai-fix textarea').fill('Light colours keep the house cool.');
+    for (const scheme of ['light', 'dark']) { await page.emulateMedia({colorScheme: scheme}); await page.waitForTimeout(150); await page.screenshot({path: path.join(root, `ask-ai-rate-${scheme}.png`), animations: 'disabled'}); }
+    await page.emulateMedia({colorScheme: 'light'});
+    await box.locator('.ask-ai-fix button[type=submit]').click();
+    await box.getByText('Marked as wrong. Saved on this PC to teach the AI.').waitFor();
+    assert.equal(await box.locator('.ask-ai-rated').count(), 1, 'one confirmation');
+    const fb = (await api('ai/status')).feedback;
+    assert.deepEqual([fb.good, fb.wrong, fb.corrections], [1, 1, 1]);
+    // The correction is shown to the AI for a similar question.
+    const m = bodies.length;
+    await q.fill('ghar ka rang kaun sa behtar hai'); await q.press('Enter');
+    for (let i = 0; i < 100 && bodies.length === m; i++) await page.waitForTimeout(100);
+    await page.waitForFunction(() => !document.querySelector('.ask-sheet .ask-ai-rated') && /before the work\./.test(document.querySelector('.ask-sheet .ask-ai-text')?.innerText || ''));
+    assert.equal(bodies.length, m + 1, 'one request');
+    assert.ok(bodies.at(-1).messages.some(m => m.role === 'assistant' && m.content === 'Light colours keep the house cool.'), 'the owner’s right answer is used as an example');
+    await page.keyboard.press('Escape');
+
+    // Settings shows what the AI has been taught.
+    await page.goto(base + '/?view=settings&section=ai');
+    await page.getByText('Teach your AI server').waitFor();
+    assert.match(await page.locator('.qp-settings-main').innerText(), /1 right, 1 wrong \(1 with the right answer written in\)/);
+    assert.equal(await page.locator('#aiNotesOpen').count(), 1);
+    await page.screenshot({path: path.join(root, 'ai-teach-light.png'), animations: 'disabled', fullPage: true});
+    await page.goto(base + '/'); await page.locator('#askHomeQ').waitFor();
+    await page.keyboard.press('Control+k'); await q.waitFor();
 
     // Server off: one plain note, the built-in guide stays.
     await new Promise(r => { ollama.closeAllConnections(); ollama.close(r); });

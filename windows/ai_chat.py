@@ -12,9 +12,20 @@ Rules (from the owner's earlier AI app, which answered twice, slowly, and invent
     The model never changes an entry.
   * The engine starts only when needed and stops after a few idle minutes to free memory.
   * The owner's own AI server (Ollama over Tailscale, 2026-12-04, see ai_server.py), when set up and tested, answers
-    instead of the PC's model, under the same rules; only the question and the help note are sent to it.
+    instead of the PC's model, under the same rules. It is sent the question, the help note and the matching parts of
+    KharchaBook's guide and the owner's notes (see Knowledge), plus the app's figures for a spending question.
+  * Routine questions (owner-approved 2026-12-04, server only: the owner's qwen2.5:7b handled them on real hardware,
+    the PC's small model did not): a question Ask finds no entries for gets a short general answer ("chat"), and a
+    "why / explain" question about spending gets the app's exact figures explained ("explain"). Ask's own table stays
+    the answer on screen; the AI text sits under it. Every amount in the AI text must be one of the app's FACTS or a
+    figure the user typed; anything else is replaced by "[amount not checked]" (on real hardware the model invented a
+    mason's daily rate). Rates and prices are never guessed.
+  * Feedback for later training (owner 2026-12-04): each AI answer can be marked right or wrong, with the right answer
+    written in. It is saved only in this PC's data folder (ai-feedback.jsonl); the owner's corrections are shown to the
+    AI server as examples for similar questions, so it improves before any real training.
 """
 import json, re, socket, subprocess, threading, time, urllib.request, uuid, os
+from collections import OrderedDict
 import ai_models, ai_server
 from pathlib import Path
 
@@ -90,10 +101,20 @@ DATA_WORDS = {'total', 'totals', 'kitna', 'kitni', 'kitne', 'kitnay', 'much', 's
 HOWTO_WORDS = GUIDE_WORDS - {'how', 'asset', 'liability', 'capital', 'equity', 'double', 'accounting', 'accountant'}
 
 
+# "Why is spending high / explain my spending": Ask shows the exact figures, and the AI server explains them.
+EXPLAIN_WORDS = {'kyun', 'kyu', 'kiyon', 'kyon', 'why', 'samjhao', 'samjha', 'samjhaen', 'explain', 'zyada', 'ziada', 'zyda', 'compare',
+                 'muqabla', 'mukabla', 'analysis', 'analyse', 'analyze', 'khulasa', 'summary', 'summarise', 'summarize'}
+
+
 def route(question):
-    """'guide' for how-to / accounting questions, 'data' for everything Ask can look up."""
+    """'guide' for how-to / accounting questions, 'explain' for "why / explain" questions about spending (Ask's figures,
+    explained by the AI server when there is one), 'data' for everything else Ask can look up."""
     low = ' ' + re.sub(r'\s+', ' ', str(question or '').lower()) + ' '
     words = set(re.findall(r'[a-z]+', low))
+    if words & EXPLAIN_WORDS and not (words & (HOWTO_WORDS - EXPLAIN_WORDS)) and not any(
+            p in low for p in ('kahan likh', 'kaha likh', 'where do i', 'where should', 'how do i', 'how to ', 'how should')) and (
+            words & DATA_WORDS or guide_answer(question)[0] == 'general'):   # "labour itni zyada kyun"; not "why is my balance sheet…"
+        return 'explain'
     howto = words & HOWTO_WORDS or any(p in low for p in ('kahan likh', 'kaha likh', 'where do i', 'where should', 'how do i', 'how to ',
                                                          'how should', 'kya karun', 'kya karu ', 'kya karoon', 'kya karein'))
     if words & DATA_WORDS and not howto:
@@ -142,7 +163,7 @@ def check_figures(text, allowed):
 
 SYSTEM = ('You explain one help note from KharchaBook Lite, an offline expense app for a house-building project in Pakistan, to a user who is not an accountant.\n'
           'Write ONLY in simple English with English letters, even if the user writes Roman Urdu. Never use Urdu, Arabic or Hindi script.\n'
-          "Use 2 or 3 short sentences. Say only what the HELP NOTE says, applied to the user's question, in plainer words. "
+          "Use 2 or 3 short sentences. Say only what the HELP NOTE (and the KHARCHABOOK GUIDE, when given) says, applied to the user's question, in plainer words. "
           'Do not add rules, numbers or amounts. Do not decide for the user: if the note says to ask the accountant or to choose, say so. '
           'Never say you saved, changed or posted anything.')
 # Another script (Urdu/Arabic, Hindi) means the model has lost the thread: stop and show the built-in guide.
@@ -169,6 +190,237 @@ def first_sentences(text, n=MAX_SENTENCES):
     """The first n complete sentences, or None while fewer are written (a small model rambles past its brief)."""
     ends = [m.end() for m in re.finditer(r'(?<!\bRs)(?<!\brs)(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bNo)[.!?](?=\s)', text)]
     return text[:ends[n - 1]].strip() if len(ends) >= n else None
+
+
+# ---------------------------------------------------------------- routine questions on the owner's AI server
+GLOSSARY = ('Words the user may use (Roman Urdu): bajri = crushed stone (gravel aggregate), ret = sand, sariya = steel bars, '
+            'lenter/lintel = roof slab (RCC), mistri = mason, mazdoor = labourer, thekedar = contractor, theka = contract, '
+            'dihari = daily wage, naqsha = house plan, plaster, tarai = curing with water, bhrai = filling, kharcha = spending, '
+            'mahina = month, lakh = 100,000, crore = 10 million.')
+RULES = ('Write ONLY in simple English with English letters, even if the user writes Roman Urdu. Never use Urdu, Arabic or Hindi script. '
+         'Use at most 4 short sentences. Never invent amounts, rates, prices, wages, dates or quantities. '
+         'If the user asks for a rate or price, or whether a quote or demand is fair, say you do not have local rates and suggest comparing '
+         '2-3 quotes from the area; never say a price is fair or correct. For safety of the structure (cracks, columns, slab, foundation) advise '
+         'asking a qualified engineer. You cannot see, save or change the user\'s entries; never say you did.')
+CHAT_SYSTEM = ('You help the owner of KharchaBook Lite, an offline app that records spending for building a house in Pakistan. '
+               'Answer the question with practical, general advice. ' + RULES + '\n' + GLOSSARY)
+EXPLAIN_SYSTEM = ('You explain the user\'s own spending, recorded in KharchaBook Lite (building a house in Pakistan). '
+                  'FACTS below were computed exactly by the app from the user\'s entries. Explain them in answer to the question: say which '
+                  'heads or items make the biggest part or changed most. Copy amounts exactly as written in FACTS (for example Rs 412,500); '
+                  'do not add, subtract or round amounts yourself. ' + RULES + '\n' + GLOSSARY)
+MAX_CHAT_SENTENCES = 4
+FEEDBACK_LOCK = threading.Lock()
+
+
+def rs(n):
+    return 'Rs ' + format(int(round(n)), ',')
+
+
+def _previous(period):
+    """The period of the same length just before this one."""
+    import datetime as dt
+    f, t = dt.date.fromisoformat(period['from']), dt.date.fromisoformat(period['to'])
+    n = (t - f).days + 1
+    if f.day == 1:                                   # a month (also "this month" so far): the whole month before
+        pt = f - dt.timedelta(days=1); pf = pt.replace(day=1)
+    else:
+        pt = f - dt.timedelta(days=1); pf = pt - dt.timedelta(days=n - 1)
+    return {'from': pf.isoformat(), 'to': pt.isoformat(), 'label': f'{pf.isoformat()} to {pt.isoformat()}'}
+
+
+def facts(c, question):
+    """(text, kind) of exact figures for the question, computed by Ask from the saved entries; (None, kind) when
+    there are none. The text lists every amount the AI may use."""
+    import ask
+    a = ask.answer(c, question)
+    if a['kind'] in ('empty', 'nothing'):
+        return None, a['kind']
+    u = a['understood']
+    out = ['Understood as: ' + ', '.join(x for x in [
+        ('item ' + ' '.join(u['item_words'])) if u.get('item_words') else '',
+        ('period ' + u['period']['label'] + f" ({u['period']['from']} to {u['period']['to']})") if u.get('period') else 'all dates',
+        ('register ' + u['ledger']['name']) if u.get('ledger') else 'all registers'] if x) + '.']
+    if a['kind'] == 'owed':
+        out.append(f"Still to pay: {rs(a['amount'])} in {a['count']} unpaid bills.")
+        out += [f"- {o['party']}: {rs(o['outstanding'])} ({o['bills']} bills)" for o in a['owed'][:8]]
+        return '\n'.join(out), a['kind']
+    if a['kind'] == 'people':
+        out.append(f"Paid to people: {rs(a['amount'])} in {a['count']} entries.")
+        out += [f"- {p['name']}: {rs(p['amount'])} ({p['count']} entries)" for p in a['people'][:8]]
+        return '\n'.join(out), a['kind']
+    out.append(f"Total spent: {rs(a['amount'])} in {a['count']} entries" + (f" from {a['first']} to {a['last']}." if a.get('first') else '.'))
+    if a.get('by_head'):
+        out.append('By head (largest first):')
+        out += [f"- {h['head']}: {rs(h['amount'])} ({h['share']}%)" + (f"; main items: {', '.join(i['item'] for i in h['items'])}" if h.get('items') else '')
+                for h in a['by_head'][:6]]
+    if a.get('quantities'):
+        out.append('Quantity: ' + ', '.join(f"{q['qty']:g} {q['unit']}" for q in a['quantities']))
+    if a.get('rates'):
+        out.append('Rates paid (latest): ' + '; '.join(f"{r['date']} {rs(r['price'])}{(' per ' + r['unit']) if r['unit'] else ''}" for r in a['rates'][-4:]))
+    if len(a.get('by_month') or []) > 1:
+        out.append('By month: ' + '; '.join(f"{m['month']} {rs(m['amount'])}" for m in a['by_month'][-6:]))
+    if u.get('period'):
+        try:
+            prev = _previous(u['period'])
+            rows = ask._rows(c, u['ledger']['id'] if u.get('ledger') else None, prev)
+            if u.get('item_words'):
+                match = ask._ask_matcher(u['search'])
+                rows = [r for r in rows if match(r)]
+            p = ask._summary(rows)
+            diff = a['amount'] - p['amount']
+            out.append(f"Period before ({prev['from']} to {prev['to']}): {rs(p['amount'])} in {p['count']} entries. "
+                       f"Difference: {rs(abs(diff))} {'more' if diff >= 0 else 'less'} this period.")
+            out += [f"- before, {h['head']}: {rs(h['amount'])}" for h in p['by_head'][:4]]
+        except Exception:   # noqa: BLE001 - the comparison is extra; the main figures stand alone
+            pass
+    return '\n'.join(out), a['kind']
+
+
+def _words(text):
+    return {w for w in re.findall(r'[a-z]+', str(text or '').lower()) if len(w) > 2}
+
+
+# ---------------------------------------------------------------- the guide the AI reads (owner 2026-12-04)
+GUIDE_FILE = Path(__file__).resolve().parent / 'static' / 'ai' / 'kharchabook-guide.md'
+NOTES_TEMPLATE = ('Your notes for the KharchaBook AI\n'
+                  '================================\n'
+                  'Write anything the AI should know, in English or Roman Urdu. Leave an empty line between notes.\n'
+                  'The AI reads the notes that match each question. Keep money figures out: amounts here are not checked\n'
+                  'against your entries and are removed from answers. Lines starting with # are ignored.\n'
+                  '\n'
+                  '# Example (remove the # to use it):\n'
+                  '# Hamara mistri Akram hai, us ki dihari Labour head mein likhte hain.\n')
+STOP = {'the', 'and', 'for', 'you', 'your', 'are', 'with', 'this', 'that', 'kya', 'hai', 'hain', 'mein', 'main', 'aur', 'how',
+        'what', 'kar', 'karo', 'karun', 'kaise', 'kese', 'kahan', 'from', 'into', 'can', 'not', 'one'}
+NOTES_INTRO = ('Your notes for the KharchaBook AI', 'Write anything the AI', 'The AI reads the notes', 'against your entries')
+
+
+def _sections(text, source):
+    """Split a guide into sections: '## ' headings with a 'Keywords:' line, or blank-line paragraphs (the owner's notes)."""
+    out = []
+    if source == 'guide':
+        for part in re.split(r'(?m)^## ', text)[1:]:
+            title, _, body = part.partition('\n')
+            m = re.match(r'\s*Keywords:\s*(.*)', body)
+            keys = [k.strip().lower() for k in m.group(1).split(',') if k.strip()] if m else []
+            body = body[m.end():] if m else body
+            out.append({'title': title.strip(), 'keys': keys, 'body': body.strip(), 'source': source})
+        return out
+    lines = [l for l in text.splitlines() if not l.lstrip().startswith('#') and not (l.strip() and set(l.strip()) <= set('=-'))]
+    for para in re.split(r'\n\s*\n', '\n'.join(lines)):
+        para = '\n'.join(l for l in para.strip().splitlines() if not l.startswith(NOTES_INTRO)).strip()
+        if para:
+            out.append({'title': '', 'keys': [], 'body': para[:800], 'source': source})
+    return out
+
+
+class Knowledge:
+    """KharchaBook's guide (shipped with the app) and the owner's own notes (data folder), searched by word match.
+    The closest sections go to the AI server with each question, so it answers from the guide, not from memory."""
+    def __init__(self, guide=GUIDE_FILE, notes=None):
+        self.guide, self.notes = Path(guide), (Path(notes) if notes else None)
+        self._cache = {}
+
+    def _load(self, path, source):
+        try:
+            st = path.stat()
+        except (OSError, AttributeError):
+            return []
+        key = (st.st_mtime_ns, st.st_size)
+        hit = self._cache.get(path)
+        if hit and hit[0] == key:
+            return hit[1]
+        secs = _sections(path.read_text(encoding='utf-8', errors='replace')[:200_000], source)
+        self._cache[path] = (key, secs)
+        return secs
+
+    def ensure_notes(self):
+        """The owner's notes file, made from the template the first time."""
+        if not self.notes:
+            raise ValueError('Notes cannot be kept here.')
+        if not self.notes.exists():
+            self.notes.parent.mkdir(parents=True, exist_ok=True)
+            self.notes.write_text(NOTES_TEMPLATE, encoding='utf-8')
+        return self.notes
+
+    def counts(self):
+        return {'guide': len(self._load(self.guide, 'guide')), 'notes': len(self._load(self.notes, 'notes')) if self.notes else 0,
+                'notes_path': str(self.notes) if self.notes else None}
+
+    def search(self, question, n=3):
+        """Up to n guide sections and 2 of the owner's notes that match the question, best first."""
+        low = ' ' + re.sub(r'\s+', ' ', str(question or '').lower()) + ' '
+        words = _words(low) - STOP
+        def score(sec):
+            s = 0.0
+            for k in sec['keys']:
+                if (' ' + k + ' ' in low) if ' ' in k else (k in words):
+                    s += 3 if ' ' in k else 2
+            s += len(words & (_words(sec['title']) - STOP)) * 1.5
+            s += min(3, len(words & (_words(sec['body']) - STOP)) * 0.5)
+            return s
+        res = []
+        sources = ((self._load(self.guide, 'guide'), n, 2), (self._load(self.notes, 'notes') if self.notes else [], 2, 0.5))
+        for secs, limit, floor in sources:
+            ranked = sorted(((score(x), i, x) for i, x in enumerate(secs)), key=lambda t: (-t[0], t[1]))
+            res += [x for sc, _, x in ranked[:limit] if sc >= floor]
+        return res
+
+
+class Feedback:
+    """The owner's ratings and corrections, one JSON line each, in this PC's data folder only."""
+    def __init__(self, path=None):
+        self.path, self._cache = (Path(path) if path else None), (None, [])
+
+    def add(self, rec):
+        if not self.path:
+            raise ValueError('Feedback cannot be saved here.')
+        with FEEDBACK_LOCK:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.path, 'a', encoding='utf-8') as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+
+    def all(self):
+        """Latest rating per answer (a second rating of the same answer replaces the first)."""
+        if not self.path or not self.path.exists():
+            return []
+        st = self.path.stat()
+        key = (st.st_mtime_ns, st.st_size)
+        if self._cache[0] == key:
+            return self._cache[1]
+        by = OrderedDict()
+        with FEEDBACK_LOCK, open(self.path, encoding='utf-8') as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(r, dict) and r.get('id'):
+                    by.pop(r['id'], None); by[r['id']] = r
+        recs = list(by.values())
+        self._cache = (key, recs)
+        return recs
+
+    def counts(self):
+        recs = self.all()
+        return {'good': sum(1 for r in recs if r.get('good')), 'wrong': sum(1 for r in recs if not r.get('good')),
+                'corrections': sum(1 for r in recs if r.get('better')), 'path': str(self.path) if self.path else None,
+                'exists': bool(self.path and self.path.exists())}
+
+    def examples(self, question, mode, n=2):
+        """Up to n of the owner's own corrections (or answers marked right) for similar questions, closest first.
+        Corrections for spending questions are not used: their figures belong to another day's entries."""
+        q = _words(question)
+        best = []
+        for r in self.all():
+            text = (r.get('better') or '').strip() or (r.get('answer') if r.get('good') else '')
+            if not text or r.get('mode') == 'explain' or mode == 'explain':
+                continue
+            shared = len(q & _words(r.get('question')))
+            if shared >= 2 or (shared and len(q) <= 2):
+                best.append((shared + (0.5 if r.get('better') else 0), r.get('question'), text.strip()[:600]))
+        best.sort(key=lambda x: -x[0])
+        return [(qq, tt) for _, qq, tt in best[:n]]
 
 
 class _Either:
@@ -252,10 +504,12 @@ def stream_chat(base, messages, stop, on_text, max_tokens=220):
 
 class Chat:
     """One answer at a time: a new question stops the previous one, so the screen never shows two answers."""
-    def __init__(self, manager, engine=None, streamer=None, server_streamer=None):
+    def __init__(self, manager, engine=None, streamer=None, server_streamer=None, feedback=None, where='pc', knowledge=None):
         self.m, self.engine, self.streamer = manager, engine or Engine(), streamer or stream_chat
         self.server_streamer = server_streamer or ai_server.stream_chat
+        self.fb, self.where, self.kb = feedback or Feedback(), where, knowledge or Knowledge()
         self.cur = None
+        self.recent = OrderedDict()                           # finished answers that can still be rated
         self.lock = threading.Lock()
 
     def model_ready(self):
@@ -270,13 +524,20 @@ class Chat:
         exe, model = self.m.engine_path(), self.m.model_path(active)
         return (exe, model, active) if exe and model else None
 
-    def ask(self, c, question, force=False, use_model=True):
+    def ask(self, c, question, force=False, use_model=True, mode=None):
         q = re.sub(r'\s+', ' ', str(question or '')).strip()[:500]
         if not q:
             raise ValueError('Type a question.')
+        if mode in ('chat', 'explain', 'auto'):
+            return self._routine(c, q, mode, use_model)
         r = route(q)
-        if r == 'data' and not force:
-            return {'route': 'data'}                         # Ask answers this exactly; the model stays silent
+        if r == 'guide' and use_model and guide_answer(q)[0] == 'general' and self.m.server_in_use():
+            return self._routine(c, q, 'chat', use_model)     # no help note fits ("bajri aur ret mein farq"): the server answers
+        if r in ('data', 'explain') and not force:
+            # Ask answers this exactly; the model stays silent. `chat` / `explain` tell the screen that after Enter the
+            # owner's AI server can add a general answer (nothing found) or explain Ask's figures.
+            chat = bool(self.m.server_in_use())
+            return {'route': 'data', 'chat': chat, 'explain': chat and r == 'explain'}
         topic, text = guide_answer(q)
         ready = self.model_ready() if use_model else None
         probe = ready if use_model else self.model_ready()
@@ -289,15 +550,68 @@ class Chat:
                    'text': '', 'removed': 0, 'model': ready[2] if ready else None, 'ai_available': available,
                    'source': kind(ready), 'ai_source': kind(probe), 'stop': threading.Event(), 'started': time.time()}
             self.cur = ans
+        return self._start(ans, ready)
+
+    def _start(self, ans, ready):
         out = self.public(ans)                                # the first answer the screen sees, taken before work starts
         if ready:
             threading.Thread(target=self._run, args=(ans, ready), daemon=True).start()
         return out
 
+    def _routine(self, c, q, mode, use_model):
+        """A routine question on the owner's AI server: 'chat' (general advice), 'explain' (Ask's exact figures,
+        explained) or 'auto' (the phone: how-to questions get the guide, the rest explain or chat)."""
+        ready = self.model_ready() if use_model else None
+        if not ready or ready[0] != 'server':
+            return {'route': 'data', 'chat': False, 'explain': False}
+        if mode == 'auto':
+            if route(q) == 'guide':
+                return self.ask(c, q, force=True)
+            mode = 'explain'
+        text = None
+        if mode == 'explain' and c is not None:
+            text, _ = facts(c, q)
+        if not text:
+            mode = 'chat'                                     # no entries match: a general answer, with no figures
+        with self.lock:
+            if self.cur:
+                self.cur['stop'].set()
+            ans = {'id': uuid.uuid4().hex, 'route': mode, 'question': q, 'topic': None, 'guide': '', 'facts': text, 'state': 'starting',
+                   'text': '', 'removed': 0, 'model': ready[2], 'ai_available': True, 'source': 'server', 'ai_source': 'server',
+                   'stop': threading.Event(), 'started': time.time()}
+            self.cur = ans
+        return self._start(ans, ready)
+
+    def messages(self, ans, server):
+        """What the model is sent: the rules, the help note or the app's figures, the owner's own corrections for
+        similar questions (server only), and the question."""
+        mode = ans['route']
+        if mode == 'chat':
+            system = CHAT_SYSTEM
+        elif mode == 'explain':
+            system = EXPLAIN_SYSTEM + '\nFACTS:\n' + ans['facts']
+        else:
+            system = SYSTEM + '\nHELP NOTE: ' + ans['guide']
+        if server:   # the server reads the matching parts of KharchaBook's guide and the owner's notes (the PC's small model does not)
+            secs = self.kb.search(ans['question'])
+            guide = [x for x in secs if x['source'] == 'guide']
+            notes = [x for x in secs if x['source'] == 'notes']
+            if guide:
+                system += '\nKHARCHABOOK GUIDE (how the app works; use it when it answers the question, never contradict it):\n' + \
+                    '\n\n'.join(f"{x['title']}: {x['body']}" for x in guide)
+            if notes:
+                system += "\nTHE OWNER'S OWN NOTES (follow them):\n" + '\n\n'.join(x['body'] for x in notes)
+        msgs = [{'role': 'system', 'content': system}]
+        if server:
+            for q, a in self.fb.examples(ans['question'], mode):
+                msgs += [{'role': 'user', 'content': q}, {'role': 'assistant', 'content': a}]
+        return msgs + [{'role': 'user', 'content': ans['question']}]
+
     def _run(self, ans, ready):
         exe, model, name = ready
         server = exe == 'server'
-        allowed = figures(ans['question'])   # amounts the user typed
+        allowed = figures(ans['question']) | figures(ans.get('facts'))   # amounts the user typed, and the app's figures
+        limit = MAX_SENTENCES if ans['route'] == 'guide' else MAX_CHAT_SENTENCES
         unclear, enough = threading.Event(), threading.Event()
         try:
             # For the server, `model` holds its address and `name` the model. The address is checked again before
@@ -306,7 +620,7 @@ class Chat:
             if ans['stop'].is_set():
                 ans['state'] = 'stopped'; return
             ans['state'] = 'writing'
-            msgs = [{'role': 'system', 'content': SYSTEM + '\nHELP NOTE: ' + ans['guide']}, {'role': 'user', 'content': ans['question']}]
+            msgs = self.messages(ans, server)
             raw = []
             def on(piece):
                 if unclear.is_set() or enough.is_set():
@@ -315,21 +629,43 @@ class Chat:
                 if OTHER_SCRIPT.search(joined) or looping(joined):
                     unclear.set(); ans['text'], ans['removed'] = '', 0
                     return
-                short = first_sentences(joined)
+                short = first_sentences(joined, limit)
                 if short:
                     enough.set(); joined = short
                 ans['text'], ans['removed'] = check_figures(joined, allowed)
                 self.engine.last = time.time()
             if server:
-                self.server_streamer(base, msgs, _Either(ans['stop'], unclear, enough), on, model=name)
+                self.server_streamer(base, msgs, _Either(ans['stop'], unclear, enough), on, max_tokens=220 if ans['route'] == 'guide' else 300, model=name)
             else:
                 self.streamer(base, msgs, _Either(ans['stop'], unclear, enough), on)
             if unclear.is_set():
                 ans['state'], ans['error'], ans['text'] = 'error', 'its answer was not clear', ''
             else:
-                ans['state'] = 'stopped' if ans['stop'].is_set() and not enough.is_set() else 'done'
+                final = 'stopped' if ans['stop'].is_set() and not enough.is_set() else 'done'
+                if final == 'done' and not ans['text'].strip():
+                    ans['error'], final = 'it gave an empty answer', 'error'
+                if final == 'done':
+                    with self.lock:                           # can be rated as soon as the screen sees "done"
+                        self.recent[ans['id']] = ans
+                        while len(self.recent) > 30:
+                            self.recent.popitem(last=False)
+                ans['state'] = final
         except Exception as e:   # noqa: BLE001 - shown plainly; the built-in guide answer stays visible
             ans['state'], ans['error'] = 'error', str(e)[:200]
+
+    def rate(self, answer_id, good, better=''):
+        """Save the owner's verdict on one AI answer (and the right answer, if written) on this PC only."""
+        a = self.recent.get(str(answer_id or ''))
+        if not a:
+            raise ValueError('This answer can no longer be rated. Ask again and rate the new answer.')
+        better = re.sub(r'[ \t]+', ' ', str(better or '')).strip()[:1000]
+        if good and better:
+            better = ''                                       # a right answer needs no correction
+        self.fb.add({'id': a['id'], 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'where': self.where, 'mode': a['route'],
+                     'question': a['question'], 'facts': a.get('facts'), 'help_note': a.get('guide') or None, 'answer': a['text'],
+                     'good': bool(good), 'better': better, 'model': a.get('model'), 'source': a.get('source')})
+        a['rated'] = 'good' if good else 'wrong'
+        return {'ok': True, 'rated': a['rated']}
 
     def get(self, answer_id):
         a = self.cur
@@ -346,4 +682,4 @@ class Chat:
 
     @staticmethod
     def public(a):
-        return {k: a.get(k) for k in ('id', 'route', 'question', 'topic', 'guide', 'state', 'text', 'removed', 'model', 'error', 'ai_available', 'source', 'ai_source')} | {'ms': int((time.time() - a['started']) * 1000)}
+        return {k: a.get(k) for k in ('id', 'route', 'question', 'topic', 'guide', 'state', 'text', 'removed', 'model', 'error', 'ai_available', 'source', 'ai_source', 'rated')} | {'ms': int((time.time() - a['started']) * 1000)}

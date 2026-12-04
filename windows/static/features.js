@@ -653,7 +653,19 @@ SECTION.ai = {
         <div class="field" style="width:100%"><label for="aiSrvModel">Model</label>
         <div class="pass-row"><select class="input" id="aiSrvModel" ${opts.length ? '' : 'disabled'}>${opts.length ? opts.map(m => `<option value="${esc(m)}" ${m === pick ? 'selected' : ''}>${esc(m)}</option>`).join('') : '<option value="">Click Find models first</option>'}</select><button class="btn primary" id="aiSrvUse" ${busy || !opts.length ? 'disabled' : ''}>Test and use</button></div></div></div>` +
       (srv.url ? srow(esc(srv.url), state, srv.on ? `<span class="actions"><button class="btn sm" id="aiSrvOff" ${busy ? 'disabled' : ''}>Stop using</button></span>` : '', 'aiSrvState') : ''),
-      'Ollama on another computer in your Tailscale network, or on this PC. While it is in use it answers instead of a model on this PC. Only your question and the help note are sent to it, never your entries or amounts. Only addresses on this PC, your own network or Tailscale are accepted.');
+      'Ollama on another computer in your Tailscale network, or on this PC. While it is in use it answers instead of a model on this PC. It is sent your question and the matching parts of KharchaBook’s guide and your notes; for a question about your spending (“is mahine kharcha zyada kyun”), also the figures Ask shows for it. Only addresses on this PC, your own network or Tailscale are accepted.') +
+      (srv.url ? SECTION.ai.teachHtml(d) : '');
+  },
+  // Teaching the AI server (2026-12-04): the owner's notes it reads, and the answers marked right or wrong.
+  teachHtml(d){
+    const k = d.knowledge || {}, f = d.feedback || {};
+    const rated = (f.good || 0) + (f.wrong || 0);
+    return group('Teach your AI server',
+      srow('Your notes for the AI', `${k.notes ? `${k.notes} note${k.notes === 1 ? '' : 's'}` : 'No notes yet'}. Write what it should know (your mistri’s name, how you name heads…); it reads the notes that match each question, together with KharchaBook’s guide (${k.guide || 0} topics).`,
+        '<span class="actions"><button class="btn sm" id="aiNotesOpen">Open notes</button></span>') +
+      srow('Answers you rated', rated ? `${f.good || 0} right, ${f.wrong || 0} wrong${f.corrections ? ` (${f.corrections} with the right answer written in)` : ''}. Your right answers are shown to the AI for similar questions.` : 'None yet. Under each AI answer in Ask, choose Right or Wrong and write the right answer.',
+        f.exists ? '<span class="actions"><button class="btn sm" id="aiFbShow">Show file</button></span>' : ''),
+      'Notes and ratings stay in your KharchaBook data folder on this PC. They can later be used to train the model on the mistakes it makes.');
   },
   statusHtml(d){
     const j = d.job || {}, what = {download: 'Downloading', check: 'Checking files', move: 'Moving models', speed: 'Testing speed', server: 'Testing your AI server'}[j.kind] || 'Working';
@@ -664,7 +676,7 @@ SECTION.ai = {
     }
     if (j.state === 'error') return `<div class="ai-job err"><span>${esc(j.error || 'Something went wrong.')}</span></div>`;
     if (j.state === 'stopped') return '<div class="ai-job"><span>Stopped. Downloads continue from where they stopped when you click Resume.</span></div>';
-    if (d.server && d.server.on) return `<div class="ai-job" data-ai-next="ask"><span>Ready. Your AI server (${esc(d.server.model)}) answers questions like “advance kaise likhun” in the Ask box.</span></div>`;
+    if (d.server && d.server.on) return `<div class="ai-job" data-ai-next="ask"><span>Ready. Your AI server (${esc(d.server.model)}) answers in the Ask box after Enter: how-to questions like “advance kaise likhun”, everyday questions, and “why” questions about your spending.</span></div>`;
     const eng = d.items.find(x => x.kind === 'engine'), ready = d.items.filter(x => x.kind === 'model' && x.state === 'ready'), sp = d.speed || {};
     if (ready.length && eng && eng.state !== 'ready') return `<div class="ai-job" data-ai-next="engine"><span>One more step: download the AI engine (${size(eng.size)}) above. The ${esc(ready[0].name)} model needs it to answer.</span></div>`;
     if (ready.length && !sp.model) return `<div class="ai-job" data-ai-next="speed"><span>Next: click Test speed on the ${esc(ready[0].name)} model. AI answers start after a speed test passes.</span></div>`;
@@ -710,6 +722,9 @@ SECTION.ai = {
     };
     $('#aiSrvUse').onclick = () => post('server-use', {url: urlIn.value, model: $('#aiSrvModel').value});
     const off = $('#aiSrvOff'); if (off) off.onclick = () => post('server-off');
+    const once = act => async () => { try { await api('ai/' + act, {method: 'POST', body: '{}'}); return true; } catch(e){ toast({text: e.message, err: true}); return false; } };
+    const notes = $('#aiNotesOpen'); if (notes) notes.onclick = async () => { if (await once('notes-open')()) toast({text: 'Notes opened in Notepad', sub: 'Save the file; the AI reads it from the next question.'}); };
+    const fb = $('#aiFbShow'); if (fb) fb.onclick = once('feedback-show');
     $('#aiStatus').addEventListener('click', e => { if (e.target.closest('[data-ai-stop]')) post('cancel'); });
     $$('.settings-group [data-ai-stop]').forEach(b => b.onclick = () => post('cancel'));
     if (d.job.state === 'running') A.poll();

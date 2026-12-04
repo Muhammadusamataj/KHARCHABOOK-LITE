@@ -216,12 +216,17 @@ export class SyncEngine {
   // ---- Accounting guide (Windows 2.8.4+): the computer answers how-to questions with its own guide and the AI it
   // uses (its model or the owner's AI server). ai_ask returns at once; the answer is fetched with ai_answer while it
   // grows, so other sealed requests are never held up. Read-only: nothing is written on either side.
+  // mode 'auto' (Windows 2.8.5+, 1.0.20): routine questions too; the computer's AI server explains its own figures for a
+  // spending question, or gives a general answer. Older Windows ignore it and answer as before.
   async aiAsk(q, force = false) {
-    try { return await this.call('ai_ask', { q, force }, { timeout: 15000 }); }
-    catch (e) { if (!(e instanceof SyncUnavailable)) throw e; await this.connect(); return this.call('ai_ask', { q, force }, { timeout: 15000 }); }
+    const body = { q, force, mode: 'auto' };
+    try { return await this.call('ai_ask', body, { timeout: 15000 }); }
+    catch (e) { if (!(e instanceof SyncUnavailable)) throw e; await this.connect(); return this.call('ai_ask', body, { timeout: 15000 }); }
   }
   aiAnswer(id) { return this.call('ai_answer', { id }, { timeout: 15000 }); }
   aiStop(id) { return this.call('ai_stop', { id }, { timeout: 8000 }); }
+  // The owner's verdict on an answer (2.8.5+): saved on the computer only, to teach its AI server.
+  aiRate(id, good, better = '') { return this.call('ai_rate', { id, good: !!good, better: String(better || '').slice(0, 1000) }, { timeout: 15000 }); }
   // result: the reply is a per-item result ({status, error}); a refused receipt is a result, not a failed sync (audit M2).
   async _send(route, body, {base, timeout, m, ctr, result = false}) {
     const key = unb64(m.device_key);
