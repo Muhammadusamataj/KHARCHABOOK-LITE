@@ -209,7 +209,7 @@ class Answers(unittest.TestCase):
 
     def test_data_questions_never_reach_the_server(self):
         o = FakeOllama(); self.addCleanup(o.close)
-        self.assertEqual(self.chat(self.server(o)).ask(self.c, 'steel november'), {'route': 'data'})
+        self.assertEqual(self.chat(self.server(o)).ask(self.c, 'steel november'), {'route': 'data', 'chat': True, 'explain': False})
         self.assertEqual(o.bodies, [])
 
     def test_server_off_shows_the_builtin_guide_with_one_message(self):

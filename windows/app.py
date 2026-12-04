@@ -16,7 +16,7 @@ from contextlib import closing
 import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 import winshell
-from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args
+from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='KharchaBook Lite'
 VERSION='2.8.4'
@@ -168,14 +168,25 @@ AUTO=BACKUP   # name used by older code paths
 UPD={'state':'idle','error':None,'release':None,'progress':0,'staged':None,'checked_at':None}
 # AI model manager (Phase B): folder chosen once and kept in settings; downloads only when the owner clicks.
 AI=ai_models.Manager(lambda:load_settings().get('ai') or {},lambda fn:update_settings(lambda s:fn(s.setdefault('ai',{}))),lambda m:log(m))
-CHAT=ai_chat.Chat(AI)   # Phase C: one answer at a time; engine starts on demand, stops when idle and on exit
-PHONE_CHAT=ai_chat.Chat(AI,engine=CHAT.engine)   # phones' questions (sync route ai_ask); same engine, own answer slot
-PHONE_AI_KEYS=('id','route','topic','guide','state','text','removed','model','error','source','ai_available','ai_source')
+AI_FEEDBACK=ai_chat.Feedback(ROOT/'ai-feedback.jsonl')   # the owner's ratings and corrections (2026-12-04), this PC only
+AI_KNOWLEDGE=ai_chat.Knowledge(ASSET/'static'/'ai'/'kharchabook-guide.md',ROOT/'AI notes.txt')   # the guide the AI server reads + the owner's notes
+CHAT=ai_chat.Chat(AI,feedback=AI_FEEDBACK,knowledge=AI_KNOWLEDGE)   # Phase C: one answer at a time; engine starts on demand, stops when idle and on exit
+PHONE_CHAT=ai_chat.Chat(AI,engine=CHAT.engine,feedback=AI_FEEDBACK,where='phone',knowledge=AI_KNOWLEDGE)   # phones' questions (sync route ai_ask); same engine, own answer slot
+PHONE_AI_KEYS=('id','route','topic','guide','state','text','removed','model','error','source','ai_available','ai_source','rated')
 def phone_ai(act,b):
  """A paired phone's guide question (sync routes ai_ask / ai_answer / ai_stop). Each call returns at once; the
- phone asks again for the growing answer, so its other sealed requests are never held up. Only the question and
- the help note go to the AI, exactly as on this computer; nothing in the books changes."""
- if act=='ask':a=PHONE_CHAT.ask(None,str(b.get('q') or ''),bool(b.get('force')))
+ phone asks again for the growing answer, so its other sealed requests are never held up. 1.0.20 phones send mode 'auto'
+ (routine questions; see ai_chat.Chat._routine) and rate answers with ai_rate. For how-to questions only the question and
+ the help note go to the AI, exactly as on this computer; nothing in the books changes (a rating is saved
+ in ai-feedback.jsonl only)."""
+ if act=='ask':
+  if b.get('mode')=='auto':   # 1.0.20+: routine questions too, explained from this PC's figures by the owner's AI server
+   with connection() as c:a=PHONE_CHAT.ask(c,str(b.get('q') or ''),mode='auto')
+   if a.get('route')=='data':a=PHONE_CHAT.ask(None,str(b.get('q') or ''),bool(b.get('force')))
+  else:a=PHONE_CHAT.ask(None,str(b.get('q') or ''),bool(b.get('force')))
+ elif act=='rate':
+  try:return PHONE_CHAT.rate(str(b.get('id') or ''),bool(b.get('good')),str(b.get('better') or ''))
+  except ValueError as e:return {'ok':False,'error':str(e)}
  elif act=='answer':a=PHONE_CHAT.get(str(b.get('id') or ''))
  else:PHONE_CHAT.stop(str(b.get('id') or '') or None);return {'ok':True}
  return {k:a.get(k) for k in PHONE_AI_KEYS if k in a}
@@ -614,7 +625,7 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/ask/print':   # printable answer: the window's Print / Save as PDF
    with connection() as c:a=ask.answer(c,q.get('q',''));brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME
    return self.send(200,ask.printable(a,brand),'text/html')
-  if p=='/api/ai/status':return self.send(200,AI.status())
+  if p=='/api/ai/status':return self.send(200,{**AI.status(),'feedback':AI_FEEDBACK.counts(),'knowledge':AI_KNOWLEDGE.counts()})
   if p=='/api/ai/answer':return self.send(200,CHAT.get(q.get('id','')))
   if p=='/api/people/names':
    with connection() as c:return self.send(200,{'names':ask.names(c)})
@@ -1868,8 +1879,16 @@ class Handler(BaseHTTPRequestHandler):
   if p.startswith('/api/ai/'):
    d=self.body();act=p[len('/api/ai/'):]
    if act=='ask':
-    with connection() as c:return self.send(200,CHAT.ask(c,d.get('q'),bool(d.get('force')),d.get('model') is not False))
+    mode=d.get('mode') if d.get('mode') in('chat','explain') else None
+    with connection() as c:return self.send(200,CHAT.ask(c,d.get('q'),bool(d.get('force')),d.get('model') is not False,mode))
    if act=='stop':CHAT.stop(d.get('id'));return self.send(200,{'ok':True})
+   if act=='rate':
+    try:return self.send(200,CHAT.rate(d.get('id'),bool(d.get('good')),d.get('better') or ''))
+    except ValueError as e:raise store.Invalid(str(e))
+   if act=='notes-open':open_text(AI_KNOWLEDGE.ensure_notes());return self.send(200,{'ok':True})
+   if act=='feedback-show':
+    if not AI_FEEDBACK.path.exists():raise store.Invalid('No ratings have been saved yet.')
+    reveal(AI_FEEDBACK.path);return self.send(200,{'ok':True})
    if act=='server-models':return self.send(200,AI.server_models(d.get('url')))   # the owner's own AI server (ai_server.py)
    if act in('folder','delete'):CHAT.engine.stop()   # never keep a model open while its folder or file changes
    if act=='folder':AI.choose_folder(d.get('path'),d.get('mode') or 'new')

@@ -15,26 +15,55 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    AI's fuller answer after Enter when a model is set up. Data questions never reach it. */
 function paintAi(out, a) {
   const live = a.state === 'starting' || a.state === 'writing';
-  const useModel = !!a.model && !(a.state === 'error' && !a.text);
+  const routine = a.route === 'chat' || a.route === 'explain';   // a routine question on the owner's AI server (2026-12-04)
+  const useModel = !!a.model && (routine || !(a.state === 'error' && !a.text));
   const body = useModel ? (a.text || '') : a.guide;
   const server = a.source === 'server';
-  const head = useModel ? (server ? 'AI guide · your AI server' : 'AI guide · on this PC') : 'Accounting guide';
+  const head = a.route === 'explain' ? 'AI explains these figures · your AI server' : a.route === 'chat' ? 'AI answer · your AI server'
+    : useModel ? (server ? 'AI guide · your AI server' : 'AI guide · on this PC') : 'Accounting guide';
   const note = a.state === 'starting' ? `<p class="faint ask-ai-note">${server ? 'Asking your AI server…' : 'Starting the AI on this PC…'} the first answer can take a few seconds.</p>`
-    : a.state === 'error' ? `<p class="faint ask-ai-note">The AI could not answer (${esc(a.error || 'engine problem')})${/[.?!]$/.test(a.error || '') ? '' : '.'} The built-in guide is shown instead.</p>`
+    : a.state === 'error' ? `<p class="faint ask-ai-note">The AI could not answer (${esc(a.error || 'engine problem')})${/[.?!]$/.test(a.error || '') ? '' : '.'}${routine ? '' : ' The built-in guide is shown instead.'}</p>`
     : a.state === 'stopped' ? '<p class="faint ask-ai-note">Stopped.</p>'
     : !a.model && a.ai_available ? `<p class="faint ask-ai-note">Press Enter for a fuller answer from ${a.ai_source === 'server' ? 'your AI server' : 'the AI on this PC'}.</p>` : '';
   out.innerHTML = `<div class="ask-ai" data-ai-answer="${esc(a.id)}"><div class="ask-ai-head"><b>${head}</b>${live ? '<button type="button" class="btn sm" data-ai-stop>Stop</button>' : ''}</div>
     <div class="ask-ai-text">${esc(body).replace(/\n/g, '<br>')}${live ? '<span class="ask-caret" aria-hidden="true"></span>' : ''}</div>
     ${a.removed ? '<p class="faint ask-ai-note">Some amounts were left out because they did not come from your entries. For exact totals, ask about the item (e.g. “steel november”).</p>' : ''}
-    ${note}<p class="faint ask-ai-note">Guidance only — nothing in your books was changed.</p></div>`;
+    ${a.route === 'chat' ? '<p class="faint ask-ai-note">General advice. Confirm rates and site decisions locally; ask an engineer about the structure.</p>' : ''}
+    ${note}<p class="faint ask-ai-note">Guidance only — nothing in your books was changed.</p>${rateHtml(a)}</div>`;
   const stop = out.querySelector('[data-ai-stop]');
   if (stop) stop.onclick = () => K.api('ai/stop', {method: 'POST', body: JSON.stringify({id: a.id})}).catch(() => {});
+  bindRate(out, a);
+}
+
+/* The owner's verdict on an AI answer (2026-12-04): saved only on this PC, to teach the AI later. */
+function rateHtml(a) {
+  if (a.state !== 'done' || !a.model || !a.text) return '';
+  if (a.rated) return `<p class="faint ask-ai-note ask-ai-rated">${a.rated === 'good' ? 'Marked as right' : 'Marked as wrong'}. Saved on this PC to teach the AI.</p>`;
+  return `<div class="ask-ai-rate"><span class="faint">Was this answer right?</span>
+    <button type="button" class="btn sm" data-ai-rate="good">Right</button><button type="button" class="btn sm" data-ai-rate="wrong">Wrong</button></div>
+    <form class="ask-ai-fix" hidden><label class="faint" for="aiFix-${esc(a.id)}">The right answer (optional). The AI will use it for similar questions.</label>
+    <textarea class="input" id="aiFix-${esc(a.id)}" rows="3" maxlength="1000"></textarea>
+    <div class="ask-ai-rate"><button type="submit" class="btn sm primary">Save</button><button type="button" class="btn sm" data-ai-fix-cancel>Cancel</button></div></form>`;
+}
+
+function bindRate(out, a) {
+  const box = out.querySelector('.ask-ai'), form = out.querySelector('.ask-ai-fix');
+  if (!box || !form) return;
+  const save = async (good, better) => {
+    try { await K.api('ai/rate', {method: 'POST', body: JSON.stringify({id: a.id, good, better})}); a.rated = good ? 'good' : 'wrong'; paintAi(out, a); }
+    catch (e) { K.toast({text: e.message || 'Could not save.', err: true}); }
+  };
+  box.querySelector('[data-ai-rate="good"]').onclick = () => save(true, '');
+  box.querySelector('[data-ai-rate="wrong"]').onclick = () => { form.hidden = false; form.querySelector('textarea').focus(); };
+  form.querySelector('[data-ai-fix-cancel]').onclick = () => { form.hidden = true; };
+  form.onsubmit = e => { e.preventDefault(); save(false, form.querySelector('textarea').value.trim()); };
 }
 
 async function aiAnswer(q, out, my, opts) {
   let a;
-  try { a = await K.api('ai/ask', {method: 'POST', body: JSON.stringify({q, force: !!opts.force, model: !!opts.model})}); } catch (e) { return false; }
-  if (a.route === 'data' || my !== askNow.seq) return a.route !== 'data';
+  try { a = await K.api('ai/ask', {method: 'POST', body: JSON.stringify({q, force: !!opts.force, model: !!opts.model, mode: opts.mode})}); } catch (e) { return false; }
+  if (a.route === 'data') { askNow.server = a; return false; }   // Ask answers; a.chat / a.explain say whether the AI server can add to it
+  if (my !== askNow.seq) return true;
   paintAi(out, a);
   while (a.state === 'starting' || a.state === 'writing') {
     await sleep(250);
@@ -103,6 +132,7 @@ function examples() {
 async function askNow(input, out, actions, viaEnter) {
   const q = input.value.trim();
   const my = (askNow.seq = (askNow.seq || 0) + 1);
+  askNow.server = null;
   const busy = out.parentElement && out.parentElement.querySelector('.ask-loading');
   if (!q) { out.innerHTML = render({kind: 'empty'}); actions.hidden = true; if (busy) busy.hidden = true; return; }
   if (busy) busy.hidden = false;
@@ -117,7 +147,17 @@ async function askNow(input, out, actions, viaEnter) {
   catch (e) { if (my === askNow.seq) { out.innerHTML = `<p class="ask-explain">${esc(e.message || 'Could not answer right now.')}</p>`; out.removeAttribute('aria-busy'); if (busy) busy.hidden = true; } return; }
   if (my !== askNow.seq) return;                      // a newer question replaced this one: show only the latest answer
   out.innerHTML = render(a);
-  if (a.kind === 'nothing' && !K.info.remote) out.insertAdjacentHTML('beforeend', '<p class="ask-ai-offer"><button type="button" class="btn sm" data-ask-ai>Ask the guide instead</button></p>');
+  const srv = (!K.info.remote && askNow.server) || {};
+  const extra = srv.chat && (a.kind === 'nothing' ? 'chat' : srv.explain && ['item', 'heads', 'total', 'people', 'owed'].includes(a.kind) ? 'explain' : '');
+  if (extra) {
+    // The owner's AI server adds to Ask's answer: a general answer when no entries match, or an explanation of the
+    // exact figures shown above. Only after Enter, so typing never starts it.
+    const slot = document.createElement('div'); slot.className = 'ask-ai-slot';
+    if (extra === 'chat') { out.innerHTML = ''; out.appendChild(slot); }
+    else { const total = out.querySelector('.ask-total'); total ? total.after(slot) : out.prepend(slot); }
+    if (viaEnter) aiAnswer(q, slot, my, {mode: extra, model: true});
+    else slot.innerHTML = `<p class="faint ask-ai-note">Press Enter to ${extra === 'chat' ? 'ask your AI server' : 'have your AI server explain these figures'}.</p>`;
+  } else if (a.kind === 'nothing' && !K.info.remote) out.insertAdjacentHTML('beforeend', '<p class="ask-ai-offer"><button type="button" class="btn sm" data-ask-ai>Ask the guide instead</button></p>');
   out.removeAttribute('aria-busy');
   if (busy) busy.hidden = true;
   actions.hidden = !['item', 'heads', 'total'].includes(a.kind) || !a.count;

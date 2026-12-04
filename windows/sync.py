@@ -356,7 +356,7 @@ class Engine:
   if route=='sb_entry':return self._shared_bill_entry(b)
   if route=='sb_preview':return self._shared_bill_preview(b)
   if route=='sb_add':return self._shared_bill_add(dev,b)
-  if route in('ai_ask','ai_answer','ai_stop') and self.ai:return self._ai(route[3:],b)
+  if route in('ai_ask','ai_answer','ai_stop','ai_rate') and self.ai:return self._ai(route[3:],b)
   raise SyncError('unknown_route')
  def _ai(self,act,b):
   # Additive, authenticated, read-only (2026-12-04): a phone's how-to question gets the same guide answer as the
@@ -365,7 +365,9 @@ class Engine:
   if act=='ask':
    q=str(b.get('q') or '').strip()
    if not q:raise SyncError('invalid',400,'Type a question.')
-   b={'q':q[:500],'force':bool(b.get('force'))}
+   b={'q':q[:500],'force':bool(b.get('force')),'mode':'auto' if b.get('mode')=='auto' else None}
+  elif act=='rate':   # 1.0.20+: the owner's verdict on an answer, saved in this PC's data folder (not in the books)
+   b={'id':str(b.get('id') or '')[:64],'good':bool(b.get('good')),'better':str(b.get('better') or '')[:1000]}
   return self.ai(act,b)
  def _insights_snapshot(self,b):
   # Additive, authenticated, read-only. Old phones never call it; old Windows returns unknown_route.

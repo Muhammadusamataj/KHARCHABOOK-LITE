@@ -24,6 +24,9 @@ kharcha kharch kharchay kharche expense expenses spent spend cost costs show dik
 the of on for in all sab saare sare sara saara kul entries entry list report wise hai hain tha thi thay kya kia abhi ab diya diye di
 dia dye pay paid payment payments rs rupay rupees rupee please plz mujhe mujhy humne hum ne aur and or with ki-entries bataen bataiye
 summary detail details'''.split())
+# "Why / explain" words (2026-12-04): "is mahine kharcha itna zyada kyun hai" is the month's total, explained by the AI server.
+FILLER |= set('''kyun kyu kiyon kyon why samjhao samjha samjhaen explain explained zyada ziada zyda itna itni itne itnay high spending
+compare muqabla mukabla analysis analyse analyze khulasa summarise summarize gaya gayi gya raha rahi rahe mera meri mere my'''.split())
 HEAD_WORDS = {'head', 'heads', 'category', 'categories', 'headwise', 'categorywise'}
 PEOPLE_WORDS = {'people', 'log', 'logon', 'kis', 'kisko', 'kisne', 'who', 'whom', 'person', 'persons', 'contractor', 'contractors', 'supplier', 'suppliers', 'party', 'parties'}
 OWED_WORDS = {'dena', 'dene', 'baqi', 'baki', 'owe', 'owed', 'udhaar', 'udhar', 'payable', 'payables', 'outstanding'}

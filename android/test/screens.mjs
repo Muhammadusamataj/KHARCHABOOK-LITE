@@ -78,6 +78,41 @@ await t('Ask the guide: one answer from the computer, amount questions point to 
   await page.click('#layer [data-close]'); await page.waitForFunction(() => !document.querySelector('#layer').firstChild);
   await page.click('#hSet'); await page.waitForSelector('#sBack');
 });
+await t('Ask the guide: an everyday question answered by the computer’s AI server, marked Wrong with the right answer, at 320 px (1.0.20)', async () => {
+  const { createServer } = await import('node:http');
+  const ollama = createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/v1/models') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ object: 'list', data: [{ id: 'qwen2.5:7b' }] })); }
+    let b = ''; req.on('data', c => b += c); req.on('end', () => {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      const words = ['Use ', 'light colours ', 'outside. ', 'They keep the house cool. ']; let i = 0;
+      const step = () => { if (i >= words.length) return res.end('data: [DONE]\n\n'); res.write('data: ' + JSON.stringify({ choices: [{ index: 0, delta: { content: words[i++] } }] }) + '\n\n'); setTimeout(step, 20); };
+      step();
+    });
+  });
+  await new Promise(r => ollama.listen(0, '127.0.0.1', r));
+  try {
+    await pc('POST', '/api/ai/server-use', { url: '127.0.0.1:' + ollama.address().port, model: 'qwen2.5:7b' });
+    for (let i = 0; i < 100 && !(await pc('GET', '/api/ai/status')).server.on; i++) await new Promise(r => setTimeout(r, 100));
+    await page.click('#sBack'); await page.waitForSelector('#hAsk');
+    await page.click('#hAsk'); await page.waitForSelector('#agQ');
+    await page.fill('#agQ', 'ghar ka rang kaun sa acha hai'); await page.press('#agQ', 'Enter');
+    await page.waitForSelector('#agBad');
+    assert.match(await text('#layer'), /AI answer · your AI server[\s\S]*They keep the house cool\.[\s\S]*General advice/);
+    await page.click('#agBad'); await page.fill('#agFixText', 'Light colours keep the house cool.');
+    await page.setViewportSize({ width: 320, height: 700 }); await settle();
+    const over = await page.evaluate(() => [...document.querySelectorAll('#agGood, #agBad, #agFixText, #agFix button')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.id || e.textContent));
+    assert.deepEqual(over, [], 'nothing runs off a 320 px screen');
+    await page.setViewportSize({ width: 392, height: 850 }); await settle();
+    await captureBoth('ask-guide-rate');
+    await page.click('#agFix button[type=submit]');
+    await page.waitForSelector('.ag-rated');
+    assert.equal(await page.locator('.ag-rated').count(), 1, 'one confirmation');
+    assert.match(await text('.ag-rated'), /Marked as wrong\. Saved on the computer/);
+    assert.equal((await pc('GET', '/api/ai/status')).feedback.corrections, 1, 'saved on the computer');
+    await page.click('#layer [data-close]'); await page.waitForFunction(() => !document.querySelector('#layer').firstChild);
+    await page.click('#hSet'); await page.waitForSelector('#sBack');
+  } finally { await pc('POST', '/api/ai/server-off', {}); ollama.close(); }
+});
 if (photoOnly) await t('Photo first ignores a late capture, queues offline and syncs the same original bytes once', async () => {
   const openPlot = async () => {
     await page.locator('[data-l]').filter({ hasText: 'Sample Plot 883' }).click();

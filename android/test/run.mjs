@@ -98,6 +98,36 @@ test('Ask the guide: the computer answers how-to questions over the sealed chann
   assert.deepEqual(await engine.aiStop(a.id), { ok: true });
   await assert.rejects(engine.aiAsk('   '), /Type a question/);
 });
+test('Ask the guide: routine questions and Right / Wrong with the computer’s AI server (1.0.20 + Windows 2.8.5)', async () => {
+  const { createServer } = await import('node:http');
+  const bodies = [];
+  const ollama = createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/v1/models') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ object: 'list', data: [{ id: 'qwen2.5:7b' }] })); }
+    let b = ''; req.on('data', c => b += c); req.on('end', () => {
+      bodies.push(JSON.parse(b)); res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      const words = ['Use ', 'light colours. ', 'They keep it cool. ']; let i = 0;   // a short pause between words, like a real server (the speed test needs it)
+      const step = () => { if (i >= words.length) return res.end('data: [DONE]\n\n'); res.write('data: ' + JSON.stringify({ choices: [{ index: 0, delta: { content: words[i++] } }] }) + '\n\n'); setTimeout(step, 20); };
+      step();
+    });
+  });
+  await new Promise(r => ollama.listen(0, '127.0.0.1', r));
+  try {
+    assert.equal((await pc('POST', '/api/ai/server-use', { url: '127.0.0.1:' + ollama.address().port, model: 'qwen2.5:7b' })).status, 200);
+    for (let i = 0; i < 100 && !(await pc('GET', '/api/ai/status')).data.server.on; i++) await new Promise(r => setTimeout(r, 100));
+    assert.equal((await pc('GET', '/api/ai/status')).data.server.on, true, 'the computer uses the AI server');
+    net.seen = [];
+    let a = await engine.aiAsk('ghar ka rang kaun sa acha hai');
+    assert.equal(a.route, 'chat', 'no entries match: a general answer from the AI server');
+    for (let i = 0; i < 100 && ['starting', 'writing'].includes(a.state); i++) { await new Promise(r => setTimeout(r, 100)); a = await engine.aiAnswer(a.id); }
+    assert.equal(a.state, 'done'); assert.equal(a.text.trim(), 'Use light colours. They keep it cool.');
+    assert.ok(!/ghar ka rang|light colours/.test(net.seen.join('')), 'question and answer are sealed');
+    assert.deepEqual(await engine.aiRate(a.id, false, 'Light colours keep the house cool.'), { ok: true, rated: 'wrong' });
+    assert.deepEqual((await pc('GET', '/api/ai/status')).data.feedback.corrections, 1, 'saved on the computer');
+    await assert.rejects(engine.aiRate('nope', true), /can no longer be rated/, 'an old answer is refused with a plain message');
+  } finally {
+    await pc('POST', '/api/ai/server-off', {}); ollama.close();
+  }
+});
 test('optional note reaches the computer and stays searchable on the phone', async () => {
   const row = (await pcLedger(home)).items.find(x => x.description === 'SECRET-MARKER groceries');
   assert.equal(row.note, 'NOTE-MARKER private\nmemo');

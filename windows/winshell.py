@@ -40,6 +40,13 @@ def reveal(path):
  elif sys.platform=='darwin':subprocess.Popen(['open','-R',str(path)])
  else:subprocess.Popen(['xdg-open',str(path if path.is_dir() else path.parent)])
 
+def open_text(path):
+ """Open a plain text file for the owner to edit (Notepad on Windows)."""
+ path=Path(path)
+ if os.name=='nt':subprocess.Popen(['notepad.exe',str(path)],creationflags=0x08000000)
+ elif sys.platform=='darwin':subprocess.Popen(['open','-t',str(path)])
+ else:subprocess.Popen(['xdg-open',str(path)])
+
 def pick_folder(title):
  if os.name!='nt':return None
  ps=("Add-Type -AssemblyName System.Windows.Forms;$o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
