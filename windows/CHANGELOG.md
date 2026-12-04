@@ -1,4 +1,4 @@
-## Unreleased
+## 2.8.6 (sequence 66) - Cleaner screens (UI audit)
 
 - Overview adds a mobile-only spending-at-a-glance summary. Construction Stock adds a shortcut to its existing action form and groups the existing actions without changing their behavior.
 - Desktop Overview reduces redundant vertical spacing so the full spending summary fits within a standard 1280×800 viewport.
@@ -9,6 +9,7 @@
 - Needs Attention review: each entry's checkbox, details and its own Add receipt / Mark receipt not required buttons now form one group; the checkbox no longer wraps onto the previous entry's line (desktop and phone).
 - Payables and Receivables lists read left-aligned; long bill and invoice names no longer wrap centred.
 - Settings: status-card text (Software Updates, Backup) no longer splits ordinary words mid-word, while long folder paths still wrap; Reports & Branding's "Statement header" label no longer touches its card.
+- No data-format change (data format 14). Android 1.0.20 is unchanged.
 
 ## 2.8.5 (sequence 65) - Your AI server answers everyday questions and learns from you
 
