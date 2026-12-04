@@ -172,21 +172,35 @@ async function viewAccounting(route){
     : section === 'review' ? reviewHtml(state)
     : section === 'opening' ? openingHtml(state)
     : accountsHtml(state);
+  const sectionActions = K.info.remote ? chip('Host computer only','warn')
+    : ['accounts','opening','parties'].includes(section)
+      ? '<button class="btn" data-ac-section="review">Mapping Review</button>' +
+        '<button class="btn primary" data-ac-new="' + (section === 'parties' ? 'party' : section === 'opening' ? 'opening' : 'account') + '">' +
+        (section === 'parties' ? 'New party' : section === 'opening' ? 'Review opening balance' : 'New account') + '</button>'
+      : '';
+  const tabGroups = SECTION_GROUPS.map(([title, keys]) => {
+    const groupId = 'acg-' + keys[0];
+    const tabs = keys.map(key => {
+      const label = (SECTIONS.find(s => s[0] === key) || [key, key])[1];
+      return '<button type="button" role="tab" data-ac-section="' + key + '"' + (key === section ? ' aria-selected="true"' : '') +
+        '>' + esc(label) + '</button>';
+    }).join('');
+    if (title === 'Daily') {
+      return '<div class="ac-tabgroup"><span class="ac-tabgroup-title" id="' + groupId + '">' + esc(title) + '</span>' +
+        '<div class="ac-tabs" role="tablist" aria-labelledby="' + groupId + '">' + tabs + '</div></div>';
+    }
+    const group = title === 'Reports' ? 'reports' : 'accountant';
+    return '<details class="ac-tabgroup ac-tabgroup-disclosure" data-ac-group="' + group + '"' +
+      (keys.includes(section) ? ' open' : '') + '><summary class="ac-tabgroup-title" id="' + groupId + '">' +
+      esc(title) + '<span class="ac-tabgroup-count">' + keys.length + '</span></summary>' +
+      '<div class="ac-tabs" role="tablist" aria-labelledby="' + groupId + '">' + tabs + '</div></details>';
+  }).join('');
   return '<div class="qp-accounting-page' + (section === 'trial-balance' ? ' qp-trial-balance' : '') + (section === 'profit-loss' ? ' qp-profit-loss' : '') + (section === 'balance-sheet' ? ' qp-balance-sheet' : '') + (section === 'project-report' ? ' qp-project-report' : '') + (section === 'journal-correction' ? ' qp-journal-correction' : '') + (section === 'audit-log' ? ' qp-audit-log' : '') + '" data-ac-page="' + esc(section) + '">' +
     '<div class="page-head qp-accounting-heading"><div><div class="qp-accounting-overline">BOOKS / ACCOUNTING</div>' +
     '<h1 class="title">Accounts<span class="qp-title-accent">.</span></h1>' +
     '<div class="subtitle">Stable accounts, reviewed parties and ledgers that keep every original voucher visible.</div></div>' +
-    '<div class="actions">' + (K.info.remote ? chip('Host computer only','warn') :
-      '<button class="btn" data-ac-section="review">Mapping Review</button>' +
-      '<button class="btn primary" data-ac-new="' + (section === 'parties' ? 'party' : section === 'opening' ? 'opening' : 'account') + '">' +
-      (section === 'parties' ? 'New party' : section === 'opening' ? 'Review opening balance' : 'New account') + '</button>') + '</div></div>' +
-    '<nav class="ac-tabgroups" aria-label="Accounting sections">' + SECTION_GROUPS.map(([title, keys]) =>
-      '<div class="ac-tabgroup"><span class="ac-tabgroup-title" id="acg-' + esc(keys[0]) + '">' + esc(title) + '</span>' +
-      '<div class="ac-tabs" role="tablist" aria-labelledby="acg-' + esc(keys[0]) + '">' + keys.map(key => {
-        const label = (SECTIONS.find(s => s[0] === key) || [key, key])[1];
-        return '<button type="button" role="tab" data-ac-section="' + key + '"' + (key === section ? ' aria-selected="true"' : '') +
-          '>' + esc(label) + '</button>';
-      }).join('') + '</div></div>').join('') + '</nav>' + '<p class="ac-help">' + esc(SECTION_HELP[section] || '') + '</p>' +
+    (sectionActions ? '<div class="actions">' + sectionActions + '</div>' : '') + '</div>' +
+    '<nav class="ac-tabgroups" aria-label="Accounting sections">' + tabGroups + '</nav>' + '<p class="ac-help">' + esc(SECTION_HELP[section] || '') + '</p>' +
     '<section class="ac-body" aria-label="' + esc(SECTIONS.find(s => s[0] === section)[1]) + '">' + body + '</section></div>';
 }
 
@@ -766,6 +780,8 @@ async function summaryHtml(params){
     ['Owed to suppliers', money(s.owed_to_suppliers), nf.format(s.open_bills) + ' open bills'],
     ['Owed by customers', money(s.owed_by_customers), nf.format(s.open_invoices) + ' open invoices'],
     ['Money received', money(s.income_total), 'from invoices']]);
+  const summaryLead = '<div class="ac-summary-lead' + (ok ? ' reconciled' : '') + '">' +
+    (ok ? cards + health : health + cards) + '</div>';
   const regRows = s.registers.map(r => '<tr><td data-label="Register"><b>' + esc(r.name) + '</b><small>' +
     esc(r.type === 'plot' ? 'Plot' : 'General') + '</small></td><td class="r" data-label="Entries">' + nf.format(r.entries) +
     '</td><td class="r" data-label="Spent"><b>' + money(r.spent) + '</b></td></tr>').join('');
@@ -790,9 +806,9 @@ async function summaryHtml(params){
   const periodBar = filterBar(dateFilters(from, to));
   return '<div class="ac-intro"><div><span class="ac-eyebrow">SUMMARY</span>' +
     '<h2>Your money in simple words.</h2><p>Where the money went, what is still owed, and anything that needs a quick check. ' +
-    'The accountant reports are in the other tabs; you do not need them for daily use.</p></div></div>' +
+    'Reports and accountant tools are grouped above for when you need them.</p></div></div>' +
     periodBar +
-    health + cards +
+    summaryLead +
     '<div class="ac-card"><h3>Spent per register</h3>' + tableWrap('<th>Register</th><th class="r">Entries</th><th class="r">Spent</th>',
       regRows || '<tr><td colspan="3">No registers yet.</td></tr>', 'Spent per register') + '</div>' +
     hbCard +

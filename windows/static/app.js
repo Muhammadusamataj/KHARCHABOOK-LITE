@@ -299,6 +299,10 @@ async function viewDashboard(){
         <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
       </div>
     </div>
+    <section class="qp-mobile-spending-summary" aria-label="Spending at a glance">
+      <div><span>Total spent</span><strong class="money" data-mobile-spending-total>${money(t.expenses)}</strong></div>
+      <div><span>This month</span><strong class="money" data-mobile-spending-month>${money(t.this_month)}</strong></div>
+    </section>
     <div id="askHome"></div>
     <div id="tidyLine"></div>
     <section class="qp-home-review" aria-label="Review entries requiring attention">
@@ -1976,7 +1980,7 @@ async function viewReport(r){
   const d = await api('ledger/' + encodeURIComponent(id));
   S.rep.data = d;
   return `
-  <div class="page-head qp-report-heading"><div><div class="qp-report-overline">FINANCIAL DOCUMENTS / EXPORTS</div><h1 class="title">Reports<span class="qp-title-accent">.</span></h1><div class="subtitle">Build a clear statement while preserving your original Excel and PDF formats.</div></div></div>
+  <div class="page-head qp-report-heading"><div><div class="qp-report-overline">FINANCIAL DOCUMENTS / EXPORTS</div><h1 class="title">Reports<span class="qp-title-accent">.</span></h1><div class="subtitle">Build a clear statement while preserving your original Excel and PDF formats.</div></div><div class="qp-report-heading-actions"><button class="btn primary lg" id="rpPdf">${I.pdf} Download PDF</button></div></div>
   <div class="qp-report-workspace"><div class="report-layout qp-report-layout">
     <section class="card report-side qp-report-side"><div class="qp-report-panel-heading"><div class="qp-section-kicker">REPORT BUILDER</div><h2>Prepare a statement</h2><p>Choose what to include, then preview or download.</p></div>
       <div class="qp-report-control-group"><div class="qp-report-control-heading"><span>01</span> SOURCE & PERIOD</div>
@@ -1999,7 +2003,7 @@ async function viewReport(r){
       <div class="report-figs" id="rpFigs" aria-live="polite"></div>
       <p class="faint qp-report-narrow-hint">Preview appears on wide screens. Use Open &amp; Print to view the PDF here.</p>
       <div style="display:flex;flex-direction:column;gap:8px">
-        <button class="btn primary lg" id="rpPdf">${I.pdf} Download PDF</button>
+        <button class="btn primary lg" id="rpPdfBottom">${I.pdf} Download PDF</button>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn" id="rpXlsx">${I.table} Excel</button><button class="btn" id="rpOpen">${I.open} Open &amp; Print</button></div>
         <button class="btn" id="rpShare" hidden>${I.upload} Share PDF…</button>
       </div>
@@ -2018,7 +2022,9 @@ viewReport.after = () => {
     $('#rpSum').checked = S.rep.book === 'handover' || S.rep.summary !== false;
     $('#rpIncludeOptions').hidden = S.rep.book === 'bills';
     $('#rpNoteField').hidden = S.rep.book === 'bills';
-    $('#rpPdf').innerHTML = I.pdf + (S.rep.book === 'bills' ? ' Download Bills PDF' : S.rep.book === 'handover' ? ' Download Final Handover' : S.rep.book === 'combined' ? ' Download Report + Bills' : ' Download PDF');
+    const pdfLabel = I.pdf + (S.rep.book === 'bills' ? ' Download Bills PDF' : S.rep.book === 'handover' ? ' Download Final Handover' : S.rep.book === 'combined' ? ' Download Report + Bills' : ' Download PDF');
+    $('#rpPdf').innerHTML = pdfLabel;
+    $('#rpPdfBottom').innerHTML = pdfLabel;
     // A custom period whose From is after To is contradictory: show a clear,
     // field-linked error, hide provisional figures and block every export.
     const reversed = S.rep.period === 'custom' && !!(from && to && from > to);
@@ -2027,7 +2033,7 @@ viewReport.after = () => {
     err.textContent = reversed ? 'From date must be on or before To date. Change one of the dates to see figures and download.' : '';
     err.hidden = !reversed;
     ['rpFrom', 'rpTo'].forEach(k => { const f = $('#' + k); f.classList.toggle('invalid', reversed); if (reversed){ f.setAttribute('aria-invalid', 'true'); f.setAttribute('aria-describedby', 'rpDateErr'); } else { f.removeAttribute('aria-invalid'); f.removeAttribute('aria-describedby'); } });
-    ['rpPdf', 'rpXlsx', 'rpOpen', 'rpShare'].forEach(k => { const b = $('#' + k); if (b) b.disabled = reversed; });
+    ['rpPdf', 'rpPdfBottom', 'rpXlsx', 'rpOpen', 'rpShare'].forEach(k => { const b = $('#' + k); if (b) b.disabled = reversed; });
     const fr = $('#rpFrame');
     $('#rpPreview').hidden = reversed;
     if (reversed){
@@ -2067,7 +2073,9 @@ viewReport.after = () => {
   $('#rpNotes').oninput = e => { S.rep.notes = e.target.value; clearTimeout(nt); nt = setTimeout(() => { nt = null; sync(); }, 700); };
   if (navigator.canShare && !MOCK){ try { if (navigator.canShare({files: [new File(['x'], 'x.pdf', {type:'application/pdf'})]})){ $('#rpShare').hidden = false;
     $('#rpShare').onclick = async () => { flushNotes(); try { const b = await (await fetch('/export.pdf?' + S.rep.qs)).blob(); await navigator.share({files: [new File([b], (S.rep.data.ledger.name.replace(/[^\w\- ]/g, '') || 'Statement') + ' statement.pdf', {type:'application/pdf'})], title: S.rep.data.ledger.name + ' — statement'}); } catch(e){ if (e.name !== 'AbortError') toast({text:'Sharing didn’t work on this device', err: true}); } }; } } catch(e){} }
-  $('#rpPdf').onclick = () => { flushNotes(); if (S.rep.qs) download('/export.pdf?' + S.rep.qs, S.rep.book ? 'Bill book PDF' : 'PDF statement'); };
+  const downloadPdf = () => { flushNotes(); if (S.rep.qs) download('/export.pdf?' + S.rep.qs, S.rep.book ? 'Bill book PDF' : 'PDF statement'); };
+  $('#rpPdf').onclick = downloadPdf;
+  $('#rpPdfBottom').onclick = downloadPdf;
   $('#rpXlsx').onclick = () => { flushNotes(); if (S.rep.qs) download('/export.xlsx?' + S.rep.qs, 'Excel file'); };
   $('#rpOpen').onclick = () => { if (MOCK) return download('', 'PDF'); flushNotes(); if (S.rep.qs) window.open('/export.pdf?' + S.rep.qs + '&inline=1', '_blank'); };
   sync();
@@ -2376,7 +2384,12 @@ async function openNeedsAttention(lid, opener = document.activeElement){
         const box = document.createElement('input'); box.type = 'checkbox'; box.dataset.naId = row.id;
         if (!row.title && row.flags.includes('No receipt attached')) box.dataset.naMissingReceipt = '';
         box.setAttribute('aria-label', 'Select ' + (row.title || row.description || 'entry'));
-        pick.append(box); fragment.append(pick);
+        pick.append(box);
+        // One group per entry: checkbox, details, then that entry's own actions (they used to wrap onto
+        // the neighbouring entry's line, so a checkbox looked as if it belonged to the row above).
+        const item = document.createElement('div'); item.className = 'na-item';
+        const acts = document.createElement('div'); acts.className = 'na-actions';
+        item.append(pick); fragment.append(item);
         const button = document.createElement('button');
         button.type = 'button'; button.className = 'm-row';
         const title = document.createElement('b'), detail = document.createElement('div');
@@ -2387,17 +2400,18 @@ async function openNeedsAttention(lid, opener = document.activeElement){
           if (row.title){ closeSheet(true); K.openProjectFile(lid, {supporting:true}); return; }
           openReviewedEntry(row.id);
         };
-        fragment.append(button);
+        item.append(button);
         if (row.flags.includes('No receipt attached')){
           const add=document.createElement('button');add.type='button';add.className='btn sm';add.textContent='Add receipt';
-          add.onclick=()=>openReviewedEntry(row.id,true);fragment.append(add);
+          add.onclick=()=>openReviewedEntry(row.id,true);acts.append(add);
         }
         if (row.flags.includes('No receipt attached') || row.flags.includes('Receipt not required')){
           const optional=row.flags.includes('Receipt not required'), action=document.createElement('button');
           action.type='button';action.className='btn sm';action.textContent=optional?'Receipt required again':'Mark receipt not required';
            action.onclick=async()=>{action.disabled=true;try{await api('receipt-policy?'+new URLSearchParams({ledger:lid}),{method:'PUT',body:JSON.stringify({id:row.id,not_required:!optional})});closeSheet(true);await openNeedsAttention(lid, opener);}catch(err){action.disabled=false;toast({text:err.message,err:true});}};
-          fragment.append(action);
+          acts.append(action);
         }
+        if (acts.childElementCount) item.append(acts);
       }
       rows.append(fragment);
     };

@@ -8,6 +8,7 @@
   const date = () => K.defaultDate();
   const input = (id, label, attributes = '') => `<label class="field">${label}<input class="input" name="${id}" ${attributes}></label>`;
   const select = (id, label, choices) => `<label class="field">${label}<select class="input" name="${id}">${choices.map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('')}</select></label>`;
+  const groupedSelect = (id, label, groups) => `<label class="field">${label}<select class="input" name="${id}">${groups.map(([group,choices])=>`<optgroup label="${esc(group)}">${choices.map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
   const stages = `<div data-stock-stage>${input('stage','Stage','list="kbStages"')}${input('substage','Sub-stage','list="kbSubstages"')}
     <datalist id="kbStages"></datalist><datalist id="kbSubstages"></datalist></div>`;
   const rateFields = ['grade','size','delivery_terms'];
@@ -537,6 +538,7 @@
          `Last recorded stage: ${esc(guidanceStage.stage)} / ${esc(guidanceStage.substage)}.` : 'No current stage selected for this Plot.'}
        <button type="button" class="btn" data-select-current-stage>Set current stage</button>
        <button type="button" class="btn" data-open-stage-guide>Quick stage setup</button>
+       <button type="button" class="btn primary" data-open-stock-action>Record stock action</button>
        ${recognized.length?`<button type="button" class="btn" data-open-stock-review>Review saved expenses (${recognized.length})</button>`:''}</p>
        <p class="hint" data-stage-guide-deferred role="status" hidden></p>
        <div data-stage-guide hidden>
@@ -582,7 +584,13 @@
         <button type="button" class="btn" data-confirm-stage-costs hidden>Confirm selected stage costs</button>`:''}
          <details data-paged-list="other"><summary>Other Plot spending (${otherExpenses.length})</summary>${pageList('other')}</details></details>
        <details data-stock-action><summary>Record an action</summary>
-       ${select('kind','Action',[['issue','Actually used in a stage'],['order','Book stock / link purchase'],['receive','Receive a pending delivery'],['link_order_purchase','Link a booking to its purchase'],['reserve','Set stock aside for a stage'],['release','Release a reservation'],['correct_issue','Correct issued quantity'],['correct_order','Review a booking or delivery correction'],['opening','Verified opening stock'],['return','Return to supplier'],['return_credit','Review supplier credit'],['waste','Waste'],['transfer','Transfer to another Plot'],['mix','Combine mixed bulk pile at weighted average'],['count','Record physical count'],['adjust_count','Review a count adjustment'],['direct','Link direct material expense'],['labour','Link labour expense'],['transport','Link transport expense'],['service','Link other stage expense'],['stage','Add a stage'],['catalogue_item','Add a Plot item'],['measurement','Record verified stage measurement'],['stage_complete','Complete stage'],['stage_reopen','Reopen stage']])}
+       ${groupedSelect('kind','Action',[
+         ['Stage & site use',[['issue','Actually used in a stage'],['reserve','Set stock aside for a stage'],['release','Release a reservation'],['stage','Add a stage'],['stage_focus','Set current stage for new entries'],['measurement','Record verified stage measurement'],['stage_complete','Complete stage'],['stage_reopen','Reopen stage']]],
+         ['Purchases & deliveries',[['order','Book stock / link purchase'],['receive','Receive a pending delivery'],['link_order_purchase','Link a booking to its purchase'],['opening','Verified opening stock']]],
+         ['Costs & saved entries',[['direct','Link direct material expense'],['labour','Link labour expense'],['transport','Link transport expense'],['service','Link other stage expense'],['correct_work','Correct a saved stage item']]],
+         ['Stock management',[['return','Return to supplier'],['waste','Waste'],['transfer','Transfer to another Plot'],['mix','Combine mixed bulk pile at weighted average'],['count','Record physical count']]],
+         ['Corrections & review',[['correct_issue','Correct issued quantity'],['correct_order','Review a booking or delivery correction'],['return_credit','Review supplier credit'],['adjust_count','Review a count adjustment'],['catalogue_item','Add a Plot item']]]
+       ])}
        ${select('destination','Destination Plot',[['','Choose a Plot'],...K.S.ledgers.filter(r=>r.type==='plot' && r.id!==lid).map(r=>[r.id,r.name])])}
        <div data-stock-order>${select('order_id','Booking',[['','Choose a booking'],...orderOptions])}${input('receive_quantity','Received quantity','type="number" min=".001" step=".001"')}</div>
        <div data-booking-correction>
@@ -644,8 +652,6 @@
     const notes = form.querySelector('[data-legacy-suggestion]');
     form.querySelector('[data-add-purchase-line]').onclick = () => lineBox.insertAdjacentHTML('beforeend', multiLine);
      const linkedActions = ['order','direct','labour','transport','service','link_order_purchase'];
-     field('kind').add(new Option('Correct a saved stage item','correct_work'));
-     field('kind').add(new Option('Set current stage for new entries','stage_focus'));
     function change() {
       const kind = field('kind').value;
       const order = kind === 'order';
@@ -765,9 +771,14 @@
     const id=operation();
     let confirmed = null;
     const previewBox = form.querySelector('[data-stock-preview]');
-    const btn = form.querySelector('button.primary');
+    const btn = form.querySelector('.sheet-foot button.primary');
     const actionDetails = form.querySelector('[data-stock-action]');
     actionDetails.addEventListener('toggle',()=>{btn.hidden=!actionDetails.open;});
+    form.querySelector('[data-open-stock-action]').onclick = () => {
+      actionDetails.open = true;
+      actionDetails.scrollIntoView({block:'start'});
+      field('kind').focus();
+    };
     const guidePanel = form.querySelector('[data-stage-guide]');
     const guideDeferred = form.querySelector('[data-stage-guide-deferred]');
     const guideStart = guidePanel.querySelector('[data-stage-guide-start]');
@@ -1163,7 +1174,7 @@
     });
      form.onsubmit = async event => {
        event.preventDefault();
-       const btn = form.querySelector('button.primary');
+       const btn = form.querySelector('.sheet-foot button.primary');
        if (!actionDetails.open || btn.disabled) return;
       const row = Object.fromEntries(Object.entries(values(form)).filter(([k])=>k));
       const top = form.querySelector('[data-stock-material]');

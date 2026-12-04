@@ -21,6 +21,18 @@ async function run(){
   const hero=await p.locator('.qp-balance-hero').boundingBox();
   assert.ok(rb.y>=tidy.y,'review banner below tidy line');
   assert.ok(rb.y<hero.y,'review banner above spending hero');
+  assert.ok(hero.y+hero.height<=800,'spending overview fits the initial desktop viewport');
+  const glance=p.locator('.qp-mobile-spending-summary');
+  assert.equal(await glance.isVisible(),false,'mobile summary is hidden on desktop');
+  await p.setViewportSize({width:390,height:844});
+  assert.equal(await glance.isVisible(),true,'mobile spending summary is visible');
+  const glanceBox=await glance.boundingBox();
+  assert.ok(glanceBox.y+glanceBox.height<=844,'mobile summary fits in the initial viewport');
+  const compact=text=>text.replace(/\s+/g,'');
+  assert.equal(compact(await glance.locator('[data-mobile-spending-total]').innerText()),compact(await p.locator('.qp-hero-value').innerText()));
+  assert.equal(compact(await glance.locator('[data-mobile-spending-month]').innerText()),
+    compact(await p.locator('.qp-hero-stat').filter({hasText:'This month'}).locator('strong').innerText()));
+  await p.setViewportSize({width:1280,height:800});
   console.log('PASS Needs Attention sits beside Tidy up near the top of Overview');
   await review.getByRole('button',{name:/Review now/}).click();
   await p.locator('.qp-attention-page').waitFor();

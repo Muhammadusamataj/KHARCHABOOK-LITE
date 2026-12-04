@@ -1,3 +1,15 @@
+## Unreleased
+
+- Overview adds a mobile-only spending-at-a-glance summary. Construction Stock adds a shortcut to its existing action form and groups the existing actions without changing their behavior.
+- Desktop Overview reduces redundant vertical spacing so the full spending summary fits within a standard 1280×800 viewport.
+- Desktop Register trims toolbar and section spacing while preserving input sizes; the existing Compact row-density choice now applies to its entries table.
+- Desktop Reports keeps the primary PDF export available while scrolling; narrow layouts retain the original export action at the end of the form.
+- Accounts keeps Daily tabs visible and places Reports and accountant tools in accessible, collapsible groups; the active group opens automatically, and setup actions appear only on relevant setup sections.
+- On the Accounts Summary, reconciled desktop books show key money totals before routine checks; phones keep attention checks first, and a totals mismatch stays prominent on every size.
+- Needs Attention review: each entry's checkbox, details and its own Add receipt / Mark receipt not required buttons now form one group; the checkbox no longer wraps onto the previous entry's line (desktop and phone).
+- Payables and Receivables lists read left-aligned; long bill and invoice names no longer wrap centred.
+- Settings: status-card text (Software Updates, Backup) no longer splits ordinary words mid-word, while long folder paths still wrap; Reports & Branding's "Statement header" label no longer touches its card.
+
 ## 2.8.5 (sequence 65) - Your AI server answers everyday questions and learns from you
 
 These features work only when Settings > AI assistant > "Your own AI server" is in use.

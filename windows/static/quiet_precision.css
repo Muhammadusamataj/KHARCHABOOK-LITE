@@ -174,6 +174,7 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-home .qp-home-heading .subtitle { margin-top:7px; font-size:13px; }
 .qp-home .qp-home-actions { justify-content:flex-end; padding-bottom:3px; }
 .qp-home .qp-home-actions .btn.primary { padding-inline:20px; min-height:42px; }
+.qp-home .qp-mobile-spending-summary { display:none; }
 
 .qp-home .qp-balance-hero {
   position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column;
@@ -243,6 +244,15 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .qp-home .qp-home-heading { align-items:flex-start; }
   .qp-home .qp-home-actions { justify-content:stretch; width:100%; }
   .qp-home .qp-home-actions .btn.primary { flex:1; }
+  .qp-home .qp-mobile-spending-summary {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+    padding:13px 15px; background:var(--surface); border:1px solid var(--line);
+    border-radius:14px; box-shadow:var(--shadow-1);
+  }
+  .qp-home .qp-mobile-spending-summary > div { display:grid; gap:4px; min-width:0; }
+  .qp-home .qp-mobile-spending-summary > div + div { border-left:1px solid var(--line); padding-left:12px; }
+  .qp-home .qp-mobile-spending-summary span { color:var(--text-2); font-size:11px; }
+  .qp-home .qp-mobile-spending-summary strong { font-size:15px; line-height:1.2; overflow-wrap:anywhere; }
   .qp-home .qp-balance-hero { padding:21px 19px; gap:22px; min-height:0; }
   .qp-home .qp-hero-mark { display:none; }
   .qp-home .qp-hero-value { font-size:clamp(37px,9vw,50px); }
@@ -328,6 +338,13 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
   .qp-register-page .qp-register-heading .title { font-size:27px; }
   .qp-register-page .qp-entries-workspace { border-radius:15px; }
   .qp-register-page .qp-entries-context { display:none; }
+}
+@media (min-width:861px) {
+  .qp-register-page { gap:10px; }
+  .qp-register-page .qp-entries-heading { padding-block:10px; }
+  .qp-register-page .qp-register-filters { padding-block:8px; gap:7px; }
+  .qp-register-page .qp-register-quick { padding-block:7px; }
+  :root.compact .qp-register-page .qp-entries-workspace .tbl td { padding-block:6px; }
 }
 
 /* Keep dialog actions visible while long forms and records scroll. */
@@ -557,6 +574,7 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 /* Quiet Precision report builder: three quiet steps with a full-height document preview. */
 .qp-report-workspace { display:grid; gap:18px; min-width:0; }
 .qp-report-heading { margin-bottom:3px; padding-left:3px; }
+.qp-report-heading-actions { display:none; }
 .qp-report-heading .title { font-size:clamp(29px,3vw,39px); font-weight:730; letter-spacing:-.048em; }
 .qp-report-heading .qp-title-accent { color:var(--accent); }
 .qp-report-overline { color:var(--accent-text); font-size:10px; letter-spacing:.135em; font-weight:750; margin-bottom:9px; }
@@ -581,12 +599,18 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-report-control-group #rpNotes { min-height:76px; }
 .qp-report-export-group { background:var(--surface-2); }
 .qp-report-export-group .report-figs { border:1px solid var(--line); background:var(--surface); padding:14px; }
-.qp-report-export-group #rpPdf { min-height:44px; font-weight:670; }
+.qp-report-export-group #rpPdfBottom { min-height:44px; font-weight:670; }
 .qp-report-footnote { font-size:11px!important; line-height:1.55!important; }
 .qp-report-narrow-hint { display:none; }
 @media(max-width:860px){ .qp-report-narrow-hint { display:block; margin:0 0 4px; } }
 .qp-report-preview { position:sticky; top:20px; height:calc(100vh - 190px); min-height:550px; border-radius:18px; border:1px solid var(--line); box-shadow:var(--shadow-1); }
 .qp-report-preview iframe { background:var(--surface); }
+@media(min-width:1101px) {
+  .qp-report-heading { position:sticky; top:0; z-index:25; align-items:center; padding:10px 12px; margin:0 0 10px; background:var(--bg); border-bottom:1px solid var(--line); }
+  .qp-report-heading-actions { display:flex; flex:none; }
+  .qp-report-heading-actions #rpPdf { min-height:44px; font-weight:670; }
+  .qp-report-export-group #rpPdfBottom { display:none; }
+}
 @media(max-width:1100px) {
   .qp-report-layout { grid-template-columns:1fr; }
   .qp-report-side { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
@@ -896,6 +920,25 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .ac-tabgroup { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; }
 .ac-tabgroup-title { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); padding-left: 4px; }
 .ac-tabgroups .ac-tabs { padding: 0; margin: 0; border: 0; background: transparent; gap: 4px; }
+.ac-tabgroup-disclosure > summary {
+  display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--surface);
+  color: var(--text-2); font-size: 12px; font-weight: 650; letter-spacing: 0;
+  text-transform: none; cursor: pointer; list-style: none; white-space: nowrap;
+}
+.ac-tabgroup-disclosure > summary::-webkit-details-marker { display: none; }
+.ac-tabgroup-disclosure > summary::after {
+  content: ""; width: 7px; height: 7px; margin: -4px 2px 0 auto;
+  border-right: 1.5px solid var(--text-3); border-bottom: 1.5px solid var(--text-3); transform: rotate(45deg);
+}
+.ac-tabgroup-disclosure > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ac-tabgroup-disclosure[open] { flex: 1 1 100%; }
+.ac-tabgroup-disclosure[open] > summary { margin-bottom: 4px; }
+.ac-tabgroup-disclosure[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.ac-tabgroup-count {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 999px; background: var(--surface-2); color: var(--text-3); font-size: 10px;
+}
 @media (max-width: 720px) {
   .ac-tabgroups { flex-direction: column; flex-wrap: nowrap; }
   .ac-tabgroup { width: 100%; }
@@ -1012,6 +1055,7 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .qp-bankrecon .qp-br-post[data-exact="1"] > span:last-child { color: var(--ok, #2e7d32); font-weight: 650; }
 
 /* Easy accounting: summary health card, checks and trial balance toggle */
+.ac-summary-lead { display: flex; flex-direction: column; }
 .ac-health { border-left: 4px solid var(--line); }
 .ac-health.ok { border-left-color: var(--accent, #1f9d8b); }
 .ac-health.warn { border-left-color: #d08a1c; }
@@ -1028,6 +1072,7 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 .ac-intro > div { min-width: 0; max-width: 100%; }
 @media (max-width: 720px) {
   .ac-checks li { flex-direction: column; align-items: stretch; }
+  .ac-summary-lead.reconciled .ac-health { order: -1; }
 }
 [data-ac-page="summary"] .ac-table { min-width: 0; }
 /* Paid from (cash / bank) */
@@ -1400,3 +1445,30 @@ td > .ac-empty p { margin:0; }
 [data-crop-stage]{position:relative;display:inline-block;max-width:100%;margin:6px 0}
 [data-crop-stage] img{display:block;max-width:100%;max-height:360px;cursor:crosshair;touch-action:none}
 [data-crop-box]{position:absolute;border:2px solid #1b6ec2;background:rgba(27,110,194,.12);pointer-events:none}
+
+@media (min-width:641px) {
+  .qp-home { gap:16px; }
+  .qp-home #askHome .qp-ask-home,
+  .qp-home #tidyLine .qp-tidy-line,
+  .qp-home .qp-accounting-note { margin-bottom:0; }
+  .qp-home #askHome .qp-ask-home { padding-block:10px; }
+  .qp-home #askHome .ask-input { height:40px; }
+  .qp-home #tidyLine .qp-tidy-line { padding-block:9px; }
+  .qp-home .qp-home-review { padding-block:14px; }
+  .qp-home .qp-accounting-note { padding-block:9px; }
+}
+
+/* ---------- UI audit 2026-12-02 (evidence: QA/UI-Audit-2026-12-02) ---------- */
+/* Needs Attention: one group per entry - checkbox | details, with that entry's actions underneath. */
+#attentionRows .na-item { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:10px; align-items:start; padding:10px 0; border-top:1px solid var(--line); }
+#attentionRows .na-item:first-child { border-top:0; }
+#attentionRows .na-item .na-pick { grid-row:1 / span 2; margin:0; padding-top:12px; }
+#attentionRows .na-item .m-row { padding:8px 0; flex-wrap:wrap; column-gap:12px; row-gap:2px; }
+#attentionRows .na-item .m-row::before { display:none; }
+#attentionRows .na-actions { grid-column:2; display:flex; flex-wrap:wrap; gap:8px; }
+/* Payables / Receivables lists: the document name is a button, which centred its wrapped lines. */
+.qp-payables .qp-payable-entries li > button.link { text-align:left; font-weight:600; padding:4px 0; min-height:28px; }
+/* Status cards (Software Updates, Backup): break long folder paths, but never split ordinary words ("Goo-gle"). */
+.qp-settings-main .backup-hero .s { word-break:normal; overflow-wrap:anywhere; }
+/* Reports & Branding: the form wrapper sat outside the settings spacing, so "Statement header" touched its card. */
+.qp-settings-main #brForm { display:flex; flex-direction:column; gap:15px; }

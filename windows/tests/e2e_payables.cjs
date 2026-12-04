@@ -58,7 +58,10 @@ async function run() {
     await preview.waitFor({state:'hidden'});
     await page.locator('[data-action="ledger-menu"]').click();
     await page.getByRole('menuitem',{name:'Payables',exact:true}).click();
-    await page.getByRole('button',{name:/Synthetic depot.*INV-21/}).click();
+    const billLink = page.getByRole('button',{name:/Synthetic depot.*INV-21/});
+    // UI audit 2026-12-02: a wrapped bill name was centred inside its button; the list reads left-aligned.
+    assert.equal(await billLink.evaluate(el=>getComputedStyle(el).textAlign),'left');
+    await billLink.click();
     await button('Edit bill').click();
     await page.fill('#payablesDue','2026-12-10');
     await button('Save bill').click();
