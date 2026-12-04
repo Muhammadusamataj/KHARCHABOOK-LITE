@@ -38,7 +38,7 @@ async function applyAppearance() {
 function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } const l = $('#layer'); l.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; l.onclick = e => { if (e.target === l || e.target.closest('[data-close]')) closeSheet(); }; return l.firstChild; }
 function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
-const go = (name, p = {}) => { route = { name, ...p }; render(); window.scrollTo(0, 0); };
+const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; render(); window.scrollTo(0, 0); };
 async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
@@ -269,8 +269,14 @@ function askGuide() {
 
 async function insightSnapshot(view, body = {}, refresh = false) {
   const key = view + ':' + JSON.stringify(body || {});
-  if (forcedInsight && forcedInsight.key === key) { const snap = forcedInsight.snap; forcedInsight = null; return snap; }
-  return readSnapshot(store, engine, view, { body, refresh });
+  // The result of the last Refresh stays shown until the screen is left or refreshed again. It used to be
+  // used once, so a render started by the sync bar at the same time could paint the older cached copy
+  // and hide the Offline notice (found by the UX review, 2026-12-05).
+  if (!refresh && forcedInsight && forcedInsight.key === key) return forcedInsight.snap;
+  const snap = await readSnapshot(store, engine, view, { body, refresh });
+  // A Refresh that finished while this read was waiting wins: the screen is painted right after this returns.
+  if (!refresh && forcedInsight && forcedInsight.key === key) return forcedInsight.snap;
+  return snap;
 }
 
 function insightShell({ title, sub, snap, content }) {
