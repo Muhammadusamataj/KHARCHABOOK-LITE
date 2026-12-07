@@ -15,7 +15,7 @@ Current status as of 2026-12-07. Update this file whenever the status changes.
 | **Owner's live data and installed app: never touch** | `I:\KharchaBook_Data`, `I:\KharchaBook Lite`, `C:\Users\abc\KharchaBookLite` |
 | Gradle / npm caches | `J:\DevEnv` (`GRADLE_USER_HOME=J:\DevEnv\gradle`, npm `J:\DevEnv\npm-cache`). Android SDK `J:\DevEnv\android-sdk`; JDK 21 for Android builds `J:\DevEnv\jdk21\jdk-21.0.13.1+2` |
 
-The old folders were deleted on 2026-12-07 and **must not be recreated**: `J:\KharchaBook_Dev`, `J:\kb-windows-combined`, `J:\KharchaBook_Archive`, `J:\KharchaBook_Final` and `J:\KharchaBook_Backups`. Older docs (HANDOFF.txt, evidence files) still name them; those references are history only.
+The old folders were deleted on 2026-12-07 and **must not be recreated**: `J:\KharchaBook_Dev`, `J:\kb-windows-combined`, `J:\KharchaBook_Archive`, `J:\KharchaBook_Final`, `J:\KharchaBook_Backups`, and `J:\KharchaBook` itself (moved to `J:\DevEnv\projects\KharchaBook` the same day). Older docs (HANDOFF.txt, evidence files) still name them; those references are history only.
 
 ## Rules for keeping the PC clean
 - Do **not** make extra clones, copies of the source, archive folders, "safety copies" or ZIPs of old versions. GitHub (`main`, tags, releases) is the history.
