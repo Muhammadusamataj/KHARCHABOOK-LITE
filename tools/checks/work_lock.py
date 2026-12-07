@@ -2,13 +2,13 @@
 """One agent per area: claim an area before changing it, release it when done.
 
     python tools/checks/work_lock.py status
-    python tools/checks/work_lock.py claim backend --agent claude --folder J:\\KharchaBook\\source --note "money engine"
+    python tools/checks/work_lock.py claim backend --agent claude --folder J:\\DevEnv\\projects\\KharchaBook\\source --note "money engine"
     python tools/checks/work_lock.py release backend --agent claude
     python tools/checks/work_lock.py check J:\\some\\worktree     (who else has uncommitted changes there?)
 
 Areas (see docs/WORK_LOCKS.md): backend, screens, android, release, docs.
 "release" covers version bumps, building, signing and publishing; only one agent may hold it.
-Locks are plain JSON files in KB_LOCK_DIR (default J:\\KharchaBook\\DevTools\\WORK_LOCKS), shared by every
+Locks are plain JSON files in KB_LOCK_DIR (default J:\\DevEnv\\projects\\KharchaBook\\DevTools\\WORK_LOCKS), shared by every
 clone and worktree on this PC. A claim never expires on its own; the owner may delete a stale lock file.
 """
 import argparse, json, os, subprocess, sys, time
@@ -21,7 +21,7 @@ AREAS = {
     'release': 'version bumps, building, signing, publishing, release notes',
     'docs': 'docs/*, CHANGELOG.md, PROGRESS.md',
 }
-LOCKS = Path(os.environ.get('KB_LOCK_DIR', r'J:\KharchaBook\DevTools\WORK_LOCKS'))
+LOCKS = Path(os.environ.get('KB_LOCK_DIR', r'J:\DevEnv\projects\KharchaBook\DevTools\WORK_LOCKS'))
 
 
 def lock_file(area):

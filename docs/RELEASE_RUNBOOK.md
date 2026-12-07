@@ -14,11 +14,11 @@ The owner's standing rule: **new work must not break the existing UI/UX or any f
 
 | What | Where |
 |---|---|
-| Source repo (private) | `Muhammadusamataj/KHARCHABOOK-LITE`, branch `main`. One checkout: `J:\KharchaBook\source` (add short-lived worktrees beside it only while working; remove them after) |
+| Source repo (private) | `Muhammadusamataj/KHARCHABOOK-LITE`, branch `main`. One checkout: `J:\DevEnv\projects\KharchaBook\source` (add short-lived worktrees beside it only while working; remove them after) |
 | Public update repo | `Muhammadusamataj/KHARCHABOOK-LITE-UPDATES` (latest release = live update feed) |
 | Signing key | `I:\kharchabook-release-signing-key.pem` (Ed25519, not passphrase-protected) |
-| Playwright for Edge/Sandbox tests | `J:\KharchaBook\DevTools\playwright` (`node.exe` + `package`) |
-| QA folders, one per candidate | `J:\KharchaBook\QA\Windows-<version>-Candidate` (delete after the release is verified) |
+| Playwright for Edge/Sandbox tests | `J:\DevEnv\projects\KharchaBook\DevTools\playwright` (`node.exe` + `package`) |
+| QA folders, one per candidate | `J:\DevEnv\projects\KharchaBook\QA\Windows-<version>-Candidate` (delete after the release is verified) |
 | Previous installers | inside the previous candidate's `release\public-ready\` folder, or download them from the public release |
 
 **Signing key rules:** never open, print, copy, move, upload or commit the key file. Only ever pass its path to `packaging/release_tool.py publish`. If the key is missing, stop and ask the owner.
@@ -26,14 +26,14 @@ The owner's standing rule: **new work must not break the existing UI/UX or any f
 ## Disk space and cleanup (owner rule, 2026-11-21)
 
 C: once filled up to 0 bytes from test and build leftovers. Every agent must:
-- **Keep temporary work off C:.** Before tests or builds, set `TEMP` and `TMP` to a folder on J:, for example `J:\KharchaBook\tmp\<agent>\temp`. Put PyInstaller `--workpath`/`--distpath`, disposable `KHARCHABOOK_HOME` folders and QA folders on J:.
+- **Keep temporary work off C:.** Before tests or builds, set `TEMP` and `TMP` to a folder on J:, for example `J:\DevEnv\projects\KharchaBook\tmp\<agent>\temp`. Put PyInstaller `--workpath`/`--distpath`, disposable `KHARCHABOOK_HOME` folders and QA folders on J:.
 - **Check space first.** Before a build or a Windows Sandbox run, C: must have at least 3 GB free. Sandbox stores its data on C: under `C:\ProgramData\Microsoft\Windows\Containers`. If there is less, stop and tell the owner. Never delete anything on C: that you did not create yourself.
 - **Clean up after yourself** when the work is done or abandoned:
   - delete your disposable test homes, temp folders and download checks,
   - delete `build/` and `dist/` folders you no longer need,
   - delete leftover `_MEI*` folders you created in `%TEMP%`,
   - remove finished git worktrees (`git worktree remove`).
-- **Keep** the QA evidence (`J:\KharchaBook\QA\Windows-<version>-Candidate` (delete after the release is verified): Sandbox result, test log, screenshots and the published files) and anything the owner created.
+- **Keep** the QA evidence (`J:\DevEnv\projects\KharchaBook\QA\Windows-<version>-Candidate` (delete after the release is verified): Sandbox result, test log, screenshots and the published files) and anything the owner created.
 - **Report** in the tracker log what you cleaned and how much C:/J: space is free.
 
 ## Steps
@@ -63,7 +63,7 @@ Run these from `windows/tests` with a free `KHARCHABOOK_PORT`, for example 18780
    - **Never run the `Relay*` classes.** Historically `test_amount_search...` errored on a missing helper `test_v24`; current `main` inlines that xlsx helper in `test_sync.py`, and the no-Relay subset is **37/37 OK**. If the old error reappears, record it as a test-harness issue, not a product failure.
 3. Edge tests: start `python app.py --server` with a **new empty** `KHARCHABOOK_HOME` and its own port for each test, then run the test with these environment variables:
    - `QP_DISPOSABLE=1`, `QP_URL=http://127.0.0.1:<port>`, `QP_EXPECT_DB=<home>\kharchabook.sqlite3`,
-   - `QP_EVIDENCE_DIR=<folder>`, `QP_PLAYWRIGHT=J:/KharchaBook/DevTools/playwright/package`,
+   - `QP_EVIDENCE_DIR=<folder>`, `QP_PLAYWRIGHT=J:/DevEnv/projects/KharchaBook/DevTools/playwright/package`,
    - `QP_RECEIPT=windows/packaging/sandbox/receipt.png`.
    - The tests are `e2e_easyaccounting.cjs`, `e2e_accounting.cjs` and `e2e_windows_daily_integration.cjs`, plus the e2e file of any area you changed. All must print PASS.
 
@@ -84,7 +84,7 @@ Run these from `windows/tests` with a free `KHARCHABOOK_PORT`, for example 18780
 ### 5. Windows Sandbox upgrade test (required)
 1. From `windows`, run:
    ```
-   python packaging/prepare_sandbox.py --old-installer <installer users have now> --old-version <that version> --old-schema <its SCHEMA_VERSION> --out J:/KharchaBook/QA/Windows-X.Y.Z-Candidate
+   python packaging/prepare_sandbox.py --old-installer <installer users have now> --old-version <that version> --old-schema <its SCHEMA_VERSION> --out J:/DevEnv/projects/KharchaBook/QA/Windows-X.Y.Z-Candidate
    ```
 2. Start the printed `.wsb` with `WindowsSandbox.exe`. A window opens and closes by itself in about 5 minutes.
 3. Check: `sandbox-evidence\result.txt` says PASS, and `test.log` has all PASS lines (data, vouchers, receipt hashes, safety backup, rollback binary, Summary/paid-from checks, dialogs).
