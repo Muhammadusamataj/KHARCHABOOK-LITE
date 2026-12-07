@@ -1,4 +1,4 @@
-## 2.8.6 (sequence 66) - Cleaner screens (UI audit)
+## 2.8.6 (sequence 66) - Cleaner screens, faster saves (with Android 1.0.21)
 
 - Overview adds a mobile-only spending-at-a-glance summary. Construction Stock adds a shortcut to its existing action form and groups the existing actions without changing their behavior.
 - Desktop Overview reduces redundant vertical spacing so the full spending summary fits within a standard 1280×800 viewport.
@@ -11,7 +11,10 @@
 - Settings: status-card text (Software Updates, Backup) no longer splits ordinary words mid-word, while long folder paths still wrap; Reports & Branding's "Statement header" label no longer touches its card.
 - Payroll: an employee can now be edited (name, role, monthly salary), marked inactive or active again, and removed when they have no entries; a payroll entry that is not in a register can be removed (two clicks, no pop-up). An entry that is in a register still says to change it in the register. Inactive employees are not offered for new entries.
 - Payroll looks like the other Accounts screens: aligned amounts, readable types ("Advance/Loan", not "advance"), dates such as "10 Nov 2026" and months such as "Nov 2026", the help text once, full-width fields on a phone and each row as a card there (no sideways scrolling). The month now defaults to this computer's month, not the UTC month.
-- No data-format change (data format 14). Android 1.0.20 is unchanged.
+- Construction Schedule: a long list of milestones now scrolls inside the dialog, so every milestone can be reached (later milestones were cut off).
+- Saving an entry is about twice as fast (measured 168-184 ms -> 89-106 ms per save on a copy of real data). One idle database connection stays open while the app runs, so SQLite no longer checkpoints and deletes its journal after every save. Data safety settings are unchanged.
+- Phone (Android 1.0.21): the Offline notice stays after Refresh; dates read like Windows ("10 Nov 2026"); quick-entry card padding and register buttons match; Settings "Scan pairing code" and "Use PIN" fill the card width; the register search hint fits on small phones.
+- No data-format change (data format 14).
 
 ## 2.8.5 (sequence 65) - Your AI server answers everyday questions and learns from you
 
