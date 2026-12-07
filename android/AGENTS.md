@@ -40,7 +40,7 @@ Start here. Then read `README.md` and, in the Windows source, `AGENTS.md`, `sync
 
 ## State at hand-off
 
-See `C:\Users\abc\KharchaBook_Dev\HANDOFF.txt` (or the copy in the source ZIP root) for what is verified,
+See `HANDOFF.txt` in the repository root (or the copy in the source ZIP root) for what is verified,
 what is pending on a physical phone, and release blockers.
 
 ## Protocol summary (version 1)

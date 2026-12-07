@@ -442,7 +442,7 @@ await t('1.0.15 receipt reading: one message, Use these fills amount/date/Paid t
   await page.evaluate(() => window.__kbTestOcrGo());
   await page.waitForFunction(() => /From the receipt/.test(document.querySelector('#eOcr')?.innerText || ''));
   const msg = await text('#eOcr');
-  assert.match(msg, new RegExp(`From the receipt: Rs 66,500 · ${dd}/${mm}/${yyyy} · ITTEFAQ STEEL & CEMENT · Bill 4521 \\(form has Rs 60,000\\)`));
+  assert.match(msg, new RegExp(`From the receipt: Rs 66,500 · ${d.getDate()} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()]} ${yyyy} · ITTEFAQ STEEL & CEMENT · Bill 4521 \\(form has Rs 60,000\\)`));
   assert.equal(await page.locator('#eOcr .kb-assist').count(), 1, 'one message only');
   await captureBoth('12-entry-receipt-read');
   await page.click('[data-ocr="use"]'); await page.waitForFunction(() => /filled in/.test(document.querySelector('#eOcr')?.innerText || ''));
@@ -654,11 +654,18 @@ await t('issue #79: read-only Mera Hisaab, Udhaar, Party Ledger and Project Summ
   await page.click('#iRefresh');
   await page.waitForSelector('#iStale');
   assert.match(await text('#iStale'), /Offline/);
+  // UX review 2026-12-05: a render started by the sync bar used to paint the older cached copy over the
+  // Refresh result and hide this notice. A failed sync while offline must leave it in place.
+  await page.click('#syncBtn');
+  await page.waitForFunction(() => /Computer unavailable/.test(document.querySelector('#syncBar')?.innerText || ''), null, { timeout: 90000 });
+  await settle();
+  assert.match(await text('#iStale'), /Offline/, 'the Offline notice stays after the sync bar changes');
   assert.ok((await text()).includes(rs(project.totals.expenses)), 'last verified Windows figures stay visible offline');
   await captureBoth('09-projects-offline-stale');
   await offline(false);
   await page.click('#iRefresh');
   await page.waitForSelector('#iFresh', { timeout: 20000 });
+  await page.click('#syncBtn'); await upToDate();   // leave the phone synced for the next test
 
   assert.deepEqual(await pc('GET', '/api/ledger/' + insightLedger), before, 'read-only views never changed Windows records');
 });

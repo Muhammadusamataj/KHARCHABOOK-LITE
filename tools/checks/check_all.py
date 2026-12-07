@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WIN = ROOT / 'windows'
 AND = ROOT / 'android'
 CFG = json.loads((Path(__file__).with_name('suites.json')).read_text(encoding='utf-8'))
-DEFAULT_PW = r'J:\KharchaBook_Dev\QA\sandbox-tools\playwright\package'
+DEFAULT_PW = r'J:\KharchaBook\DevTools\playwright\package'
 
 
 def free_port():
@@ -31,7 +31,7 @@ def free_port():
         return s.getsockname()[1]
 
 
-DEFAULT_E2E_NODE = r'J:\KharchaBook_Dev\QA\sandbox-tools\playwright\node.exe'
+DEFAULT_E2E_NODE = r'J:\KharchaBook\DevTools\playwright\node.exe'
 
 
 def node_exe():

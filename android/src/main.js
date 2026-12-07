@@ -17,7 +17,10 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => 'Rs ' + Math.round(Number(n) || 0).toLocaleString('en-PK');
 const moneyOrUnknown = (n, unknown = 'Not known') => n === null || n === undefined ? unknown : money(n);
-const dmy = d => { const [y, m, dd] = String(d || '').split('-'); return y ? `${dd}/${m}/${y}` : ''; };
+// Same date style as Windows ("10 Nov 2026"): 10/11/2026 could be read as 10 Nov or 11 Oct (UX review 2026-12-05).
+// Exports keep dd/mm/yyyy (core/export.js); search still accepts dd/mm/yyyy.
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dmy = d => { const [y, m, dd] = String(d || '').split('-'); return y && MONTHS[+m - 1] ? `${+dd} ${MONTHS[+m - 1]} ${y}` : ''; };
 const ago = iso => { if (!iso) return 'never'; const s = (Date.now() - new Date(iso).getTime()) / 1000; if (s < 90) return 'just now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return dmy(iso.slice(0, 10)); };
 const I = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00-1.2-2.9H3a2 2 0 110-4h.1a1.7 1.7 0 001.2-2.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 002.9-1.2V3a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 001.2 2.9h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>',
@@ -38,7 +41,7 @@ async function applyAppearance() {
 function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } const l = $('#layer'); l.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; l.onclick = e => { if (e.target === l || e.target.closest('[data-close]')) closeSheet(); }; return l.firstChild; }
 function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
-const go = (name, p = {}) => { route = { name, ...p }; render(); window.scrollTo(0, 0); };
+const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; render(); window.scrollTo(0, 0); };
 async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
@@ -269,8 +272,14 @@ function askGuide() {
 
 async function insightSnapshot(view, body = {}, refresh = false) {
   const key = view + ':' + JSON.stringify(body || {});
-  if (forcedInsight && forcedInsight.key === key) { const snap = forcedInsight.snap; forcedInsight = null; return snap; }
-  return readSnapshot(store, engine, view, { body, refresh });
+  // The result of the last Refresh stays shown until the screen is left or refreshed again. It used to be
+  // used once, so a render started by the sync bar at the same time could paint the older cached copy
+  // and hide the Offline notice (found by the UX review, 2026-12-05).
+  if (!refresh && forcedInsight && forcedInsight.key === key) return forcedInsight.snap;
+  const snap = await readSnapshot(store, engine, view, { body, refresh });
+  // A Refresh that finished while this read was waiting wins: the screen is painted right after this returns.
+  if (!refresh && forcedInsight && forcedInsight.key === key) return forcedInsight.snap;
+  return snap;
 }
 
 function insightShell({ title, sub, snap, content }) {

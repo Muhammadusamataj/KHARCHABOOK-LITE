@@ -234,8 +234,8 @@ h1,h2,h3,p{margin:0}
 .qp-ledger-controls { margin:0; padding:10px 11px; border:1px solid var(--line); border-radius:15px; background:var(--surface); gap:9px; }
 .qp-ledger-controls .register-control { gap:7px; font-size:12px; }
 .qp-ledger-controls .register-control .input { min-height:41px; background:var(--surface-2); }
-.qp-ledger-actions { display:flex; justify-content:flex-end; align-items:center; }
-.qp-ledger-actions #lDocs { font-size:12px; min-height:38px; padding-inline:13px; border:1px solid var(--line); background:var(--surface); }
+.qp-ledger-actions { display:flex; justify-content:flex-end; align-items:center; gap:8px; flex-wrap:wrap; }
+.qp-ledger-actions .btn { font-size:12px; min-height:38px; padding-inline:13px; border:1px solid var(--line); background:var(--surface); }
 .qp-ledger-list { border-radius:15px; overflow:hidden; border:1px solid var(--line); }
 .qp-ledger-list .item { padding:15px 14px; min-height:69px; }
 .qp-ledger-list .item .m { min-width:0; }
@@ -507,3 +507,5 @@ input[type=search]:focus-visible,.qp-insight-period input:focus-visible,.qp-insi
 .ag-caret{display:inline-block;width:7px;height:1em;margin-left:2px;vertical-align:-2px;background:currentColor;opacity:.5;animation:agBlink 1s steps(2) infinite}
 @keyframes agBlink{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.ag-caret{animation:none}}
+/* UX review 2026-12-04: the Home quick-entry card had no inner padding, so its fields touched the card edge. */
+.qp-mobile-quick #qkForm { padding:14px; }

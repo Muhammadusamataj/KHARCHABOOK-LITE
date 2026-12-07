@@ -33,13 +33,18 @@ async function run() {
     page.on('pageerror', e => errors.push(e.message));
     const button = name => page.getByRole('button', {name, exact:true});
     const row = text => page.locator('tr').filter({hasText:text});
+    const openTab = async (name, group) => {
+      const disclosure = page.locator('[data-ac-group="' + group + '"]');
+      if (!(await disclosure.evaluate(node => node.open))) await disclosure.locator('summary').click();
+      await page.getByRole('tab', {name, exact:true}).click();
+    };
 
     await page.goto(base + '/?view=ledger&id=' + ledger);
     await page.locator('[data-action="ledger-menu"]').click();
     await page.getByRole('menuitem', {name:'Account Ledger', exact:true}).click();
     await page.getByRole('heading', {name:/Accounts/}).waitFor();
 
-    await page.getByRole('tab', {name:'Chart of Accounts'}).click();
+    await openTab('Chart of Accounts', 'accountant');
     await button('New account').click();
     await page.fill('#acName', 'Disposable Site Account');
     await page.selectOption('#acParent', ids.expenses);
@@ -69,7 +74,7 @@ async function run() {
     await button('Save changes').click();
     await page.screenshot({path:path.join(root,'accounting-coa-light.png'), animations:'disabled'});
 
-    await page.getByRole('tab', {name:'Opening Balances'}).click();
+    await openTab('Opening Balances', 'accountant');
     await button('Review opening balance').click();
     await page.selectOption('#obAccount', ids.cash);
     await page.fill('#obDate', '2024-01-01');
@@ -83,14 +88,14 @@ async function run() {
     assert.ok(opening && opening.revision === 1 && opening.amount === 50000, 'Opening balance was reviewed');
     await page.screenshot({path:path.join(root,'accounting-opening-balances.png'), animations:'disabled'});
 
-    await page.getByRole('tab', {name:'Account Ledger'}).click();
+    await openTab('Account Ledger', 'reports');
     await page.selectOption('#acAccount', ids.cash);
     await page.fill('#acFrom', '2025-01-01');
     await button('Apply').click();
     await page.waitForFunction(() => /Rs 50,000/.test(document.querySelector('.ac-summary')?.innerText || ''), {timeout:10000});
     assert.match(await page.locator('.ac-summary').innerText(), /Rs 50,000/);
 
-    await page.getByRole('tab', {name:'Opening Balances'}).click();
+    await openTab('Opening Balances', 'accountant');
     await row('Cash & Bank').getByRole('button', {name:'Correct'}).click();
     await page.fill('#obAmount', '70000');
     await page.fill('#obNote', 'Revised after owner review');
@@ -101,7 +106,7 @@ async function run() {
     assert.equal(opening.amount, 70000, 'Correction kept a new reviewed revision');
     assert.equal(opening.revision, 2);
 
-    await page.getByRole('tab', {name:'Mapping Review'}).click();
+    await openTab('Mapping Review', 'accountant');
     const mappingRow = page.locator('.ac-card').filter({hasText:'Category classification'}).locator('tr').filter({hasText:'Material'});
     await mappingRow.locator('select').selectOption(custom.id);
     await mappingRow.getByRole('button', {name:'Save'}).click();
@@ -109,7 +114,7 @@ async function run() {
     const reviewed = (await api('accounting/state')).mappings.find(m => m.category === 'Material' && m.scope === 'plot');
     assert.equal(reviewed.account_id, custom.id);
 
-    await page.getByRole('tab', {name:'Account Ledger'}).click();
+    await openTab('Account Ledger', 'reports');
     await page.selectOption('#acAccount', custom.id);
     await button('Apply').click();
     await row('ACC-1').waitFor();
@@ -122,7 +127,7 @@ async function run() {
     await page.screenshot({path:path.join(root,'accounting-ledger-dark.png'), animations:'disabled'});
     await page.evaluate(() => window.KB.setTheme('light'));
 
-    await page.getByRole('tab', {name:'Party Master'}).click();
+    await openTab('Party Master', 'accountant');
     await button('New party').click();
     await page.fill('#pfName', 'Disposable Supplier');
     await page.selectOption('#pfKind', 'supplier');

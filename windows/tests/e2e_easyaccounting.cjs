@@ -51,6 +51,19 @@ async function run() {
     assert.equal(await page.locator('[data-ac-section="summary"][aria-selected="true"]').count(), 1, 'Summary opens first');
     await page.getByText('Everything adds up').waitFor();
     await page.getByText('4 categories need a quick check').waitFor();
+    assert.equal(await page.locator('[data-ac-group="reports"]').evaluate(node => node.open), false, 'Reports start collapsed');
+    assert.equal(await page.locator('[data-ac-group="accountant"]').evaluate(node => node.open), false, 'Accountant tools start collapsed');
+    assert.equal(await page.locator('[data-ac-section="profit-loss"]').isVisible(), false, 'Advanced tabs stay out of the default view');
+    assert.equal(await page.locator('.qp-accounting-heading .actions').count(), 0, 'Setup actions stay off the daily summary');
+    const desktopCards = await page.locator('.ac-summary').boundingBox();
+    const desktopChecks = await page.locator('.ac-health').boundingBox();
+    assert.ok(desktopCards.y < desktopChecks.y, 'Desktop shows the money summary before routine checks');
+    assert.ok(desktopCards.y + desktopCards.height <= 720, 'Desktop money summary fits in the initial viewport');
+    await page.setViewportSize({width: 480, height: 800});
+    const mobileCards = await page.locator('.ac-summary').boundingBox();
+    const mobileChecks = await page.locator('.ac-health').boundingBox();
+    assert.ok(mobileChecks.y < mobileCards.y, 'Mobile keeps checks ahead of the long KPI stack');
+    await page.setViewportSize({width: 1280, height: 720});
     await page.screenshot({path: path.join(root, 'summary-before-check-light.png'), animations: 'disabled'});
 
     const approve = page.locator('[data-ac-approve-all]');
@@ -75,7 +88,9 @@ async function run() {
     await page.emulateMedia({colorScheme: 'light'});
 
     // Trial balance: register entries included by default and balanced; "Journals only" leaves them out.
+    await page.locator('[data-ac-group="reports"] > summary').click();
     await page.locator('[data-ac-section="trial-balance"]').first().click();
+    assert.equal(await page.locator('[data-ac-group="reports"]').evaluate(node => node.open), true, 'Selected report group opens automatically');
     await page.getByText('including your register entries').waitFor();
     assert.match(await page.locator('.ac-tb-total').innerText(), /Balanced/);
     await page.screenshot({path: path.join(root, 'trial-balance-with-register.png'), animations: 'disabled'});

@@ -38,6 +38,15 @@ async function run() {
       await fits();
       await screenshot('overview');
       await page.goto(base+'/?view=ledger&id='+id);
+      if (width >= 1200) {
+        const filters = await page.locator('.qp-register-filters').boundingBox();
+        const quickEntry = await page.locator('.qp-register-quick').boundingBox();
+        assert.ok(filters.height <= 103, `desktop filters are ${filters.height}px high`);
+        // At 1280px the quick-entry row keeps full-size inputs and wraps its Add button onto a second line
+        // (UI audit 2026-12-02, measured 96px); from 1366px it fits on one line.
+        assert.ok(quickEntry.height <= (width >= 1366 ? 55 : 100), `desktop quick entry is ${quickEntry.height}px high at ${width}px`);
+        checks += 2;
+      }
       const search = page.locator('#q');
       await search.fill('144,900');
       const row = page.locator(`tr[data-id="${entry.id}"]`);
@@ -66,6 +75,20 @@ async function run() {
       assert.deepEqual(errors,[]);
       await page.close();
     }
+    await api('prefs/set',{table:{density:'compact'}});
+    const compactPage = await browser.newPage({viewport:{width:1280,height:800}});
+    await compactPage.goto(base+'/?view=ledger&id='+id);
+    await compactPage.locator('#tbody tr[data-id]').first().waitFor();
+    const compactRow = await compactPage.locator('#tbody tr[data-id]').first().evaluate(row=>({
+      enabled:document.documentElement.classList.contains('compact'),
+      height:row.getBoundingClientRect().height,
+      padding:getComputedStyle(row.cells[0]).paddingBlock
+    }));
+    assert.equal(compactRow.enabled,true);
+    assert.ok(compactRow.height<=51,`compact register row is ${compactRow.height}px high`);
+    assert.equal(compactRow.padding,'6px');
+    checks += 3;
+    await compactPage.close();
     const after = await api('ledger/'+id);
     for (const key of ['total','items']) assert.deepEqual(after[key],before[key]);
     console.log(`PASS ${checks} targeted browser assertions and unchanged ledger rows and total`);

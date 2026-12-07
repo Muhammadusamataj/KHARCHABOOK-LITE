@@ -72,6 +72,20 @@ async function run() {
       await stock.getByRole('button',{name:'Confirm and save'}).click();
     }
     await buy('2026-11-01',130,175500,130,/1,350/);
+    const stockBeforeShortcut = await api('construction-stock?ledger='+id);
+    await stock.getByRole('button',{name:'Record stock action',exact:true}).click();
+    const actionDetails = stock.locator('[data-stock-action]');
+    const actionKind = stock.locator('[name="kind"]');
+    assert.equal(await actionDetails.evaluate(el=>el.open),true);
+    assert.equal(await actionKind.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await actionKind.inputValue(),'issue','grouping preserves the existing default action');
+    assert.deepEqual(await actionKind.locator('optgroup').evaluateAll(nodes=>nodes.map(node=>node.label)),[
+      'Stage & site use','Purchases & deliveries','Costs & saved entries','Stock management','Corrections & review'
+    ]);
+    const actionValues=await actionKind.locator('option').evaluateAll(nodes=>nodes.map(node=>node.value));
+    assert.equal(actionValues.length,new Set(actionValues).size,'each action appears exactly once');
+    assert.deepEqual(await api('construction-stock?ledger='+id),stockBeforeShortcut,'shortcut must not save stock changes');
+    await actionDetails.locator(':scope > summary').click();
     assert.match(await stock.innerText(),/130 on site/);
     await issue('2026-11-02',104,'Lean / PCC',/104 from .*140,400/);
     await stock.getByRole('listitem').filter({hasText:/26 on site/}).waitFor();

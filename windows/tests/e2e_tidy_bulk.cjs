@@ -86,6 +86,14 @@ async function run() {
     await na.locator('#naAll').waitFor({timeout:5000});
     await na.locator('#naAll').check();
     assert.deepEqual(await na.locator('[data-na-id]:checked').evaluateAll(rows => rows.map(r => r.dataset.naId)), [expense.id]);
+    // UI audit 2026-12-02: each checkbox sits in one group with its own entry and that entry's actions,
+    // beside the entry (it used to wrap onto the previous entry's action line).
+    const groups = await na.locator('#attentionRows .na-item').evaluateAll(items => items.map(item => {
+      const box = item.querySelector('[data-na-id]').getBoundingClientRect(), entry = item.querySelector('.m-row').getBoundingClientRect();
+      return {id: item.querySelector('[data-na-id]').dataset.naId, actions: [...item.querySelectorAll('.na-actions button')].map(b => b.textContent),
+        beside: box.right <= entry.left + 1 && box.top < entry.bottom && box.bottom > entry.top};
+    }));
+    assert.deepEqual(groups, [{id: expense.id, actions: ['Add receipt', 'Mark receipt not required'], beside: true}]);
     await na.locator('#attentionKind').selectOption('Possible Duplicates');
     await na.locator('#naAll').waitFor({state:'hidden'});
     await na.locator('#attentionKind').selectOption('Missing Receipts');

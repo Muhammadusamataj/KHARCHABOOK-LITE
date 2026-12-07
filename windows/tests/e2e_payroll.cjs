@@ -61,6 +61,52 @@ async function run() {
     assert.equal(await page.locator('#toasts .toast', {hasText: /^\s*$/}).count(), 0, 'no empty message');
     await page.locator('#payAddEmp').click();                               // no name: a readable error, not "undefined"
     await page.locator('#toasts .toast.err', {hasText: 'Enter employee name'}).first().waitFor();
+
+    // UX review 2026-12-04: mistakes can be corrected from the screen (edit, inactive, remove),
+    // the tables use the Accounts table style, and the phone layout does not overflow.
+    const row = name => page.locator('tbody tr', {hasText: name}).first();
+    await row('Audit Mason').getByRole('button', {name: 'Edit', exact: true}).click();
+    assert.equal(await page.locator('#payName').inputValue(), 'Audit Mason');
+    await page.fill('#payName', 'Audit Mason Senior'); await page.fill('#paySalary', '30000');
+    await page.getByRole('button', {name: 'Save changes'}).click();
+    await page.locator('#toasts .toast', {hasText: 'Employee updated'}).first().waitFor();
+    await row('Audit Mason Senior').waitFor();
+    let st = await api('payroll');
+    const senior = st.employees.find(e => e.name === 'Audit Mason Senior');
+    assert.equal(senior && senior.monthly_salary, 30000, 'edit saves the new name and salary');
+    assert.equal(st.entries.length, 3, 'editing an employee keeps every payroll entry');
+
+    await row('Ali Mason').getByRole('button', {name: 'Mark inactive'}).click();
+    await row('Ali Mason').getByRole('button', {name: 'Mark active'}).waitFor();
+    assert.equal((await api('payroll')).employees.find(e => e.id === 'e1').active, false);
+    assert.equal(await page.locator('#payEmp option', {hasText: 'Ali Mason'}).count(), 0, 'an inactive employee is not offered for new entries');
+    await row('Ali Mason').getByRole('button', {name: 'Mark active'}).click();
+    await row('Ali Mason').getByRole('button', {name: 'Mark inactive'}).waitFor();
+    assert.equal(await row('Ali Mason').getByRole('button', {name: 'Remove'}).count(), 0, 'an employee with entries cannot be removed (mark inactive instead)');
+
+    const advance = page.locator('tbody tr', {hasText: '10 Nov 2026'}).first();
+    assert.match(await advance.innerText(), /Advance\/Loan/, 'entry types read like the form, not "advance"');
+    await advance.getByRole('button', {name: 'Remove'}).click();
+    await advance.getByRole('button', {name: 'Confirm: remove'}).click();   // two steps, no browser dialog
+    await page.locator('#toasts .toast', {hasText: 'Payroll entry removed'}).first().waitFor();
+    st = await api('payroll');
+    assert.deepEqual(st.entries.map(r => r.id).sort(), ['r1', 'r3'], 'only the removed entry is gone');
+    assert.equal(st.employees.find(e => e.id === 'e1').balance, 5000, 'balance follows the removed advance');
+
+    await row('Audit Mason Senior').getByRole('button', {name: 'Remove'}).click();
+    await row('Audit Mason Senior').getByRole('button', {name: 'Confirm: remove'}).click();
+    await page.locator('#toasts .toast', {hasText: 'Employee removed'}).first().waitFor();
+    assert.deepEqual((await api('payroll')).employees.map(e => e.name), ['Ali Mason']);
+
+    await page.locator('.qp-payroll table.tbl.ac-table').nth(1).waitFor();   // the page re-renders after each save
+    assert.equal(await page.locator('.qp-payroll table.tbl.ac-table').count(), 2, 'payroll tables use the Accounts table style');
+    for (const width of [480, 390]) {
+      await page.setViewportSize({width, height: 844});
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(over <= 0, `no sideways scrolling at ${width}px (was ${over}px)`);
+    }
+    await shot(page, 'payroll-phone-after-light.png', 'light');
     assert.deepEqual(errors, [], 'no page errors: ' + errors.join('; '));
   } finally { await browser.close(); }
   console.log('PASS e2e_payroll');

@@ -20,6 +20,14 @@ class UiStatic(unittest.TestCase):
                     bad.append(f'{f.name}:{n}: {line.strip()[:80]}')
         self.assertEqual(bad, [])
 
+    def test_settings_layout_fixes_from_ui_audit_stay(self):
+        # UI audit 2026-12-02: status-card text split ordinary words ("Goo-gle") because of word-break:break-all,
+        # and the Reports & Branding form sat outside the settings spacing, so its section label touched the card.
+        css = (STATIC / 'quiet_precision.css').read_text(encoding='utf-8')
+        self.assertRegex(css, r'\.qp-settings-main \.backup-hero \.s \{ word-break:normal; overflow-wrap:anywhere; \}')
+        self.assertRegex(css, r'\.qp-settings-main #brForm \{ display:flex; flex-direction:column; gap:15px; \}')
+        self.assertIn('<form id="brForm"', (STATIC / 'features.js').read_text(encoding='utf-8'))
+
     def test_embedded_page_data_is_real_json(self):
         # esc() inside <script type="application/json"> turned " into &quot;; the page could never read its data
         # and Payroll / Stock Count saved over the existing records with only the new one.

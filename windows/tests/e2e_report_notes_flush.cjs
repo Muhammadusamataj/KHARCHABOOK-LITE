@@ -18,6 +18,13 @@ async function run(){
   await p.locator('#rpNotes').waitFor();
   assert.equal(await p.locator('#rpFigs').getAttribute('aria-live'),'polite');
   assert.equal(await p.locator('.qp-report-narrow-hint').isVisible(),false,'hint hidden on wide screen');
+  assert.equal(await p.locator('#rpPdf').isVisible(),true,'desktop PDF action is visible in the header');
+  assert.equal(await p.locator('#rpPdfBottom').isVisible(),false,'desktop does not duplicate the PDF action');
+  await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  await p.waitForTimeout(100);
+  const stickyPdf=await p.locator('#rpPdf').boundingBox();
+  assert(stickyPdf && stickyPdf.y>=0 && stickyPdf.y<30,'PDF action stays visible while scrolling');
+  await p.evaluate(()=>window.scrollTo(0,0));
   console.log('PASS report figures are live and wide layout unchanged');
 
   const marker='flush-marker-9231';
@@ -38,7 +45,7 @@ async function run(){
   await p.locator('#rpDateErr').waitFor();
   assert.equal(await p.locator('#rpPreview').isVisible(),false,'invalid dates hide the previous statement');
   assert.equal(await p.locator('#rpFrame').getAttribute('src'),null);
-  for(const id of ['rpPdf','rpXlsx','rpOpen','rpShare']){
+  for(const id of ['rpPdf','rpPdfBottom','rpXlsx','rpOpen','rpShare']){
    assert.equal(await p.locator(`#${id}`).isDisabled(),true);
   }
   await p.locator('#rpTo').fill('2026-12-01');
@@ -51,6 +58,8 @@ async function run(){
   await p.goto(base+'/?view=report&id='+l.id);
   await p.locator('.qp-report-narrow-hint').waitFor({state:'visible'});
   assert.equal(await p.locator('#rpPreview').isVisible(),false,'preview hidden at 800px');
+  assert.equal(await p.locator('#rpPdf').isVisible(),false,'sticky desktop action hidden on narrow screens');
+  assert.equal(await p.locator('#rpPdfBottom').isVisible(),true,'mobile keeps the original export action at the end');
   console.log('PASS narrow screen explains where to view the PDF');
  } finally { await b.close(); }
 }
