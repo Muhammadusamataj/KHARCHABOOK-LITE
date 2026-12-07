@@ -2,7 +2,7 @@
 
 Usage (from the repository's windows folder):
   python packaging/verify_public_release.py --expect-version 2.7.2 --expect-sequence 29 \
-      --from-version 2.7.1 --from-schema 12 --out J:/KharchaBook/QA/Windows-2.7.2-Candidate/release/anonymous-download
+      --from-version 2.7.1 --from-schema 12 --out J:/DevEnv/projects/KharchaBook/QA/Windows-2.7.2-Candidate/release/anonymous-download
 
 Downloads the latest release assets anonymously, verifies the manifest signature
 with the app's trusted key, checks the version an existing app would be offered,

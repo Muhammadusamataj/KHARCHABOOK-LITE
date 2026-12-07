@@ -2,7 +2,7 @@
 
 Usage (from the repository's windows folder, after building dist/):
   python packaging/prepare_sandbox.py --old-installer PATH --old-version 2.7.1 --old-schema 12 \
-      --out J:/KharchaBook/QA/Windows-2.7.2-Candidate
+      --out J:/DevEnv/projects/KharchaBook/QA/Windows-2.7.2-Candidate
 
 It copies the harness in packaging/sandbox, the old and new installers, the
 built KharchaBook.exe hash and Playwright, writes versions.json and a .wsb file.
@@ -21,7 +21,7 @@ from pathlib import Path
 
 WIN = Path(__file__).resolve().parent.parent
 HARNESS = WIN / 'packaging' / 'sandbox'
-DEFAULT_PLAYWRIGHT = Path('J:/KharchaBook/DevTools/playwright')
+DEFAULT_PLAYWRIGHT = Path('J:/DevEnv/projects/KharchaBook/DevTools/playwright')
 
 
 def sha256(path):

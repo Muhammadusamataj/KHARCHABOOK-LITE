@@ -2,25 +2,25 @@
 
 Current status as of 2026-12-07. Update this file whenever the status changes.
 
-## Where things are (owner decision 2026-12-07: one folder only)
+## Where things are (owner decision 2026-12-07: one folder per project, under J:\DevEnv\projects; index in J:\DevEnv\projects\AGENTS.md)
 
 | What | Where |
 |---|---|
-| Source: the only checkout, branch `main` | `J:\KharchaBook\source` |
-| Test and release tools (Playwright `node.exe` + `package`, work locks) | `J:\KharchaBook\DevTools` |
-| Current released files + `SHA256SUMS.txt` | `J:\KharchaBook\Release` |
-| Newest data backup only | `J:\KharchaBook\Backups` |
+| Source: the only checkout, branch `main` | `J:\DevEnv\projects\KharchaBook\source` |
+| Test and release tools (Playwright `node.exe` + `package`, work locks) | `J:\DevEnv\projects\KharchaBook\DevTools` |
+| Current released files + `SHA256SUMS.txt` | `J:\DevEnv\projects\KharchaBook\Release` |
+| Newest data backup only | `J:\DevEnv\projects\KharchaBook\Backups` |
 | Signing keys: **never open, copy, move, print or commit; pass paths only** | `J:\KharchaBook_Keys`, `I:\kharchabook-release-signing-key.pem` |
 | The app's AI model folder (used by the installed app) | `J:\KharchaBook AI` |
 | **Owner's live data and installed app: never touch** | `I:\KharchaBook_Data`, `I:\KharchaBook Lite`, `C:\Users\abc\KharchaBookLite` |
-| Gradle / npm caches | `J:\DevCache` (`GRADLE_USER_HOME=J:\DevCache\gradle`) |
+| Gradle / npm caches | `J:\DevEnv` (`GRADLE_USER_HOME=J:\DevEnv\gradle`, npm `J:\DevEnv\npm-cache`). Android SDK `J:\DevEnv\android-sdk`; JDK 21 for Android builds `J:\DevEnv\jdk21\jdk-21.0.13.1+2` |
 
 The old folders were deleted on 2026-12-07 and **must not be recreated**: `J:\KharchaBook_Dev`, `J:\kb-windows-combined`, `J:\KharchaBook_Archive`, `J:\KharchaBook_Final` and `J:\KharchaBook_Backups`. Older docs (HANDOFF.txt, evidence files) still name them; those references are history only.
 
 ## Rules for keeping the PC clean
 - Do **not** make extra clones, copies of the source, archive folders, "safety copies" or ZIPs of old versions. GitHub (`main`, tags, releases) is the history.
-- If you need an isolated tree, make a short-lived `git worktree` beside `source` (for example `J:\KharchaBook\wt-<task>`). Push the branch, and remove the worktree when the work is merged.
-- Put temp files, test homes and QA evidence under `J:\KharchaBook\tmp\<agent>` and `J:\KharchaBook\QA\<candidate>`. Delete them after the release is verified. Nothing goes on C: or Y: (Google Drive).
+- If you need an isolated tree, make a short-lived `git worktree` beside `source` (for example `J:\DevEnv\projects\KharchaBook\wt-<task>`). Push the branch, and remove the worktree when the work is merged.
+- Put temp files, test homes and QA evidence under `J:\DevEnv\projects\KharchaBook\tmp\<agent>` and `J:\DevEnv\projects\KharchaBook\QA\<candidate>`. Delete them after the release is verified. Nothing goes on C: or Y: (Google Drive).
 - Test only with disposable data (`tools/checks/check_all.py` makes its own folders). Never start the Android emulator.
 - Claim an area before changing it: `python tools/checks/work_lock.py status`, then `claim <area> --agent <you>`, then `release` when done.
 - Commit and push finished work to GitHub; never leave work only on the PC. Branch from `main`, open a PR and merge it. Delete the branch after the merge.

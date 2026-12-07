@@ -18,7 +18,7 @@ nearly collided on version and update sequence numbers. From now on:
 6. **Checks before merge.** `python tools/checks/check_all.py` must say `RESULT: PASS` before any PR is
    merged, and `--full` before any release. Report the summary line in the PR.
 
-Locks live in `J:\KharchaBook\DevTools\WORK_LOCKS` (set `KB_LOCK_DIR` to change it). The owner can delete a
+Locks live in `J:\DevEnv\projects\KharchaBook\DevTools\WORK_LOCKS` (set `KB_LOCK_DIR` to change it). The owner can delete a
 stale lock file at any time.
 
 Current split (owner, 2026-12-02): the other agent works on UI/UX (`screens`); Claude works on
