@@ -121,6 +121,24 @@ def connection():
   integrity.watch(c);c.before_commit=books_guard_check
  return c
 
+# --- Speed: one idle connection stays open while the app runs. Each request opens and closes its own
+# connection; when the last one closed, SQLite checkpointed and deleted the WAL every time, which was
+# about half the cost of every save. This holder never reads or writes after opening and changes no
+# durability setting. It is released before the database file is moved or the app stops.
+WAL_HOLD={'c':None}
+def hold_wal():
+ if SAFE_MODE or WAL_HOLD['c'] or not DB.is_file():return
+ try:
+  c=sqlite3.connect(str(DB),timeout=20,check_same_thread=False)
+  c.execute('PRAGMA schema_version').fetchone()   # attaches to the WAL; autocommit, so no lock stays held
+  WAL_HOLD['c']=c
+ except Exception as e:log(f'wal hold: {e!r}')
+def release_wal():
+ c,WAL_HOLD['c']=WAL_HOLD['c'],None
+ if c:
+  try:c.close()
+  except Exception:pass
+
 # --- Books self-check (integrity.py): a change that would make any bill, payment, invoice, credit,
 # transfer, advance or opening balance disagree with its accounting entries is refused, and nothing
 # of it is saved. Old differences already in a book are tolerated; only new or changed ones block.
@@ -232,6 +250,7 @@ def setup():
   with connection() as c:
    store.protect_history(c)
    c.execute('PRAGMA wal_checkpoint(PASSIVE)')
+  hold_wal()
  except Exception as e:
   SAFE_MODE=str(e);log('SAFE MODE: '+SAFE_MODE)
 
@@ -1913,6 +1932,7 @@ class Handler(BaseHTTPRequestHandler):
   if SAFE_MODE:
    if mode!='replace':raise store.Invalid('Your current data can’t be opened, so only Replace is possible.')
    broken=ROOT/f'kharchabook.damaged-{store.stamp()}.sqlite3'
+   release_wal()
    for ext in('','-wal','-shm'):
     if Path(str(DB)+ext).exists():os.replace(str(DB)+ext,str(broken)+ext)
    inc=store.connect(pd['db'])
@@ -2700,6 +2720,7 @@ def shutdown(srv):
 def shutdown_quick():
  try:flush_change_recovery(30)
  except Exception:pass
+ release_wal()
  try:
   if not SAFE_MODE:
    c=store.connect(DB);c.execute('PRAGMA wal_checkpoint(TRUNCATE)');c.close()

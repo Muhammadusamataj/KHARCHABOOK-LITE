@@ -67,6 +67,7 @@ class Env:
   return self.req('POST',p,raw=Path(path).read_bytes(),headers={'Content-Type':'application/octet-stream','X-Filename':name or Path(path).name})
  def close(self):
   self.srv.shutdown();self.srv.server_close();self.app.stop_lan()
+  self.app.release_wal()   # as the real shutdown does: the idle connection no longer holds the database files
   if self.app.AUTO.t:self.app.AUTO.stop.set()
   if os.environ.get('KB_KEEP_TEST_HOME')!='1':
    shutil.rmtree(self.home,ignore_errors=True)
@@ -239,6 +240,16 @@ class T(unittest.TestCase):
   c=sqlite3.connect(e.home/'kharchabook.sqlite3')
   c.execute("INSERT INTO expenses(id,ledger_id,date,voucher,description,category,qty,amount,direction) VALUES ('old','%s','2026-01-01','','old app insert','Other',1,5,'expense')"%lid);c.commit()
   self.assertEqual(len(c.execute('SELECT * FROM expenses').fetchall()),2)
+
+ def test_saves_keep_the_wal_between_requests(self):
+  # Speed: an idle connection stays open, so a save no longer checkpoints and deletes the WAL
+  # when its own connection closes (that was about half the cost of every save).
+  a=self.env('a');lid=a.post('/api/ledgers',{'name':'Plot','type':'plot'})[1]['id']
+  self.assertIsNotNone(a.app.WAL_HOLD['c'],'the idle connection is open after setup')
+  add(a,lid,'cement',5000)
+  self.assertTrue(Path(str(a.app.DB)+'-wal').exists(),'the WAL is kept after the request closed its connection')
+  a.app.release_wal();self.assertIsNone(a.app.WAL_HOLD['c'])
+  a.app.release_wal()   # releasing twice is harmless
 
  def test_corrupt_database_enters_recovery_mode_and_restores(self):
   a=self.env('a');lid=a.post('/api/ledgers',{'name':'Plot','type':'plot'})[1]['id'];add(a,lid,'cement',5000)
