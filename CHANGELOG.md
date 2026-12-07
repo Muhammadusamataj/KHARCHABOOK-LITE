@@ -1,3 +1,10 @@
+## Unreleased: Hisaab Saathi (Windows)
+
+- New on Plot registers: **Hisaab Saathi**. Tell it in plain Roman Urdu or English what came to site, what was used on which stage and whom you paid. It shows a draft line by line, asks when something is unclear (for example 8.5 kg or 8.5 ton, which purchase a delivery belongs to), and saves only when you press "Theek hai, save karo". If the books changed after the preview, it asks you to look again before saving.
+- It brings register purchases into Construction Stock (including a delivery made of several purchases, such as a 7 ton balance plus a 5 ton new order), records stock used per stage, and adds labour entries linked to their stage. Figures are never guessed: every number in the draft is one you typed or one the books already hold.
+- "Kya missing hai" lists purchases not in stock, deliveries still due, stages without labour, and entries whose note names a stage but which are not in its costs, with one-press fixes.
+- Optional cloud AI (Claude or Gemini with your own API key, saved protected on this PC). For Claude, Anthropic's server-side fallback is on: if the chosen model is busy, Anthropic may answer with another Claude model. Sent: your message, stage and item names, today's date and the draft lines. Never sent: register entries, amounts from your books, receipts or the database (answers you pick from a list stay on this PC). Whatever you type yourself, names included, is sent. Without a key it uses your own AI server, then built-in rules.
+
 ## Windows 2.7.31 stable (2026-11-30)
 
 - Needs Attention has a **No Voucher** filter and **Select all shown** for the current register. Selecting rows does not assign or change vouchers.

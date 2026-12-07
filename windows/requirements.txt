@@ -5,3 +5,4 @@ segno>=1.5,<2
 cryptography>=42
 pypdf>=6.10,<7
 pystray==0.19.5; platform_system == 'Windows'
+anthropic>=2.17,<3

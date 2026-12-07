@@ -12,6 +12,7 @@ from urllib.request import urlopen,Request
 import hashlib,sqlite3
 import ipaddress,socketserver
 import construction_stock
+import saathi,saathi_ai
 from contextlib import closing
 import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
@@ -188,6 +189,9 @@ UPD={'state':'idle','error':None,'release':None,'progress':0,'staged':None,'chec
 AI=ai_models.Manager(lambda:load_settings().get('ai') or {},lambda fn:update_settings(lambda s:fn(s.setdefault('ai',{}))),lambda m:log(m))
 AI_FEEDBACK=ai_chat.Feedback(ROOT/'ai-feedback.jsonl')   # the owner's ratings and corrections (2026-12-04), this PC only
 AI_KNOWLEDGE=ai_chat.Knowledge(ASSET/'static'/'ai'/'kharchabook-guide.md',ROOT/'AI notes.txt')   # the guide the AI server reads + the owner's notes
+# Hisaab Saathi (2026-12-07): talk about a Plot in plain words; cloud AI first, the owner's AI server as backup, built-in rules last
+SAATHI_CLOUD=saathi_ai.Cloud(lambda:load_settings().get('ai') or {},lambda fn:update_settings(lambda s:fn(s.setdefault('ai',{}))),protect,unprotect,lambda m:log(m))
+SAATHI=saathi.Saathi(lambda:connection(),SAATHI_CLOUD,lambda:AI.server_in_use())
 CHAT=ai_chat.Chat(AI,feedback=AI_FEEDBACK,knowledge=AI_KNOWLEDGE)   # Phase C: one answer at a time; engine starts on demand, stops when idle and on exit
 PHONE_CHAT=ai_chat.Chat(AI,engine=CHAT.engine,feedback=AI_FEEDBACK,where='phone',knowledge=AI_KNOWLEDGE)   # phones' questions (sync route ai_ask); same engine, own answer slot
 PHONE_AI_KEYS=('id','route','topic','guide','state','text','removed','model','error','source','ai_available','ai_source','rated')
@@ -879,6 +883,11 @@ class Handler(BaseHTTPRequestHandler):
    if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
    with connection() as c:result=construction_stock.state(c,q.get('ledger',''))
    return self.send(200,result)
+  if p in('/api/saathi','/api/saathi/gaps','/api/saathi/cloud'):   # Hisaab Saathi (saathi.py)
+   if self.remote:return self.send(403,{'error':'Open Hisaab Saathi on the computer.'})
+   if p.endswith('/cloud'):return self.send(200,SAATHI_CLOUD.status())
+   if p.endswith('/gaps'):return self.send(200,SAATHI.gaps(q.get('ledger','')))
+   return self.send(200,SAATHI.state(q.get('ledger',''),q.get('session','')))
   if p=='/api/inventory':
    with connection() as c:result=inventory.state(c,q.get('ledger',''))
    return self.send(200,result)
@@ -1821,6 +1830,28 @@ class Handler(BaseHTTPRequestHandler):
      c.execute('BEGIN IMMEDIATE')
      result=construction_stock.record(c,q.get('ledger',''),data,self.source())
    return self.send(200,result)
+  if p.startswith('/api/saathi/'):   # Hisaab Saathi (saathi.py, saathi_ai.py)
+   if self.remote:return self.send(403,{'error':'Open Hisaab Saathi on the computer.'})
+   d=self.body(64_000)
+   if not isinstance(d,dict):raise store.Invalid('Invalid request.')
+   act=p[len('/api/saathi/'):]
+   if act.startswith('cloud/'):
+    try:
+     if act=='cloud/key':return self.send(200,SAATHI_CLOUD.set_key(d.get('provider'),d.get('key')))
+     if act=='cloud/models':return self.send(200,{'models':SAATHI_CLOUD.models()})
+     if act=='cloud/use':return self.send(200,SAATHI_CLOUD.use(d.get('model')))
+     if act=='cloud/off':return self.send(200,SAATHI_CLOUD.off())
+     if act=='cloud/forget':return self.send(200,SAATHI_CLOUD.forget())
+    except saathi_ai.AIError as e:raise store.Invalid(str(e))
+    return False
+   lid,sid=q.get('ledger',''),d.get('session','')
+   if act=='say':return self.send(200,SAATHI.say(lid,sid,d.get('text')))
+   if act=='answer':return self.send(200,SAATHI.answer(lid,sid,d.get('row'),d.get('field'),d.get('value'),d.get('label') or ''))
+   if act=='add':return self.send(200,SAATHI.add(lid,sid,d.get('rows')))
+   if act=='remove':return self.send(200,SAATHI.remove(lid,sid,d.get('row')))
+   if act=='save':return self.send(200,SAATHI.save(lid,sid,d.get('token'),self.source()))
+   if act=='clear':return self.send(200,SAATHI.clear(lid,sid))
+   return False
   if p=='/api/inventory/save':
    data=self.body(512_000)
    if not isinstance(data,dict):raise store.Invalid('Invalid stock data.')

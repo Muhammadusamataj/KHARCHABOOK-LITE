@@ -123,6 +123,15 @@ Keywords: schedule, milestone, diary, site photo, progress, timeline, kaam kab, 
 - A plot register can keep milestones with target dates, a site diary and site photos.
 - These are not money entries. The handover PDF can include the timeline.
 
+## Hisaab Saathi (talk about a Plot)
+Keywords: hisaab saathi, baat karo, bori aayi, lagi, laga, raft, lean, mistri ko diye, labour, kya missing hai, stock kitna bacha
+Open a Plot register and press Hisaab Saathi. Write what happened in your own words, for example "130 bori cement aayi, 60 lean pe lagi" or "raft ki labour 1 lakh 20 hazar di".
+- Saathi shows a draft, one line at a time, and asks when something is unclear (ton or kg, which purchase, which stage). Nothing is saved until you press "Theek hai, save karo".
+- It brings old register purchases into Construction Stock, records what was used on each stage, and adds labour entries with their stage.
+- "Kya missing hai" lists purchases not in stock, deliveries still due, stages without labour and entries whose note names a stage.
+- Cloud AI (Claude or Gemini, your own API key) understands better. Only your message, stage and item names, today's date and the draft lines are sent; never register entries, amounts from your books, receipts or the database. Whatever you type yourself (names too) is sent. Without a key it uses your AI server, then the built-in rules.
+- Computer only: it is not available from the phone browser.
+
 ## Stock count
 Keywords: stock, inventory, kitna bacha, material left, store mein, bags left, cement bags
 Accounts › Stock Count tracks material in, used and left for each register, for example cement bags.

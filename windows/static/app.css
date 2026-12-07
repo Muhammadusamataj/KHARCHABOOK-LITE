@@ -793,3 +793,49 @@ body.has-selbar .toasts{bottom:92px}
 .duplicate-matches summary{cursor:pointer}
 .duplicate-matches summary span{display:block;margin-left:16px;color:var(--text-2)}
 .duplicate-matches details p{padding:6px 0 0 16px}
+
+/* Hisaab Saathi (saathi.js) */
+.sheet.saathi{width:min(1040px,100%);display:flex;flex-direction:column}
+.saathi .sheet-head h2 .muted{font-weight:500;font-size:14px;margin-left:6px}
+.saathi-head-actions{display:flex;gap:8px;align-items:center}
+.saathi-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;padding:12px 22px 18px;min-height:0}
+.saathi-chat{display:flex;flex-direction:column;gap:10px;min-width:0}
+.saathi-msgs{display:flex;flex-direction:column;gap:8px;max-height:52vh;min-height:220px;overflow:auto;padding:10px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-lg)}
+.saathi-msg{max-width:88%;padding:8px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:14px;line-height:1.45}
+.saathi-msg p{margin:0}
+.saathi-msg.mine{align-self:flex-end;background:var(--accent-soft);border-color:transparent}
+.saathi-msg.answer{opacity:.8;font-size:13px}
+.saathi-via{display:block;margin-top:4px;font-size:11px;color:var(--text-3)}
+.saathi-warn{margin-top:4px!important;font-size:12px;color:var(--danger)}
+.saathi-say{display:flex;gap:8px;align-items:flex-end}
+.saathi-say textarea{flex:1;resize:vertical;min-height:48px}
+.saathi-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.saathi-side h3,.saathi-settings h3{margin:0;font-size:15px}
+.saathi-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:44vh;overflow:auto}
+.saathi-row{border:1px solid var(--line);border-radius:var(--r-lg);padding:10px 12px;background:var(--surface)}
+.saathi-row.ask{border-color:var(--accent)}
+.saathi-row.error{border-color:var(--danger)}
+.saathi-row-head{display:flex;gap:8px;align-items:center}
+.saathi-row-head strong{flex:1;font-size:14px}
+.saathi-badge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:12px;font-weight:700;background:var(--fill-2);color:var(--text-2);flex:none}
+.saathi-row.ok .saathi-badge{background:var(--success);color:var(--on-accent)}
+.saathi-row.ask .saathi-badge{background:var(--accent);color:var(--on-accent)}
+.saathi-row.error .saathi-badge{background:var(--danger);color:var(--on-accent)}
+.saathi-row ul{margin:6px 0 0 30px;padding:0;font-size:13px;color:var(--text-2)}
+.saathi-words{margin:4px 0 0 30px;font-size:12px;color:var(--text-3)}
+.saathi-note{margin:6px 0 0 30px;font-size:13px;color:var(--text-2)}
+.saathi-note.err{color:var(--danger)}
+.saathi-q{margin:8px 0 0 30px;padding:8px 10px;background:var(--accent-soft);border-radius:var(--r)}
+.saathi-q p{margin:0 0 6px;font-size:13px;font-weight:550}
+.saathi-opts{display:flex;flex-wrap:wrap;gap:6px}
+.saathi-typed{display:flex;gap:6px;margin-top:6px}
+.saathi-typed .input{max-width:180px}
+.saathi-stock{margin:0;font-size:13px;color:var(--text-2)}
+.saathi-actions{display:flex;gap:8px;flex-wrap:wrap}
+.saathi-gapbox summary{cursor:pointer;font-weight:600;font-size:14px}
+.saathi-gaps{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.saathi-gaps li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 8px;border-radius:var(--r);background:var(--surface-2)}
+.saathi-settings{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.saathi-model{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.saathi-model select{max-width:320px}
+@media (max-width:820px){.saathi-body{grid-template-columns:1fr;padding:10px 14px 16px}.saathi-msgs{max-height:40vh}.saathi-rows{max-height:none}}
