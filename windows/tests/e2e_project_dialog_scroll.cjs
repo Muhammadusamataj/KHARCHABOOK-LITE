@@ -5,9 +5,9 @@ const {chromium} = require(process.env.QP_PLAYWRIGHT);
 const root = process.env.QP_URL;
 assert(process.env.QP_DISPOSABLE === '1' && /^http:\/\/127\.0\.0\.1:\d+$/.test(root || ''));
 
-async function api(route, payload) {
+async function api(route, payload, method) {
   const response = await fetch(root + '/api/' + route, {
-    method: payload ? 'POST' : 'GET',
+    method: method || (payload ? 'POST' : 'GET'),
     headers: {'X-KB': '1', 'Content-Type': 'application/json'},
     body: payload ? JSON.stringify(payload) : undefined,
   });
@@ -29,6 +29,10 @@ async function main() {
   assert.equal(info.db, process.env.QP_EXPECT_DB);
   const {id} = await api('ledgers', {name:'Synthetic scroll check', type:'plot', opening:1000});
   await api('expenses', {ledger_id:id, description:'Synthetic fixture', date:'2026-11-16', voucher:'V8', amount:700});
+  // Enough milestones to overflow the dialog: every one must stay reachable by scrolling.
+  for (let n = 1; n <= 14; n++) {
+    await api('construction-schedule?ledger=' + id, {kind:'milestone', title:'Synthetic milestone ' + n, status:'Planned', order:n}, 'PUT');
+  }
   const before = await api('ledger/' + id);
   const failures = [];
   const browser = await chromium.launch({channel:'msedge'});
@@ -36,6 +40,7 @@ async function main() {
     ['Supporting Documents', '[data-action="supporting-documents"]', '#pfFormTitle', '#pfSave'],
     ['Project File', '[data-m="project-file"]', '#pfFormTitle', '#pfSave'],
     ['Construction Schedule', '[data-action="construction-schedule"]', '#scNew', '#scCancelMilestone'],
+    ['Construction Schedule', '[data-action="construction-schedule"]', null, '#scList .settings-row:last-child [data-schedule-edit]'],
     ['Contractor Agreements', '[data-m="contractors"]', null, '#contractorForm button[type="submit"]'],
   ];
 
@@ -51,6 +56,7 @@ async function main() {
           const dialog = page.getByRole('dialog', {name, exact:true});
           const body = dialog.locator('.sheet-body');
           await dialog.waitFor();
+          await page.waitForTimeout(250);
           if (openEditor) await dialog.locator(openEditor).click();
           const bodyRect = await body.boundingBox();
           const outer = await dialog.boundingBox();
