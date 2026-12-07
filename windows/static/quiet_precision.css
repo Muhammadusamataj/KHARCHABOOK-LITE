@@ -357,6 +357,11 @@ h1.title { letter-spacing: -.035em; font-weight: 680; }
 :is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet,.qp-supplier-history) > .sheet-body {
   min-height:0; overflow:auto;
 }
+/* The body is a height-limited flex column. Sections with overflow:hidden would
+   otherwise shrink and clip their rows (e.g. later milestones) instead of the body scrolling. */
+:is(.qp-expense-sheet,.qp-entry-preview,.qp-projectfile-sheet,.qp-construction-sheet,.qp-contractor-sheet,.qp-supplier-history) > .sheet-body > * {
+  flex-shrink:0;
+}
 
 /* Expense workspace: intentionally structured modal, without changing existing form logic. */
 .qp-expense-sheet {
