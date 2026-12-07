@@ -442,7 +442,7 @@ await t('1.0.15 receipt reading: one message, Use these fills amount/date/Paid t
   await page.evaluate(() => window.__kbTestOcrGo());
   await page.waitForFunction(() => /From the receipt/.test(document.querySelector('#eOcr')?.innerText || ''));
   const msg = await text('#eOcr');
-  assert.match(msg, new RegExp(`From the receipt: Rs 66,500 · ${dd}/${mm}/${yyyy} · ITTEFAQ STEEL & CEMENT · Bill 4521 \\(form has Rs 60,000\\)`));
+  assert.match(msg, new RegExp(`From the receipt: Rs 66,500 · ${d.getDate()} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()]} ${yyyy} · ITTEFAQ STEEL & CEMENT · Bill 4521 \\(form has Rs 60,000\\)`));
   assert.equal(await page.locator('#eOcr .kb-assist').count(), 1, 'one message only');
   await captureBoth('12-entry-receipt-read');
   await page.click('[data-ocr="use"]'); await page.waitForFunction(() => /filled in/.test(document.querySelector('#eOcr')?.innerText || ''));
