@@ -29,7 +29,7 @@ The old folders were deleted on 2026-12-07 and **must not be recreated**: `J:\Kh
 - **Released (latest public):** Windows **2.8.5** (signed sequence 65) and Android **1.0.20** (code 120, Android sequence 21).
 - **On `main`, not released yet:** Windows **2.8.6** (sequence 66 reserved), with the UI audit, the Stock save fix, Payroll edit/inactive/remove and phone layout fixes. Android changes since 1.0.20: the Offline-notice-after-Refresh bug fix, dates shown as "10 Nov 2026", and layout fixes. They ship as **1.0.21** (code 121, sequence 22). Merged in PR #137. Full `check_all --full` on 2026-12-07: 131 PASS, 0 FAIL.
 - The owner wants **one combined release** (Windows 2.8.6 + Android 1.0.21) built from `main`. Follow `docs/RELEASE_RUNBOOK.md`. Never reuse a signed sequence: the next free ones are Windows 66 and Android 22.
-- Open, owner's choice: Android Settings "Scan pairing code" / "Use PIN" buttons are not full width; the register search placeholder is cut off.
+- Done 2026-12-07 (in main, ships with the combined release): Construction Schedule milestone scroll (PR #139); Android Settings pairing buttons full width and the register search hint fits on phones.
 - Closed: PR #128 (superseded by the 2.8.4 Tailscale sync) and issue #12 (its test passes every release).
 - Telemetry or collecting users' data: the owner decided to **skip** it. Do not add it.
 

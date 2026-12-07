@@ -332,6 +332,7 @@ h1,h2,h3,p{margin:0}
 .qp-settings-card .item .m span { margin-top:5px; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
 .qp-settings-card .row-btns { display:flex; gap:8px; flex-wrap:wrap; }
 .qp-settings-card .row-btns .btn { flex:1 1 126px; min-height:43px; font-size:12px; }
+.qp-settings-card .item > .row-btns { flex:1 1 100%; min-width:0; } /* the buttons span the card, not just their text */
 .qp-settings-card #uState { display:block; line-height:1.5; }
 .qp-settings-card #uOnline:not([disabled]) { color:var(--accent-text); background:var(--accent-soft); }
 .qp-settings-disclosure { font-size:11.5px!important; line-height:1.65; margin:5px 4px 0!important; }

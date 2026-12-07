@@ -52,6 +52,13 @@ await t('start screen when not paired', async () => { assert.match(await text(),
 await t('settings: scanner fallback guidance, invalid QR feedback, and successful QR pairing', async () => {
   await page.click('#hSet'); await page.waitForSelector('#uFile'); const s = (await text()).toLowerCase(); for (const k of ['computer', 'on this phone', 'software updates', 'kharchabook lite 1.']) assert.ok(s.includes(k), k);
   assert.equal(await page.locator('#uPc').isDisabled(), true, 'computer update check is off until paired');
+  for (const w of [360, 392]) { // pairing buttons share the full card row on phones
+    await page.setViewportSize({ width: w, height: 850 }); await settle();
+    const b = await page.evaluate(() => { const r = e => e.getBoundingClientRect(), row = document.querySelector('#sScan').parentElement, item = row.parentElement, pad = parseFloat(getComputedStyle(item).paddingLeft) + parseFloat(getComputedStyle(item).paddingRight);
+      return { row: r(row).width, room: r(item).width - pad, buttons: r(document.querySelector('#sScan')).width + r(document.querySelector('#sPin')).width + 8 }; });
+    assert.ok(b.row >= b.room - 1 && b.buttons >= b.room - 2, `pairing buttons not full width at ${w}px: ${JSON.stringify(b)}`);
+  }
+  await page.setViewportSize({ width: 392, height: 850 }); await settle();
   srv.stdin.write('pair\n'); const { text: code } = await next();
   await page.click('#sScan'); await page.waitForSelector('#sAltScan'); assert.match(await text('#layer'), /QR code was not scanned/);
   await page.evaluate(() => { window.__pairText = 'not a code'; });
@@ -236,6 +243,13 @@ await t('home: recent entries route to the original register; global Add lets yo
 });
 await t('register: list, totals, search by word / amount / either-or', async () => {
   await page.click('[data-l] >> nth=0'); await page.waitForSelector('#lAdd'); await upToDate(); assert.match(await text(), /On the computer \(confirmed\)\s*Rs 452,500/);
+  for (const w of [360, 392]) { // the search hint must be readable in full on phones
+    await page.setViewportSize({ width: w, height: 850 }); await settle();
+    const h = await page.evaluate(() => { const i = document.querySelector('#lQ'), cs = getComputedStyle(i), c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      return { text: Math.ceil(c.measureText(i.placeholder).width), room: Math.floor(i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) }; });
+    assert.ok(h.text <= h.room, `register search hint cut off at ${w}px: ${JSON.stringify(h)}`);
+  }
+  await page.setViewportSize({ width: 392, height: 850 }); await settle();
   const beforeSort = (await pc('GET', '/api/ledger/' + plot)).items;
   const beforeIdentity = beforeSort.map(r => [r.id,r.voucher,r.created_at,r.amount]);
   const beforeTotal = beforeSort.reduce((sum,r) => sum + (r.direction === 'adjustment' ? -r.amount : r.amount),0);
