@@ -547,6 +547,7 @@ async function viewLedger(r){
       <input class="input qk-a money" id="qkAmt" inputmode="decimal" placeholder="Amount" aria-label="Amount">
       <button class="btn primary sm" aria-label="Add entry">Add</button>
     </form>
+    <div id="stageCard"></div>
     <div class="tbl-wrap"><table class="tbl" id="tbl">
       <thead><tr><th>Date</th>${plot ? '<th>Voucher</th>' : ''}<th>Description</th><th>Category</th>${plot ? '<th class="r">Qty</th>' : ''}<th class="r">Amount</th><th class="r">Balance</th><th class="acts"><span class="sr">Actions</span></th></tr></thead>
       <tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
@@ -873,6 +874,7 @@ function paintTable(){
   const last = all.find(row => row.id === lastId)?.running ?? +l.opening;
   $('#tfoot').innerHTML = rows.length ? `<tr><td colspan="${plot ? 5 : 3}">${filtered ? `Filtered total · ${nf.format(all.length)} of ${nf.format(S.items.length)} entries` : 'Total'} <button type="button" class="btn plain sm foot-sel" data-action="select-all" title="Select every amount ${filtered ? 'shown by this filter' : 'in this register'} (Ctrl+A)">Select all</button></td><td class="r money">${nf.format(sub)}</td><td class="r money">${nf.format(last)}</td><td></td></tr>` : '';
   const hiddenMatches = f.q && (f.from || f.to || f.added) ? S.items.filter(searchMatcher(f.q)).length - all.length : 0;
+  K.paintStageCard?.();   // stagesearch.js: a stage or sub-stage name shows that stage's materials and cost
   $('#count').textContent = filtered ? `${nf.format(all.length)} of ${nf.format(S.items.length)} entries · ${money(sub)}` : `${nf.format(S.items.length)} entries`;
   if (f.from || f.to || f.added){
     const active = [f.from && `from ${fdate(f.from)}`, f.to && `to ${fdate(f.to)}`, f.added && ADDED_LABELS[f.added]].filter(Boolean);
