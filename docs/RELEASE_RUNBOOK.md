@@ -14,7 +14,7 @@ The owner's standing rule: **new work must not break the existing UI/UX or any f
 
 | What | Where |
 |---|---|
-| Source repo (private) | `Muhammadusamataj/KHARCHABOOK-LITE`, branch `main`. One checkout: `J:\DevEnv\projects\KharchaBook\source` (add short-lived worktrees beside it only while working; remove them after) |
+| Source repo (PUBLIC: never put the owner's figures, names or data in it) | `Muhammadusamataj/KHARCHABOOK-LITE`, branch `main`. One checkout: `J:\DevEnv\projects\KharchaBook\source` (add short-lived worktrees beside it only while working; remove them after) |
 | Public update repo | `Muhammadusamataj/KHARCHABOOK-LITE-UPDATES` (latest release = live update feed) |
 | Signing key | `I:\kharchabook-release-signing-key.pem` (Ed25519, not passphrase-protected) |
 | Playwright for Edge/Sandbox tests | `J:\DevEnv\projects\KharchaBook\DevTools\playwright` (`node.exe` + `package`) |
