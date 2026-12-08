@@ -2,6 +2,10 @@
 
 Owner asked for a single clean folder. `J:\KharchaBook` now holds `source` (the only checkout of `main`), `DevTools`, `Release` (2.8.5 / 1.0.20 files, hashes verified) and `Backups` (newest backup only). The old work folders, archives and duplicate checkouts were deleted. On GitHub, branches with a PR or already merged were deleted. PR #137 merged the unreleased Windows 2.8.6 / Android 1.0.21 work into `main` (full check_all: 131 PASS, 0 FAIL). Status and rules for every agent: [AGENTS.md](AGENTS.md).
 
+## Windows 2.8.8 released - 2026-12-08 (Windows sequence 68; Android 1.0.21 carried)
+
+Owner request 2026-12-08: "agr koi mujhse kehta h k demo do software ka toh mn chahta hu mera asal data safe rhy or amounts bhi". PIN lock (Settings > Privacy & Demo; Lock in the sidebar or Ctrl+L; forgot-PIN by Windows Hello or the recovery code) and Show demo (a separate sample book in its own window while the real books stay locked). The PIN hides the books inside the app; it does not encrypt the data file. Setup `d3bda851…e0bd2c`. Checks 127/0; packaged demo window smoke 21/21; Sandbox 2.8.7 -> 2.8.8 PASS; verify_public_release PASS. Later (owner-approved): online forgot-PIN, Android demo, data-file encryption.
+
 ## Windows 2.8.7 released - 2026-12-08 (Windows sequence 67; Android 1.0.21 carried)
 
 Owner requests 2026-12-08: "raft likhta hu search mn ... total bags" (stage search), bricks entry "delete ni horhi linked to stage" (Remove from stock), "voucher auto generate" with a week's entries sharing one date and voucher. Before the release the owner's Plot 883 stock was corrected through the app's own Stock route after a verified backup (rait 1 and crush 1 to Lean / PCC, crush 2 and steel 8,372 kg to Raft, gera 9 moved from Lean to a new Compaction sub-stage with a correction reason). Setup `ebe6a835…e529c1`. Checks 125/0; Sandbox 2.8.6 -> 2.8.7 PASS; verify_public_release PASS. Next: the owner installs 2.8.7, then the duplicate bricks purchase (2 Nov, V2, Rs 200,700) is removed from stock and deleted; bricks used for the site store when the owner knows the count; Hisaab Saathi on the phone (1.0.22).
