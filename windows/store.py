@@ -357,38 +357,22 @@ def migrate_v12(c):
             " digest TEXT NOT NULL, result TEXT NOT NULL)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_bank_recon_operations_subject ON bank_recon_operations(subject_id)")
 
-LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
-
-LEGACY_ROW_DIGESTS={'plot883': '9da377735eb81f6db4f7482b7baf53026bce86885ad9f929e00df274ac91552e', 'home2026': '95e1551fa118c7dfdc9557d75ce91b85d79396ef7163a48c58d2ef1c669d87ee'}
-
-
-
-def _legacy_digest(value):
-
- return hashlib.sha256(repr(value).encode()).hexdigest()
-
-
-
-def untouched_legacy_seed(c):
-
- ids=[r[0] for r in c.execute('SELECT id FROM ledgers')]
-
- if sorted(ids)!=['home2026','plot883']:return False
-
- for lid,expected in LEGACY_REGISTER_DIGESTS.items():
-
-  r=c.execute('SELECT name,type,address,opening FROM ledgers WHERE id=?',(lid,)).fetchone()
-
-  if _legacy_digest(tuple(r))!=expected:return False
-
-  got=sorted((x['date'],x['voucher'] or '',x['description'],x['amount'],x['category'],float(x['qty'] or 1)) for x in c.execute('SELECT * FROM expenses WHERE ledger_id=?',(lid,)))
-
-  if _legacy_digest(got)!=LEGACY_ROW_DIGESTS[lid]:return False
-
- return True
-
-
-
+LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
+LEGACY_ROW_DIGESTS={'plot883': '9da377735eb81f6db4f7482b7baf53026bce86885ad9f929e00df274ac91552e', 'home2026': '95e1551fa118c7dfdc9557d75ce91b85d79396ef7163a48c58d2ef1c669d87ee'}
+
+def _legacy_digest(value):
+ return hashlib.sha256(repr(value).encode()).hexdigest()
+
+def untouched_legacy_seed(c):
+ ids=[r[0] for r in c.execute('SELECT id FROM ledgers')]
+ if sorted(ids)!=['home2026','plot883']:return False
+ for lid,expected in LEGACY_REGISTER_DIGESTS.items():
+  r=c.execute('SELECT name,type,address,opening FROM ledgers WHERE id=?',(lid,)).fetchone()
+  if _legacy_digest(tuple(r))!=expected:return False
+  got=sorted((x['date'],x['voucher'] or '',x['description'],x['amount'],x['category'],float(x['qty'] or 1)) for x in c.execute('SELECT * FROM expenses WHERE ledger_id=?',(lid,)))
+  if _legacy_digest(got)!=LEGACY_ROW_DIGESTS[lid]:return False
+ return True
+
 def integrity(db):
  c=connect(db)
  try:
@@ -936,22 +920,14 @@ def history_list(c,ledger_id=None,limit=200,before_id=None):
 # ---------------------------------------------------------------------------
 # sample data (only ever on request, always flagged)
 # ---------------------------------------------------------------------------
-def load_sample(c,source='desktop'):
-
- if get_ledger(c,'sample-plot'):return
-
- add_ledger(c,{'name':'Sample · Plot No. 101','type':'plot','address':'Example project — not real data','opening':150000},source,lid='sample-plot',is_sample=1)
-
- add_ledger(c,{'name':'Sample · Home Expenses','type':'general','address':'Example household — not real data','opening':0},source,lid='sample-home',is_sample=1)
-
- for lid,desc,amount in (('sample-plot','Example gravel',1200),('sample-home','Example groceries',500)):
-
-  add_expense(c,{'ledger_id':lid,'date':datetime.date.today().isoformat(),'description':desc,'amount':amount},source,record=False)
-
-
-
-
-
+def load_sample(c,source='desktop'):
+ if get_ledger(c,'sample-plot'):return
+ add_ledger(c,{'name':'Sample · Plot No. 101','type':'plot','address':'Example project — not real data','opening':150000},source,lid='sample-plot',is_sample=1)
+ add_ledger(c,{'name':'Sample · Home Expenses','type':'general','address':'Example household — not real data','opening':0},source,lid='sample-home',is_sample=1)
+ for lid,desc,amount in (('sample-plot','Example gravel',1200),('sample-home','Example groceries',500)):
+  add_expense(c,{'ledger_id':lid,'date':datetime.date.today().isoformat(),'description':desc,'amount':amount},source,record=False)
+
+
 def remove_samples(c,source='desktop'):
  n=0
  for r in c.execute('SELECT id FROM ledgers WHERE is_sample>0').fetchall():
