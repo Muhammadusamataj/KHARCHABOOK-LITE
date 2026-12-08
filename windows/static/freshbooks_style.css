@@ -340,3 +340,14 @@
 /* ── 22. TOASTS ───────────────────────────────────────────────────── */
 .toast svg { color: #34d399; }
 .toast button { color: #6ee7b7; }
+
+
+/* ── 23. HISAAB SAATHI ────────────────────────────────────────────── */
+.sheet.saathi .sheet-head { box-shadow: inset 0 4px 0 var(--accent); }
+.saathi-msgs { border-radius: var(--fb-radius); }
+.saathi-msg { border-radius: 16px; box-shadow: var(--shadow-1); }
+.saathi-msg.mine { background: var(--fb-accent-soft-2); color: var(--text); box-shadow: none; }
+.saathi-row { border-radius: 14px; box-shadow: var(--fb-shadow); }
+.saathi-row-head strong { font-weight: 650; }
+.saathi-q { border-left: 3px solid var(--accent); }
+.saathi-gapbox summary { color: var(--accent-text); }
