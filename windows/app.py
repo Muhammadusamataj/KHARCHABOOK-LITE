@@ -51,6 +51,7 @@ SAFE_MODE=None          # set to an error message when the database can't be ope
 TOKEN=secrets.token_urlsafe(24)
 # Demo mode (privacy.py): this copy runs on a disposable sample book in its own folder; the real book is never opened.
 DEMO=os.environ.get('KHARCHABOOK_DEMO')=='1' and bool(os.environ.get('KHARCHABOOK_HOME'))
+DEMO_RETURN=os.environ.get('KHARCHABOOK_DEMO_RETURN','') if DEMO else ''   # the real copy's address: End demo goes back there
 DEMO_DIR=ROOT/'Demo' if os.environ.get('KHARCHABOOK_HOME') else Path(os.environ.get('LOCALAPPDATA') or str(Path.home()))/'KharchaBookLite'/'Demo'
 HEADLESS=False
 
@@ -155,6 +156,10 @@ BOOKS_GUARD_SKIP=('/api/restore','/api/backup','/api/backups','/api/sample','/ap
 # Paths that still answer while this computer's window is locked: the page shell, its files and the lock screen's own calls.
 LOCK_OPEN=('/','/index.html','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/health','/__quit','/api/client-error')
 def lock_screen_path(path):return path in LOCK_OPEN or path.startswith(('/static/','/api/privacy/'))
+# While the amounts are hidden (Hide amounts), nothing that would carry the figures out of the window: files, prints, backup downloads.
+AMOUNT_FILES=('/export.xlsx','/export.pdf','/export.receipts.zip','/entry/print','/ask/print','/api/export/save','/api/accounting/export',
+              '/api/payables/statement','/api/receivables/statement')
+def amount_file_path(method,path):return path in AMOUNT_FILES or (method=='GET' and path=='/api/backup')
 # In the demo copy nothing may reach other files on this PC or change the installed program.
 DEMO_BLOCKED=('/api/restore','/api/backup','/api/backups','/api/reveal','/api/pick-folder','/api/cloud-folders','/api/update','/api/rollback',
               '/api/lan','/api/window-mode','/api/settings','/api/ai/folder','/api/ai/delete','/api/ai/download','/api/ai/notes-open',
@@ -576,6 +581,11 @@ class Handler(BaseHTTPRequestHandler):
    return self.reject_request('Not available in the demo. It uses a sample book only.')
   if not DEMO and PRIVACY.locked() and not lock_screen_path(path):
    self.close_connection=True;self.error('KharchaBook is locked.',423,locked=True);return False
+  if not DEMO and PRIVACY.amounts_hidden() and amount_file_path(self.command,path):
+   msg='The amounts are hidden. Show them with your PIN first, then save or print.'
+   if path.startswith('/api/'):self.error(msg,423,amounts_hidden=True)
+   else:self.send(423,'<!doctype html><meta charset="utf-8"><title>KharchaBook</title><body style="font:15px system-ui;padding:40px;color:#333">'+msg+'</body>','text/html; charset=utf-8')
+   return False
   return True
  def safe_mode_block(self,p):
   if SAFE_MODE and p.startswith('/api/') and not p.startswith(('/api/info','/api/backups','/api/restore','/api/client-error','/api/reveal')):
@@ -1161,7 +1171,7 @@ class Handler(BaseHTTPRequestHandler):
    shutil.rmtree(path.parent,ignore_errors=True);raise
  def info(self):
   s=load_settings();lanc=s.get('lan') or {}
-  d={'version':VERSION,'remote':self.remote,'safe_mode':SAFE_MODE,'demo':DEMO,'db':str(DB) if not self.remote else '','folder':str(ROOT) if not self.remote else '',
+  d={'version':VERSION,'remote':self.remote,'safe_mode':SAFE_MODE,'demo':DEMO,'demo_return':DEMO_RETURN if DEMO and not self.remote else '','db':str(DB) if not self.remote else '','folder':str(ROOT) if not self.remote else '',
      'lan_enabled':bool(lanc.get('enabled')),'platform':os.name}
   if not SAFE_MODE:
    try:
@@ -1252,7 +1262,14 @@ class Handler(BaseHTTPRequestHandler):
     tok=PRIVACY.recover_with_hello();stop_demo_later()
     return self.send(200,{'ok':True,'reset':tok,**PRIVACY.status()})
    if p=='/api/privacy/demo':
-    start_demo();return self.send(200,{'ok':True,**PRIVACY.status()})
+    url=start_demo();return self.send(200,{'ok':True,'url':url,**PRIVACY.status()})
+   if p=='/api/privacy/hide':
+    PRIVACY.hide_amounts();return self.send(200,{'ok':True,**PRIVACY.status()})
+   if p=='/api/privacy/show':
+    if not PRIVACY.show_amounts(b.get('pin')):return self.error('That PIN is not right.',400,wait=PRIVACY.wait_seconds())
+    return self.send(200,{'ok':True,**PRIVACY.status()})
+   if p=='/api/privacy/hide-on-open':
+    PRIVACY.set_hide_on_open(bool(b.get('on')));return self.send(200,{'ok':True,**PRIVACY.status()})
   except privacy.Invalid as e:return self.error(str(e),400,wait=PRIVACY.wait_seconds())
   return self.error('Not found',404)
  def POST_routes(self,p,q):
@@ -2773,18 +2790,28 @@ def wipe_demo_dir():
  log(f'demo folder could not be removed yet: {d}');return False
 
 def start_demo():
+ """Start the demo copy without a window of its own and return its address: the app's own window moves there.
+ (2.8.8 gave the demo its own window, but Windows opened it behind the locked real window, so the owner only saw
+ the lock screen. One window that changes page can't be hidden behind anything.)"""
  if DEMO:raise privacy.Invalid('This is already the demo.')
  if not PRIVACY.pin_set():raise privacy.Invalid('Set a PIN first, so only you can leave the demo.')
  PRIVACY.lock(demo=True)
  stop_demo()
- env={**os.environ,'KHARCHABOOK_HOME':str(DEMO_DIR),'KHARCHABOOK_DEMO':'1','KHARCHABOOK_PORT':str(MAIN['port']+40)}
+ env={**os.environ,'KHARCHABOOK_HOME':str(DEMO_DIR),'KHARCHABOOK_DEMO':'1','KHARCHABOOK_PORT':str(MAIN['port']+40),
+      'KHARCHABOOK_DEMO_RETURN':f"http://127.0.0.1:{MAIN['port']}/"}
  for k in('KHARCHABOOK_RELAY_URL','KHARCHABOOK_RELAY_DEVICE','KHARCHABOOK_RELAY_TOKEN'):env.pop(k,None)
- cmd=[sys.executable] if FROZEN else [sys.executable,str(Path(__file__).resolve())]
- if HEADLESS:cmd.append('--server')
+ cmd=([sys.executable] if FROZEN else [sys.executable,str(Path(__file__).resolve())])+['--server']
  DEMO_DIR.mkdir(parents=True,exist_ok=True)
- DEMO_STATE['proc']=subprocess.Popen(cmd,env=env,cwd=str(INSTALL_DIR),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                                     creationflags=0x08000000 if os.name=='nt' else 0)
+ proc=DEMO_STATE['proc']=subprocess.Popen(cmd,env=env,cwd=str(INSTALL_DIR),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                          creationflags=0x08000000 if os.name=='nt' else 0)
  log('demo started')
+ deadline=time.time()+45
+ while time.time()<deadline and proc.poll() is None:
+  inst=demo_instance()
+  if inst:return f"http://127.0.0.1:{inst['port']}/"
+  time.sleep(0.25)
+ log(f'demo did not start (exit code {proc.poll()})')
+ raise privacy.Invalid('The demo could not be started. Enter your PIN to return to your books.')
 
 def close_window():
  w=MAIN.get('window')

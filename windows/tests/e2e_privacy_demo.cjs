@@ -1,8 +1,9 @@
 // PIN lock and demo mode (privacy.py, demo.py, static/privacy.js).
 // Needs a disposable server started with --server (QP_URL) and KB_TEST_HELLO=no|yes in its environment.
 // Checks: set PIN + recovery code; lock hides every screen and the API answers 423; wrong PINs back off;
-// unlock; recovery code unlock + new PIN; demo starts a separate sample-book server, its banner and
-// blocked routes; unlocking ends the demo and removes its folder; the real book is untouched.
+// unlock; recovery code unlock + new PIN; demo starts a separate sample-book server and this same window
+// moves to it (banner, blocked routes); End demo returns to the PIN screen; unlocking removes its folder;
+// hide amounts (dots everywhere, files refused, PIN shows them); the real book is untouched.
 const path = require('path');
 const fs = require('fs');
 const {chromium} = require(process.env.QP_PLAYWRIGHT || 'playwright');
@@ -112,18 +113,17 @@ async function endDemo(){
     ok(again.status === 400, 'a reset token works only once');
   }
 
-  // 6. Demo: the real window locks, a separate copy starts on a sample book.
+  // 6. Demo: the real copy locks, a separate copy starts on a sample book, and this same window moves to it
+  // (2.8.8 opened a second window, which Windows put behind the locked one).
   await p.reload(); await p.waitForSelector('[data-privacy="demo"]');
+  const mainOrigin = new globalThis.URL(p.url()).origin;
   await p.click('[data-privacy="demo"]');
-  await p.waitForSelector('#kbLock');
-  ok((await p.textContent('.kb-lock-sub')).includes('demo is open'), 'the real window says a demo is open');
-  let inst = null;
-  for (let i = 0; i < 60 && !inst; i++) { await sleep(500); try { inst = JSON.parse(fs.readFileSync(path.join(HOME, 'Demo', '.instance.json'), 'utf8')); } catch (e) {} }
-  ok(!!inst, 'the demo copy started with its own folder');
-  const dp = await ctx.newPage();
-  dp.on('pageerror', e => errors.push('demo: ' + e));
-  let up = false;
-  for (let i = 0; i < 40 && !up; i++) { try { await dp.goto(`http://127.0.0.1:${inst.port}/?view=dashboard`); up = true; } catch (e) { await sleep(500); } }
+  await p.waitForURL(u => new globalThis.URL(u).origin !== mainOrigin, {timeout: 60000});
+  const inst = JSON.parse(fs.readFileSync(path.join(HOME, 'Demo', '.instance.json'), 'utf8'));
+  ok(new globalThis.URL(p.url()).port === String(inst.port), 'the same window shows the demo copy (its own folder and port)');
+  const real6 = await p.evaluate(async u => { try { const r = await fetch(u + '/api/summary'); return 'read ' + r.status + ' ' + (await r.text()).slice(0, 40); } catch (e) { return 'blocked'; } }, mainOrigin);
+  ok(real6 === 'blocked', 'the demo page cannot read the real copy (' + real6 + ')');
+  const dp = p;
   await dp.waitForSelector('.kb-demo-bar');
   await dp.waitForSelector('#sideRegisters .side-reg, #sideRegisters button');
   const demoHtml = await dp.content();
@@ -140,9 +140,15 @@ async function endDemo(){
   const secs = await dp.$$eval('.settings-nav [data-sec]', xs => xs.map(x => x.dataset.sec));
   ok(!secs.includes('backup') && !secs.includes('privacy') && !secs.includes('updates') && !secs.includes('phone'), 'demo settings hide Backup, Phone, Updates and Privacy');
 
-  // 7. Unlock the real window: the demo copy closes and its folder is removed.
-  // (In the app the demo window is closed by the demo copy itself; here it is a test page, so close it first.)
-  await dp.close();
+  await shot(dp, 'demo-settings');
+  // 7. End demo: back to the real copy's PIN screen in the same window; unlocking removes the demo folder.
+  await dp.goto(`http://127.0.0.1:${inst.port}/?view=dashboard`);
+  await dp.waitForSelector('#kbDemoEnd');
+  await dp.click('#kbDemoEnd');
+  await p.waitForURL(u => new globalThis.URL(u).origin === mainOrigin, {timeout: 20000});
+  await p.waitForSelector('#kbLock');
+  ok((await p.textContent('.kb-lock-sub')).includes('demo is closed'), 'End demo returns this window to the PIN screen');
+  ok(!(await p.content()).includes('My Real Plot'), 'the real books stay hidden after the demo');
   await p.fill('#kbPin', '583920'); await p.click('#kbUnlockBtn');
   await p.waitForSelector('#sideNav .side-item');
   let gone = false;
@@ -151,7 +157,41 @@ async function endDemo(){
   const real = await call('ledger/' + lid);
   ok(real.status === 200 && real.d.items.length === 1 && real.d.items[0].amount === 777777, 'the real register is unchanged');
 
-  // 8. Lock with Ctrl+L, then turn the PIN off.
+  // 8. Hide amounts: the app keeps working, every figure shows as dots, files wait, the PIN shows them again.
+  await p.goto(URL + '/?view=ledger&id=' + encodeURIComponent(lid));
+  await p.waitForFunction(() => document.body.innerText.includes('777,777'), null, {timeout: 20000});
+  ok(true, 'the amount is visible before hiding');
+  await p.click('[data-privacy="hide"]');
+  await p.waitForSelector('[data-privacy="show"]');
+  await p.waitForFunction(() => !document.body.innerText.includes('777,777'));
+  let text = await p.evaluate(() => document.body.innerText);
+  ok(!text.includes('777,777') && !text.includes('777777') && text.includes('•••••'), 'every amount shows as dots');
+  ok(text.includes('My Real Plot') && text.includes('Real cement'), 'names and descriptions stay readable');
+  await shot(p, 'amounts-hidden');
+  await p.goto(URL + '/?view=dashboard'); await p.waitForSelector('[data-privacy="show"]');
+  await sleep(800);
+  text = await p.evaluate(() => document.body.innerText);
+  ok(!/\d{1,3}(,\d{3})+/.test(text.replace(/\d{1,2} [A-Z][a-z]{2} \d{4}/g, '')) && !text.includes('777'), 'the dashboard after a reload is hidden too');
+  const ex = await call('export/save', {kind: 'pdf', ledger: lid});
+  ok(ex.status === 423 && ex.d.amounts_hidden === true, 'saving a PDF waits while amounts are hidden');
+  const pr = await p.evaluate(async lid => (await fetch('/export.xlsx?ledger=' + lid)).status, lid);
+  ok(pr === 423, 'the Excel file is refused while amounts are hidden');
+  const off = await call('privacy/hide-on-open', {on: false});
+  ok(off.status === 400, 'the open-hidden setting cannot be changed while hidden');
+  await p.click('[data-privacy="show"]');
+  await p.fill('#kbShowPin', '111111'); await p.click('#kbShowGo');
+  await p.waitForFunction(() => document.querySelector('#kbShowErr').textContent.length > 0);
+  ok((await p.textContent('#kbShowErr')).includes('not right'), 'a wrong PIN does not show the amounts');
+  await p.fill('#kbShowPin', '583920'); await p.click('#kbShowGo');
+  await p.waitForSelector('[data-privacy="hide"]');
+  await p.goto(URL + '/?view=ledger&id=' + encodeURIComponent(lid));
+  await p.waitForFunction(() => document.body.innerText.includes('777,777'), null, {timeout: 20000});
+  ok(true, 'the right PIN shows the amounts again');
+  const on = await call('privacy/hide-on-open', {on: true});
+  ok(on.status === 200 && on.d.hide_on_open === true, 'Hide amounts when KharchaBook opens can be switched on');
+  await call('privacy/hide-on-open', {on: false});
+
+  // 9. Lock with Ctrl+L, then turn the PIN off.
   await p.keyboard.press('Control+l');
   await p.waitForSelector('#kbLock');
   ok(true, 'Ctrl+L locks');

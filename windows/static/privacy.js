@@ -1,12 +1,16 @@
 /* KharchaBook — PIN lock and demo mode (server side: privacy.py, demo.py).
    Lock: the whole window is covered and the server refuses every data request (423) until the PIN is entered.
    Demo: the real window locks and a second copy opens on a sample book; the real book is never opened there.
-   Forgot PIN: Windows Hello, or the recovery code shown once when the PIN is made. */
+   Forgot PIN: Windows Hello, or the recovery code shown once when the PIN is made.
+   Hide amounts: the app stays usable but every amount on screen shows as dots until the PIN is entered;
+   with "Hide amounts when KharchaBook opens" each start begins hidden. */
 'use strict';
 (function(){
 const K = window.KB;
 const {$, $$, esc, I, api, toast, openSheet, closeSheet, render} = K;
 I.lock = '<svg viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="8" rx="2"/><path d="M7 9V6.6a3 3 0 0 1 6 0V9"/></svg>';
+I.eyeOff = '<svg viewBox="0 0 20 20"><path d="M3 3l14 14M8.6 5.2A8.6 8.6 0 0 1 10 5c4.2 0 7 4 7.6 5-.3.6-1.2 1.9-2.6 3.1M12.1 14.6A7.6 7.6 0 0 1 10 15c-4.2 0-7-4-7.6-5 .4-.7 1.5-2.3 3.2-3.5"/><path d="M8.3 8.4a2.3 2.3 0 0 0 3.3 3.2"/></svg>';
+I.eyeOpen = '<svg viewBox="0 0 20 20"><path d="M2.4 10c.6-1 3.4-5 7.6-5s7 4 7.6 5c-.6 1-3.4 5-7.6 5s-7-4-7.6-5Z"/><circle cx="10" cy="10" r="2.4"/></svg>';
 I.demo = '<svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="10" rx="2"/><path d="M8 17h4M10 14v3M8.5 7.2v3.6L11.6 9 8.5 7.2Z"/></svg>';
 
 const P = K.privacy = {state: null};
@@ -18,7 +22,73 @@ K.privacyGate = async () => {
   try { P.state = await api('privacy/status'); } catch(e){ if (e.status === 423) { showLock(); return true; } return false; }
   if (P.state.demo_mode){ document.documentElement.classList.add('kb-demo'); demoBanner(); return false; }
   if (P.state.locked){ showLock(); return true; }
+  if (P.state.amounts_hidden) startMasking();
   return false;
+};
+
+/* ---------- hide amounts: every figure on screen becomes dots ---------- */
+const DOTS = '•••••';
+const RS = /(Rs\.?|PKR)(\s*)[−-]?\d[\d,]*(\.\d+)?/g;          // Rs 12,500  Rs. 500  PKR 1,000
+const GROUPED = /(^|[^\w.,])[−-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w,])/g;   // 12,500 or 1,20,000 without "Rs"
+const MONEY_CELLS = '.money,.amt,.bal,.ac-budget-left';    // cells that hold only an amount, even without "Rs"
+const DIGITS = /[−-]?\d[\d,]*(\.\d+)?/g;                       // inside an element marked .money
+function maskText(s, inMoney){
+  if (!s || !/\d/.test(s)) return s;
+  if (inMoney) return s.replace(DIGITS, DOTS);
+  return s.replace(RS, (m, rs, sp) => rs + (sp || ' ') + DOTS).replace(GROUPED, (m, pre) => pre + DOTS);
+}
+const skip = el => !el || el.closest('script,style,textarea,#kbLock,.kb-sheet-pin,.sheet [data-kb-keep]');
+function maskNode(n){
+  if (n.nodeType === 3){
+    const el = n.parentElement; if (skip(el)) return;
+    const inMoney = !!el.closest(MONEY_CELLS) || !!(n.previousSibling && n.previousSibling.classList && n.previousSibling.classList.contains('cur'));
+    const t = maskText(n.nodeValue, inMoney); if (t !== n.nodeValue) n.nodeValue = t;
+    return;
+  }
+  if (n.nodeType !== 1 || skip(n)) return;
+  for (const a of ['title', 'aria-label', 'data-tip']){ const v = n.getAttribute(a); if (v && /\d/.test(v)){ const t = maskText(v, false); if (t !== v) n.setAttribute(a, t); } }
+  const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let c = w.nextNode(); c; c = w.nextNode()){
+    if (c.nodeType === 3) maskNode(c);
+    else for (const a of ['title', 'aria-label', 'data-tip']){ const v = c.getAttribute(a); if (v && /\d/.test(v)){ const t = maskText(v, false); if (t !== v) c.setAttribute(a, t); } }
+  }
+}
+let observer = null;
+function startMasking(){
+  document.documentElement.classList.add('kb-hide-amounts');
+  if (observer) return;
+  maskNode(document.body);
+  observer = new MutationObserver(list => {
+    for (const m of list){
+      if (m.type === 'characterData') maskNode(m.target);
+      else if (m.type === 'attributes') maskNode(m.target);
+      else m.addedNodes.forEach(maskNode);
+    }
+  });
+  observer.observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label', 'data-tip']});
+  const t = document.title; if (/\d/.test(t)) document.title = maskText(t, false);
+}
+P.amountsHidden = () => !!(P.state && P.state.amounts_hidden);
+P.maskText = maskText;
+P.hideAmounts = async () => {
+  if (!desktop() || (P.state && P.state.demo_mode)) return;
+  try { if (!await ensurePin('Set a PIN first, so only you can show the amounts again.')) return; P.state = await post('privacy/hide', {}); startMasking(); render(); }
+  catch(e){ toast({text: e.message, err: true}); }
+};
+P.showAmounts = () => {
+  const sheet = openSheet(`<div class="sheet kb-sheet-pin" role="dialog" aria-labelledby="kbShowTitle"><div class="sheet-head"><h2 id="kbShowTitle">Show amounts</h2><button class="btn" data-close>Cancel</button></div>
+    <form class="sheet-body" id="kbShowForm" autocomplete="off"><p>Enter your PIN to show the amounts.</p>
+    <div class="field"><label for="kbShowPin">PIN</label><input id="kbShowPin" class="input kb-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off"></div>
+    <div class="kb-lock-err" id="kbShowErr" role="alert"></div></form>
+    <div class="sheet-foot"><button class="btn primary" id="kbShowGo">Show amounts</button></div></div>`);
+  $('#kbShowPin').focus();
+  const go = async e => {
+    e && e.preventDefault();
+    try { await post('privacy/show', {pin: $('#kbShowPin').value}); location.reload(); }
+    catch(x){ $('#kbShowPin').value = ''; $('#kbShowPin').focus(); $('#kbShowErr').textContent = x.message; }
+  };
+  $('#kbShowForm', sheet).addEventListener('submit', go);
+  $('#kbShowGo', sheet).onclick = go;
 };
 // A data request answered "locked" (for example the PIN was locked from another window): reload into the lock screen,
 // so nothing already on screen stays visible.
@@ -33,7 +103,7 @@ function showLock(){
   box.innerHTML = `<div class="kb-lock-card">
     <span class="kb-lock-icon" aria-hidden="true">${I.lock}</span>
     <h1 id="kbLockTitle">KharchaBook is locked</h1>
-    <p class="kb-lock-sub">${demo ? 'A demo is open in another window. Enter your PIN to close the demo and return to your books.' : 'Enter your PIN to open your books.'}</p>
+    <p class="kb-lock-sub">${demo ? 'The demo is closed. Enter your PIN to return to your books.' : 'Enter your PIN to open your books.'}</p>
     <form id="kbUnlock" class="kb-lock-form" autocomplete="off">
       <label for="kbPin" class="sr-only">PIN</label>
       <input id="kbPin" class="input kb-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder="PIN" autocomplete="off" autofocus>
@@ -179,9 +249,13 @@ P.startDemo = async () => {
   if (!desktop() || (P.state && P.state.demo_mode)) return;
   try {
     if (!await ensurePin('Set a PIN first, so only you can leave the demo.')) return;
-    await post('privacy/demo', {});
-    location.replace(location.pathname);
-  } catch(e){ toast({text: e.message, err: true}); }
+    toast({text: 'Opening the demo…'});
+    const r = await post('privacy/demo', {});
+    location.replace(r.url);        // this same window shows the demo; End demo brings it back here
+  } catch(e){
+    if (e.status === 400 || e.status === 423){ toast({text: e.message, err: true}); setTimeout(() => location.replace(location.pathname), 2500); }
+    else toast({text: e.message, err: true});
+  }
 };
 
 /* ---------- inside the demo copy ---------- */
@@ -192,17 +266,23 @@ function demoBanner(){
     <button type="button" class="btn sm" id="kbDemoEnd">End demo</button>`;
   document.body.prepend(bar);
   $('#kbDemoEnd').onclick = async () => {
+    const back = K.info && K.info.demo_return;
     try { await post('demo/end', {}); } catch(e){}
+    if (/^http:\/\/127\.0\.0\.1:\d+\/$/.test(back || '')) { setTimeout(() => location.replace(back), 600); return; }
     document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><h3>The demo is closed.</h3><p>Go back to the KharchaBook window and enter your PIN.</p></div>';
   };
 }
 
 /* ---------- sidebar + shortcut ---------- */
 P.navButtons = cur => desktop() && !(P.state && P.state.demo_mode)
-  ? `<button class="side-item" data-privacy="demo" title="Show the app on a sample book">${I.demo}<span>Show demo</span></button><button class="side-item" data-privacy="lock" title="Lock now (Ctrl+L)">${I.lock}<span>Lock</span><span class="kbd">Ctrl L</span></button>` : '';
+  ? (P.amountsHidden()
+      ? `<button class="side-item" data-privacy="show" title="Show the amounts (needs your PIN)">${I.eyeOpen}<span>Show amounts</span></button>`
+      : `<button class="side-item" data-privacy="hide" title="Hide every amount on screen">${I.eyeOff}<span>Hide amounts</span></button>`)
+    + `<button class="side-item" data-privacy="demo" title="Show the app on a sample book">${I.demo}<span>Show demo</span></button><button class="side-item" data-privacy="lock" title="Lock now (Ctrl+L)">${I.lock}<span>Lock</span><span class="kbd">Ctrl L</span></button>` : '';
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-privacy]'); if (!b) return;
-  if (b.dataset.privacy === 'lock') P.lockNow(); else if (b.dataset.privacy === 'demo') P.startDemo();
+  const what = b.dataset.privacy;
+  if (what === 'lock') P.lockNow(); else if (what === 'demo') P.startDemo(); else if (what === 'hide') P.hideAmounts(); else if (what === 'show') P.showAmounts();
 });
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'l' || e.key === 'L') && !document.body.classList.contains('kb-locked')){
@@ -219,7 +299,12 @@ P.sectionHtml = async () => {
   const grp = (label, rows, foot) => `<div class="group-label">${label}</div><div class="settings-group">${rows}</div>${foot ? `<div class="group-foot">${foot}</div>` : ''}`;
   if (!s.pin_set) return grp('PIN', row('Set a PIN', 'Lock KharchaBook with one click, and show a demo on sample data without showing your books.', '<button class="btn primary" id="kbSetPin">Set a PIN…</button>'),
       'Nothing leaves this computer. The PIN is stored only as a secure hash.');
-  return grp('Demo', row('Show a demo', 'Opens KharchaBook on a sample book in a new window and locks this one. Your books are not opened in the demo, and the sample is new each time.', '<button class="btn primary" id="kbDemo">Show demo</button>'))
+  const hidden = s.amounts_hidden;
+  return grp('Hide amounts', row('Hide amounts when KharchaBook opens', hidden ? 'Show the amounts with your PIN to change this.' : 'Every start begins with the amounts hidden; your PIN shows them.',
+        `<button class="switch" role="switch" id="kbHideOpen" aria-checked="${!!s.hide_on_open}" aria-label="Hide amounts when KharchaBook opens"${hidden ? ' disabled' : ''}></button>`)
+      + row(hidden ? 'Amounts are hidden' : 'Hide amounts now', hidden ? 'Every amount shows as •••••. Saving or printing a PDF or Excel file waits until they are shown.' : 'You can keep working; every amount shows as •••••, and your PIN shows them again.',
+        hidden ? '<button class="btn primary" id="kbShowNow">Show amounts…</button>' : '<button class="btn" id="kbHideNow">Hide amounts</button>'))
+    + grp('Demo', row('Show a demo', 'Shows KharchaBook on a sample book in this window. Your books are not opened in the demo, and the sample is new each time. End demo brings you back to the PIN screen.', '<button class="btn primary" id="kbDemo">Show demo</button>'))
     + grp('Lock', row('Lock now', 'Covers this window until the PIN is entered. Shortcut: Ctrl+L.', '<button class="btn" id="kbLockNow">Lock now</button>'))
     + grp('PIN', row('Change PIN', s.set_at ? 'Set on ' + esc(s.set_at) : '', '<button class="btn" id="kbChange">Change PIN…</button>')
       + row('Turn off the PIN', 'Removes the lock and the demo button’s protection.', '<button class="btn danger" id="kbRemove">Turn off…</button>'),
@@ -229,6 +314,13 @@ P.sectionBind = () => {
   $('#kbSetPin')?.addEventListener('click', async () => { if (await P.openPinSheet()) render(); });
   $('#kbChange')?.addEventListener('click', async () => { if (await P.openPinSheet()) render(); });
   $('#kbDemo')?.addEventListener('click', P.startDemo);
+  $('#kbHideNow')?.addEventListener('click', async () => { await P.hideAmounts(); render(); });
+  $('#kbShowNow')?.addEventListener('click', P.showAmounts);
+  $('#kbHideOpen')?.addEventListener('click', async e => {
+    const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+    try { P.state = await post('privacy/hide-on-open', {on}); b.setAttribute('aria-checked', String(!!P.state.hide_on_open)); toast({text: on ? 'Amounts will be hidden each time KharchaBook opens' : 'Amounts will show when KharchaBook opens'}); }
+    catch(x){ toast({text: x.message, err: true}); }
+  });
   $('#kbLockNow')?.addEventListener('click', P.lockNow);
   $('#kbRemove')?.addEventListener('click', () => {
     const sheet = openSheet(`<div class="sheet" role="dialog" aria-labelledby="kbRmTitle"><div class="sheet-head"><h2 id="kbRmTitle">Turn off the PIN</h2><button class="btn" data-close>Cancel</button></div>

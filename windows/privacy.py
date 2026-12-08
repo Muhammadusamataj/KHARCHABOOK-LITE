@@ -9,6 +9,11 @@ The owner gives demos of the app and wants the real books and amounts kept off s
 - A forgotten PIN is reset with Windows Hello or with the recovery code shown once when the
   PIN is created. Nothing leaves the computer.
 
+- Hide amounts (owner request 2026-12-08, "app kholte hi hide"): the app stays usable but every
+  amount on screen shows as dots; the PIN shows them again. With "Hide amounts when KharchaBook
+  opens" on, each start begins hidden. While hidden the server refuses file exports, prints and
+  backup downloads, so the figures can't leave through a PDF or Excel file.
+
 What this does NOT do: encrypt the database. Someone who opens the data folder with other
 software can still read it. The settings page says so.
 
@@ -72,6 +77,7 @@ class Privacy:
         self.lock_ = threading.Lock()
         self.reset_tokens = {}          # one-time tokens after Windows Hello / recovery: token -> expiry
         self._cache = None              # only this class writes settings['privacy'], so a copy in memory stays true
+        self._hidden = None             # amounts hidden in this run; None = not decided yet (follows hide_on_open)
 
     # ------------------------------------------------------------------ state
     def _cfg(self):
@@ -102,7 +108,44 @@ class Privacy:
     def status(self):
         p = self._cfg()
         return {'pin_set': self.pin_set(), 'locked': self.locked(), 'wait': self.wait_seconds(),
-                'demo': p.get('demo_started') if self.locked() else None, 'set_at': p.get('set_at')}
+                'demo': p.get('demo_started') if self.locked() else None, 'set_at': p.get('set_at'),
+                'amounts_hidden': self.amounts_hidden(), 'hide_on_open': self.hide_on_open()}
+
+    # ------------------------------------------------------------------ hide amounts
+    def hide_on_open(self):
+        return bool(self._cfg().get('hide_on_open')) and self.pin_set()
+
+    def amounts_hidden(self):
+        if not self.pin_set():
+            return False
+        if self._hidden is None:
+            self._hidden = self.hide_on_open()
+        return self._hidden
+
+    def hide_amounts(self):
+        if not self.pin_set():
+            raise Invalid('Set a PIN first (Settings › Privacy & Demo).')
+        self._hidden = True
+        self.log('privacy: amounts hidden')
+
+    def show_amounts(self, pin):
+        with self.lock_:
+            if not self.pin_set():
+                return True
+            if not self._check(pin):
+                return False
+            self._hidden = False
+        self.log('privacy: amounts shown')
+        return True
+
+    def set_hide_on_open(self, on):
+        """Changing it needs the amounts on screen (shown with the PIN), so a visitor can't switch it off."""
+        if not self.pin_set():
+            raise Invalid('Set a PIN first (Settings › Privacy & Demo).')
+        if self.amounts_hidden() or self.locked():
+            raise Invalid('Show the amounts with your PIN first.')
+        self._save(lambda p: p.update(hide_on_open=bool(on)))
+        self.log('privacy: hide amounts when the app opens ' + ('on' if on else 'off'))
 
     # ------------------------------------------------------------------ PIN
     def set_pin(self, pin, current=None, reset_token=None):
@@ -135,6 +178,7 @@ class Privacy:
                 raise Invalid('The PIN is not right.')
             self.update(lambda s: s.pop('privacy', None))
             self._cache = None
+            self._hidden = False
         self.log('privacy: PIN removed')
 
     def _check(self, pin):
@@ -173,6 +217,7 @@ class Privacy:
             if not self._check(pin):
                 return False
             self._save(lambda p: (p.update(locked=False), p.pop('demo_started', None)))
+            self._hidden = False
         self.log('privacy: unlocked')
         return True
 
@@ -201,6 +246,7 @@ class Privacy:
                 self.log('privacy: wrong recovery code')
                 raise Invalid('That recovery code is not right.')
             self._save(lambda p: (p.update(locked=False, fails=0, wait_until=0), p.pop('demo_started', None)))
+            self._hidden = False
             self.log('privacy: unlocked with the recovery code')
             return self._new_reset()
 
@@ -211,6 +257,7 @@ class Privacy:
             raise Invalid(why or 'Windows did not confirm it was you.')
         with self.lock_:
             self._save(lambda p: (p.update(locked=False, fails=0, wait_until=0), p.pop('demo_started', None)))
+            self._hidden = False
         self.log('privacy: unlocked with Windows Hello')
         return self._new_reset()
 
