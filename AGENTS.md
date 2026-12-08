@@ -26,11 +26,13 @@ The old folders were deleted on 2026-12-07 and **must not be recreated**: `J:\Kh
 - Commit and push finished work to GitHub; never leave work only on the PC. Branch from `main`, open a PR and merge it. Delete the branch after the merge.
 
 ## Release status
-- **Released (latest public):** Windows **2.8.7** (signed sequence 67, 2026-12-08: stage search, Remove from stock, automatic Plot vouchers) and Android **1.0.21** (code 121, Android sequence 22). Windows 2.8.6 (sequence 66) the same day added Hisaab Saathi on Windows (`windows/saathi*.py`, `static/saathi.js`).
-- Next free sequences: Windows **68**, Android **23**. Never reuse a signed sequence. Next planned: Hisaab Saathi on the phone (Android 1.0.22, test on the owner's USB phone first), then "Mere Pages".
+- **Released (latest public):** Windows **2.8.8** (signed sequence 68, 2026-12-08: PIN lock and Demo mode, `windows/privacy.py`, `windows/demo.py`, `static/privacy.js`) and Android **1.0.21** (code 121, Android sequence 22). Earlier the same day: 2.8.7 (sequence 67: stage search, Remove from stock, automatic Plot vouchers) and 2.8.6 (sequence 66: Hisaab Saathi on Windows, `windows/saathi*.py`, `static/saathi.js`).
+- Next free sequences: Windows **69**, Android **23**. Never reuse a signed sequence. Next planned: Hisaab Saathi on the phone (Android 1.0.22, test on the owner's USB phone first), then "Mere Pages"; the Diwan-e-Hisaab rename (logo ready on branch `claude/diwan-logo`) is a separate later release. Later phases of the PIN lock (owner-approved): online forgot-PIN (email/Google/SMS, needs a server), demo mode on Android, data-file encryption.
 - Release steps: `docs/RELEASE_RUNBOOK.md`.
 - Closed: PR #128 (superseded by the 2.8.4 Tailscale sync) and issue #12 (its test passes every release).
 - Telemetry or collecting users' data: the owner decided to **skip** it. Do not add it.
 
 ## What to read next
 `PROGRESS.md` (release history), `docs/RELEASE_RUNBOOK.md` (how to release), `docs/WORK_LOCKS.md`, `android/AGENTS.md` (Android specifics).
+
+When the owner asks you to set up or fix their real books, first read `J:\DevEnv\projects\KharchaBook\OWNER_DATA_GUIDE.md` (private, outside git; never commit or copy its figures into the repo). It holds the owner's Plot decisions and the backup -> preview -> confirm steps for changing live data through the app's routes.
