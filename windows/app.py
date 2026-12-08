@@ -13,6 +13,7 @@ import hashlib,sqlite3
 import ipaddress,socketserver
 import construction_stock
 import saathi,saathi_ai
+import privacy,demo
 from contextlib import closing
 import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
@@ -48,6 +49,10 @@ INSTALL_DIR=Path(sys.executable).parent if FROZEN else Path(__file__).resolve().
 DEFAULT_CATEGORIES=store.DEFAULT_CATEGORIES
 SAFE_MODE=None          # set to an error message when the database can't be opened
 TOKEN=secrets.token_urlsafe(24)
+# Demo mode (privacy.py): this copy runs on a disposable sample book in its own folder; the real book is never opened.
+DEMO=os.environ.get('KHARCHABOOK_DEMO')=='1' and bool(os.environ.get('KHARCHABOOK_HOME'))
+DEMO_DIR=ROOT/'Demo' if os.environ.get('KHARCHABOOK_HOME') else Path(os.environ.get('LOCALAPPDATA') or str(Path.home()))/'KharchaBookLite'/'Demo'
+HEADLESS=False
 
 def log(msg):
  try:
@@ -147,6 +152,14 @@ BOOKS_GUARD=threading.local()
 BOOKS_GUARD_OFF=os.environ.get('KHARCHABOOK_BOOKS_GUARD')=='0'   # emergency switch only
 BOOKS_GUARD_SKIP=('/api/restore','/api/backup','/api/backups','/api/sample','/api/ai/','/api/update','/api/rollback','/api/settings',
                   '/api/prefs','/api/window','/api/client-error','/api/login','/api/logout','/api/lan','/api/local-state','/api/branding')
+# Paths that still answer while this computer's window is locked: the page shell, its files and the lock screen's own calls.
+LOCK_OPEN=('/','/index.html','/favicon.svg','/favicon.ico','/icon.png','/manifest.webmanifest','/health','/__quit','/api/client-error')
+def lock_screen_path(path):return path in LOCK_OPEN or path.startswith(('/static/','/api/privacy/'))
+# In the demo copy nothing may reach other files on this PC or change the installed program.
+DEMO_BLOCKED=('/api/restore','/api/backup','/api/backups','/api/reveal','/api/pick-folder','/api/cloud-folders','/api/update','/api/rollback',
+              '/api/lan','/api/window-mode','/api/settings','/api/ai/folder','/api/ai/delete','/api/ai/download','/api/ai/notes-open',
+              '/api/ai/feedback-show','/api/ai/server')
+
 def books_guard_check(c):
  # Runs inside the open transaction, just before it commits. Cheap unless money records changed.
  if not integrity.touched(c):return
@@ -181,6 +194,7 @@ def update_settings(fn):
 def backup_password():return unprotect(load_settings().get('backup_password'))
 
 GUARD=lan.Guard(load_settings,update_settings)
+PRIVACY=privacy.Privacy(load_settings,update_settings,lambda m:log(m))
 SYNC=sync.Engine(load_settings,update_settings,connection,WORK,VERSION,protect,unprotect,log)   # Android companion
 BACKUP=backup.BackupManager(DB,load_settings,update_settings,BACKUPS,VERSION,log,backup_password)
 AUTO=BACKUP   # name used by older code paths
@@ -556,6 +570,12 @@ class Handler(BaseHTTPRequestHandler):
     return False
    if path.startswith(LOCAL_ONLY_PREFIX) or path=='/__quit' or not remote_allowed(self.command,path):
     self.error('This can only be done on the main computer.',403);return False
+   if path.startswith('/api/privacy/'):self.error('This can only be done on the main computer.',403);return False
+   return True
+  if DEMO and path.startswith(DEMO_BLOCKED):
+   return self.reject_request('Not available in the demo. It uses a sample book only.')
+  if not DEMO and PRIVACY.locked() and not lock_screen_path(path):
+   self.close_connection=True;self.error('KharchaBook is locked.',423,locked=True);return False
   return True
  def safe_mode_block(self,p):
   if SAFE_MODE and p.startswith('/api/') and not p.startswith(('/api/info','/api/backups','/api/restore','/api/client-error','/api/reveal')):
@@ -633,6 +653,8 @@ class Handler(BaseHTTPRequestHandler):
     return self.send(200,{'app':'kharchabook-pin-v1'}) if SYNC.pin_discoverable() else self.error('Not found',404)
    return self.send(200,{'ok':True,'app':'kharchabook','version':VERSION})
   if p=='/api/info':return self.send(200,self.info())
+  if p=='/api/privacy/status':return self.send(200,{**PRIVACY.status(),'demo_mode':DEMO,'demo_running':bool(demo_instance()) if not DEMO else True})
+  if p=='/api/privacy/hello':return self.send(200,{'available':privacy.hello_available()})
   if p=='/api/window-mode':return self.send(200,window_mode())
   if p=='/api/summary':
    with connection() as c:ledgers=store.ledger_summaries(c)
@@ -1139,7 +1161,7 @@ class Handler(BaseHTTPRequestHandler):
    shutil.rmtree(path.parent,ignore_errors=True);raise
  def info(self):
   s=load_settings();lanc=s.get('lan') or {}
-  d={'version':VERSION,'remote':self.remote,'safe_mode':SAFE_MODE,'db':str(DB) if not self.remote else '','folder':str(ROOT) if not self.remote else '',
+  d={'version':VERSION,'remote':self.remote,'safe_mode':SAFE_MODE,'demo':DEMO,'db':str(DB) if not self.remote else '','folder':str(ROOT) if not self.remote else '',
      'lan_enabled':bool(lanc.get('enabled')),'platform':os.name}
   if not SAFE_MODE:
    try:
@@ -1204,10 +1226,40 @@ class Handler(BaseHTTPRequestHandler):
           'schema':store.SCHEMA_VERSION}
 
  # ------------------------------------------------------------------ POST
+ def privacy_post(self,p):
+  """PIN lock and demo mode (privacy.py). Desktop only: the gate refuses these paths from phones."""
+  if DEMO:
+   if p=='/api/demo/end':
+    self.send(200,{'ok':True});log('demo closed');threading.Timer(0.3,lambda:(close_window(),os._exit(0))).start();return
+   return self.error('Not available in the demo.',403)
+  if p=='/api/demo/end':return self.error('Not found',404)
+  b=self.body()
+  try:
+   if p=='/api/privacy/pin':
+    code=PRIVACY.set_pin(b.get('pin'),current=b.get('current'),reset_token=b.get('reset'))
+    return self.send(200,{'ok':True,'recovery':code,**PRIVACY.status()})
+   if p=='/api/privacy/remove':
+    PRIVACY.remove_pin(b.get('pin'));return self.send(200,{'ok':True,**PRIVACY.status()})
+   if p=='/api/privacy/lock':
+    PRIVACY.lock();return self.send(200,{'ok':True,**PRIVACY.status()})
+   if p=='/api/privacy/unlock':
+    if not PRIVACY.unlock(b.get('pin')):return self.error('That PIN is not right.',400,wait=PRIVACY.wait_seconds())
+    stop_demo_later();return self.send(200,{'ok':True,**PRIVACY.status()})
+   if p=='/api/privacy/recover':
+    tok=PRIVACY.recover_with_code(b.get('code'));stop_demo_later()
+    return self.send(200,{'ok':True,'reset':tok,**PRIVACY.status()})
+   if p=='/api/privacy/hello':
+    tok=PRIVACY.recover_with_hello();stop_demo_later()
+    return self.send(200,{'ok':True,'reset':tok,**PRIVACY.status()})
+   if p=='/api/privacy/demo':
+    start_demo();return self.send(200,{'ok':True,**PRIVACY.status()})
+  except privacy.Invalid as e:return self.error(str(e),400,wait=PRIVACY.wait_seconds())
+  return self.error('Not found',404)
  def POST_routes(self,p,q):
   if p=='/__quit':
    if self.remote or self.headers.get('X-KB-Token')!=TOKEN:return self.error('Forbidden',403)
-   self.send(200,{'ok':True});log('quit requested');threading.Timer(0.3,lambda:os._exit(0)).start();return
+   self.send(200,{'ok':True});log('quit requested');threading.Timer(0.3,lambda:(close_window(),os._exit(0))).start();return
+  if p.startswith('/api/privacy/') or p=='/api/demo/end':return self.privacy_post(p)
   if p=='/api/sync':            # Android companion: every body is sealed with a per-device key (see sync.py)
    lan_cfg=load_settings().get('lan') or {}
    if not lan_cfg.get('enabled'):return self.error('disabled',403)
@@ -2563,7 +2615,8 @@ def open_window(url):
        '--no-first-run','--no-default-browser-check','--disable-sync','--disable-background-mode','--disable-session-crashed-bubble',
        '--disable-features=Translate,msEdgeSidebarV2,msHubApps,msImplicitSignin,EdgeShoppingAssistantEnabled,msEdgeCollections,AutofillServerCommunication',
        '--edge-skip-compat-layer-relaunch']
- return subprocess.Popen(args,creationflags=0x08000000 if os.name=='nt' else 0)
+ MAIN['window']=subprocess.Popen(args,creationflags=0x08000000 if os.name=='nt' else 0)
+ return MAIN['window']
 
 # ---- software updates
 def read_update_result():
@@ -2678,8 +2731,69 @@ def make_server():
   except OSError as e:last=e
  raise last
 
+# ---- demo mode: a second copy of the app on a disposable sample book (privacy.py, demo.py)
+DEMO_STATE={'proc':None,'lock':threading.Lock()}
+def demo_instance():
+ """The running demo copy's port and token, if it answers."""
+ try:inst=json.loads((DEMO_DIR/'.instance.json').read_text())
+ except (OSError,ValueError):return None
+ port=inst.get('port') if isinstance(inst,dict) else None
+ if not isinstance(port,int) or not isinstance(inst.get('token'),str):return None
+ try:
+  with urlopen(Request(f'http://127.0.0.1:{port}/health?instance=1',headers={'X-KB-Token':inst['token']}),timeout=1.2) as r:
+   if json.loads(r.read()).get('pid')==inst.get('pid'):return inst
+ except (OSError,ValueError):pass
+ return None
+
+def stop_demo():
+ """Close the demo copy and its window, then delete its sample book."""
+ with DEMO_STATE['lock']:
+  inst=demo_instance()
+  if inst:
+   try:post_local(inst['port'],'/api/demo/end')
+   except (OSError,ValueError):pass
+  proc=DEMO_STATE['proc'];DEMO_STATE['proc']=None
+  deadline=time.time()+10
+  while time.time()<deadline and ((proc and proc.poll() is None) or (inst and demo_instance())):time.sleep(0.2)
+  if proc and proc.poll() is None:
+   try:proc.kill()
+   except OSError:pass
+  wipe_demo_dir()
+
+def stop_demo_later():threading.Thread(target=stop_demo,daemon=True,name='demo-stop').start()
+
+def wipe_demo_dir():
+ # Never the real book: the demo folder must be its own folder, away from this copy's data.
+ d=DEMO_DIR.resolve()
+ if d==ROOT.resolve() or d in DB.resolve().parents:return False
+ for _ in range(15):
+  shutil.rmtree(d,ignore_errors=True)
+  if not d.exists():return True
+  time.sleep(0.4)
+ log(f'demo folder could not be removed yet: {d}');return False
+
+def start_demo():
+ if DEMO:raise privacy.Invalid('This is already the demo.')
+ if not PRIVACY.pin_set():raise privacy.Invalid('Set a PIN first, so only you can leave the demo.')
+ PRIVACY.lock(demo=True)
+ stop_demo()
+ env={**os.environ,'KHARCHABOOK_HOME':str(DEMO_DIR),'KHARCHABOOK_DEMO':'1','KHARCHABOOK_PORT':str(MAIN['port']+40)}
+ for k in('KHARCHABOOK_RELAY_URL','KHARCHABOOK_RELAY_DEVICE','KHARCHABOOK_RELAY_TOKEN'):env.pop(k,None)
+ cmd=[sys.executable] if FROZEN else [sys.executable,str(Path(__file__).resolve())]
+ if HEADLESS:cmd.append('--server')
+ DEMO_DIR.mkdir(parents=True,exist_ok=True)
+ DEMO_STATE['proc']=subprocess.Popen(cmd,env=env,cwd=str(INSTALL_DIR),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                     creationflags=0x08000000 if os.name=='nt' else 0)
+ log('demo started')
+
+def close_window():
+ w=MAIN.get('window')
+ if w is not None and w.poll() is None:
+  try:w.terminate()
+  except OSError:pass
+
 def main(argv):
- global PROTECT_CHANGES
+ global PROTECT_CHANGES,HEADLESS
  if '--setup-backup' in argv:
   install=Path(argv[argv.index('--setup-backup')+1])
   try:
@@ -2697,6 +2811,7 @@ def main(argv):
    except (OSError,ValueError):pass
   return
  headless='--server' in argv or '--no-browser' in argv
+ HEADLESS=headless
  start_in_tray='--tray' in argv and window_mode()['can_startup']
  open_file=next((a for a in argv if a.lower().endswith(('.kbackup','.sqlite3')) and Path(a).is_file()),None)
  if not headless:
@@ -2708,21 +2823,24 @@ def main(argv):
    open_window(url)
    return
  setup()
- PROTECT_CHANGES=True
+ if DEMO and not SAFE_MODE:
+  with connection() as c:demo.seed(c)
+ PROTECT_CHANGES=not DEMO   # the sample book is thrown away; no after-save copies
  srv=make_server();port=srv.server_address[1];MAIN['port']=port
  update_settings(lambda s:s.update(last_port=port))
  instance_temp=INSTANCE.with_name(f'.instance-{os.getpid()}.tmp')
  instance_temp.write_text(json.dumps({'pid':os.getpid(),'port':port,'token':TOKEN,'version':VERSION}))
  os.replace(instance_temp,INSTANCE)
- if (load_settings().get('lan') or {}).get('enabled') or '--lan' in argv:start_lan()
+ if not DEMO and ((load_settings().get('lan') or {}).get('enabled') or '--lan' in argv):start_lan()
  url=f'http://127.0.0.1:{port}/'
  print(f'\n  {APP_NAME.upper()} {VERSION}\n  Desktop:  {url}')
  if LAN_SERVER['srv']:print(f"  Phones:   http://{LAN_SERVER['ip']}:{port}  (passcode required)")
  print('  Data:     '+str(DB)+('\n  RECOVERY MODE: '+SAFE_MODE if SAFE_MODE else '')+'\n')
  log(f'start v{VERSION} port={port} frozen={FROZEN} safe_mode={bool(SAFE_MODE)}')
- if not SAFE_MODE:BACKUP.start()
- threading.Thread(target=update_loop,args=(STOP,),daemon=True,name='updates').start()
- threading.Thread(target=network_watch,args=(STOP,),daemon=True,name='netwatch').start()
+ if not SAFE_MODE and not DEMO:BACKUP.start()
+ if not DEMO:
+  threading.Thread(target=update_loop,args=(STOP,),daemon=True,name='updates').start()
+  threading.Thread(target=network_watch,args=(STOP,),daemon=True,name='netwatch').start()
  # Relay development is suspended for this release.
  if open_file:url+=f'?view=settings&section=backup&open={quote(str(Path(open_file).resolve()))}'
  if headless:
@@ -2738,10 +2856,13 @@ def main(argv):
 def shutdown(srv):
  """Close cleanly: flush recovery, finish the on-exit backup, stop listeners, checkpoint the database journal."""
  STOP.set()
+ if not DEMO:
+  try:stop_demo()   # the demo copy closes with the real app (the PIN lock stays on)
+  except Exception as e:log(f'demo stop on close: {e!r}')
  try:flush_change_recovery()
  except Exception as e:log(f'recovery flush on close: {e!r}')
  try:
-  if not SAFE_MODE:BACKUP.on_exit()
+  if not SAFE_MODE and not DEMO:BACKUP.on_exit()
  except Exception as e:log(f'backup on close: {e!r}')
  stop_lan()
  try:srv.shutdown();srv.server_close()
