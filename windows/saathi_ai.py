@@ -24,8 +24,10 @@ PROVIDERS = {'anthropic': 'Claude (Anthropic)', 'gemini': 'Gemini (Google)'}
 DEFAULT_MODEL = {'anthropic': 'claude-opus-5-5'}
 TIMEOUT = 45
 GEMINI = 'https://generativelanguage.googleapis.com/v1beta'
-FIELDS = ('item', 'quantity', 'unit', 'left_after', 'amount', 'rate', 'substage', 'who', 'date')
-NUMERIC = ('quantity', 'left_after', 'amount', 'rate')
+FIELDS = ('item', 'quantity', 'unit', 'left_after', 'amount', 'rate', 'substage', 'who', 'date',
+          'new_item', 'to_substage', 'old_quantity', 'phase')
+NUMERIC = ('quantity', 'left_after', 'amount', 'rate', 'old_quantity')
+TYPES = ('receive', 'use', 'count', 'labour', 'purchase', 'rename', 'move', 'fix_qty', 'unstock', 'contract')
 
 
 class AIError(Exception):
@@ -39,13 +41,16 @@ def _nullable(kind):
 INTENT = {
     'type': 'object',
     'properties': {
-        'type': {'type': 'string', 'enum': ['receive', 'use', 'count', 'labour', 'purchase']},
+        'type': {'type': 'string', 'enum': list(TYPES)},
         'item': _nullable('string'), 'quantity': _nullable('number'), 'unit': _nullable('string'),
         'left_after': _nullable('number'), 'amount': _nullable('number'), 'rate': _nullable('number'),
         'substage': _nullable('string'), 'who': _nullable('string'), 'date': _nullable('string'),
+        'new_item': _nullable('string'), 'to_substage': _nullable('string'), 'old_quantity': _nullable('number'),
+        'phase': _nullable('string'), 'delete': {'type': 'boolean'},
         'words': {'type': 'string'},
     },
-    'required': ['type', 'item', 'quantity', 'unit', 'left_after', 'amount', 'rate', 'substage', 'who', 'date', 'words'],
+    'required': ['type', 'item', 'quantity', 'unit', 'left_after', 'amount', 'rate', 'substage', 'who', 'date',
+                 'new_item', 'to_substage', 'old_quantity', 'phase', 'delete', 'words'],
     'additionalProperties': False,
 }
 SCHEMA = {
@@ -75,6 +80,21 @@ Row types:
 - count: the owner counted what is left, with no use mentioned. "44 bori cement bachi hai".
 - labour: the owner paid workers for a stage. "lean pe mistri ko 25 hazar diye" -> who "Mistri", amount 25000.
 - purchase: the owner bought material and says the money (rate or total). "50 bori 1380 rate se kharidi".
+
+Corrections of what is ALREADY SAVED in the books (not new events):
+- rename: a stage line saved under the wrong item. "10 kg steel asal mein binding wire thi" -> item "Steel" (the wrong
+  name), new_item "Binding Wire", quantity 10, unit kg.
+- move: a cost on the wrong stage, or on no stage yet. "gera lean ki bajaye compaction pe thi" -> item "Gera",
+  substage "Lean / PCC" (where it is now; null if not said), to_substage "Compaction". "2 nov wala water bowser
+  compaction ka tha" -> item null, date 2 Nov, to_substage "Compaction", words "water bowser" (the entry's name).
+- fix_qty: the quantity saved on a stage is wrong. "raft pe steel 8372 kg laga tha, 8382 nahi" -> item "Steel",
+  substage "Raft", quantity 8372 (the right figure), old_quantity 8382 (the wrong one, null if not said), unit kg.
+- unstock: take a wrong purchase out of stock. "2 nov wali bricks ki entry stock se nikalo" -> item "Bricks", date.
+  delete true only if the owner also asks to delete the entry ("delete karo", "mita do"). amount: the entry's
+  money if said.
+- contract: a contractor's agreed total. "Baber ka theka excavation aur backfilling 5 lakh" -> who "Baber",
+  amount 500000, phase "Excavation + Backfilling".
+For every other row type leave new_item, to_substage, old_quantity and phase null and delete false.
 
 Fields:
 - item: one of the stock items listed in the request when it matches (sariya/saria = Steel, eent = Bricks,
@@ -122,7 +142,7 @@ def check(result, texts, today, draft_len, stages):
     warnings = []
     intents = []
     for raw in result.get('new_intents') or []:
-        if not isinstance(raw, dict) or raw.get('type') not in ('receive', 'use', 'count', 'labour', 'purchase'):
+        if not isinstance(raw, dict) or raw.get('type') not in TYPES:
             continue
         bad = [f for f in NUMERIC if raw.get(f) is not None and _num(raw.get(f)) not in allowed]
         if bad:
@@ -138,6 +158,17 @@ def check(result, texts, today, draft_len, stages):
         if raw.get('substage'):
             pair = W.stage_for(raw['substage'], stages)
             intent['stage'], intent['substage'] = pair if pair else (None, str(raw['substage'])[:60])
+        if raw['type'] == 'rename':
+            intent['new_item'] = W.norm_item(raw.get('new_item')) or (str(raw['new_item'])[:60] if raw.get('new_item') else None)
+        if raw['type'] == 'move':
+            pair = W.stage_for(raw.get('to_substage'), stages) if raw.get('to_substage') else None
+            intent['to_stage'], intent['to_substage'] = pair if pair else (None, str(raw.get('to_substage') or '')[:60] or None)
+        if raw['type'] == 'fix_qty':
+            intent['old_quantity'] = _num(raw.get('old_quantity'))
+        if raw['type'] == 'unstock':
+            intent['delete'] = raw.get('delete') is True
+        if raw['type'] == 'contract':
+            intent['phase'] = str(raw.get('phase') or '')[:120] or None
         intents.append(intent)
     changes = []
     for ch in result.get('changes') or []:

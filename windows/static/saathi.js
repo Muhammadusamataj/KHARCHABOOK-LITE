@@ -70,7 +70,9 @@
           <div class="saathi-msgs" aria-live="polite"></div>
           <form class="saathi-say"><textarea class="input" rows="2" maxlength="2000" placeholder="Jaise: 350 bori cement aayi, 376 raft pe lagi. Lean pe mistri ko 25 hazar diye." aria-label="Apni baat likhein"></textarea>
             <button class="btn primary">Bhejo</button></form>
-          <p class="hint">Saathi sirf draft banata hai. Save tab hoga jab aap “Theek hai, save karo” dabayenge.</p>
+          <p class="hint">Saathi sirf draft banata hai. Save tab hoga jab aap “Theek hai, save karo” dabayenge.
+            Pehle se darj cheez bhi theek karwa sakte hain: “10 kg steel asal mein binding wire thi”, “gera lean ki bajaye compaction pe thi”,
+            “2 nov wali bricks entry stock se nikalo”, “Baber ka theka 5 lakh”, ya “meri entries check karo”.</p>
         </section>
         <section class="saathi-side">
           <h3>Draft</h3>
@@ -106,7 +108,15 @@
     async function act(fn) {
       if (busy) return;
       busy = true; paint();
-      try { view = await fn(); }
+      try {
+        view = await fn();
+        if (view?.review) {   // "meri entries check karo": the list below is the answer
+          await loadGaps();
+          const box = $('.saathi-gapbox');
+          box.open = true;
+          box.scrollIntoView({block: 'nearest'});
+        }
+      }
       catch (err) { toast({text: err.message, err: true}); }
       finally { busy = false; paint(); }
     }

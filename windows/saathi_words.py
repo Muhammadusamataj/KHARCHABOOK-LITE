@@ -52,6 +52,8 @@ STAGE_WORDS = [
     (('dpc',), ('Foundation', 'DPC')),
     (('backfill', 'backfilling', 'bharai', 'bharayi'), ('Foundation', 'Backfilling')),
     (('termite', 'deemak', 'dimak'), ('Foundation', 'Anti-termite Treatment')),
+    (('compaction', 'compection', 'compacton', 'kompaction'), ('Foundation', 'Compaction')),
+    (('plinth layout',), ('Foundation', 'Plinth Layout')),
     (('chinai', 'brickwork', 'brick work', 'chunai'), ('Grey Structure', 'Brick Work')),
     (('column', 'columns', 'pillar', 'pillars', 'kalam'), ('Grey Structure', 'Columns')),
     (('beam', 'beams', 'shateer', 'shatir'), ('Grey Structure', 'Beams')),
@@ -71,6 +73,18 @@ LABOUR_WORDS = {
     'theekedar': 'Contractor', 'contractor': 'Contractor', 'fixer': 'Steel fixing', 'shuttering': 'Shuttering',
     'shatring': 'Shuttering', 'plumber': 'Plumber', 'electrician': 'Electrician', 'painter': 'Painter',
 }
+# --- corrections of what is already saved (2026-12-08)
+CORRECT = {'asal', 'asl', 'asli', 'galat', 'ghalat', 'glt', 'galti', 'ghalti', 'sahi', 'correct', 'durust', 'badlo',
+           'badal', 'badldo', 'change', 'theek', 'thik'}
+NOT = {'nahi', 'nahin', 'ni', 'nai', 'nhi', 'na', 'not'}
+INSTEAD = {'bajaye', 'bajae', 'bjaye', 'bajay', 'instead', 'jagah'}
+WAS = {'tha', 'thi', 'the', 'thy', 'thay', 'hai', 'he', 'hy'}
+MOVE = {'daalo', 'dalo', 'dal', 'daal', 'jodo', 'jorro', 'joro', 'jor', 'lagao', 'shift', 'move', 'karo', 'krdo', 'kardo',
+        'kro', 'kr', 'liye', 'ka', 'ki', 'ke'}
+OUT_OF_STOCK = {'nikalo', 'nikal', 'nikaal', 'nikaalo', 'nikaldo', 'remove'}
+DELETE = {'delete', 'mitao', 'mita', 'mitado', 'hatao', 'hata', 'hatado', 'khatam'}
+ENTRY = {'entry', 'entri', 'entries', 'entriyan', 'bill', 'voucher'}
+CONTRACT = {'theka', 'theeka', 'thekay', 'theke', 'thika', 'theka.', 'contract', 'thaika'}
 
 RECEIVE = {'aya', 'aaya', 'ai', 'aai', 'aayi', 'ayi', 'aye', 'aaye', 'ayee', 'agya', 'agaya', 'aagaya', 'aagya', 'agai',
            'aagai', 'agayi', 'mila', 'mili', 'mile', 'received', 'receive', 'recieve', 'recieved', 'recive', 'pohancha',
@@ -274,8 +288,152 @@ def _month_name(m):
 
 def parse(text, today=None, stages=(), last_item=None):
     """The owner's message -> intents. stages: (stage, substage) pairs this Plot uses.
-    Unknown figures stay None so the planner asks; nothing is guessed."""
+    Unknown figures stay None so the planner asks; nothing is guessed.
+    A sentence that corrects something already saved, takes a purchase out of stock or states a contract becomes
+    one such intent (_special); the other sentences are read as before."""
     today = today or datetime.date.today()
+    out, plain = [], []
+
+    def flush():
+        nonlocal last_item
+        if plain:
+            got = _parse_plain(' . '.join(plain), today, stages, last_item)
+            out.extend(got)
+            last_item = next((i['item'] for i in reversed(got) if i.get('item')), last_item)
+            plain.clear()
+
+    for sentence in re.split(r'[;\n]+|\.(?!\d)', str(text or '')):
+        if not sentence.strip():
+            continue
+        special = _special(sentence, today, stages)
+        if special:
+            flush()
+            out.append(special)
+        else:
+            plain.append(sentence)
+    flush()
+    return out
+
+
+QUESTION = {'kitna', 'kitni', 'kitne', 'kya', 'kaun', 'kaunsa', 'kab', 'kahan', 'how', 'what', 'which'}
+NOT_A_NAME = (RECEIVE | USE | LEFT | LEFT_MARK | PAY | BUY | SPLIT | CORRECT | NOT | INSTEAD | WAS | MOVE | OUT_OF_STOCK
+              | DELETE | ENTRY | CONTRACT | QUESTION | set(MULTIPLIER) | MONEY_MARK |
+              {'ko', 'ne', 'se', 'pe', 'py', 'par', 'mein', 'mn', 'wala', 'wali', 'wale', 'aur', 'or', 'orr', 'ye', 'yeh',
+               'woh', 'wo', 'is', 'us', 'ab', 'abhi', 'kul', 'total', 'tak', 'hua', 'huwa', 'diya', 'stock', 'payment',
+               'advance', 'qist', 'baqi', 'baki', 'excavator', 'machine', 'sab', 'bhi', 'kaam', 'kam', 'shuru',
+               'mukammal', 'start', 'hogaya', 'hogya', 'gaya', 'gya', 'hua', 'tha', 'thi'})
+
+
+def _figures(words, used):
+    """(amount or None, [(quantity, said_wrong)], unit) of one sentence. said_wrong: 'nahi' or 'galat' right after."""
+    amount, quantities, unit = None, [], None
+    for i, (kind, value) in enumerate(words):
+        if i in used or kind != 'num':
+            continue
+        nxt = words[i + 1] if i + 1 < len(words) else None
+        prev = words[i - 1] if i else None
+        if nxt and nxt[0] == 'mult':
+            amount = (amount or 0) + value * nxt[1] if amount is not None and prev and prev[0] == 'mult' else value * nxt[1]
+            continue
+        if (prev and prev[0] == 'word' and prev[1] in MONEY_MARK) or (nxt and nxt[0] == 'word' and nxt[1] in MONEY_MARK):
+            amount = value
+            continue
+        after = [v for k, v in words[i + 1:i + 4] if k == 'word']
+        if after and norm_unit(after[0]):
+            unit = unit or norm_unit(after[0])
+        quantities.append((value, any(w in NOT or w in ('galat', 'ghalat', 'glt') for w in after)))
+    return (_whole(amount) if amount is not None else None), quantities, unit
+
+
+def _special(text, today, stages):
+    """One sentence that corrects, removes or states a contract -> its intent; otherwise None."""
+    words = _tokens(text)
+    date, used = _date_from(words, today)
+    plain = [v for k, v in words if k == 'word']
+    ws = set(plain)
+    if ws & QUESTION or '?' in str(text):
+        return None
+    joined = ' '.join(plain)
+    items = []
+    for w in plain:
+        item = norm_item(w)
+        if item and item not in items:
+            items.append(item)
+    found = []   # (position, (stage, substage))
+    for i, w in enumerate(plain):
+        pair = stage_for(w, stages)
+        if pair and pair not in [p for _, p in found]:
+            found.append((i, pair))
+    for words_list, pair in STAGE_WORDS:
+        for s in words_list:
+            if ' ' in s and f' {s} ' in f' {joined} ' and pair not in [p for _, p in found]:
+                found.append((len(joined[:f' {joined} '.index(f' {s} ')].split()), pair))
+    found.sort()
+    amount, quantities, unit = _figures(words, used)
+    verbs = ws & (RECEIVE | USE | LEFT | PAY | BUY)
+    said = _words(words)
+    base = {'type': None, 'item': None, 'quantity': None, 'unit': unit, 'left_after': None, 'amount': None,
+            'rate': None, 'stage': None, 'substage': None, 'who': None, 'date': date, 'words': said}
+
+    def wrong_after(position):
+        """'lean pe nahi', 'steel nahi', 'lean ki bajaye': a no right after this word, before the next item or stage."""
+        for w in plain[position + 1:position + 4]:
+            if norm_item(w) or stage_for(w, stages):
+                return False
+            if w in NOT or w in INSTEAD:
+                return True
+        return False
+
+    if ws & CONTRACT:
+        who = None
+        for i, w in enumerate(plain):
+            if w in CONTRACT:
+                before = [x for x in plain[:i] if x not in ('ka', 'ki', 'ke', 'ko', 'ne', 'wala', 'wale')]
+                after = [x for x in plain[i + 1:] if x not in ('ka', 'ki', 'ke', 'ko', 'ne', 'wala', 'wale')]
+                for x in (before[-1:] + after[:1]):
+                    if x.isalpha() and len(x) >= 3 and x not in NOT_A_NAME and not norm_item(x) and not stage_for(x, stages) \
+                            and x not in LABOUR_WORDS:
+                        who = x.title()
+                        break
+                break
+        figure = amount if amount is not None else next((_whole(q) for q, _ in quantities if q >= 1000), None)
+        return {**base, 'type': 'contract', 'who': who, 'amount': figure, 'unit': None,
+                'phase': ' + '.join(p[1] for _, p in found) or None}
+    if (ws & OUT_OF_STOCK and 'stock' in ws) or (ws & DELETE and ws & ENTRY):
+        quantity = next((q for q, _ in quantities if q < 1000 or unit), None)
+        figure = amount if amount is not None else next((_whole(q) for q, _ in quantities if q >= 1000 and not unit), None)
+        return {**base, 'type': 'unstock', 'item': items[0] if items else None, 'quantity': quantity, 'amount': figure,
+                'delete': bool(ws & DELETE and ws & ENTRY)}
+    corrected = ws & (CORRECT | INSTEAD) or any(flag for _, flag in quantities)
+    if len(found) >= 2 and (corrected or ws & NOT):
+        source = next(((i, p) for i, p in found if wrong_after(i)), found[0])
+        target = next(p for i, p in found if p != source[1])
+        return {**base, 'type': 'move', 'item': items[0] if items else None,
+                'quantity': quantities[0][0] if quantities else None, 'stage': source[1][0], 'substage': source[1][1],
+                'to_stage': target[0], 'to_substage': target[1]}
+    if len(items) >= 2 and not (verbs - USE) and (corrected or ws & (WAS | NOT)):
+        positions = {item: max(i for i, w in enumerate(plain) if norm_item(w) == item) for item in items[:2]}
+        old = next((item for item in items[:2] if wrong_after(positions[item])), items[0])
+        new = next(item for item in items[:2] if item != old)
+        return {**base, 'type': 'rename', 'item': old, 'new_item': new,
+                'quantity': quantities[0][0] if quantities else None,
+                'stage': found[0][1][0] if found else None, 'substage': found[0][1][1] if found else None}
+    if items and found and quantities and corrected:
+        right = [q for q, wrong in quantities if not wrong]
+        wrong = [q for q, flag in quantities if flag]
+        if right:
+            return {**base, 'type': 'fix_qty', 'item': items[0], 'quantity': right[0],
+                    'old_quantity': wrong[0] if wrong else None, 'stage': found[0][1][0], 'substage': found[0][1][1]}
+    subject = items or [w for w in plain if len(w) >= 3 and w not in NOT_A_NAME and not stage_for(w, stages)
+                        and not any(w in s for s, _ in STAGE_WORDS) and w not in MONTHS]
+    if len(found) == 1 and not verbs and not quantities and amount is None and not ws & set(LABOUR_WORDS) \
+            and subject and ws & (CORRECT | MOVE | WAS):
+        return {**base, 'type': 'move', 'item': items[0] if items else None, 'to_stage': found[0][1][0],
+                'to_substage': found[0][1][1]}
+    return None
+
+
+def _parse_plain(text, today, stages, last_item):
     intents = []
     item_before = last_item
     for words in _clauses(text):
