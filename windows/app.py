@@ -917,9 +917,9 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:result=construction_stock.state(c,q.get('ledger',''))
    return self.send(200,result)
   if p in('/api/saathi','/api/saathi/gaps','/api/saathi/cloud'):   # Hisaab Saathi (saathi.py)
-   if self.remote:return self.send(403,{'error':'Open Hisaab Saathi on the computer.'})
+   if self.remote:return self.send(403,{'error':'Open Books Assistant on the computer.'})
    if p.endswith('/cloud'):return self.send(200,SAATHI_CLOUD.status())
-   if p.endswith('/gaps'):return self.send(200,SAATHI.gaps(q.get('ledger','')))
+   if p.endswith('/gaps'):return self.send(200,SAATHI.gaps(q.get('ledger',''),q.get('session') or None))
    return self.send(200,SAATHI.state(q.get('ledger',''),q.get('session','')))
   if p=='/api/inventory':
    with connection() as c:result=inventory.state(c,q.get('ledger',''))
@@ -1901,17 +1901,18 @@ class Handler(BaseHTTPRequestHandler):
      result=construction_stock.record(c,q.get('ledger',''),data,self.source())
    return self.send(200,result)
   if p.startswith('/api/saathi/'):   # Hisaab Saathi (saathi.py, saathi_ai.py)
-   if self.remote:return self.send(403,{'error':'Open Hisaab Saathi on the computer.'})
+   if self.remote:return self.send(403,{'error':'Open Books Assistant on the computer.'})
    d=self.body(64_000)
    if not isinstance(d,dict):raise store.Invalid('Invalid request.')
    act=p[len('/api/saathi/'):]
    if act.startswith('cloud/'):
     try:
-     if act=='cloud/key':return self.send(200,SAATHI_CLOUD.set_key(d.get('provider'),d.get('key')))
-     if act=='cloud/models':return self.send(200,{'models':SAATHI_CLOUD.models()})
-     if act=='cloud/use':return self.send(200,SAATHI_CLOUD.use(d.get('model')))
-     if act=='cloud/off':return self.send(200,SAATHI_CLOUD.off())
-     if act=='cloud/forget':return self.send(200,SAATHI_CLOUD.forget())
+     with saathi.W.speaking(d.get('lang')):   # messages in the language the Assistant is speaking
+      if act=='cloud/key':return self.send(200,SAATHI_CLOUD.set_key(d.get('provider'),d.get('key')))
+      if act=='cloud/models':return self.send(200,{'models':SAATHI_CLOUD.models()})
+      if act=='cloud/use':return self.send(200,SAATHI_CLOUD.use(d.get('model')))
+      if act=='cloud/off':return self.send(200,SAATHI_CLOUD.off())
+      if act=='cloud/forget':return self.send(200,SAATHI_CLOUD.forget())
     except saathi_ai.AIError as e:raise store.Invalid(str(e))
     return False
    lid,sid=q.get('ledger',''),d.get('session','')

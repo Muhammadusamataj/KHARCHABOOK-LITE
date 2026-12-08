@@ -127,24 +127,24 @@ Keywords: schedule, milestone, diary, site photo, progress, timeline, kaam kab, 
 Keywords: raft, lean, foundation, stage cost, stage ka kharcha, kitna material laga, sub-stage, search stage
 In a Plot register, type a stage or sub-stage name in the search box, for example raft, lean or foundation. A card shows each material used there with its quantity, the total cost, and the split into stock issued, direct material, labour, transport and services. Typing the main stage (foundation) adds up all its sub-stages and lists each one; press a sub-stage to see only that one. The figures come from Construction Stock; searching saves nothing.
 
-## Hisaab Saathi (talk about a Plot)
-Keywords: hisaab saathi, baat karo, bori aayi, lagi, laga, raft, lean, mistri ko diye, labour, kya missing hai, stock kitna bacha
-Open a Plot register and press Hisaab Saathi. Write what happened in your own words, for example "130 bori cement aayi, 60 lean pe lagi" or "raft ki labour 1 lakh 20 hazar di".
-- Saathi shows a draft, one line at a time, and asks when something is unclear (ton or kg, which purchase, which stage). Nothing is saved until you press "Theek hai, save karo".
-- It brings old register purchases into Construction Stock, records what was used on each stage, and adds labour entries with their stage.
+## Books Assistant (Hisaab Saathi): talk about a Plot
+Keywords: books assistant, assistant, hisaab saathi, baat karo, bori aayi, lagi, laga, raft, lean, mistri ko diye, labour, kya missing hai, stock kitna bacha, english
+In a Plot register press Books Assistant and write what happened, in Roman Urdu or English, for example "130 bori cement aayi, 60 lean pe lagi" or "paid the mason 25,000 for raft". It answers in the language you last wrote in.
+- It shows a draft, one line at a time, and asks when something is unclear (ton or kg, which purchase, which stage). Nothing is saved until you press "Theek hai, save karo".
+- It brings old register purchases into Construction Stock, records use on each stage, and adds labour with its stage.
 - "Kya missing hai" (or write "meri entries check karo") lists purchases not in stock, deliveries due, stages without labour and entries that name a stage. "Theek karo" adds a fix to the draft.
 - Cloud AI (Claude or Gemini, your own API key) understands better. Only your message, stage and item names, today's date and the draft lines are sent; never register entries, amounts from your books, receipts or the database. Whatever you type yourself (names too) is sent. Without a key it uses your AI server, then the built-in rules.
-- Computer only: it is not available from the phone browser.
+- Computer only, not from the phone browser.
 
-## Hisaab Saathi: fix what is already saved
-Keywords: galat, ghalat, asal mein, bajaye, theek karo, stage badlo, stock se nikalo, delete karo, theka, thekedar, entries check karo
-In Hisaab Saathi, say what is wrong in plain words:
+## Books Assistant: fix what is already saved
+Keywords: galat, ghalat, asal mein, bajaye, theek karo, stage badlo, stock se nikalo, delete karo, theka, thekedar, entries check karo, wrong, actually
+In Books Assistant, say what is wrong in plain words (English works too, for example "gera was on compaction, not lean"):
 - Wrong item: "10 kg steel asal mein binding wire thi".
 - Wrong stage, or no stage yet: "gera lean ki bajaye compaction pe thi", "2 nov wala water bowser compaction ka tha".
 - Wrong quantity on a stage: "raft pe steel 8372 kg laga tha, 8382 nahi".
 - A wrong purchase out of stock (only while none of it is used), and delete it too: "2 nov wali bricks entry stock se nikalo aur delete karo".
 - A contractor's total: "Baber ka theka excavation aur backfilling 5 lakh". His payments already in the register are added and the amount left to pay is shown.
-When more than one saved line fits, Saathi lists them and you choose. Every fix keeps the old line in History with your words as the reason; the register entry's money does not change. "Kya missing hai" also points out a stage line saved under the wrong item, labour on no stage, and payments that look like contract instalments without an agreement.
+When more than one saved line fits, it lists them and you choose. Every fix keeps the old line in History with your words as the reason; the register entry's money does not change. "Kya missing hai" also points out a stage line saved under the wrong item, labour on no stage, and payments that look like contract instalments without an agreement.
 
 ## Stock count
 Keywords: stock, inventory, kitna bacha, material left, store mein, bags left, cement bags

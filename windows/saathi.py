@@ -31,6 +31,7 @@ import kb_schedule
 import project_file
 import store
 import saathi_words as W
+from saathi_words import t
 
 SOURCE = 'saathi'
 PENDING_WORDS = re.compile(r'\b(?:pending|balance|baqi|baki|not received|not yet|demand|new order|abhi nahi)\b', re.I)
@@ -63,7 +64,8 @@ def qty(value, unit):
     if unit == 'kg' and abs(value) >= 1000:
         value, unit = value / 1000, 'ton'
     text = format(value.normalize(), 'f') if value != value.to_integral_value() else f'{int(value):,}'
-    label = {'bag': 'bori', 'brick': 'eenten'}.get(unit, unit)
+    label = t({'bag': 'bori', 'brick': 'eenten'}.get(unit, unit),
+              unit if value == 1 else {'bag': 'bags', 'brick': 'bricks'}.get(unit, unit))
     return f'{text} {label}'
 
 
@@ -250,10 +252,12 @@ class Run:
                   'quantity': str(q), 'received': str(got)})
         where = f"‘{e['description']}’ ({day(e['date'])}, {rs(e['amount'])})"
         if got == q:
-            return f'{where} stock mein shamil: {qty(q, unit)} aaya.'
+            return t(f'{where} stock mein shamil: {qty(q, unit)} aaya.', f'{where} added to stock: {qty(q, unit)} arrived.')
         if got:
-            return f'{where} stock mein shamil: {qty(got, unit)} aaya, {qty(q - got, unit)} abhi aana hai.'
-        return f'{where} stock mein booking: {qty(q, unit)}, abhi nahi aaya.'
+            return t(f'{where} stock mein shamil: {qty(got, unit)} aaya, {qty(q - got, unit)} abhi aana hai.',
+                     f'{where} added to stock: {qty(got, unit)} arrived, {qty(q - got, unit)} still to come.')
+        return t(f'{where} stock mein booking: {qty(q, unit)}, abhi nahi aaya.',
+                 f'{where} booked in stock: {qty(q, unit)}, not arrived yet.')
 
     def receive_order(self, order, quantity, date):
         self._op({'kind': 'receive', 'order_id': order['id'], 'quantity': str(quantity), 'date': date})
@@ -287,9 +291,9 @@ def _unit(intent):
     item = intent['item']
     unit = W.norm_unit(intent.get('unit')) or W.DEFAULT_UNIT.get(item)
     if item == 'Steel' and unit not in ('kg', 'ton'):
-        raise Ask('unit', 'Steel kg mein tha ya ton mein?', [('ton', 'ton'), ('kg', 'kg')])
+        raise Ask('unit', t('Steel kg mein tha ya ton mein?', 'Was the steel in kg or tons?'), [('ton', 'ton'), ('kg', 'kg')])
     if not unit:
-        raise Ask('unit', f'{item} kis unit mein? (bori, dumper, truck...)', kind='text')
+        raise Ask('unit', t(f'{item} kis unit mein? (bori, dumper, truck...)', f'What unit is the {item} in? (bags, dumpers, trucks...)'), kind='text')
     return unit
 
 
@@ -300,48 +304,52 @@ def _date(intent, today):
     except ValueError:
         d = today
     if d > today:
-        raise Ask('date', f'{day(d.isoformat())} abhi aaya nahi. Sahi tareekh batayein.', kind='date')
+        raise Ask('date', t(f'{day(d.isoformat())} abhi aaya nahi. Sahi tareekh batayein.',
+                             f'{day(d.isoformat())} has not come yet. Please give the right date.'), kind='date')
     return d.isoformat()
 
 
 def _steel_check(intent, unit, quantity):
     if intent['item'] == 'Steel' and unit == 'kg' and quantity < STEEL_KG_CHECK and not intent.get('unit_ok'):
         n = format(quantity.normalize(), 'f')
-        raise Ask('unit', f'{n} kg steel bohat kam lagta hai. {n} ton tha ya {n} kg?',
-                  [(f'{n} ton', 'ton'), (f'{n} kg (theek hai)', 'kg!')])
+        raise Ask('unit', t(f'{n} kg steel bohat kam lagta hai. {n} ton tha ya {n} kg?',
+                            f'{n} kg of steel looks very low. Was it {n} tons or {n} kg?'),
+                  [(f'{n} ton', 'ton'), (t(f'{n} kg (theek hai)', f'{n} kg (correct)'), 'kg!')])
 
 
 def row_receive(run, intent, state):
     item = intent.get('item') or None
     if not item:
-        raise _ask_item('Kaunsa maal aaya?')
+        raise _ask_item(t('Kaunsa maal aaya?', 'What material arrived?'))
     q = _d(intent.get('quantity'))
     if not q or q <= 0:
-        raise Ask('quantity', f'Kitna {item} aaya?', kind='number')
+        raise Ask('quantity', t(f'Kitna {item} aaya?', f'How much {item} arrived?'), kind='number')
     unit = _unit(intent)
     _steel_check(intent, unit, q)
     date = _date(intent, run.today)
     sq, sunit = _stock_qty(item, q, unit)
-    title = f'{item} {qty(sq, sunit)} aaya ({day(date)})'
+    title = t(f'{item} {qty(sq, sunit)} aaya ({day(date)})', f'{item} {qty(sq, sunit)} arrived ({day(date)})')
     lines, notes = [], []
     source = intent.get('source')
     if source == 'later':
         run._op({'kind': 'opening', 'item': item, 'unit': unit, 'quantity': str(q), 'date': date,
                  'note': 'Hisaab Saathi: owner said this arrived; payment entry to be linked later'})
-        lines.append(f'Stock mein {qty(sq, sunit)} {item}. Kharidari (payment) ki entry baad mein jor dein.')
+        lines.append(t(f'Stock mein {qty(sq, sunit)} {item}. Kharidari (payment) ki entry baad mein jor dein.',
+                       f'{qty(sq, sunit)} {item} into stock. Link the purchase (payment) entry later.'))
         return title, lines, notes
     if source and source.startswith('mix:'):
         ids = source[4:].split(',')
         found = {x['id']: x for x in candidates(run.c, run.lid, item)}
         if not all(i in found and found[i]['stock'][1] == sunit for i in ids):
-            raise Ask('source', 'Chuni hui kharidari ab nahi mili. Dobara chunein.', _source_options(run, item, date))
+            raise Ask('source', t('Chuni hui kharidari ab nahi mili. Dobara chunein.', 'The chosen purchase is no longer there. Choose again.'), _source_options(run, item, date))
         left = sq
         for o in sorted((o for o in state['orders'] if o['item'] == item and o['unit'] == sunit
                          and Decimal(o['pending']) > 0 and o['date'] <= date), key=lambda o: o['date']):
             take = min(left, Decimal(o['pending']))
             if take > 0:
                 run.receive_order(o, take, date)
-                lines.append(f"Booking ({day(o['date'])}) se {qty(take, sunit)} aaya.")
+                lines.append(t(f"Booking ({day(o['date'])}) se {qty(take, sunit)} aaya.",
+                               f"{qty(take, sunit)} arrived from the booking of {day(o['date'])}."))
                 left -= take
         for i in ids:
             e = found[i]
@@ -351,25 +359,26 @@ def row_receive(run, intent, state):
             lines.append(run.import_purchase(e, item, received=Decimal(0)))
             order = next(o for o in _state(run.c, run.lid)['orders'] if o.get('expense_id') == e['id'])
             run.receive_order(order, take, date)
-            lines.append(f'Is mein se {qty(take, sunit)} {day(date)} ko aaya.')
+            lines.append(t(f'Is mein se {qty(take, sunit)} {day(date)} ko aaya.', f'{qty(take, sunit)} of it arrived on {day(date)}.'))
             left -= take
         if left > 0:
-            notes.append(f'Baqi {qty(left, sunit)} ka source nahi mila.')
+            notes.append(t(f'Baqi {qty(left, sunit)} ka source nahi mila.', f'No purchase found for the other {qty(left, sunit)}.'))
         return title, lines, notes
     if source and source.startswith('expense:'):
         e = next((x for x in candidates(run.c, run.lid, item) if x['id'] == source[8:]), None)
         if not e:
-            raise Ask('source', 'Chuni hui kharidari ab nahi mili. Dobara chunein.', _source_options(run, item, date))
+            raise Ask('source', t('Chuni hui kharidari ab nahi mili. Dobara chunein.', 'The chosen purchase is no longer there. Choose again.'), _source_options(run, item, date))
         got = min(sq, e['stock'][0]) if e['stock'][1] == sunit else None
         if got is None:
-            raise Ask('source', 'Is kharidari ki unit alag hai. Koi aur chunein.', _source_options(run, item, date))
+            raise Ask('source', t('Is kharidari ki unit alag hai. Koi aur chunein.', 'This purchase is in a different unit. Choose another.'),
+                      _source_options(run, item, date))
         lines.append(run.import_purchase(e, item, received=Decimal(0)))
         state = _state(run.c, run.lid)
         order = next(o for o in state['orders'] if o.get('expense_id') == e['id'])
         run.receive_order(order, got, date)
-        lines.append(f'Is booking se {qty(got, sunit)} aaj ki tareekh par aaya.')
+        lines.append(t(f'Is booking se {qty(got, sunit)} aaj ki tareekh par aaya.', f'{qty(got, sunit)} arrived from this booking on this date.'))
         if got < sq:
-            notes.append(f'Baqi {qty(sq - got, sunit)} ka source nahi mila.')
+            notes.append(t(f'Baqi {qty(sq - got, sunit)} ka source nahi mila.', f'No purchase found for the other {qty(sq - got, sunit)}.'))
         return title, lines, notes
     # 1. bookings already waiting for delivery
     pending = [o for o in state['orders'] if o['item'] == item and o['unit'] == sunit and Decimal(o['pending']) > 0
@@ -381,7 +390,8 @@ def row_receive(run, intent, state):
             take = min(left, Decimal(o['pending']))
             if take > 0:
                 run.receive_order(o, take, date)
-                lines.append(f"Booking ({day(o['date'])}, {o.get('voucher') or 'bina voucher'}) se {qty(take, sunit)} aaya.")
+                lines.append(t(f"Booking ({day(o['date'])}, {o.get('voucher') or 'bina voucher'}) se {qty(take, sunit)} aaya.",
+                               f"{qty(take, sunit)} arrived from the booking of {day(o['date'])} ({o.get('voucher') or 'no voucher'})."))
                 left -= take
         return title, lines, notes
     found = candidates(run.c, run.lid, item, before=date)
@@ -393,11 +403,12 @@ def row_receive(run, intent, state):
             lines.append(run.import_purchase(e, item, received=Decimal(0)))
             order = next(o for o in _state(run.c, run.lid)['orders'] if o.get('expense_id') == e['id'])
             run.receive_order(order, sq, date)
-            lines.append(f'Woh {qty(sq, sunit)} {day(date)} ko aaya.')
+            lines.append(t(f'Woh {qty(sq, sunit)} {day(date)} ko aaya.', f'Those {qty(sq, sunit)} arrived on {day(date)}.'))
         else:
             lines.append(run.import_purchase(e, item))
         if len(exact) > 1:
-            notes.append('Isi miqdar ki aur kharidari bhi hai; sab se purani chuni.')
+            notes.append(t('Isi miqdar ki aur kharidari bhi hai; sab se purani chuni.',
+                           'There is another purchase of the same quantity; the oldest was chosen.'))
         return title, lines, notes
     # 3. purchases marked pending / balance that add up to it ("7 ton balance + 5 ton new order = 12 ton")
     waiting_buys = [e for e in found if e['pending'] and e['stock'][1] == sunit]
@@ -407,7 +418,8 @@ def row_receive(run, intent, state):
             take = min(left, Decimal(o['pending']))
             if take > 0:
                 run.receive_order(o, take, date)
-                lines.append(f"Booking ({day(o['date'])}) se {qty(take, sunit)} aaya.")
+                lines.append(t(f"Booking ({day(o['date'])}) se {qty(take, sunit)} aaya.",
+                               f"{qty(take, sunit)} arrived from the booking of {day(o['date'])}."))
                 left -= take
         for e in waiting_buys:
             if left <= 0:
@@ -416,7 +428,7 @@ def row_receive(run, intent, state):
             order = next(o for o in _state(run.c, run.lid)['orders'] if o.get('expense_id') == e['id'])
             take = min(left, e['stock'][0])
             run.receive_order(order, take, date)
-            lines.append(f'Is mein se {qty(take, sunit)} {day(date)} ko aaya.')
+            lines.append(t(f'Is mein se {qty(take, sunit)} {day(date)} ko aaya.', f'{qty(take, sunit)} of it arrived on {day(date)}.'))
             left -= take
         return title, lines, notes
     # 4. already recorded straight to a stage with the same quantity
@@ -424,12 +436,17 @@ def row_receive(run, intent, state):
               and w.get('quantity') not in (None, '') and Decimal(str(w['quantity'])) == sq]
     if direct:
         w = direct[0]
-        notes.append(f"Ye {qty(sq, sunit)} pehle se {day(w['date'])} ko seedha {w['substage']} par darj hai "
-                     f"(stock mein nahi aata). Kuch naya save nahi hoga.")
+        notes.append(t(f"Ye {qty(sq, sunit)} pehle se {day(w['date'])} ko seedha {w['substage']} par darj hai "
+                       f"(stock mein nahi aata). Kuch naya save nahi hoga.",
+                       f"These {qty(sq, sunit)} are already recorded straight on {w['substage']} on {day(w['date'])} "
+                       f"(they do not go through stock). Nothing new will be saved."))
         return title, lines, notes
-    text = (f'{qty(sq, sunit)} {item} kis kharidari ka hai? Booking mein sirf {qty(waiting, sunit)} baqi hai.' if waiting
-            else f'{qty(sq, sunit)} {item} kis kharidari ka hai?' if found
-            else f'{qty(sq, sunit)} {item} kis kharidari ka hai? Iski payment ki entry nahi mili.')
+    text = t(f'{qty(sq, sunit)} {item} kis kharidari ka hai? Booking mein sirf {qty(waiting, sunit)} baqi hai.' if waiting
+             else f'{qty(sq, sunit)} {item} kis kharidari ka hai?' if found
+             else f'{qty(sq, sunit)} {item} kis kharidari ka hai? Iski payment ki entry nahi mili.',
+             f'Which purchase are these {qty(sq, sunit)} {item} from? Only {qty(waiting, sunit)} is left on the booking.' if waiting
+             else f'Which purchase are these {qty(sq, sunit)} {item} from?' if found
+             else f'Which purchase are these {qty(sq, sunit)} {item} from? No payment entry for it was found.')
     raise Ask('source', text, _source_options(run, item, date, sq, sunit, pending))
 
 
@@ -454,23 +471,23 @@ def _source_options(run, item, date, sq=None, sunit=None, pending=()):
         waiting = sum((Decimal(o['pending']) for o in pending), Decimal(0))
         for combo in _mixes(found, waiting, sq, sunit):
             parts = [f"{qty(Decimal(o['pending']), sunit)} booking {day(o['date'])}" for o in pending]
-            parts += [f"{qty(e['stock'][0], sunit)} kharidari {day(e['date'])}" for e in combo]
+            parts += [f"{qty(e['stock'][0], sunit)} {t('kharidari', 'purchase')} {day(e['date'])}" for e in combo]
             if len(parts) > 1:
                 opts.append((' + '.join(parts) + f' = {qty(sq, sunit)}', 'mix:' + ','.join(e['id'] for e in combo)))
     opts += [(f"{day(e['date'])} · {e['description']} · {rs(e['amount'])}", 'expense:' + e['id']) for e in found][:6]
-    opts.append(('Nayi kharidari hai (raqam bataunga)', 'new'))
-    opts.append(('Sirf stock mein daalo, payment baad mein', 'later'))
+    opts.append((t('Nayi kharidari hai (raqam bataunga)', 'A new purchase (I will give the amount)'), 'new'))
+    opts.append((t('Sirf stock mein daalo, payment baad mein', 'Only add to stock, payment later'), 'later'))
     return opts
 
 
 def row_use(run, intent, state, pairs):
     item = intent.get('item') or None
     if not item:
-        raise _ask_item('Kaunsa maal laga?')
+        raise _ask_item(t('Kaunsa maal laga?', 'What material was used?'))
     unit = _unit(intent)
     pair = _stage_of(intent, pairs)
     if not pair:
-        raise _ask_stage(pairs, f'{item} kis stage par laga?')
+        raise _ask_stage(pairs, t(f'{item} kis stage par laga?', f'Which stage was the {item} used on?'))
     stage, substage = pair
     date = _date(intent, run.today)
     q, left_after = _d(intent.get('quantity')), _d(intent.get('left_after'))
@@ -489,72 +506,88 @@ def row_use(run, intent, state, pairs):
         left = _stock_qty(item, left_after, unit)[0]
         want = have - left
         if want <= 0:
-            raise Ask('quantity', f'Stock mein {qty(have, sunit)} hai aur aap ne {qty(left, sunit)} bacha bataya. '
-                                   f'{substage} par kitna laga?', kind='number')
-        lines.append(f'{qty(have, sunit)} mein se {qty(left, sunit)} bacha, to {substage} par {qty(want, sunit)} laga.')
+            raise Ask('quantity', t(f'Stock mein {qty(have, sunit)} hai aur aap ne {qty(left, sunit)} bacha bataya. '
+                                    f'{substage} par kitna laga?',
+                                    f'There are {qty(have, sunit)} in stock and you said {qty(left, sunit)} is left. '
+                                    f'How much was used on {substage}?'), kind='number')
+        lines.append(t(f'{qty(have, sunit)} mein se {qty(left, sunit)} bacha, to {substage} par {qty(want, sunit)} laga.',
+                       f'{qty(left, sunit)} of {qty(have, sunit)} is left, so {qty(want, sunit)} was used on {substage}.'))
     if want is None or want <= 0:
-        raise Ask('quantity', f'{substage} par kitna {item} laga?', kind='number')
-    title = f'{item} {qty(want, sunit)} {substage} par laga ({day(date)})'
+        raise Ask('quantity', t(f'{substage} par kitna {item} laga?', f'How much {item} was used on {substage}?'), kind='number')
+    title = t(f'{item} {qty(want, sunit)} {substage} par laga ({day(date)})', f'{item} {qty(want, sunit)} used on {substage} ({day(date)})')
     already = at_stage(state, item, sunit, stage, substage)
     if already and q is not None:
         mode = intent.get('mode')
         if mode not in ('total', 'more'):
-            raise Ask('mode', f'{substage} par {qty(already, sunit)} {item} pehle se darj hai. '
-                              f'Aap ka {qty(want, sunit)} kul hai ya is ke ilawa?',
-                      [(f'Kul {qty(want, sunit)} (pehle wala shamil)', 'total'),
-                       (f'Is ke ilawa {qty(want, sunit)} (kul {qty(already + want, sunit)})', 'more')])
+            raise Ask('mode', t(f'{substage} par {qty(already, sunit)} {item} pehle se darj hai. '
+                                f'Aap ka {qty(want, sunit)} kul hai ya is ke ilawa?',
+                                f'{qty(already, sunit)} {item} is already recorded on {substage}. '
+                                f'Is your {qty(want, sunit)} the total or extra?'),
+                      [(t(f'Kul {qty(want, sunit)} (pehle wala shamil)', f'Total {qty(want, sunit)} (includes the earlier)'), 'total'),
+                       (t(f'Is ke ilawa {qty(want, sunit)} (kul {qty(already + want, sunit)})',
+                          f'{qty(want, sunit)} extra (total {qty(already + want, sunit)})'), 'more')])
         if mode == 'total':
             if want <= already:
-                notes.append(f'{substage} par pehle se {qty(already, sunit)} darj hai. Kuch naya save nahi hoga.')
+                notes.append(t(f'{substage} par pehle se {qty(already, sunit)} darj hai. Kuch naya save nahi hoga.',
+                               f'{qty(already, sunit)} is already recorded on {substage}. Nothing new will be saved.'))
                 return title, lines, notes
-            lines.append(f'Kul {qty(want, sunit)} − pehle se {qty(already, sunit)} = {qty(want - already, sunit)} stock se.')
+            lines.append(t(f'Kul {qty(want, sunit)} − pehle se {qty(already, sunit)} = {qty(want - already, sunit)} stock se.',
+                           f'Total {qty(want, sunit)} − already {qty(already, sunit)} = {qty(want - already, sunit)} from stock.'))
             want -= already
     have = sum(on_site(state, item, sunit).values(), Decimal(0))
     if have < want:
         if intent.get('source') == 'opening':
             run._op({'kind': 'opening', 'item': item, 'unit': sunit, 'quantity': str(want - have), 'date': date,
                      'note': 'Hisaab Saathi: owner said this stock was already on site'})
-            lines.append(f'Pehle se mojood stock: {qty(want - have, sunit)} shamil.')
+            lines.append(t(f'Pehle se mojood stock: {qty(want - have, sunit)} shamil.', f'Stock already on site: {qty(want - have, sunit)} added.'))
             state = _state(run.c, run.lid)
         else:
-            raise Ask('source', f'Stock mein sirf {qty(have, sunit)} {item} hai, {qty(want - have, sunit)} kam hai. '
-                                'Ye kahan se aaya?',
-                      [('Pehle se site par tha (purana stock)', 'opening')])
+            raise Ask('source', t(f'Stock mein sirf {qty(have, sunit)} {item} hai, {qty(want - have, sunit)} kam hai. '
+                                  'Ye kahan se aaya?',
+                                  f'Only {qty(have, sunit)} {item} in stock, {qty(want - have, sunit)} short. '
+                                  'Where did it come from?'),
+                      [(t('Pehle se site par tha (purana stock)', 'Already on site (old stock)'), 'opening')])
     specs = {s: v for s, v in on_site(state, item, sunit).items() if v > 0}
     spec = intent.get('spec')
     if spec is None:
         if len(specs) > 1:
-            raise Ask('spec', f'{item} ki kaunsi qisam?', [(s or 'Aam', s) for s in specs])
+            raise Ask('spec', t(f'{item} ki kaunsi qisam?', f'Which kind of {item}?'), [(s or t('Aam', 'Plain'), s) for s in specs])
         spec = next(iter(specs), '')
     run.issue(item, want, sunit, spec, stage, substage, date)
     after = sum(on_site(_state(run.c, run.lid), item, sunit).values(), Decimal(0))
-    lines.append(f'{substage} par {qty(want, sunit)} istemal. Ab stock mein {qty(after, sunit)} bacha.')
+    lines.append(t(f'{substage} par {qty(want, sunit)} istemal. Ab stock mein {qty(after, sunit)} bacha.',
+                   f'{qty(want, sunit)} used on {substage}. {qty(after, sunit)} left in stock.'))
     return title, lines, notes
 
 
 def row_count(run, intent, state):
     item = intent.get('item') or None
     if not item:
-        raise _ask_item('Kis cheez ka bacha hua stock?')
+        raise _ask_item(t('Kis cheez ka bacha hua stock?', 'Stock left of what?'))
     q = _d(intent.get('quantity'))
     if q is None:
-        raise Ask('quantity', f'Kitna {item} bacha hai?', kind='number')
+        raise Ask('quantity', t(f'Kitna {item} bacha hai?', f'How much {item} is left?'), kind='number')
     unit = _unit(intent)
     date = _date(intent, run.today)
     sq, sunit = _stock_qty(item, q, unit)
     lines, notes = list(run.bring_in(item, sunit, date)), []
     have = sum(on_site(_state(run.c, run.lid), item, sunit).values(), Decimal(0))
     run._op({'kind': 'count', 'item': item, 'unit': unit, 'quantity': str(q), 'date': date})
-    title = f'{item} ginti: {qty(sq, sunit)} bacha ({day(date)})'
+    title = t(f'{item} ginti: {qty(sq, sunit)} bacha ({day(date)})', f'{item} count: {qty(sq, sunit)} left ({day(date)})')
     diff = sq - have
     if diff == 0:
-        lines.append(f'Ginti darj. App ke hisaab se bhi {qty(have, sunit)}. Farq nahi.')
+        lines.append(t(f'Ginti darj. App ke hisaab se bhi {qty(have, sunit)}. Farq nahi.',
+                       f'Count recorded. The app also has {qty(have, sunit)}. No difference.'))
     elif diff < 0:
-        lines.append(f'Ginti darj. App ke hisaab se {qty(have, sunit)} hona chahiye; {qty(-diff, sunit)} kam hai.')
-        notes.append(f'{qty(-diff, sunit)} kis stage par laga? Bata dein to woh bhi darj kar doon.')
+        lines.append(t(f'Ginti darj. App ke hisaab se {qty(have, sunit)} hona chahiye; {qty(-diff, sunit)} kam hai.',
+                       f'Count recorded. The app expected {qty(have, sunit)}; {qty(-diff, sunit)} short.'))
+        notes.append(t(f'{qty(-diff, sunit)} kis stage par laga? Bata dein to woh bhi darj kar doon.',
+                       f'Which stage were the {qty(-diff, sunit)} used on? Tell me and I will record it too.'))
     else:
-        lines.append(f'Ginti darj. App ke hisaab se {qty(have, sunit)} tha; {qty(diff, sunit)} zyada hai.')
-        notes.append('Shayad koi aamad (delivery) darj nahi hui. Bata dein kab aur kitna aaya.')
+        lines.append(t(f'Ginti darj. App ke hisaab se {qty(have, sunit)} tha; {qty(diff, sunit)} zyada hai.',
+                       f'Count recorded. The app had {qty(have, sunit)}; {qty(diff, sunit)} more.'))
+        notes.append(t('Shayad koi aamad (delivery) darj nahi hui. Bata dein kab aur kitna aaya.',
+                       'Maybe a delivery was not recorded. Tell me when and how much arrived.'))
     return title, lines, notes
 
 
@@ -572,30 +605,34 @@ def row_labour(run, intent, state, pairs):
     who = (intent.get('who') or 'Labour').strip()[:60] or 'Labour'
     pair = _stage_of(intent, pairs)
     if not pair:
-        raise _ask_stage(pairs, f'{who} ka kaam kis stage par tha?')
+        raise _ask_stage(pairs, t(f'{who} ka kaam kis stage par tha?', f'Which stage was {who} working on?'))
     stage, substage = pair
     amount = intent.get('amount')
     if not amount or amount <= 0:
-        raise Ask('amount', f'{substage} par {who} ko kitne paise diye?', kind='number')
+        raise Ask('amount', t(f'{substage} par {who} ko kitne paise diye?', f'How much was paid to {who} for {substage}?'), kind='number')
     date = _date(intent, run.today)
     dup = _duplicate(run.c, run.lid, amount, date, 'Labour', {who.casefold()})
     if dup and not intent.get('duplicate_ok'):
-        raise Ask('duplicate_ok', f"Ye pehle se darj lagta hai: ‘{dup['description']}’ {rs(dup['amount'])} ({day(dup['date'])}). "
-                                  'Phir bhi naya darj karun?', [('Haan, ye alag payment hai', 'yes')])
+        raise Ask('duplicate_ok', t(f"Ye pehle se darj lagta hai: ‘{dup['description']}’ {rs(dup['amount'])} ({day(dup['date'])}). "
+                                    'Phir bhi naya darj karun?',
+                                    f"This looks recorded already: ‘{dup['description']}’ {rs(dup['amount'])} ({day(dup['date'])}). "
+                                    'Record it again anyway?'),
+                  [(t('Haan, ye alag payment hai', 'Yes, this is a separate payment'), 'yes')])
     eid = run._expense({'date': date, 'description': f'{who} — {substage}', 'category': 'Labour', 'amount': amount,
                         'note': f'Hisaab Saathi: {intent.get("words") or ""}'.strip()[:300]})
     run._op({'kind': 'labour', 'expense_id': eid, 'date': date, 'stage': stage, 'substage': substage, 'item': who})
     title = f'{who}: {rs(amount)} — {substage} ({day(date)})'
-    return title, [f'Register mein nayi entry (Labour) {rs(amount)}, aur {substage} ke kharche mein shamil.'], []
+    return title, [t(f'Register mein nayi entry (Labour) {rs(amount)}, aur {substage} ke kharche mein shamil.',
+                      f'New register entry (Labour) {rs(amount)}, added to the cost of {substage}.')], []
 
 
 def row_purchase(run, intent, state, pairs):
     item = intent.get('item') or None
     if not item:
-        raise _ask_item('Kya kharida?')
+        raise _ask_item(t('Kya kharida?', 'What was bought?'))
     q = _d(intent.get('quantity'))
     if not q or q <= 0:
-        raise Ask('quantity', f'Kitna {item} kharida?', kind='number')
+        raise Ask('quantity', t(f'Kitna {item} kharida?', f'How much {item} was bought?'), kind='number')
     unit = _unit(intent)
     _steel_check(intent, unit, q)
     rate = _d(intent.get('rate'))
@@ -604,16 +641,21 @@ def row_purchase(run, intent, state, pairs):
     if rate is not None:
         worked = int((q * rate).quantize(Decimal(1), rounding=ROUND_HALF_UP))
     if amount is None and worked is None:
-        raise Ask('amount', f'{qty(q, unit)} {item} ki kul raqam kitni thi?', kind='number')
+        raise Ask('amount', t(f'{qty(q, unit)} {item} ki kul raqam kitni thi?', f'What was the total amount for {qty(q, unit)} {item}?'), kind='number')
     if amount is not None and worked is not None and amount != worked:
-        raise Ask('amount', f'{qty(q, unit)} × {rate.normalize()} = {rs(worked)}, magar aap ne {rs(amount)} likha. '
-                            'Sahi kul raqam?', [(rs(worked), str(worked)), (rs(amount), str(amount))])
+        raise Ask('amount', t(f'{qty(q, unit)} × {rate.normalize()} = {rs(worked)}, magar aap ne {rs(amount)} likha. '
+                              'Sahi kul raqam?',
+                              f'{qty(q, unit)} × {rate.normalize()} = {rs(worked)}, but you wrote {rs(amount)}. '
+                              'Which total is right?'), [(rs(worked), str(worked)), (rs(amount), str(amount))])
     amount = amount if amount is not None else worked
     date = _date(intent, run.today)
     dup = _duplicate(run.c, run.lid, amount, date, None, {item.casefold()})
     if dup and not intent.get('duplicate_ok'):
-        raise Ask('duplicate_ok', f"Ye kharidari pehle se darj lagti hai: ‘{dup['description']}’ {rs(dup['amount'])} "
-                                  f"({day(dup['date'])}). Phir bhi naya darj karun?", [('Haan, ye alag kharidari hai', 'yes')])
+        raise Ask('duplicate_ok', t(f"Ye kharidari pehle se darj lagti hai: ‘{dup['description']}’ {rs(dup['amount'])} "
+                                    f"({day(dup['date'])}). Phir bhi naya darj karun?",
+                                    f"This purchase looks recorded already: ‘{dup['description']}’ {rs(dup['amount'])} "
+                                    f"({day(dup['date'])}). Record it again anyway?"),
+                  [(t('Haan, ye alag kharidari hai', 'Yes, this is a separate purchase'), 'yes')])
     label = f'{item} {format(q.normalize(), "f")} {unit}' + (f' @{format(rate.normalize(), "f")}' if rate else '')
     entry = {'date': date, 'description': label, 'category': 'Material', 'subcategory': item, 'qty': str(q),
              'unit': unit, 'amount': amount, 'note': f'Hisaab Saathi: {intent.get("words") or ""}'.strip()[:300]}
@@ -626,9 +668,10 @@ def row_purchase(run, intent, state, pairs):
     run._op({'kind': 'order', 'date': date, 'expense_id': eid, 'item': item, 'unit': unit, 'quantity': str(q),
              'received': str(received)})
     sq, sunit = _stock_qty(item, q, unit)
-    title = f'Kharidari: {item} {qty(sq, sunit)} — {rs(amount)} ({day(date)})'
-    lines = [f'Register mein nayi entry (Material › {item}) {rs(amount)}.',
-             f'Stock mein {qty(sq, sunit)}' + (' booking, abhi nahi aaya.' if intent.get('pending') else ' aaya.')]
+    title = t('Kharidari', 'Purchase') + f': {item} {qty(sq, sunit)} — {rs(amount)} ({day(date)})'
+    lines = [t(f'Register mein nayi entry (Material › {item}) {rs(amount)}.', f'New register entry (Material › {item}) {rs(amount)}.'),
+             t(f'Stock mein {qty(sq, sunit)}' + (' booking, abhi nahi aaya.' if intent.get('pending') else ' aaya.'),
+               f'{qty(sq, sunit)} into stock' + (' as a booking, not arrived yet.' if intent.get('pending') else ', arrived.'))]
     return title, lines, []
 
 
@@ -638,8 +681,9 @@ def row_import(run, intent, state):
     item = intent.get('item')
     e = next((x for x in candidates(run.c, run.lid, item) if x['id'] == eid), None) if item else None
     if not e:
-        raise Ask('remove', 'Ye kharidari ab stock mein aa chuki hai ya mil nahi rahi. Ye line hata dein.', [])
-    title = f"Stock mein shamil: {e['description']} ({day(e['date'])})"
+        raise Ask('remove', t('Ye kharidari ab stock mein aa chuki hai ya mil nahi rahi. Ye line hata dein.',
+                               'This purchase is already in stock or cannot be found. Remove this line.'), [])
+    title = t('Stock mein shamil', 'Into stock') + f": {e['description']} ({day(e['date'])})"
     return title, [run.import_purchase(e, item)], []
 
 
@@ -647,7 +691,7 @@ def row_link(run, intent, state):
     """Saved entries whose note already names a stage ('Stage: Foundation - Raft'): add them to that stage's cost."""
     rows = intent.get('rows') or []
     labour = [r for r in rows if r['kind'] in cs.BATCH_KINDS]
-    title = f"{len(rows)} entries ko unki stage se jorna"
+    title = t(f"{len(rows)} entries ko unki stage se jorna", f"Link {len(rows)} entry to its stage" if len(rows) == 1 else f"Link {len(rows)} entries to their stage")
     lines = []
     if labour:
         preview = cs.preview(run.c, run.lid, {'kind': 'link_stage_batch', 'rows': labour})
@@ -734,7 +778,7 @@ def _line_label(line):
     q = ''
     if line['quantity'] not in (None, '') and line['unit']:
         q = ' ' + qty(_d(line['quantity']), line['unit'])
-    where = f" — {line['substage']}" if line['substage'] else ' — kisi stage par nahi'
+    where = f" — {line['substage']}" if line['substage'] else t(' — kisi stage par nahi', ' — on no stage')
     what = line['item'] or line['text']
     text = f", ‘{line['text']}’" if line['text'] and line['text'] != line['item'] else ''
     money = f", {rs(line['cost'])}" if line['cost'] is not None else ''
@@ -812,7 +856,7 @@ def row_rename(run, intent, state, pairs):
     new = W.norm_item(intent.get('new_item')) or (str(intent.get('new_item') or '').strip()[:60] or None)
     old = intent.get('item')
     if not new:
-        raise Ask('new_item', 'Sahi item kya hai?', [(n, n) for n in W.STOCK_ITEMS], kind='text')
+        raise Ask('new_item', t('Sahi item kya hai?', 'What is the right item?'), [(n, n) for n in W.STOCK_ITEMS], kind='text')
     lines = [l for l in saved_lines(run.c, run.lid, state) if l['source'] in ('work', 'issue')]
     chosen = [l for l in lines if l['ref'] == intent.get('target')]
     if chosen:
@@ -822,18 +866,22 @@ def row_rename(run, intent, state, pairs):
         old, new = new, old    # "binding wire ko steel likha tha"
         found = [l for l in lines if l['item'] == old]
     if not old or not found:
-        raise Ask('item', f'Kis cheez ko {new} hona chahiye tha? (Jo galat naam se darj hai.)', kind='text')
+        raise Ask('item', t(f'Kis cheez ko {new} hona chahiye tha? (Jo galat naam se darj hai.)',
+                             f'Which item should have been {new}? (The one saved under the wrong name.)'), kind='text')
     if not chosen:
         found = _filters(intent, found, item=old, substage=intent.get('substage'))
-    line = _pick(intent, found, f'{old} ki kaunsi line asal mein {new} thi?')
+    line = _pick(intent, found, t(f'{old} ki kaunsi line asal mein {new} thi?', f'Which {old} line was actually {new}?'))
     if line['source'] == 'issue':
-        raise store.Invalid(f'{old} {line["substage"]} par stock se laga tha. Stock wali cheez ka naam yahan se nahi '
-                            'badalta: pehle yeh istemal theek karein (miqdaar 0), phir sahi item stock mein laayein.')
+        raise store.Invalid(t(f'{old} {line["substage"]} par stock se laga tha. Stock wali cheez ka naam yahan se nahi '
+                              'badalta: pehle yeh istemal theek karein (miqdaar 0), phir sahi item stock mein laayein.',
+                              f'{old} on {line["substage"]} was used from stock. A stock item cannot be renamed here: '
+                              'first correct this use (quantity 0), then bring the right item into stock.'))
     _correct_work(run, line, _reason(run, intent), item=new)
     title = f'{old} → {new}: {line["substage"]}' + (f' {qty(_d(line["quantity"]), line["unit"])}' if line['quantity'] else '')
-    lines_out = [f'{line["substage"]} par yeh line ab {new} ke naam se darj hogi.'
-                 + (f' Kharcha wahi rahega ({rs(line["cost"])}).' if line['cost'] is not None else ''),
-                 'Purani line History mein mehfooz rahegi.']
+    cost = rs(line['cost']) if line['cost'] is not None else None
+    lines_out = [t(f'{line["substage"]} par yeh line ab {new} ke naam se darj hogi.' + (f' Kharcha wahi rahega ({cost}).' if cost else ''),
+                   f'This line on {line["substage"]} will now be saved as {new}.' + (f' The cost stays the same ({cost}).' if cost else '')),
+                 t('Purani line History mein mehfooz rahegi.', 'The old line stays in History.')]
     return title, lines_out, []
 
 
@@ -865,37 +913,43 @@ def row_move(run, intent, state, pairs):
     on any stage yet."""
     to = (intent.get('to_stage'), intent.get('to_substage'))
     if not to[1]:
-        raise _ask_stage(pairs, 'Kis stage par honi chahiye?', field='to_substage')
+        raise _ask_stage(pairs, t('Kis stage par honi chahiye?', 'Which stage should it be on?'), field='to_substage')
     if not to[0]:
         to = W.stage_for(to[1], pairs) or (None, to[1])
         if not to[0]:
-            raise _ask_stage(pairs, f'“{to[1]}” kaunsi stage hai?', field='to_substage')
+            raise _ask_stage(pairs, t(f'“{to[1]}” kaunsi stage hai?', f'Which stage is “{to[1]}”?'), field='to_substage')
     every = saved_lines(run.c, run.lid, state)
     # the line the owner already chose (a ready fix from the gaps list, or an answer), else a search
     lines = ([l for l in every if l['ref'] == intent.get('target') and l['substage'] != to[1]]
              or _moveable(intent, [l for l in every if l['substage'] != to[1]], pairs))
     if not lines:
-        what = intent.get('item') or 'Ye cheez'
-        raise store.Invalid(f'{what} ki koi line nahi mili' + (f' ({intent["substage"]} par)' if intent.get('substage') else '')
-                            + '. Entry ka naam ya tareekh bhi likh dein.')
-    line = _pick(intent, lines, f'Kaunsi line {to[1]} par jani hai?')
+        sub = intent.get('substage')
+        raise store.Invalid(t(f"{intent.get('item') or 'Ye cheez'} ki koi line nahi mili" + (f' ({sub} par)' if sub else '')
+                              + '. Entry ka naam ya tareekh bhi likh dein.',
+                              f"No line found for {intent.get('item') or 'this'}" + (f' (on {sub})' if sub else '')
+                              + '. Add the entry name or date too.'))
+    line = _pick(intent, lines, t(f'Kaunsi line {to[1]} par jani hai?', f'Which line should go to {to[1]}?'))
     reason = _reason(run, intent)
     q = _d(intent.get('quantity'))
     if line['source'] == 'work':
         if q and not _same_qty(line, _stock_qty(line['item'], q, W.norm_unit(intent.get('unit')) or line['unit'])[0]):
-            raise store.Invalid('Seedhi stage wali line poori hi doosri stage par jati hai. Miqdaar ke baghair likhein.')
+            raise store.Invalid(t('Seedhi stage wali line poori hi doosri stage par jati hai. Miqdaar ke baghair likhein.',
+                                  'A line saved straight on a stage moves as a whole. Write it without a quantity.'))
         _correct_work(run, line, reason, stage=to[0], substage=to[1])
-        moved = f"{_line_label(line).split(' — ')[0]} {line['substage']} se {to[1]} par."
+        label = _line_label(line).split(' — ')[0]
+        moved = t(f"{label} {line['substage']} se {to[1]} par.", f"{label} from {line['substage']} to {to[1]}.")
     elif line['source'] == 'issue':
         have = _d(line['quantity'])
         unit = line['unit']
         q = _stock_qty(line['item'], q, W.norm_unit(intent.get('unit')) or unit)[0] if q else have
         if q > have:
-            raise store.Invalid(f'{line["substage"]} par sirf {qty(have, unit)} {line["item"]} laga hai.')
+            raise store.Invalid(t(f'{line["substage"]} par sirf {qty(have, unit)} {line["item"]} laga hai.',
+                                  f'Only {qty(have, unit)} {line["item"]} was used on {line["substage"]}.'))
         _correct_issue(run, line, have - q, reason)
         m = line['row']
         run.issue(m['item'], q, unit, m.get('specification', ''), to[0], to[1], m['date'])
-        moved = f'{line["item"]} {qty(q, unit)} {line["substage"]} se {to[1]} par (usi tareekh {day(m["date"])}).'
+        moved = t(f'{line["item"]} {qty(q, unit)} {line["substage"]} se {to[1]} par (usi tareekh {day(m["date"])}).',
+                  f'{line["item"]} {qty(q, unit)} from {line["substage"]} to {to[1]} (same date {day(m["date"])}).')
     else:
         e = line['entry']
         amount = expense_quantity(e) if line['item'] else None
@@ -908,50 +962,58 @@ def row_move(run, intent, state, pairs):
             preview = cs.preview(run.c, run.lid, {'kind': 'link_stage_batch', 'rows': rows})
             run._op({'kind': 'link_stage_batch', 'date': run.today.isoformat(), 'rows': rows,
                      'confirmed_batch': preview['confirmation']})
-        moved = f"‘{e['description']}’ ({rs(e['amount'])}) ab {to[1]} ke kharche mein."
+        moved = t(f"‘{e['description']}’ ({rs(e['amount'])}) ab {to[1]} ke kharche mein.",
+                  f"‘{e['description']}’ ({rs(e['amount'])}) now in the cost of {to[1]}.")
     name = line['text'] if line['source'] == 'expense' else (line['item'] or line['text'])
-    title = f'{name}: {line["substage"] or "koi stage nahi"} → {to[1]}'
-    return title, [moved, 'Stage ki cost isi hisaab se badlegi. Purani line History mein rahegi.'], []
+    title = f'{name}: {line["substage"] or t("koi stage nahi", "no stage")} → {to[1]}'
+    return title, [moved, t('Stage ki cost isi hisaab se badlegi. Purani line History mein rahegi.',
+                            'The stage costs change to match. The old line stays in History.')], []
 
 
 def row_fix_qty(run, intent, state, pairs):
     """'raft pe steel 8372 kg laga tha': the quantity saved on a stage is wrong."""
     item = intent.get('item')
     if not item:
-        raise _ask_item('Kis cheez ki miqdaar theek karni hai?')
+        raise _ask_item(t('Kis cheez ki miqdaar theek karni hai?', 'Which item has the wrong quantity?'))
     q = _d(intent.get('quantity'))
     if not q or q < 0:
-        raise Ask('quantity', f'Sahi miqdaar kitni hai?', kind='number')
+        raise Ask('quantity', t('Sahi miqdaar kitni hai?', 'What is the right quantity?'), kind='number')
     unit = _unit(intent)
     lines = [l for l in saved_lines(run.c, run.lid, state) if l['source'] in ('work', 'issue') and l['item'] == item
              and l['quantity'] not in (None, '')]
     if intent.get('substage'):
         lines = [l for l in lines if l['substage'] == intent['substage']]
     if not lines:
-        raise store.Invalid(f'{item} ki koi line nahi mili' + (f' {intent["substage"]} par' if intent.get('substage') else '') + '.')
+        sub = intent.get('substage')
+        raise store.Invalid(t(f'{item} ki koi line nahi mili' + (f' {sub} par' if sub else '') + '.',
+                              f'No {item} line found' + (f' on {sub}' if sub else '') + '.'))
     old = _d(intent.get('old_quantity'))
     if old:
         same = [l for l in lines if _same_qty(l, _stock_qty(item, old, unit)[0])]
         lines = same or lines
     if not intent.get('substage') and len({l['substage'] for l in lines}) > 1:
-        raise _ask_stage([(l['stage'], l['substage']) for l in lines], f'{item} kis stage par?')
-    line = _pick(intent, lines, f'{item} ki kaunsi line theek karni hai?')
+        raise _ask_stage([(l['stage'], l['substage']) for l in lines], t(f'{item} kis stage par?', f'{item} on which stage?'))
+    line = _pick(intent, lines, t(f'{item} ki kaunsi line theek karni hai?', f'Which {item} line should be corrected?'))
     want, sunit = _stock_qty(item, q, unit)
     if sunit != line['unit']:
-        raise Ask('unit', f'{line["substage"]} par {item} {line["unit"]} mein darj hai. Sahi miqdaar {line["unit"]} mein likhein.',
+        raise Ask('unit', t(f'{line["substage"]} par {item} {line["unit"]} mein darj hai. Sahi miqdaar {line["unit"]} mein likhein.',
+                            f'{item} on {line["substage"]} is saved in {line["unit"]}. Write the right quantity in {line["unit"]}.'),
                   [(line['unit'], line['unit'] + '!')])
     have = _d(line['quantity'])
     if want == have:
-        return f'{item} {line["substage"]}: {qty(have, sunit)}', [f'Pehle se {qty(have, sunit)} darj hai. Kuch nahi badla.'], []
+        return f'{item} {line["substage"]}: {qty(have, sunit)}', [t(f'Pehle se {qty(have, sunit)} darj hai. Kuch nahi badla.',
+                                                                     f'{qty(have, sunit)} is already recorded. Nothing changed.')], []
     reason = _reason(run, intent)
     if line['source'] == 'issue':
         _correct_issue(run, line, want, reason)
-        note = 'Stock mein farq wapas ya kam hoga; cost FIFO se dobara.'
+        note = t('Stock mein farq wapas ya kam hoga; cost FIFO se dobara.',
+                 'The difference goes back to or comes out of stock; the cost is worked out again (FIFO).')
     else:
         _correct_work(run, line, reason, quantity=format(want.normalize(), 'f'))
-        note = 'Kharcha wahi rahega (register ki entry nahi badalti).'
+        note = t('Kharcha wahi rahega (register ki entry nahi badalti).', 'The cost stays the same (the register entry does not change).')
     title = f'{item} {line["substage"]}: {qty(have, sunit)} → {qty(want, sunit)}'
-    return title, [f'{line["substage"]} par {item} ab {qty(want, sunit)} darj hoga.', note], []
+    return title, [t(f'{line["substage"]} par {item} ab {qty(want, sunit)} darj hoga.',
+                      f'{item} on {line["substage"]} will now be {qty(want, sunit)}.'), note], []
 
 
 def row_unstock(run, intent, state, pairs):
@@ -976,22 +1038,27 @@ def row_unstock(run, intent, state, pairs):
     if intent.get('item'):
         lines = [l for l in lines if l['item'] == intent['item']]
     if not lines:
-        raise store.Invalid('Stock mein aisi koi kharidari nahi mili. Item, tareekh ya raqam likh dein.')
-    line = _pick(intent, sorted(lines, key=lambda l: l['date']), 'Kaunsi kharidari stock se nikalni hai?')
+        raise store.Invalid(t('Stock mein aisi koi kharidari nahi mili. Item, tareekh ya raqam likh dein.',
+                              'No such purchase found in stock. Add the item, date or amount.'))
+    line = _pick(intent, sorted(lines, key=lambda l: l['date']),
+                 t('Kaunsi kharidari stock se nikalni hai?', 'Which purchase should come out of stock?'))
     e = line['entry']
     reason = _reason(run, intent)
     preview = cs.preview(run.c, run.lid, {'kind': 'unlink_purchase', 'expense_id': e['id'], 'note': reason,
                                           'date': run.today.isoformat()})
     run._op({'kind': 'unlink_purchase', 'expense_id': e['id'], 'note': reason, 'date': run.today.isoformat(),
              'confirmed_removal': preview['confirmation']})
-    out = [f"‘{e['description']}’ ({day(e['date'])}, {rs(e['amount'])}) stock se nikal jayegi."]
+    what = f"‘{e['description']}’ ({day(e['date'])}, {rs(e['amount'])})"
+    out = [t(f'{what} stock se nikal jayegi.', f'{what} will come out of stock.')]
     for s in preview['stock_after']:
-        out.append(f"Is ke baad stock: {s['item']} {qty(_d(s['available']), s['unit'])}.")
+        out.append(t('Is ke baad stock', 'Stock after this') + f": {s['item']} {qty(_d(s['available']), s['unit'])}.")
     if intent.get('delete'):
         store.delete_expense(run.c, e['id'], run.source)
         run.steps.append(['delete', {'expense_id': e['id']}])
-        out.append('Register se bhi delete hogi (Recently Deleted mein wapas mil sakti hai).')
-    title = f"Stock se nikalo{' aur delete' if intent.get('delete') else ''}: {e['description']}"
+        out.append(t('Register se bhi delete hogi (Recently Deleted mein wapas mil sakti hai).',
+                     'It will also be deleted from the register (you can get it back from Recently Deleted).'))
+    title = (t('Stock se nikalo aur delete', 'Out of stock and delete') if intent.get('delete')
+             else t('Stock se nikalo', 'Out of stock')) + f": {e['description']}"
     return title, out, []
 
 
@@ -1002,10 +1069,10 @@ def row_contract(run, intent, state, pairs):
     """'Baber ka theka excavation aur backfilling 5 lakh': a contractor agreement, with the payments already made."""
     who = (intent.get('who') or '').strip()[:120]
     if not who:
-        raise Ask('who', 'Theka kis ka hai? (Thekedar ka naam)', kind='text')
+        raise Ask('who', t('Theka kis ka hai? (Thekedar ka naam)', "Whose contract is it? (The contractor's name)"), kind='text')
     amount = intent.get('amount')
     if not amount or amount <= 0:
-        raise Ask('amount', f'{who} ka theka kul kitne ka hai?', kind='number')
+        raise Ask('amount', t(f'{who} ka theka kul kitne ka hai?', f'What is the total of the contract with {who}?'), kind='number')
     phase = (intent.get('phase') or intent.get('substage') or 'Construction').strip()[:120]
     current = project_file.commitments(run.c, run.lid)
     mine = next((x for x in current['items'] if x['vendor'].casefold() == who.casefold()
@@ -1026,14 +1093,16 @@ def row_contract(run, intent, state, pairs):
     run.steps.append(['contract', {'vendor': who, 'phase': phase, 'agreed': int(amount)}])
     item = next(x for x in after['items'] if x['vendor'] == who and x['phase'] == phase)
     names = {e['id']: e for e in after['expenses']}
-    out = [f'Theka: {who} — {phase}, kul {rs(int(amount))}.']
+    out = [t(f'Theka: {who} — {phase}, kul {rs(int(amount))}.', f'Contract: {who} — {phase}, total {rs(int(amount))}.')]
     for eid in item['payments']:
         e = names.get(eid)
         if e:
             out.append(f"Payment: ‘{e['description']}’ {rs(e['amount'])} ({day(e['date'])}).")
-    out.append(f"Diye: {rs(item['paid'])}. Baaki: {rs(item['outstanding'])}.")
-    notes = [] if item['payments'] else [f'{who} ke naam ki koi payment register mein nahi mili. Baad mein jor sakte hain.']
-    return f'Theka: {who} ({phase})', out, notes
+    out.append(t(f"Diye: {rs(item['paid'])}. Baaki: {rs(item['outstanding'])}.",
+                 f"Paid: {rs(item['paid'])}. Left to pay: {rs(item['outstanding'])}."))
+    notes = [] if item['payments'] else [t(f'{who} ke naam ki koi payment register mein nahi mili. Baad mein jor sakte hain.',
+                                           f'No payment in the register names {who}. You can link payments later.')]
+    return t('Theka', 'Contract') + f': {who} ({phase})', out, notes
 
 
 ROWS = {'receive': row_receive, 'count': row_count, 'import': row_import, 'link': row_link}
@@ -1082,8 +1151,10 @@ def run_draft(c, lid, intents, today, source='desktop'):
                           and intents[j]['type'] in ('receive', 'purchase') and intents[j].get('item') == intent.get('item')]
             if waiting_on:   # the shortage is probably that delivery: answer it first instead of guessing here
                 row.update(status='info', question=None,
-                           notes=[f"Pehle “{rows[waiting_on[0]]['title']}” wali line ka jawab dein; "
-                                  'phir ye line khud theek ho jayegi.'])
+                           notes=[t(f"Pehle “{rows[waiting_on[0]]['title']}” wali line ka jawab dein; "
+                                    'phir ye line khud theek ho jayegi.',
+                                    f"First answer the line “{rows[waiting_on[0]]['title']}”; "
+                                    'then this line will sort itself out.')])
         except (store.Invalid, ValueError, KeyError) as e:
             c.execute(f'ROLLBACK TO {sp}')
             c.execute(f'RELEASE {sp}')
@@ -1094,8 +1165,8 @@ def run_draft(c, lid, intents, today, source='desktop'):
 
 
 def _title(intent):
-    t = intent['type']
-    item = intent.get('item') or 'maal'
+    kind = intent['type']
+    item = intent.get('item') or t('maal', 'material')
     q = intent.get('quantity')
     unit = W.norm_unit(intent.get('unit')) or W.DEFAULT_UNIT.get(item)
     try:
@@ -1103,13 +1174,18 @@ def _title(intent):
     except (ArithmeticError, ValueError, TypeError):
         q = str(q)
     sub = intent.get('substage') or ''
-    return {'receive': f'{item} {q} aaya', 'use': f'{item} {q} {sub} par laga', 'count': f'{item} {q} bacha',
-            'labour': f"{intent.get('who') or 'Labour'} — {sub}", 'purchase': f'Kharidari: {item} {q}',
-            'import': 'Purani kharidari stock mein', 'link': 'Entries ko stage se jorna',
-            'rename': f"{item} → {intent.get('new_item') or '?'}",
-            'move': f"{intent.get('item') or 'Line'}: {sub or ''} → {intent.get('to_substage') or '?'}",
-            'fix_qty': f'{item} {sub}: sahi miqdaar {q}', 'unstock': f'{item}: stock se nikalo',
-            'contract': f"Theka: {intent.get('who') or '?'}"}.get(t, t).replace('  ', ' ').strip()
+    en = W.LANG.get() == 'en'
+    titles = {'receive': f'{item} {q} arrived', 'use': f'{item} {q} used on {sub}', 'count': f'{item} {q} left',
+              'purchase': f'Purchase: {item} {q}', 'import': 'Old purchase into stock', 'link': 'Link entries to their stage',
+              'fix_qty': f'{item} {sub}: right quantity {q}', 'unstock': f'{item}: out of stock',
+              'contract': f"Contract: {intent.get('who') or '?'}"} if en else \
+        {'receive': f'{item} {q} aaya', 'use': f'{item} {q} {sub} par laga', 'count': f'{item} {q} bacha',
+         'purchase': f'Kharidari: {item} {q}', 'import': 'Purani kharidari stock mein', 'link': 'Entries ko stage se jorna',
+         'fix_qty': f'{item} {sub}: sahi miqdaar {q}', 'unstock': f'{item}: stock se nikalo',
+         'contract': f"Theka: {intent.get('who') or '?'}"}
+    titles.update({'labour': f"{intent.get('who') or 'Labour'} — {sub}", 'rename': f"{item} → {intent.get('new_item') or '?'}",
+                   'move': f"{intent.get('item') or 'Line'}: {sub or ''} → {intent.get('to_substage') or '?'}"})
+    return titles.get(kind, kind).replace('  ', ' ').strip()
 
 
 def books_mark(c):
@@ -1156,7 +1232,8 @@ def save(c, lid, intents, today, token, source='desktop'):
         rows, run = run_draft(c, lid, intents, today, source)
         stock = stock_summary(c, lid, run.touched)
         if not run.steps or any(r['status'] not in ('ok', 'info') for r in rows) or token_for(lid, mark, rows, stock) != token:
-            raise store.Invalid('Books badal gayi hain ya preview purana hai. Dobara preview dekh kar save karein.')
+            raise store.Invalid(t('Books badal gayi hain ya preview purana hai. Dobara preview dekh kar save karein.',
+                                  'The books have changed or the preview is old. Check the preview again, then save.'))
         store.hist(c, 'saathi.save', 'saathi', token[:32], lid, f'Hisaab Saathi: {len(run.steps)} changes saved',
                    after={'rows': [r.get('title') for r in rows]}, source=source)
         c.commit()
@@ -1196,10 +1273,11 @@ def gaps(c, lid, today=None):
             continue
         got = [e for e in found if not e['pending']]
         due = [e for e in found if e['pending']]
-        text = f'{item}: {len(found)} kharidari stock mein nahi'
+        text = t(f'{item}: {len(found)} kharidari stock mein nahi',
+                 f'{item}: {len(found)} {"purchase" if len(found) == 1 else "purchases"} not in stock')
         parts = []
         if got:
-            parts.append(f"{qty(sum((e['stock'][0] for e in got), Decimal(0)), got[0]['stock'][1])} aaya hua")
+            parts.append(f"{qty(sum((e['stock'][0] for e in got), Decimal(0)), got[0]['stock'][1])} " + t('aaya hua', 'arrived'))
         if due:
             parts.append(f"{qty(sum((e['stock'][0] for e in due), Decimal(0)), due[0]['stock'][1])} booking (pending)")
         out.append({'kind': 'stock', 'text': f"{text} ({', '.join(parts)}).",
@@ -1208,8 +1286,9 @@ def gaps(c, lid, today=None):
     # 2. deliveries still due on bookings
     for o in state['orders']:
         if Decimal(o['pending']) > 0:
-            out.append({'kind': 'due', 'text': f"{o['item']}: {qty(Decimal(o['pending']), o['unit'])} abhi aana hai "
-                                               f"(booking {day(o['date'])}). Aa gaya ho to bata dein."})
+            left = qty(Decimal(o['pending']), o['unit'])
+            out.append({'kind': 'due', 'text': t(f"{o['item']}: {left} abhi aana hai (booking {day(o['date'])}). Aa gaya ho to bata dein.",
+                                                 f"{o['item']}: {left} still to come (booking {day(o['date'])}). Tell me if it has arrived.")})
     # 3. stages with cost but no labour, and completed milestones with nothing recorded
     report = {(r['stage'], r['substage']): r for r in state['report']}
     milestones = kb_schedule.get(c, lid).get('milestones', [])
@@ -1223,10 +1302,12 @@ def gaps(c, lid, today=None):
         r = report.get(pair)
         if r and r['breakdown']['Labour']:
             continue
-        what = 'Labour (mistri/mazdoor) ka kharcha darj nahi.'
+        what = t('Labour (mistri/mazdoor) ka kharcha darj nahi.', 'No labour (mason/worker) cost recorded.')
         if pair in named and not r:
-            what = 'Milestone mukammal hai magar koi material ya labour is stage par darj nahi.'
-        out.append({'kind': 'labour', 'text': f'{pair[1]}: {what}', 'ask': f'{pair[1]} par labour ko kitne diye?'})
+            what = t('Milestone mukammal hai magar koi material ya labour is stage par darj nahi.',
+                     'The milestone is complete but no material or labour is recorded on this stage.')
+        out.append({'kind': 'labour', 'text': f'{pair[1]}: {what}',
+                     'ask': t(f'{pair[1]} par labour ko kitne diye?', f'paid labour for {pair[1]}')})
     # 4. entries whose note or own name says the stage ('Compaction Test'), not yet in that stage's cost
     linked = _linked_ids(c, lid)
     acquisitions = store.acquisition_ids(c)
@@ -1261,11 +1342,17 @@ def gaps(c, lid, today=None):
         rows.append({'kind': kind, 'expense_id': r['id'], 'stage': pair[0], 'substage': pair[1],
                      'date': r['date'], 'description': r['description'], 'amount': r['amount']})
     if rows:
-        out.append({'kind': 'link', 'text': f'{len(rows)} {"entry" if len(rows) == 1 else "entries"} ke note ya naam mein stage likhi hai magar stage ke kharche '
-                                            'mein shamil nahi (paani, loader, test wagaira).',
+        n = f'{len(rows)} {"entry" if len(rows) == 1 else "entries"}'
+        out.append({'kind': 'link', 'text': t(f'{n} ke note ya naam mein stage likhi hai magar stage ke kharche '
+                                              'mein shamil nahi (paani, loader, test wagaira).',
+                                              f'{n} names a stage in its note or name but is not in that stage’s cost '
+                                              '(water, loader, tests and so on).' if len(rows) == 1 else
+                                              f'{n} name a stage in their note or name but are not in that stage’s cost '
+                                              '(water, loader, tests and so on).'),
                     'fix': [{'type': 'link', 'rows': [{k: r[k] for k in ('kind', 'expense_id', 'stage', 'substage')}
                                                       for r in rows[:20]],
-                             'words': f'{min(len(rows), 20)} entries stage se jorna'}]})
+                             'words': t(f'{min(len(rows), 20)} entries stage se jorna',
+                                        f'link {min(len(rows), 20)} entries to their stage')}]})
     # 5. a stage line whose item does not match its entry ('Binding Wire' saved as Steel)
     for w in state['work']:
         if w.get('kind') == 'direct' and w.get('expense_id'):
@@ -1274,14 +1361,18 @@ def gaps(c, lid, today=None):
             if item and item != w.get('item'):
                 out.append({'kind': 'check', 'fix': [{'type': 'rename', 'target': 'work:' + w['id'], 'item': w['item'],
                                                       'new_item': item, 'words': desc}],
-                            'text': f"{w['substage']}: ‘{desc}’ stock mein {w['item']} ke naam se darj "
-                                                     f"hai, shayad {item} hona chahiye."})
+                            'text': t(f"{w['substage']}: ‘{desc}’ stock mein {w['item']} ke naam se darj "
+                                      f"hai, shayad {item} hona chahiye.",
+                                      f"{w['substage']}: ‘{desc}’ is saved in stock as {w['item']}; "
+                                      f"it should probably be {item}.")})
     # 5b. labour paid but on no stage
     for r in loose:
         out.append({'kind': 'labour', 'fix': [{'type': 'move', 'target': 'expense:' + r['id'], 'to_substage': '',
                                                'words': r['description']}],
-                    'text': f"‘{r['description']}’ ({rs(r['amount'])}, {day(r['date'])}) mazdoori hai magar kisi stage par "
-                            'nahi. Site ka aam kharcha ho to rehne dein.'})
+                    'text': t(f"‘{r['description']}’ ({rs(r['amount'])}, {day(r['date'])}) mazdoori hai magar kisi stage par "
+                              'nahi. Site ka aam kharcha ho to rehne dein.',
+                              f"‘{r['description']}’ ({rs(r['amount'])}, {day(r['date'])}) is labour but on no stage. "
+                              'Leave it if it is a general site cost.')})
     # 5c. a payment that looks like a contract instalment, with no contractor agreement
     agreed = {eid for x in project_file.commitments(c, lid)['items'] for eid in x['payments']}
     for r in c.execute("SELECT id,date,description,amount FROM expenses WHERE ledger_id=? AND direction='expense' AND amount>0", (lid,)):
@@ -1291,17 +1382,23 @@ def gaps(c, lid, today=None):
                      if len(w) >= 3 and w not in W.NOT_A_NAME and not W.stage_for(w, pairs) and not W.norm_item(w)
                      and not PAYMENT_WORDS.fullmatch(w) and w not in W.LABOUR_WORDS), None)
         where = stage_in(r['description'], pairs)
-        out.append({'kind': 'contract', 'text': f"‘{r['description']}’ ({rs(r['amount'])}) kisi theke ki qist lagti hai. "
-                                                'Theka kul kitne ka hai? Bata dein to baaki raqam bhi dikhegi.',
-                    'ask': f"{name or 'Thekedar'} ka theka{' ' + where[1] if where else ''} kul"})
+        paid = f"‘{r['description']}’ ({rs(r['amount'])})"
+        out.append({'kind': 'contract', 'text': t(f'{paid} kisi theke ki qist lagti hai. '
+                                                  'Theka kul kitne ka hai? Bata dein to baaki raqam bhi dikhegi.',
+                                                  f'{paid} looks like a contract instalment. What is the whole contract? '
+                                                  'Tell me and the amount left to pay will show too.'),
+                    'ask': t(f"{name or 'Thekedar'} ka theka{' ' + where[1] if where else ''} kul",
+                             f"{name or 'Contractor'} contract{' for ' + where[1] if where else ''} total")})
     # 6. zero-amount entries and milestones without a year
     zero = c.execute("SELECT COUNT(*) FROM expenses WHERE ledger_id=? AND amount=0 AND direction='expense'", (lid,)).fetchone()[0]
     if zero:
-        out.append({'kind': 'check', 'text': f'{zero} entry Rs 0 ki hai. Raqam bhoolni to nahi?'})
+        out.append({'kind': 'check', 'text': t(f'{zero} entry Rs 0 ki hai. Raqam bhoolni to nahi?',
+                                               f'{zero} {"entry is" if zero == 1 else "entries are"} Rs 0. Was an amount forgotten?')})
     for m in milestones:
         target = str(m.get('target') or '')
         if target.startswith('--'):
-            out.append({'kind': 'check', 'text': f"Milestone ‘{m['title']}’ ki target tareekh mein saal nahi."})
+            out.append({'kind': 'check', 'text': t(f"Milestone ‘{m['title']}’ ki target tareekh mein saal nahi.",
+                                                   f"Milestone ‘{m['title']}’ has no year in its target date.")})
     return out
 
 
@@ -1323,7 +1420,8 @@ class Sessions:
             if not s or s['lid'] != lid:
                 if not re.fullmatch(r'[a-f0-9]{32}', str(sid or '')):
                     raise store.Invalid('Invalid conversation.')
-                s = self.items[sid] = {'lid': lid, 'messages': [], 'intents': [], 'at': now, 'lock': threading.Lock()}
+                s = self.items[sid] = {'lid': lid, 'messages': [], 'intents': [], 'at': now, 'lock': threading.Lock(),
+                                       'lang': 'ur'}
             s['at'] = now
             return s
 
@@ -1346,14 +1444,14 @@ def apply_answer(intent, field, value):
     elif field in ('quantity', 'left_after', 'old_quantity'):
         n = W.dec(value)
         if n is None or n <= 0:
-            raise store.Invalid('Number likhein.')
+            raise store.Invalid(t('Number likhein.', 'Write a number.'))
         intent[field] = n
         if field == 'quantity':
             intent['left_after'] = None
     elif field == 'amount':
         n = W.dec(value)
         if n is None or n <= 0:
-            raise store.Invalid('Raqam likhein.')
+            raise store.Invalid(t('Raqam likhein.', 'Write an amount.'))
         intent['amount'] = int(n.quantize(Decimal(1), rounding=ROUND_HALF_UP))
     elif field in ('substage', 'to_substage'):
         key = 'stage' if field == 'substage' else 'to_stage'
@@ -1365,13 +1463,13 @@ def apply_answer(intent, field, value):
             intent[key], intent[field] = pair if pair else (None, value[:60])
     elif field == 'target':
         if not REF.fullmatch(value):
-            raise store.Invalid('Ye jawab samajh nahi aaya. Dobara chunein.')
+            raise store.Invalid(t('Ye jawab samajh nahi aaya. Dobara chunein.', 'I did not understand that answer. Choose again.'))
         intent['target'] = value
     elif field == 'new_item':
         intent['new_item'] = W.norm_item(value) or value[:60]
     elif field in ('who', 'phase'):
         if not value:
-            raise store.Invalid('Naam likhein.')
+            raise store.Invalid(t('Naam likhein.', 'Write a name.'))
         intent[field] = value[:120]
     elif field == 'date':
         datetime.date.fromisoformat(value)
@@ -1383,7 +1481,7 @@ def apply_answer(intent, field, value):
         elif value in ('later', 'opening') or re.fullmatch(r'(?:expense:[a-f0-9]{32}|mix:[a-f0-9]{32}(?:,[a-f0-9]{32}){0,2})', value):
             intent['source'] = value
         else:
-            raise store.Invalid('Ye jawab samajh nahi aaya. Dobara chunein.')
+            raise store.Invalid(t('Ye jawab samajh nahi aaya. Dobara chunein.', 'I did not understand that answer. Choose again.'))
     elif field in ('mode', 'spec'):
         intent[field] = value[:120]
     elif field == 'duplicate_ok':
@@ -1404,8 +1502,8 @@ def public_intent(intent):
 
 
 # ---------------------------------------------------------------- the conversation, as the screens use it
-REVIEW_WORDS = re.compile(r'\b(?:check|chek|chk|review|jaanch|janch|jaanchen|parakh|parkho|dekho|dekhlo|dekhain|galtiyan|ghaltiyan|ghalti|galti)\b', re.I)
-REVIEW_WHAT = re.compile(r'\b(?:entr\w*|hisab|hisaab|kharch\w*|sab|sabhi|data|kitab\w*|register)\b', re.I)
+REVIEW_WORDS = re.compile(r'\b(?:check|chek|chk|review|jaanch|janch|jaanchen|parakh|parkho|dekho|dekhlo|dekhain|galtiyan|ghaltiyan|ghalti|galti|find)\b', re.I)
+REVIEW_WHAT = re.compile(r'\b(?:entr\w*|hisab|hisaab|kharch\w*|sab|sabhi|data|kitab\w*|register|books|records|mistakes?|errors?)\b', re.I)
 QUESTION_WORDS = re.compile(r'\b(?:kitna|kitni|kitne|kya|kaun|kaunsa|kahan|kab|how|what|which|bataen|batao|btao|dikhao)\b|\?', re.I)
 
 
@@ -1422,7 +1520,7 @@ class Saathi:
         with self.connection() as c:
             res = preview(c, s['lid'], s['intents'], today) if any(not i.get('removed') for i in s['intents']) else \
                 {'rows': [], 'stock': [], 'ready': False, 'token': None, 'changes': 0}
-        return {'messages': s['messages'][-40:], **res, **(extra or {})}
+        return {'messages': s['messages'][-40:], **res, 'lang': s['lang'], **(extra or {})}
 
     def _stages(self, lid):
         with self.connection() as c:
@@ -1430,18 +1528,19 @@ class Saathi:
 
     def state(self, lid, sid):
         s = self.sessions.get(sid, lid)
-        with s['lock']:
+        with W.speaking(s['lang']), s['lock']:
             return self._view(s)
 
     def say(self, lid, sid, text):
         import saathi_ai
         text = ' '.join(str(text or '').split())
-        if not text:
-            raise store.Invalid('Kuch likhein.')
-        if len(text) > 2000:
-            raise store.Invalid('Message bohat lamba hai (2000 harf tak).')
         s = self.sessions.get(sid, lid)
-        with s['lock']:
+        s['lang'] = W.language_of(text) or s.get('lang', 'ur')
+        with W.speaking(s['lang']), s['lock']:
+            if not text:
+                raise store.Invalid(t('Kuch likhein.', 'Write something.'))
+            if len(text) > 2000:
+                raise store.Invalid(t('Message bohat lamba hai (2000 harf tak).', 'The message is too long (up to 2,000 letters).'))
             today = self.today()
             stages = self._stages(lid)
             s['messages'].append({'role': 'owner', 'text': text, 'at': datetime.datetime.now().isoformat(timespec='seconds')})
@@ -1454,7 +1553,8 @@ class Saathi:
                                                    caller=self.ai_call)
             except saathi_ai.AIError as e:
                 result = None
-                warnings.append(f'AI se jawab nahi mila ({e}). App ke apne qaidon se samjha.')
+                warnings.append(t(f'AI se jawab nahi mila ({e}). App ke apne qaidon se samjha.',
+                                   f'No answer from the AI ({e}). Understood with the app’s own rules.'))
             if result is not None:
                 new, changes, removes, reply, more = saathi_ai.check(result, owner_texts, today, len(s['intents']), stages)
                 warnings += more
@@ -1462,29 +1562,34 @@ class Saathi:
                     try:
                         apply_answer(s['intents'][ch['row']], ch['field'], ch['value'])
                     except (store.Invalid, ValueError):
-                        warnings.append(f"Row {ch['row'] + 1} ki tabdeeli samajh nahi aayi.")
+                        warnings.append(t(f"Row {ch['row'] + 1} ki tabdeeli samajh nahi aayi.", f"Could not understand the change to row {ch['row'] + 1}."))
                 for r in removes:
                     s['intents'][r]['removed'] = True
             else:
                 last = next((i.get('item') for i in reversed(s['intents']) if i.get('item')), None)
                 new = W.parse(text, today, stages, last_item=last)
-                via = via or 'app ke qaide'
+                via = via or t('app ke qaide', 'app rules')
             room = MAX_INTENTS - len(s['intents'])
             if len(new) > room:
-                warnings.append(f'Ek dafa mein {MAX_INTENTS} lines tak. Pehle ye save kar dein.')
+                warnings.append(t(f'Ek dafa mein {MAX_INTENTS} lines tak. Pehle ye save kar dein.', f'Up to {MAX_INTENTS} lines at a time. Save these first.'))
                 new = new[:max(room, 0)]
             s['intents'].extend(new)
             view = self._view(s)
             if not reply:
                 if new:
-                    reply = f'{len(new)} baat samajh aayi. Neeche check karein.'
+                    reply = t(f'{len(new)} baat samajh aayi. Neeche check karein.',
+                              f'I understood {len(new)} {"thing" if len(new) == 1 else "things"}. Please check below.')
                 elif QUESTION_WORDS.search(text):
-                    reply = 'Abhi ka stock aur kami ki list dekhein. Kharche ke sawal ke liye “Ask KharchaBook” behtar hai.'
+                    reply = t('Abhi ka stock aur kami ki list dekhein. Kharche ke sawal ke liye “Ask KharchaBook” behtar hai.',
+                              'See the stock now and the list of what is missing. For questions about spending, '
+                              '“Ask KharchaBook” is better.')
                 else:
-                    reply = 'Is mein koi aamad, istemal ya payment samajh nahi aayi. Misaal: “376 bori raft pe lagi”.'
+                    reply = t('Is mein koi aamad, istemal ya payment samajh nahi aayi. Misaal: “376 bori raft pe lagi”.',
+                              'I found no delivery, use or payment in this. Example: “376 bags of cement used on raft”.')
             asks = [r for r in view['rows'] if r['status'] == 'ask']
             if asks and new:
-                reply += f' {len(asks)} sawal ka jawab chahiye.'
+                reply += t(f' {len(asks)} sawal ka jawab chahiye.',
+                           f' {len(asks)} {"question needs" if len(asks) == 1 else "questions need"} an answer.')
             s['messages'].append({'role': 'saathi', 'text': reply, 'via': via, 'warnings': warnings,
                                   'at': datetime.datetime.now().isoformat(timespec='seconds')})
             view['messages'] = s['messages'][-40:]
@@ -1495,21 +1600,26 @@ class Saathi:
         with self.connection() as c:
             found = gaps(c, lid, today)
         fixes = sum(1 for g in found if g.get('fix'))
+        asks = any(g.get('ask') for g in found)
         if found:
-            reply = (f'Maine entries dekhi: {len(found)} baatein “Kya missing hai” mein hain. '
-                     + (f'{fixes} ko “Theek karo” se draft mein la sakte hain; save aap ki marzi se hoga. ' if fixes else '')
-                     + 'Jahan sawal hai wahan “Batata hoon” dabayein.')
+            reply = t(f'Maine entries dekhi: {len(found)} baatein “Kya missing hai” mein hain. '
+                      + (f'{fixes} ko “Theek karo” se draft mein la sakte hain; save aap ki marzi se hoga. ' if fixes else '')
+                      + ('Jahan sawal hai wahan “Batata hoon” dabayein.' if asks else ''),
+                      f'I checked the entries: {len(found)} {"thing is" if len(found) == 1 else "things are"} in “What is missing”. '
+                      + (f'{fixes} can go into the draft with “Fix it”; saving is up to you. ' if fixes else '')
+                      + ('Where there is a question, press “Answer”.' if asks else ''))
+            reply = reply.strip()
         else:
-            reply = 'Maine entries dekhi: koi kami ya galti nazar nahi aayi.'
-        s['messages'].append({'role': 'saathi', 'text': reply, 'via': 'app ke qaide',
+            reply = t('Maine entries dekhi: koi kami ya galti nazar nahi aayi.', 'I checked the entries: nothing is missing or wrong.')
+        s['messages'].append({'role': 'saathi', 'text': reply, 'via': t('app ke qaide', 'app rules'),
                               'at': datetime.datetime.now().isoformat(timespec='seconds')})
         return self._view(s, {'review': True})
 
     def answer(self, lid, sid, row, field, value, label=''):
         s = self.sessions.get(sid, lid)
-        with s['lock']:
+        with W.speaking(s['lang']), s['lock']:
             if not isinstance(row, int) or not 0 <= row < len(s['intents']):
-                raise store.Invalid('Ye line ab maujood nahi.')
+                raise store.Invalid(t('Ye line ab maujood nahi.', 'This line is no longer there.'))
             apply_answer(s['intents'][row], field, value)
             s['messages'].append({'role': 'owner', 'text': str(label or value)[:120], 'answer': True,
                                   'at': datetime.datetime.now().isoformat(timespec='seconds')})
@@ -1518,9 +1628,9 @@ class Saathi:
     def add(self, lid, sid, rows):
         """Ready draft rows from the gaps list (bring purchases into stock, link entries to their stage)."""
         s = self.sessions.get(sid, lid)
-        with s['lock']:
+        with W.speaking(s['lang']), s['lock']:
             if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_INTENTS - len(s['intents']):
-                raise store.Invalid('Itni lines ek saath nahi.')
+                raise store.Invalid(t('Itni lines ek saath nahi.', 'Too many lines at once.'))
             for r in rows:
                 if not isinstance(r, dict) or r.get('type') not in ('import', 'link', 'rename', 'move'):
                     raise store.Invalid('Invalid line.')
@@ -1557,31 +1667,35 @@ class Saathi:
 
     def remove(self, lid, sid, row):
         s = self.sessions.get(sid, lid)
-        with s['lock']:
+        with W.speaking(s['lang']), s['lock']:
             if not isinstance(row, int) or not 0 <= row < len(s['intents']):
-                raise store.Invalid('Ye line ab maujood nahi.')
+                raise store.Invalid(t('Ye line ab maujood nahi.', 'This line is no longer there.'))
             s['intents'][row]['removed'] = True
             return self._view(s)
 
     def save(self, lid, sid, token, source='desktop'):
         s = self.sessions.get(sid, lid)
-        with s['lock']:
+        with W.speaking(s['lang']), s['lock']:
             today = self.today()
             with self.connection() as c:
                 out = save(c, lid, s['intents'], today, str(token or ''), source)
             s['intents'] = []
             done = [r['title'] for r in out['rows'] if r['status'] == 'ok']
-            s['messages'].append({'role': 'saathi', 'text': 'Save ho gaya: ' + '; '.join(done)[:600] + '.',
+            s['messages'].append({'role': 'saathi', 'text': t('Save ho gaya: ', 'Saved: ') + '; '.join(done)[:600] + '.',
                                   'saved': out['saved'], 'at': datetime.datetime.now().isoformat(timespec='seconds')})
             return self._view(s, {'saved': out['saved'], 'stock_after': out['stock']})
 
     def clear(self, lid, sid):
         s = self.sessions.get(sid, lid)
-        with s['lock']:
+        with W.speaking(s['lang']), s['lock']:
             s['intents'] = []
             s['messages'] = []
             return self._view(s)
 
-    def gaps(self, lid):
-        with self.connection() as c:
+    def language(self, lid, sid):
+        """'ur' or 'en': the language this conversation answers in (Roman Urdu until the owner writes English)."""
+        return self.sessions.get(sid, lid)['lang'] if sid else 'ur'
+
+    def gaps(self, lid, sid=None):
+        with W.speaking(self.language(lid, sid)), self.connection() as c:
             return {'gaps': gaps(c, lid, self.today()), 'stock': stock_summary(c, lid, set(W.STOCK_ITEMS))}
