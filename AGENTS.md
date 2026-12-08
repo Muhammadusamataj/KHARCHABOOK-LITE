@@ -34,3 +34,5 @@ The old folders were deleted on 2026-12-07 and **must not be recreated**: `J:\Kh
 
 ## What to read next
 `PROGRESS.md` (release history), `docs/RELEASE_RUNBOOK.md` (how to release), `docs/WORK_LOCKS.md`, `android/AGENTS.md` (Android specifics).
+
+When the owner asks you to set up or fix their real books, first read `J:\DevEnv\projects\KharchaBook\OWNER_DATA_GUIDE.md` (private, outside git; never commit or copy its figures into the repo). It holds the owner's Plot decisions and the backup -> preview -> confirm steps for changing live data through the app's routes.
