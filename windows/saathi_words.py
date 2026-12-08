@@ -10,11 +10,50 @@ An intent is a plain dict:
      'amount': int | None, 'rate': Decimal | None,
      'substage': 'Raft' | None, 'who': 'Mistri' | None, 'date': 'YYYY-MM-DD' | None, 'words': '<the clause>'}
 """
+import contextlib
+import contextvars
 import datetime
 import re
 from decimal import Decimal, InvalidOperation
 
 # --- items: the words people type -> the Plot item name used by Construction stock
+# --- the owner's language (2026-12-08): Books Assistant answers in the language the owner last wrote in.
+# Roman Urdu stays the default; the owner's saved books are never translated.
+LANG = contextvars.ContextVar('saathi_lang', default='ur')
+EN_MARK = {'the', 'was', 'were', 'on', 'for', 'of', 'and', 'it', 'my', 'not', 'wrong', 'actually', 'should', 'with',
+           'from', 'instead', 'please', 'what', 'how', 'came', 'arrived', 'received', 'paid', 'bought', 'used', 'left',
+           'are', 'at', 'has', 'have', 'been', 'we', 'i', 'our', 'into', 'out', 'bags', 'total', 'this', 'that', 'there',
+           'which', 'where', 'when', 'did', 'do', 'mistakes', 'errors', 'books', 'remove', 'take', 'be', 'all', 'show'}
+UR_MARK = {'hai', 'hain', 'hn', 'hy', 'ka', 'ki', 'ke', 'ko', 'ne', 'se', 'pe', 'py', 'par', 'mein', 'mn', 'nahi', 'nahin',
+           'nhi', 'ni', 'tha', 'thi', 'thay', 'laga', 'lagi', 'lage', 'aaya', 'aya', 'aai', 'aayi', 'ai', 'aaye', 'aye',
+           'diye', 'diya', 'bori', 'bacha', 'bachi', 'karo', 'kro', 'krdo', 'kardo', 'wala', 'wali', 'wale', 'aur', 'orr',
+           'asal', 'bajaye', 'kitna', 'kitni', 'kya', 'ye', 'yeh', 'woh', 'wo', 'gaya', 'gai', 'gya', 'agaya', 'hua',
+           'huwa', 'meri', 'mera', 'mere', 'sab', 'bhi', 'abhi', 'jo', 'kis', 'kaun', 'theek', 'batao', 'dekho', 'hazar',
+           'nikalo', 'jorro', 'joro', 'dalo', 'daalo', 'kal', 'aaj', 'kuch', 'phir', 'fir', 'liye', 'lagao', 'dein'}
+
+
+def t(ur, en):
+    """Books Assistant text in the owner's language: Roman Urdu (default) or English."""
+    return en if LANG.get() == 'en' else ur
+
+
+@contextlib.contextmanager
+def speaking(lang):
+    token = LANG.set('en' if lang == 'en' else 'ur')
+    try:
+        yield
+    finally:
+        LANG.reset(token)
+
+
+def language_of(text):
+    """'en' or 'ur' when the message clearly leans one way, else None (keep the language so far)."""
+    words = re.findall(r'[a-z]+', str(text or '').casefold())
+    en = sum(w in EN_MARK for w in words)
+    ur = sum(w in UR_MARK for w in words)
+    return 'en' if en > ur else 'ur' if ur > en else None
+
+
 ITEM_WORDS = {
     'cement': 'Cement', 'siment': 'Cement', 'cemant': 'Cement', 'simint': 'Cement',
     'steel': 'Steel', 'sariya': 'Steel', 'sarya': 'Steel', 'saria': 'Steel', 'sarria': 'Steel', 'rebar': 'Steel',
@@ -75,11 +114,19 @@ LABOUR_WORDS = {
 }
 # --- corrections of what is already saved (2026-12-08)
 CORRECT = {'asal', 'asl', 'asli', 'galat', 'ghalat', 'glt', 'galti', 'ghalti', 'sahi', 'correct', 'durust', 'badlo',
-           'badal', 'badldo', 'change', 'theek', 'thik'}
+           'badal', 'badldo', 'change', 'theek', 'thik', 'actually', 'wrong', 'mistake', 'should', 'correction'}
 NOT = {'nahi', 'nahin', 'ni', 'nai', 'nhi', 'na', 'not'}
-INSTEAD = {'bajaye', 'bajae', 'bjaye', 'bajay', 'instead', 'jagah'}
-WAS = {'tha', 'thi', 'the', 'thy', 'thay', 'hai', 'he', 'hy'}
-MOVE = {'daalo', 'dalo', 'dal', 'daal', 'jodo', 'jorro', 'joro', 'jor', 'lagao', 'shift', 'move', 'karo', 'krdo', 'kardo',
+INSTEAD = {'bajaye', 'bajae', 'bjaye', 'bajay', 'instead', 'jagah', 'rather'}
+# Roman Urdu says the wrong thing first ('lean pe nahi', 'lean ki bajaye'); English says it after ('not lean',
+# 'instead of lean', 'rather than lean').
+WRONG_BEFORE = {'not', 'instead', 'rather'}
+WAS = {'tha', 'thi', 'the', 'thy', 'thay', 'hai', 'he', 'hy', 'was', 'were'}
+EN_FILLER = {'the', 'a', 'an', 'with', 'for', 'from', 'into', 'to', 'of', 'on', 'at', 'in', 'my', 'our', 'his', 'her',
+             'their', 'it', 'its', 'was', 'were', 'is', 'are', 'be', 'been', 'this', 'that', 'we', 'i', 'he', 'she',
+             'they', 'all', 'should', 'actually', 'wrong', 'had', 'has', 'have', 'by', 'as', 's', 'more', 'please',
+             'some', 'than', 'out', 'up', 'there', 'did', 'do', 'take'}
+MOVE = {'daalo', 'dalo', 'dal', 'daal', 'jodo', 'jorro', 'joro', 'jor', 'lagao', 'shift', 'move', 'moved', 'shifted',
+        'karo', 'krdo', 'kardo',
         'kro', 'kr', 'liye', 'ka', 'ki', 'ke'}
 OUT_OF_STOCK = {'nikalo', 'nikal', 'nikaal', 'nikaalo', 'nikaldo', 'remove'}
 DELETE = {'delete', 'mitao', 'mita', 'mitado', 'hatao', 'hata', 'hatado', 'khatam'}
@@ -105,7 +152,7 @@ MONTHS = {'jan': 1, 'january': 1, 'feb': 2, 'february': 2, 'mar': 3, 'march': 3,
 MULTIPLIER = {'hazar': 1000, 'hazaar': 1000, 'hzar': 1000, 'hajar': 1000, 'thousand': 1000, 'k': 1000,
               'lakh': 100000, 'lac': 100000, 'lak': 100000, 'lakh.': 100000, 'crore': 10000000, 'karor': 10000000}
 MONEY_MARK = {'rs', 'rs.', 'rupay', 'rupees', 'rupee', 'rupaye', 'pkr'}
-RATE_MARK = {'rate', '@', 'per', 'fi'}
+RATE_MARK = {'rate', '@', 'per', 'fi', 'at'}
 
 _NUM = r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?'
 _TOKEN = re.compile(rf'({_NUM})([a-z]+)?|@|[a-z؀-ۿ]+(?:[./][a-z]+)?', re.I)
@@ -250,31 +297,52 @@ def _clauses(text):
     # two-word action words: "aa gaya" -> agaya, "lag gai" -> laga
     raw = re.sub(r'\b(?:aa|a)\s+(?:gaya|gya|gai|gayi|gyi|gye|gaye|gy|gae)\b', ' agaya ', raw, flags=re.I)
     raw = re.sub(r'\b(?:lag|lg)\s+(?:gaya|gya|gai|gayi|gyi|gye|gaye|gy|gae)\b', ' laga ', raw, flags=re.I)
-    words = _tokens(raw)
-    clauses, current = [], []
-    for kind, value in words:
-        if kind == 'word' and value in ('.', ',', ';'):
-            continue
-        current.append((kind, value))
-        if kind == 'word' and (value in RECEIVE or value in USE or value in LEFT or value in PAY or value in BUY):
+    clauses = []
+    for piece in re.split(r',(?!\d)|;', raw):   # a comma ends a clause ('60 bags on lean, 44 left'), not '25,000'
+        current = []
+        for kind, value in _tokens(piece):
+            current.append((kind, value))
+            if kind == 'word' and _is_verb(value):
+                clauses.append(current)
+                current = []
+        if current:
             clauses.append(current)
-            current = []
-    if current:
-        clauses.append(current)
     return _merge_lone_verbs(clauses)
 
 
+def _is_verb(w):
+    return w in RECEIVE or w in USE or w in LEFT or w in PAY or w in BUY
+
+
 def _merge_lone_verbs(clauses):
-    """'12 ton steel bacha tha woh aa gaya': a clause that is only an action word (no figure, item or stage)
-    belongs to the clause before it, and its action word wins."""
-    out = []
-    for clause in clauses:
-        bare = not any(k == 'num' or (k == 'word' and (norm_item(v) or stage_for(v))) for k, v in clause)
+    """Join the pieces of one action.
+    '12 ton steel bacha tha woh aa gaya': a clause that is only an action word (no figure, item or stage) at the end
+    belongs to the clause before it, and its action word wins.
+    English puts the action word first: 'bought | 500 bags cement at 1450', 'we used | 60 bags on lean': an action
+    word alone joins the clause after it when that clause has none. '376 bori, raft pe lagi': figures with no action
+    word join the action after them. '376 bags used | on raft': a place with no figure joins the action before it."""
+    out, carry = [], []
+    for n, clause in enumerate(clauses):
+        clause = carry + clause
+        carry = []
+        nxt = clauses[n + 1] if n + 1 < len(clauses) else None
+        figures = any(k == 'num' or (k == 'word' and norm_item(v)) for k, v in clause)
+        place = any(k == 'word' and stage_for(v) for k, v in clause)
+        verb = any(k == 'word' and _is_verb(v) for k, v in clause)
+        next_verb = nxt is not None and any(k == 'word' and _is_verb(v) for k, v in nxt)
         acts = any(k == 'word' and (v in RECEIVE or v in USE or v in PAY or v in BUY) for k, v in clause)
-        if out and bare and acts:
+        if nxt is not None and verb and not figures and not place and not next_verb:
+            carry = clause
+        elif nxt is not None and not verb and figures and next_verb:
+            carry = clause
+        elif out and not verb and not figures and place:
+            out[-1] = out[-1] + clause
+        elif out and acts and not figures and not place:
             out[-1] = [t for t in out[-1] if not (t[0] == 'word' and t[1] in LEFT)] + clause
         else:
             out.append(clause)
+    if carry:
+        out.append(carry)
     return out
 
 
@@ -321,7 +389,7 @@ NOT_A_NAME = (RECEIVE | USE | LEFT | LEFT_MARK | PAY | BUY | SPLIT | CORRECT | N
               {'ko', 'ne', 'se', 'pe', 'py', 'par', 'mein', 'mn', 'wala', 'wali', 'wale', 'aur', 'or', 'orr', 'ye', 'yeh',
                'woh', 'wo', 'is', 'us', 'ab', 'abhi', 'kul', 'total', 'tak', 'hua', 'huwa', 'diya', 'stock', 'payment',
                'advance', 'qist', 'baqi', 'baki', 'excavator', 'machine', 'sab', 'bhi', 'kaam', 'kam', 'shuru',
-               'mukammal', 'start', 'hogaya', 'hogya', 'gaya', 'gya', 'hua', 'tha', 'thi'})
+               'mukammal', 'start', 'hogaya', 'hogya', 'gaya', 'gya', 'hua', 'tha', 'thi'} | EN_FILLER)
 
 
 def _figures(words, used):
@@ -341,7 +409,9 @@ def _figures(words, used):
         after = [v for k, v in words[i + 1:i + 4] if k == 'word']
         if after and norm_unit(after[0]):
             unit = unit or norm_unit(after[0])
-        quantities.append((value, any(w in NOT or w in ('galat', 'ghalat', 'glt') for w in after)))
+        before = [v for k, v in words[max(0, i - 2):i] if k == 'word']
+        quantities.append((value, any((w in NOT and w not in WRONG_BEFORE) or w in ('galat', 'ghalat', 'glt', 'wrong')
+                                      for w in after) or any(w in WRONG_BEFORE for w in before)))
     return (_whole(amount) if amount is not None else None), quantities, unit
 
 
@@ -380,16 +450,27 @@ def _special(text, today, stages):
         for w in plain[position + 1:position + 4]:
             if norm_item(w) or stage_for(w, stages):
                 return False
-            if w in NOT or w in INSTEAD:
+            if (w in NOT or w in INSTEAD) and w not in WRONG_BEFORE:
                 return True
         return False
+
+    def wrong_before(position):
+        """English: 'not lean', 'instead of lean', 'rather than steel'."""
+        for w in reversed(plain[max(0, position - 3):position]):
+            if norm_item(w) or stage_for(w, stages):
+                return False
+            if w in WRONG_BEFORE:
+                return True
+        return False
+
 
     if ws & CONTRACT:
         who = None
         for i, w in enumerate(plain):
             if w in CONTRACT:
-                before = [x for x in plain[:i] if x not in ('ka', 'ki', 'ke', 'ko', 'ne', 'wala', 'wale')]
-                after = [x for x in plain[i + 1:] if x not in ('ka', 'ki', 'ke', 'ko', 'ne', 'wala', 'wale')]
+                skip = {'ka', 'ki', 'ke', 'ko', 'ne', 'wala', 'wale'} | EN_FILLER
+                before = [x for x in plain[:i] if x not in skip]
+                after = [x for x in plain[i + 1:] if x not in skip]
                 for x in (before[-1:] + after[:1]):
                     if x.isalpha() and len(x) >= 3 and x not in NOT_A_NAME and not norm_item(x) and not stage_for(x, stages) \
                             and x not in LABOUR_WORDS:
@@ -405,15 +486,17 @@ def _special(text, today, stages):
         return {**base, 'type': 'unstock', 'item': items[0] if items else None, 'quantity': quantity, 'amount': figure,
                 'delete': bool(ws & DELETE and ws & ENTRY)}
     corrected = ws & (CORRECT | INSTEAD) or any(flag for _, flag in quantities)
-    if len(found) >= 2 and (corrected or ws & NOT):
-        source = next(((i, p) for i, p in found if wrong_after(i)), found[0])
+    if len(found) >= 2 and (corrected or ws & NOT or ws & {'move', 'moved', 'shift', 'shifted'}):
+        source = next(((i, p) for i, p in found if wrong_after(i)), None) or \
+            next(((i, p) for i, p in found if wrong_before(i)), found[0])
         target = next(p for i, p in found if p != source[1])
         return {**base, 'type': 'move', 'item': items[0] if items else None,
                 'quantity': quantities[0][0] if quantities else None, 'stage': source[1][0], 'substage': source[1][1],
                 'to_stage': target[0], 'to_substage': target[1]}
-    if len(items) >= 2 and not (verbs - USE) and (corrected or ws & (WAS | NOT)):
+    if len(items) >= 2 and not (verbs - USE) and (corrected or ws & NOT or (ws & WAS and not verbs)):
         positions = {item: max(i for i, w in enumerate(plain) if norm_item(w) == item) for item in items[:2]}
-        old = next((item for item in items[:2] if wrong_after(positions[item])), items[0])
+        old = next((item for item in items[:2] if wrong_after(positions[item])), None) or \
+            next((item for item in items[:2] if wrong_before(positions[item])), items[0])
         new = next(item for item in items[:2] if item != old)
         return {**base, 'type': 'rename', 'item': old, 'new_item': new,
                 'quantity': quantities[0][0] if quantities else None,

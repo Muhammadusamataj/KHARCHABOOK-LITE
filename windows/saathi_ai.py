@@ -114,7 +114,8 @@ Earlier rows: the request lists the current draft rows with their numbers. If th
 ("nahi, 8.5 ton tha", "woh raft nahi lean thi"), put the correction in changes (row number, field, new value as
 text) instead of a new row. If the owner asks to drop a row, put its number in remove. Do not repeat earlier rows.
 
-reply: one or two short sentences in simple Roman Urdu (Latin letters only) saying what you understood. Never
+reply: one or two short sentences in the language of the owner's latest message: simple Roman Urdu, or simple
+English when the owner wrote English (Latin letters only), saying what you understood. Never
 state totals, stock left or money sums: the app shows those. If the message is only a question or chit-chat, give
 no rows and a short reply.
 """
@@ -146,8 +147,11 @@ def check(result, texts, today, draft_len, stages):
             continue
         bad = [f for f in NUMERIC if raw.get(f) is not None and _num(raw.get(f)) not in allowed]
         if bad:
-            warnings.append(f"AI ne ek figure diya jo aap ne nahi likha ({', '.join(bad)}). Woh line chhor di: "
-                            f"‘{str(raw.get('words') or '')[:80]}’. Dobara likh dein.")
+            said = str(raw.get('words') or '')[:80]
+            warnings.append(W.t(f"AI ne ek figure diya jo aap ne nahi likha ({', '.join(bad)}). Woh line chhor di: "
+                                f"‘{said}’. Dobara likh dein.",
+                                f"The AI gave a figure you did not write ({', '.join(bad)}). That line was left out: "
+                                f"‘{said}’. Please write it again."))
             continue
         intent = {'type': raw['type'], 'item': W.norm_item(raw.get('item')) or (str(raw['item'])[:60] if raw.get('item') else None),
                   'quantity': _num(raw.get('quantity')), 'unit': (W.norm_unit(raw.get('unit')) or (str(raw['unit'])[:20] if raw.get('unit') else None)),
@@ -179,13 +183,16 @@ def check(result, texts, today, draft_len, stages):
             continue
         value = str(ch.get('value') or '')[:120]
         if ch['field'] in NUMERIC and _num(value) not in allowed:
-            warnings.append(f'AI ne row {row} mein ek figure badalna chaha jo aap ne nahi likha. Nahi badla.')
+            warnings.append(W.t(f'AI ne row {row} mein ek figure badalna chaha jo aap ne nahi likha. Nahi badla.',
+                                f'The AI wanted to change a figure in row {row} that you did not write. Not changed.'))
             continue
         changes.append({'row': row - 1, 'field': ch['field'], 'value': value})
     removes = [r - 1 for r in result.get('remove') or [] if isinstance(r, int) and 1 <= r <= draft_len]
     reply = ' '.join(str(result.get('reply') or '').split())[:400]
     if any(0x0370 <= ord(ch) < 0x2000 or ord(ch) > 0x2BFF for ch in reply):
         reply = ''   # other scripts: the built-in summary is shown instead
+    if reply and W.language_of(reply) not in (None, W.LANG.get()):
+        reply = ''   # not the language the owner is writing in: the built-in summary is shown instead
     return intents, changes, removes, reply, warnings
 
 
@@ -222,7 +229,7 @@ def _sdk():
     try:
         import anthropic
     except ImportError:   # a build without the package still works: Gemini, the AI server and the built-in rules remain
-        raise AIError('Is KharchaBook mein Claude ka hissa shamil nahi. Gemini ya app ke qaide istemal karein.') from None
+        raise AIError(W.t('Is KharchaBook mein Claude ka hissa shamil nahi. Gemini ya app ke qaide istemal karein.', 'This KharchaBook does not include the Claude part. Use Gemini or the app rules.')) from None
     return anthropic
 
 
@@ -236,26 +243,26 @@ def _anthropic(key, model, text, test=False):
             output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': SCHEMA}},
             betas=['server-side-fallback-2026-07-01'], fallbacks='default')
     except anthropic.AuthenticationError:
-        raise AIError('Claude ne API key qubool nahi ki. Settings mein key check karein.') from None
+        raise AIError(W.t('Claude ne API key qubool nahi ki. Settings mein key check karein.', 'Claude did not accept the API key. Check the key in Settings.')) from None
     except anthropic.PermissionDeniedError:
-        raise AIError('Is API key ko is model ki ijazat nahi. Koi aur model chunein.') from None
+        raise AIError(W.t('Is API key ko is model ki ijazat nahi. Koi aur model chunein.', 'This API key may not use this model. Choose another model.')) from None
     except anthropic.NotFoundError:
-        raise AIError(f'Model “{model}” nahi mila. Settings mein “Find models” se chunein.') from None
+        raise AIError(W.t(f'Model “{model}” nahi mila. Settings mein “Find models” se chunein.', f'Model “{model}” was not found. Choose one with “Find models” in Settings.')) from None
     except anthropic.RateLimitError:
-        raise AIError('Claude abhi masroof hai (rate limit). Thori der baad koshish karein.') from None
+        raise AIError(W.t('Claude abhi masroof hai (rate limit). Thori der baad koshish karein.', 'Claude is busy right now (rate limit). Try again in a little while.')) from None
     except anthropic.APIConnectionError:
-        raise AIError('Internet se Claude tak nahi pohanch saka.') from None
+        raise AIError(W.t('Internet se Claude tak nahi pohanch saka.', 'Could not reach Claude over the internet.')) from None
     except anthropic.APIStatusError as e:
-        raise AIError(f'Claude ne error diya ({e.status_code}).') from None
+        raise AIError(W.t(f'Claude ne error diya ({e.status_code}).', f'Claude gave an error ({e.status_code}).')) from None
     if resp.stop_reason == 'refusal':
-        raise AIError('Claude ne is message ka jawab nahi diya.')
+        raise AIError(W.t('Claude ne is message ka jawab nahi diya.', 'Claude did not answer this message.'))
     if resp.stop_reason == 'max_tokens':
-        raise AIError('Message bohat lamba tha. Chhote hisson mein likhein.')
+        raise AIError(W.t('Message bohat lamba tha. Chhote hisson mein likhein.', 'The message was too long. Write it in smaller parts.'))
     body = next((b.text for b in resp.content if getattr(b, 'type', '') == 'text'), '')
     try:
         return json.loads(body)
     except ValueError:
-        raise AIError('Claude ka jawab parha nahi ja saka.') from None
+        raise AIError(W.t('Claude ka jawab parha nahi ja saka.', 'Could not read Claude’s answer.')) from None
 
 
 def _anthropic_models(key):
@@ -264,11 +271,11 @@ def _anthropic_models(key):
     try:
         return sorted({m.id for m in client.models.list()})
     except anthropic.AuthenticationError:
-        raise AIError('Claude ne API key qubool nahi ki.') from None
+        raise AIError(W.t('Claude ne API key qubool nahi ki.', 'Claude did not accept the API key.')) from None
     except anthropic.APIConnectionError:
-        raise AIError('Internet se Claude tak nahi pohanch saka.') from None
+        raise AIError(W.t('Internet se Claude tak nahi pohanch saka.', 'Could not reach Claude over the internet.')) from None
     except anthropic.APIStatusError as e:
-        raise AIError(f'Claude ne error diya ({e.status_code}).') from None
+        raise AIError(W.t(f'Claude ne error diya ({e.status_code}).', f'Claude gave an error ({e.status_code}).')) from None
 
 
 def _gemini_call(path, key, body=None, timeout=TIMEOUT):
@@ -279,14 +286,14 @@ def _gemini_call(path, key, body=None, timeout=TIMEOUT):
             return json.loads(r.read(4 << 20))
     except urllib.error.HTTPError as e:
         if e.code in (400, 401, 403):
-            raise AIError('Gemini ne API key ya request qubool nahi ki. Key aur model check karein.') from None
+            raise AIError(W.t('Gemini ne API key ya request qubool nahi ki. Key aur model check karein.', 'Gemini did not accept the API key or the request. Check the key and model.')) from None
         if e.code == 404:
-            raise AIError('Gemini model nahi mila. “Find models” se chunein.') from None
+            raise AIError(W.t('Gemini model nahi mila. “Find models” se chunein.', 'The Gemini model was not found. Choose one with “Find models”.')) from None
         if e.code == 429:
-            raise AIError('Gemini abhi masroof hai (limit). Thori der baad koshish karein.') from None
-        raise AIError(f'Gemini ne error diya ({e.code}).') from None
+            raise AIError(W.t('Gemini abhi masroof hai (limit). Thori der baad koshish karein.', 'Gemini is busy right now (limit). Try again in a little while.')) from None
+        raise AIError(W.t(f'Gemini ne error diya ({e.code}).', f'Gemini gave an error ({e.code}).')) from None
     except (urllib.error.URLError, OSError, ValueError):
-        raise AIError('Internet se Gemini tak nahi pohanch saka.') from None
+        raise AIError(W.t('Internet se Gemini tak nahi pohanch saka.', 'Could not reach Gemini over the internet.')) from None
 
 
 def _gemini(key, model, text, test=False):
@@ -300,7 +307,7 @@ def _gemini(key, model, text, test=False):
         body = ''.join(p.get('text', '') for p in d['candidates'][0]['content']['parts'])
         return json.loads(body)
     except (KeyError, IndexError, TypeError, ValueError):
-        raise AIError('Gemini ka jawab parha nahi ja saka.') from None
+        raise AIError(W.t('Gemini ka jawab parha nahi ja saka.', 'Could not read Gemini’s answer.')) from None
 
 
 def _gemini_models(key):
@@ -353,10 +360,10 @@ class Cloud:
 
     def set_key(self, provider, key):
         if provider not in PROVIDERS:
-            raise AIError('Provider chunein.')
+            raise AIError(W.t('Provider chunein.', 'Choose a provider.'))
         key = str(key or '').strip()
         if not 20 <= len(key) <= 300 or any(ch.isspace() for ch in key):
-            raise AIError('Ye API key sahi nahi lagti. Poori key paste karein.')
+            raise AIError(W.t('Ye API key sahi nahi lagti. Poori key paste karein.', 'This API key does not look right. Paste the whole key.'))
         self._save(provider=provider, key=self.protect(key), on=False, model=None, tested_at=None)
         return self.status()
 
@@ -368,7 +375,7 @@ class Cloud:
         cfg = self._cfg()
         key = self.key()
         if not key or cfg.get('provider') not in MODELS:
-            raise AIError('Pehle provider aur API key save karein.')
+            raise AIError(W.t('Pehle provider aur API key save karein.', 'Save the provider and API key first.'))
         return MODELS[cfg['provider']](key)
 
     def use(self, model):
@@ -377,16 +384,16 @@ class Cloud:
         key = self.key()
         model = str(model or '').strip()
         if not key or cfg.get('provider') not in CALL:
-            raise AIError('Pehle provider aur API key save karein.')
+            raise AIError(W.t('Pehle provider aur API key save karein.', 'Save the provider and API key first.'))
         if not model:
-            raise AIError('Model chunein.')
+            raise AIError(W.t('Model chunein.', 'Choose a model.'))
         today = datetime.date.today()
         sample = [{'role': 'owner', 'text': 'aaj 20 bori cement aayi'}]
         t0 = time.time()
         result = CALL[cfg['provider']](key, model, request_text(sample, [], [('Foundation', 'Raft')], today), test=True)
         intents, *_ = check(result, ['aaj 20 bori cement aayi'], today, 0, [])
         if not intents or intents[0]['type'] != 'receive' or intents[0]['quantity'] != Decimal(20):
-            raise AIError('Model ne test sahi nahi samjha. Koi aur model chunein.')
+            raise AIError(W.t('Model ne test sahi nahi samjha. Koi aur model chunein.', 'The model did not understand the test. Choose another model.'))
         self._save(model=model, on=True, tested_at=datetime.datetime.now().isoformat(timespec='seconds'),
                    seconds=round(time.time() - t0, 1))
         self.log(f'saathi cloud: {cfg["provider"]} {model} tested in {time.time() - t0:.1f}s')
@@ -416,7 +423,7 @@ def understand(cloud, server, messages, draft, stages, today, caller=None):
             errors.append(str(e))
     if server:
         try:
-            return _server(server[0], server[1], text), 'aapka AI server'
+            return _server(server[0], server[1], text), W.t('aapka AI server', 'your AI server')
         except AIError as e:
             errors.append(str(e))
     if errors:

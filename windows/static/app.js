@@ -515,7 +515,7 @@ async function viewLedger(r){
       <button class="btn" data-action="supporting-documents">${I.clip} Supporting Documents</button>
       ${plot ? '<button class="btn" data-action="construction-schedule">Construction Schedule</button>' : ''}
       ${plot && !K.info.remote ? '<button class="btn" data-action="construction-stock">Construction Stock</button>' : ''}
-      ${plot && !K.info.remote ? '<button class="btn" data-action="saathi">Hisaab Saathi</button>' : ''}
+      ${plot && !K.info.remote ? '<button class="btn" data-action="saathi" title="Hisaab Saathi">Books Assistant</button>' : ''}
       ${K.info.remote ? '' : `<button class="btn" data-action="project-picture">${plot ? 'Project picture' : 'Money in &amp; left'}</button>`}
       <button class="btn" data-action="ledger-menu" aria-label="Project tools and more actions">${I.more} Project Tools</button>
       <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>

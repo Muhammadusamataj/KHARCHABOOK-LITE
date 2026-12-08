@@ -40,7 +40,7 @@ async function run() {
       page.on('pageerror', e => errors.push(e.message));
       await page.goto(base + '/?view=ledger&id=' + id);
       await page.locator('[data-action="saathi"]:visible').first().click();
-      const d = page.getByRole('dialog', {name: 'Hisaab Saathi'});
+      const d = page.getByRole('dialog', {name: 'Books Assistant'});
       await d.waitFor();
       await d.locator('textarea').fill('meri entries check karo');
       await d.locator('textarea').press('Enter');
