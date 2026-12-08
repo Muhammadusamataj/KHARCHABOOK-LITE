@@ -2,6 +2,10 @@
 
 Owner asked for a single clean folder. `J:\KharchaBook` now holds `source` (the only checkout of `main`), `DevTools`, `Release` (2.8.5 / 1.0.20 files, hashes verified) and `Backups` (newest backup only). The old work folders, archives and duplicate checkouts were deleted. On GitHub, branches with a PR or already merged were deleted. PR #137 merged the unreleased Windows 2.8.6 / Android 1.0.21 work into `main` (full check_all: 131 PASS, 0 FAIL). Status and rules for every agent: [AGENTS.md](AGENTS.md).
 
+## Windows 2.8.9 released - 2026-12-08 (Windows sequence 69; Android 1.0.21 carried)
+
+Owner request 2026-12-08: "yehi kaam jo tum se krhwa rha hu bta k software ni krskta" -> Hisaab Saathi now does the corrections Claude made by hand that day (item renamed, cost moved to its stage, issued quantity, duplicate purchase out of stock, contractor total) from plain words, plus "meri entries check karo". Setup `f45b9052…ff24703`. Checks 141 passed / 1 skipped; Sandbox 2.8.8 -> 2.8.9 PASS; verify_public_release PASS. The owner's own figures and open items are kept outside git in `J:\DevEnv\projects\KharchaBook\OWNER_DATA_GUIDE.md` (the repo is public). Next: Windows 2.8.10 (seq 70, hide amounts + same-window demo, other agent), Hisaab Saathi on the phone (1.0.22).
+
 ## Windows 2.8.8 released - 2026-12-08 (Windows sequence 68; Android 1.0.21 carried)
 
 Owner request 2026-12-08: "agr koi mujhse kehta h k demo do software ka toh mn chahta hu mera asal data safe rhy or amounts bhi". PIN lock (Settings > Privacy & Demo; Lock in the sidebar or Ctrl+L; forgot-PIN by Windows Hello or the recovery code) and Show demo (a separate sample book in its own window while the real books stay locked). The PIN hides the books inside the app; it does not encrypt the data file. Setup `d3bda851…e0bd2c`. Checks 127/0; packaged demo window smoke 21/21; Sandbox 2.8.7 -> 2.8.8 PASS; verify_public_release PASS. Later (owner-approved): online forgot-PIN, Android demo, data-file encryption.

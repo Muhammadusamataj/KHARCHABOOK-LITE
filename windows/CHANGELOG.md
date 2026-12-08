@@ -1,3 +1,15 @@
+## 2.8.9 (sequence 69) - Hisaab Saathi fixes what is already saved
+
+- Tell **Hisaab Saathi** what is wrong in plain words and it fixes the saved stock and stage lines:
+  - wrong item: "10 kg steel asal mein binding wire thi";
+  - wrong stage, or no stage yet: "gera lean ki bajaye compaction pe thi", "2 nov wala water bowser compaction ka tha";
+  - wrong quantity on a stage: "raft pe steel 8372 kg laga tha, 8382 nahi";
+  - a wrong purchase out of stock, and deleted too: "2 nov wali bricks entry stock se nikalo aur delete karo" (only while none of it is used);
+  - a contractor's total: "Baber ka theka excavation aur backfilling 5 lakh". His payments already in the register are added and what is left to pay is shown.
+- When more than one saved line fits, Saathi lists them and you choose. Nothing is saved until you press "Theek hai, save karo"; History keeps every old line with your words as the reason, and register amounts do not change.
+- Write **"meri entries check karo"** to see "Kya missing hai". It now also finds a stage line saved under the wrong item, an entry whose name says its stage ("Compaction Test"), labour on no stage, and payments that look like contract instalments without an agreement. Most have a ready **Theek karo**.
+- No data-format change (data format 14).
+
 ## 2.8.8 (sequence 68) - PIN lock and Demo mode
 
 - New in Settings > **Privacy & Demo**: set a PIN (4 to 12 digits) and the app can be locked. A locked app shows only the PIN screen: no amounts, registers or reports until the PIN is entered. **Lock** in the sidebar (or Ctrl+L) locks it at once; after 5 wrong tries it waits a little longer each time.
