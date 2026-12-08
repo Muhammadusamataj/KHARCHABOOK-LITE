@@ -17,6 +17,10 @@ export function githubReleaseFeed(address) {
   if (!match || ['.', '..'].includes(match[2])) throw new Error('Enter an HTTPS GitHub repository address such as https://github.com/owner/repository.');
   return `https://github.com/${match[1]}/${match[2]}/releases/latest/download`;
 }
+// The official signed releases. Used when no other address is set, so "Check for updates" works out of the box;
+// every list and APK still has to pass the signature, package, version and certificate checks.
+export const OFFICIAL_UPDATE_FEED = githubReleaseFeed('https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES');
+export const updateFeed = stored => stored || OFFICIAL_UPDATE_FEED;
 
 export async function verifyManifest(manifestBytes, sigBytes, trustedKeysB64) {
   let sig; try { sig = unb64(new TextDecoder().decode(sigBytes).trim()); } catch (e) { throw new Error('The update signature is not readable.'); }

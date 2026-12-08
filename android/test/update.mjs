@@ -1,7 +1,7 @@
 // Unit tests for the Android signed-update checks (src/core/update.js), with throwaway keys.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign, createHash } from 'node:crypto';
-import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, FORMAT } from '../src/core/update.js';
+import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, updateFeed, OFFICIAL_UPDATE_FEED, FORMAT } from '../src/core/update.js';
 
 const kp = () => { const { publicKey, privateKey } = generateKeyPairSync('ed25519'); return { privateKey, pub: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64') }; };
 const good = kp(), evil = kp();
@@ -17,6 +17,11 @@ await t('GitHub feed resolves to a stable repository asset path and refuses othe
   assert.equal(githubReleaseFeed(base), base + '/releases/latest/download');
   assert.equal(githubReleaseFeed(base + '/releases/latest/download/'), base + '/releases/latest/download');
   for (const url of ['http://github.com/example/repo','https://github.com.evil.test/example/repo','https://github.com/example/../','https://github.com/example/repo?token=secret']) assert.throws(() => githubReleaseFeed(url), /GitHub repository address/);
+});
+await t('the official signed releases are used when no other address is set', () => {
+  assert.equal(OFFICIAL_UPDATE_FEED, 'https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES/releases/latest/download');
+  assert.equal(updateFeed(''), OFFICIAL_UPDATE_FEED); assert.equal(updateFeed(undefined), OFFICIAL_UPDATE_FEED);
+  assert.equal(updateFeed('https://github.com/example/other/releases/latest/download'), 'https://github.com/example/other/releases/latest/download');
 });
 await t('a correctly signed list is accepted and the newest release is chosen', async () => {
   const m = await verifyManifest(...make(list), [good.pub]); assert.equal(selectRelease(m, { packageName: self.packageName, versionCode: 100 }).version_code, 102);
@@ -50,7 +55,7 @@ await t('a natively streamed APK file is accepted only when its size and SHA-256
 await t('the GitHub update download never passes the APK through the JavaScript bridge as text', async () => {
   const { readFileSync } = await import('node:fs');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /KbUpdate\.downloadHttpsFile\(\{url: githubReleaseFeed\(updateFeed\) \+ '\/' \+ rel\.apk/);
+  assert.match(main, /KbUpdate\.downloadHttpsFile\(\{url: feed \+ '\/' \+ rel\.apk/);
   assert.doesNotMatch(main, /get\(rel\.apk, rel\.size\)/, 'APK must not be fetched as Base64 text');
   assert.match(main, /checkApkFile\(rel, await KbUpdate\.fileFacts\(\{ path: uri \}\)\)/);
   const java = readFileSync(new URL('../android/app/src/main/java/com/kharchabook/lite/KbUpdatePlugin.java', import.meta.url), 'utf8');

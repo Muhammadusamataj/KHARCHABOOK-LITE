@@ -47,10 +47,11 @@ const captureBoth = async name => {
 };
 
 await page.addInitScript(() => localStorage.setItem('kbtest', '1'));   // exposes window.__kbTest (e.g. Android Back)
+const moreUpdates = async () => { if (!(await page.$eval('#uMore', d => d.open))) await page.click('#uMore summary'); };
 await page.goto(`http://127.0.0.1:${port}/`); await page.waitForSelector('#hSet');
 await t('start screen when not paired', async () => { assert.match(await text(), /Not paired with a computer/); assert.match(await text(), /No registers yet/); });
 await t('settings: scanner fallback guidance, invalid QR feedback, and successful QR pairing', async () => {
-  await page.click('#hSet'); await page.waitForSelector('#uFile'); const s = (await text()).toLowerCase(); for (const k of ['computer', 'on this phone', 'software updates', 'kharchabook lite 1.']) assert.ok(s.includes(k), k);
+  await page.click('#hSet'); await page.waitForSelector('#uOnline'); const s = (await text()).toLowerCase(); for (const k of ['computer', 'on this phone', 'software updates', 'kharchabook lite 1.']) assert.ok(s.includes(k), k);
   assert.equal(await page.locator('#uPc').isDisabled(), true, 'computer update check is off until paired');
   for (const w of [360, 392]) { // pairing buttons share the full card row on phones
     await page.setViewportSize({ width: w, height: 850 }); await settle();
@@ -181,7 +182,7 @@ if (process.env.KB_ANDROID_CAPTURE_DIR) await t('capture paired screens with mat
     await capture('entry');
     await page.click('#eBack'); await page.waitForSelector('#lBack');
     await page.click('#lBack'); await page.waitForSelector('#hSet');
-    await page.click('#hSet'); await page.waitForSelector('#uPc');
+    await page.click('#hSet'); await page.waitForSelector('#uOnline');
   }
   captured = true;
 });
@@ -217,7 +218,7 @@ await t('PIN pairs only after matching codes and desktop approval', async () => 
   await page.click('#pConfirm'); await page.waitForSelector('#pConfirm', {state:'hidden'}); await upToDate();
   assert.equal((await pc('POST', '/api/lan/sync/pin-status', { id: session.id })).state, 'connected');
 });
-await t('settings: computer has no update files -> clear message, no error', async () => { await page.click('#uPc'); await page.waitForFunction(() => /no Android update files/.test(document.querySelector('#uState').textContent)); });
+await t('settings: computer has no update files -> clear message, no error', async () => { await moreUpdates(); await page.click('#uPc'); await page.waitForFunction(() => /no Android update files/.test(document.querySelector('#uState').textContent)); });
 await t('registers: grouped Plot / General with computer totals', async () => {
   await page.click('#sBack'); await page.waitForSelector('#hSet'); const s = await text(); assert.match(s, /plot registers[\s\S]*Sample Plot 883[\s\S]*3 entries on computer[\s\S]*Rs 452,500/i); assert.match(s, /general registers[\s\S]*Sample Home/i);
 });
@@ -361,16 +362,18 @@ await t('1.0.17: changes to an entry are not lost without asking; quantity 0 is 
   await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
   await offline(false); await page.click('#syncBtn'); await upToDate(); await page.click('#lBack'); await page.waitForSelector('#hSet');
 });
-await t('1.0.17: Android Back on a question answers "no", so Check GitHub never stays stuck', async () => {
+await t('1.0.17: Android Back on a question answers "no", so Check for updates never stays stuck', async () => {
   const fx = join(here, 'fixtures', 'live-feed-seq14'), b64f = n => readFileSync(join(fx, n)).toString('base64');
   await page.evaluate(files => { window.__kbTestFeedFiles = files; }, { 'kharchabook-android-updates.json': b64f('kharchabook-android-updates.json'), 'kharchabook-android-updates.json.sig': b64f('kharchabook-android-updates.json.sig') });
-  await page.click('#hSet'); await page.waitForSelector('#uFeed');
-  await page.click('#uFeed'); await page.fill('#uAddress', 'https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES'); await page.click('#uSaveFeed'); await page.waitForSelector('#uAuto'); await settle();
+  await page.click('#hSet'); await page.waitForSelector('#uOnline');
+  // Owner 2026-12-08: only "Check for updates" shows; the official address is used without setting anything, and GitHub is not named.
+  assert.equal(await page.locator('#uFeed').isVisible(), false, 'the address stays inside More update options');
+  assert.doesNotMatch(await text(), /github/i);
+  await shot('12-settings-updates'); await moreUpdates(); await shot('13-settings-updates-more'); await page.click('#uMore summary');
   await page.click('#uOnline'); await page.waitForSelector('#layer .sheet'); assert.match(await text('#layer'), /Download KharchaBook Lite 1\.0\.13\?/);
   await page.evaluate(() => window.__kbTest.back()); await settle();
   await page.waitForFunction(() => document.querySelector('#uOnline') && !document.querySelector('#uOnline').disabled);
   assert.match(await text('#uState'), /Version 1\.0\.13 is available/);
-  await page.click('#uFeed'); await page.fill('#uAddress', ''); await page.click('#uSaveFeed'); await page.waitForSelector('#uAuto'); await settle();
   await page.evaluate(() => { delete window.__kbTestFeedFiles; }); await page.click('#sBack'); await page.waitForSelector('#hSet');
 });
 await t('1.0.14 smart entry help + Paid to: description understood, Fill, unusual amount once, switch off, Paid to reaches Windows', async () => {
@@ -422,16 +425,16 @@ await t('1.0.14 automatic update check: real signed list only, Home notice, tamp
   const real = { 'kharchabook-android-updates.json': b64f('kharchabook-android-updates.json'), 'kharchabook-android-updates.json.sig': b64f('kharchabook-android-updates.json.sig') };
   const json = readFileSync(join(fx, 'kharchabook-android-updates.json'), 'utf8');
   const tampered = { ...real, 'kharchabook-android-updates.json': Buffer.from(json.replace('"1.0.13"', '"1.0.99"')).toString('base64') };
-  const setFeed = async address => { await page.click('#uFeed'); await page.fill('#uAddress', address); await page.click('#uSaveFeed'); await page.waitForSelector('#uAuto'); await settle(); };
+  const setFeed = async address => { await moreUpdates(); await page.click('#uFeed'); await page.fill('#uAddress', address); await page.click('#uSaveFeed'); await page.waitForSelector('#uOnline'); await settle(); };
   await page.evaluate(files => { window.__kbTestFeedFiles = files; }, tampered);
-  await page.click('#hSet'); await page.waitForSelector('#uAuto');
-  assert.equal(await page.isDisabled('#uAuto'), true, 'no feed -> the switch waits for one');
+  await page.click('#hSet'); await page.waitForSelector('#uOnline'); await moreUpdates();
+  assert.equal(await page.isChecked('#uAuto'), true, 'the official address is used without setting one');
   await setFeed('https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES');
   assert.equal(await page.isChecked('#uAuto'), true);
   await page.click('#sBack'); await page.waitForSelector('#hSet'); await settle();
   assert.equal(await page.locator('#hUpdate').count(), 0, 'a list that fails the signature check is ignored');
   await page.evaluate(files => { window.__kbTestFeedFiles = files; }, real);
-  await page.click('#hSet'); await page.waitForSelector('#uAuto'); await page.uncheck('#uAuto'); await page.check('#uAuto'); await settle();
+  await page.click('#hSet'); await page.waitForSelector('#uOnline'); await moreUpdates(); await page.uncheck('#uAuto'); await page.check('#uAuto'); await settle();
   await page.click('#sBack'); await page.waitForSelector('#hUpdate');
   assert.match(await text('#hUpdate'), /KharchaBook Lite 1\.0\.13 is available[\s\S]*42\.1 MiB[\s\S]*Android asks before installing/);
   await captureBoth('11-home-update-available');
@@ -439,10 +442,10 @@ await t('1.0.14 automatic update check: real signed list only, Home notice, tamp
   assert.match(await text('#layer'), /Download KharchaBook Lite 1\.0\.13\?[\s\S]*42\.1 MiB/, 'the download still asks first');
   await page.click('#layer [data-close]'); await settle();
   assert.match(await text('#uState'), /Version 1\.0\.13 is available/);
+  await page.evaluate(() => { delete window.__kbTestFeedFiles; });
   await setFeed('');
   await page.click('#sBack'); await page.waitForSelector('#hSet'); await settle();
-  assert.equal(await page.locator('#hUpdate').count(), 0, 'clearing the feed clears the notice');
-  await page.evaluate(() => { delete window.__kbTestFeedFiles; });
+  assert.equal(await page.locator('#hUpdate').count(), 0, 'changing the address clears the notice');
 });
 await t('1.0.15 receipt reading: one message, Use these fills amount/date/Paid to/bill no, read once, unreadable photo is said plainly', async () => {
   const d = new Date(Date.now() - 2 * 86400000), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0'), yyyy = String(d.getFullYear());
