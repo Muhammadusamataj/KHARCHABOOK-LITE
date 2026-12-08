@@ -5,7 +5,7 @@ import { extract as receiptSuggestions, rowsFromWords } from './core/receipt.js'
 import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
 import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED, syncMessage } from './core/sync.js';
 import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from './core/insights.js';
-import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, MANIFEST, SIGNATURE } from './core/update.js';
+import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, updateFeed as feedOf, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
 import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
 import { openDb, http, files, takePhoto, scanQr, discoverPairing, discoverLan, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
@@ -30,6 +30,7 @@ const I = {
 let store, engine, info = { version: '0', build: 0 }, route = { name: 'home' }, lastAuto = 0, previewGeneration = 0, previewObjectUrl = null;
 
 function toast(text, bad) { const t = $('#toast'); t.innerHTML = `<div class="${bad ? 'bad' : ''}">${esc(text)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => { t.innerHTML = ''; }, bad ? 5000 : 2600); }
+let updateMoreOpen = false;   // "More update options" stays open when sync redraws Settings
 let pendingAnswer = null;   // 1.0.17: a question closed with Back or by another sheet answers "no"
 const answerNo = () => { if (pendingAnswer) { const r = pendingAnswer; pendingAnswer = null; r(false); } };
 async function applyAppearance() {
@@ -41,7 +42,7 @@ async function applyAppearance() {
 function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } const l = $('#layer'); l.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; l.onclick = e => { if (e.target === l || e.target.closest('[data-close]')) closeSheet(); }; return l.firstChild; }
 function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
-const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; render(); window.scrollTo(0, 0); };
+const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; updateMoreOpen = false; render(); window.scrollTo(0, 0); };
 async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
@@ -981,7 +982,7 @@ async function Entry() {
 // ---- settings, pairing, software updates
 async function Settings() {
   const settingsRoute = route;
-  const st = await engine.state(), c = await store.counts(), updateFeed = await store.meta('github_update_feed', ''), relay = await store.meta('relay_config');
+  const st = await engine.state(), c = await store.counts(), updateFeed = await store.meta('github_update_feed', ''), feed = feedOf(updateFeed), relay = await store.meta('relay_config');
   const uiTheme = await store.meta('ui_theme') || 'system', uiDensity = await store.meta('ui_density') || 'comfortable';
   const registers = await store.ledgers(), assistOn = (await store.meta('assist_off', false)) !== true, updateAuto = (await store.meta('update_auto_off', false)) !== true;
   const syncBar = await barHtml();
@@ -999,13 +1000,15 @@ async function Settings() {
       <div class="item"><div class="m"><b>Row density</b><span>Compact fits more entries.</span></div></div>
       <div class="item"><div class="row-btns">${[['comfortable','Comfortable'],['compact','Compact']].map(([v,l]) => `<button class="btn sm" data-ui-density="${v}" ${uiDensity === v ? 'disabled' : ''}>${l}</button>`).join('')}</div></div></div></section>
     <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Software updates</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>KharchaBook Lite ${esc(info.version)}</b><span id="uState">Updates are checked for a valid KharchaBook signature before Android is asked to install them.</span></div></div>
-      <div class="item"><div class="row-btns"><button class="btn" id="uFile">Choose update file</button><button class="btn" id="uPc" ${st.paired ? '' : 'disabled'}>Check the computer</button></div></div>
-      <label class="item kb-assist-toggle" for="uAuto"><div class="m"><b>Check automatically</b><span>${updateFeed ? 'Once a day, only the small signed list is checked. Nothing downloads or installs without you.' : 'Set the GitHub feed first.'}</span></div><input type="checkbox" id="uAuto" ${updateAuto ? 'checked' : ''} ${updateFeed ? '' : 'disabled'}></label>
-      <div class="item"><div class="row-btns"><button class="btn" id="uOnline" ${updateFeed ? '' : 'disabled'}>Check GitHub</button><button class="btn" id="uFeed">${updateFeed ? 'Change GitHub feed' : 'Set GitHub feed'}</button></div></div></div></section>
+      <div class="item"><div class="row-btns"><button class="btn primary" id="uOnline">Check for updates</button></div></div>
+      <details class="item kb-more" id="uMore" ${updateMoreOpen ? 'open' : ''}><summary>More update options</summary>
+      <label class="kb-assist-toggle kb-more-row" for="uAuto"><div class="m"><b>Check automatically</b><span>Once a day, only the small signed list is checked. Nothing downloads or installs without you.</span></div><input type="checkbox" id="uAuto" ${updateAuto ? 'checked' : ''}></label>
+      <div class="row-btns kb-more-row"><button class="btn" id="uFile">Choose update file</button><button class="btn" id="uPc" ${st.paired ? '' : 'disabled'}>Check the computer</button><button class="btn" id="uFeed">Update address</button></div></details></div></section>
     <p class="small muted qp-settings-disclosure" style="margin:14px 4px">The computer keeps the main books. This phone keeps a copy for offline use and sends new entries and receipts when both are on the same Wi‑Fi. Everything sent is encrypted for your computer only.</p></div>${mobileTabs('settings', registers.length === 1 ? registers[0].id : '', registers.length > 1)}`;
   $('#sBack').onclick = () => go('home'); bindBar(); bindMobileTabs(registers);
   $$('[data-ui-theme]').forEach(b => b.onclick = async () => { await store.setMeta('ui_theme', b.dataset.uiTheme); await applyAppearance(); render(); });
   $$('[data-ui-density]').forEach(b => b.onclick = async () => { await store.setMeta('ui_density', b.dataset.uiDensity); await applyAppearance(); render(); });
+  $('#uMore').ontoggle = e => { updateMoreOpen = e.target.open; };
   $('#uAuto').onchange = async e => { await store.setMeta('update_auto_off', !e.target.checked); if (e.target.checked) autoUpdateCheck(true); };
   $('#sAssist').onchange = async e => { await store.setMeta('assist_off', !e.target.checked); toast(e.target.checked ? 'Smart entry help is on' : 'Smart entry help is off'); };
   $('#sRelay')?.addEventListener('click', () => {
@@ -1081,24 +1084,24 @@ async function Settings() {
   $('#sPin').onclick = openPin;
   const say = (t, bad) => { const el = $('#uState'); if (el) { el.textContent = t; el.style.color = bad ? 'var(--danger)' : ''; } };
   $('#uFeed').onclick = () => {
-    const form = sheet(`<h2>GitHub update feed</h2><p class="muted">Enter the software release repository address. Leave blank to disable online checks.</p><input class="input" id="uAddress" type="url" aria-label="GitHub repository address" value="${esc(updateFeed)}"><p id="uAddressError" role="status"></p><div class="row-btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="uSaveFeed">Save</button></div>`);
+    const form = sheet(`<h2>Update address</h2><p class="muted">Leave blank to use the official KharchaBook updates. Every update is still checked for the KharchaBook signature.</p><input class="input" id="uAddress" type="url" aria-label="Update address" value="${esc(updateFeed)}"><p id="uAddressError" role="status"></p><div class="row-btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="uSaveFeed">Save</button></div>`);
     $('#uSaveFeed', form).onclick = async () => {
       try {
         const address = $('#uAddress', form).value.trim();
         await store.setMeta('github_update_feed', address ? githubReleaseFeed(address) : '');
-        await store.setMeta('update_available', null); if (address) autoUpdateCheck(true);
+        await store.setMeta('update_available', null); autoUpdateCheck(true);
         closeSheet(); await render();
       } catch (e) { $('#uAddressError', form).textContent = e.message || String(e); }
     };
   };
   $('#uOnline').onclick = async () => {
     const button = $('#uOnline'); button.disabled = true;
-    const get = async (name, maxBytes) => unb64((await KbUpdate.getHttpsAsset({url: githubReleaseFeed(updateFeed) + '/' + name, maxBytes})).data);
+    const get = async (name, maxBytes) => unb64((await KbUpdate.getHttpsAsset({url: feed + '/' + name, maxBytes})).data);
     try {
-      say('Checking the signed GitHub release…');
+      say('Checking for updates…');
       const [manifest, signature] = await Promise.all([get(MANIFEST, 1000000), get(SIGNATURE, 10000)]);
       // The APK goes straight to a file natively; it never passes through memory as text.
-      await offerUpdate(manifest, signature, rel => KbUpdate.downloadHttpsFile({url: githubReleaseFeed(updateFeed) + '/' + rel.apk, name: rel.apk, maxBytes: rel.size}), say, true);
+      await offerUpdate(manifest, signature, rel => KbUpdate.downloadHttpsFile({url: feed + '/' + rel.apk, name: rel.apk, maxBytes: rel.size}), say, true);
     } catch (e) { say(e.message || String(e), true); }
     finally { button.disabled = false; }
   };
@@ -1145,7 +1148,7 @@ async function offerUpdate(manifest, sig, getApk, say, online = false) {
 }
 
 // ---- automatic update check (1.0.14). Only the small signed list is fetched, at most once a day, and only when a
-// GitHub feed is set and Settings › Check automatically is on. The list must pass the same signature, package and
+// Settings › Check automatically is on (the official address unless another is set). The list must pass the same signature, package and
 // sequence checks as a manual check. Nothing is downloaded or installed here.
 const rememberUpdate = rel => store.setMeta('update_available', rel ? { version: rel.version, version_code: rel.version_code, size: rel.size } : null);
 // Android's Back button (a named function so the screen tests can press it too).
@@ -1157,8 +1160,8 @@ async function knownUpdate() {
 let updateTry = 0;
 async function autoUpdateCheck(now = false) {
   try {
-    const feed = await store.meta('github_update_feed', '');
-    if (!feed || (await store.meta('update_auto_off', false)) === true) return;
+    const feed = feedOf(await store.meta('github_update_feed', ''));
+    if ((await store.meta('update_auto_off', false)) === true) return;
     if (!now && (Date.now() - (Date.parse(await store.meta('update_last_check', '')) || 0) < 20 * 3600e3 || Date.now() - updateTry < 30 * 60e3)) return;
     updateTry = Date.now();
     const get = async (name, maxBytes) => unb64((await KbUpdate.getHttpsAsset({ url: feed + '/' + name, maxBytes })).data);

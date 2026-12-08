@@ -462,6 +462,7 @@ input[type=search]:focus-visible,.qp-insight-period input:focus-visible,.qp-insi
 .kb-assist .btn.sm{min-height:40px}
 .qp-entry-line>.kb-assist{margin:-4px 0 10px}
 .kb-assist-toggle{cursor:pointer}
+.kb-more{display:block}.kb-more summary{cursor:pointer;color:var(--muted);font-size:13px;padding:2px 0}.kb-more-row{display:flex;align-items:center;gap:12px;margin-top:12px}.kb-more-row .m{flex:1}
 .kb-assist-toggle input{width:24px;height:24px;flex:none;accent-color:var(--accent)}
 
 /* Automatic update check (1.0.14) */
