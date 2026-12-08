@@ -236,6 +236,22 @@ button.row:hover,a.row:hover,.row.link:hover{background:var(--fill-2)}
 .toolbar select.input{width:auto;max-width:100%;flex:0 1 auto;height:32px;font-size:13px}
 .toolbar .spacer{flex:1}
 .tbl-wrap{overflow:auto}
+/* Stage search card (stagesearch.js) */
+#stageCard:empty{display:none}
+.stage-card{margin:10px 12px 12px;padding:14px 16px;display:grid;gap:10px}
+.stage-card-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.stage-card-head h3{margin:2px 0 0;font-size:17px}
+.stage-card-total{text-align:right;display:grid}
+.stage-card-total strong{font-size:20px;font-variant-numeric:tabular-nums}
+.stage-card-items{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 18px}
+.stage-card-items li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.stage-card-items b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.stage-card-parts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px}
+.stage-card-subs{display:flex;flex-wrap:wrap;gap:8px}
+.stage-card-sub{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line-2);border-radius:999px;padding:5px 12px;background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.stage-card-sub:hover,.stage-card-sub:focus-visible{border-color:currentColor}
+.stage-card-note{margin:0;font-size:12px}
+@media (max-width:640px){.stage-card{margin:8px 0}.stage-card-total{text-align:left}}
 table.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
 .tbl th{position:sticky;top:0;background:var(--surface);z-index:1;text-align:left;font-size:11.5px;font-weight:600;color:var(--text-3);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
 .tbl td{padding:0 12px;height:42px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}

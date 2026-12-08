@@ -26,8 +26,8 @@ The old folders were deleted on 2026-12-07 and **must not be recreated**: `J:\Kh
 - Commit and push finished work to GitHub; never leave work only on the PC. Branch from `main`, open a PR and merge it. Delete the branch after the merge.
 
 ## Release status
-- **Released (latest public):** Windows **2.8.6** (signed sequence 66) and Android **1.0.21** (code 121, Android sequence 22), 2026-12-08. Includes Hisaab Saathi on Windows (`windows/saathi*.py`, `static/saathi.js`).
-- Next free sequences: Windows **67**, Android **23**. Never reuse a signed sequence. Next planned: Hisaab Saathi on the phone (Android 1.0.22, test on the owner's USB phone first), then "Mere Pages".
+- **Released (latest public):** Windows **2.8.7** (signed sequence 67, 2026-12-08: stage search, Remove from stock, automatic Plot vouchers) and Android **1.0.21** (code 121, Android sequence 22). Windows 2.8.6 (sequence 66) the same day added Hisaab Saathi on Windows (`windows/saathi*.py`, `static/saathi.js`).
+- Next free sequences: Windows **68**, Android **23**. Never reuse a signed sequence. Next planned: Hisaab Saathi on the phone (Android 1.0.22, test on the owner's USB phone first), then "Mere Pages".
 - Release steps: `docs/RELEASE_RUNBOOK.md`.
 - Closed: PR #128 (superseded by the 2.8.4 Tailscale sync) and issue #12 (its test passes every release).
 - Telemetry or collecting users' data: the owner decided to **skip** it. Do not add it.

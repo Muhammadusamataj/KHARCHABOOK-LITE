@@ -615,7 +615,8 @@ def follow_expense_edit(c, lid, eid, before, after, source='desktop'):
     data = _project(c, lid)
     if any(row.get('expense_id') == eid for row in data['orders']):
         raise store.Invalid('This purchase is booked into construction stock. Correct the booking in Construction '
-                            'stock; its amount, date and quantity cannot be changed from the register.')
+                            'stock; its amount, date and quantity cannot be changed from the register. Or remove it from stock '
+                            'first (allowed while none of it is used), edit it, and add it to stock again.')
     rows = [row for row in data['work'] if row.get('expense_id') == eid]
     closed = _completion(data)
     changed = []
@@ -1035,6 +1036,8 @@ def preview(c, lid, payload):
         return _work_correction(data, payload)
     if payload.get('kind') == 'correct_issue':
         return _issue_correction(data, payload)
+    if payload.get('kind') == 'unlink_purchase':
+        return _unlink_purchase(data, payload)
     if payload.get('kind') == 'transfer':
         _destination(c, lid, payload)
     row = _issue(data, payload, {'id': '', 'kind': payload.get('kind'), 'date': _date(payload)})
@@ -1192,6 +1195,50 @@ def _work_correction(data, payload):
         raise store.Invalid('Change the item, quantity, type or stage before saving a correction.')
     details = {'original': original, 'corrected': corrected}
     token = hashlib.sha256(json.dumps([date, reason, details], sort_keys=True).encode()).hexdigest()
+    return {**details, 'confirmation': token}
+
+
+def _unlink_purchase(data, payload):
+    """Take a register entry back out of Construction Stock, so a wrong entry can then be deleted.
+
+    Only while nothing it brought in has been used: no issue, waste, return, transfer, count loss or
+    reservation takes from its deliveries. Its booking, deliveries and stage lines are removed; the
+    History row keeps every removed row."""
+    eid = _text(payload, 'expense_id', 40)
+    reason = _text(payload, 'note', 300)
+    if not eid or not reason:
+        raise store.Invalid('Choose the register entry and enter the reason.')
+    orders = [row for row in data['orders'] if row.get('expense_id') == eid]
+    work = [row for row in data['work'] if row.get('expense_id') == eid]
+    if not orders and not work:
+        raise store.Invalid('This register entry is not in Construction Stock.')
+    order_ids = {row['id'] for row in orders}
+    receipts = [row for row in data['movements'] if row['kind'] == 'receive'
+                and (row.get('order_id') in order_ids or (row.get('expense_id') == eid and not row.get('order_id')))]
+    receipt_ids = {row['id'] for row in receipts}
+    for row in data['movements']:
+        if row['id'] in receipt_ids:
+            continue
+        if (any(part['receipt_id'] in receipt_ids for part in row.get('parts', ()))
+                or row.get('reserved_receipt') in receipt_ids or row.get('origin_receipt_id') in receipt_ids
+                or row.get('order_id') in order_ids):
+            where = ' › '.join(filter(None, (row.get('stage'), row.get('substage')))) or row['kind']
+            raise store.Invalid(f'{row.get("item") or "Stock"} from this purchase is already used ({where}, '
+                                f'{row.get("quantity", "")} {row.get("unit", "")} on {row["date"]}). '
+                                'Correct or remove that use first.')
+    after = {**data, 'orders': [r for r in data['orders'] if r['id'] not in order_ids],
+             'work': [r for r in data['work'] if r.get('expense_id') != eid],
+             'movements': [r for r in data['movements'] if r['id'] not in receipt_ids]}
+    balances, _ = _availability(after)
+    _lots(after)
+    completion = _completion(data)
+    if any(completion.get(_stage_key(row), {}).get('kind') == 'stage_complete' for row in work):
+        raise store.Invalid('Reopen the completed stage before removing its cost.')
+    stock = {_stock_key(r): _material_fields(r) for r in orders + receipts if r.get('item') and r.get('unit')}
+    details = {'expense_id': eid, 'orders': orders, 'receipts': receipts, 'work': work,
+               'stock_after': [{**fields, 'available': str(balances.get(key, Decimal(0)))}
+                               for key, fields in sorted(stock.items())]}
+    token = hashlib.sha256(json.dumps([_date(payload), reason, details], sort_keys=True).encode()).hexdigest()
     return {**details, 'confirmation': token}
 
 
@@ -1452,6 +1499,18 @@ def record(c, lid, payload, source='desktop'):
         corrected['correction_id'] = operation
         data['work'][data['work'].index(original)] = corrected
         event.update(correction)
+    elif kind == 'unlink_purchase':
+        removal = _unlink_purchase(data, payload)
+        if payload.get('confirmed_removal') != removal.pop('confirmation'):
+            raise store.Invalid('Preview and confirm the removal before saving.')
+        ids = {'orders': [r['id'] for r in removal['orders']], 'movements': [r['id'] for r in removal['receipts']],
+               'work': [r['id'] for r in removal['work']]}
+        for name in ('movements', 'work', 'orders'):     # deliveries first: they point at their booking
+            if ids[name]:
+                c.execute(f'DELETE FROM construction_{name} WHERE ledger_id=? AND id IN (SELECT value FROM json_each(?))',
+                          (lid, json.dumps(ids[name])))
+        data = _project(c, lid)
+        event.update(removal)
     elif kind == 'link_order_purchase':
         order = next((r for r in data['orders'] if r['id'] == payload.get('order_id')), None)
         purchase, links = _source_purchase(c, lid, payload)

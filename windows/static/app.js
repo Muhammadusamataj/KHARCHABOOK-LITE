@@ -547,6 +547,7 @@ async function viewLedger(r){
       <input class="input qk-a money" id="qkAmt" inputmode="decimal" placeholder="Amount" aria-label="Amount">
       <button class="btn primary sm" aria-label="Add entry">Add</button>
     </form>
+    <div id="stageCard"></div>
     <div class="tbl-wrap"><table class="tbl" id="tbl">
       <thead><tr><th>Date</th>${plot ? '<th>Voucher</th>' : ''}<th>Description</th><th>Category</th>${plot ? '<th class="r">Qty</th>' : ''}<th class="r">Amount</th><th class="r">Balance</th><th class="acts"><span class="sr">Actions</span></th></tr></thead>
       <tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
@@ -692,8 +693,16 @@ function bindQuick(){
   q('qkVch')?.addEventListener('input', () => { voucherTouched = true; });
   getMeta(L.id).then(m => {
     if (!plot || voucherTouched || !isCurrentQuickEntry()) return;
-    if (!q('qkVch').value && m.last?.voucher && m.last.date === q('qkDate').value) q('qkVch').value = m.last.voucher;
+    // A week's entries share one date and voucher: same date as the last entry -> its voucher; a new date -> the next number.
+    if (!q('qkVch').value) q('qkVch').value = (m.last?.voucher && m.last.date === q('qkDate').value) ? m.last.voucher : (m.next_voucher || '');
   }).catch(() => {});
+  q('qkDate')?.addEventListener('change', () => {   // a new date picks its voucher again, unless one was typed
+    if (!plot || voucherTouched) return;
+    getMeta(L.id).then(m => {
+      if (voucherTouched || !isCurrentQuickEntry()) return;
+      q('qkVch').value = (m.last?.voucher && m.last.date === q('qkDate').value) ? m.last.voucher : (m.next_voucher || '');
+    }).catch(() => {});
+  });
   const picker = attachCatPicker(q('qkCat'), () => L.id, () => { catTouched = true; (plot ? q('qkQty') : q('qkAmt')).focus(); });
   attachAC(q('qkDesc'), qq => suggestionsFor(L.id, qq), it => {
     if (!catTouched) q('qkCat').value = it.category || '';
@@ -873,6 +882,7 @@ function paintTable(){
   const last = all.find(row => row.id === lastId)?.running ?? +l.opening;
   $('#tfoot').innerHTML = rows.length ? `<tr><td colspan="${plot ? 5 : 3}">${filtered ? `Filtered total · ${nf.format(all.length)} of ${nf.format(S.items.length)} entries` : 'Total'} <button type="button" class="btn plain sm foot-sel" data-action="select-all" title="Select every amount ${filtered ? 'shown by this filter' : 'in this register'} (Ctrl+A)">Select all</button></td><td class="r money">${nf.format(sub)}</td><td class="r money">${nf.format(last)}</td><td></td></tr>` : '';
   const hiddenMatches = f.q && (f.from || f.to || f.added) ? S.items.filter(searchMatcher(f.q)).length - all.length : 0;
+  K.paintStageCard?.();   // stagesearch.js: a stage or sub-stage name shows that stage's materials and cost
   $('#count').textContent = filtered ? `${nf.format(all.length)} of ${nf.format(S.items.length)} entries · ${money(sub)}` : `${nf.format(S.items.length)} entries`;
   if (f.from || f.to || f.added){
     const active = [f.from && `from ${fdate(f.from)}`, f.to && `to ${fdate(f.to)}`, f.added && ADDED_LABELS[f.added]].filter(Boolean);
@@ -930,7 +940,7 @@ function inlineEdit(td){
         if (!result){ done = false; inp.focus(); return; }
         Object.assign(item, upd);
         if (f === 'category'){ const fresh = (await api('ledger/' + encodeURIComponent(S.led.id))).items.find(x => x.id === item.id); if (fresh) Object.assign(item, fresh); } if (f === 'date'){ const d = await api('ledger/' + encodeURIComponent(S.led.id)); S.items = d.items; } invalidate(S.led.id); toast({text:'Saved'}); }
-      catch(e){ toast({text: e.message, err:true}); }
+      catch(e){ linkedErrorToast(e, item); }
     }
     paintTable(); paintStrip(); loadLedgers().catch(() => {});
     const ntr = $(`tr[data-id="${CSS.escape(item.id)}"]`);
@@ -946,6 +956,13 @@ function inlineEdit(td){
   inp.addEventListener('blur', () => setTimeout(() => finish(true), 0));
 }
 
+/* A Plot purchase in Construction Stock refuses delete and amount/date/quantity edits; the error toast
+   then offers "Remove from stock" (construction_stock.js), allowed while none of that stock is used. */
+function linkedErrorToast(error, item, after){
+  const linked = item?.ledger_id && /construction stock|construction costing/i.test(error.message || '') && K.openUnlinkPurchase && !K.info.remote;
+  toast({text: error.message, err:true, ...(linked ? {action: 'Remove from stock', duration: 9000,
+    onAction: () => K.openUnlinkPurchase(item.ledger_id, item.id, item, () => { invalidate(item.ledger_id); after ? after() : refreshView(); })} : {})});
+}
 /* Keep the existing Undo window before committing a single expense deletion. */
 function deleteItem(id, item = itemById(id)){
   const ledgerId = item?.ledger_id;
@@ -976,7 +993,7 @@ function deleteItem(id, item = itemById(id)){
       await api('expense/' + encodeURIComponent(id), {method:'DELETE', keepalive: true});
     } catch(error){
       restoreVisibleRow();
-      toast({text: error.message, err:true});
+      linkedErrorToast(error, item);
       return;
     } finally { S.pending.delete(id); }
     invalidate(ledgerId);
@@ -1422,8 +1439,10 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
       if (!edit && plot){ if (m.vouchers[0]) chips.push([m.vouchers[0], 'Same voucher']); chips.push([m.next_voucher, 'Next voucher']); }
       chipsList.innerHTML = chips.length ? chips.map(([vv, lab]) => `<button type="button" class="chip" data-vch="${esc(vv)}">${esc(lab)} · ${esc(vv)}</button>`).join('') : '';
       chipsList.style.display = chips.length ? '' : 'none';
-      if (!edit && plot && !voucherTouched && !voucher.value && m.last?.voucher && m.last.date === F('exDate').value){
-        voucher.value = m.last.voucher;
+      // A week's entries share one date and voucher: same date as the last entry -> its voucher; a new date -> the next number.
+      const suggested = m.last?.voucher && m.last.date === F('exDate').value ? m.last.voucher : m.next_voucher;
+      if (!edit && plot && !voucherTouched && !voucher.value && suggested){
+        voucher.value = suggested;
         automaticVoucher = {value: voucher.value};
       }
     } catch(e){}
@@ -1435,6 +1454,17 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
     loadSupplierPicker();
   };
   setLedger();
+  F('exDate').addEventListener('change', async () => {   // a new date picks its voucher again, unless one was typed
+    if (edit || voucherTouched || (voucher.value && voucher.value !== automaticVoucher?.value)) return;
+    const L = findLedger(lid);
+    if (L?.type !== 'plot') return;
+    try {
+      const m = await getMeta(lid);
+      if (!sheet.isConnected || voucherTouched) return;
+      const suggested = m.last?.voucher && m.last.date === F('exDate').value ? m.last.voucher : m.next_voucher;
+      if (suggested){ voucher.value = suggested; automaticVoucher = {value: suggested}; }
+    } catch(e){}
+  });
   F('exChips').addEventListener('click', e => {
     const chip = e.target.closest('[data-vch]');
     if (!chip) return;
@@ -1889,7 +1919,7 @@ async function saveExpense(body, id, opts = {}){
     S.highlight = newId;
     await refreshView(opts);
     return newId || id || true;
-  } catch(e){ toast({text: e.message, err:true}); return false; }
+  } catch(e){ id ? linkedErrorToast(e, {...body, id}) : toast({text: e.message, err:true}); return false; }
 }
 async function refreshView(opts = {}){
   const r = route();

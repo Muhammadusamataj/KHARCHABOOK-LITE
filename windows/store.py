@@ -652,7 +652,7 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if stage_linked and construction_stock.booked_expense(c,before['ledger_id'],eid) and (
      discount!=before.get('discount') or basis!=before.get('rate_basis')
      or any(x[k]!=before[k] for k in ('date','qty','unit','rate','amount'))):
-  raise Invalid('This purchase is booked into construction stock. Correct the booking in Construction stock; its amount, date and quantity cannot be changed from the register.')
+  raise Invalid('This purchase is booked into construction stock. Correct the booking in Construction stock; its amount, date and quantity cannot be changed from the register. Or remove it from stock first (allowed while none of it is used), edit it, and add it to stock again.')
  if stage_linked and (x['ledger_id']!=before['ledger_id'] or x['direction']!=before['direction']
      or bool(data.get('plot_acquisition',before['plot_acquisition']))!=before['plot_acquisition']):
   raise Invalid('This expense supplies a construction stage cost, so it cannot be moved to another register, changed to income or marked as plot purchase. Its amount, date and quantity can be edited.')
@@ -677,7 +677,7 @@ def delete_expense(c,eid,source='desktop',batch=None):
  if not before:return False
  import construction_stock
  if construction_stock.protects_expense(c,before['ledger_id'],eid):
-  raise Invalid('This expense is linked to construction stock or stage costing and cannot be deleted directly.')
+  raise Invalid('This expense is linked to construction stock or stage costing and cannot be deleted directly. Remove it from stock first (allowed while none of it is used), then delete it.')
  reason=_expense_link_reason(c,eid)
  if reason=='bill payment':
   # Keep the books in step: compensate the original settlement journal and
@@ -1115,7 +1115,7 @@ def delete_selection(c,lid,ids):
  if len(items)!=len(wanted):raise Invalid('Some entries no longer belong to this register. Refresh the selection.')
  import construction_stock
  if any(construction_stock.protects_expense(c,lid,eid) for eid in wanted):
-  raise Invalid('Deselect expenses linked to construction before deleting the selection.')
+  raise Invalid('Deselect expenses linked to construction before deleting the selection. Delete a linked entry on its own to remove it from stock first.')
  import attachments
  counts=attachments.counts(c)
  for x in items:x['receipt_count']=counts.get(x['id'],0)

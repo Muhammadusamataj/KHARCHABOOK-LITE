@@ -1,3 +1,11 @@
+## 2.8.7 (sequence 67) - Stage search: what each stage used and cost
+
+- Plot registers: type a stage or sub-stage name in the search box (for example **raft**, **lean** or **foundation**) and a card shows what that stage used and what it cost: each material with its quantity (steel also in tons), the total, and the split into stock issued, direct material, labour, transport and services. Typing the main stage (foundation) adds up all its sub-stages and lists each one with its cost; press a sub-stage to open just that one. The figures come from Construction Stock; nothing is saved by searching. The entries list below works as before.
+- A wrong Plot purchase that is in Construction Stock can now be removed: when Delete (or an amount, date or quantity edit) is refused, the message offers **Remove from stock**. It shows what leaves stock and the stock after, needs a reason (kept in History), and is refused if any of that purchase was already used in a stage. Then the entry can be deleted or edited as usual.
+- Plot vouchers fill themselves: the same date as your last entry keeps its voucher, so a week's entries entered together share one; a new date gets the next number (V12 then V13), counted over every voucher in the register. You can always change it.
+- A cleaner look: green accent, white cards on a light grey page and stronger headings (colours and weights only; layout, compact mode and the phone layout are unchanged; light and dark themes).
+- No data-format change (data format 14).
+
 ## 2.8.6 (sequence 66) - Hisaab Saathi, cleaner screens, faster saves (with Android 1.0.21)
 
 - New on Plot registers: **Hisaab Saathi**. Tell it in plain Roman Urdu or English what came to site, what was used on which stage and whom you paid. It shows a draft line by line, asks when something is unclear (for example 8.5 kg or 8.5 ton, which purchase a delivery belongs to), and saves only when you press "Theek hai, save karo". If the books changed after the preview, it asks you to look again before saving.

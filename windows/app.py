@@ -20,7 +20,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.8.6'
+VERSION='2.8.7'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -381,9 +381,10 @@ def meta(c,lid=None):
   r=c.execute('SELECT date,voucher,category FROM expenses WHERE ledger_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1',(lid,)).fetchone()
   last=dict(r) if r else None
   vouchers=[r['voucher'] for r in c.execute("SELECT voucher FROM expenses WHERE ledger_id=? AND voucher<>'' GROUP BY voucher ORDER BY max(created_at) DESC,max(rowid) DESC LIMIT 12",(lid,))]
+ every=[r[0] for r in c.execute("SELECT DISTINCT voucher FROM expenses WHERE ledger_id=? AND voucher<>''",(lid,))] if lid else []
  recent=store.recent_categories(c,lid) if lid else []
  return {'scope':scope,'categories':cats,'tree':tree,'recent_categories':recent,'suggestions':store.suggestions(c,None,600),'last':last,'vouchers':vouchers,
-         'next_voucher':sync.skip_reserved(c,lid,next_voucher(vouchers)),'reserved_vouchers':sync.reserved_summary(c,lid),'keywords':tidy.keyword_lists(scope),'prefs':store.get_prefs(c)}
+         'next_voucher':sync.skip_reserved(c,lid,next_voucher(every or vouchers)),'reserved_vouchers':sync.reserved_summary(c,lid),'keywords':tidy.keyword_lists(scope),'prefs':store.get_prefs(c)}
 
 def prefs(c):
  try:return store.get_prefs(c)
