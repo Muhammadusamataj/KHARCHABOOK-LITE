@@ -1,3 +1,11 @@
+## 2.8.10 (sequence 70) - Hide amounts, and the demo opens in the same window
+
+- **Hide amounts** in the sidebar: every amount shows as dots while the app keeps working, so names, dates and descriptions can still be read and entries added. **Show amounts** asks for your PIN (the same wait after wrong tries as unlocking).
+- Settings > Privacy & Demo > **Hide amounts when KharchaBook opens**: the amounts are hidden every time the app starts. This can only be switched off after the amounts are shown with the PIN.
+- While the amounts are hidden, PDF/Excel exports, printing, statements and the backup download are refused, so amounts cannot leave the app in a file. Receipt photos are shown as they are.
+- **Show demo** now opens the demo in the same window. In 2.8.8 the demo window could open behind the locked window, so only the PIN screen was seen. **End demo** comes back to your PIN screen.
+- **Lock** (Ctrl+L) still hides the whole app. The PIN does not encrypt the data file. No data-format change (data format 14).
+
 ## 2.8.9 (sequence 69) - Hisaab Saathi fixes what is already saved
 
 - Tell **Hisaab Saathi** what is wrong in plain words and it fixes the saved stock and stage lines:
