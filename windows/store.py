@@ -357,22 +357,38 @@ def migrate_v12(c):
             " digest TEXT NOT NULL, result TEXT NOT NULL)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_bank_recon_operations_subject ON bank_recon_operations(subject_id)")
 
-LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
-LEGACY_ROW_DIGESTS={'plot883': '9da377735eb81f6db4f7482b7baf53026bce86885ad9f929e00df274ac91552e', 'home2026': '95e1551fa118c7dfdc9557d75ce91b85d79396ef7163a48c58d2ef1c669d87ee'}
-
-def _legacy_digest(value):
- return hashlib.sha256(repr(value).encode()).hexdigest()
-
-def untouched_legacy_seed(c):
- ids=[r[0] for r in c.execute('SELECT id FROM ledgers')]
- if sorted(ids)!=['home2026','plot883']:return False
- for lid,expected in LEGACY_REGISTER_DIGESTS.items():
-  r=c.execute('SELECT name,type,address,opening FROM ledgers WHERE id=?',(lid,)).fetchone()
-  if _legacy_digest(tuple(r))!=expected:return False
-  got=sorted((x['date'],x['voucher'] or '',x['description'],x['amount'],x['category'],float(x['qty'] or 1)) for x in c.execute('SELECT * FROM expenses WHERE ledger_id=?',(lid,)))
-  if _legacy_digest(got)!=LEGACY_ROW_DIGESTS[lid]:return False
- return True
-
+LEGACY_REGISTER_DIGESTS={'plot883': 'a4fa097eb46e6a401b7e16704085e36cac3d9789e533cd3fa3c6238959a41a76', 'home2026': '0c62d987f186fba08c76f37d978477a62940265fe9dfc3089964e849065a673f'}
+
+LEGACY_ROW_DIGESTS={'plot883': '9da377735eb81f6db4f7482b7baf53026bce86885ad9f929e00df274ac91552e', 'home2026': '95e1551fa118c7dfdc9557d75ce91b85d79396ef7163a48c58d2ef1c669d87ee'}
+
+
+
+def _legacy_digest(value):
+
+ return hashlib.sha256(repr(value).encode()).hexdigest()
+
+
+
+def untouched_legacy_seed(c):
+
+ ids=[r[0] for r in c.execute('SELECT id FROM ledgers')]
+
+ if sorted(ids)!=['home2026','plot883']:return False
+
+ for lid,expected in LEGACY_REGISTER_DIGESTS.items():
+
+  r=c.execute('SELECT name,type,address,opening FROM ledgers WHERE id=?',(lid,)).fetchone()
+
+  if _legacy_digest(tuple(r))!=expected:return False
+
+  got=sorted((x['date'],x['voucher'] or '',x['description'],x['amount'],x['category'],float(x['qty'] or 1)) for x in c.execute('SELECT * FROM expenses WHERE ledger_id=?',(lid,)))
+
+  if _legacy_digest(got)!=LEGACY_ROW_DIGESTS[lid]:return False
+
+ return True
+
+
+
 def integrity(db):
  c=connect(db)
  try:
@@ -652,7 +668,7 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if stage_linked and construction_stock.booked_expense(c,before['ledger_id'],eid) and (
      discount!=before.get('discount') or basis!=before.get('rate_basis')
      or any(x[k]!=before[k] for k in ('date','qty','unit','rate','amount'))):
-  raise Invalid('This purchase is booked into construction stock. Correct the booking in Construction stock; its amount, date and quantity cannot be changed from the register.')
+  raise Invalid('This purchase is booked into construction stock. Correct the booking in Construction stock; its amount, date and quantity cannot be changed from the register. Or remove it from stock first (allowed while none of it is used), edit it, and add it to stock again.')
  if stage_linked and (x['ledger_id']!=before['ledger_id'] or x['direction']!=before['direction']
      or bool(data.get('plot_acquisition',before['plot_acquisition']))!=before['plot_acquisition']):
   raise Invalid('This expense supplies a construction stage cost, so it cannot be moved to another register, changed to income or marked as plot purchase. Its amount, date and quantity can be edited.')
@@ -677,7 +693,7 @@ def delete_expense(c,eid,source='desktop',batch=None):
  if not before:return False
  import construction_stock
  if construction_stock.protects_expense(c,before['ledger_id'],eid):
-  raise Invalid('This expense is linked to construction stock or stage costing and cannot be deleted directly.')
+  raise Invalid('This expense is linked to construction stock or stage costing and cannot be deleted directly. Remove it from stock first (allowed while none of it is used), then delete it.')
  reason=_expense_link_reason(c,eid)
  if reason=='bill payment':
   # Keep the books in step: compensate the original settlement journal and
@@ -920,14 +936,22 @@ def history_list(c,ledger_id=None,limit=200,before_id=None):
 # ---------------------------------------------------------------------------
 # sample data (only ever on request, always flagged)
 # ---------------------------------------------------------------------------
-def load_sample(c,source='desktop'):
- if get_ledger(c,'sample-plot'):return
- add_ledger(c,{'name':'Sample · Plot No. 101','type':'plot','address':'Example project — not real data','opening':150000},source,lid='sample-plot',is_sample=1)
- add_ledger(c,{'name':'Sample · Home Expenses','type':'general','address':'Example household — not real data','opening':0},source,lid='sample-home',is_sample=1)
- for lid,desc,amount in (('sample-plot','Example gravel',1200),('sample-home','Example groceries',500)):
-  add_expense(c,{'ledger_id':lid,'date':datetime.date.today().isoformat(),'description':desc,'amount':amount},source,record=False)
-
-
+def load_sample(c,source='desktop'):
+
+ if get_ledger(c,'sample-plot'):return
+
+ add_ledger(c,{'name':'Sample · Plot No. 101','type':'plot','address':'Example project — not real data','opening':150000},source,lid='sample-plot',is_sample=1)
+
+ add_ledger(c,{'name':'Sample · Home Expenses','type':'general','address':'Example household — not real data','opening':0},source,lid='sample-home',is_sample=1)
+
+ for lid,desc,amount in (('sample-plot','Example gravel',1200),('sample-home','Example groceries',500)):
+
+  add_expense(c,{'ledger_id':lid,'date':datetime.date.today().isoformat(),'description':desc,'amount':amount},source,record=False)
+
+
+
+
+
 def remove_samples(c,source='desktop'):
  n=0
  for r in c.execute('SELECT id FROM ledgers WHERE is_sample>0').fetchall():
@@ -1115,7 +1139,7 @@ def delete_selection(c,lid,ids):
  if len(items)!=len(wanted):raise Invalid('Some entries no longer belong to this register. Refresh the selection.')
  import construction_stock
  if any(construction_stock.protects_expense(c,lid,eid) for eid in wanted):
-  raise Invalid('Deselect expenses linked to construction before deleting the selection.')
+  raise Invalid('Deselect expenses linked to construction before deleting the selection. Delete a linked entry on its own to remove it from stock first.')
  import attachments
  counts=attachments.counts(c)
  for x in items:x['receipt_count']=counts.get(x['id'],0)

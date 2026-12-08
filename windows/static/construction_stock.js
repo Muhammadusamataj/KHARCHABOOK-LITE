@@ -1247,4 +1247,50 @@
       }
     };
   };
+  /* Take a register entry back out of Construction Stock (only while none of it is used), so a wrong
+     entry can then be deleted. Opened from the register when Delete is refused for a linked entry. */
+  K.openUnlinkPurchase = async (lid, eid, entry, done) => {
+    const qty = (q, unit) => `${K.nf.format(Number(q))} ${esc(unit || '')}`;
+    const sheet = openSheet(`<form class="sheet" role="dialog" aria-label="Remove from stock">
+      <div class="sheet-head"><h2>Remove from stock</h2><button class="btn" type="button" data-close>Close</button></div>
+      <div class="sheet-body"><p><b>${esc(entry?.description || 'This entry')}</b>${entry ? ` · ${money(entry.amount)}` : ''}</p>
+        <div data-unlink-preview role="status"><p class="faint">Checking…</p></div>
+        <label class="field">Reason<input class="input" name="note" maxlength="300" required placeholder="For example: entered twice, wrong purchase"></label></div>
+      <div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" disabled>Remove from stock</button></div></form>`);
+    const form = sheet.querySelector('form') || sheet;
+    const box = form.querySelector('[data-unlink-preview]'), save = form.querySelector('.btn.primary'), note = form.querySelector('[name=note]');
+    const payload = () => ({kind: 'unlink_purchase', expense_id: eid, date: K.defaultDate(), note: note.value.trim()});
+    let preview = null;
+    const check = async () => {
+      if (!note.value.trim()){ save.disabled = true; return; }
+      try {
+        preview = await api('construction-stock/preview?ledger=' + encodeURIComponent(lid), {method: 'POST', body: JSON.stringify(payload())});
+        save.disabled = false;
+      } catch (e){ preview = null; save.disabled = true; box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+    };
+    try {
+      preview = await api('construction-stock/preview?ledger=' + encodeURIComponent(lid), {method: 'POST', body: JSON.stringify({...payload(), note: 'check'})});
+      const lines = [...preview.receipts.map(r => `Delivery ${qty(r.quantity, r.unit)} ${esc(r.item)} (${K.fdate(r.date)}) leaves stock`),
+                     ...preview.orders.filter(o => !preview.receipts.some(r => r.order_id === o.id)).map(o => `Booking ${qty(o.quantity, o.unit)} ${esc(o.item)} is removed`),
+                     ...preview.work.map(w => `Stage cost ${esc(w.item)} · ${esc(w.stage)} › ${esc(w.substage)} · ${money(w.cost)} is removed`)];
+      box.innerHTML = `<ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>` +
+        (preview.stock_after.length ? `<p>Stock after: ${preview.stock_after.map(s => `${esc(s.item)} ${qty(s.available, s.unit)}`).join(', ')}</p>` : '') +
+        '<p class="faint">The register entry itself stays; delete it afterwards if it is wrong. History keeps what was removed.</p>';
+      preview = null;
+    } catch (e){ box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    note.addEventListener('input', () => { preview = null; save.disabled = !note.value.trim(); });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      save.disabled = true;
+      try {
+        if (!preview) await check();
+        if (!preview) return;
+        await api('construction-stock?ledger=' + encodeURIComponent(lid), {method: 'POST',
+          body: JSON.stringify({...payload(), operation: operation(), confirmed_removal: preview.confirmation})});
+        K.closeSheet(true);
+        toast({text: 'Removed from stock', sub: 'You can delete the entry now'});
+        done && done();
+      } catch (e){ toast({text: e.message, err: true}); save.disabled = false; }
+    });
+  };
 })();

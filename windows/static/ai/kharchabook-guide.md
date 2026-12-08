@@ -41,7 +41,7 @@ Open the register and add an expense. The form has these fields:
 - Expense head (category), and Qty and unit, for example 100 bags or 2 ton.
 - Rate.
 - Paid from (cash or bank) and Paid to (the supplier or person).
-- Voucher (bill number), and an optional discount and note.
+- Voucher (bill number), and an optional discount and note. On a Plot the voucher is filled for you: the same date as your last entry keeps its voucher (a week's entries entered together share one), a new date gets the next number (V12 then V13). You can change it.
 
 You can attach a photo or PDF of the bill. Smart help suggests the head and other fields while you type; nothing is saved until you press Save.
 
@@ -123,6 +123,10 @@ Keywords: schedule, milestone, diary, site photo, progress, timeline, kaam kab, 
 - A plot register can keep milestones with target dates, a site diary and site photos.
 - These are not money entries. The handover PDF can include the timeline.
 
+## What a stage used and cost (stage search)
+Keywords: raft, lean, foundation, stage cost, stage ka kharcha, kitna material laga, sub-stage, search stage
+In a Plot register, type a stage or sub-stage name in the search box, for example raft, lean or foundation. A card shows each material used there with its quantity, the total cost, and the split into stock issued, direct material, labour, transport and services. Typing the main stage (foundation) adds up all its sub-stages and lists each one; press a sub-stage to see only that one. The figures come from Construction Stock; searching saves nothing.
+
 ## Hisaab Saathi (talk about a Plot)
 Keywords: hisaab saathi, baat karo, bori aayi, lagi, laga, raft, lean, mistri ko diye, labour, kya missing hai, stock kitna bacha
 Open a Plot register and press Hisaab Saathi. Write what happened in your own words, for example "130 bori cement aayi, 60 lean pe lagi" or "raft ki labour 1 lakh 20 hazar di".
@@ -192,6 +196,7 @@ Keywords: undo, delete, galti, ghalat, galat, mistake, wrong entry, recently del
 - Every change is kept in History (Project Tools › Change History) and can usually be undone.
 - A deleted entry goes to Recently Deleted on the left, where you can restore it.
 - To fix a wrong posting in the accounts, use Journal Corrections. It keeps the original.
+- A Plot purchase that is in Construction Stock cannot be deleted, and its amount, date and quantity cannot be edited from the register. When you try, the message offers Remove from stock: it takes that purchase out of stock (only while none of it has been used), with a reason kept in History. Then edit or delete the entry, and add it to stock again if needed.
 
 ## Needs Attention and Tidy up
 Keywords: needs attention, attention, warning, check, tidy, tidy up, duplicate, duplicated, missing, clean
