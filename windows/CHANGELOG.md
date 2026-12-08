@@ -1,3 +1,10 @@
+## 2.8.12 (sequence 72) - Software Updates in plain words
+
+- Settings > Software Updates now says **Updates from: KharchaBook official updates (signed)** instead of showing a web address.
+- The folder and web-address choices moved into a closed **Advanced** section (for updating a PC without internet, for example from a USB drive). **Use Official** there switches back to the official updates.
+- A new installation is set to the official updates from the start, so **Check for Updates** works without setting anything. Your current setting is kept.
+- Every update must still carry the KharchaBook publisher signature. No data-format change (data format 14).
+
 ## 2.8.11 (sequence 71) - Books Assistant answers in your language
 
 - The Plot button **Hisaab Saathi** is now called **Books Assistant**, like the rest of the app.

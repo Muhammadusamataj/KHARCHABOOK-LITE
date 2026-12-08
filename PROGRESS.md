@@ -2,6 +2,10 @@
 
 Owner asked for a single clean folder. `J:\KharchaBook` now holds `source` (the only checkout of `main`), `DevTools`, `Release` (2.8.5 / 1.0.20 files, hashes verified) and `Backups` (newest backup only). The old work folders, archives and duplicate checkouts were deleted. On GitHub, branches with a PR or already merged were deleted. PR #137 merged the unreleased Windows 2.8.6 / Android 1.0.21 work into `main` (full check_all: 131 PASS, 0 FAIL). Status and rules for every agent: [AGENTS.md](AGENTS.md).
 
+## Windows 2.8.12 released - 2026-12-09 (Windows sequence 72; Android 1.0.21 carried)
+
+Owner asked 2026-12-08 whether Check for Updates must show that updates come from GitHub: no. Software Updates now says "KharchaBook official updates (signed)", the address sits under a closed Advanced fold, and a new install starts with the official address. Setup `c1bfbc55…9c70b727`. Checks 131/0; packaged smoke PASS; Sandbox 2.8.11 -> 2.8.12 PASS; verify_public_release PASS. The phone side (only "Check for updates", PR #154) ships with Android 1.0.22 after the USB-phone test; Google Play (planned) will drop in-app self-update.
+
 ## Windows 2.8.11 released - 2026-12-08 (Windows sequence 71; Android 1.0.21 carried)
 
 Owner request 2026-12-08: the Plot button had an Urdu name in an English app ("ajeeb lgta hai adhi chezei roman urdu mn"). The button is now **Books Assistant**; it answers in Roman Urdu when the owner writes Roman Urdu and in English when the owner writes English, with English sentences understood offline too. A full Roman Urdu / English toggle for the whole app stays a later, separate job (only when every screen is translated). Setup `67a17dfc…bee430e`. Checks 142 passed / 1 skipped (the update gate re-ran PASS after the version bump); Sandbox 2.8.10 -> 2.8.11 PASS. Next: Hisaab Saathi on the phone (1.0.22).
