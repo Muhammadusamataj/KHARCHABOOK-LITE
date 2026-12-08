@@ -1,3 +1,11 @@
+## 2.8.8 (sequence 68) - PIN lock and Demo mode
+
+- New in Settings > **Privacy & Demo**: set a PIN (4 to 12 digits) and the app can be locked. A locked app shows only the PIN screen: no amounts, registers or reports until the PIN is entered. **Lock** in the sidebar (or Ctrl+L) locks it at once; after 5 wrong tries it waits a little longer each time.
+- **Show demo**: opens a separate demo book with made-up plots and entries in its own window, so you can show someone how the app works. Your real books are locked while the demo runs, and the demo cannot open, back up, restore or change your real files. **End demo** closes the demo window; your books open again with your PIN.
+- Forgot the PIN: unlock with **Windows Hello** (fingerprint, face or Windows PIN) where the PC has it, or with the **recovery code** shown once when you set the PIN (write it down or print it). Then set a new PIN.
+- The PIN hides your books inside the app; it does not encrypt the data file on disk.
+- Phone: Android 1.0.21 stays current (no change). No data-format change (data format 14).
+
 ## 2.8.7 (sequence 67) - Stage search: what each stage used and cost
 
 - Plot registers: type a stage or sub-stage name in the search box (for example **raft**, **lean** or **foundation**) and a card shows what that stage used and what it cost: each material with its quantity (steel also in tons), the total, and the split into stock issued, direct material, labour, transport and services. Typing the main stage (foundation) adds up all its sub-stages and lists each one with its cost; press a sub-stage to open just that one. The figures come from Construction Stock; nothing is saved by searching. The entries list below works as before.
