@@ -169,6 +169,60 @@ class PinTests(unittest.TestCase):
         self.assertFalse(p.status()['demo'])
 
 
+class HideAmountsTests(unittest.TestCase):
+    def test_needs_a_pin(self):
+        p, _, _ = make()
+        self.assertFalse(p.amounts_hidden())
+        with self.assertRaises(privacy.Invalid):
+            p.hide_amounts()
+        with self.assertRaises(privacy.Invalid):
+            p.set_hide_on_open(True)
+
+    def test_hide_and_show_with_the_pin(self):
+        p, _, _ = make()
+        p.set_pin('4826')
+        self.assertFalse(p.amounts_hidden())
+        p.hide_amounts()
+        self.assertTrue(p.amounts_hidden() and p.status()['amounts_hidden'])
+        self.assertFalse(p.show_amounts('0000'))
+        self.assertTrue(p.amounts_hidden())
+        self.assertTrue(p.show_amounts('4826'))
+        self.assertFalse(p.amounts_hidden())
+
+    def test_wrong_pins_count_toward_the_wait(self):
+        p, _, _ = make()
+        p.set_pin('4826'); p.hide_amounts()
+        for _ in range(privacy.FREE_TRIES):
+            p.show_amounts('0000')
+        with self.assertRaises(privacy.Invalid):
+            p.show_amounts('4826')
+        self.assertTrue(p.amounts_hidden())
+
+    def test_hidden_when_the_app_opens(self):
+        p, st, clock = make()
+        p.set_pin('4826')
+        p.set_hide_on_open(True)
+        self.assertFalse(p.amounts_hidden())         # this run: unchanged until hidden
+        again = privacy.Privacy(st.load, st.update, clock=clock)   # next start
+        self.assertTrue(again.amounts_hidden())
+        self.assertTrue(again.status()['hide_on_open'])
+        with self.assertRaises(privacy.Invalid):     # a visitor can't switch it off while hidden
+            again.set_hide_on_open(False)
+        self.assertTrue(again.show_amounts('4826'))
+        again.set_hide_on_open(False)
+        self.assertFalse(privacy.Privacy(st.load, st.update, clock=clock).amounts_hidden())
+
+    def test_unlock_shows_amounts_and_remove_pin_clears(self):
+        p, st, clock = make()
+        p.set_pin('4826'); p.hide_amounts(); p.lock()
+        self.assertTrue(p.unlock('4826'))
+        self.assertFalse(p.amounts_hidden())
+        p.set_hide_on_open(True); p.hide_amounts()
+        p.remove_pin('4826')
+        self.assertFalse(p.amounts_hidden())
+        self.assertFalse(privacy.Privacy(st.load, st.update, clock=clock).amounts_hidden())
+
+
 class DemoSeedTests(unittest.TestCase):
     def test_seed(self):
         with tempfile.TemporaryDirectory() as d:

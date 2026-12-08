@@ -252,11 +252,13 @@ On the phone:
 - **Hisab** shows totals.
 
 ## PIN lock and demo
-Keywords: pin, lock, password, demo, dikhana, kisi ko dikhana, hide, chupana, chhupana, privacy, forgot pin, recovery code, windows hello
+Keywords: pin, lock, password, demo, dikhana, kisi ko dikhana, hide, hide amounts, amount chupana, raqam chhupana, chupana, chhupana, privacy, forgot pin, recovery code, windows hello
 Settings › Privacy & Demo:
-- **Show demo** opens KharchaBook on a sample book in a new window and locks your window. Your own books are never opened in the demo, and the sample is new each time.
+- **Hide amounts** (in the sidebar) keeps KharchaBook working but shows every amount as •••••. **Show amounts** asks for your PIN. While amounts are hidden, saving or printing a PDF or Excel file waits until they are shown.
+- **Hide amounts when KharchaBook opens**: every start begins with the amounts hidden. It can only be changed while the amounts are shown.
+- **Show demo** shows KharchaBook on a sample book in the same window. Your own books are never opened in the demo, and the sample is new each time.
+- **End demo** (at the bottom of the demo) brings the window back to the PIN screen; your PIN opens your books.
 - **Lock** (Ctrl+L) covers the window until your PIN is entered.
-- To leave the demo, enter your PIN in your own KharchaBook window. That closes the demo.
 
 If you forget the PIN, choose **Forgot PIN?** on the lock screen. Then use Windows Hello or the recovery code you saw when you made the PIN.
 

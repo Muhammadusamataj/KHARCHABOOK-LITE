@@ -887,3 +887,6 @@ html.kb-demo .side-status{display:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .kb-demo-bar{background:#3a2e0c;color:#ffe3a3;border-color:#6b5414}}
 :root[data-theme="dark"] .kb-demo-bar{background:#3a2e0c;color:#ffe3a3;border-color:#6b5414}
 @media (max-width:640px){.kb-demo-text{display:none}.kb-demo-bar{bottom:calc(84px + env(safe-area-inset-bottom))}.kb-lock-card{padding:26px 18px}}
+
+/* Hide amounts (privacy.js): typed figures in amount fields show as dots too; the text itself is masked by script. */
+html.kb-hide-amounts input.money, html.kb-hide-amounts input[inputmode="decimal"]{-webkit-text-security:disc}
