@@ -49,6 +49,10 @@ async function run() {
     console.log('PASS general category create, disable and unused removal');
 
     await settings('updates');
+    // Owner 2026-12-08: the update address sits in a closed Advanced fold and GitHub is not named on the page.
+    assert.equal(await el('#upUrl').isVisible(), false);
+    assert(!/github/i.test(await el('#view').innerText()));
+    await el('#upAdvanced > summary').click();
     await el('#upUrl').click();
     await el('#nmIn').fill('https://updates.invalid');
     await page.keyboard.press('Escape');
