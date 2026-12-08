@@ -1,3 +1,10 @@
+## 2.8.11 (sequence 71) - Books Assistant answers in your language
+
+- The Plot button **Hisaab Saathi** is now called **Books Assistant**, like the rest of the app.
+- Write in Roman Urdu and it answers in Roman Urdu, as before. Write in English ("376 bags of cement used on raft", "gera was on compaction, not lean", "check my entries") and the replies, questions, draft lines, the "What is missing" list and its buttons come in English. Write Roman Urdu again and it switches back.
+- English sentences are understood without the cloud AI too: "bought 500 bags cement at 1450", "paid the mason 25,000 for raft", "steel on raft was 8372 kg, not 8382", "contract with Baber for excavation, total 500000".
+- Your saved entries are never translated. A draft is saved exactly as you last saw it. No data-format change (data format 14).
+
 ## 2.8.10 (sequence 70) - Hide amounts, and the demo opens in the same window
 
 - **Hide amounts** in the sidebar: every amount shows as dots while the app keeps working, so names, dates and descriptions can still be read and entries added. **Show amounts** asks for your PIN (the same wait after wrong tries as unlocking).
