@@ -266,7 +266,7 @@ async function updateGate(page) {
   const appVersion = (await api('info')).data.version;
   await page.goto(base + '/?view=settings&section=updates');
   const saveFeed = async url => {
-    await page.locator('#upUrl').click(); await page.locator('#nmIn').fill(url);
+    if (!(await page.locator('#upAdvanced').evaluate(d => d.open))) await page.locator('#upAdvanced > summary').click(); await page.locator('#upUrl').click(); await page.locator('#nmIn').fill(url);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
   };
   await saveFeed(sourceFeed);
@@ -333,7 +333,7 @@ async function run() {
     }
     if (process.env.QP_UPTODATE_ONLY === '1') {
       await page.goto(base + '/?view=settings&section=updates');
-      await page.locator('#upUrl').click(); await page.locator('#nmIn').fill(sourceFeed);
+      if (!(await page.locator('#upAdvanced').evaluate(d => d.open))) await page.locator('#upAdvanced > summary').click(); await page.locator('#upUrl').click(); await page.locator('#nmIn').fill(sourceFeed);
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       const check = page.waitForResponse(r => r.url().includes('/api/updates/check') && r.request().method() === 'POST');
       await page.locator('#upCheck').click(); assert((await check).ok());

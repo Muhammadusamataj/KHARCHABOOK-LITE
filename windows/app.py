@@ -234,8 +234,12 @@ def phone_ai(act,b):
 SYNC.ai=phone_ai
 import atexit;atexit.register(CHAT.engine.stop)
 
+# The official signed releases. A real install starts with them, so Check for Updates works without setting anything;
+# test and demo copies (KHARCHABOOK_HOME) keep no address, so they never reach the internet on their own.
+OFFICIAL_UPDATES='https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES'
 def update_cfg():
- u={'source':'folder','folder':None,'url':'','channel':'stable','auto_check':True,'auto_download':True,'check_interval':86400,'install_mode':'prompt','last_sequence':0,**(load_settings().get('updates') or {})}
+ start={'source':'folder','url':''} if os.environ.get('KHARCHABOOK_HOME') else {'source':'https','url':OFFICIAL_UPDATES}
+ u={**start,'folder':None,'channel':'stable','auto_check':True,'auto_download':True,'check_interval':86400,'install_mode':'prompt','last_sequence':0,**(load_settings().get('updates') or {})}
  return u
 
 def setup():
@@ -1231,7 +1235,7 @@ class Handler(BaseHTTPRequestHandler):
   return {'version':VERSION,'previous':pv if pv and pv!=VERSION else None,
            'can_rollback':bool(FROZEN and os.name=='nt' and pv and pv!=VERSION and not incompatible),
            'rollback_incompatible':incompatible,'rollback_needs':needs,
-          'install_dir':str(INSTALL_DIR),'pre_update_backups':ups,'config':{k:cfg[k] for k in('source','folder','url','channel','auto_check','auto_download','check_interval','install_mode')},
+          'install_dir':str(INSTALL_DIR),'pre_update_backups':ups,'config':{**{k:cfg[k] for k in('source','folder','url','channel','auto_check','auto_download','check_interval','install_mode')},'official':official_updates(cfg)},
           'status':{k:UPD[k] for k in('state','error','release','progress','checked_at')},'can_install':bool(FROZEN and os.name=='nt'),
           'schema':store.SCHEMA_VERSION}
 
@@ -2331,6 +2335,7 @@ class Handler(BaseHTTPRequestHandler):
     mode=d['install_mode']
     if mode not in('prompt','auto','off'):raise store.Invalid('Unknown install mode.')
     cfg['install_mode']=mode
+   if d.get('official'):d={**d,'source':'https','url':OFFICIAL_UPDATES}
    if 'source' in d:
     if d['source'] not in('folder','https'):raise store.Invalid('Unknown update source.')
     cfg['source']=d['source']
@@ -2647,6 +2652,10 @@ def read_update_result():
  if rc is None and (time.time()-UPDATE_PENDING.stat().st_mtime)<120:return None
  ok=VERSION==pend_.get('to')
  return {'ok':ok,'from':pend_.get('from'),'to':pend_.get('to'),'code':rc,'safety':pend_.get('safety')}
+def official_updates(cfg):
+ if cfg.get('source')!='https' or not cfg.get('url'):return False
+ try:return updates.https_feed(cfg['url'])==updates.https_feed(OFFICIAL_UPDATES)
+ except updates.UpdateError:return False
 def clear_update_result():
  for f in(UPDATE_PENDING,UPDATE_RESULT):f.unlink(missing_ok=True)
 

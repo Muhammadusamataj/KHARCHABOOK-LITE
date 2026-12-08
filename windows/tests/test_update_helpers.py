@@ -173,6 +173,33 @@ class Helpers(unittest.TestCase):
         self.assertEqual(started, 'NEW exe')
 
 
+class OfficialSource(unittest.TestCase):
+    """Owner 2026-12-08: Settings shows "KharchaBook official updates (signed)"; the address sits under Advanced."""
+    def setUp(self):
+        from test_backend import Env
+        self.e = Env('upd-official'); self.addCleanup(self.e.close); self.app = self.e.app
+
+    def test_a_real_install_starts_with_the_official_address_and_a_test_home_with_none(self):
+        app = self.app
+        self.assertEqual(app.update_cfg()['source'], 'folder', 'a KHARCHABOOK_HOME copy never reaches the internet by itself')
+        home = os.environ.pop('KHARCHABOOK_HOME', None)
+        try: cfg = app.update_cfg()
+        finally:
+            if home is not None: os.environ['KHARCHABOOK_HOME'] = home
+        self.assertEqual((cfg['source'], cfg['url']), ('https', app.OFFICIAL_UPDATES))
+        self.assertTrue(app.official_updates(cfg))
+        self.assertTrue(app.official_updates({'source': 'https', 'url': app.OFFICIAL_UPDATES + '/releases/latest/download/'}))
+        self.assertFalse(app.official_updates({'source': 'https', 'url': 'https://example.com/feed'}))
+        self.assertFalse(app.official_updates({'source': 'folder', 'url': app.OFFICIAL_UPDATES}))
+
+    def test_use_official_sets_the_official_address_and_the_screen_is_told(self):
+        s, d, _ = self.e.put('/api/updates/config', {'source': 'https', 'url': 'https://example.com/feed'})
+        self.assertEqual(s, 200); self.assertFalse(d['config']['official'])
+        s, d, _ = self.e.put('/api/updates/config', {'official': True})
+        self.assertEqual(s, 200)
+        self.assertEqual((d['config']['source'], d['config']['url'], d['config']['official']), ('https', self.app.OFFICIAL_UPDATES, True))
+
+
 class BackgroundUpdater(unittest.TestCase):
     """H8 with the real check, signature, download and SHA-256 code; only the signing key is a test key."""
     def setUp(self):

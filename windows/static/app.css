@@ -890,3 +890,4 @@ html.kb-demo .side-status{display:none}
 
 /* Hide amounts (privacy.js): typed figures in amount fields show as dots too; the text itself is masked by script. */
 html.kb-hide-amounts input.money, html.kb-hide-amounts input[inputmode="decimal"]{-webkit-text-security:disc}
+details.up-advanced{margin-top:14px}details.up-advanced>summary{font-size:13px;color:var(--text-2);padding:4px 2px}
