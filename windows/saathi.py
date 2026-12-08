@@ -16,6 +16,7 @@ Rules:
     as preview lines the owner confirms; a purchase marked pending/balance is booked as not yet delivered.
 """
 import datetime
+import difflib
 import hashlib
 import itertools
 import json
@@ -27,6 +28,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 import construction_stock as cs
 import kb_schedule
+import project_file
 import store
 import saathi_words as W
 
@@ -272,9 +274,9 @@ def _stage_of(intent, pairs):
     return None
 
 
-def _ask_stage(pairs, text):
+def _ask_stage(pairs, text, field='substage'):
     common = [p for p in pairs if p[0] in ('Foundation', 'Grey Structure', 'Finishing')]
-    return Ask('substage', text, [(sub, f'{s}|{sub}') for s, sub in common[:24]])
+    return Ask(field, text, [(sub, f'{s}|{sub}') for s, sub in common[:24]])
 
 
 def _ask_item(text):
@@ -661,8 +663,382 @@ def row_link(run, intent, state):
     return title, lines, []
 
 
+# ---------------------------------------------------------------- corrections of what is already saved (2026-12-08)
+# The owner says what is wrong in plain words ("10 kg steel asal mein binding wire thi", "gera lean ki bajaye
+# compaction pe thi", "raft pe steel 8372 kg laga tha"). Saathi finds the saved line, asks when more than one fits,
+# and uses the same engine corrections as the Stock screen (correct_work, correct_issue, unlink_purchase): each one
+# keeps the original in History with the owner's words as the reason.
+REF = re.compile(r'(?:work|issue|expense):[A-Za-z0-9-]{1,40}')
+STOP = (W.NOT_A_NAME | W.WAS | W.NOT | W.CORRECT | W.INSTEAD | W.MOVE |
+        {'for', 'the', 'of', 'and', 'kharcha', 'kharchay', 'stage', 'line', 'nov', 'dec', 'oct'})
+
+
+def _keywords(text, stages=()):
+    out = []
+    for w in re.findall(r'[a-z]+', str(text or '').casefold()):
+        if len(w) < 3 or w in STOP or W.stage_for(w, stages) or w in W.MONTHS or w in W.UNIT_WORDS:
+            continue
+        if any(w in words for words, _ in W.STAGE_WORDS):
+            continue
+        out.append(w)
+    return out
+
+
+def _like(keywords, text):
+    """How many of the owner's words appear in a saved description ('bowser' ~ 'BOUZER')."""
+    words = re.findall(r'[a-z]+', str(text or '').casefold())
+    hits = 0
+    for k in keywords:
+        if any(k == w or (len(k) >= 4 and (w.startswith(k) or k.startswith(w) and len(w) >= 4))
+               or (len(k) >= 5 and difflib.SequenceMatcher(None, k, w).ratio() >= 0.65) for w in words):
+            hits += 1
+    return hits
+
+
+def _expenses(c, lid):
+    return {r['id']: dict(r) for r in c.execute(
+        "SELECT id,date,voucher,description,amount,qty,unit,category,subcategory FROM expenses "
+        "WHERE ledger_id=? AND direction='expense'", (lid,))}
+
+
+def saved_lines(c, lid, state):
+    """Every stage line (direct, labour, service, transport and stock issued) and every register entry not yet in
+    Construction stock, in one list Saathi can choose from."""
+    entries = _expenses(c, lid)
+    out = []
+    for w in state['work']:
+        e = entries.get(w.get('expense_id')) or {}
+        out.append({'ref': 'work:' + w['id'], 'source': 'work', 'row': w, 'kind': w['kind'], 'item': w.get('item'),
+                    'unit': w.get('unit'), 'quantity': w.get('quantity'), 'stage': w.get('stage'),
+                    'substage': w.get('substage'), 'date': w['date'], 'cost': w.get('cost'),
+                    'text': e.get('description') or w.get('item') or '', 'entry': e})
+    for m in state['movements']:
+        if m['kind'] == 'issue':
+            out.append({'ref': 'issue:' + m['id'], 'source': 'issue', 'row': m, 'kind': 'issue', 'item': m.get('item'),
+                        'unit': m.get('unit'), 'quantity': m.get('quantity'), 'stage': m.get('stage'),
+                        'substage': m.get('substage'), 'date': m['date'], 'cost': m.get('cost'),
+                        'text': m.get('item') or '', 'entry': {}})
+    linked = _linked_ids(c, lid)
+    acquisitions = store.acquisition_ids(c)
+    for e in entries.values():
+        if e['id'] in linked or e['id'] in acquisitions or not e['amount']:
+            continue
+        out.append({'ref': 'expense:' + e['id'], 'source': 'expense', 'row': e, 'kind': None,
+                    'item': item_of(f"{e['description']} {e['subcategory'] or ''}"), 'unit': None, 'quantity': None,
+                    'stage': None, 'substage': None, 'date': e['date'], 'cost': e['amount'], 'text': e['description'],
+                    'entry': e})
+    return out
+
+
+def _line_label(line):
+    q = ''
+    if line['quantity'] not in (None, '') and line['unit']:
+        q = ' ' + qty(_d(line['quantity']), line['unit'])
+    where = f" — {line['substage']}" if line['substage'] else ' — kisi stage par nahi'
+    what = line['item'] or line['text']
+    text = f", ‘{line['text']}’" if line['text'] and line['text'] != line['item'] else ''
+    money = f", {rs(line['cost'])}" if line['cost'] is not None else ''
+    return f"{what}{q}{where} ({day(line['date'])}{text}{money})"[:160]
+
+
+def _pick(intent, lines, question):
+    """The one saved line this row is about: the owner's earlier choice, the only match, or a question."""
+    chosen = intent.get('target')
+    if chosen:
+        line = next((l for l in lines if l['ref'] == chosen), None)
+        if line:
+            return line
+        intent.pop('target', None)
+    if len(lines) == 1:
+        return lines[0]
+    if not lines:
+        return None
+    raise Ask('target', question, [(_line_label(l), l['ref']) for l in lines[:8]])
+
+
+def _same_qty(line, q):
+    return q is None or (line['quantity'] not in (None, '') and _d(line['quantity']) == q)
+
+
+def _reason(run, intent):
+    return f"Hisaab Saathi: {intent.get('words') or ''}".strip()[:300]
+
+
+def _filters(intent, lines, *, item=None, substage=None):
+    """Narrow by what the owner said: item, stage, quantity, date. A filter that would leave nothing is skipped."""
+    item = item if item is not None else intent.get('item')
+    steps = []
+    if item:
+        steps.append(lambda l: l['item'] == item)
+    if substage:
+        steps.append(lambda l: l['substage'] == substage)
+    q = _d(intent.get('quantity'))
+    if q:
+        unit = W.norm_unit(intent.get('unit')) or W.DEFAULT_UNIT.get(item or '')
+        want = _stock_qty(item, q, unit)[0] if item and unit else q
+        steps.append(lambda l: _same_qty(l, want) or _same_qty(l, q))
+    if intent.get('date'):
+        steps.append(lambda l: l['date'] == intent['date'] or (l['entry'] or {}).get('date') == intent['date'])
+    for keep in steps:
+        narrower = [l for l in lines if keep(l)]
+        if narrower:
+            lines = narrower
+    return lines
+
+
+def _correct_work(run, line, reason, **change):
+    w = line['row']
+    payload = {'kind': 'correct_work', 'work_id': w['id'], 'work_kind': change.get('kind', w['kind']),
+               'stage': change.get('stage', w.get('stage')), 'substage': change.get('substage', w.get('substage')),
+               'item': change.get('item', w.get('item')), 'date': run.today.isoformat(), 'note': reason}
+    if w.get('quantity') not in (None, ''):
+        payload.update(quantity=str(change.get('quantity', w['quantity'])), unit=w.get('unit'))
+        if w.get('specification'):
+            payload['specification'] = w['specification']
+    preview = cs.preview(run.c, run.lid, payload)
+    run._op({**payload, 'confirmed_correction': preview['confirmation']})
+
+
+def _correct_issue(run, line, quantity, reason):
+    payload = {'kind': 'correct_issue', 'issue_id': line['row']['id'], 'quantity': str(quantity),
+               'date': run.today.isoformat(), 'note': reason}
+    preview = cs.preview(run.c, run.lid, payload)
+    run._op({**payload, 'confirmed_correction': preview['confirmation']})
+    return preview
+
+
+def row_rename(run, intent, state, pairs):
+    """'10 kg steel asal mein binding wire thi': a stage line saved under the wrong item."""
+    new = W.norm_item(intent.get('new_item')) or (str(intent.get('new_item') or '').strip()[:60] or None)
+    old = intent.get('item')
+    if not new:
+        raise Ask('new_item', 'Sahi item kya hai?', [(n, n) for n in W.STOCK_ITEMS], kind='text')
+    lines = [l for l in saved_lines(run.c, run.lid, state) if l['source'] in ('work', 'issue')]
+    chosen = [l for l in lines if l['ref'] == intent.get('target')]
+    if chosen:
+        old = chosen[0]['item']
+    found = chosen or ([l for l in lines if l['item'] == old] if old else [])
+    if old and not found and any(l['item'] == new for l in lines):
+        old, new = new, old    # "binding wire ko steel likha tha"
+        found = [l for l in lines if l['item'] == old]
+    if not old or not found:
+        raise Ask('item', f'Kis cheez ko {new} hona chahiye tha? (Jo galat naam se darj hai.)', kind='text')
+    if not chosen:
+        found = _filters(intent, found, item=old, substage=intent.get('substage'))
+    line = _pick(intent, found, f'{old} ki kaunsi line asal mein {new} thi?')
+    if line['source'] == 'issue':
+        raise store.Invalid(f'{old} {line["substage"]} par stock se laga tha. Stock wali cheez ka naam yahan se nahi '
+                            'badalta: pehle yeh istemal theek karein (miqdaar 0), phir sahi item stock mein laayein.')
+    _correct_work(run, line, _reason(run, intent), item=new)
+    title = f'{old} → {new}: {line["substage"]}' + (f' {qty(_d(line["quantity"]), line["unit"])}' if line['quantity'] else '')
+    lines_out = [f'{line["substage"]} par yeh line ab {new} ke naam se darj hogi.'
+                 + (f' Kharcha wahi rahega ({rs(line["cost"])}).' if line['cost'] is not None else ''),
+                 'Purani line History mein mehfooz rahegi.']
+    return title, lines_out, []
+
+
+def _move_kind(e):
+    cat = (e.get('category') or '').casefold()
+    return 'labour' if cat in ('labour', 'salary') else 'transport' if cat == 'transport' else 'service'
+
+
+def _moveable(intent, lines, pairs):
+    """The saved lines the owner's words point at. An entry's own name counts most ('spreading charges'); words
+    that are also stage names break ties ('Compaction Test' over 'Soil test' for 'compaction test')."""
+    if intent.get('substage'):
+        lines = [l for l in lines if l['substage'] == intent['substage']]
+    lines = [l for l in lines if not (l['source'] == 'issue' and not _d(l['quantity']))]   # corrected to 0 earlier
+    if intent.get('item'):
+        lines = [l for l in lines if l['item'] == intent['item']]
+    words = _keywords(intent.get('words'), pairs)
+    every = [w for w in re.findall(r'[a-z]+', str(intent.get('words') or '').casefold()) if len(w) >= 4 and w not in STOP]
+    if words or not intent.get('item'):
+        scored = [(_like(words, l['text']) * 10 + _like(every, l['text']), l) for l in lines]
+        best = max((s for s, _ in scored), default=0)
+        if best or not intent.get('item'):
+            lines = [l for s, l in scored if s and s == best]
+    return _filters(intent, lines, item=intent.get('item') or '', substage=intent.get('substage'))
+
+
+def row_move(run, intent, state, pairs):
+    """'gera lean ki bajaye compaction pe thi' / 'water bowser compaction ka tha': a cost on the wrong stage, or not
+    on any stage yet."""
+    to = (intent.get('to_stage'), intent.get('to_substage'))
+    if not to[1]:
+        raise _ask_stage(pairs, 'Kis stage par honi chahiye?', field='to_substage')
+    if not to[0]:
+        to = W.stage_for(to[1], pairs) or (None, to[1])
+        if not to[0]:
+            raise _ask_stage(pairs, f'“{to[1]}” kaunsi stage hai?', field='to_substage')
+    every = saved_lines(run.c, run.lid, state)
+    # the line the owner already chose (a ready fix from the gaps list, or an answer), else a search
+    lines = ([l for l in every if l['ref'] == intent.get('target') and l['substage'] != to[1]]
+             or _moveable(intent, [l for l in every if l['substage'] != to[1]], pairs))
+    if not lines:
+        what = intent.get('item') or 'Ye cheez'
+        raise store.Invalid(f'{what} ki koi line nahi mili' + (f' ({intent["substage"]} par)' if intent.get('substage') else '')
+                            + '. Entry ka naam ya tareekh bhi likh dein.')
+    line = _pick(intent, lines, f'Kaunsi line {to[1]} par jani hai?')
+    reason = _reason(run, intent)
+    q = _d(intent.get('quantity'))
+    if line['source'] == 'work':
+        if q and not _same_qty(line, _stock_qty(line['item'], q, W.norm_unit(intent.get('unit')) or line['unit'])[0]):
+            raise store.Invalid('Seedhi stage wali line poori hi doosri stage par jati hai. Miqdaar ke baghair likhein.')
+        _correct_work(run, line, reason, stage=to[0], substage=to[1])
+        moved = f"{_line_label(line).split(' — ')[0]} {line['substage']} se {to[1]} par."
+    elif line['source'] == 'issue':
+        have = _d(line['quantity'])
+        unit = line['unit']
+        q = _stock_qty(line['item'], q, W.norm_unit(intent.get('unit')) or unit)[0] if q else have
+        if q > have:
+            raise store.Invalid(f'{line["substage"]} par sirf {qty(have, unit)} {line["item"]} laga hai.')
+        _correct_issue(run, line, have - q, reason)
+        m = line['row']
+        run.issue(m['item'], q, unit, m.get('specification', ''), to[0], to[1], m['date'])
+        moved = f'{line["item"]} {qty(q, unit)} {line["substage"]} se {to[1]} par (usi tareekh {day(m["date"])}).'
+    else:
+        e = line['entry']
+        amount = expense_quantity(e) if line['item'] else None
+        if line['item'] and amount and amount[1] and (e.get('category') or '').casefold() == 'material':
+            sq, sunit = _stock_qty(line['item'], *amount)
+            run._op({'kind': 'direct', 'expense_id': e['id'], 'date': e['date'], 'item': line['item'], 'unit': sunit,
+                     'quantity': str(sq), 'stage': to[0], 'substage': to[1]})
+        else:
+            rows = [{'kind': _move_kind(e), 'expense_id': e['id'], 'stage': to[0], 'substage': to[1]}]
+            preview = cs.preview(run.c, run.lid, {'kind': 'link_stage_batch', 'rows': rows})
+            run._op({'kind': 'link_stage_batch', 'date': run.today.isoformat(), 'rows': rows,
+                     'confirmed_batch': preview['confirmation']})
+        moved = f"‘{e['description']}’ ({rs(e['amount'])}) ab {to[1]} ke kharche mein."
+    name = line['text'] if line['source'] == 'expense' else (line['item'] or line['text'])
+    title = f'{name}: {line["substage"] or "koi stage nahi"} → {to[1]}'
+    return title, [moved, 'Stage ki cost isi hisaab se badlegi. Purani line History mein rahegi.'], []
+
+
+def row_fix_qty(run, intent, state, pairs):
+    """'raft pe steel 8372 kg laga tha': the quantity saved on a stage is wrong."""
+    item = intent.get('item')
+    if not item:
+        raise _ask_item('Kis cheez ki miqdaar theek karni hai?')
+    q = _d(intent.get('quantity'))
+    if not q or q < 0:
+        raise Ask('quantity', f'Sahi miqdaar kitni hai?', kind='number')
+    unit = _unit(intent)
+    lines = [l for l in saved_lines(run.c, run.lid, state) if l['source'] in ('work', 'issue') and l['item'] == item
+             and l['quantity'] not in (None, '')]
+    if intent.get('substage'):
+        lines = [l for l in lines if l['substage'] == intent['substage']]
+    if not lines:
+        raise store.Invalid(f'{item} ki koi line nahi mili' + (f' {intent["substage"]} par' if intent.get('substage') else '') + '.')
+    old = _d(intent.get('old_quantity'))
+    if old:
+        same = [l for l in lines if _same_qty(l, _stock_qty(item, old, unit)[0])]
+        lines = same or lines
+    if not intent.get('substage') and len({l['substage'] for l in lines}) > 1:
+        raise _ask_stage([(l['stage'], l['substage']) for l in lines], f'{item} kis stage par?')
+    line = _pick(intent, lines, f'{item} ki kaunsi line theek karni hai?')
+    want, sunit = _stock_qty(item, q, unit)
+    if sunit != line['unit']:
+        raise Ask('unit', f'{line["substage"]} par {item} {line["unit"]} mein darj hai. Sahi miqdaar {line["unit"]} mein likhein.',
+                  [(line['unit'], line['unit'] + '!')])
+    have = _d(line['quantity'])
+    if want == have:
+        return f'{item} {line["substage"]}: {qty(have, sunit)}', [f'Pehle se {qty(have, sunit)} darj hai. Kuch nahi badla.'], []
+    reason = _reason(run, intent)
+    if line['source'] == 'issue':
+        _correct_issue(run, line, want, reason)
+        note = 'Stock mein farq wapas ya kam hoga; cost FIFO se dobara.'
+    else:
+        _correct_work(run, line, reason, quantity=format(want.normalize(), 'f'))
+        note = 'Kharcha wahi rahega (register ki entry nahi badalti).'
+    title = f'{item} {line["substage"]}: {qty(have, sunit)} → {qty(want, sunit)}'
+    return title, [f'{line["substage"]} par {item} ab {qty(want, sunit)} darj hoga.', note], []
+
+
+def row_unstock(run, intent, state, pairs):
+    """'2 nov wali bricks entry stock se nikalo (aur delete karo)': a wrong purchase out of stock."""
+    entries = _expenses(run.c, run.lid)
+    linked = {}
+    for o in state['orders']:
+        if o.get('expense_id') in entries:
+            linked.setdefault(o['expense_id'], o)
+    for w in state['work']:
+        if w.get('expense_id') in entries and w['kind'] == 'direct':
+            linked.setdefault(w['expense_id'], w)
+    lines = []
+    for eid, r in linked.items():
+        e = entries[eid]
+        lines.append({'ref': 'expense:' + eid, 'source': 'expense', 'row': e, 'entry': e, 'item': r.get('item'),
+                      'unit': r.get('unit'), 'quantity': r.get('quantity'), 'stage': r.get('stage'),
+                      'substage': r.get('substage'), 'date': e['date'], 'cost': e['amount'], 'text': e['description']})
+    if intent.get('amount'):
+        lines = [l for l in lines if l['cost'] == intent['amount']] or lines
+    lines = _filters(intent, lines)
+    if intent.get('item'):
+        lines = [l for l in lines if l['item'] == intent['item']]
+    if not lines:
+        raise store.Invalid('Stock mein aisi koi kharidari nahi mili. Item, tareekh ya raqam likh dein.')
+    line = _pick(intent, sorted(lines, key=lambda l: l['date']), 'Kaunsi kharidari stock se nikalni hai?')
+    e = line['entry']
+    reason = _reason(run, intent)
+    preview = cs.preview(run.c, run.lid, {'kind': 'unlink_purchase', 'expense_id': e['id'], 'note': reason,
+                                          'date': run.today.isoformat()})
+    run._op({'kind': 'unlink_purchase', 'expense_id': e['id'], 'note': reason, 'date': run.today.isoformat(),
+             'confirmed_removal': preview['confirmation']})
+    out = [f"‘{e['description']}’ ({day(e['date'])}, {rs(e['amount'])}) stock se nikal jayegi."]
+    for s in preview['stock_after']:
+        out.append(f"Is ke baad stock: {s['item']} {qty(_d(s['available']), s['unit'])}.")
+    if intent.get('delete'):
+        store.delete_expense(run.c, e['id'], run.source)
+        run.steps.append(['delete', {'expense_id': e['id']}])
+        out.append('Register se bhi delete hogi (Recently Deleted mein wapas mil sakti hai).')
+    title = f"Stock se nikalo{' aur delete' if intent.get('delete') else ''}: {e['description']}"
+    return title, out, []
+
+
+PAYMENT_WORDS = re.compile(r'\b(?:payment|paymnt|qist|kist|installment|advance|1st|2nd|3rd|first|second|theka|theke|contract)\b', re.I)
+
+
+def row_contract(run, intent, state, pairs):
+    """'Baber ka theka excavation aur backfilling 5 lakh': a contractor agreement, with the payments already made."""
+    who = (intent.get('who') or '').strip()[:120]
+    if not who:
+        raise Ask('who', 'Theka kis ka hai? (Thekedar ka naam)', kind='text')
+    amount = intent.get('amount')
+    if not amount or amount <= 0:
+        raise Ask('amount', f'{who} ka theka kul kitne ka hai?', kind='number')
+    phase = (intent.get('phase') or intent.get('substage') or 'Construction').strip()[:120]
+    current = project_file.commitments(run.c, run.lid)
+    mine = next((x for x in current['items'] if x['vendor'].casefold() == who.casefold()
+                 and x['phase'].casefold() == phase.casefold()), None)
+    taken = {eid for x in current['items'] if x is not mine for eid in x['payments']}
+    name = who.casefold()
+    paid = {eid: 'payment' for eid in (mine or {}).get('payments', {})}
+    for e in current['expenses']:
+        if e['id'] in taken or e['direction'] != 'expense':
+            continue
+        if re.search(rf'\b{re.escape(name)}\b', (e['description'] or '').casefold()):
+            paid.setdefault(e['id'], 'advance' if 'advance' in e['description'].casefold() else 'payment')
+    data = {'vendor': who, 'phase': phase, 'agreed': int(amount), 'certified': mine['certified'] if mine else None,
+            'adjustment': mine['adjustment'] if mine else 0, 'payments': paid}
+    if mine:
+        data['id'] = mine['id']
+    after = project_file.save_commitment(run.c, run.lid, data, run.source)
+    run.steps.append(['contract', {'vendor': who, 'phase': phase, 'agreed': int(amount)}])
+    item = next(x for x in after['items'] if x['vendor'] == who and x['phase'] == phase)
+    names = {e['id']: e for e in after['expenses']}
+    out = [f'Theka: {who} — {phase}, kul {rs(int(amount))}.']
+    for eid in item['payments']:
+        e = names.get(eid)
+        if e:
+            out.append(f"Payment: ‘{e['description']}’ {rs(e['amount'])} ({day(e['date'])}).")
+    out.append(f"Diye: {rs(item['paid'])}. Baaki: {rs(item['outstanding'])}.")
+    notes = [] if item['payments'] else [f'{who} ke naam ki koi payment register mein nahi mili. Baad mein jor sakte hain.']
+    return f'Theka: {who} ({phase})', out, notes
+
+
 ROWS = {'receive': row_receive, 'count': row_count, 'import': row_import, 'link': row_link}
-STAGED = {'use': row_use, 'labour': row_labour, 'purchase': row_purchase}
+STAGED = {'use': row_use, 'labour': row_labour, 'purchase': row_purchase, 'rename': row_rename, 'move': row_move,
+          'fix_qty': row_fix_qty, 'unstock': row_unstock, 'contract': row_contract}
 
 
 def run_draft(c, lid, intents, today, source='desktop'):
@@ -729,7 +1105,11 @@ def _title(intent):
     sub = intent.get('substage') or ''
     return {'receive': f'{item} {q} aaya', 'use': f'{item} {q} {sub} par laga', 'count': f'{item} {q} bacha',
             'labour': f"{intent.get('who') or 'Labour'} — {sub}", 'purchase': f'Kharidari: {item} {q}',
-            'import': 'Purani kharidari stock mein', 'link': 'Entries ko stage se jorna'}.get(t, t).replace('  ', ' ').strip()
+            'import': 'Purani kharidari stock mein', 'link': 'Entries ko stage se jorna',
+            'rename': f"{item} → {intent.get('new_item') or '?'}",
+            'move': f"{intent.get('item') or 'Line'}: {sub or ''} → {intent.get('to_substage') or '?'}",
+            'fix_qty': f'{item} {sub}: sahi miqdaar {q}', 'unstock': f'{item}: stock se nikalo',
+            'contract': f"Theka: {intent.get('who') or '?'}"}.get(t, t).replace('  ', ' ').strip()
 
 
 def books_mark(c):
@@ -788,6 +1168,17 @@ def save(c, lid, intents, today, token, source='desktop'):
 
 
 # ---------------------------------------------------------------- what is missing (no AI, plain rules)
+def stage_in(text, pairs):
+    """The one stage a description names ('Compaction Test' -> Compaction); None when none or several."""
+    words = re.findall(r'[a-z]+', str(text or '').casefold())
+    found = {W.stage_for(w, pairs) for w in words} - {None}
+    joined = ' '.join(words)
+    for names, pair in W.STAGE_WORDS:
+        if any(' ' in n and f' {n} ' in f' {joined} ' for n in names):
+            found.add(pair)
+    return found.pop() if len(found) == 1 else None
+
+
 STAGE_NOTE = re.compile(r'Stage:\s*([^\n]+)', re.I)
 
 
@@ -836,24 +1227,29 @@ def gaps(c, lid, today=None):
         if pair in named and not r:
             what = 'Milestone mukammal hai magar koi material ya labour is stage par darj nahi.'
         out.append({'kind': 'labour', 'text': f'{pair[1]}: {what}', 'ask': f'{pair[1]} par labour ko kitne diye?'})
-    # 4. entries whose note already names a stage, not yet in that stage's cost
+    # 4. entries whose note or own name says the stage ('Compaction Test'), not yet in that stage's cost
     linked = _linked_ids(c, lid)
-    rows = []
+    acquisitions = store.acquisition_ids(c)
+    rows, loose = [], []
     for r in c.execute("SELECT id,date,description,amount,qty,unit,category,subcategory FROM expenses WHERE ledger_id=? AND direction='expense' AND amount>0", (lid,)):
-        if r['id'] in linked:
+        if r['id'] in linked or r['id'] in acquisitions:
             continue
         note = store.get_meta(c, store.NOTE_PREFIX + r['id']) or ''
         m = STAGE_NOTE.search(note)
-        if not m:
-            continue
-        first = m.group(1).split('+')[0].strip()
-        stage_name, _, sub = first.partition(' - ')
-        pair = next((p for p in pairs if p[0].casefold() == stage_name.strip().casefold()
-                     and p[1].casefold() == sub.strip().casefold()), None) or W.stage_for(sub.strip(), pairs)
-        if not pair:
-            continue
         cat = (r['category'] or '').casefold()
         item = item_of(f"{r['description']} {r['subcategory'] or ''}")
+        pair = None
+        if m:
+            first = m.group(1).split('+')[0].strip()
+            stage_name, _, sub = first.partition(' - ')
+            pair = next((p for p in pairs if p[0].casefold() == stage_name.strip().casefold()
+                         and p[1].casefold() == sub.strip().casefold()), None) or W.stage_for(sub.strip(), pairs)
+        if not pair:
+            pair = stage_in(r['description'], pairs)
+        if not pair:
+            if cat in ('labour', 'salary'):
+                loose.append(r)
+            continue
         if item and cat == 'material':
             continue   # stock items go through "stock" above
         if cat in ('labour', 'salary'):
@@ -865,7 +1261,7 @@ def gaps(c, lid, today=None):
         rows.append({'kind': kind, 'expense_id': r['id'], 'stage': pair[0], 'substage': pair[1],
                      'date': r['date'], 'description': r['description'], 'amount': r['amount']})
     if rows:
-        out.append({'kind': 'link', 'text': f'{len(rows)} {"entry" if len(rows) == 1 else "entries"} ke note mein stage likhi hai magar stage ke kharche '
+        out.append({'kind': 'link', 'text': f'{len(rows)} {"entry" if len(rows) == 1 else "entries"} ke note ya naam mein stage likhi hai magar stage ke kharche '
                                             'mein shamil nahi (paani, loader, test wagaira).',
                     'fix': [{'type': 'link', 'rows': [{k: r[k] for k in ('kind', 'expense_id', 'stage', 'substage')}
                                                       for r in rows[:20]],
@@ -876,8 +1272,28 @@ def gaps(c, lid, today=None):
             desc = state['linked_descriptions'].get(w['expense_id'], '')
             item = item_of(desc)
             if item and item != w.get('item'):
-                out.append({'kind': 'check', 'text': f"{w['substage']}: ‘{desc}’ stock mein {w['item']} ke naam se darj "
-                                                     f"hai, shayad {item} hona chahiye. Construction stock mein check karein."})
+                out.append({'kind': 'check', 'fix': [{'type': 'rename', 'target': 'work:' + w['id'], 'item': w['item'],
+                                                      'new_item': item, 'words': desc}],
+                            'text': f"{w['substage']}: ‘{desc}’ stock mein {w['item']} ke naam se darj "
+                                                     f"hai, shayad {item} hona chahiye."})
+    # 5b. labour paid but on no stage
+    for r in loose:
+        out.append({'kind': 'labour', 'fix': [{'type': 'move', 'target': 'expense:' + r['id'], 'to_substage': '',
+                                               'words': r['description']}],
+                    'text': f"‘{r['description']}’ ({rs(r['amount'])}, {day(r['date'])}) mazdoori hai magar kisi stage par "
+                            'nahi. Site ka aam kharcha ho to rehne dein.'})
+    # 5c. a payment that looks like a contract instalment, with no contractor agreement
+    agreed = {eid for x in project_file.commitments(c, lid)['items'] for eid in x['payments']}
+    for r in c.execute("SELECT id,date,description,amount FROM expenses WHERE ledger_id=? AND direction='expense' AND amount>0", (lid,)):
+        if r['id'] in agreed or r['id'] in acquisitions or not PAYMENT_WORDS.search(r['description']):
+            continue
+        name = next((w.title() for w in re.findall(r'[a-z]+', r['description'].casefold())
+                     if len(w) >= 3 and w not in W.NOT_A_NAME and not W.stage_for(w, pairs) and not W.norm_item(w)
+                     and not PAYMENT_WORDS.fullmatch(w) and w not in W.LABOUR_WORDS), None)
+        where = stage_in(r['description'], pairs)
+        out.append({'kind': 'contract', 'text': f"‘{r['description']}’ ({rs(r['amount'])}) kisi theke ki qist lagti hai. "
+                                                'Theka kul kitne ka hai? Bata dein to baaki raqam bhi dikhegi.',
+                    'ask': f"{name or 'Thekedar'} ka theka{' ' + where[1] if where else ''} kul"})
     # 6. zero-amount entries and milestones without a year
     zero = c.execute("SELECT COUNT(*) FROM expenses WHERE ledger_id=? AND amount=0 AND direction='expense'", (lid,)).fetchone()[0]
     if zero:
@@ -927,7 +1343,7 @@ def apply_answer(intent, field, value):
         else:
             intent['unit'] = W.norm_unit(value) or value[:20]
             intent['unit_ok'] = True
-    elif field in ('quantity', 'left_after'):
+    elif field in ('quantity', 'left_after', 'old_quantity'):
         n = W.dec(value)
         if n is None or n <= 0:
             raise store.Invalid('Number likhein.')
@@ -939,13 +1355,24 @@ def apply_answer(intent, field, value):
         if n is None or n <= 0:
             raise store.Invalid('Raqam likhein.')
         intent['amount'] = int(n.quantize(Decimal(1), rounding=ROUND_HALF_UP))
-    elif field == 'substage':
+    elif field in ('substage', 'to_substage'):
+        key = 'stage' if field == 'substage' else 'to_stage'
         stage, _, sub = value.partition('|')
         if sub:
-            intent['stage'], intent['substage'] = stage, sub
+            intent[key], intent[field] = stage, sub
         else:
             pair = W.stage_for(value)
-            intent['stage'], intent['substage'] = pair if pair else (None, value[:60])
+            intent[key], intent[field] = pair if pair else (None, value[:60])
+    elif field == 'target':
+        if not REF.fullmatch(value):
+            raise store.Invalid('Ye jawab samajh nahi aaya. Dobara chunein.')
+        intent['target'] = value
+    elif field == 'new_item':
+        intent['new_item'] = W.norm_item(value) or value[:60]
+    elif field in ('who', 'phase'):
+        if not value:
+            raise store.Invalid('Naam likhein.')
+        intent[field] = value[:120]
     elif field == 'date':
         datetime.date.fromisoformat(value)
         intent['date'] = value
@@ -977,6 +1404,8 @@ def public_intent(intent):
 
 
 # ---------------------------------------------------------------- the conversation, as the screens use it
+REVIEW_WORDS = re.compile(r'\b(?:check|chek|chk|review|jaanch|janch|jaanchen|parakh|parkho|dekho|dekhlo|dekhain|galtiyan|ghaltiyan|ghalti|galti)\b', re.I)
+REVIEW_WHAT = re.compile(r'\b(?:entr\w*|hisab|hisaab|kharch\w*|sab|sabhi|data|kitab\w*|register)\b', re.I)
 QUESTION_WORDS = re.compile(r'\b(?:kitna|kitni|kitne|kya|kaun|kaunsa|kahan|kab|how|what|which|bataen|batao|btao|dikhao)\b|\?', re.I)
 
 
@@ -1016,6 +1445,8 @@ class Saathi:
             today = self.today()
             stages = self._stages(lid)
             s['messages'].append({'role': 'owner', 'text': text, 'at': datetime.datetime.now().isoformat(timespec='seconds')})
+            if REVIEW_WORDS.search(text) and REVIEW_WHAT.search(text) and not W.parse(text, today, stages):
+                return self._review(s, lid, today)
             warnings, reply, via, new = [], '', None, []
             owner_texts = [m['text'] for m in s['messages'] if m['role'] == 'owner' and not m.get('answer')]   # typed, not a button
             try:
@@ -1059,6 +1490,21 @@ class Saathi:
             view['messages'] = s['messages'][-40:]
             return view
 
+    def _review(self, s, lid, today):
+        """'Meri entries check karo': the plain checks of this Plot, as a reply and in the list with ready fixes."""
+        with self.connection() as c:
+            found = gaps(c, lid, today)
+        fixes = sum(1 for g in found if g.get('fix'))
+        if found:
+            reply = (f'Maine entries dekhi: {len(found)} baatein “Kya missing hai” mein hain. '
+                     + (f'{fixes} ko “Theek karo” se draft mein la sakte hain; save aap ki marzi se hoga. ' if fixes else '')
+                     + 'Jahan sawal hai wahan “Batata hoon” dabayein.')
+        else:
+            reply = 'Maine entries dekhi: koi kami ya galti nazar nahi aayi.'
+        s['messages'].append({'role': 'saathi', 'text': reply, 'via': 'app ke qaide',
+                              'at': datetime.datetime.now().isoformat(timespec='seconds')})
+        return self._view(s, {'review': True})
+
     def answer(self, lid, sid, row, field, value, label=''):
         s = self.sessions.get(sid, lid)
         with s['lock']:
@@ -1076,8 +1522,24 @@ class Saathi:
             if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_INTENTS - len(s['intents']):
                 raise store.Invalid('Itni lines ek saath nahi.')
             for r in rows:
-                if not isinstance(r, dict) or r.get('type') not in ('import', 'link'):
+                if not isinstance(r, dict) or r.get('type') not in ('import', 'link', 'rename', 'move'):
                     raise store.Invalid('Invalid line.')
+                if r['type'] in ('rename', 'move'):
+                    target = str(r.get('target') or '')
+                    if not REF.fullmatch(target):
+                        raise store.Invalid('Invalid line.')
+                    clean = {'type': r['type'], 'target': target, 'words': str(r.get('words') or '')[:200],
+                             'item': W.norm_item(r.get('item')), 'date': None, 'quantity': None, 'unit': None}
+                    if r['type'] == 'rename':
+                        clean['new_item'] = W.norm_item(r.get('new_item')) or str(r.get('new_item') or '')[:60]
+                    else:
+                        wanted = str(r.get('to_substage') or '')
+                        pair = W.stage_for(wanted, self._stages(lid)) if wanted else (None, None)
+                        if not pair:
+                            raise store.Invalid('Invalid line.')
+                        clean['to_stage'], clean['to_substage'] = pair   # none yet: the row asks which stage
+                    s['intents'].append(clean)
+                    continue
                 if r['type'] == 'import':
                     item = W.norm_item(r.get('item'))
                     if not item or not re.fullmatch(r'[A-Za-z0-9-]{1,40}', str(r.get('expense_id') or '')):
