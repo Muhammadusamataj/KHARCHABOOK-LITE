@@ -127,6 +127,7 @@ async function api(path, opts = {}){
   catch(e){ const err = new Error(K.info.remote ? 'Can’t reach the computer running KharchaBook. Check that it’s on and on the same Wi‑Fi.' : 'KharchaBook isn’t responding. Close it and open it again.'); err.offline = true; throw err; }
   let data = {}; try { data = await r.json(); } catch(e){}
   if (r.status === 401 && data.auth){ location.href = '/login'; throw new Error('Please sign in'); }
+  if (r.status === 423 && data.locked && K.privacy){ K.privacy.onLocked(); const err = new Error('KharchaBook is locked.'); err.status = 423; throw err; }
   if (r.status === 503 && data.recovery && !K.info.safe_mode){ K.info.safe_mode = data.error; setTimeout(boot, 0); }
   if (!r.ok){ const err = new Error(data.error || 'Something went wrong. Please try again.'); err.status = r.status; throw err; }
   reportRecoveryWarning(r);
@@ -211,7 +212,7 @@ function paintNav(){
     let st = '';
     if (b && !K.info.remote){ const late = !b.last_ok || (Date.now() - new Date(b.last_ok)) > 8 * 864e5;
       st = `<button class="side-status ${b.last_error || (b.enabled && late && (K.info.counts?.ledgers || 0)) ? 'warn' : ''}" data-go="settings" data-sec-link="backup" title="Backup & Transfer">${b.last_error ? I.alert : I.shield}<span>${b.last_error ? 'Backup needs attention' : b.last_ok ? 'Backed up ' + ago(b.last_ok) : (b.enabled ? 'Not backed up yet' : 'Automatic backup is off')}</span></button>`; }
-    foot.innerHTML = st + `<button class="side-item ${cur==='deleted'?'active':''}" data-go="deleted">${I.trash}<span>Recently Deleted</span>${del ? `<span class="count">${del}</span>` : ''}</button><button class="side-item ${cur==='settings'?'active':''}" data-go="settings">${I.gear}<span>Settings</span><span class="kbd">,</span></button>`; }
+    foot.innerHTML = st + (K.privacy ? K.privacy.navButtons(cur) : '') + `<button class="side-item ${cur==='deleted'?'active':''}" data-go="deleted">${I.trash}<span>Recently Deleted</span>${del ? `<span class="count">${del}</span>` : ''}</button><button class="side-item ${cur==='settings'?'active':''}" data-go="settings">${I.gear}<span>Settings</span><span class="kbd">,</span></button>`; }
 }
 async function refreshStatus(){ try { Object.assign(K.info, await api('info')); paintNav(); } catch(e){} }
 let updateNoticeShown = null;
@@ -2884,6 +2885,8 @@ setInterval(dayCheck, 60000); document.addEventListener('visibilitychange', () =
 /* ---------- boot ---------- */
 async function boot(){
   applyTheme(themePref());
+  // PIN lock / demo copy (privacy.js): when locked, only the lock screen is drawn and no data is asked for.
+  if (K.privacyGate && await K.privacyGate()) return;
   // Ask for the register list while the app info loads (both are read-only).
   const summaryP = api('summary').catch(() => null);
   try { Object.assign(K.info, await api('info')); } catch(e){ K.info.boot_error = e; }

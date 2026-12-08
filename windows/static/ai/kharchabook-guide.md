@@ -241,6 +241,17 @@ On the phone:
 - The **?** button asks the AI guide on this PC.
 - **Hisab** shows totals.
 
+## PIN lock and demo
+Keywords: pin, lock, password, demo, dikhana, kisi ko dikhana, hide, chupana, chhupana, privacy, forgot pin, recovery code, windows hello
+Settings › Privacy & Demo:
+- **Show demo** opens KharchaBook on a sample book in a new window and locks your window. Your own books are never opened in the demo, and the sample is new each time.
+- **Lock** (Ctrl+L) covers the window until your PIN is entered.
+- To leave the demo, enter your PIN in your own KharchaBook window. That closes the demo.
+
+If you forget the PIN, choose **Forgot PIN?** on the lock screen. Then use Windows Hello or the recovery code you saw when you made the PIN.
+
+The lock covers the app on this computer. Phones signed in through Phone Access keep working. It does not encrypt the data file.
+
 ## Software updates
 Keywords: update, updates, new version, naya version, upgrade, install update
 1. Open Settings › Software Updates and press Check for Updates.

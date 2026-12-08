@@ -16,11 +16,11 @@ const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Mat
    ===================================================================== */
 const SECTIONS = [
   ['general','General',I.gear], ['categories','Categories',I.layers], ['assist','Smart help',I.check], ['ai','AI assistant',I.layers], ['backup','Backup & Recovery',I.shield], ['phone','Phone Access',I.phone],
-  ['branding','Reports & Branding',I.doc], ['data','Data & History',I.clock], ['updates','Software Updates',I.down], ['about','About',I.info]];
+  ['privacy','Privacy & Demo',I.lock || I.shield], ['branding','Reports & Branding',I.doc], ['data','Data & History',I.clock], ['updates','Software Updates',I.down], ['about','About',I.info]];
 async function viewSettings(r){
   const p = new URLSearchParams(location.search);
   let sec = p.get('section') || 'general';
-  const allowed = REMOTE() ? ['general','phone','about'] : SECTIONS.map(s => s[0]);
+  const allowed = REMOTE() ? ['general','phone','about'] : K.info.demo ? SECTIONS.map(s => s[0]).filter(k => !['backup','phone','updates','privacy','ai'].includes(k)) : SECTIONS.map(s => s[0]);
   if (!allowed.includes(sec)) sec = 'general';
   const body = await SECTION[sec].html();
   const title = SECTIONS.find(s => s[0] === sec)?.[1] || 'General';
@@ -31,6 +31,7 @@ async function viewSettings(r){
     ai: 'An optional AI on this PC, or on your own AI server, that explains how KharchaBook works. Your figures always come from the app.',
     backup: 'Protect your books and manage recovery options.',
     phone: 'Manage companion access and trusted connections.',
+    privacy: 'Lock KharchaBook with a PIN, and show a demo on sample data.',
     branding: 'Control how your reports are presented.',
     data: 'Review the history of your financial records.',
     updates: 'Check signed software updates and their status.',
@@ -64,6 +65,7 @@ const group = (label, rows, foot) => `<div class="group-label">${label}</div><di
 const srow = (title, sub, end, id) => `<div class="settings-row" ${id ? `id="${id}"` : ''}><div class="main"><div class="t">${title}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>${end || ''}</div>`;
 
 const SECTION = {};
+SECTION.privacy = {html: () => K.privacy ? K.privacy.sectionHtml() : '', bind: () => K.privacy && K.privacy.sectionBind()};
 SECTION.general = {
   async html(){
     const t = K.themePref();
