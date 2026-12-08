@@ -176,3 +176,19 @@ def speed(base, model, stop, streamer=stream_chat, tokens=48):
     span = marks[-1] - marks[0]
     tps = (len(marks) - 1) / span if len(marks) > 1 and span > 0 else 0.0
     return tps, first, ''.join(text)
+
+
+def complete_json(base, model, messages, max_tokens=2000, timeout=READ_TIMEOUT):
+    """One non-streaming OpenAI-style chat answer as a JSON object (Hisaab Saathi, 2026-12-07). The caller has
+    checked the address with ready() just before. Raises ServerError."""
+    body = {'model': model, 'messages': messages, 'stream': False, 'max_tokens': max_tokens, 'temperature': 0.1,
+            'response_format': {'type': 'json_object'}}
+    req = urllib.request.Request(base + '/v1/chat/completions', data=json.dumps(body).encode(),
+                                 headers={'Content-Type': 'application/json'})
+    with _open(req, timeout) as r:
+        try:
+            d = json.loads(r.read(4 << 20))
+            text = d['choices'][0]['message']['content']
+            return json.loads(text)
+        except (ValueError, KeyError, IndexError, TypeError):
+            raise ServerError('The AI server gave an answer KharchaBook could not read.') from None

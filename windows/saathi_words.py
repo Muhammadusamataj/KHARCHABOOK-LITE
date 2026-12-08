@@ -1,0 +1,426 @@
+"""Hisaab Saathi: the owner's own words (Roman Urdu / English) turned into simple construction intents.
+
+This is the offline understanding: it always works, with no AI and no internet. The AI layer (saathi_ai.py)
+produces the same intent shape when it is set up; the planner (saathi.py) never trusts either blindly.
+
+An intent is a plain dict:
+    {'type': 'receive' | 'use' | 'count' | 'labour' | 'purchase',
+     'item': 'Cement' | None, 'quantity': Decimal | None, 'unit': 'bag' | None,
+     'left_after': Decimal | None,      # "kuch lean pe lagi, 70 bachi": use = what was on site less 70
+     'amount': int | None, 'rate': Decimal | None,
+     'substage': 'Raft' | None, 'who': 'Mistri' | None, 'date': 'YYYY-MM-DD' | None, 'words': '<the clause>'}
+"""
+import datetime
+import re
+from decimal import Decimal, InvalidOperation
+
+# --- items: the words people type -> the Plot item name used by Construction stock
+ITEM_WORDS = {
+    'cement': 'Cement', 'siment': 'Cement', 'cemant': 'Cement', 'simint': 'Cement',
+    'steel': 'Steel', 'sariya': 'Steel', 'sarya': 'Steel', 'saria': 'Steel', 'sarria': 'Steel', 'rebar': 'Steel',
+    'loha': 'Steel', 'saryia': 'Steel',
+    'brick': 'Bricks', 'bricks': 'Bricks', 'eent': 'Bricks', 'eenten': 'Bricks', 'ent': 'Bricks', 'inten': 'Bricks',
+    'eentain': 'Bricks', 'eentein': 'Bricks',
+    'rait': 'Rait', 'ret': 'Rait', 'reet': 'Rait', 'sand': 'Rait', 'raet': 'Rait',
+    'crush': 'Crush', 'bajri': 'Crush', 'kankar': 'Crush', 'gravel': 'Crush',
+    'gera': 'Gera', 'geera': 'Gera',
+    'wire': 'Binding Wire', 'tar': 'Binding Wire', 'taar': 'Binding Wire',
+    'polythene': 'Polythene', 'polithene': 'Polythene', 'shopper': 'Polythene',
+}
+DEFAULT_UNIT = {'Cement': 'bag', 'Steel': 'kg', 'Bricks': 'brick', 'Rait': 'dumper', 'Crush': 'dumper',
+                'Gera': 'dumper', 'Binding Wire': 'kg', 'Polythene': 'roll'}
+STOCK_ITEMS = tuple(DEFAULT_UNIT)
+
+UNIT_WORDS = {
+    'bag': 'bag', 'bags': 'bag', 'bori': 'bag', 'boriyan': 'bag', 'boryan': 'bag', 'boriya': 'bag', 'thaila': 'bag',
+    'thele': 'bag', 'thaile': 'bag', 'bora': 'bag', 'borian': 'bag',
+    'ton': 'ton', 'tons': 'ton', 'tonne': 'ton', 'tonnes': 'ton', 'tan': 'ton',
+    'kg': 'kg', 'kgs': 'kg', 'kilo': 'kg', 'kilos': 'kg',
+    'dumper': 'dumper', 'dumpers': 'dumper', 'dampar': 'dumper', 'dumpar': 'dumper',
+    'truck': 'truck', 'trucks': 'truck', 'trak': 'truck', 'trolley': 'trolley', 'trolly': 'trolley', 'tralli': 'trolley',
+    'brick': 'brick', 'pcs': 'piece', 'piece': 'piece', 'pieces': 'piece', 'nag': 'piece',
+    'cft': 'cft', 'sft': 'sft', 'roll': 'roll', 'rolls': 'roll', 'length': 'length', 'lengths': 'length',
+}
+
+# --- stages: words -> (stage, substage) from Construction stock's default list
+STAGE_WORDS = [
+    (('lean', 'leen', 'pcc', 'lean/pcc', 'lin'), ('Foundation', 'Lean / PCC')),
+    (('raft', 'raaft', 'rafat', 'raft.'), ('Foundation', 'Raft')),
+    (('excavation', 'khudai', 'khodai', 'khudayi'), ('Foundation', 'Excavation')),
+    (('footing', 'footings', 'futing'), ('Foundation', 'Footings')),
+    (('plinth beam', 'plinth-beam'), ('Foundation', 'Plinth Beam')),
+    (('dpc',), ('Foundation', 'DPC')),
+    (('backfill', 'backfilling', 'bharai', 'bharayi'), ('Foundation', 'Backfilling')),
+    (('termite', 'deemak', 'dimak'), ('Foundation', 'Anti-termite Treatment')),
+    (('chinai', 'brickwork', 'brick work', 'chunai'), ('Grey Structure', 'Brick Work')),
+    (('column', 'columns', 'pillar', 'pillars', 'kalam'), ('Grey Structure', 'Columns')),
+    (('beam', 'beams', 'shateer', 'shatir'), ('Grey Structure', 'Beams')),
+    (('slab', 'roof', 'chhat', 'chat', 'chhatt', 'lenter', 'linter', 'lintel'), ('Grey Structure', 'Slab / Roof')),
+    (('stairs', 'seerhi', 'seerhiyan', 'sirhi', 'stair'), ('Grey Structure', 'Stairs')),
+    (('plaster', 'palaster', 'plastar'), ('Finishing', 'Plaster')),
+    (('tiles', 'tile', 'floor', 'flooring', 'farsh'), ('Finishing', 'Flooring / Tiles')),
+    (('plumbing', 'pipe', 'pipes'), ('Finishing', 'Plumbing')),
+    (('wiring', 'electrical', 'bijli'), ('Finishing', 'Electrical')),
+    (('paint', 'rang', 'pent'), ('Finishing', 'Paint')),
+    (('door', 'doors', 'window', 'windows', 'darwaza', 'khirki'), ('Finishing', 'Doors / Windows')),
+]
+LABOUR_WORDS = {
+    'mistri': 'Mistri', 'mistry': 'Mistri', 'mestri': 'Mistri', 'raj': 'Mistri', 'mason': 'Mistri',
+    'mazdoor': 'Mazdoor', 'mazdor': 'Mazdoor', 'mazdur': 'Mazdoor', 'labour': 'Labour', 'labor': 'Labour',
+    'lebar': 'Labour', 'dihari': 'Labour', 'dihadi': 'Labour', 'karigar': 'Mistri', 'thekedar': 'Contractor',
+    'theekedar': 'Contractor', 'contractor': 'Contractor', 'fixer': 'Steel fixing', 'shuttering': 'Shuttering',
+    'shatring': 'Shuttering', 'plumber': 'Plumber', 'electrician': 'Electrician', 'painter': 'Painter',
+}
+
+RECEIVE = {'aya', 'aaya', 'ai', 'aai', 'aayi', 'ayi', 'aye', 'aaye', 'ayee', 'agya', 'agaya', 'aagaya', 'aagya', 'agai',
+           'aagai', 'agayi', 'mila', 'mili', 'mile', 'received', 'receive', 'recieve', 'recieved', 'recive', 'pohancha',
+           'pohanchi', 'pohanch', 'pahuncha', 'pahunchi', 'delivered', 'utra', 'utri', 'utre', 'arrived', 'came'}
+USE = {'laga', 'lagi', 'lage', 'lgi', 'lg', 'lga', 'lgy', 'lgay', 'lagay', 'lagaya', 'lagai', 'lagaye', 'used', 'use',
+       'istemal', 'istamal', 'dali', 'dala', 'dale', 'dalay', 'daali', 'daala', 'khapat', 'kharch', 'consumed'}
+LEFT = {'bacha', 'bachi', 'bache', 'bach', 'bachay', 'bachy', 'left', 'pari', 'para', 'pare', 'pada', 'padi', 'parri'}
+LEFT_MARK = {'baqi', 'baki', 'baqaya', 'remain', 'remaining', 'raminaing', 'remaning', 'balance'}
+PAY = {'diye', 'diya', 'di', 'dia', 'dye', 'diay', 'paid', 'pay', 'ada', 'adaigi', 'adayegi', 'payment', 'dey'}
+BUY = {'kharida', 'kharidi', 'kharide', 'khareeda', 'khareedi', 'khareede', 'bought', 'purchased', 'purchase',
+       'liya', 'liye', 'mangwaya', 'mangwai', 'mangwaye', 'order'}
+NONE_WORDS = {'kuch', 'thora', 'thori', 'some'}
+SPLIT = {'phir', 'fir', 'then', 'aur', 'or', 'orr', 'and', 'phr', 'uske', 'baad'}
+MONTHS = {'jan': 1, 'january': 1, 'feb': 2, 'february': 2, 'mar': 3, 'march': 3, 'apr': 4, 'april': 4, 'may': 5,
+          'mai': None, 'jun': 6, 'june': 6, 'jul': 7, 'july': 7, 'aug': 8, 'august': 8, 'sep': 9, 'sept': 9,
+          'september': 9, 'oct': 10, 'october': 10, 'nov': 11, 'november': 11, 'nawambar': 11, 'dec': 12,
+          'december': 12, 'disambar': 12}
+MULTIPLIER = {'hazar': 1000, 'hazaar': 1000, 'hzar': 1000, 'hajar': 1000, 'thousand': 1000, 'k': 1000,
+              'lakh': 100000, 'lac': 100000, 'lak': 100000, 'lakh.': 100000, 'crore': 10000000, 'karor': 10000000}
+MONEY_MARK = {'rs', 'rs.', 'rupay', 'rupees', 'rupee', 'rupaye', 'pkr'}
+RATE_MARK = {'rate', '@', 'per', 'fi'}
+
+_NUM = r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?'
+_TOKEN = re.compile(rf'({_NUM})([a-z]+)?|@|[a-z؀-ۿ]+(?:[./][a-z]+)?', re.I)
+
+
+def dec(value):
+    try:
+        d = Decimal(str(value).replace(',', ''))
+        return d if d.is_finite() else None
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def norm_item(text):
+    """'sariya' -> 'Steel'; a known item name in any case -> its proper name; else None."""
+    t = str(text or '').strip().casefold()
+    if not t:
+        return None
+    if t in ITEM_WORDS:
+        return ITEM_WORDS[t]
+    for name in STOCK_ITEMS:
+        if t == name.casefold():
+            return name
+    return None
+
+
+def norm_unit(text):
+    t = str(text or '').strip().casefold().rstrip('.')
+    return UNIT_WORDS.get(t) or (t if t in UNIT_WORDS.values() else None)
+
+
+def stage_for(text, extra=()):
+    """'raft' -> ('Foundation', 'Raft'). extra: (stage, substage) pairs this Plot already uses."""
+    t = ' '.join(str(text or '').casefold().split())
+    if not t:
+        return None
+    for stage, sub in extra:
+        if t == sub.casefold() or t == f'{stage} {sub}'.casefold():
+            return stage, sub
+    for words, pair in STAGE_WORDS:
+        if t in words or t == pair[1].casefold():
+            return pair
+    return None
+
+
+def all_stages(extra=()):
+    seen, out = set(), []
+    for _, pair in STAGE_WORDS:
+        if pair not in seen:
+            seen.add(pair)
+            out.append(pair)
+    for pair in extra:
+        if tuple(pair) not in seen:
+            seen.add(tuple(pair))
+            out.append(tuple(pair))
+    return out
+
+
+def numbers_in(text):
+    """Every figure the owner typed, with Roman Urdu multipliers: '25 hazar' -> 25000, '1 lakh 20 hazar' -> 120000.
+    Used to check that an AI answer carries no figure the owner did not give."""
+    found = set()
+    words = _tokens(text)
+    i = 0
+    while i < len(words):
+        kind, value = words[i]
+        if kind == 'num':
+            found.add(value)
+            total, j = None, i
+            # "1 lakh 20 hazar"
+            while j < len(words) and words[j][0] == 'num':
+                if j + 1 < len(words) and words[j + 1][0] == 'mult':
+                    part = words[j][1] * words[j + 1][1]
+                    total = (total or 0) + part
+                    found.add(part)
+                    found.add(total)
+                    j += 2
+                else:
+                    break
+            i = max(j, i + 1)
+            continue
+        i += 1
+    return found
+
+
+def _tokens(text):
+    """[(kind, value)]: kind is num, mult, word, unit-glued numbers split into num + word."""
+    out = []
+    for m in _TOKEN.finditer(str(text or '').casefold()):
+        if m.group(1):
+            n = dec(m.group(1))
+            out.append(('num', n))
+            tail = m.group(2)
+            if tail:
+                if tail in MULTIPLIER:
+                    out.append(('mult', Decimal(MULTIPLIER[tail])))
+                else:
+                    out.append(('word', tail))
+        else:
+            w = m.group(0)
+            if w in MULTIPLIER and out and out[-1][0] == 'num':
+                out.append(('mult', Decimal(MULTIPLIER[w])))
+            else:
+                out.append(('word', w))
+    return out
+
+
+def _date_from(words, today):
+    """Find a date in a clause: aaj, kal, parson, '30 nov', '30/11', '2026-11-30'. Returns (iso, used word indexes)."""
+    for i, (kind, value) in enumerate(words):
+        if kind != 'word':
+            continue
+        if value in ('aaj', 'aj', 'today'):
+            return today.isoformat(), {i}
+        if value in ('kal', 'yesterday'):
+            return (today - datetime.timedelta(days=1)).isoformat(), {i}
+        if value in ('parson', 'parso'):
+            return (today - datetime.timedelta(days=2)).isoformat(), {i}
+        month = MONTHS.get(value)
+        if month:
+            day = None
+            if i > 0 and words[i - 1][0] == 'num':
+                day, used = words[i - 1][1], {i - 1, i}
+            elif i + 1 < len(words) and words[i + 1][0] == 'num':
+                day, used = words[i + 1][1], {i, i + 1}
+            if day is not None and day == day.to_integral_value() and 1 <= day <= 31:
+                year = today.year
+                try:
+                    d = datetime.date(year, month, int(day))
+                    if d > today:
+                        d = datetime.date(year - 1, month, int(day))
+                    return d.isoformat(), used
+                except ValueError:
+                    pass
+    return None, set()
+
+
+def _clauses(text):
+    """Split at each action word (aya / laga / bacha / diye / kharida), keeping the words before it."""
+    raw = re.sub(r'(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?', lambda m: f' {m.group(1)} {_month_name(m.group(2))} ', str(text or ''))
+    raw = re.sub(r'(\d{4})-(\d{2})-(\d{2})', lambda m: f' {int(m.group(3))} {_month_name(m.group(2))} ', raw)
+    # two-word action words: "aa gaya" -> agaya, "lag gai" -> laga
+    raw = re.sub(r'\b(?:aa|a)\s+(?:gaya|gya|gai|gayi|gyi|gye|gaye|gy|gae)\b', ' agaya ', raw, flags=re.I)
+    raw = re.sub(r'\b(?:lag|lg)\s+(?:gaya|gya|gai|gayi|gyi|gye|gaye|gy|gae)\b', ' laga ', raw, flags=re.I)
+    words = _tokens(raw)
+    clauses, current = [], []
+    for kind, value in words:
+        if kind == 'word' and value in ('.', ',', ';'):
+            continue
+        current.append((kind, value))
+        if kind == 'word' and (value in RECEIVE or value in USE or value in LEFT or value in PAY or value in BUY):
+            clauses.append(current)
+            current = []
+    if current:
+        clauses.append(current)
+    return _merge_lone_verbs(clauses)
+
+
+def _merge_lone_verbs(clauses):
+    """'12 ton steel bacha tha woh aa gaya': a clause that is only an action word (no figure, item or stage)
+    belongs to the clause before it, and its action word wins."""
+    out = []
+    for clause in clauses:
+        bare = not any(k == 'num' or (k == 'word' and (norm_item(v) or stage_for(v))) for k, v in clause)
+        acts = any(k == 'word' and (v in RECEIVE or v in USE or v in PAY or v in BUY) for k, v in clause)
+        if out and bare and acts:
+            out[-1] = [t for t in out[-1] if not (t[0] == 'word' and t[1] in LEFT)] + clause
+        else:
+            out.append(clause)
+    return out
+
+
+def _month_name(m):
+    try:
+        n = int(m)
+    except ValueError:
+        return m
+    return next((k for k, v in MONTHS.items() if v == n and len(k) == 3), m)
+
+
+def parse(text, today=None, stages=(), last_item=None):
+    """The owner's message -> intents. stages: (stage, substage) pairs this Plot uses.
+    Unknown figures stay None so the planner asks; nothing is guessed."""
+    today = today or datetime.date.today()
+    intents = []
+    item_before = last_item
+    for words in _clauses(text):
+        date, used = _date_from(words, today)
+        item = unit = verb = stage = who = None
+        rate = amount = None
+        quantities = []
+        has_left = has_none = has_money = has_rate = False
+        pending_mult = None
+        for i, (kind, value) in enumerate(words):
+            if i in used:
+                continue
+            if kind == 'num':
+                nxt = words[i + 1] if i + 1 < len(words) else None
+                if nxt and nxt[0] == 'mult':
+                    money = value * nxt[1]
+                    # "1 lakh 20 hazar"
+                    if amount is not None and pending_mult and pending_mult > nxt[1]:
+                        amount += money
+                    else:
+                        amount = money
+                    pending_mult = nxt[1]
+                    continue
+                prev = words[i - 1] if i else None
+                if prev and prev[0] == 'word' and prev[1] in RATE_MARK:
+                    rate = value
+                    continue
+                if prev and prev[0] == 'word' and prev[1] in MONEY_MARK:
+                    amount = value
+                    continue
+                if nxt and nxt[0] == 'word' and (nxt[1] in MONEY_MARK):
+                    amount = value
+                    continue
+                if nxt and nxt[0] == 'word' and (nxt[1] == 'rate' or (
+                        nxt[1] in ('ka', 'ke', 'ki') and i + 2 < len(words) and words[i + 2] == ('word', 'rate'))):
+                    rate = value
+                    continue
+                quantities.append(value)
+                continue
+            if kind != 'word':
+                continue
+            w = value
+            if w in ITEM_WORDS or norm_item(w):
+                item = norm_item(w)
+            elif norm_unit(w) and quantities:
+                unit = unit or norm_unit(w)
+            elif w in LABOUR_WORDS:
+                who = who or LABOUR_WORDS[w]
+            elif w in LEFT_MARK:
+                has_left = True
+            elif w in NONE_WORDS:
+                has_none = True
+            elif w in MONEY_MARK:
+                has_money = True
+            elif w in RATE_MARK:
+                has_rate = True
+            if w in RECEIVE:
+                verb = 'receive'
+            elif w in USE:
+                verb = 'use'
+            elif w in LEFT:
+                verb = 'left'
+            elif w in PAY:
+                verb = 'pay'
+            elif w in BUY:
+                verb = 'buy'
+            pair = stage_for(w, stages)
+            if pair and not (w in ('chat',) and verb):
+                stage = pair
+        # two-word stage names ("plinth beam", "brick work")
+        joined = ' '.join(v for k, v in words if k == 'word')
+        for words_list, pair in STAGE_WORDS:
+            if any(' ' in s and s in joined for s in words_list):
+                stage = pair
+        if verb is None and not (quantities or amount):
+            if date and intents and not intents[-1]['date']:
+                intents[-1]['date'] = date   # "... kharidi 30 nov": a date after the action word
+            continue
+        if has_left and verb is None and quantities and not has_none:
+            verb = 'left'
+        # money for labour: "mistri ko 25 hazar diye", "raft ki labour 120000"
+        if who and verb in ('pay', None):
+            if amount is None and quantities and not unit:
+                amount = quantities.pop(0)
+            intents.append(_intent('labour', None, None, None, amount=_whole(amount), substage=stage, who=who or 'Labour',
+                                   date=date, words=_words(words)))
+            continue
+        if item is None and unit is None and not quantities and verb in ('receive', 'use', 'left') and item_before is None:
+            continue
+        item = item or (item_before if (unit is None or unit == DEFAULT_UNIT.get(item_before) or
+                                          (item_before == 'Steel' and unit in ('kg', 'ton'))) else None)
+        if item is None and unit == 'ton':
+            item = None   # a ton of what? the planner asks
+        quantity = quantities[0] if quantities else None
+        if verb == 'buy' or (rate is not None and verb in (None, 'receive', 'buy')) or (amount is not None and verb in ('receive', 'buy')):
+            intents.append(_intent('purchase', item, quantity, unit, amount=_whole(amount), rate=rate, substage=stage,
+                                   date=date, words=_words(words)))
+        elif verb == 'receive':
+            intents.append(_intent('receive', item, quantity, unit, date=date, words=_words(words)))
+        elif verb == 'use':
+            intents.append(_intent('use', item, None if has_none else quantity, unit, substage=stage, date=date,
+                                   words=_words(words)))
+        elif verb == 'left':
+            prev = intents[-1] if intents else None
+            if prev and prev['type'] == 'use' and prev['quantity'] is None and prev['left_after'] is None \
+                    and (item is None or prev['item'] in (None, item)):
+                prev['left_after'] = quantity
+                prev['item'] = prev['item'] or item
+                prev['unit'] = prev['unit'] or unit
+                prev['words'] += ' · ' + _words(words)
+            else:
+                intents.append(_intent('count', item, quantity, unit, date=date, words=_words(words)))
+        elif verb is None and quantity is not None and stage:
+            intents.append(_intent('use', item, quantity, unit, substage=stage, date=date, words=_words(words)))
+        else:
+            continue
+        if item:
+            item_before = item
+    return intents
+
+
+def _whole(value):
+    if value is None:
+        return None
+    return int(value) if value == value.to_integral_value() else int(value.quantize(Decimal(1)))
+
+
+LEAD_FILLER = {'gai', 'gaya', 'gya', 'gy', 'gayi', 'gye', 'hai', 'he', 'hy', 'tha', 'thi', 'phir', 'fir', 'or', 'orr',
+               'aur', 'and', 'then', 'hogya', 'hogaya', 'ho', 'gae'}
+
+
+def _words(words):
+    while words and words[0][0] == 'word' and words[0][1] in LEAD_FILLER:
+        words = words[1:]
+    out = []
+    for kind, value in words:
+        if kind == 'mult':
+            out.append({1000: 'hazar', 100000: 'lakh', 10000000: 'crore'}.get(int(value), format(value, 'f')))
+        else:
+            out.append(format(value.normalize(), 'f') if kind == 'num' else value)
+    return ' '.join(out)
+
+
+def _intent(kind, item, quantity, unit, *, left_after=None, amount=None, rate=None, substage=None, who=None,
+            date=None, words=''):
+    stage, sub = (substage if isinstance(substage, tuple) else (None, None))
+    return {'type': kind, 'item': item, 'quantity': quantity, 'unit': unit, 'left_after': left_after,
+            'amount': amount, 'rate': rate, 'stage': stage, 'substage': sub, 'who': who, 'date': date, 'words': words}

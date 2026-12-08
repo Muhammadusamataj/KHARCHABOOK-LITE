@@ -60,9 +60,11 @@ async function run() {
     assert.ok(desktopCards.y < desktopChecks.y, 'Desktop shows the money summary before routine checks');
     assert.ok(desktopCards.y + desktopCards.height <= 720, 'Desktop money summary fits in the initial viewport');
     await page.setViewportSize({width: 480, height: 800});
-    const mobileCards = await page.locator('.ac-summary').boundingBox();
-    const mobileChecks = await page.locator('.ac-health').boundingBox();
-    assert.ok(mobileChecks.y < mobileCards.y, 'Mobile keeps checks ahead of the long KPI stack');
+    // Measure after the resize has settled: right after it the page can still be mid-render, which made this
+    // check fail about 1 run in 3. The order itself is pure CSS (max-width 720px), so a wrong order still fails.
+    const mobileOrder = () => page.evaluate(() => document.querySelector('.ac-health').getBoundingClientRect().top < document.querySelector('.ac-summary').getBoundingClientRect().top);
+    await page.waitForFunction(() => document.querySelector('.ac-health').getBoundingClientRect().top < document.querySelector('.ac-summary').getBoundingClientRect().top, null, {timeout: 5000}).catch(() => {});
+    assert.ok(await mobileOrder(), 'Mobile keeps checks ahead of the long KPI stack');
     await page.setViewportSize({width: 1280, height: 720});
     await page.screenshot({path: path.join(root, 'summary-before-check-light.png'), animations: 'disabled'});
 

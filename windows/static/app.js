@@ -514,6 +514,7 @@ async function viewLedger(r){
       <button class="btn" data-action="supporting-documents">${I.clip} Supporting Documents</button>
       ${plot ? '<button class="btn" data-action="construction-schedule">Construction Schedule</button>' : ''}
       ${plot && !K.info.remote ? '<button class="btn" data-action="construction-stock">Construction Stock</button>' : ''}
+      ${plot && !K.info.remote ? '<button class="btn" data-action="saathi">Hisaab Saathi</button>' : ''}
       ${K.info.remote ? '' : `<button class="btn" data-action="project-picture">${plot ? 'Project picture' : 'Money in &amp; left'}</button>`}
       <button class="btn" data-action="ledger-menu" aria-label="Project tools and more actions">${I.more} Project Tools</button>
       <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
@@ -2723,6 +2724,7 @@ document.addEventListener('click', async e => {
     else if (act === 'settings') go('settings');
     else if (act === 'construction-schedule' && S.led?.type === 'plot') K.openConstructionSchedule(S.led.id);
     else if (act === 'construction-stock' && S.led?.type === 'plot') K.openConstructionStock(S.led.id);
+    else if (act === 'saathi' && S.led?.type === 'plot') K.openSaathi(S.led.id);
     else if (act === 'voucher') K.openVoucher();
     else if (act === 'import-excel') K.openImport({ledgerId: route().view === 'ledger' ? route().id : null});
     else if (act === 'load-sample'){ await api('sample/load', {method:'POST'}); await loadLedgers(); toast({text:'Sample registers added', sub:'Marked “Sample” everywhere'}); render(); }
