@@ -2,6 +2,10 @@
 
 Owner asked for a single clean folder. `J:\KharchaBook` now holds `source` (the only checkout of `main`), `DevTools`, `Release` (2.8.5 / 1.0.20 files, hashes verified) and `Backups` (newest backup only). The old work folders, archives and duplicate checkouts were deleted. On GitHub, branches with a PR or already merged were deleted. PR #137 merged the unreleased Windows 2.8.6 / Android 1.0.21 work into `main` (full check_all: 131 PASS, 0 FAIL). Status and rules for every agent: [AGENTS.md](AGENTS.md).
 
+## Windows 2.8.10 released - 2026-12-08 (Windows sequence 70; Android 1.0.21 carried)
+
+Owner report 2026-12-08: "demo mode toh ni chl rha ... lock se pora software lock horha hai amounts bhi hide honi chahiye" (demo: "wohi orignal window khul ati h"; choice: hide when the app opens). Hide amounts (sidebar; PIN to show; optional hidden every time the app opens; exports/print/backup download refused while hidden) and Show demo in the same window, since the 2.8.8 demo window opened behind the locked one. Setup `e704d1e9…89bbdd5a`. Full checks 128 + 1 rerun PASS; packaged smoke PASS; Sandbox 2.8.9 -> 2.8.10 PASS; verify_public_release PASS. Limits: receipt photos are not masked, the PIN does not encrypt the data file.
+
 ## Windows 2.8.9 released - 2026-12-08 (Windows sequence 69; Android 1.0.21 carried)
 
 Owner request 2026-12-08: "yehi kaam jo tum se krhwa rha hu bta k software ni krskta" -> Hisaab Saathi now does the corrections Claude made by hand that day (item renamed, cost moved to its stage, issued quantity, duplicate purchase out of stock, contractor total) from plain words, plus "meri entries check karo". Setup `f45b9052…ff24703`. Checks 141 passed / 1 skipped; Sandbox 2.8.8 -> 2.8.9 PASS; verify_public_release PASS. The owner's own figures and open items are kept outside git in `J:\DevEnv\projects\KharchaBook\OWNER_DATA_GUIDE.md` (the repo is public). Next: Windows 2.8.10 (seq 70, hide amounts + same-window demo, other agent), Hisaab Saathi on the phone (1.0.22).
