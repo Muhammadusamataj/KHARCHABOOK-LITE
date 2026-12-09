@@ -1,6 +1,6 @@
 ## 2.8.15 (sequence 75) - My Pages: write what you want to see, get a page from your books
 
-- **My Pages** (sidebar, and **+ New** › Page): write what you want to see in Roman Urdu or English, for example "cement ka stage-wise hisaab", "is mahine ka kharcha category wise", "Baber ko kitne diye har mahine" or "bijli bill har mahine". The app makes a page with the total, a bar chart, a table and the entries behind it.
+- **My Pages** (**+ New** › Page; saved pages are listed in the sidebar): write what you want to see in Roman Urdu or English, for example "cement ka stage-wise hisaab", "is mahine ka kharcha category wise", "Baber ko kitne diye har mahine" or "bijli bill har mahine". The app makes a page with the total, a bar chart, a table and the entries behind it.
 - Change a page without typing again: period, group by (category, item, stage, month, week, day, person, register), amount / quantity / number of entries, registers, chart and entries.
 - **Save** a page and it stays under My Pages in the sidebar. It is worked out again from the books every time it opens, so it is always up to date. Rename, reorder or remove it at any time.
 - Stage pages come from Construction Stock: what was used and spent on each stage, with labour, stock and transport columns, and the quantity of a material on each stage.
