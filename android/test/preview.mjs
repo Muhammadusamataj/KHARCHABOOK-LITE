@@ -9,7 +9,7 @@ createServer(async (q, s) => {
   if (u.pathname === '/offline') { offline = u.searchParams.get('on') === '1'; s.writeHead(200); return s.end('ok'); }
   if (u.pathname === '/proxy' && offline) { for await (const c of q); s.writeHead(599); return s.end('{}'); }
   if (u.pathname === '/proxy') { let body = ''; for await (const c of q) body += c; try { const r = await fetch(u.searchParams.get('u'), { method: 'POST', headers: { 'X-KB': '1', 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(8000) }); s.writeHead(r.status, { 'Content-Type': 'application/json' }); s.end(await r.text()); } catch (e) { s.writeHead(599); s.end('{}'); } return; }
-  const map = { '/': ['www/index.html', 'text/html'], '/app.css': ['www/app.css', 'text/css'], '/freshbooks_style.css': ['www/freshbooks_style.css', 'text/css'], '/sql-wasm.wasm': ['node_modules/sql.js/dist/sql-wasm.wasm', 'application/wasm'] };
+  const map = { '/': ['www/index.html', 'text/html'], '/app.css': ['www/app.css', 'text/css'], '/freshbooks_style.css': ['www/freshbooks_style.css', 'text/css'], '/freshbooks_layout.css': ['www/freshbooks_layout.css', 'text/css'], '/sql-wasm.wasm': ['node_modules/sql.js/dist/sql-wasm.wasm', 'application/wasm'] };
   if (u.pathname === '/app.js') { s.writeHead(200, { 'Content-Type': 'application/javascript' }); return s.end(js); }
   const m = map[u.pathname]; if (!m) { s.writeHead(404); return s.end(); }
   let data = readFileSync(join(root, m[0])); if (u.pathname === '/') data = Buffer.from(data.toString().replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, ''));

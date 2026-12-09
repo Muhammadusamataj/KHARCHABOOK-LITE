@@ -130,6 +130,8 @@ async function Home() {
   </div>
   <div class="page qp-mobile-home">
     <div id="syncBar">${syncBar}</div>
+    ${ls.length ? (() => { const sum = list => list.reduce((s, l) => s + Number(l.total || 0), 0);   // summary cards (FreshBooks-like layout)
+      return `<section class="fb-kpis" aria-label="Summary"><div class="fb-kpi wide"><span>Total across registers</span><b class="num">${money(sum(ls))}</b><small>${ls.length} ${ls.length === 1 ? 'register' : 'registers'}</small></div><div class="fb-kpi"><span>Projects</span><b class="num">${money(sum(groups[0][1]))}</b></div><div class="fb-kpi"><span>General</span><b class="num">${money(sum(groups[1][1]))}</b></div>${pending ? `<div class="fb-kpi wide warn"><span>Waiting to sync</span><b>${pending} ${pending === 1 ? 'entry' : 'entries'}</b><small>Saved on this phone</small></div>` : ''}</section>`; })() : ''}
     ${plots.length ? `<button type="button" class="card assistant-entry" id="hAssistant"><b>Books Assistant</b><span>Likh kar ya bill ki photo se entry · write it or take a bill photo · works offline</span></button>` : ''}
     ${ls.length ? `<section class="qp-mobile-quick"><div class="qp-mobile-section-title"><div><span class="qp-mobile-kicker">QUICK ENTRY</span><h3>Add an expense</h3></div></div><form id="qkForm" class="card qp-settings-card">
       <div class="field"><label for="qkLedger">Register</label><select class="input" id="qkLedger">${ls.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select></div>
