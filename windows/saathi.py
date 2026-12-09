@@ -32,6 +32,7 @@ import kb_schedule
 import project_file
 import store
 import saathi_answers as SA
+import saathi_bill
 import saathi_undo
 import saathi_words as W
 from saathi_words import t
@@ -241,6 +242,7 @@ class Run:
         self.c, self.lid, self.today, self.source = c, lid, today, source
         self.steps = []        # what is saved, in order (for the count; the token covers what the owner saw)
         self.touched = set()
+        self.bill_entries = []   # register entries drafted from a bill photo (the photo is attached to them after saving)
         self.claimed = set()   # purchases a "... aaya" row of this draft will bring in itself
 
     def claim(self, intents):
@@ -733,7 +735,11 @@ def row_purchase(run, intent, state, pairs):
         entry['rate'] = str(rate)
     if intent.get('supplier'):
         entry['supplier'] = {'name': str(intent['supplier'])[:120]}
+    if intent.get('voucher'):
+        entry['voucher'] = str(intent['voucher'])[:40]
     eid = run._expense(entry)
+    if intent.get('bill'):
+        run.bill_entries.append(eid)
     received = Decimal(0) if intent.get('pending') else q
     run._op({'kind': 'order', 'date': date, 'expense_id': eid, 'item': item, 'unit': unit, 'quantity': str(q),
              'received': str(received)})
@@ -1315,7 +1321,7 @@ def save(c, lid, intents, today, token, source='desktop'):
         if c.in_transaction:
             c.rollback()
         raise
-    return {'rows': rows, 'stock': stock, 'saved': len(run.steps)}
+    return {'rows': rows, 'stock': stock, 'saved': len(run.steps), 'bill_entries': run.bill_entries}
 
 
 # ---------------------------------------------------------------- what is missing (no AI, plain rules)
@@ -1708,6 +1714,42 @@ class Saathi:
                               'at': datetime.datetime.now().isoformat(timespec='seconds')})
         return self._view(s, {'review': True})
 
+    def bill(self, lid, sid, read):
+        """A bill photo read by receipt_reader on this PC: its lines go into the draft like typed words."""
+        s = self.sessions.get(sid, lid)
+        if not isinstance(read, dict):
+            raise store.Invalid('Invalid bill.')
+        with W.speaking(s['lang']), s['lock']:
+            new, reply = saathi_bill.intents(read, self.today())
+            room = MAX_INTENTS - len(s['intents'])
+            s['intents'].extend(new[:max(room, 0)])
+            s['messages'].append({'role': 'owner', 'text': t('📷 Bill ki photo', '📷 Bill photo'),
+                                  'at': datetime.datetime.now().isoformat(timespec='seconds')})
+            s['messages'].append({'role': 'saathi', 'text': reply, 'via': t('bill ki photo se (is PC par)', 'from the bill photo (on this PC)'),
+                                  'at': datetime.datetime.now().isoformat(timespec='seconds')})
+            return self._view(s)
+
+    def attach(self, lid, sid, eid, path, name, info, source='desktop'):
+        """Attach the bill photo to an entry the last Assistant save made from it. It counts as part of that save,
+        so 'undo the last save' still works (the photo stays with the entry in Recently Deleted)."""
+        import attachments
+        s = self.sessions.get(sid, lid)
+        with W.speaking(s['lang']), s['lock']:
+            if eid not in (s.get('bill_entries') or []):
+                raise store.Invalid(t('Ye entry is bill se nahi bani.', 'This entry was not made from this bill.'))
+            with self.connection() as c:
+                c.execute('BEGIN IMMEDIATE')
+                try:
+                    mark = books_mark(c)
+                    a = attachments.add(c, eid, path, name, source, info=info)
+                    saathi_undo.extend(c, lid, mark, books_mark(c))
+                    c.commit()
+                except BaseException:
+                    if c.in_transaction:
+                        c.rollback()
+                    raise
+            return a
+
     def _undo_preview(self, s, lid):
         with self.connection() as c:
             info = saathi_undo.pending(c, lid, books_mark(c))
@@ -1743,6 +1785,7 @@ class Saathi:
             s['undo'] = None
             for m in s['messages']:
                 m.pop('undo', None)
+                m.pop('saved', None)   # nothing left to undo: no "Undo this save" link on the old message
             s['messages'].append({'role': 'saathi', 'text': t('Wapas ho gaya: ', 'Undone: ') + '; '.join(out['titles'])[:600] + '.',
                                   'at': datetime.datetime.now().isoformat(timespec='seconds')})
             return self._view(s, {'undone': True})
@@ -1812,10 +1855,11 @@ class Saathi:
             with self.connection() as c:
                 out = save(c, lid, s['intents'], today, str(token or ''), source)
             s['intents'] = []
+            s['bill_entries'] = out['bill_entries']   # the bill photo may be attached to these, and to nothing else
             done = [r['title'] for r in out['rows'] if r['status'] == 'ok']
             s['messages'].append({'role': 'saathi', 'text': t('Save ho gaya: ', 'Saved: ') + '; '.join(done)[:600] + '.',
                                   'saved': out['saved'], 'at': datetime.datetime.now().isoformat(timespec='seconds')})
-            return self._view(s, {'saved': out['saved'], 'stock_after': out['stock']})
+            return self._view(s, {'saved': out['saved'], 'stock_after': out['stock'], 'bill_entries': out['bill_entries']})
 
     def clear(self, lid, sid):
         s = self.sessions.get(sid, lid)

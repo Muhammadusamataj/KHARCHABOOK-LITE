@@ -43,6 +43,8 @@
       '(You can also write in English.)',
       'Hello. Tell me what happened on site: what arrived, what was used, who was paid how much. I will make a draft for you to check.'],
     reading: ['Samajh raha hoon…', 'Reading…'],
+    bill: ['Bill ki photo', 'Bill photo'], billReading: ['Bill parh raha hoon (is PC par)…', 'Reading the bill (on this PC)…'],
+    billAttached: ['Bill ki photo entry ke saath lag gayi.', 'The bill photo is attached to the entry.'],
     undoIt: ['Haan, wapas karo', 'Yes, undo it'], undoLast: ['Ye save wapas karo', 'Undo this save'],
     undone: ['Wapas ho gaya. Nayi entries Recently Deleted mein hain.', 'Undone. New entries are in Recently Deleted.'],
   };
@@ -109,6 +111,8 @@
           <div class="saathi-msgs" aria-live="polite"></div>
           <form class="saathi-say"><textarea class="input" rows="2" maxlength="2000" data-l-placeholder="placeholder" data-l-aria="write"></textarea>
             <button class="btn primary" data-l="send"></button></form>
+          <div class="saathi-tools"><button type="button" class="btn sm" data-bill><span aria-hidden="true">📷</span> <span data-l="bill"></span></button>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/bmp" data-bill-file hidden></div>
           <p class="hint" data-l="hint"></p>
         </section>
         <section class="saathi-side">
@@ -168,6 +172,26 @@
       paint();
     }
 
+    let billFile = null;
+    $('[data-bill-file]').addEventListener('change', e => {
+      const f = e.target.files?.[0];
+      e.target.value = '';
+      if (!f) return;
+      view = {...(view || {}), messages: [...(view?.messages || []), {role: 'saathi', text: L('billReading')}]};
+      paint();
+      act(async () => {
+        let read;
+        try {
+          const res = await fetch('/api/receipts/read', {method: 'POST', body: f,
+            headers: {'X-KB': '1', 'X-Filename': encodeURIComponent(f.name), 'Content-Type': 'application/octet-stream'}});
+          read = await res.json();
+          if (!res.ok) read = {ok: false, reason: 'error', message: read.error};
+        } catch (err) { read = {ok: false, reason: 'error'}; }
+        const out = await post(lid, 'bill', {session: sid, read: {ok: read.ok, reason: read.reason, rows: read.rows, suggestions: read.suggestions}});
+        if (read.ok) billFile = f;   // attached after saving, only to entries the server made from this bill
+        return out;
+      });
+    });
     $('.saathi-say').addEventListener('submit', e => {
       e.preventDefault();
       const said = text.value.trim();
@@ -194,12 +218,19 @@
         act(async () => {
           const out = await post(lid, 'save', {session: sid, token});
           toast({text: en() ? `Saved (${changes(out.saved)}).` : `Save ho gaya (${changes(out.saved)}).`});
+          if (billFile && out.bill_entries?.length) {   // the photo goes with the first entry made from the bill
+            const q = `ledger=${encodeURIComponent(lid)}&session=${sid}&entry=${encodeURIComponent(out.bill_entries[0])}`;
+            try { await K.upload(`saathi/attach?${q}`, billFile); toast({text: L('billAttached')}); }
+            catch (err) { toast({text: err.message, err: true}); }
+            billFile = null;
+          }
           K.loadLedgers?.(); loadGaps();
           return out;
         });
         return;
       }
       if (e.target.closest('[data-clear]')) { act(() => post(lid, 'clear', {session: sid})); return; }
+      if (e.target.closest('[data-bill]')) { $('[data-bill-file]').click(); return; }
       if (e.target.closest('[data-undo-ask]')) {
         const said = en() ? 'undo the last save' : 'abhi wala save wapas karo';
         view = {...view, messages: [...view.messages, {role: 'owner', text: said}]};

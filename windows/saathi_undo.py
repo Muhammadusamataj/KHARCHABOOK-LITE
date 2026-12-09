@@ -19,7 +19,8 @@ from saathi_words import t
 
 META = 'saathi_undo:'
 PARTS = ('movement_id', 'ordinal', 'receipt_id', 'quantity', 'cost')
-KEEP = {('category', 'create')}          # a category the save created stays; it is harmless and may be used since
+KEEP = {('category', 'create'),           # a category the save created stays; it is harmless and may be used since
+        ('attachment', 'create')}         # the bill photo stays with its entry (in Recently Deleted after undo)
 
 
 def _tables():
@@ -48,6 +49,14 @@ def remember(c, lid, before, first_history, mark, titles):
     """Called inside the save transaction, after the save: keep what is needed to undo it."""
     store.set_meta(c, META + lid, {'snapshot': before, 'from': first_history, 'to': history_mark(c), 'mark': mark,
                                    'titles': titles[:20], 'at': store.now()})
+
+
+def extend(c, lid, before, after):
+    """The bill photo attached right after the save belongs to that save: still undoable as one."""
+    info = store.get_meta(c, META + lid, None)
+    if info and info.get('mark') == before:
+        info.update(mark=after, to=history_mark(c))
+        store.set_meta(c, META + lid, info)
 
 
 def pending(c, lid, mark):

@@ -71,7 +71,28 @@ async function run() {
       state = await api('construction-stock?ledger=' + id);
       assert.equal(state.orders.length, 0, 'the purchase is out of stock again');
       assert.equal(await d.getByRole('button', {name: 'Haan, wapas karo'}).count(), 0);
+      assert.equal(await d.getByRole('button', {name: 'Ye save wapas karo'}).count(), 0, 'nothing left to undo');
       await page.screenshot({path: path.join(process.env.QP_EVIDENCE_DIR, 'assistant-undone.png')});
+
+      // a bill photo (drawn here, read by Windows OCR on the server) becomes draft lines; saving attaches the photo
+      const png = await page.evaluate(() => {
+        const c = document.createElement('canvas'); c.width = 640; c.height = 420;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 420); g.fillStyle = '#000';
+        [['bold 28px Arial', 'AL-MADINA TRADERS'], ['24px Arial', 'Bill No: 77'], ['24px Arial', 'Date: 05/12/2026'],
+         ['24px Arial', 'Cement 50 bags  @1450   72,500'], ['24px Arial', 'Steel 2 ton  235,000  470,000'],
+         ['bold 28px Arial', 'GRAND TOTAL     Rs  542,500']].forEach(([font, line], n) => { g.font = font; g.fillText(line, 24, 50 + n * 56); });
+        return c.toDataURL('image/png').split(',')[1];
+      });
+      await d.locator('[data-bill-file]').setInputFiles({name: 'bill.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64')});
+      await d.locator('.saathi-msg.theirs', {hasText: 'Bill parha: AL-MADINA TRADERS'}).waitFor({timeout: 60000});
+      await d.locator('.saathi-row.ok', {hasText: 'Steel'}).waitFor();
+      await page.screenshot({path: path.join(process.env.QP_EVIDENCE_DIR, 'assistant-bill.png')});
+      await save.click();
+      await page.getByText('Bill ki photo entry ke saath lag gayi.').waitFor();
+      const items = (await api('ledger/' + id)).items.filter(e => e.voucher === '77');
+      assert.equal(items.length, 2, 'two entries from the bill');
+      const photos = await Promise.all(items.map(e => api('expense/' + encodeURIComponent(e.id) + '/attachments')));
+      assert.equal(photos.flatMap(p => p.items).length, 1, 'the photo is attached once');
       assert.deepEqual(errors, []);
       await page.close();
     }
