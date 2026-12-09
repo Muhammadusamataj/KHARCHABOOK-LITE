@@ -30,6 +30,7 @@ import construction_stock as cs
 import kb_schedule
 import project_file
 import store
+import saathi_answers as SA
 import saathi_words as W
 from saathi_words import t
 
@@ -1546,6 +1547,13 @@ class Saathi:
             s['messages'].append({'role': 'owner', 'text': text, 'at': datetime.datetime.now().isoformat(timespec='seconds')})
             if REVIEW_WORDS.search(text) and REVIEW_WHAT.search(text) and not W.parse(text, today, stages):
                 return self._review(s, lid, today)
+            if SA.is_question(text):   # "raft pe kitna kharcha hua?": answered from the books, nothing is drafted
+                with self.connection() as c:
+                    found = SA.answer(c, lid, text)
+                if found:
+                    s['messages'].append({'role': 'saathi', 'text': found, 'via': t('aap ki kitaabon se', 'from your books'),
+                                          'at': datetime.datetime.now().isoformat(timespec='seconds')})
+                    return self._view(s, {'answered': True})
             warnings, reply, via, new = [], '', None, []
             owner_texts = [m['text'] for m in s['messages'] if m['role'] == 'owner' and not m.get('answer')]   # typed, not a button
             try:

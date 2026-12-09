@@ -818,7 +818,7 @@ body.has-selbar .toasts{bottom:92px}
 .saathi-chat{display:flex;flex-direction:column;gap:10px;min-width:0}
 .saathi-msgs{display:flex;flex-direction:column;gap:8px;max-height:52vh;min-height:220px;overflow:auto;padding:10px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-lg)}
 .saathi-msg{max-width:88%;padding:8px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:14px;line-height:1.45}
-.saathi-msg p{margin:0}
+.saathi-msg p{margin:0;white-space:pre-line}
 .saathi-msg.mine{align-self:flex-end;background:var(--accent-soft);border-color:transparent}
 .saathi-msg.answer{opacity:.8;font-size:13px}
 .saathi-via{display:block;margin-top:4px;font-size:11px;color:var(--text-3)}

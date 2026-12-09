@@ -1,0 +1,72 @@
+"""Books Assistant answers questions from the books (owner request 2026-12-09)."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import saathi_answers as SA  # noqa: E402
+from test_saathi_fixes import Fixes  # noqa: E402
+
+Fixes.__test__ = False
+
+
+class Questions(unittest.TestCase):
+    def test_question_or_not(self):
+        for q in ('raft pe kitna kharcha hua?', 'cement kitna bacha', 'how much steel was used', 'Baber ko kitne diye?'):
+            self.assertTrue(SA.is_question(q), q)
+        for s in ('376 bori raft pe lagi', 'bought 500 bags cement at 1450', 'mistri ko 25000 diye'):
+            self.assertFalse(SA.is_question(s), s)
+
+
+class Answers(Fixes):
+    __test__ = True
+
+    def ask(self, text):
+        view = self.call('say', text=text)
+        self.assertEqual(view['rows'], [], view)        # nothing drafted
+        reply = view['messages'][-1]
+        self.assertEqual(reply['role'], 'saathi')
+        return reply['text']
+
+    def test_stage_cost(self):
+        text = self.ask('raft pe kitna kharcha hua?')
+        cost, _ = self.stage('Raft')
+        self.assertIn('Raft: kul', text)
+        self.assertIn(f'{cost:,}', text)
+        self.assertIn('Steel', text)
+        self.assertIn('Mazdoori abhi darj nahi', text)
+
+    def test_stage_cost_in_english(self):
+        text = self.ask('how much was spent on raft?')
+        self.assertIn('Raft: total', text)
+        self.assertIn('No labour recorded yet', text)
+
+    def test_main_stage_lists_substages(self):
+        text = self.ask('foundation ka total kharcha kitna hai?')
+        self.assertIn('Foundation kul', text)
+        for sub in ('Raft', 'Lean / PCC', 'Excavation'):
+            self.assertIn(sub, text)
+
+    def test_stock_left(self):
+        text = self.ask('bricks kitni bachi hain?')
+        self.assertIn('Bricks: stock mein 30,000', text)
+
+    def test_item_used_where(self):
+        text = self.ask('how much steel was used?')
+        self.assertIn('Used: Raft', text)
+        self.assertIn('8.392 ton', text)   # 8382 kg issued + 10 kg direct
+
+    def test_person_payments(self):
+        text = self.ask('Baber ko kitne diye?')
+        self.assertIn('200,000', text)
+        self.assertIn('Theka darj nahi', text)
+
+    def test_not_a_question_still_drafts(self):
+        view = self.call('say', text='mistri ko 25000 diye raft ke liye')
+        self.assertTrue(view['rows'])
+
+
+if __name__ == '__main__':
+    unittest.main()
