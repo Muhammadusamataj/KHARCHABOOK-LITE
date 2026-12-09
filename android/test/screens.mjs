@@ -516,6 +516,40 @@ await t('1.0.22 Books Assistant on the phone: words and a bill photo become phon
   assert.ok(gaps.some(g => g.kind === 'stock' && /Cement/.test(g.text)), 'and offers to bring the cement into stock');
   await page.click('#lBack'); await page.waitForSelector('#hSet');
 });
+await t('1.0.24 My Pages: the computer’s pages arrive with sync, the phone makes and keeps its own pages offline, no entry changes', async () => {
+  const save = async (words, ledger) => { const r = await pc('POST', '/api/pages/preview', { text: words, ledger }); return pc('POST', '/api/pages/save', { spec: r.spec }); };
+  const stage = await save('cement ka stage-wise hisaab', plot), month = await save('har mahine ka kharcha', plot);
+  assert.ok(stage.id && month.id, 'the computer saved both pages');
+  const before = JSON.stringify((await pc('GET', '/api/ledger/' + plot)).items);
+  await page.click('#syncBtn'); await upToDate();
+  await page.click('#hPages'); await page.waitForSelector('#pgText');
+  await page.waitForFunction(t => (document.querySelector('#app')?.innerText || '').includes(t), month.title, { timeout: 20000 });
+  assert.match(await text(), /From the computer/i);
+  await page.click(`[data-page="${month.id}"]`); await page.waitForSelector('.mp-page');
+  assert.match(await text(), /worked out on this phone/);
+  assert.ok(await page.locator('.mp-bar-row').count() >= 1, 'a bar for each month');
+  await page.click('#pgBack'); await page.waitForSelector('#pgText');
+  await page.click(`[data-page="${stage.id}"]`); await page.waitForSelector('.mp-page');
+  assert.match(await text(), /computer figures from/);
+  assert.match(await text(), /Change or remove this page in My Pages on the computer/);
+  await page.click('#pgBack'); await page.waitForSelector('#pgText');
+  await offline(true);
+  await page.fill('#pgText', 'is mahine ka kharcha category wise'); await page.click('#pgForm button[type=submit]');
+  await page.waitForSelector('.mp-page'); assert.match(await text('.mp-page'), /Kharcha · category-wise · is mahine[\s\S]*Total/);
+  await captureBoth('my-pages-draft');
+  await page.setViewportSize({ width: 320, height: 700 }); await settle();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'nothing runs off a 320 px screen');
+  await page.setViewportSize({ width: 392, height: 850 });
+  await page.click('#pgSave'); await page.waitForSelector('#pgRemove');
+  await page.click('#pgBack'); await page.waitForSelector('#pgText'); assert.match(await text(), /On this phone[\s\S]*Kharcha · category-wise · is mahine/i);
+  await page.click('[data-from="phone"]'); await page.waitForSelector('#pgRemove'); await page.click('#pgRemove');
+  await page.waitForSelector('#cfYes'); await page.click('#cfYes'); await page.waitForSelector('#pgText');
+  assert.doesNotMatch(await text(), /On this phone/i);
+  await offline(false);
+  await page.click('#pgBack'); await page.waitForSelector('#hSet');
+  assert.equal(JSON.stringify((await pc('GET', '/api/ledger/' + plot)).items), before, 'pages never change an entry');
+  for (const id of [stage.id, month.id]) await pc('POST', '/api/pages/remove', { id });
+});
 await t('no horizontal overflow on any main screen at phone width', async () => {
   for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
 });

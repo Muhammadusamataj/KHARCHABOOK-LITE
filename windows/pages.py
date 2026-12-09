@@ -16,6 +16,7 @@ Rules:
 """
 import datetime
 import json
+import math
 import re
 import uuid
 
@@ -246,7 +247,7 @@ def _key(row, group, register):
 
 def num(x):
     """Quantities to 3 decimals, the same on this PC and the phone."""
-    v = round(float(x or 0) * 1000)
+    v = math.floor(float(x or 0) * 1000 + 0.5)   # half up, as Math.round on the phone
     return v / 1000 if v % 1000 else v // 1000
 
 

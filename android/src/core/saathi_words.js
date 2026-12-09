@@ -24,6 +24,7 @@ export const UR_MARK = set(['hai', 'hain', 'hn', 'hy', 'ka', 'ki', 'ke', 'ko', '
 let LANG = 'ur';
 /** Books Assistant text in the owner's language: Roman Urdu (default) or English. */
 export const t = (ur, en) => LANG === 'en' ? en : ur;
+export const currentLang = () => LANG;
 export function speaking(lang, fn) {
   const before = LANG; LANG = lang === 'en' ? 'en' : 'ur';
   try { return fn(); } finally { LANG = before; }
@@ -122,7 +123,7 @@ export const BUY = set(['kharida', 'kharidi', 'kharide', 'khareeda', 'khareedi',
   'liya', 'liye', 'mangwaya', 'mangwai', 'mangwaye', 'order']);
 const NONE_WORDS = set(['kuch', 'thora', 'thori', 'some']);
 const SPLIT = set(['phir', 'fir', 'then', 'aur', 'or', 'orr', 'and', 'phr', 'uske', 'baad']);
-const MONTHS = { jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, mai: null, jun: 6, june: 6,
+export const MONTHS = { jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, mai: null, jun: 6, june: 6,
   jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, nawambar: 11,
   dec: 12, december: 12, disambar: 12 };
 const MULTIPLIER = { hazar: 1000, hazaar: 1000, hzar: 1000, hajar: 1000, thousand: 1000, k: 1000, lakh: 100000, lac: 100000, lak: 100000,
