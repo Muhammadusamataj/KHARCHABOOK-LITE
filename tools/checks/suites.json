@@ -6,6 +6,7 @@
   "android_quick": [
     {"test": "assist.mjs", "args": ["{python}", "{windows}"]},
     {"test": "shared_rules.mjs"},
+    {"test": "saathi.mjs", "args": ["{python}", "{windows}"]},
     {"test": "receipt.mjs", "args": ["{python}", "{windows}"]},
     {"test": "audit_1018.mjs", "args": ["{python}", "{windows}"], "timeout": 900},
     {"test": "update.mjs"},
