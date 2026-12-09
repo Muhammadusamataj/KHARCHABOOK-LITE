@@ -708,8 +708,10 @@ class Handler(BaseHTTPRequestHandler):
     ac=attachments.counts(c)
     acquisition=store.acquisition_ids(c) if l['type']=='plot' else set()
     shared=purchase_groups.by_register(c,lid)
+    pay=payables.entry_status(c,lid)   # Status pills: part payments of a supplier bill
     for x in items:
      x['att']=ac.get(x['id'],0)+(1 if x['id'] in shared else 0)
+     if x['id'] in pay:x['pay']=pay[x['id']]
      x['plot_acquisition']=x['id'] in acquisition
      x['discount']=store.get_meta(c,store.DISCOUNT_PREFIX+x['id'])
      if x['id'] in shared:x['shared_group']=shared[x['id']]

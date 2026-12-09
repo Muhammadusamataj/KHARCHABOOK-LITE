@@ -1,0 +1,113 @@
+/* KharchaBook: FreshBooks-inspired layout layer (owner 2026-12-09: "rang ke ilawa bhi").
+ * Load order: app.css -> quiet_precision.css -> freshbooks_style.css (colours) -> this file (layout).
+ * Unlike the colour layer, this file may change layout: a dark sidebar with a + New button,
+ * summary cards on Overview, roomier tables with status pills and a page-like entry form.
+ * Delete this file (and its <link> in index.html) to return to the 2.8.7 layout; features and ids are unchanged.
+ */
+
+/* 1. DARK SIDEBAR (same in light and dark themes) */
+:root { --fb-side:#0f2c24; --fb-side-2:#16392f; --fb-side-text:rgba(255,255,255,.80); --fb-side-dim:rgba(255,255,255,.52); --fb-side-hi:#ffffff; --fb-side-line:rgba(255,255,255,.10); }
+.sidebar { background:var(--fb-side); border-right:0; color:var(--fb-side-text); }
+.sidebar .brand { color:var(--fb-side-hi); font-size:16px; padding-bottom:14px; }
+.sidebar .brand-mark { background:#2dd4a8; box-shadow:none; }
+.sidebar .brand-mark::before, .sidebar .brand-mark::after { background:#0f2c24; }
+.side-new {
+  display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:42px; margin:0 0 12px;
+  border:0; border-radius:12px; background:#2dd4a8; color:#062019; font-weight:700; font-size:14px; cursor:pointer;
+  box-shadow:0 4px 14px rgba(45,212,168,.25);
+}
+.side-new svg { width:16px; height:16px; stroke:currentColor; stroke-width:2.4; fill:none; stroke-linecap:round; }
+.side-new:hover { background:#4fe0ba; }
+.side-new:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.sidebar .side-ask { background:var(--fb-side-2); border-color:transparent; color:var(--fb-side-dim); }
+.sidebar .side-ask:hover { border-color:rgba(45,212,168,.6); color:var(--fb-side-hi); }
+.sidebar .side-ask svg { color:var(--fb-side-dim); }
+.sidebar .kbd { background:rgba(255,255,255,.08); border-color:transparent; color:var(--fb-side-dim); box-shadow:none; }
+.sidebar .side-item { color:var(--fb-side-text); }
+.sidebar .side-item svg { color:var(--fb-side-dim); }
+.sidebar .side-item:hover { background:rgba(255,255,255,.06); color:var(--fb-side-hi); }
+.sidebar .side-item:hover svg { color:var(--fb-side-hi); }
+.sidebar .side-item.active { background:rgba(45,212,168,.16); color:var(--fb-side-hi); box-shadow:inset 3px 0 0 #2dd4a8; }
+.sidebar .side-item.active svg { color:#2dd4a8; }
+.sidebar .side-item .count { color:var(--fb-side-dim); }
+.sidebar .side-label { color:var(--fb-side-dim); }
+.sidebar .side-label .icon-btn { color:var(--fb-side-dim); }
+.sidebar .side-label .icon-btn:hover { background:rgba(255,255,255,.08); color:var(--fb-side-hi); }
+.sidebar .side-reg { color:var(--fb-side-text); }
+.sidebar .side-reg:hover { background:rgba(255,255,255,.06); }
+.sidebar .side-reg.active { background:rgba(45,212,168,.16); color:var(--fb-side-hi); }
+.sidebar .side-reg .dot { background:#2dd4a8; }
+.sidebar .side-reg .dot.general { background:rgba(255,255,255,.45); }
+.sidebar .faint { color:var(--fb-side-dim) !important; }
+.sidebar .side-foot { border-top-color:var(--fb-side-line); }
+.sidebar .side-status { color:var(--fb-side-dim); }
+.sidebar .side-status:hover { background:rgba(255,255,255,.06); }
+.sidebar .side-status svg { color:#2dd4a8; }
+.sidebar .side-status.warn { color:#ffd48a; background:rgba(255,170,0,.14); }
+.sidebar .side-status.warn svg { color:#ffb340; }
+.sidebar .tag { background:rgba(255,255,255,.10); color:var(--fb-side-text); }
+.menu-new { min-width:230px; }
+
+/* 2. OVERVIEW: summary cards instead of one big banner */
+.qp-home .qp-balance-hero {
+  display:grid; grid-template-columns:minmax(0,1.55fr); grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+  gap:14px; padding:0; min-height:0; background:none; border:0; border-radius:0; box-shadow:none; color:var(--text); overflow:visible;
+}
+.qp-home .qp-balance-hero::after { display:none; }
+.qp-home .qp-hero-main, .qp-home .qp-hero-stat {
+  background:var(--surface); border:1px solid var(--line); border-radius:16px; box-shadow:var(--fb-shadow); padding:18px 20px;
+}
+.qp-home .qp-hero-main { display:block; border-top:4px solid var(--accent); }
+.qp-home .qp-hero-mark { display:none; }
+.qp-home .qp-hero-stat-grid { display:contents; }
+.qp-home .qp-hero-stat, .qp-home .qp-hero-stat:first-child { padding:18px 20px; border:1px solid var(--line); }
+.qp-home .qp-balance-hero .qp-hero-label, .qp-home .qp-balance-hero .qp-hero-stat > span {
+  color:var(--text-2); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; margin-bottom:8px;
+}
+.qp-home .qp-balance-hero .qp-hero-value { color:var(--text); font-size:clamp(28px,2.6vw,38px); letter-spacing:-.04em; }
+.qp-home .qp-balance-hero .qp-hero-value .cur { color:var(--text-2); }
+.qp-home .qp-balance-hero .qp-hero-caption, .qp-home .qp-balance-hero .qp-hero-stat-note { color:var(--text-2); }
+.qp-home .qp-balance-hero .qp-hero-stat strong { color:var(--text); font-size:clamp(17px,1.6vw,23px); font-weight:720; }
+.qp-home .qp-hero-stat .delta { background:var(--accent-soft); color:var(--accent-text); }
+.qp-home .qp-hero-stat .delta.up { background:var(--danger-soft); color:var(--danger); }
+@media (max-width:1100px) {
+  .qp-home .qp-balance-hero { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row; }
+  .qp-home .qp-hero-main { grid-column:1 / -1; }
+}
+@media (max-width:640px) {
+  .qp-home .qp-hero-stat:nth-child(n+3) { border-top:1px solid var(--line); }
+  .qp-home .qp-hero-stat:nth-child(odd), .qp-home .qp-hero-stat:nth-child(even) { padding:14px 16px; border:1px solid var(--line); }
+}
+/* Panels: white, rounded, one quiet shadow; headings stronger. */
+.qp-home .qp-chart-panel, .qp-home .qp-quick-panel, .qp-home .qp-lower-grid .card { border-radius:16px; }
+.qp-home .qp-section-head h2, .qp-home .card-head h2 { font-size:17px; font-weight:720; letter-spacing:-.02em; }
+
+/* 3. TABLES: Status column with pills */
+.tbl th.st, .tbl td.st { width:1%; white-space:nowrap; }
+.pill { height:22px; padding:0 10px; border-radius:11px; font-size:11.5px; font-weight:650; letter-spacing:.01em; }
+.pill.ok { background:var(--success-soft, rgba(31,138,59,.12)); color:var(--success); }
+.pill.warn { background:rgba(245,158,11,.16); color:#a15c00; }
+.pill.bad { background:var(--danger-soft); color:var(--danger); }
+.pill.neutral { background:var(--fill); color:var(--text-2); }
+:root[data-theme="dark"] .pill.warn { color:#ffc56b; }
+@media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) .pill.warn { color:#ffc56b; } }
+.qp-register-page .tbl th { padding-top:12px; padding-bottom:12px; }
+.qp-register-page .qp-entries-workspace, .qp-register-page .qp-register-heading, .qp-register-page .qp-register-strip { border-radius:16px; }
+
+/* 4. ENTRY FORM AS A PAGE: on a desktop window the New / Edit Expense form fills the main area beside the
+   sidebar, with the fields in one centred column and Save always visible at the bottom. */
+@media (min-width:861px) {
+  .scrim:has(> .qp-expense-sheet) { padding:0; place-items:stretch end; background:rgba(15,44,36,.30); }
+  .scrim > .qp-expense-sheet {
+    width:calc(100vw - var(--side-w)); max-width:none; height:100vh; height:100dvh; max-height:none;
+    border-radius:0; display:flex; flex-direction:column; overflow:hidden; box-shadow:-12px 0 40px rgba(16,24,40,.18);
+    animation:fbPage .28s var(--ease, ease) both;
+  }
+  .scrim.closing > .qp-expense-sheet { animation:fbPage .16s ease reverse both; }
+  .qp-expense-sheet .qp-expense-sheet-head { padding:26px max(32px, calc((100% - 860px) / 2)) 20px; }
+  .qp-expense-sheet #exTitle { font-size:30px; }
+  .qp-expense-sheet .sheet-body { flex:1; overflow:auto; padding:6px max(32px, calc((100% - 860px) / 2)) 28px; }
+  .qp-expense-sheet .qp-expense-sheet-foot { padding:16px max(32px, calc((100% - 860px) / 2)); }
+}
+@keyframes fbPage { from { transform:translateX(36px); opacity:0; } to { transform:none; opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .scrim > .qp-expense-sheet { animation:none; } }

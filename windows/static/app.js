@@ -304,7 +304,6 @@ async function viewDashboard(){
       <div><span>Total spent</span><strong class="money" data-mobile-spending-total>${money(t.expenses)}</strong></div>
       <div><span>This month</span><strong class="money" data-mobile-spending-month>${money(t.this_month)}</strong></div>
     </section>
-    <div id="askHome"></div>
     <div id="tidyLine"></div>
     <section class="qp-home-review" aria-label="Review entries requiring attention">
       <div class="qp-home-review-icon" aria-hidden="true">${I.alert}</div>
@@ -343,8 +342,18 @@ async function viewDashboard(){
         ${quickAddForm()}
       </section>
     </div>
+    <div id="askHome"></div>
 
   <div class="grid dash-mid qp-lower-grid">
+    <section class="card">
+      <div class="card-head"><h2>Recent Transactions</h2></div>
+      ${d.recent.length ? `<div class="list">${d.recent.map(x => `
+        <div class="row link" data-ledger="${esc(x.ledger_id)}" data-hl="${esc(x.id)}" role="link" tabindex="0">
+          <div class="avatar">${esc(initials(x.category))}</div>
+          <div class="main"><div class="t">${esc(x.description)}</div><div class="s">${esc(x.ledger_name)} · ${fdateShort(x.date)}</div></div>
+          <div class="end"><div class="t money ${x.direction==='adjustment'?'adj':''}">${x.direction==='adjustment'?'−':''}${money(x.amount)}</div><div class="s">${esc(x.category)}</div></div>
+        </div>`).join('')}</div>` : emptyState(I.wallet, 'No expenses yet', 'Use Quick Add to record your first expense.')}
+    </section>
     <section class="card">
       <div class="card-head"><h2>Spending by Register</h2><button class="btn plain sm" data-go="registers">See All</button></div>
       <div class="list">${ledgersSorted.map(l => `
@@ -357,15 +366,6 @@ async function viewDashboard(){
             <div class="s">${l.count} ${l.count === 1 ? 'entry' : 'entries'}</div>
           </div>
         </div>`).join('')}</div>
-    </section>
-    <section class="card">
-      <div class="card-head"><h2>Recent Transactions</h2></div>
-      ${d.recent.length ? `<div class="list">${d.recent.map(x => `
-        <div class="row link" data-ledger="${esc(x.ledger_id)}" data-hl="${esc(x.id)}" role="link" tabindex="0">
-          <div class="avatar">${esc(initials(x.category))}</div>
-          <div class="main"><div class="t">${esc(x.description)}</div><div class="s">${esc(x.ledger_name)} · ${fdateShort(x.date)}</div></div>
-          <div class="end"><div class="t money ${x.direction==='adjustment'?'adj':''}">${x.direction==='adjustment'?'−':''}${money(x.amount)}</div><div class="s">${esc(x.category)}</div></div>
-        </div>`).join('')}</div>` : emptyState(I.wallet, 'No expenses yet', 'Use Quick Add to record your first expense.')}
     </section>
   </div>
   </div>`;
@@ -550,7 +550,7 @@ async function viewLedger(r){
     </form>
     <div id="stageCard"></div>
     <div class="tbl-wrap"><table class="tbl" id="tbl">
-      <thead><tr><th>Date</th>${plot ? '<th>Voucher</th>' : ''}<th>Description</th><th>Category</th>${plot ? '<th class="r">Qty</th>' : ''}<th class="r">Amount</th><th class="r">Balance</th><th class="acts"><span class="sr">Actions</span></th></tr></thead>
+      <thead><tr><th>Date</th>${plot ? '<th>Voucher</th>' : ''}<th>Description</th><th>Category</th>${plot ? '<th class="r">Qty</th>' : ''}<th class="st">Status</th><th class="r">Amount</th><th class="r">Balance</th><th class="acts"><span class="sr">Actions</span></th></tr></thead>
       <tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
     <div class="cards-list" id="mlist"></div>
   </section>
@@ -855,16 +855,24 @@ function visibleRows(){
   if (f.sort === 'low') out.sort((a, b) => a.amount - b.amount);
   return out;
 }
+// Status pill per entry (owner 2026-12-09, FreshBooks-like tables). Every register entry is money paid out;
+// a part payment of a supplier bill (udhaar) and an adjustment get their own pill.
+function statusPill(x){
+  if (x.direction === 'adjustment') return '<span class="pill neutral" title="Subtracts from the register total">Adjustment</span>';
+  if (x.pay === 'partial') return '<span class="pill warn" title="Part of a supplier bill; the rest is still owed (see Payables)">Part paid</span>';
+  if (x.pay === 'needs_review') return '<span class="pill bad" title="The supplier bill for this payment needs a check (see Payables)">Check bill</span>';
+  return '<span class="pill ok">Paid</span>';
+}
 function paintTable(){
   const l = S.led, plot = l.type === 'plot', all = visibleRows(), f = S.filters;
   const filtered = !!(f.q || f.from || f.to || f.added || f.direction);
   const sorted = f.sort && f.sort !== 'date';
-  const cols = plot ? 8 : 6;
+  const cols = plot ? 9 : 7;
   // Very long books: render the most recent 1,000 rows first (fast), earlier rows on request.
   const hidden = !S.showAll && all.length > 1500 ? all.length - 1000 : 0;
   const rows = hidden ? (sorted ? all.slice(0, 1000) : all.slice(hidden)) : all;
   const more = hidden ? `<tr class="more-row"><td colspan="${cols}"><button class="btn plain sm" data-action="show-all">Show ${nf.format(hidden)} more entries</button></td></tr>` : '';
-  const opening = !sorted && !filtered && !hidden && +l.opening ? `<tr class="opening"><td class="date">—</td>${plot ? '<td></td>' : ''}<td class="desc"><i>${plot ? 'Plot purchase (opening)' : 'Opening balance'}</i></td><td></td>${plot ? '<td></td>' : ''}<td class="r"></td><td class="r bal money">${nf.format(l.opening)}</td><td></td></tr>` : '';
+  const opening = !sorted && !filtered && !hidden && +l.opening ? `<tr class="opening"><td class="date">—</td>${plot ? '<td></td>' : ''}<td class="desc"><i>${plot ? 'Plot purchase (opening)' : 'Opening balance'}</i></td><td></td>${plot ? '<td></td>' : ''}<td class="st"></td><td class="r"></td><td class="r bal money">${nf.format(l.opening)}</td><td></td></tr>` : '';
   $('#tbody').innerHTML = rows.length || opening ? more + opening + rows.map(x => `
     <tr tabindex="0" data-id="${esc(x.id)}">
       <td class="date edit" data-f="date">${fdate(x.date)}</td>
@@ -872,6 +880,7 @@ function paintTable(){
       <td class="desc edit" data-f="description">${esc(x.description)}${x.att ? `<button type="button" class="att-clip" data-att="${esc(x.id)}" title="${x.att} bill${x.att > 1 ? 's' : ''} / receipt${x.att > 1 ? 's' : ''} — click to view" aria-label="View ${x.att} attachment${x.att > 1 ? 's' : ''}">${I.clip}${x.att > 1 ? `<span>${x.att}</span>` : ''}</button>` : ''}</td>
       <td class="cat edit" data-f="category">${esc(x.category)}${x.subcategory ? `<span class="sub"> · ${esc(x.subcategory)}</span>` : ''}</td>
       ${plot ? `<td class="r num edit sel-c ${K.selHas && K.selHas(x.id, 'qty') ? 'sel' : ''}" data-f="qty" data-sel="qty">${qtyFmt(x.qty)}${x.unit ? `<span class="unit"> ${esc(x.unit)}</span>` : ''}</td>` : ''}
+      <td class="st">${statusPill(x)}</td>
       <td class="r amt edit sel-c ${x.direction==='adjustment'?'adj':''} ${K.selHas && K.selHas(x.id, 'amt') ? 'sel' : ''}" data-f="amount" data-sel="amt">${x.direction==='adjustment'?'−':''}${nf.format(x.amount)}</td>
       <td class="r bal">${nf.format(x.running)}</td>
       <td class="acts"><span class="wrap"><button class="btn plain sm" data-preview="${esc(x.id)}">Preview</button><button class="icon-btn sm" data-edit="${esc(x.id)}" aria-label="Edit" title="Edit (Enter)">${I.pencil}</button><button class="icon-btn sm" data-rowmenu="${esc(x.id)}" aria-label="More actions">${I.more}</button></span></td>
@@ -881,7 +890,7 @@ function paintTable(){
   const matchingIds = new Set(all.map(row => row.id));
   const lastId = S.items.findLast(row => matchingIds.has(row.id))?.id;
   const last = all.find(row => row.id === lastId)?.running ?? +l.opening;
-  $('#tfoot').innerHTML = rows.length ? `<tr><td colspan="${plot ? 5 : 3}">${filtered ? `Filtered total · ${nf.format(all.length)} of ${nf.format(S.items.length)} entries` : 'Total'} <button type="button" class="btn plain sm foot-sel" data-action="select-all" title="Select every amount ${filtered ? 'shown by this filter' : 'in this register'} (Ctrl+A)">Select all</button></td><td class="r money">${nf.format(sub)}</td><td class="r money">${nf.format(last)}</td><td></td></tr>` : '';
+  $('#tfoot').innerHTML = rows.length ? `<tr><td colspan="${plot ? 6 : 4}">${filtered ? `Filtered total · ${nf.format(all.length)} of ${nf.format(S.items.length)} entries` : 'Total'} <button type="button" class="btn plain sm foot-sel" data-action="select-all" title="Select every amount ${filtered ? 'shown by this filter' : 'in this register'} (Ctrl+A)">Select all</button></td><td class="r money">${nf.format(sub)}</td><td class="r money">${nf.format(last)}</td><td></td></tr>` : '';
   const hiddenMatches = f.q && (f.from || f.to || f.added) ? S.items.filter(searchMatcher(f.q)).length - all.length : 0;
   K.paintStageCard?.();   // stagesearch.js: a stage or sub-stage name shows that stage's materials and cost
   $('#count').textContent = filtered ? `${nf.format(all.length)} of ${nf.format(S.items.length)} entries · ${money(sub)}` : `${nf.format(S.items.length)} entries`;
@@ -2769,6 +2778,15 @@ document.addEventListener('click', async e => {
       const key = JSON.stringify([ledgerId,prefill]), handoff = form._expenseDraft;
       const resume = handoff?.key === key && store.get('draft', null)?.at === handoff.at;
       openExpense({ledgerId, prefill:resume ? undefined : prefill, quickAdd:{form,key}});
+    }
+    else if (act === 'new-menu'){   // sidebar + New: every way to start something, in one place
+      const local = !K.info.remote, inLedger = route().view === 'ledger' && S.led;
+      const m = openMenu(a, `<div class="mh">Create</div><button class="mi" data-n="add">${I.plus}Expense<span class="end"><span class="kbd">N</span></span></button>`
+        + (inLedger ? `<button class="mi" data-n="voucher">${I.layers}Multi-line Voucher<span class="end"><span class="kbd">V</span></span></button>` : '')
+        + (local ? `<button class="mi" data-n="register">${I.book}Register</button><button class="mi" data-n="import">${I.upload}Import from Excel…</button>` : ''));
+      m.classList.add('menu-new');
+      m.onclick = ev => { const b = ev.target.closest('[data-n]'); if (!b) return; closeMenu();
+        ({add: () => openExpense(), voucher: () => K.openVoucher(), register: () => openRegister(), import: () => K.openImport({ledgerId: inLedger ? S.led.id : null})})[b.dataset.n](); };
     }
     else if (act === 'export-menu'){
       const m = openMenu(a, S.ledgers.map(l => `<div class="mh">${esc(l.name)}</div><button class="mi" data-x="${esc(l.id)}">${I.table}Excel (original format)</button><button class="mi" data-p="${esc(l.id)}">${I.pdf}PDF statement</button>`).join('<div class="sep"></div>'));
