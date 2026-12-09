@@ -16,6 +16,11 @@
 .bar .muted, .bar small, .bar span:not(.qp-mobile-logo) { color:rgba(255,255,255,.72); }
 .bar .btn:not(.primary) { background:rgba(255,255,255,.10); color:#fff; border-color:transparent; }
 
+/* The bar sticks just below the phone's status bar (time, battery), never under it, and the status area
+ * keeps the page colour so its icons stay readable when the page scrolls (USB check on the owner's phone). */
+.bar { top:env(safe-area-inset-top); }
+body::before { content:""; position:fixed; z-index:6; left:0; right:0; top:0; height:env(safe-area-inset-top); background:var(--bg); pointer-events:none; }
+
 /* 2. "+ ADD" CENTRE TAB: stays inside the bar (owner 2026-12-09), only rounder and greener */
 .qp-mobile-tabs .qp-mobile-tab-add .qp-tab-icon {
   width:34px; height:34px; border-radius:50%; font-size:24px;
