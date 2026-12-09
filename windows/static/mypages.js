@@ -39,10 +39,9 @@ async function loadList(){
 }
 function paintList(){
   const box = $('#sidePages'); if (!box) return;
-  const sec = box.closest('.side-section'); if (sec) sec.hidden = !!K.info.remote;
+  const sec = box.closest('.side-section'); if (sec) sec.hidden = !!K.info.remote || !saved.length;
   const r = route();
-  box.innerHTML = saved.map(p => `<button class="side-reg side-page ${r.view === 'pages' && r.id === p.id ? 'active' : ''}" data-page-open="${esc(p.id)}" title="${esc(p.title)}">${chartIcon}<span class="nm">${esc(p.title)}</span></button>`).join('')
-    || `<button class="side-reg side-page faint" data-page-new>${chartIcon}<span class="nm">Make a page</span></button>`;
+  box.innerHTML = saved.map(p => `<button class="side-reg side-page ${r.view === 'pages' && r.id === p.id ? 'active' : ''}" data-page-open="${esc(p.id)}" title="${esc(p.title)}">${chartIcon}<span class="nm">${esc(p.title)}</span></button>`).join('');
 }
 K.paintPages = paintList;
 document.addEventListener('click', e => {
@@ -232,6 +231,7 @@ function removePage(){
   };
 }
 
-document.addEventListener('DOMContentLoaded', () => setTimeout(loadList, 0));
+// Loaded by boot() in app.js after the PIN-lock gate: asking while locked would send the window back to the lock screen.
+K.loadPages = loadList;
 window.addEventListener('popstate', () => setTimeout(paintList, 0));
 })();

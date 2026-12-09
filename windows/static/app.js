@@ -2916,6 +2916,7 @@ async function boot(){
   const summary = await summaryP;
   if (summary){ S.ledgers = summary.ledgers; paintSide(); } else { try { await loadLedgers(); } catch(e){} }
   render();
+  if (K.loadPages) K.loadPages();
   const ur = K.info.update_result;
   if (ur){ toast(ur.ok ? {text: `KharchaBook updated to ${ur.to}`, sub: 'Your data was backed up first', duration: 7000} : {text: `The update to ${ur.to} didn’t finish`, sub: `You’re still on ${K.info.version}. Your data is safe.`, err: true, duration: 10000});
     api('updates/ack', {method:'POST'}).catch(() => {}); }

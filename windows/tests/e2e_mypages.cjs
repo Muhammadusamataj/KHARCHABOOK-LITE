@@ -38,7 +38,9 @@ async function run() {
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(base + '/');
     const side = page.locator('.side-pages');
-    await side.getByText('Make a page').click();
+    assert.equal(await side.isVisible(), false, 'no My Pages section until a page is saved');
+    await page.locator('#sideRegisters [data-ledger]').first().waitFor(); await page.waitForLoadState('networkidle');
+    await page.locator('#sideNew').click(); await page.locator('.mi[data-n="page"]').click();
     await page.getByRole('heading', {name: 'Make a page'}).waitFor();
     await page.locator('#mpText').fill('is mahine ka kharcha category wise');
     await page.locator('#mpText').press('Enter');
@@ -79,7 +81,7 @@ async function run() {
     await side.getByRole('button', {name: 'Har mahine ka kharcha'}).click();
     await page.getByRole('button', {name: 'Remove page'}).click();
     await page.locator('#mpDelGo').click();
-    await side.getByText('Make a page').waitFor();
+    await side.waitFor({state: 'hidden'});
     assert.equal((await api('pages')).pages.length, 0);
     assert.equal(await count(), before, 'pages never change the entries');
     assert.deepEqual(errors, []);

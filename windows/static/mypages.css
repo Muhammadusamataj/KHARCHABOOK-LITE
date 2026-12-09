@@ -57,3 +57,10 @@
   .sidebar, .tabbar, .page-head .actions, .mp-editor, .mp-save, .mp-maker { display:none !important; }
   .mp-page { border:0; box-shadow:none; }
 }
+
+/* Sidebar: My Pages shows only once a page is saved (new pages start from + New > Page). Its list gives up room first,
+   so Registers keeps its space on a short window; both lists scroll inside themselves. */
+.sidebar .side-pages[hidden]{display:none}
+.sidebar .side-pages{flex:0 100 auto;max-height:26vh;min-height:0}
+.sidebar .side-pages + .side-section{flex:1 1 96px;margin-top:14px}
+.sidebar .side-section > .side-registers{flex:1 1 auto;min-height:0}
