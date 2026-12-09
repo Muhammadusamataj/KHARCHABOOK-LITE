@@ -20,6 +20,26 @@ class Questions(unittest.TestCase):
             self.assertFalse(SA.is_question(s), s)
 
 
+class Parsing(unittest.TestCase):
+    def parse(self, text):
+        import datetime
+        import saathi_words as W
+        with W.knowing(['Baber']):
+            return W.parse(text, datetime.date(2026, 12, 9), [('Foundation', 'Raft'), ('Foundation', 'Excavation')])
+
+    def test_ke_liye_means_for(self):
+        got = self.parse('mistri ko 25000 diye raft ke liye')
+        self.assertEqual([(i['type'], i['who'], i['amount'], i['substage']) for i in got], [('labour', 'Mistri', 25000, 'Raft')])
+
+    def test_known_name_is_a_payee(self):
+        got = self.parse('babar ko 50000 diye excavation ke liye')
+        self.assertEqual([(i['type'], i['who'], i['substage']) for i in got], [('labour', 'Babar', 'Excavation')])
+
+    def test_rate_after_the_verb(self):
+        got = self.parse('cement 500 bori liye 1450 rate')
+        self.assertEqual([(i['type'], i['item'], str(i['rate'])) for i in got], [('purchase', 'Cement', '1450')])
+
+
 class Answers(Fixes):
     __test__ = True
 
@@ -66,6 +86,34 @@ class Answers(Fixes):
     def test_not_a_question_still_drafts(self):
         view = self.call('say', text='mistri ko 25000 diye raft ke liye')
         self.assertTrue(view['rows'])
+
+
+class Memory(Fixes):
+    __test__ = True
+
+    def test_purchase_without_price_offers_last_rate(self):
+        view = self.call('say', text='2 ton steel kharida')
+        q = view['rows'][0]['question']
+        self.assertEqual(q['field'], 'amount')
+        self.assertIn('Pichla rate 235000/ton', q['text'])
+        self.assertEqual(q['options'][0]['value'], '470000')
+        self.assertEqual(q['kind'], 'number')          # the owner can still type a different total
+        view = self.call('answer', row=0, field='amount', value='470000')
+        self.assertEqual(view['rows'][0]['status'], 'ok', view['rows'])
+
+    def test_price_far_from_last_is_flagged(self):
+        view = self.call('say', text='2 ton steel 300000 rate pe kharida')
+        notes = ' '.join(view['rows'][0]['notes'])
+        self.assertIn('pichla rate 235000/ton', notes)
+
+    def test_misspelt_contractor_uses_books_spelling(self):
+        self.say_and_save('Baber ka theka excavation 500000')
+        view = self.call('say', text='excavation pe babar ko 50000 diye')
+        row = view['rows'][0]
+        self.assertTrue(row['title'].startswith('Baber'), row)
+        self.assertIn('‘Babar’ ko ‘Baber’ samjha', ' '.join(row['notes']))
+        text = self.call('say', text='babar ko kitne diye?')['messages'][-1]['text']
+        self.assertIn('Baber — Excavation: theka Rs 500,000', text)
 
 
 if __name__ == '__main__':

@@ -196,7 +196,9 @@ def _person(c, lid, words, pairs):
     if not names:
         return None
     deals = project_file.commitments(c, lid)['items']
-    for name in names:
+    for written in names:
+        name, _ = S.same_person(c, lid, written)
+        name = name.casefold()
         mine = [x for x in deals if re.search(rf'\b{re.escape(name)}\b', x['vendor'].casefold())]
         if mine:
             out = []

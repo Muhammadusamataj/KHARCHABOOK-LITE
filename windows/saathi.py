@@ -24,6 +24,7 @@ import re
 import threading
 import time
 import uuid
+import difflib
 from decimal import Decimal, ROUND_HALF_UP
 
 import construction_stock as cs
@@ -118,6 +119,55 @@ def expense_quantity(e):
     m = QTY_IN_TEXT.search(e.get('description') or '')
     if m:
         return _d(m.group(1)), W.norm_unit(m.group(2))
+    return None
+
+
+def known_names(c, lid):
+    """People the books already know on this Plot: contractors, and who was paid for labour."""
+    names = {x['vendor'].strip() for x in project_file.commitments(c, lid)['items'] if x['vendor'].strip()}
+    for (desc,) in c.execute("SELECT description FROM expenses WHERE ledger_id=? AND category='Labour' AND description LIKE '% — %'",
+                             (lid,)):
+        names.add(desc.split(' — ')[0].strip())
+    return sorted(n for n in names if 2 < len(n) <= 60)
+
+
+def same_person(c, lid, who):
+    """(spelling in the books, True when it differs from what was written). 'babar' -> ('Baber', True)."""
+    who = (who or '').strip()
+    if not who:
+        return who, False
+    names = known_names(c, lid)
+    for n in names:
+        if n.casefold() == who.casefold():
+            return n, n != who and n.casefold() != who.casefold()
+    close = [n for n in names if n[:1].casefold() == who[:1].casefold()
+             and difflib.SequenceMatcher(None, n.casefold(), who.casefold()).ratio() >= 0.8]
+    return (close[0], True) if len(close) == 1 else (who, False)
+
+
+def _respelled(written, who, respelled):
+    return [t(f'‘{written}’ ko ‘{who}’ samjha (kitaabon mein yahi naam hai).',
+              f'Read ‘{written}’ as ‘{who}’ (the name already in your books).')] if respelled else []
+
+
+def last_rate(c, lid, item, unit):
+    """The newest register price of this item in this unit: this Plot first, then any other book.
+
+    {'rate': Decimal, 'date', 'description', 'supplier'} or None. Only entries whose own quantity and amount
+    give the price per unit; nothing is guessed from a different unit."""
+    unit = W.norm_unit(unit)
+    for where, args in (('ledger_id=?', (lid,)), ('ledger_id<>?', (lid,))):
+        for r in c.execute(f"""SELECT id,date,description,amount,qty,unit,rate,subcategory FROM expenses
+                               WHERE {where} AND direction='expense' AND amount>0 ORDER BY date DESC,rowid DESC""", args):
+            e = dict(r)
+            if item_of(f"{e['description']} {e['subcategory'] or ''}") != item:
+                continue
+            got = expense_quantity(e)
+            if not got or got[1] != unit or not got[0]:
+                continue
+            rate = (Decimal(e['amount']) / got[0]).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP).normalize()
+            supplier = (store.get_meta(c, store.SUPPLIER_PREFIX + e['id']) or {}).get('name') or ''
+            return {'rate': rate, 'date': e['date'], 'description': e['description'], 'supplier': supplier}
     return None
 
 
@@ -603,7 +653,8 @@ def _duplicate(c, lid, amount, date, category, words):
 
 
 def row_labour(run, intent, state, pairs):
-    who = (intent.get('who') or 'Labour').strip()[:60] or 'Labour'
+    written = (intent.get('who') or 'Labour').strip()[:60] or 'Labour'
+    who, respelled = same_person(run.c, run.lid, written)
     pair = _stage_of(intent, pairs)
     if not pair:
         raise _ask_stage(pairs, t(f'{who} ka kaam kis stage par tha?', f'Which stage was {who} working on?'))
@@ -624,7 +675,7 @@ def row_labour(run, intent, state, pairs):
     run._op({'kind': 'labour', 'expense_id': eid, 'date': date, 'stage': stage, 'substage': substage, 'item': who})
     title = f'{who}: {rs(amount)} — {substage} ({day(date)})'
     return title, [t(f'Register mein nayi entry (Labour) {rs(amount)}, aur {substage} ke kharche mein shamil.',
-                      f'New register entry (Labour) {rs(amount)}, added to the cost of {substage}.')], []
+                      f'New register entry (Labour) {rs(amount)}, added to the cost of {substage}.')], _respelled(written, who, respelled)
 
 
 def row_purchase(run, intent, state, pairs):
@@ -642,6 +693,15 @@ def row_purchase(run, intent, state, pairs):
     if rate is not None:
         worked = int((q * rate).quantize(Decimal(1), rounding=ROUND_HALF_UP))
     if amount is None and worked is None:
+        last = last_rate(run.c, run.lid, item, unit)
+        if last:   # the Assistant remembers the last price; the owner still chooses or types the total
+            total = int((q * last['rate']).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+            rate_txt = f"{format(last['rate'], 'f')}/{unit}"
+            raise Ask('amount', t(f"{qty(q, unit)} {item} ki kul raqam? Pichla rate {rate_txt} tha ({day(last['date'])}"
+                                  + (f", {last['supplier']}" if last['supplier'] else '') + ').',
+                                  f"Total amount for {qty(q, unit)} {item}? The last rate was {rate_txt} ({day(last['date'])}"
+                                  + (f", {last['supplier']}" if last['supplier'] else '') + ').'),
+                      [(t(f'Wahi rate: {rs(total)}', f'Same rate: {rs(total)}'), str(total))], kind='number')
         raise Ask('amount', t(f'{qty(q, unit)} {item} ki kul raqam kitni thi?', f'What was the total amount for {qty(q, unit)} {item}?'), kind='number')
     if amount is not None and worked is not None and amount != worked:
         raise Ask('amount', t(f'{qty(q, unit)} × {rate.normalize()} = {rs(worked)}, magar aap ne {rs(amount)} likha. '
@@ -658,6 +718,14 @@ def row_purchase(run, intent, state, pairs):
                                     f"({day(dup['date'])}). Record it again anyway?"),
                   [(t('Haan, ye alag kharidari hai', 'Yes, this is a separate purchase'), 'yes')])
     label = f'{item} {format(q.normalize(), "f")} {unit}' + (f' @{format(rate.normalize(), "f")}' if rate else '')
+    notes = []
+    if rate is not None:   # a price far from the last one is worth a second look before saving
+        last = last_rate(run.c, run.lid, item, unit)
+        if last and last['rate'] and abs(rate - last['rate']) / last['rate'] > Decimal('0.25'):
+            notes.append(t(f"Dhyan dein: pichla rate {format(last['rate'], 'f')}/{unit} tha ({day(last['date'])}), "
+                           f"ab {format(rate.normalize(), 'f')}.",
+                           f"Check: the last rate was {format(last['rate'], 'f')}/{unit} ({day(last['date'])}), "
+                           f"now {format(rate.normalize(), 'f')}."))
     entry = {'date': date, 'description': label, 'category': 'Material', 'subcategory': item, 'qty': str(q),
              'unit': unit, 'amount': amount, 'note': f'Hisaab Saathi: {intent.get("words") or ""}'.strip()[:300]}
     if rate is not None:
@@ -673,7 +741,7 @@ def row_purchase(run, intent, state, pairs):
     lines = [t(f'Register mein nayi entry (Material › {item}) {rs(amount)}.', f'New register entry (Material › {item}) {rs(amount)}.'),
              t(f'Stock mein {qty(sq, sunit)}' + (' booking, abhi nahi aaya.' if intent.get('pending') else ' aaya.'),
                f'{qty(sq, sunit)} into stock' + (' as a booking, not arrived yet.' if intent.get('pending') else ', arrived.'))]
-    return title, lines, []
+    return title, lines, notes
 
 
 def row_import(run, intent, state):
@@ -1071,6 +1139,8 @@ def row_contract(run, intent, state, pairs):
     who = (intent.get('who') or '').strip()[:120]
     if not who:
         raise Ask('who', t('Theka kis ka hai? (Thekedar ka naam)', "Whose contract is it? (The contractor's name)"), kind='text')
+    written = who
+    who, respelled = same_person(run.c, run.lid, who)
     amount = intent.get('amount')
     if not amount or amount <= 0:
         raise Ask('amount', t(f'{who} ka theka kul kitne ka hai?', f'What is the total of the contract with {who}?'), kind='number')
@@ -1103,7 +1173,7 @@ def row_contract(run, intent, state, pairs):
                  f"Paid: {rs(item['paid'])}. Left to pay: {rs(item['outstanding'])}."))
     notes = [] if item['payments'] else [t(f'{who} ke naam ki koi payment register mein nahi mili. Baad mein jor sakte hain.',
                                            f'No payment in the register names {who}. You can link payments later.')]
-    return t('Theka', 'Contract') + f': {who} ({phase})', out, notes
+    return t('Theka', 'Contract') + f': {who} ({phase})', out, _respelled(written, who, respelled) + notes
 
 
 ROWS = {'receive': row_receive, 'count': row_count, 'import': row_import, 'link': row_link}
@@ -1537,7 +1607,9 @@ class Saathi:
         text = ' '.join(str(text or '').split())
         s = self.sessions.get(sid, lid)
         s['lang'] = W.language_of(text) or s.get('lang', 'ur')
-        with W.speaking(s['lang']), s['lock']:
+        with self.connection() as c:
+            people = known_names(c, lid)
+        with W.speaking(s['lang']), W.knowing(people), s['lock']:
             if not text:
                 raise store.Invalid(t('Kuch likhein.', 'Write something.'))
             if len(text) > 2000:

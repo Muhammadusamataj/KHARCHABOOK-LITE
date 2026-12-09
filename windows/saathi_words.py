@@ -13,6 +13,7 @@ An intent is a plain dict:
 import contextlib
 import contextvars
 import datetime
+import difflib
 import re
 from decimal import Decimal, InvalidOperation
 
@@ -44,6 +45,31 @@ def speaking(lang):
         yield
     finally:
         LANG.reset(token)
+
+
+PEOPLE = contextvars.ContextVar('saathi_people', default=())   # one-word names the books already know (Baber, ...)
+
+
+@contextlib.contextmanager
+def knowing(names):
+    token = PEOPLE.set(tuple(n for n in names if ' ' not in n.strip()))
+    try:
+        yield
+    finally:
+        PEOPLE.reset(token)
+
+
+def person(word):
+    """The known name this word is, allowing one small spelling slip ('babar' -> 'Baber'); else None."""
+    if len(word) < 4 or word in NOT_A_NAME or norm_item(word) or word in LABOUR_WORDS:
+        return None
+    names = PEOPLE.get()
+    for n in names:
+        if n.casefold() == word:
+            return n
+    close = [n for n in names if n[:1].casefold() == word[:1]
+             and difflib.SequenceMatcher(None, n.casefold(), word).ratio() >= 0.8]
+    return close[0] if len(close) == 1 else None
 
 
 def language_of(text):
@@ -297,6 +323,8 @@ def _clauses(text):
     # two-word action words: "aa gaya" -> agaya, "lag gai" -> laga
     raw = re.sub(r'\b(?:aa|a)\s+(?:gaya|gya|gai|gayi|gyi|gye|gaye|gy|gae)\b', ' agaya ', raw, flags=re.I)
     raw = re.sub(r'\b(?:lag|lg)\s+(?:gaya|gya|gai|gayi|gyi|gye|gaye|gy|gae)\b', ' laga ', raw, flags=re.I)
+    # "raft ke liye" means "for raft", not "liye" = bought
+    raw = re.sub(r'\b(?:ke|ki|k|kay)\s+(?:liye|liay|lie|liya)\b', ' pe ', raw, flags=re.I)
     clauses = []
     for piece in re.split(r',(?!\d)|;', raw):   # a comma ends a clause ('60 bags on lean, 44 left'), not '25,000'
         current = []
@@ -312,6 +340,13 @@ def _clauses(text):
 
 def _is_verb(w):
     return w in RECEIVE or w in USE or w in LEFT or w in PAY or w in BUY
+
+
+def _price_only(clause):
+    """A figure marked as a rate or total, and no item: '1450 rate', '@1450', 'total 725000'."""
+    words = {v for k, v in clause if k == 'word'}
+    return (any(k == 'num' for k, _ in clause) and not any(norm_item(w) for w in words)
+            and bool(words & (RATE_MARK | MONEY_MARK | {'rate', 'total', 'kul'})))
 
 
 def _merge_lone_verbs(clauses):
@@ -336,6 +371,8 @@ def _merge_lone_verbs(clauses):
         elif nxt is not None and not verb and figures and next_verb:
             carry = clause
         elif out and not verb and not figures and place:
+            out[-1] = out[-1] + clause
+        elif out and not verb and not place and _price_only(clause):   # 'cement 500 bori liye | 1450 rate'
             out[-1] = out[-1] + clause
         elif out and acts and not figures and not place:
             out[-1] = [t for t in out[-1] if not (t[0] == 'word' and t[1] in LEFT)] + clause
@@ -565,6 +602,8 @@ def _parse_plain(text, today, stages, last_item):
                 unit = unit or norm_unit(w)
             elif w in LABOUR_WORDS:
                 who = who or LABOUR_WORDS[w]
+            elif person(w):
+                who = who or w.title()   # as written; the planner shows the books' spelling and says so
             elif w in LEFT_MARK:
                 has_left = True
             elif w in NONE_WORDS:
