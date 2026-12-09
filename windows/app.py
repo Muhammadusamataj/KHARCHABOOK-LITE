@@ -21,7 +21,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.8.13'
+VERSION='2.8.14'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -708,8 +708,10 @@ class Handler(BaseHTTPRequestHandler):
     ac=attachments.counts(c)
     acquisition=store.acquisition_ids(c) if l['type']=='plot' else set()
     shared=purchase_groups.by_register(c,lid)
+    pay=payables.entry_status(c,lid)   # Status pills: part payments of a supplier bill
     for x in items:
      x['att']=ac.get(x['id'],0)+(1 if x['id'] in shared else 0)
+     if x['id'] in pay:x['pay']=pay[x['id']]
      x['plot_acquisition']=x['id'] in acquisition
      x['discount']=store.get_meta(c,store.DISCOUNT_PREFIX+x['id'])
      if x['id'] in shared:x['shared_group']=shared[x['id']]

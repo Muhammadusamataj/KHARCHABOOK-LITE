@@ -242,6 +242,18 @@ def create(conn, ledger_id, data, source='desktop'):
     return record_operation(conn, operation_id, digest, {'bill_id': bill['id']})
 
 
+def entry_status(conn, ledger_id):
+    """Status of register entries that pay a supplier bill, for the register's Status pills:
+    {expense_id: 'paid' | 'partial' | 'needs_review'}. Entries without a bill are not listed (plain paid expenses)."""
+    out = {}
+    for row in conn.execute('SELECT * FROM payable_bills WHERE ledger_id=? AND archived_at IS NULL', (ledger_id,)):
+        bill = describe(conn, row)
+        for s in active_settlements(bill):
+            if s['amount'] > 0:
+                out[s['expense_id']] = bill['status']
+    return out
+
+
 def get_bill(conn, ledger_id, bill_id):
     bill_id = identifier(bill_id, 'bill')
     row = conn.execute('SELECT * FROM payable_bills WHERE id=? AND ledger_id=?', (bill_id, ledger_id)).fetchone()

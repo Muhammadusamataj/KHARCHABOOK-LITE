@@ -15,7 +15,14 @@ class PayablePosting(unittest.TestCase):
         self.settlement = '/api/payables/settle?ledger=' + self.lid
 
     def ledger(self):
-        return self.pc.get('/api/ledger/' + self.lid)[1]
+        # the books only: 'pay' is the register's Status pill, which rightly changes when a payment is linked
+        data = self.pc.get('/api/ledger/' + self.lid)[1]
+        for item in data.get('items', []):
+            item.pop('pay', None)
+        return data
+
+    def pills(self):
+        return {x['description']: x.get('pay') for x in self.pc.get('/api/ledger/' + self.lid)[1]['items']}
 
     def create(self, reference='INV-001', amount=10000):
         payload = {'op_id': uuid4().hex, 'party': 'Synthetic supplier', 'reference': reference,
@@ -55,6 +62,7 @@ class PayablePosting(unittest.TestCase):
         self.assertEqual(status, 200, link)
         self.assertEqual(self.ledger(), old)
         self.status('partial', 2000, 8000)
+        self.assertEqual(self.pills(), {'Already posted first payment': 'partial'})
         payment = self.new_payment(bill, 3000, '10')
         code, result, _ = self.pc.post(self.settlement, payment)
         self.assertEqual(code, 200, result)
