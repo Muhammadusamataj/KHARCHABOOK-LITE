@@ -13,6 +13,7 @@ import hashlib,sqlite3
 import ipaddress,socketserver
 import construction_stock
 import saathi,saathi_ai
+import pages
 import privacy,demo
 from contextlib import closing
 import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
@@ -211,6 +212,8 @@ AI_KNOWLEDGE=ai_chat.Knowledge(ASSET/'static'/'ai'/'kharchabook-guide.md',ROOT/'
 # Hisaab Saathi (2026-12-07): talk about a Plot in plain words; cloud AI first, the owner's AI server as backup, built-in rules last
 SAATHI_CLOUD=saathi_ai.Cloud(lambda:load_settings().get('ai') or {},lambda fn:update_settings(lambda s:fn(s.setdefault('ai',{}))),protect,unprotect,lambda m:log(m))
 SAATHI=saathi.Saathi(lambda:connection(),SAATHI_CLOUD,lambda:AI.server_in_use())
+# My Pages (2026-12-10): read-only pages from the books, made from the owner's words (pages.py, pages_ai.py)
+PAGES=pages.Service(lambda:connection(),SAATHI_CLOUD,lambda:AI.server_in_use())
 CHAT=ai_chat.Chat(AI,feedback=AI_FEEDBACK,knowledge=AI_KNOWLEDGE)   # Phase C: one answer at a time; engine starts on demand, stops when idle and on exit
 PHONE_CHAT=ai_chat.Chat(AI,engine=CHAT.engine,feedback=AI_FEEDBACK,where='phone',knowledge=AI_KNOWLEDGE)   # phones' questions (sync route ai_ask); same engine, own answer slot
 PHONE_AI_KEYS=('id','route','topic','guide','state','text','removed','model','error','source','ai_available','ai_source','rated')
@@ -922,6 +925,13 @@ class Handler(BaseHTTPRequestHandler):
    if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
    with connection() as c:result=construction_stock.state(c,q.get('ledger',''))
    return self.send(200,result)
+  if p in('/api/pages','/api/pages/options','/api/pages/open'):   # My Pages (pages.py)
+   if self.remote:return self.send(403,{'error':'Open My Pages on the computer.'})
+   try:
+    if p.endswith('/options'):return self.send(200,PAGES.options())
+    if p.endswith('/open'):return self.send(200,PAGES.open(q.get('id','')))
+    return self.send(200,{'pages':PAGES.list()})
+   except LookupError as e:return self.send(404,{'error':str(e)})
   if p in('/api/saathi','/api/saathi/gaps','/api/saathi/cloud'):   # Hisaab Saathi (saathi.py)
    if self.remote:return self.send(403,{'error':'Open Books Assistant on the computer.'})
    if p.endswith('/cloud'):return self.send(200,SAATHI_CLOUD.status())
@@ -1906,6 +1916,21 @@ class Handler(BaseHTTPRequestHandler):
      c.execute('BEGIN IMMEDIATE')
      result=construction_stock.record(c,q.get('ledger',''),data,self.source())
    return self.send(200,result)
+  if p.startswith('/api/pages/'):   # My Pages (pages.py): reading the books never changes them; save keeps the page only
+   if self.remote:return self.send(403,{'error':'Open My Pages on the computer.'})
+   d=self.body(64_000)
+   if not isinstance(d,dict):raise store.Invalid('Invalid request.')
+   act=p[len('/api/pages/'):]
+   try:
+    with saathi.W.speaking(d.get('lang') if d.get('lang') in('ur','en') else None):
+     if act=='preview':return self.send(200,PAGES.preview(d.get('text'),d.get('ledger') or None,d.get('lang')))
+     if act=='compute':return self.send(200,PAGES.compute(d.get('spec'),d.get('id') or None))
+     if act=='save':return self.send(200,PAGES.save(d.get('spec'),d.get('id') or None))
+     if act=='remove':return self.send(200,PAGES.remove(d.get('id')))
+     if act=='move':return self.send(200,PAGES.move(d.get('id'),d.get('step')))
+   except LookupError as e:return self.send(404,{'error':str(e)})
+   except ValueError as e:raise store.Invalid(str(e))
+   return False
   if p=='/api/saathi/attach':   # the bill photo, onto the entry the Assistant just saved from it (saathi.py)
    if self.remote:return self.send(403,{'error':'Open Books Assistant on the computer.'})
    path,name,info=self.receive_attachment()

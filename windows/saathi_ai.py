@@ -233,14 +233,18 @@ def _sdk():
     return anthropic
 
 
-def _anthropic(key, model, text, test=False):
+def _keys_note(schema):
+    return '\nAnswer with one JSON object with the keys ' + ', '.join(schema['required']) + ' exactly as described.'
+
+
+def _anthropic(key, model, text, test=False, system=None, schema=None):
     anthropic = _sdk()
     client = anthropic.Anthropic(api_key=key, timeout=TIMEOUT, max_retries=1)
     try:
         resp = client.beta.messages.create(
-            model=model, max_tokens=4000, system=SYSTEM,
+            model=model, max_tokens=4000, system=system or SYSTEM,
             messages=[{'role': 'user', 'content': text}],
-            output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': SCHEMA}},
+            output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': schema or SCHEMA}},
             betas=['server-side-fallback-2026-07-01'], fallbacks='default')
     except anthropic.AuthenticationError:
         raise AIError(W.t('Claude ne API key qubool nahi ki. Settings mein key check karein.', 'Claude did not accept the API key. Check the key in Settings.')) from None
@@ -296,11 +300,10 @@ def _gemini_call(path, key, body=None, timeout=TIMEOUT):
         raise AIError(W.t('Internet se Gemini tak nahi pohanch saka.', 'Could not reach Gemini over the internet.')) from None
 
 
-def _gemini(key, model, text, test=False):
+def _gemini(key, model, text, test=False, system=None, schema=None):
     name = model if model.startswith('models/') else 'models/' + model
     d = _gemini_call(f'/{name}:generateContent', key, {
-        'systemInstruction': {'parts': [{'text': SYSTEM + '\nAnswer with one JSON object with the keys reply, new_intents, '
-                                                          'changes, remove exactly as described.'}]},
+        'systemInstruction': {'parts': [{'text': (system or SYSTEM) + _keys_note(schema or SCHEMA)}]},
         'contents': [{'role': 'user', 'parts': [{'text': text}]}],
         'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0.1, 'maxOutputTokens': 4000}})
     try:
@@ -316,12 +319,11 @@ def _gemini_models(key):
                   if 'generateContent' in (m.get('supportedGenerationMethods') or []) and str(m.get('name', '')).startswith('models/'))
 
 
-def _server(base_url, model, text):
+def _server(base_url, model, text, system=None, schema=None):
     """The owner's own server (Ollama over Tailscale): private addresses only, checked before every call."""
     try:
         base = ai_server.ready(base_url)
-        d = ai_server.complete_json(base, model, [{'role': 'system', 'content': SYSTEM + '\nAnswer with one JSON object '
-                                                   'with the keys reply, new_intents, changes, remove.'},
+        d = ai_server.complete_json(base, model, [{'role': 'system', 'content': (system or SYSTEM) + _keys_note(schema or SCHEMA)},
                                                   {'role': 'user', 'content': text}])
     except ai_server.ServerError as e:
         raise AIError(str(e)) from None
