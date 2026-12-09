@@ -320,7 +320,7 @@ export function answer(text, ctx) {
   const entries = ctx.entries.filter(isExpense).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const pairs = stagePairs(ctx.entries);
   const unsynced = entries.filter(e => e.origin === 'phone' && !e.confirmed).length;
-  const tail = unsynced ? t(` (is mein ${unsynced} phone entries shamil hain jo abhi computer par nahi gayin)`, ` (includes ${unsynced} phone ${unsynced === 1 ? 'entry' : 'entries'} not yet on the computer)`) : '';
+  const tail = unsynced ? t(unsynced === 1 ? ' (is mein 1 phone entry shamil hai jo abhi computer par nahi gayi)' : ` (is mein ${unsynced} phone entries shamil hain jo abhi computer par nahi gayin)`, ` (includes ${unsynced} phone ${unsynced === 1 ? 'entry' : 'entries'} not yet on the computer)`) : '';
   // 1. a person
   const who = nameOf(words, entries);
   if (who) {
@@ -386,7 +386,7 @@ export function weekly(ctx) {
     lines.push(t(`Is hafte (${span}) koi entry nahi.` + (last ? ` Aakhri entry: ${day(last)}.` : ''), `No entries this week (${span}).` + (last ? ` Last entry: ${day(last)}.` : '')));
   }
   const waiting = entries.filter(e => e.origin === 'phone' && !e.confirmed).length;
-  if (waiting) lines.push(t(`${waiting} phone entries abhi computer par nahi gayin; sync karein.`, `${waiting} phone ${waiting === 1 ? 'entry is' : 'entries are'} not on the computer yet; sync.`));
+  if (waiting) lines.push(t(waiting === 1 ? '1 phone entry abhi computer par nahi gayi; sync karein.' : `${waiting} phone entries abhi computer par nahi gayin; sync karein.`, `${waiting} phone ${waiting === 1 ? 'entry is' : 'entries are'} not on the computer yet; sync.`));
   lines.push(t('Stock aur thekon ki poori jaanch computer ke Assistant mein “Kya missing hai” se hoti hai.', 'The full check of stock and contracts is “What is missing” in the computer’s Assistant.'));
   return lines.join('\n');
 }
