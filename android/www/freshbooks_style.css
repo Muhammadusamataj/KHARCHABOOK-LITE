@@ -1,0 +1,78 @@
+/* KharchaBook Lite for Android: FreshBooks-inspired visual layer, the same look as Windows 2.8.7+
+ * (windows/static/freshbooks_style.css).
+ * Load order: app.css -> this file (index.html).
+ * Rules for this layer, so it never breaks the audited phone layout:
+ *   1. Colour, type weight, corner radius and shadow only. No padding, height, width, grid or display changes.
+ *   2. Colours come from the app tokens, so the phone theme and Settings > Appearance (System / Light / Dark) all work.
+ *      Fixed colours appear only on the green balance card, where text is white.
+ * Delete this file and its <link> in index.html to return to the old look.
+ */
+
+/* 1. TOKENS. Green chosen for AA contrast: white text on #12805f is 4.9:1. */
+:root, :root[data-theme="light"] {
+  --bg:#f4f6f8; --surface-2:#f8fafb;
+  --accent:#12805f; --accent-soft:rgba(18,128,95,.10); --accent-text:#0e6f53; --on-accent:#fff;
+  --fb-accent-soft-2:rgba(18,128,95,.16);
+  --fb-glow:0 2px 8px rgba(18,128,95,.28);
+  --fb-shadow:0 1px 3px rgba(16,24,40,.05),0 4px 16px rgba(16,24,40,.05);
+  --fb-shadow-pop:0 -8px 40px rgba(16,24,40,.16);
+  --fb-hero-a:#12805f; --fb-hero-b:#0a5a43;
+}
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme="light"]) {
+    --bg:#111113; --surface-2:#232326;
+    --accent:#2dd4a8; --accent-soft:rgba(45,212,168,.14); --accent-text:#4fdcb5; --on-accent:#04231a;
+    --fb-accent-soft-2:rgba(45,212,168,.22); --fb-glow:none; --fb-shadow:var(--shadow); --fb-shadow-pop:none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:#111113; --surface-2:#232326;
+  --accent:#2dd4a8; --accent-soft:rgba(45,212,168,.14); --accent-text:#4fdcb5; --on-accent:#04231a;
+  --fb-accent-soft-2:rgba(45,212,168,.22); --fb-glow:none; --fb-shadow:var(--shadow); --fb-shadow-pop:none;
+}
+
+/* 2. CARDS, SHEETS, NOTICES */
+.card, .sync, .qp-ledger-balance, .qp-insight-tile, .qp-insight-hero { box-shadow:var(--fb-shadow); }
+.sheet { box-shadow:var(--fb-shadow-pop); }
+.sheet h2 { font-weight:700; letter-spacing:-.025em; }
+.kb-update-ready { box-shadow:var(--fb-shadow); }
+
+/* 3. BUTTONS */
+.btn { font-weight:600; }
+.btn.primary { box-shadow:var(--fb-glow); }
+.btn:where(:not(.primary,.danger)):active { background:var(--accent-soft); color:var(--accent-text); border-color:var(--accent); }
+.fab .btn.primary { box-shadow:0 6px 18px rgba(10,90,67,.35); }
+
+/* 4. INPUTS AND CHOICES */
+.input:focus, .search:focus { border-color:var(--accent); }
+.field > label { font-weight:600; }
+.seg button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent-text); font-weight:650; box-shadow:inset 0 0 0 1.5px var(--accent); }
+
+/* 5. HOME: brand, green balance card, section titles, financial views */
+.qp-mobile-brand h1 { font-weight:750; }
+.qp-mobile-feature {
+  background:linear-gradient(135deg,var(--fb-hero-a) 0%,var(--fb-hero-b) 100%);
+  color:#fff; border-color:transparent; border-radius:22px; box-shadow:0 8px 28px rgba(10,90,67,.30);
+}
+.qp-mobile-feature .qp-mobile-feature-label, .qp-mobile-feature h3, .qp-mobile-feature p { color:rgba(255,255,255,.86); }
+.qp-mobile-feature .qp-mobile-feature-total { color:#fff; }
+.qp-mobile-feature .qp-mobile-feature-action { background:#fff; color:#0a5a43; font-weight:700; }
+.qp-mobile-feature .qp-mobile-feature-action:focus-visible { outline-color:#fff; }
+.qp-mobile-section-title h3 { font-weight:700; }
+.qp-insight-tile b { font-weight:700; }
+.qp-insight-tile:active { background:var(--accent-soft); }
+.qp-insight-icon { color:var(--accent-text); }
+
+/* 6. LISTS AND REGISTERS */
+.item:active { background:var(--accent-soft); }
+.item .e b { font-weight:650; }
+.qp-ledger-balance .totals .v { font-weight:750; }
+.chip.acc { background:var(--fb-accent-soft-2); }
+
+/* 7. BOTTOM TABS */
+.qp-mobile-tabs button[aria-current="page"] { background:var(--fb-accent-soft-2); }
+.qp-mobile-tabs .qp-mobile-tab-add .qp-tab-icon { box-shadow:var(--fb-glow); }
+
+/* 8. SETTINGS */
+.qp-settings-section-head h2 { color:var(--accent-text); }
+.qp-settings-card { box-shadow:var(--fb-shadow); }
