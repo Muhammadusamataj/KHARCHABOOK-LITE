@@ -24,7 +24,8 @@ LANG = contextvars.ContextVar('saathi_lang', default='ur')
 EN_MARK = {'the', 'was', 'were', 'on', 'for', 'of', 'and', 'it', 'my', 'not', 'wrong', 'actually', 'should', 'with',
            'from', 'instead', 'please', 'what', 'how', 'came', 'arrived', 'received', 'paid', 'bought', 'used', 'left',
            'are', 'at', 'has', 'have', 'been', 'we', 'i', 'our', 'into', 'out', 'bags', 'total', 'this', 'that', 'there',
-           'which', 'where', 'when', 'did', 'do', 'mistakes', 'errors', 'books', 'remove', 'take', 'be', 'all', 'show'}
+           'which', 'where', 'when', 'did', 'do', 'mistakes', 'errors', 'books', 'remove', 'take', 'be', 'all', 'show',
+           'week', 'weekly', 'much', 'many', 'spent', 'cost'}
 UR_MARK = {'hai', 'hain', 'hn', 'hy', 'ka', 'ki', 'ke', 'ko', 'ne', 'se', 'pe', 'py', 'par', 'mein', 'mn', 'nahi', 'nahin',
            'nhi', 'ni', 'tha', 'thi', 'thay', 'laga', 'lagi', 'lage', 'aaya', 'aya', 'aai', 'aayi', 'ai', 'aaye', 'aye',
            'diye', 'diya', 'bori', 'bacha', 'bachi', 'karo', 'kro', 'krdo', 'kardo', 'wala', 'wali', 'wale', 'aur', 'orr',

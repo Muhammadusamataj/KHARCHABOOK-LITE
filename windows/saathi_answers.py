@@ -220,3 +220,54 @@ def _person(c, lid, words, pairs):
                      f"Last: ‘{last['description']}’ {S.rs(last['amount'])} ({S.day(last['date'])}). No contract is recorded, "
                      "so the amount left to pay is not known.")
     return None
+
+
+WEEK = re.compile(r'\b(?:hafte|hafta|haftay|hafty|week|weekly|weeks)\b', re.I)
+
+
+def weekly(c, lid, today, found_gaps):
+    """'Is hafte ka hisaab' / 'weekly check': the last 7 days of this Plot, and what still looks unrecorded."""
+    import datetime
+    import saathi as S
+    start = today - datetime.timedelta(days=6)
+    lo, hi = start.isoformat(), today.isoformat()
+    rows = c.execute("SELECT date,description,category,amount FROM expenses WHERE ledger_id=? AND direction='expense' "
+                     "AND date BETWEEN ? AND ? ORDER BY date", (lid, lo, hi)).fetchall()
+    span = f'{S.day(lo)} – {S.day(hi)}'
+    lines = []
+    if rows:
+        total = sum(r['amount'] for r in rows)
+        by = {}
+        for r in rows:
+            by[r['category'] or t('Baqi', 'Other')] = by.get(r['category'] or t('Baqi', 'Other'), 0) + r['amount']
+        top = ', '.join(f'{k} {S.rs(v)}' for k, v in sorted(by.items(), key=lambda kv: -kv[1])[:4])
+        lines.append(t(f'Is hafte ({span}): {len(rows)} entries, kul {S.rs(total)} — {top}.',
+                       f"This week ({span}): {len(rows)} {'entry' if len(rows) == 1 else 'entries'}, total {S.rs(total)} — {top}."))
+    else:
+        last = c.execute("SELECT MAX(date) FROM expenses WHERE ledger_id=? AND direction='expense'", (lid,)).fetchone()[0]
+        lines.append(t(f'Is hafte ({span}) koi entry nahi.' + (f' Aakhri entry: {S.day(last)}.' if last else ''),
+                       f'No entries this week ({span}).' + (f' Last entry: {S.day(last)}.' if last else '')))
+    state = cs.state(c, lid)
+    used = {}
+    for m in state['movements']:
+        if m['kind'] == 'issue' and lo <= m['date'] <= hi:
+            key = (m['substage'], _name(m['item']), m['unit'])
+            used[key] = used.get(key, Decimal(0)) + _d(m['quantity'])
+    if used:
+        lines.append(t('Stock laga: ', 'Stock used: ') + ', '.join(f'{sub} {item} {S.qty(q, unit)}' for (sub, item, unit), q in used.items()) + '.')
+    used_stages = {sub for sub, _, _ in used}
+    paid_stages = {w['substage'] for w in state['work'] if w['kind'] == 'labour' and lo <= w['date'] <= hi}
+    idle = sorted(used_stages - paid_stages)
+    if idle:
+        lines.append(t(f"Kaam hua magar is hafte mazdoori darj nahi: {', '.join(idle)}.",
+                       f"Work happened but no labour was recorded this week: {', '.join(idle)}."))
+    for x in project_file.commitments(c, lid)['items']:
+        if x['outstanding'] > 0:
+            lines.append(t(f"{x['vendor']} ({x['phase']}): baaki {S.rs(x['outstanding'])}.",
+                           f"{x['vendor']} ({x['phase']}): {S.rs(x['outstanding'])} left to pay."))
+    if found_gaps:
+        fixes = sum(1 for g in found_gaps if g.get('fix'))
+        lines.append(t(f'“Kya missing hai” mein {len(found_gaps)} baatein' + (f', {fixes} ka “Theek karo” tayyar' if fixes else '') + '.',
+                       f"{len(found_gaps)} {'thing' if len(found_gaps) == 1 else 'things'} in “What is missing”"
+                       + (f', {fixes} with “Fix it” ready' if fixes else '') + '.'))
+    return '\n'.join(lines)

@@ -1619,6 +1619,12 @@ class Saathi:
             s['messages'].append({'role': 'owner', 'text': text, 'at': datetime.datetime.now().isoformat(timespec='seconds')})
             if REVIEW_WORDS.search(text) and REVIEW_WHAT.search(text) and not W.parse(text, today, stages):
                 return self._review(s, lid, today)
+            if SA.WEEK.search(text) and not W.parse(text, today, stages):   # "is hafte ka hisaab", "weekly check"
+                with self.connection() as c:
+                    found = SA.weekly(c, lid, today, gaps(c, lid, today))
+                s['messages'].append({'role': 'saathi', 'text': found, 'via': t('aap ki kitaabon se', 'from your books'),
+                                      'at': datetime.datetime.now().isoformat(timespec='seconds')})
+                return self._view(s, {'review': True})
             if SA.is_question(text):   # "raft pe kitna kharcha hua?": answered from the books, nothing is drafted
                 with self.connection() as c:
                     found = SA.answer(c, lid, text)

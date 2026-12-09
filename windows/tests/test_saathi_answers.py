@@ -116,5 +116,24 @@ class Memory(Fixes):
         self.assertIn('Baber — Excavation: theka Rs 500,000', text)
 
 
+class Weekly(Fixes):
+    __test__ = True
+
+    def test_week_summary(self):
+        import datetime
+        self.pc.app.SAATHI.today = lambda: datetime.date(2026, 11, 30)
+        self.say_and_save('Baber ka theka excavation 500000')
+        view = self.call('say', text='is hafte ka hisaab')
+        self.assertEqual(view['rows'], [])
+        text = view['messages'][-1]['text']
+        self.assertIn('Is hafte (24 Nov', text)
+        self.assertIn('Stock laga: Raft Steel 8.382 ton', text)
+        self.assertIn('is hafte mazdoori darj nahi: Raft', text)
+        self.assertIn('Baber (Excavation): baaki Rs 300,000', text)
+        self.assertIn('“Kya missing hai”', text)
+        text = self.call('say', text='weekly check')['messages'][-1]['text']
+        self.assertIn('This week (24 Nov', text)
+
+
 if __name__ == '__main__':
     unittest.main()
