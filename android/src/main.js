@@ -1,6 +1,7 @@
 import { purchaseGross, reviewAmount } from './core/rate_basis.js';
 import { parseDescription, itemKey, typical } from './core/assist.js';
 import { extract as receiptSuggestions, rowsFromWords } from './core/receipt.js';
+import * as Saathi from './core/saathi.js';
 // KharchaBook Lite for Android — screens. All data comes from the phone's own database (src/core/store.js).
 import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
 import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED, syncMessage } from './core/sync.js';
@@ -43,7 +44,7 @@ function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(p
 function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
 const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; updateMoreOpen = false; render(); window.scrollTo(0, 0); };
-async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
+async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, assistant: Assistant }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
 async function syncNow(manual) {
@@ -117,7 +118,7 @@ async function Home() {
   const homeRoute = route;
   const ls = await store.ledgers();
   const groups = [['Plot registers', ls.filter(l => l.type === 'plot')], ['General registers', ls.filter(l => l.type !== 'plot')]];
-  const primary = ls[0] || null;
+  const primary = ls[0] || null, plots = ls.filter(l => l.type === 'plot');
   const pending = ls.reduce((sum,l) => sum + Number(l.pending_count || 0),0);
   const recent = await store.recentEntries();
   const syncBar = await barHtml(), upd = await knownUpdate();
@@ -129,6 +130,7 @@ async function Home() {
   </div>
   <div class="page qp-mobile-home">
     <div id="syncBar">${syncBar}</div>
+    ${plots.length ? `<button type="button" class="card assistant-entry" id="hAssistant"><b>Books Assistant</b><span>Likh kar ya bill ki photo se entry · write it or take a bill photo · works offline</span></button>` : ''}
     ${ls.length ? `<section class="qp-mobile-quick"><div class="qp-mobile-section-title"><div><span class="qp-mobile-kicker">QUICK ENTRY</span><h3>Add an expense</h3></div></div><form id="qkForm" class="card qp-settings-card">
       <div class="field"><label for="qkLedger">Register</label><select class="input" id="qkLedger">${ls.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select></div>
       <div class="field"><label for="qkDesc">Description</label><input class="input" id="qkDesc" maxlength="500" required placeholder="e.g. Bricks"></div>
@@ -155,6 +157,11 @@ async function Home() {
       : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}
     ${recent.length ? `<div class="label">Recently added</div><div class="card" id="hRecentList">${recent.map(row => rowHtml(row, row.register_name)).join('')}</div>` : hasEntries ? '<div class="label">Recently added</div><div class="empty">No entries have a recorded creation time. Open a register to see them.</div>' : ''}
   </div>${mobileTabs(homeRoute.focusRegisters ? 'registers' : 'home', ls.length === 1 ? primary.id : '', ls.length > 1)}`;
+  $('#hAssistant')?.addEventListener('click', () => {
+    if (plots.length === 1) return go('assistant', { id: plots[0].id });
+    const chooser = sheet(`<h2>Books Assistant</h2><div class="card">${plots.map(l => `<button class="item" data-assistant="${esc(l.id)}"><span class="m"><b>${esc(l.name)}</b><span>Plot register</span></span></button>`).join('')}</div><button class="btn" data-close>Cancel</button>`);
+    $$('[data-assistant]', chooser).forEach(choice => choice.onclick = () => { closeSheet(); go('assistant', { id: choice.dataset.assistant }); });
+  });
   $('#hUpdate')?.addEventListener('click', () => go('settings', { startDownload: true })); $('#hSet').onclick = () => go('settings'); $('#hAsk').onclick = () => askGuide();
   $('#qkForm')?.addEventListener('submit', async e => {
     e.preventDefault();
@@ -513,11 +520,11 @@ async function Ledger() {
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
     </div>
     ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.filter(row => !needsReview(row)).reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
-    <div class="qp-ledger-actions"><button class="btn" id="lDocs">Supporting Documents</button><button class="btn" id="lExport">Export offline</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
+    <div class="qp-ledger-actions">${v.ledger.type === 'plot' ? '<button class="btn" id="lAssistant">Books Assistant</button>' : ''}<button class="btn" id="lDocs">Supporting Documents</button><button class="btn" id="lExport">Export offline</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
     ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</section></div>
     <div class="fab qp-register-fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>${mobileTabs('registers',route.id)}`;
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
-  $('#lDocs').onclick = () => openComputerFiles(v.ledger.id);
+  $('#lDocs').onclick = () => openComputerFiles(v.ledger.id); $('#lAssistant')?.addEventListener('click', () => go('assistant', { id: v.ledger.id }));
   const addedLabel = { today: 'Today added', yesterday: 'Yesterday added', week: 'Added in the last 7 days' }[added] || '';
   $('#lExport').onclick = () => openOfflineExport(list, v.ledger.name, [q.trim() ? `search "${q.trim()}"` : '', addedLabel].filter(Boolean).join(', '));
   $('#lReceipt').onclick = async event => {
@@ -979,6 +986,107 @@ async function Entry() {
   };
 }
 
+// ---- Books Assistant on the phone (1.0.22): words or a bill photo -> a draft of phone entries the owner checks,
+// then saves. Works offline from this phone's copy (src/core/saathi.js). One conversation per Plot while the app runs.
+const SAATHI_TEXT = {   // [Roman Urdu, English]: the screen follows the language the owner writes in
+  title: ['Books Assistant', 'Books Assistant'],
+  hello: ['Assalam o alaikum. Likhiye kya kharida aur kis ko kitne diye; ya bill ki photo lein. Main draft bana kar dikhaunga, save aap karenge. (You can also write in English.)',
+    'Hello. Write what was bought and who was paid how much, or take a bill photo. I will make a draft; you save it.'],
+  hint: ['Phone par ye kharidari aur mazdoori ki entries banata hai, aur register se sawalon ke jawab deta hai: “raft pe kitna kharcha hua?”, “Baber ko kitne diye?”, “is hafte ka hisaab”. Stock ka istemal, ginti aur galti theek karna computer ke Assistant mein hota hai. Ghalat save ho jaye to “abhi wala save wapas karo”. Internet ki zaroorat nahi.',
+    'On the phone it makes purchase and labour entries, and answers from the register: “how much was spent on raft?”, “how much did we pay Baber?”, “weekly check”. Stock use, counts and corrections are done in the computer’s Assistant. Saved something wrong? “undo the last save”. No internet needed.'],
+  placeholder: ['Jaise: 500 bori cement 1450 rate pe kharidi. Raft pe mistri ko 25 hazar diye.', 'For example: bought 500 bags cement at 1450. Paid the mason 25,000 for raft.'],
+  send: ['Bhejo', 'Send'], bill: ['Bill ki photo', 'Bill photo'], billReading: ['Bill parh raha hoon (phone par)…', 'Reading the bill (on the phone)…'],
+  save: ['Theek hai, save karo', 'Looks right, save'], clear: ['Sab hatao', 'Clear all'], remove: ['Hatao', 'Remove'],
+  ok: ['Save hoga', 'Will be saved'], ask: ['Jawab chahiye', 'Needs an answer'], pc: ['Computer par karein', 'Do this on the computer'],
+  answer: ['Jawab do', 'Answer'], undoLast: ['Akhri save wapas karo', 'Undo the last save'], undoIt: ['Haan, wapas karo', 'Yes, undo it'],
+  undoTitle: ['Ye entries phone se hat jayengi', 'These entries will be removed from the phone'], cancel: ['Rehne do', 'Cancel'],
+  undone: ['Wapas ho gaya. Entries phone se hat gayin.', 'Undone. The entries were removed from the phone.'], saved: ['Phone par save', 'Saved on this phone'],
+  noRead: ['Photo parhi nahi ja saki. Saaf, seedhi photo lein, ya baat likh dein.', 'The photo could not be read. Take a clear, straight photo, or type it instead.'],
+};
+const saathiSessions = new Map();
+async function Assistant() {
+  const myRoute = route, lid = myRoute.id;
+  const led = await store.ledger(lid);
+  if (route !== myRoute) return;
+  if (!led || led.type !== 'plot') return go('home');
+  if (!saathiSessions.has(lid)) saathiSessions.set(lid, { ...Saathi.newSession(), photos: [] });
+  const s = saathiSessions.get(lid);
+  const L = key => SAATHI_TEXT[key][s.lang === 'en' ? 1 : 0];
+  let busy = false;
+  const ctx = async () => {
+    const all = await store.ledgers();
+    const others = [];
+    for (const l of all) if (l.id !== lid) others.push(...(await store.view(l.id)).items);
+    return { today: today(), entries: (await store.view(lid)).items, others };
+  };
+  const dropPhotos = async () => { for (const f of s.photos.splice(0)) await files.remove(f.path).catch(() => {}); };
+  const message = m => `<div class="assistant-msg ${m.role === 'owner' ? 'mine' : ''}"><p>${esc(m.text)}</p>${m.via ? `<span class="small faint">${esc(m.via)}</span>` : ''}</div>`;
+  const rowCard = r => {
+    const chip = r.status === 'ready' ? `<span class="chip ok">${L('ok')}</span>` : r.status === 'ask' ? `<span class="chip pending">${L('ask')}</span>` : `<span class="chip">${L('pc')}</span>`;
+    const q = r.question;
+    const askHtml = q ? `<p class="assistant-q">${esc(q.text)}</p><div class="assistant-opts">${q.options.map(o => `<button type="button" class="btn sm" data-opt="${r.n}" data-field="${esc(q.field)}" data-value="${esc(o.value)}">${esc(o.label)}</button>`).join('')}</div>
+      ${q.kind !== 'choice' ? `<form class="assistant-answer" data-answer="${r.n}" data-field="${esc(q.field)}"><input class="input" ${q.kind === 'number' ? 'inputmode="decimal"' : q.kind === 'date' ? `type="date" max="${today()}"` : ''} aria-label="${esc(q.text)}" required><button class="btn sm primary" type="submit">${L('answer')}</button></form>` : ''}` : '';
+    return `<div class="card assistant-row ${r.status}"><div class="assistant-row-head"><b>${esc(r.title)}</b>${chip}</div>
+      ${(r.lines || []).map(x => `<p class="small">${esc(x)}</p>`).join('')}${(r.notes || []).map(x => `<p class="small assistant-note">${esc(x)}</p>`).join('')}${askHtml}
+      <button type="button" class="btn sm assistant-remove" data-drop="${r.n}" aria-label="${L('remove')}">${L('remove')}</button></div>`;
+  };
+  async function paint(focus = false) {
+    const c = await ctx();
+    if (route !== myRoute) return;
+    const v = Saathi.view(s, c), undo = await Saathi.undoPreview(store, lid, s.lang);
+    if (route !== myRoute) return;
+    const ready = v.rows.filter(r => r.status === 'ready').length, open = v.rows.filter(r => r.status === 'ask').length;
+    $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="aBack" aria-label="Back">${I.back}</button><h1>${L('title')} · ${esc(led.name)}</h1></div>
+      <div class="page assistant-page">
+        <div class="assistant-chat" id="aChat" role="log" aria-live="polite">${message({ role: 'saathi', text: L('hello') })}${v.messages.map(message).join('')}</div>
+        ${v.rows.length ? `<div class="assistant-rows">${v.rows.map(rowCard).join('')}</div>
+          <div class="row-btns assistant-actions"><button class="btn" id="aClear">${L('clear')}</button><button class="btn primary" id="aSave" ${ready && !open ? '' : 'disabled'}>${L('save')}${ready ? ` (${ready})` : ''}</button></div>` : ''}
+        ${undo.can && !v.rows.length ? `<button class="btn block" id="aUndo">${L('undoLast')}</button>` : ''}
+        <form class="assistant-form" id="aForm"><textarea class="input" id="aText" rows="2" maxlength="2000" placeholder="${esc(L('placeholder'))}" aria-label="${esc(L('placeholder'))}"></textarea>
+          <div class="row-btns"><button class="btn" type="button" id="aBill">${L('bill')}</button><button class="btn primary" type="submit">${L('send')}</button></div></form>
+        <p class="small muted assistant-hint">${esc(L('hint'))}</p>
+      </div>`;
+    $('#aBack').onclick = () => go('ledger', { id: lid });
+    const chat = $('#aChat'); chat.scrollTop = chat.scrollHeight;
+    if (focus) $('#aText').focus();
+    const run = async fn => { if (busy) return; busy = true; try { await fn(); } catch (e) { toast(e.message || String(e), true); } finally { busy = false; } if (route === myRoute) await paint(); };
+    $('#aForm').onsubmit = e => { e.preventDefault(); const text = $('#aText').value.trim(); if (!text) return;
+      run(async () => { const got = Saathi.say(s, text, await ctx()); if (got.kind === 'undo') await askUndo(); }); };
+    $('#aText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#aForm').requestSubmit(); } };
+    $$('[data-opt]').forEach(b => b.onclick = () => run(async () => Saathi.reply(s, Number(b.dataset.opt), b.dataset.field, b.dataset.value, await ctx())));
+    $$('[data-answer]').forEach(f => f.onsubmit = e => { e.preventDefault(); run(async () => Saathi.reply(s, Number(f.dataset.answer), f.dataset.field, $('input', f).value, await ctx())); });
+    $$('[data-drop]').forEach(b => b.onclick = () => run(async () => { Saathi.drop(s, Number(b.dataset.drop)); if (!s.intents.some(i => i.bill)) await dropPhotos(); }));
+    $('#aClear')?.addEventListener('click', () => run(async () => { s.intents = []; await dropPhotos(); }));
+    $('#aSave')?.addEventListener('click', () => run(async () => {
+      const { photoUsed } = await Saathi.save(store, led, s, await ctx(), cleanLine, s.photos);
+      if (photoUsed) s.photos = []; else await dropPhotos();
+      toast(L('saved')); syncNow(false);
+    }));
+    $('#aUndo')?.addEventListener('click', () => run(askUndo));
+    $('#aBill').onclick = () => run(async () => {
+      let photo;
+      try { photo = await takePhoto(); } catch (e) { if (/cancel/i.test(e.message || '')) return; throw e; }
+      if (route !== myRoute) { await files.remove(photo.path).catch(() => {}); return; }
+      toast(L('billReading'));
+      let rows;
+      try { rows = rowsFromWords((await readReceiptText(photo.path)).words); }
+      catch { await files.remove(photo.path).catch(() => {}); throw new Error(L('noRead')); }
+      const added = Saathi.addBill(s, rows, receiptSuggestions(rows, today()), await ctx());
+      if (added) s.photos.push(photo); else await files.remove(photo.path).catch(() => {});
+    });
+  }
+  async function askUndo() {
+    const p = await Saathi.undoPreview(store, lid, s.lang);
+    if (!p.can) { s.messages.push({ role: 'saathi', text: p.reason }); return; }
+    const yes = await confirmSheet(L('undoTitle'), p.titles.join(' · '), L('undoIt'), true);
+    if (!yes) return;
+    for (const path of await Saathi.undo(store, lid, s.lang)) await files.remove(path).catch(() => {});
+    s.messages.push({ role: 'saathi', text: L('undone') });
+    toast(L('undone'));
+  }
+  await paint(true);
+}
+
 // ---- settings, pairing, software updates
 async function Settings() {
   const settingsRoute = route;
@@ -1152,7 +1260,7 @@ async function offerUpdate(manifest, sig, getApk, say, online = false) {
 // sequence checks as a manual check. Nothing is downloaded or installed here.
 const rememberUpdate = rel => store.setMeta('update_available', rel ? { version: rel.version, version_code: rel.version_code, size: rel.size } : null);
 // Android's Back button (a named function so the screen tests can press it too).
-function androidBack() { if ($('#layer').firstChild) return closeSheet(); if (route.name === 'entry') return $('#eBack')?.click(); if (route.name !== 'home') return go(route.name === 'ledger' || route.name === 'settings' ? 'home' : 'home'); App.minimizeApp(); }
+function androidBack() { if ($('#layer').firstChild) return closeSheet(); if (route.name === 'entry') return $('#eBack')?.click(); if (route.name === 'assistant') return go('ledger', { id: route.id }); if (route.name !== 'home') return go('home'); App.minimizeApp(); }
 async function knownUpdate() {
   const u = await store.meta('update_available', null);
   return u && Number(u.version_code) > Number(info.build || 0) ? u : null;   // already installed -> nothing to show
@@ -1181,7 +1289,7 @@ async function autoUpdateCheck(now = false) {
     engine = new SyncEngine({ discover: discoverLan, store, http, files, appVersion: info.version, deviceName: 'Android phone', onChange: refreshBar });
     // USB acceptance harness only. Enabled by the debug test package after an explicit
     // session flag; normal launches (including release builds) never create this object.
-    if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml, back: androidBack, readReceiptText, receiptSuggestions, rowsFromWords };
+    if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml, back: androidBack, readReceiptText, receiptSuggestions, rowsFromWords, saathi: Saathi, cleanLine };
     window.addEventListener('error', e => toast(e.message || 'Something went wrong', true));
     App.addListener('resume', () => { autoSync(); autoUpdateCheck(); }); App.addListener('backButton', androidBack);
     setInterval(() => { if (!document.hidden) autoSync(); }, 60000);

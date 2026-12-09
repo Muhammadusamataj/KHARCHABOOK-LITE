@@ -476,6 +476,46 @@ await t('1.0.15 receipt reading: one message, Use these fills amount/date/Paid t
   await page.click('#eBack'); await page.click('#cfYes'); await page.waitForSelector('#lAdd');
   await page.click('#lBack'); await page.waitForSelector('#hSet');
 });
+await t('1.0.22 Books Assistant on the phone: words and a bill photo become phone entries, undo while offline, answers, the computer picks them up', async () => {
+  const send = async words => { await page.fill('#aText', words); await page.click('#aForm button[type=submit]'); await settle(); };
+  await page.click('#hAssistant'); await page.waitForSelector('#aText');
+  assert.match(await text(), /Books Assistant · Sample Plot 883/);
+  await offline(true);
+  await send('mistri ko 23750 diye');
+  await page.waitForSelector('[data-opt][data-value="Foundation|Raft"]');
+  assert.equal(await page.locator('#aSave').isDisabled(), true, 'nothing can be saved while a question is open');
+  await page.click('[data-opt][data-value="Foundation|Raft"]'); await page.waitForSelector('#aSave:not([disabled])');
+  assert.match(await text(), /Mistri: Rs 23,750 — Raft/);
+  await captureBoth('assistant-draft');
+  await page.click('#aSave'); await page.waitForSelector('#aUndo');
+  await send('abhi wala save wapas karo');
+  await page.waitForSelector('#cfYes'); assert.match(await text('#layer'), /Mistri: Rs 23,750 — Raft/);
+  await page.click('#cfYes'); await page.waitForFunction(() => /Wapas ho gaya/.test(document.querySelector('#aChat')?.innerText || ''));
+  assert.equal(await page.locator('#aUndo').count(), 0);
+  await offline(false);
+  await send('raft pe mistri ko 23750 diye'); await page.waitForSelector('#aSave:not([disabled])'); await page.click('#aSave'); await settle();
+  await page.evaluate(rows => { window.__kbTestOcrWords = rows; window.__kbTestOcrGate = null; },
+    ['ABC Cement Traders', 'Bill No 4471', 'Cement 40 bags 1460 58400', 'Total 58400'].map((t, i) => ({ t, x: 10, y: 20 + i * 40, w: 300, h: 22 })));
+  await page.click('#aBill'); await page.waitForFunction(() => /Cement 40 bori — Rs 58,400/.test(document.querySelector('#app')?.innerText || ''));
+  assert.match(await text('#aChat'), /Bill parha: ABC Cement Traders, bill 4471/);
+  await page.click('#aSave'); await settle(); await page.evaluate(() => { delete window.__kbTestOcrWords; });
+  await send('kul kharcha kitna hua?'); assert.match(await text('#aChat'), /Kul kharcha Rs [\d,]+ \(\d+ entries\)/);
+  await send('bought 10 bags cement at 1450'); assert.match(await text(), /Purchase: Cement 10 bags — Rs 14,500[\s\S]*Looks right, save/);
+  await page.setViewportSize({ width: 320, height: 700 }); await settle();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'nothing runs off a 320 px screen');
+  await page.setViewportSize({ width: 392, height: 850 });
+  await page.click('#aClear'); await settle();
+  await page.click('#aBack'); await page.waitForSelector('#lAdd'); await page.click('#syncBtn'); await upToDate();
+  const rows = (await pc('GET', '/api/ledger/' + plot)).items;
+  assert.equal(rows.filter(r => r.description === 'Mistri — Raft').length, 1, 'the undone entry never reached the computer');
+  const bill = rows.filter(r => r.description === 'Cement 40 bag @1460' && r.amount === 58400);
+  assert.equal(bill.length, 1); assert.equal((await pc('GET', '/api/expense/' + bill[0].id + '/attachments')).items.length, 1, 'the bill photo is attached');
+  const gaps = (await pc('GET', '/api/saathi/gaps?ledger=' + plot)).gaps;
+  const link = gaps.find(g => g.kind === 'link');
+  assert.ok(link && link.fix[0].rows.some(r => r.substage === 'Raft'), 'the computer’s Assistant reads the stage from the phone entry');
+  assert.ok(gaps.some(g => g.kind === 'stock' && /Cement/.test(g.text)), 'and offers to bring the cement into stock');
+  await page.click('#lBack'); await page.waitForSelector('#hSet');
+});
 await t('no horizontal overflow on any main screen at phone width', async () => {
   for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
 });
