@@ -32,6 +32,7 @@ import kb_schedule
 import project_file
 import store
 import saathi_answers as SA
+import saathi_undo
 import saathi_words as W
 from saathi_words import t
 
@@ -1300,6 +1301,7 @@ def save(c, lid, intents, today, token, source='desktop'):
     c.execute('BEGIN IMMEDIATE')
     try:
         mark = books_mark(c)
+        before, first = saathi_undo.snapshot(c, lid), saathi_undo.history_mark(c)
         rows, run = run_draft(c, lid, intents, today, source)
         stock = stock_summary(c, lid, run.touched)
         if not run.steps or any(r['status'] not in ('ok', 'info') for r in rows) or token_for(lid, mark, rows, stock) != token:
@@ -1307,6 +1309,7 @@ def save(c, lid, intents, today, token, source='desktop'):
                                   'The books have changed or the preview is old. Check the preview again, then save.'))
         store.hist(c, 'saathi.save', 'saathi', token[:32], lid, f'Hisaab Saathi: {len(run.steps)} changes saved',
                    after={'rows': [r.get('title') for r in rows]}, source=source)
+        saathi_undo.remember(c, lid, before, first, books_mark(c), [r.get('title') for r in rows if r['status'] == 'ok'])
         c.commit()
     except BaseException:
         if c.in_transaction:
@@ -1575,6 +1578,8 @@ def public_intent(intent):
 # ---------------------------------------------------------------- the conversation, as the screens use it
 REVIEW_WORDS = re.compile(r'\b(?:check|chek|chk|review|jaanch|janch|jaanchen|parakh|parkho|dekho|dekhlo|dekhain|galtiyan|ghaltiyan|ghalti|galti|find)\b', re.I)
 REVIEW_WHAT = re.compile(r'\b(?:entr\w*|hisab|hisaab|kharch\w*|sab|sabhi|data|kitab\w*|register|books|records|mistakes?|errors?)\b', re.I)
+UNDO_WORDS = re.compile(r'\bundo\b|\b(?:wapas|wapis|vapas)\b(?=.*\b(?:save|saved|entry|entries|akhri|aakhri|abhi|last)\b)'
+                        r'|\b(?:save|entry|entries|akhri|aakhri|abhi|last)\b.*\b(?:wapas|wapis|vapas)\b', re.I)
 QUESTION_WORDS = re.compile(r'\b(?:kitna|kitni|kitne|kya|kaun|kaunsa|kahan|kab|how|what|which|bataen|batao|btao|dikhao)\b|\?', re.I)
 
 
@@ -1591,7 +1596,7 @@ class Saathi:
         with self.connection() as c:
             res = preview(c, s['lid'], s['intents'], today) if any(not i.get('removed') for i in s['intents']) else \
                 {'rows': [], 'stock': [], 'ready': False, 'token': None, 'changes': 0}
-        return {'messages': s['messages'][-40:], **res, 'lang': s['lang'], **(extra or {})}
+        return {'messages': s['messages'][-40:], **res, 'lang': s['lang'], 'undo': s.get('undo'), **(extra or {})}
 
     def _stages(self, lid):
         with self.connection() as c:
@@ -1619,6 +1624,8 @@ class Saathi:
             s['messages'].append({'role': 'owner', 'text': text, 'at': datetime.datetime.now().isoformat(timespec='seconds')})
             if REVIEW_WORDS.search(text) and REVIEW_WHAT.search(text) and not W.parse(text, today, stages):
                 return self._review(s, lid, today)
+            if UNDO_WORDS.search(text):   # "abhi wala save wapas karo": show what would go back; the owner confirms
+                return self._undo_preview(s, lid)
             if SA.WEEK.search(text) and not W.parse(text, today, stages):   # "is hafte ka hisaab", "weekly check"
                 with self.connection() as c:
                     found = SA.weekly(c, lid, today, gaps(c, lid, today))
@@ -1700,6 +1707,45 @@ class Saathi:
         s['messages'].append({'role': 'saathi', 'text': reply, 'via': t('app ke qaide', 'app rules'),
                               'at': datetime.datetime.now().isoformat(timespec='seconds')})
         return self._view(s, {'review': True})
+
+    def _undo_preview(self, s, lid):
+        with self.connection() as c:
+            info = saathi_undo.pending(c, lid, books_mark(c))
+            had = store.get_meta(c, saathi_undo.META + lid, None)
+        if info:
+            text = t('Ye wapas hoga (aakhri Assistant save): ', 'This will be undone (the last Assistant save): ') + \
+                '; '.join(info['titles'])[:600] + '. ' + \
+                t('Nayi entries Recently Deleted mein jayengi. Pakka?', 'New entries go to Recently Deleted. Sure?')
+            s['undo'] = saathi_undo.token(lid, info)
+        else:
+            s['undo'] = None
+            text = (t('Assistant ke save ke baad books mein aur tabdeeli hui hai, is liye ye seedha wapas nahi ho sakta. '
+                      'History mein ek ek tabdeeli wapas karein.',
+                      'The books changed after the Assistant save, so it cannot be undone in one step. '
+                      'Use History to undo changes one by one.') if had else
+                    t('Wapas karne ke liye koi Assistant save nahi.', 'There is no Assistant save to undo.'))
+        s['messages'].append({'role': 'saathi', 'text': text, 'undo': bool(s['undo']),
+                              'at': datetime.datetime.now().isoformat(timespec='seconds')})
+        return self._view(s)
+
+    def undo(self, lid, sid, confirm, source='desktop'):
+        s = self.sessions.get(sid, lid)
+        with W.speaking(s['lang']), s['lock']:
+            with self.connection() as c:
+                c.execute('BEGIN IMMEDIATE')
+                try:
+                    out = saathi_undo.undo(c, lid, books_mark(c), str(confirm or ''), source)
+                    c.commit()
+                except BaseException:
+                    if c.in_transaction:
+                        c.rollback()
+                    raise
+            s['undo'] = None
+            for m in s['messages']:
+                m.pop('undo', None)
+            s['messages'].append({'role': 'saathi', 'text': t('Wapas ho gaya: ', 'Undone: ') + '; '.join(out['titles'])[:600] + '.',
+                                  'at': datetime.datetime.now().isoformat(timespec='seconds')})
+            return self._view(s, {'undone': True})
 
     def answer(self, lid, sid, row, field, value, label=''):
         s = self.sessions.get(sid, lid)

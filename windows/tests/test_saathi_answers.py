@@ -7,9 +7,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import saathi_answers as SA  # noqa: E402
-from test_saathi_fixes import Fixes  # noqa: E402
+from test_backend import add  # noqa: E402
+import test_saathi_fixes as TF  # noqa: E402  (module import: pytest must not collect Fixes here)
 
-Fixes.__test__ = False
+
+
+class Base(unittest.TestCase):
+    """The Plot 883 test books of test_saathi_fixes (setUp and helpers only, not its tests)."""
+    setUp, record, issue, call, state, stage, say_and_save = (
+        TF.Fixes.setUp, TF.Fixes.record, TF.Fixes.issue, TF.Fixes.call, TF.Fixes.state, TF.Fixes.stage, TF.Fixes.say_and_save)
 
 
 class Questions(unittest.TestCase):
@@ -40,8 +46,7 @@ class Parsing(unittest.TestCase):
         self.assertEqual([(i['type'], i['item'], str(i['rate'])) for i in got], [('purchase', 'Cement', '1450')])
 
 
-class Answers(Fixes):
-    __test__ = True
+class Answers(Base):
 
     def ask(self, text):
         view = self.call('say', text=text)
@@ -88,8 +93,7 @@ class Answers(Fixes):
         self.assertTrue(view['rows'])
 
 
-class Memory(Fixes):
-    __test__ = True
+class Memory(Base):
 
     def test_purchase_without_price_offers_last_rate(self):
         view = self.call('say', text='2 ton steel kharida')
@@ -116,8 +120,7 @@ class Memory(Fixes):
         self.assertIn('Baber — Excavation: theka Rs 500,000', text)
 
 
-class Weekly(Fixes):
-    __test__ = True
+class Weekly(Base):
 
     def test_week_summary(self):
         import datetime
@@ -133,6 +136,66 @@ class Weekly(Fixes):
         self.assertIn('“Kya missing hai”', text)
         text = self.call('say', text='weekly check')['messages'][-1]['text']
         self.assertIn('This week (24 Nov', text)
+
+
+class Undo(Base):
+
+    def books(self):
+        """Everything an Assistant save can touch, as plain data."""
+        with self.pc.app.connection() as c:
+            out = {}
+            for table in ('orders', 'work', 'movements', 'stages', 'measurements', 'items', 'quotes'):
+                out[table] = [tuple(r) for r in c.execute(f'SELECT * FROM construction_{table} WHERE ledger_id=? ORDER BY id',
+                                                           (self.lid,))]
+            out['parts'] = [tuple(r) for r in c.execute('SELECT * FROM construction_parts ORDER BY movement_id,ordinal')]
+            out['expenses'] = [tuple(r) for r in c.execute('SELECT * FROM expenses WHERE ledger_id=? ORDER BY id', (self.lid,))]
+            out['deals'] = c.execute("SELECT value FROM app_meta WHERE key=?", ('plot_commitments:' + self.lid,)).fetchone()
+            out['deals'] = out['deals'] and tuple(out['deals'])
+        return out
+
+    def undo_and_compare(self, before):
+        view = self.call('say', text='abhi wala save wapas karo')
+        self.assertTrue(view['undo'], view['messages'][-1])
+        self.assertIn('Ye wapas hoga', view['messages'][-1]['text'])
+        self.call('undo', status=400, confirm='wrong')
+        view = self.call('undo', confirm=view['undo'])
+        self.assertTrue(view['undone'])
+        self.assertIn('Wapas ho gaya', view['messages'][-1]['text'])
+        self.assertEqual(self.books(), before)
+        # once only
+        self.assertIn('koi Assistant save nahi', self.call('say', text='undo')['messages'][-1]['text'])
+
+    def test_undo_new_purchase_and_use(self):
+        before = self.books()
+        self.say_and_save('500 bori cement 1450 rate pe kharidi, 60 bori lean pe lagi', rows=2)
+        self.assertNotEqual(self.books(), before)
+        self.undo_and_compare(before)
+        with self.pc.app.connection() as c:   # the new entry waits in Recently Deleted
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM history WHERE action='delete' AND entity='expense'").fetchone()[0], 1)
+
+    def test_undo_only_the_last_save(self):
+        self.say_and_save('mistri ko 25000 diye raft ke liye')
+        middle = self.books()
+        self.say_and_save('Baber ka theka excavation 500000')
+        self.assertNotEqual(self.books()['deals'], middle['deals'])
+        self.undo_and_compare(middle)            # the contract goes; the labour payment stays
+
+    def test_undo_correction(self):
+        before = self.books()
+        self.say_and_save('10 kg steel asal mein binding wire thi')
+        self.undo_and_compare(before)
+
+    def test_undo_move_between_stages(self):
+        before = self.books()
+        self.say_and_save('gera lean pe nahi compaction pe laga tha')
+        self.undo_and_compare(before)
+
+    def test_no_undo_after_other_changes(self):
+        self.say_and_save('mistri ko 25000 diye raft ke liye')
+        add(self.pc, self.lid, 'Tea', 500, '2026-12-01')
+        view = self.call('say', text='abhi wala save wapas karo')
+        self.assertFalse(view['undo'])
+        self.assertIn('History', view['messages'][-1]['text'])
 
 
 if __name__ == '__main__':

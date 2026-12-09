@@ -1926,6 +1926,7 @@ class Handler(BaseHTTPRequestHandler):
    if act=='remove':return self.send(200,SAATHI.remove(lid,sid,d.get('row')))
    if act=='save':return self.send(200,SAATHI.save(lid,sid,d.get('token'),self.source()))
    if act=='clear':return self.send(200,SAATHI.clear(lid,sid))
+   if act=='undo':return self.send(200,SAATHI.undo(lid,sid,d.get('confirm'),self.source()))
    return False
   if p=='/api/inventory/save':
    data=self.body(512_000)

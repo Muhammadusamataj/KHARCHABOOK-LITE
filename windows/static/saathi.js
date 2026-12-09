@@ -30,16 +30,21 @@
     write: ['Apni baat likhein', 'Write here'], send: ['Bhejo', 'Send'],
     hint: ['Assistant sirf draft banata hai. Save tab hoga jab aap “Theek hai, save karo” dabayenge. Pehle se darj cheez bhi theek ' +
       'karwa sakte hain: “10 kg steel asal mein binding wire thi”, “gera lean ki bajaye compaction pe thi”, “2 nov wali bricks entry ' +
-      'stock se nikalo”, “Baber ka theka 5 lakh”, ya “meri entries check karo”. Roman Urdu ya English mein likhein; jawab usi zaban mein aayega.',
+      'stock se nikalo”, “Baber ka theka 5 lakh”, ya “meri entries check karo”. Sawal bhi poochein: “raft pe kitna kharcha hua?”, ' +
+      '“cement kitna bacha?”, “is hafte ka hisaab”. Ghalat save ho jaye to “abhi wala save wapas karo”. ' +
+      'Roman Urdu ya English mein likhein; jawab usi zaban mein aayega.',
       'The Assistant only makes a draft. Nothing is saved until you press “Looks right, save”. It can also fix what is already saved: ' +
       '“10 kg steel was actually binding wire”, “gera was on compaction, not lean”, “remove the 2 nov bricks entry from stock”, ' +
-      '“Baber contract 5 lakh”, or “check my entries”. Write in Roman Urdu or English; the answer comes in the same language.'],
+      '“Baber contract 5 lakh”, or “check my entries”. Ask too: “how much was spent on raft?”, “how much cement is left?”, ' +
+      '“weekly check”. Saved something wrong? “undo the last save”. Write in Roman Urdu or English; the answer comes in the same language.'],
     save: ['Theek hai, save karo', 'Looks right, save'], clear: ['Sab hatao', 'Clear all'], missing: ['Kya missing hai', 'What is missing'],
     noLines: ['Abhi koi line nahi.', 'No lines yet.'], stockAfter: ['Save ke baad stock', 'Stock after saving'],
     hello: ['Assalam o alaikum. Bataiye site par kya hua: kya aaya, kya laga, kis ko kitne diye. Main draft bana kar dikhaunga. ' +
       '(You can also write in English.)',
       'Hello. Tell me what happened on site: what arrived, what was used, who was paid how much. I will make a draft for you to check.'],
     reading: ['Samajh raha hoon…', 'Reading…'],
+    undoIt: ['Haan, wapas karo', 'Yes, undo it'], undoLast: ['Ye save wapas karo', 'Undo this save'],
+    undone: ['Wapas ho gaya. Nayi entries Recently Deleted mein hain.', 'Undone. New entries are in Recently Deleted.'],
   };
 
   K.openSaathi = async (lid, opener) => {
@@ -54,7 +59,16 @@
       const mine = m.role === 'owner';
       const warn = (m.warnings || []).map(w => `<p class="saathi-warn">${esc(w)}</p>`).join('');
       const via = !mine && m.via ? `<span class="saathi-via">${esc(m.via)}</span>` : '';
-      return `<div class="saathi-msg ${mine ? 'mine' : 'theirs'}${m.answer ? ' answer' : ''}"><p>${esc(m.text)}</p>${warn}${via}</div>`;
+      // the last save can be undone: a link under "Saved: ...", and the confirm button under the undo question
+      const undo = m.undo && view?.undo ? `<div class="saathi-opts"><button type="button" class="btn sm danger" data-undo>${L('undoIt')}</button></div>`
+        : m.saved && m === lastSaved() ? `<div class="saathi-opts"><button type="button" class="btn sm plain" data-undo-ask>${L('undoLast')}</button></div>` : '';
+      return `<div class="saathi-msg ${mine ? 'mine' : 'theirs'}${m.answer ? ' answer' : ''}"><p>${esc(m.text)}</p>${warn}${undo}${via}</div>`;
+    }
+    function lastSaved() {
+      const msgs = view?.messages || [];
+      const n = msgs.map(m => !!m.saved).lastIndexOf(true);
+      // only while nothing came after it but plain talk; the server checks again before undoing
+      return n >= 0 && !msgs.slice(n + 1).some(m => m.saved || m.undo === false) ? msgs[n] : null;
     }
     function questionHtml(row) {
       const q = row.question;
@@ -186,6 +200,21 @@
         return;
       }
       if (e.target.closest('[data-clear]')) { act(() => post(lid, 'clear', {session: sid})); return; }
+      if (e.target.closest('[data-undo-ask]')) {
+        const said = en() ? 'undo the last save' : 'abhi wala save wapas karo';
+        view = {...view, messages: [...view.messages, {role: 'owner', text: said}]};
+        act(() => post(lid, 'say', {session: sid, text: said}));
+        return;
+      }
+      if (e.target.closest('[data-undo]')) {
+        act(async () => {
+          const out = await post(lid, 'undo', {session: sid, confirm: view.undo});
+          toast({text: L('undone')});
+          K.loadLedgers?.(); loadGaps();
+          return out;
+        });
+        return;
+      }
       const fix = e.target.closest('[data-fix]');
       if (fix) { const g = gaps.gaps[Number(fix.dataset.fix)]; act(() => post(lid, 'add', {session: sid, rows: g.fix})); return; }
       const tell = e.target.closest('[data-tell]');

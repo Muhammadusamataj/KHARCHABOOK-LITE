@@ -68,7 +68,7 @@ def answer(c, lid, text):
         return _stage_answer(S, report, stages, mains, items)
     # 3. an item: stock left, and where it was used
     if items:
-        return '\n'.join(_item_answer(S, state, report, item, asks_stock, asks_use) for item in items[:3])
+        return '\n'.join(_item_answer(S, state, report, item, asks_stock, asks_use, c, lid) for item in items[:3])
     # 4. the whole Plot
     if ws & COST_WORDS or ws & {'stages', 'stage', 'sab', 'sabhi', 'all', 'overall'}:
         return _plot_answer(S, c, lid, report)
@@ -145,7 +145,7 @@ def _stage_answer(S, report, stages, mains, items):
     return '\n'.join(lines)
 
 
-def _item_answer(S, state, report, item, asks_stock, asks_use):
+def _item_answer(S, state, report, item, asks_stock, asks_use, c, lid):
     have = [r for r in state['stock'] if r['item'].casefold() == item.casefold() and _d(r['available'])]
     stock = ', '.join(S.qty(_d(r['available']), r['unit']) for r in have)
     used = []
@@ -164,6 +164,11 @@ def _item_answer(S, state, report, item, asks_stock, asks_use):
         lines.append(t(f'Laga: {each}{total}.', f'Used: {each}{total}.'))
     elif asks_use:
         lines.append(t(f'{item} abhi kisi stage par darj nahi.', f'No {item} is recorded on any stage yet.'))
+    waiting = S.candidates(c, lid, item)
+    if waiting:   # bought in the register but never booked into stock: the stock figure above is short by that much
+        lines.append(t(f'Register mein {len(waiting)} kharidari stock mein nahi aayi — “Kya missing hai” mein “Theek karo”.',
+                       f"{len(waiting)} register {'purchase is' if len(waiting) == 1 else 'purchases are'} not in stock yet — "
+                       '“Fix it” in “What is missing”.'))
     return ' '.join(lines)
 
 
