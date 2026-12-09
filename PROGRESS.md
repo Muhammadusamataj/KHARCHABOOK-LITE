@@ -2,6 +2,10 @@
 
 Owner asked for a single clean folder. `J:\KharchaBook` now holds `source` (the only checkout of `main`), `DevTools`, `Release` (2.8.5 / 1.0.20 files, hashes verified) and `Backups` (newest backup only). The old work folders, archives and duplicate checkouts were deleted. On GitHub, branches with a PR or already merged were deleted. PR #137 merged the unreleased Windows 2.8.6 / Android 1.0.21 work into `main` (full check_all: 131 PASS, 0 FAIL). Status and rules for every agent: [AGENTS.md](AGENTS.md).
 
+## Windows 2.8.13 released - 2026-12-09 (Windows sequence 73; Android 1.0.21 carried)
+
+Owner asked to improve Books Assistant ("sb krdo"). It now answers questions from the books ("raft pe kitna kharcha hua?", "cement kitna bacha?", "Baber ko kitne diye?"), remembers the last rate and known names, does a weekly check, drafts purchases from a printed bill photo (Windows OCR on the PC; the photo is attached after saving), and undoes its last save after a confirm while nothing else has changed. Setup `13ae8fc3…be0809`. Full checks 146/147 + 1 skipped (one unrelated timing failure passed alone); Sandbox 2.8.12 -> 2.8.13 PASS. Next: Books Assistant on the phone (Android 1.0.22, USB phone test first). Coordinated with source-d3, whose layout redesign follows as 2.8.14.
+
 ## Windows 2.8.12 released - 2026-12-09 (Windows sequence 72; Android 1.0.21 carried)
 
 Owner asked 2026-12-08 whether Check for Updates must show that updates come from GitHub: no. Software Updates now says "KharchaBook official updates (signed)", the address sits under a closed Advanced fold, and a new install starts with the official address. Setup `c1bfbc55…9c70b727`. Checks 131/0; packaged smoke PASS; Sandbox 2.8.11 -> 2.8.12 PASS; verify_public_release PASS. The phone side (only "Check for updates", PR #154) ships with Android 1.0.22 after the USB-phone test; Google Play (planned) will drop in-app self-update.

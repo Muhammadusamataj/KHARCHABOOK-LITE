@@ -30,16 +30,23 @@
     write: ['Apni baat likhein', 'Write here'], send: ['Bhejo', 'Send'],
     hint: ['Assistant sirf draft banata hai. Save tab hoga jab aap “Theek hai, save karo” dabayenge. Pehle se darj cheez bhi theek ' +
       'karwa sakte hain: “10 kg steel asal mein binding wire thi”, “gera lean ki bajaye compaction pe thi”, “2 nov wali bricks entry ' +
-      'stock se nikalo”, “Baber ka theka 5 lakh”, ya “meri entries check karo”. Roman Urdu ya English mein likhein; jawab usi zaban mein aayega.',
+      'stock se nikalo”, “Baber ka theka 5 lakh”, ya “meri entries check karo”. Sawal bhi poochein: “raft pe kitna kharcha hua?”, ' +
+      '“cement kitna bacha?”, “is hafte ka hisaab”. Ghalat save ho jaye to “abhi wala save wapas karo”. ' +
+      'Roman Urdu ya English mein likhein; jawab usi zaban mein aayega.',
       'The Assistant only makes a draft. Nothing is saved until you press “Looks right, save”. It can also fix what is already saved: ' +
       '“10 kg steel was actually binding wire”, “gera was on compaction, not lean”, “remove the 2 nov bricks entry from stock”, ' +
-      '“Baber contract 5 lakh”, or “check my entries”. Write in Roman Urdu or English; the answer comes in the same language.'],
+      '“Baber contract 5 lakh”, or “check my entries”. Ask too: “how much was spent on raft?”, “how much cement is left?”, ' +
+      '“weekly check”. Saved something wrong? “undo the last save”. Write in Roman Urdu or English; the answer comes in the same language.'],
     save: ['Theek hai, save karo', 'Looks right, save'], clear: ['Sab hatao', 'Clear all'], missing: ['Kya missing hai', 'What is missing'],
     noLines: ['Abhi koi line nahi.', 'No lines yet.'], stockAfter: ['Save ke baad stock', 'Stock after saving'],
     hello: ['Assalam o alaikum. Bataiye site par kya hua: kya aaya, kya laga, kis ko kitne diye. Main draft bana kar dikhaunga. ' +
       '(You can also write in English.)',
       'Hello. Tell me what happened on site: what arrived, what was used, who was paid how much. I will make a draft for you to check.'],
     reading: ['Samajh raha hoon…', 'Reading…'],
+    bill: ['Bill ki photo', 'Bill photo'], billReading: ['Bill parh raha hoon (is PC par)…', 'Reading the bill (on this PC)…'],
+    billAttached: ['Bill ki photo entry ke saath lag gayi.', 'The bill photo is attached to the entry.'],
+    undoIt: ['Haan, wapas karo', 'Yes, undo it'], undoLast: ['Ye save wapas karo', 'Undo this save'],
+    undone: ['Wapas ho gaya. Nayi entries Recently Deleted mein hain.', 'Undone. New entries are in Recently Deleted.'],
   };
 
   K.openSaathi = async (lid, opener) => {
@@ -54,7 +61,16 @@
       const mine = m.role === 'owner';
       const warn = (m.warnings || []).map(w => `<p class="saathi-warn">${esc(w)}</p>`).join('');
       const via = !mine && m.via ? `<span class="saathi-via">${esc(m.via)}</span>` : '';
-      return `<div class="saathi-msg ${mine ? 'mine' : 'theirs'}${m.answer ? ' answer' : ''}"><p>${esc(m.text)}</p>${warn}${via}</div>`;
+      // the last save can be undone: a link under "Saved: ...", and the confirm button under the undo question
+      const undo = m.undo && view?.undo ? `<div class="saathi-opts"><button type="button" class="btn sm danger" data-undo>${L('undoIt')}</button></div>`
+        : m.saved && m === lastSaved() ? `<div class="saathi-opts"><button type="button" class="btn sm plain" data-undo-ask>${L('undoLast')}</button></div>` : '';
+      return `<div class="saathi-msg ${mine ? 'mine' : 'theirs'}${m.answer ? ' answer' : ''}"><p>${esc(m.text)}</p>${warn}${undo}${via}</div>`;
+    }
+    function lastSaved() {
+      const msgs = view?.messages || [];
+      const n = msgs.map(m => !!m.saved).lastIndexOf(true);
+      // only while nothing came after it but plain talk; the server checks again before undoing
+      return n >= 0 && !msgs.slice(n + 1).some(m => m.saved || m.undo === false) ? msgs[n] : null;
     }
     function questionHtml(row) {
       const q = row.question;
@@ -95,6 +111,8 @@
           <div class="saathi-msgs" aria-live="polite"></div>
           <form class="saathi-say"><textarea class="input" rows="2" maxlength="2000" data-l-placeholder="placeholder" data-l-aria="write"></textarea>
             <button class="btn primary" data-l="send"></button></form>
+          <div class="saathi-tools"><button type="button" class="btn sm" data-bill><span aria-hidden="true">📷</span> <span data-l="bill"></span></button>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/bmp" data-bill-file hidden></div>
           <p class="hint" data-l="hint"></p>
         </section>
         <section class="saathi-side">
@@ -154,6 +172,26 @@
       paint();
     }
 
+    let billFile = null;
+    $('[data-bill-file]').addEventListener('change', e => {
+      const f = e.target.files?.[0];
+      e.target.value = '';
+      if (!f) return;
+      view = {...(view || {}), messages: [...(view?.messages || []), {role: 'saathi', text: L('billReading')}]};
+      paint();
+      act(async () => {
+        let read;
+        try {
+          const res = await fetch('/api/receipts/read', {method: 'POST', body: f,
+            headers: {'X-KB': '1', 'X-Filename': encodeURIComponent(f.name), 'Content-Type': 'application/octet-stream'}});
+          read = await res.json();
+          if (!res.ok) read = {ok: false, reason: 'error', message: read.error};
+        } catch (err) { read = {ok: false, reason: 'error'}; }
+        const out = await post(lid, 'bill', {session: sid, read: {ok: read.ok, reason: read.reason, rows: read.rows, suggestions: read.suggestions}});
+        if (read.ok) billFile = f;   // attached after saving, only to entries the server made from this bill
+        return out;
+      });
+    });
     $('.saathi-say').addEventListener('submit', e => {
       e.preventDefault();
       const said = text.value.trim();
@@ -180,12 +218,34 @@
         act(async () => {
           const out = await post(lid, 'save', {session: sid, token});
           toast({text: en() ? `Saved (${changes(out.saved)}).` : `Save ho gaya (${changes(out.saved)}).`});
+          if (billFile && out.bill_entries?.length) {   // the photo goes with the first entry made from the bill
+            const q = `ledger=${encodeURIComponent(lid)}&session=${sid}&entry=${encodeURIComponent(out.bill_entries[0])}`;
+            try { await K.upload(`saathi/attach?${q}`, billFile); toast({text: L('billAttached')}); }
+            catch (err) { toast({text: err.message, err: true}); }
+            billFile = null;
+          }
           K.loadLedgers?.(); loadGaps();
           return out;
         });
         return;
       }
       if (e.target.closest('[data-clear]')) { act(() => post(lid, 'clear', {session: sid})); return; }
+      if (e.target.closest('[data-bill]')) { $('[data-bill-file]').click(); return; }
+      if (e.target.closest('[data-undo-ask]')) {
+        const said = en() ? 'undo the last save' : 'abhi wala save wapas karo';
+        view = {...view, messages: [...view.messages, {role: 'owner', text: said}]};
+        act(() => post(lid, 'say', {session: sid, text: said}));
+        return;
+      }
+      if (e.target.closest('[data-undo]')) {
+        act(async () => {
+          const out = await post(lid, 'undo', {session: sid, confirm: view.undo});
+          toast({text: L('undone')});
+          K.loadLedgers?.(); loadGaps();
+          return out;
+        });
+        return;
+      }
       const fix = e.target.closest('[data-fix]');
       if (fix) { const g = gaps.gaps[Number(fix.dataset.fix)]; act(() => post(lid, 'add', {session: sid, rows: g.fix})); return; }
       const tell = e.target.closest('[data-tell]');

@@ -146,6 +146,14 @@ In Books Assistant, say what is wrong in plain words (English works too, for exa
 - A contractor's total: "Baber ka theka excavation aur backfilling 5 lakh". His payments already in the register are added and the amount left to pay is shown.
 When more than one saved line fits, it lists them and you choose. Every fix keeps the old line in History with your words as the reason; the register entry's money does not change. "Kya missing hai" also points out a stage line saved under the wrong item, labour on no stage, and payments that look like contract instalments without an agreement.
 
+## Books Assistant: questions, weekly check, bill photo, undo
+Keywords: kitna kharcha, kitna bacha, kitne diye, how much, is hafte, weekly check, bill ki photo, bill photo, wapas karo, undo, pichla rate
+- Ask from your books: "raft pe kitna kharcha hua?", "cement kitna bacha?", "Baber ko kitne diye?". Nothing is drafted.
+- "Is hafte ka hisaab" or "weekly check": this week's entries, stock used, stages with no labour this week, and contractor dues.
+- A purchase without a price shows the last rate; one far from it is flagged. A name spelt a little differently, such as "babar", is matched to "Baber".
+- "Bill ki photo": the bill is read on this PC (Windows text reading, no internet) into draft lines. After saving, the photo is attached. Handwritten bills often cannot be read.
+- "Abhi wala save wapas karo" undoes the last Assistant save after you confirm, only while nothing else has changed. New entries go to Recently Deleted.
+
 ## Stock count
 Keywords: stock, inventory, kitna bacha, material left, store mein, bags left, cement bags
 Accounts › Stock Count tracks material in, used and left for each register, for example cement bags.

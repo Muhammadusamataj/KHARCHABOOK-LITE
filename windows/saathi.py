@@ -24,12 +24,16 @@ import re
 import threading
 import time
 import uuid
+import difflib
 from decimal import Decimal, ROUND_HALF_UP
 
 import construction_stock as cs
 import kb_schedule
 import project_file
 import store
+import saathi_answers as SA
+import saathi_bill
+import saathi_undo
 import saathi_words as W
 from saathi_words import t
 
@@ -120,6 +124,55 @@ def expense_quantity(e):
     return None
 
 
+def known_names(c, lid):
+    """People the books already know on this Plot: contractors, and who was paid for labour."""
+    names = {x['vendor'].strip() for x in project_file.commitments(c, lid)['items'] if x['vendor'].strip()}
+    for (desc,) in c.execute("SELECT description FROM expenses WHERE ledger_id=? AND category='Labour' AND description LIKE '% — %'",
+                             (lid,)):
+        names.add(desc.split(' — ')[0].strip())
+    return sorted(n for n in names if 2 < len(n) <= 60)
+
+
+def same_person(c, lid, who):
+    """(spelling in the books, True when it differs from what was written). 'babar' -> ('Baber', True)."""
+    who = (who or '').strip()
+    if not who:
+        return who, False
+    names = known_names(c, lid)
+    for n in names:
+        if n.casefold() == who.casefold():
+            return n, n != who and n.casefold() != who.casefold()
+    close = [n for n in names if n[:1].casefold() == who[:1].casefold()
+             and difflib.SequenceMatcher(None, n.casefold(), who.casefold()).ratio() >= 0.8]
+    return (close[0], True) if len(close) == 1 else (who, False)
+
+
+def _respelled(written, who, respelled):
+    return [t(f'‘{written}’ ko ‘{who}’ samjha (kitaabon mein yahi naam hai).',
+              f'Read ‘{written}’ as ‘{who}’ (the name already in your books).')] if respelled else []
+
+
+def last_rate(c, lid, item, unit):
+    """The newest register price of this item in this unit: this Plot first, then any other book.
+
+    {'rate': Decimal, 'date', 'description', 'supplier'} or None. Only entries whose own quantity and amount
+    give the price per unit; nothing is guessed from a different unit."""
+    unit = W.norm_unit(unit)
+    for where, args in (('ledger_id=?', (lid,)), ('ledger_id<>?', (lid,))):
+        for r in c.execute(f"""SELECT id,date,description,amount,qty,unit,rate,subcategory FROM expenses
+                               WHERE {where} AND direction='expense' AND amount>0 ORDER BY date DESC,rowid DESC""", args):
+            e = dict(r)
+            if item_of(f"{e['description']} {e['subcategory'] or ''}") != item:
+                continue
+            got = expense_quantity(e)
+            if not got or got[1] != unit or not got[0]:
+                continue
+            rate = (Decimal(e['amount']) / got[0]).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP).normalize()
+            supplier = (store.get_meta(c, store.SUPPLIER_PREFIX + e['id']) or {}).get('name') or ''
+            return {'rate': rate, 'date': e['date'], 'description': e['description'], 'supplier': supplier}
+    return None
+
+
 def candidates(c, lid, item, before=None):
     """Register purchases of this item not yet in Construction stock, oldest first."""
     linked = _linked_ids(c, lid)
@@ -189,6 +242,7 @@ class Run:
         self.c, self.lid, self.today, self.source = c, lid, today, source
         self.steps = []        # what is saved, in order (for the count; the token covers what the owner saw)
         self.touched = set()
+        self.bill_entries = []   # register entries drafted from a bill photo (the photo is attached to them after saving)
         self.claimed = set()   # purchases a "... aaya" row of this draft will bring in itself
 
     def claim(self, intents):
@@ -602,7 +656,8 @@ def _duplicate(c, lid, amount, date, category, words):
 
 
 def row_labour(run, intent, state, pairs):
-    who = (intent.get('who') or 'Labour').strip()[:60] or 'Labour'
+    written = (intent.get('who') or 'Labour').strip()[:60] or 'Labour'
+    who, respelled = same_person(run.c, run.lid, written)
     pair = _stage_of(intent, pairs)
     if not pair:
         raise _ask_stage(pairs, t(f'{who} ka kaam kis stage par tha?', f'Which stage was {who} working on?'))
@@ -623,7 +678,7 @@ def row_labour(run, intent, state, pairs):
     run._op({'kind': 'labour', 'expense_id': eid, 'date': date, 'stage': stage, 'substage': substage, 'item': who})
     title = f'{who}: {rs(amount)} — {substage} ({day(date)})'
     return title, [t(f'Register mein nayi entry (Labour) {rs(amount)}, aur {substage} ke kharche mein shamil.',
-                      f'New register entry (Labour) {rs(amount)}, added to the cost of {substage}.')], []
+                      f'New register entry (Labour) {rs(amount)}, added to the cost of {substage}.')], _respelled(written, who, respelled)
 
 
 def row_purchase(run, intent, state, pairs):
@@ -641,6 +696,15 @@ def row_purchase(run, intent, state, pairs):
     if rate is not None:
         worked = int((q * rate).quantize(Decimal(1), rounding=ROUND_HALF_UP))
     if amount is None and worked is None:
+        last = last_rate(run.c, run.lid, item, unit)
+        if last:   # the Assistant remembers the last price; the owner still chooses or types the total
+            total = int((q * last['rate']).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+            rate_txt = f"{format(last['rate'], 'f')}/{unit}"
+            raise Ask('amount', t(f"{qty(q, unit)} {item} ki kul raqam? Pichla rate {rate_txt} tha ({day(last['date'])}"
+                                  + (f", {last['supplier']}" if last['supplier'] else '') + ').',
+                                  f"Total amount for {qty(q, unit)} {item}? The last rate was {rate_txt} ({day(last['date'])}"
+                                  + (f", {last['supplier']}" if last['supplier'] else '') + ').'),
+                      [(t(f'Wahi rate: {rs(total)}', f'Same rate: {rs(total)}'), str(total))], kind='number')
         raise Ask('amount', t(f'{qty(q, unit)} {item} ki kul raqam kitni thi?', f'What was the total amount for {qty(q, unit)} {item}?'), kind='number')
     if amount is not None and worked is not None and amount != worked:
         raise Ask('amount', t(f'{qty(q, unit)} × {rate.normalize()} = {rs(worked)}, magar aap ne {rs(amount)} likha. '
@@ -657,13 +721,25 @@ def row_purchase(run, intent, state, pairs):
                                     f"({day(dup['date'])}). Record it again anyway?"),
                   [(t('Haan, ye alag kharidari hai', 'Yes, this is a separate purchase'), 'yes')])
     label = f'{item} {format(q.normalize(), "f")} {unit}' + (f' @{format(rate.normalize(), "f")}' if rate else '')
+    notes = []
+    if rate is not None:   # a price far from the last one is worth a second look before saving
+        last = last_rate(run.c, run.lid, item, unit)
+        if last and last['rate'] and abs(rate - last['rate']) / last['rate'] > Decimal('0.25'):
+            notes.append(t(f"Dhyan dein: pichla rate {format(last['rate'], 'f')}/{unit} tha ({day(last['date'])}), "
+                           f"ab {format(rate.normalize(), 'f')}.",
+                           f"Check: the last rate was {format(last['rate'], 'f')}/{unit} ({day(last['date'])}), "
+                           f"now {format(rate.normalize(), 'f')}."))
     entry = {'date': date, 'description': label, 'category': 'Material', 'subcategory': item, 'qty': str(q),
              'unit': unit, 'amount': amount, 'note': f'Hisaab Saathi: {intent.get("words") or ""}'.strip()[:300]}
     if rate is not None:
         entry['rate'] = str(rate)
     if intent.get('supplier'):
         entry['supplier'] = {'name': str(intent['supplier'])[:120]}
+    if intent.get('voucher'):
+        entry['voucher'] = str(intent['voucher'])[:40]
     eid = run._expense(entry)
+    if intent.get('bill'):
+        run.bill_entries.append(eid)
     received = Decimal(0) if intent.get('pending') else q
     run._op({'kind': 'order', 'date': date, 'expense_id': eid, 'item': item, 'unit': unit, 'quantity': str(q),
              'received': str(received)})
@@ -672,7 +748,7 @@ def row_purchase(run, intent, state, pairs):
     lines = [t(f'Register mein nayi entry (Material › {item}) {rs(amount)}.', f'New register entry (Material › {item}) {rs(amount)}.'),
              t(f'Stock mein {qty(sq, sunit)}' + (' booking, abhi nahi aaya.' if intent.get('pending') else ' aaya.'),
                f'{qty(sq, sunit)} into stock' + (' as a booking, not arrived yet.' if intent.get('pending') else ', arrived.'))]
-    return title, lines, []
+    return title, lines, notes
 
 
 def row_import(run, intent, state):
@@ -1070,6 +1146,8 @@ def row_contract(run, intent, state, pairs):
     who = (intent.get('who') or '').strip()[:120]
     if not who:
         raise Ask('who', t('Theka kis ka hai? (Thekedar ka naam)', "Whose contract is it? (The contractor's name)"), kind='text')
+    written = who
+    who, respelled = same_person(run.c, run.lid, who)
     amount = intent.get('amount')
     if not amount or amount <= 0:
         raise Ask('amount', t(f'{who} ka theka kul kitne ka hai?', f'What is the total of the contract with {who}?'), kind='number')
@@ -1102,7 +1180,7 @@ def row_contract(run, intent, state, pairs):
                  f"Paid: {rs(item['paid'])}. Left to pay: {rs(item['outstanding'])}."))
     notes = [] if item['payments'] else [t(f'{who} ke naam ki koi payment register mein nahi mili. Baad mein jor sakte hain.',
                                            f'No payment in the register names {who}. You can link payments later.')]
-    return t('Theka', 'Contract') + f': {who} ({phase})', out, notes
+    return t('Theka', 'Contract') + f': {who} ({phase})', out, _respelled(written, who, respelled) + notes
 
 
 ROWS = {'receive': row_receive, 'count': row_count, 'import': row_import, 'link': row_link}
@@ -1229,6 +1307,7 @@ def save(c, lid, intents, today, token, source='desktop'):
     c.execute('BEGIN IMMEDIATE')
     try:
         mark = books_mark(c)
+        before, first = saathi_undo.snapshot(c, lid), saathi_undo.history_mark(c)
         rows, run = run_draft(c, lid, intents, today, source)
         stock = stock_summary(c, lid, run.touched)
         if not run.steps or any(r['status'] not in ('ok', 'info') for r in rows) or token_for(lid, mark, rows, stock) != token:
@@ -1236,12 +1315,13 @@ def save(c, lid, intents, today, token, source='desktop'):
                                   'The books have changed or the preview is old. Check the preview again, then save.'))
         store.hist(c, 'saathi.save', 'saathi', token[:32], lid, f'Hisaab Saathi: {len(run.steps)} changes saved',
                    after={'rows': [r.get('title') for r in rows]}, source=source)
+        saathi_undo.remember(c, lid, before, first, books_mark(c), [r.get('title') for r in rows if r['status'] == 'ok'])
         c.commit()
     except BaseException:
         if c.in_transaction:
             c.rollback()
         raise
-    return {'rows': rows, 'stock': stock, 'saved': len(run.steps)}
+    return {'rows': rows, 'stock': stock, 'saved': len(run.steps), 'bill_entries': run.bill_entries}
 
 
 # ---------------------------------------------------------------- what is missing (no AI, plain rules)
@@ -1504,6 +1584,8 @@ def public_intent(intent):
 # ---------------------------------------------------------------- the conversation, as the screens use it
 REVIEW_WORDS = re.compile(r'\b(?:check|chek|chk|review|jaanch|janch|jaanchen|parakh|parkho|dekho|dekhlo|dekhain|galtiyan|ghaltiyan|ghalti|galti|find)\b', re.I)
 REVIEW_WHAT = re.compile(r'\b(?:entr\w*|hisab|hisaab|kharch\w*|sab|sabhi|data|kitab\w*|register|books|records|mistakes?|errors?)\b', re.I)
+UNDO_WORDS = re.compile(r'\bundo\b|\b(?:wapas|wapis|vapas)\b(?=.*\b(?:save|saved|entry|entries|akhri|aakhri|abhi|last)\b)'
+                        r'|\b(?:save|entry|entries|akhri|aakhri|abhi|last)\b.*\b(?:wapas|wapis|vapas)\b', re.I)
 QUESTION_WORDS = re.compile(r'\b(?:kitna|kitni|kitne|kya|kaun|kaunsa|kahan|kab|how|what|which|bataen|batao|btao|dikhao)\b|\?', re.I)
 
 
@@ -1520,7 +1602,7 @@ class Saathi:
         with self.connection() as c:
             res = preview(c, s['lid'], s['intents'], today) if any(not i.get('removed') for i in s['intents']) else \
                 {'rows': [], 'stock': [], 'ready': False, 'token': None, 'changes': 0}
-        return {'messages': s['messages'][-40:], **res, 'lang': s['lang'], **(extra or {})}
+        return {'messages': s['messages'][-40:], **res, 'lang': s['lang'], 'undo': s.get('undo'), **(extra or {})}
 
     def _stages(self, lid):
         with self.connection() as c:
@@ -1536,7 +1618,9 @@ class Saathi:
         text = ' '.join(str(text or '').split())
         s = self.sessions.get(sid, lid)
         s['lang'] = W.language_of(text) or s.get('lang', 'ur')
-        with W.speaking(s['lang']), s['lock']:
+        with self.connection() as c:
+            people = known_names(c, lid)
+        with W.speaking(s['lang']), W.knowing(people), s['lock']:
             if not text:
                 raise store.Invalid(t('Kuch likhein.', 'Write something.'))
             if len(text) > 2000:
@@ -1546,6 +1630,21 @@ class Saathi:
             s['messages'].append({'role': 'owner', 'text': text, 'at': datetime.datetime.now().isoformat(timespec='seconds')})
             if REVIEW_WORDS.search(text) and REVIEW_WHAT.search(text) and not W.parse(text, today, stages):
                 return self._review(s, lid, today)
+            if UNDO_WORDS.search(text):   # "abhi wala save wapas karo": show what would go back; the owner confirms
+                return self._undo_preview(s, lid)
+            if SA.WEEK.search(text) and not W.parse(text, today, stages):   # "is hafte ka hisaab", "weekly check"
+                with self.connection() as c:
+                    found = SA.weekly(c, lid, today, gaps(c, lid, today))
+                s['messages'].append({'role': 'saathi', 'text': found, 'via': t('aap ki kitaabon se', 'from your books'),
+                                      'at': datetime.datetime.now().isoformat(timespec='seconds')})
+                return self._view(s, {'review': True})
+            if SA.is_question(text):   # "raft pe kitna kharcha hua?": answered from the books, nothing is drafted
+                with self.connection() as c:
+                    found = SA.answer(c, lid, text)
+                if found:
+                    s['messages'].append({'role': 'saathi', 'text': found, 'via': t('aap ki kitaabon se', 'from your books'),
+                                          'at': datetime.datetime.now().isoformat(timespec='seconds')})
+                    return self._view(s, {'answered': True})
             warnings, reply, via, new = [], '', None, []
             owner_texts = [m['text'] for m in s['messages'] if m['role'] == 'owner' and not m.get('answer')]   # typed, not a button
             try:
@@ -1615,6 +1714,82 @@ class Saathi:
                               'at': datetime.datetime.now().isoformat(timespec='seconds')})
         return self._view(s, {'review': True})
 
+    def bill(self, lid, sid, read):
+        """A bill photo read by receipt_reader on this PC: its lines go into the draft like typed words."""
+        s = self.sessions.get(sid, lid)
+        if not isinstance(read, dict):
+            raise store.Invalid('Invalid bill.')
+        with W.speaking(s['lang']), s['lock']:
+            new, reply = saathi_bill.intents(read, self.today())
+            room = MAX_INTENTS - len(s['intents'])
+            s['intents'].extend(new[:max(room, 0)])
+            s['messages'].append({'role': 'owner', 'text': t('📷 Bill ki photo', '📷 Bill photo'),
+                                  'at': datetime.datetime.now().isoformat(timespec='seconds')})
+            s['messages'].append({'role': 'saathi', 'text': reply, 'via': t('bill ki photo se (is PC par)', 'from the bill photo (on this PC)'),
+                                  'at': datetime.datetime.now().isoformat(timespec='seconds')})
+            return self._view(s)
+
+    def attach(self, lid, sid, eid, path, name, info, source='desktop'):
+        """Attach the bill photo to an entry the last Assistant save made from it. It counts as part of that save,
+        so 'undo the last save' still works (the photo stays with the entry in Recently Deleted)."""
+        import attachments
+        s = self.sessions.get(sid, lid)
+        with W.speaking(s['lang']), s['lock']:
+            if eid not in (s.get('bill_entries') or []):
+                raise store.Invalid(t('Ye entry is bill se nahi bani.', 'This entry was not made from this bill.'))
+            with self.connection() as c:
+                c.execute('BEGIN IMMEDIATE')
+                try:
+                    mark = books_mark(c)
+                    a = attachments.add(c, eid, path, name, source, info=info)
+                    saathi_undo.extend(c, lid, mark, books_mark(c))
+                    c.commit()
+                except BaseException:
+                    if c.in_transaction:
+                        c.rollback()
+                    raise
+            return a
+
+    def _undo_preview(self, s, lid):
+        with self.connection() as c:
+            info = saathi_undo.pending(c, lid, books_mark(c))
+            had = store.get_meta(c, saathi_undo.META + lid, None)
+        if info:
+            text = t('Ye wapas hoga (aakhri Assistant save): ', 'This will be undone (the last Assistant save): ') + \
+                '; '.join(info['titles'])[:600] + '. ' + \
+                t('Nayi entries Recently Deleted mein jayengi. Pakka?', 'New entries go to Recently Deleted. Sure?')
+            s['undo'] = saathi_undo.token(lid, info)
+        else:
+            s['undo'] = None
+            text = (t('Assistant ke save ke baad books mein aur tabdeeli hui hai, is liye ye seedha wapas nahi ho sakta. '
+                      'History mein ek ek tabdeeli wapas karein.',
+                      'The books changed after the Assistant save, so it cannot be undone in one step. '
+                      'Use History to undo changes one by one.') if had else
+                    t('Wapas karne ke liye koi Assistant save nahi.', 'There is no Assistant save to undo.'))
+        s['messages'].append({'role': 'saathi', 'text': text, 'undo': bool(s['undo']),
+                              'at': datetime.datetime.now().isoformat(timespec='seconds')})
+        return self._view(s)
+
+    def undo(self, lid, sid, confirm, source='desktop'):
+        s = self.sessions.get(sid, lid)
+        with W.speaking(s['lang']), s['lock']:
+            with self.connection() as c:
+                c.execute('BEGIN IMMEDIATE')
+                try:
+                    out = saathi_undo.undo(c, lid, books_mark(c), str(confirm or ''), source)
+                    c.commit()
+                except BaseException:
+                    if c.in_transaction:
+                        c.rollback()
+                    raise
+            s['undo'] = None
+            for m in s['messages']:
+                m.pop('undo', None)
+                m.pop('saved', None)   # nothing left to undo: no "Undo this save" link on the old message
+            s['messages'].append({'role': 'saathi', 'text': t('Wapas ho gaya: ', 'Undone: ') + '; '.join(out['titles'])[:600] + '.',
+                                  'at': datetime.datetime.now().isoformat(timespec='seconds')})
+            return self._view(s, {'undone': True})
+
     def answer(self, lid, sid, row, field, value, label=''):
         s = self.sessions.get(sid, lid)
         with W.speaking(s['lang']), s['lock']:
@@ -1680,10 +1855,11 @@ class Saathi:
             with self.connection() as c:
                 out = save(c, lid, s['intents'], today, str(token or ''), source)
             s['intents'] = []
+            s['bill_entries'] = out['bill_entries']   # the bill photo may be attached to these, and to nothing else
             done = [r['title'] for r in out['rows'] if r['status'] == 'ok']
             s['messages'].append({'role': 'saathi', 'text': t('Save ho gaya: ', 'Saved: ') + '; '.join(done)[:600] + '.',
                                   'saved': out['saved'], 'at': datetime.datetime.now().isoformat(timespec='seconds')})
-            return self._view(s, {'saved': out['saved'], 'stock_after': out['stock']})
+            return self._view(s, {'saved': out['saved'], 'stock_after': out['stock'], 'bill_entries': out['bill_entries']})
 
     def clear(self, lid, sid):
         s = self.sessions.get(sid, lid)

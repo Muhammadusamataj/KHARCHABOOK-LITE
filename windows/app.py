@@ -21,7 +21,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='KharchaBook Lite'
-VERSION='2.8.12'
+VERSION='2.8.13'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -1904,6 +1904,11 @@ class Handler(BaseHTTPRequestHandler):
      c.execute('BEGIN IMMEDIATE')
      result=construction_stock.record(c,q.get('ledger',''),data,self.source())
    return self.send(200,result)
+  if p=='/api/saathi/attach':   # the bill photo, onto the entry the Assistant just saved from it (saathi.py)
+   if self.remote:return self.send(403,{'error':'Open Books Assistant on the computer.'})
+   path,name,info=self.receive_attachment()
+   try:return self.send(201,SAATHI.attach(q.get('ledger',''),q.get('session',''),q.get('entry',''),path,name,info,self.source()))
+   finally:shutil.rmtree(path.parent,ignore_errors=True)
   if p.startswith('/api/saathi/'):   # Hisaab Saathi (saathi.py, saathi_ai.py)
    if self.remote:return self.send(403,{'error':'Open Books Assistant on the computer.'})
    d=self.body(64_000)
@@ -1926,6 +1931,8 @@ class Handler(BaseHTTPRequestHandler):
    if act=='remove':return self.send(200,SAATHI.remove(lid,sid,d.get('row')))
    if act=='save':return self.send(200,SAATHI.save(lid,sid,d.get('token'),self.source()))
    if act=='clear':return self.send(200,SAATHI.clear(lid,sid))
+   if act=='undo':return self.send(200,SAATHI.undo(lid,sid,d.get('confirm'),self.source()))
+   if act=='bill':return self.send(200,SAATHI.bill(lid,sid,d.get('read')))
    return False
   if p=='/api/inventory/save':
    data=self.body(512_000)

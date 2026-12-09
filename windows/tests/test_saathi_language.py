@@ -7,7 +7,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 from test_backend import add
-from test_saathi_fixes import Fixes
+import test_saathi_fixes as TF  # module import: pytest must not collect Fixes here
 
 import saathi
 import saathi_ai as A
@@ -80,7 +80,8 @@ class Words(unittest.TestCase):
 
 class English(unittest.TestCase):
     """The owner's Plot 883 cases (test_saathi_fixes.py), written in English."""
-    setUp, record, issue, call, state, stage = Fixes.setUp, Fixes.record, Fixes.issue, Fixes.call, Fixes.state, Fixes.stage
+    setUp, record, issue, call, state, stage = (TF.Fixes.setUp, TF.Fixes.record, TF.Fixes.issue, TF.Fixes.call,
+                                                TF.Fixes.state, TF.Fixes.stage)
 
     def test_a_correction_in_english_is_answered_and_saved_in_english(self):
         view = self.call('say', text='gera was on compaction, not lean')

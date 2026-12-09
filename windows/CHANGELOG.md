@@ -1,3 +1,13 @@
+## 2.8.13 (sequence 73) - Books Assistant answers, remembers, checks the week, reads bills and undoes
+
+- **Ask from your books**: "raft pe kitna kharcha hua?", "cement kitna bacha?", "Baber ko kitne diye?", "how much steel was used?". The answer comes from Construction Stock and the register (the same figures as the stage card), says what is not recorded yet (no labour, unpriced lines, purchases not in stock), and drafts nothing.
+- **Remembers**: a purchase written without a price shows the last rate of that item (this Plot first) with a "Same rate" button; a price far from the last one is flagged. A name spelt a little differently ("babar") is matched to the one in your books ("Baber") and the line says so.
+- **Weekly check**: "is hafte ka hisaab" or "weekly check" lists this week's entries, stock used per stage, stages where work happened but no labour was recorded, contractor amounts still to pay, and the "What is missing" count.
+- **Bill photo**: "Bill ki photo" reads a printed bill on this PC (Windows text reading, no internet) into draft purchase lines with the shop, bill number and date. Quantity, rate and amount are used only when they agree. After saving, the photo is attached to the entry. Handwritten bills often cannot be read; the Assistant says so.
+- **Undo the last save**: "abhi wala save wapas karo" (or "Ye save wapas karo" under the saved message) shows what will go back and asks to confirm. It works only while nothing else has changed since; new entries go to Recently Deleted, stock and contracts go back exactly.
+- Better understanding of Roman Urdu: "raft ke liye" means "for raft", and a rate written after the verb ("cement 500 bori liye 1450 rate") is kept.
+- No data-format change (data format 14).
+
 ## 2.8.12 (sequence 72) - Software Updates in plain words
 
 - Settings > Software Updates now says **Updates from: KharchaBook official updates (signed)** instead of showing a web address.
