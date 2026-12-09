@@ -1,6 +1,6 @@
 # Read this first (every AI agent: Claude, Codex, OpenCode, ChatGPT, Copilot, others)
 
-Current status as of 2026-12-08. Update this file whenever the status changes.
+Current status as of 2026-12-09. Update this file whenever the status changes.
 
 ## Where things are (owner decision 2026-12-07: one folder per project, under J:\DevEnv\projects; index in J:\DevEnv\projects\AGENTS.md)
 
