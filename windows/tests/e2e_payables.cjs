@@ -49,7 +49,11 @@ async function run() {
     await page.selectOption('#payablesEntry',original.id);
     await button('Save payment').click();
     await status('Partially paid','Rs 3,000');
-    assert.deepEqual(await api('ledger/'+ledger),before);
+    // the books are unchanged; only the register's Status pill now says Part paid
+    const afterLink=await api('ledger/'+ledger);
+    assert.deepEqual(afterLink.items.map(x=>x.pay),['partial']);
+    afterLink.items.forEach(x=>delete x.pay);
+    assert.deepEqual(afterLink,before);
     await page.locator('[data-payable-expense]').click();
     const preview = page.getByRole('dialog',{name:/^Entry Preview/});
     await preview.waitFor();
@@ -99,7 +103,11 @@ async function run() {
     await page.fill('#payablesReason','Advance belongs to another invoice');
     await button('Remove link').click();
     await status('Partially paid','Rs 2,500');
-    assert.deepEqual(await api('ledger/'+ledger),adjusted);
+    // books unchanged; the unlinked entry loses its Part paid pill, the others keep theirs
+    const unlinked=await api('ledger/'+ledger), pills=rows=>rows.items.filter(x=>x.pay).length;
+    assert.equal(pills(unlinked),pills(adjusted)-1);
+    for (const r of [unlinked,adjusted]) r.items.forEach(x=>delete x.pay);
+    assert.deepEqual(unlinked,adjusted);
     page.once('dialog',confirmation=>confirmation.accept());
     await button('Archive bill').click();
     await page.getByText('Review or reverse the applied payments before archiving this bill.',{exact:true}).waitFor();
@@ -121,7 +129,8 @@ async function run() {
     await page.click('#rsGo');
     await page.getByRole('heading',{name:'Merge complete'}).waitFor();
     assert(await page.getByText('Payable bills already here',{exact:true}).isVisible());
-    assert.deepEqual(await api('ledger/'+ledger),adjusted);
+    const merged=await api('ledger/'+ledger); merged.items.forEach(x=>delete x.pay);   // books only (Status pills checked above)
+    assert.deepEqual(merged,adjusted);
     // 2026-11-26 audit: deleting a bill's payment entry leaves the bill "Needs review"; the message says what that means, once.
     const final = adjusted.items.find(row=>row.description==='Final cement payment');
     const del = await fetch(base+'/api/expense/'+final.id,{method:'DELETE',headers:{'X-KB':'1','Content-Type':'application/json'},body:'{}'});

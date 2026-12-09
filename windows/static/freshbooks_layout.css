@@ -62,7 +62,7 @@
 .qp-home .qp-hero-stat-grid { display:contents; }
 .qp-home .qp-hero-stat, .qp-home .qp-hero-stat:first-child { padding:18px 20px; border:1px solid var(--line); }
 .qp-home .qp-balance-hero .qp-hero-label, .qp-home .qp-balance-hero .qp-hero-stat > span {
-  color:var(--text-2); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; margin-bottom:8px;
+  color:var(--text-2); font-size:13px; font-weight:700; letter-spacing:.05em; font-variant-caps:all-small-caps; margin-bottom:8px;
 }
 .qp-home .qp-balance-hero .qp-hero-value { color:var(--text); font-size:clamp(28px,2.6vw,38px); letter-spacing:-.04em; }
 .qp-home .qp-balance-hero .qp-hero-value .cur { color:var(--text-2); }

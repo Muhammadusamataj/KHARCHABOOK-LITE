@@ -1,3 +1,11 @@
+## 2.8.14 (sequence 74) - A new look: dark sidebar, + New, summary cards, status pills and a full-page entry form
+
+- **Sidebar**: dark green, with a big **+ New** button at the top. It opens one menu to start an Expense, a Multi-line Voucher (inside a register), a Register or an Excel import.
+- **Overview**: the totals are now a row of cards (Total spent, Today, This month, Project, General). Tidy up and Needs Attention stay above them; Recent Transactions now comes before Spending by Register.
+- **Register table**: a new **Status** column with coloured pills: Paid, Part paid (part of an unpaid supplier bill), Adjustment, and Check bill (the supplier bill needs a look in Payables).
+- **New / Edit Expense** opens as a full page beside the sidebar on a PC window, with Save always visible at the bottom. On a narrow window it stays as before.
+- Every feature, button and keyboard shortcut is unchanged. No change to entries, accounts or the data format (14).
+
 ## 2.8.13 (sequence 73) - Books Assistant answers, remembers, checks the week, reads bills and undoes
 
 - **Ask from your books**: "raft pe kitna kharcha hua?", "cement kitna bacha?", "Baber ko kitne diye?", "how much steel was used?". The answer comes from Construction Stock and the register (the same figures as the stage card), says what is not recorded yet (no labour, unpriced lines, purchases not in stock), and drafts nothing.
