@@ -16,6 +16,7 @@ async function run(){
   const review=p.locator('.qp-home-review');
   await review.waitFor();
   assert.equal(await p.locator('.qp-home-review').count(),1,'one review banner');
+  await p.locator('#tidyLine').waitFor(); await p.locator('.qp-balance-hero').waitFor();   // both drawn before measuring (a box read mid-render was null)
   const tidy=await p.locator('#tidyLine').boundingBox();
   const rb=await review.boundingBox();
   const hero=await p.locator('.qp-balance-hero').boundingBox();
