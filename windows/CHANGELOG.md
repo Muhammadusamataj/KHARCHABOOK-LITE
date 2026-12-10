@@ -4,6 +4,10 @@
 - **New logo**: the Mohr seal (a gold and white ring around the letter د on green) is the icon of the program, the installer, the tray, the browser tab, the sidebar and the About card.
 - On update the old KharchaBook Lite shortcuts are replaced with Diwan-e-Hisaab ones. Your data stays where it was (the same data folder and file); the program folder, the backups folder and older backup files keep their names, and older backups still restore.
 - The phone app gets the same name and logo in Android 1.1.0. Phones and computers pair and sync exactly as before.
+- **Register page**: the actions sit in one row beside the name: Books Assistant, **Construction** (Construction Stock, Construction Schedule, Project picture, Supporting Documents), **Export** (Excel, PDF), Project Tools and Add Expense. Shortcuts E and P still export.
+- **Overview**: one **To do** card (Tidy up, Needs Attention with how many items wait, Accounts checks), a slim Ask line, four cards (Total spent, This month compared with last month, **Owed to suppliers** from open Payables bills, Today), each register with this month and its three biggest heads beside Quick Add, and the suppliers still to be paid beside the monthly chart. Duplicate cards (Project spending, General spending, Spending by Register) are gone.
+- **Phone receipts on any entry**: a phone paired with this computer can now add a receipt to any entry, including entries made on the computer. Only the receipt is added; the entry is not changed, and the receipt shows which phone sent it. Receipts an older version refused for that reason are sent again by themselves once the phone syncs.
+- **Android 1.1.0** in the same release: the new name and logo; when something did not reach the computer the sync bar shows **Review**, which opens Needs attention with every receipt, entry or proposed edit the computer did not take and the reason in plain words, with Send again, Remove from phone, Open or Discard proposed edit.
 - No change to entries, accounts or the data format (14).
 
 ## 2.8.15 (sequence 75) - My Pages: write what you want to see, get a page from your books
