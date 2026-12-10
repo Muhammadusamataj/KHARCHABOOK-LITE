@@ -730,7 +730,7 @@ await t('issue #79: read-only Mera Hisaab, Udhaar, Party Ledger and Project Summ
 
   await page.click('#syncBtn'); await upToDate();
   await page.waitForSelector('#qbInsightMenu');
-  assert.deepEqual(await page.locator('#qbInsightMenu [data-go]').evaluateAll(els => els.map(e => e.dataset.go)), ['hisab', 'udhaar', 'party', 'projects', 'stages']);
+  assert.deepEqual(await page.locator('#qbInsightMenu [data-go]').evaluateAll(els => els.map(e => e.dataset.go)), ['hisab', 'udhaar', 'party', 'projects', 'stages', 'weekly']);
   assert.match(await text('#qbInsightMenu'), /Mera Hisaab[\s\S]*Udhaar[\s\S]*Party Ledger[\s\S]*Project Summary/);
   await captureBoth('01-home-financial-views');
 
