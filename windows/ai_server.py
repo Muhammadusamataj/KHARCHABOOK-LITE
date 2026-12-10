@@ -87,7 +87,7 @@ def check_private(base, resolve=socket.getaddrinfo):
     bad = sorted(ip for ip in ips if not allowed_ip(ip))
     if bad:
         where = host if host == bad[0] else f'{host} ({bad[0]})'
-        raise ServerError(f'{where} is on the internet. KharchaBook uses only a server on this PC, '
+        raise ServerError(f'{where} is on the internet. Diwan-e-Hisaab uses only a server on this PC, '
                           'your own network or your Tailscale network, so your questions never leave your devices.')
     return sorted(ips)
 
@@ -115,7 +115,7 @@ def _open(req, timeout):
         return OPENER.open(req, timeout=timeout)
     except urllib.error.HTTPError as e:
         if 300 <= e.code < 400:
-            raise ServerError('The AI server tried to send KharchaBook to another address. Use the server’s own address.') from None
+            raise ServerError('The AI server tried to send Diwan-e-Hisaab to another address. Use the server’s own address.') from None
         raise ServerError(f'The AI server refused the request (error {e.code}).') from None
     except (urllib.error.URLError, OSError) as e:
         raise ServerError(f'The AI server could not be reached ({getattr(e, "reason", e)}).') from None
@@ -191,4 +191,4 @@ def complete_json(base, model, messages, max_tokens=2000, timeout=READ_TIMEOUT):
             text = d['choices'][0]['message']['content']
             return json.loads(text)
         except (ValueError, KeyError, IndexError, TypeError):
-            raise ServerError('The AI server gave an answer KharchaBook could not read.') from None
+            raise ServerError('The AI server gave an answer Diwan-e-Hisaab could not read.') from None

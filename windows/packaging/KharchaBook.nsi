@@ -6,12 +6,13 @@ Unicode true
 SetCompressor /SOLID lzma
 ManifestDPIAware true
 
-!define APPNAME     "KharchaBook Lite"
+!define APPNAME     "Diwan-e-Hisaab"
+!define OLDAPPNAME  "KharchaBook Lite"   ; shortcut name before 2.9.0, removed on update
 !define EXENAME     "KharchaBook.exe"
 !ifndef VERSION
-  !define VERSION   "2.8.15"
+  !define VERSION   "2.9.0"
 !endif
-!define PUBLISHER   "KharchaBook"
+!define PUBLISHER   "Diwan-e-Hisaab"
 !define UNINSTKEY   "Software\Microsoft\Windows\CurrentVersion\Uninstall\KharchaBookLite"
 !ifndef DISTDIR
   !define DISTDIR "..\dist\KharchaBook"
@@ -38,8 +39,8 @@ VIAddVersionKey "LegalCopyright" "${APPNAME}"
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
-!define MUI_ICON   "..\assets\kharchabook.ico"
-!define MUI_UNICON "..\assets\kharchabook.ico"
+!define MUI_ICON   "..\assets\diwan.ico"
+!define MUI_UNICON "..\assets\diwan.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEFINISHPAGE_BITMAP "..\assets\installer-side.bmp"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "..\assets\installer-side.bmp"
@@ -47,7 +48,7 @@ VIAddVersionKey "LegalCopyright" "${APPNAME}"
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_HEADERIMAGE_BITMAP "..\assets\installer-header.bmp"
 !define MUI_HEADERIMAGE_UNBITMAP "..\assets\installer-header.bmp"
-!define MUI_FINISHPAGE_TITLE "KharchaBook Lite is ready"
+!define MUI_FINISHPAGE_TITLE "Diwan-e-Hisaab is ready"
 !define MUI_FINISHPAGE_TEXT "Find it on your desktop and in the Start menu.$\r$\n$\r$\nYour data stays on this computer in $PROFILE\KharchaBookLite. If you updated, a safety copy of your data was saved first, and you can go back to the previous version from Settings."
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${APPNAME}"
 !define MUI_WELCOMEPAGE_TEXT "A private, offline expense book for your plots, projects and home.$\r$\n$\r$\nYour existing registers and expense entries are kept exactly as they are.$\r$\n$\r$\nClick Next to continue."
@@ -109,7 +110,7 @@ Section "Install"
       IntOp $R1 $R1 + 1
       Sleep 1000
       IntCmp $R1 10 0 retry 0
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "KharchaBook is still open. Please close it, then click Retry." /SD IDCANCEL IDRETRY retry
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Diwan-e-Hisaab is still open. Please close it, then click Retry." /SD IDCANCEL IDRETRY retry
       Abort
     moved:
     Rename "$INSTDIR\_internal" "$INSTDIR\previous\_internal"
@@ -131,7 +132,7 @@ Section "Install"
   copyfail:
     DetailPrint "Copying files failed - putting the previous version back…"
     Call RestorePrevious
-    MessageBox MB_OK|MB_ICONSTOP "Setup couldn't finish copying files. Your previous version of KharchaBook was put back and your data was not changed." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "Setup couldn't finish copying files. Your previous version of Diwan-e-Hisaab was put back and your data was not changed." /SD IDOK
     SetErrorLevel 2
     Quit
   copyok:
@@ -139,13 +140,15 @@ Section "Install"
   FileWrite $R2 "${VERSION}"
   FileClose $R2
 
-  ; Shortcuts: desktop + Start Menu
+  ; Shortcuts: desktop + Start Menu (the old KharchaBook Lite ones are replaced)
+  Delete "$DESKTOP\${OLDAPPNAME}.lnk"
+  Delete "$SMPROGRAMS\${OLDAPPNAME}.lnk"
   CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\${EXENAME}" 0 SW_SHOWNORMAL "" "Private offline expense book"
   CreateShortCut "$SMPROGRAMS\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\${EXENAME}" 0 SW_SHOWNORMAL "" "Private offline expense book"
 
-  ; Double-clicking a backup / transfer file opens it in KharchaBook
+  ; Double-clicking a backup / transfer file opens it in Diwan-e-Hisaab
   WriteRegStr HKCU "Software\Classes\.kbackup" "" "KharchaBook.Backup"
-  WriteRegStr HKCU "Software\Classes\KharchaBook.Backup" "" "KharchaBook Backup"
+  WriteRegStr HKCU "Software\Classes\KharchaBook.Backup" "" "Diwan-e-Hisaab Backup"
   WriteRegStr HKCU "Software\Classes\KharchaBook.Backup\DefaultIcon" "" "$INSTDIR\${EXENAME},0"
   WriteRegStr HKCU "Software\Classes\KharchaBook.Backup\shell\open\command" "" '"$INSTDIR\${EXENAME}" "%1"'
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
@@ -171,6 +174,8 @@ Section "Uninstall"
   Sleep 800
   Delete "$DESKTOP\${APPNAME}.lnk"
   Delete "$SMPROGRAMS\${APPNAME}.lnk"
+  Delete "$DESKTOP\${OLDAPPNAME}.lnk"
+  Delete "$SMPROGRAMS\${OLDAPPNAME}.lnk"
   RMDir /r "$INSTDIR\_internal"
   RMDir /r "$INSTDIR\previous"
   Delete "$INSTDIR\${EXENAME}"
@@ -188,7 +193,7 @@ Section "Uninstall"
   ; Expense data is kept unless the user explicitly chooses to remove it.
   ; Silent uninstall (/S) always keeps the data.
   IfFileExists "$PROFILE\KharchaBookLite\kharchabook.sqlite3" 0 done
-    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete your KharchaBook data?$\r$\n$\r$\n$PROFILE\KharchaBookLite$\r$\n$\r$\nChoose No to keep your registers and entries (recommended)." /SD IDNO IDNO done
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete your Diwan-e-Hisaab data?$\r$\n$\r$\n$PROFILE\KharchaBookLite$\r$\n$\r$\nChoose No to keep your registers and entries (recommended)." /SD IDNO IDNO done
     RMDir /r "$PROFILE\KharchaBookLite"
   done:
 SectionEnd

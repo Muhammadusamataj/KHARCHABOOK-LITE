@@ -238,6 +238,6 @@ def build(ledger, entries, linked, prefix=(), scope='Full register', fontdir='st
         page.merge_page(overlay('', '', number=len(writer.pages)+1))
         writer.add_page(page)
     title = 'Final project handover' if section=='supporting' else 'Project report and bills' if prefix else 'Bill book'
-    writer.add_metadata({'/Title': ledger['name']+' — '+title, '/Author':'KharchaBook Lite'})
+    writer.add_metadata({'/Title': ledger['name']+' — '+title, '/Author':'Diwan-e-Hisaab'})
     out = io.BytesIO(); writer.write(out)
     return out.getvalue()

@@ -51,7 +51,7 @@ const moreUpdates = async () => { if (!(await page.$eval('#uMore', d => d.open))
 await page.goto(`http://127.0.0.1:${port}/`); await page.waitForSelector('#hSet');
 await t('start screen when not paired', async () => { assert.match(await text(), /Not paired with a computer/); assert.match(await text(), /No registers yet/); });
 await t('settings: scanner fallback guidance, invalid QR feedback, and successful QR pairing', async () => {
-  await page.click('#hSet'); await page.waitForSelector('#uOnline'); const s = (await text()).toLowerCase(); for (const k of ['computer', 'on this phone', 'software updates', 'kharchabook lite 1.']) assert.ok(s.includes(k), k);
+  await page.click('#hSet'); await page.waitForSelector('#uOnline'); const s = (await text()).toLowerCase(); for (const k of ['computer', 'on this phone', 'software updates', 'diwan-e-hisaab 1.']) assert.ok(s.includes(k), k);
   assert.equal(await page.locator('#uPc').isDisabled(), true, 'computer update check is off until paired');
   for (const w of [360, 392]) { // pairing buttons share the full card row on phones
     await page.setViewportSize({ width: w, height: 850 }); await settle();
@@ -63,7 +63,7 @@ await t('settings: scanner fallback guidance, invalid QR feedback, and successfu
   srv.stdin.write('pair\n'); const { text: code } = await next();
   await page.click('#sScan'); await page.waitForSelector('#sAltScan'); assert.match(await text('#layer'), /QR code was not scanned/);
   await page.evaluate(() => { window.__pairText = 'not a code'; });
-  await page.click('#sAltScan'); await page.waitForSelector('#toast div.bad'); assert.match(await text('#toast'), /not a KharchaBook pairing code/);
+  await page.click('#sAltScan'); await page.waitForSelector('#toast div.bad'); assert.match(await text('#toast'), /not a Diwan-e-Hisaab pairing code/);
   await page.evaluate(code => { window.__pairText = code; }, code);
   await page.click('#sScan'); await upToDate();
   assert.match(await text(), /Test PC/); assert.equal(await page.locator('#uPc').isDisabled(), false);
@@ -370,7 +370,7 @@ await t('1.0.17: Android Back on a question answers "no", so Check for updates n
   assert.equal(await page.locator('#uFeed').isVisible(), false, 'the address stays inside More update options');
   assert.doesNotMatch(await text(), /github/i);
   await shot('12-settings-updates'); await moreUpdates(); await shot('13-settings-updates-more'); await page.click('#uMore summary');
-  await page.click('#uOnline'); await page.waitForSelector('#layer .sheet'); assert.match(await text('#layer'), /Download KharchaBook Lite 1\.0\.13\?/);
+  await page.click('#uOnline'); await page.waitForSelector('#layer .sheet'); assert.match(await text('#layer'), /Download Diwan-e-Hisaab 1\.0\.13\?/);
   await page.evaluate(() => window.__kbTest.back()); await settle();
   await page.waitForFunction(() => document.querySelector('#uOnline') && !document.querySelector('#uOnline').disabled);
   assert.match(await text('#uState'), /Version 1\.0\.13 is available/);
@@ -436,10 +436,10 @@ await t('1.0.14 automatic update check: real signed list only, Home notice, tamp
   await page.evaluate(files => { window.__kbTestFeedFiles = files; }, real);
   await page.click('#hSet'); await page.waitForSelector('#uOnline'); await moreUpdates(); await page.uncheck('#uAuto'); await page.check('#uAuto'); await settle();
   await page.click('#sBack'); await page.waitForSelector('#hUpdate');
-  assert.match(await text('#hUpdate'), /KharchaBook Lite 1\.0\.13 is available[\s\S]*42\.1 MiB[\s\S]*Android asks before installing/);
+  assert.match(await text('#hUpdate'), /Diwan-e-Hisaab 1\.0\.13 is available[\s\S]*42\.1 MiB[\s\S]*Android asks before installing/);
   await captureBoth('11-home-update-available');
   await page.click('#hUpdate'); await page.waitForSelector('#layer .sheet');
-  assert.match(await text('#layer'), /Download KharchaBook Lite 1\.0\.13\?[\s\S]*42\.1 MiB/, 'the download still asks first');
+  assert.match(await text('#layer'), /Download Diwan-e-Hisaab 1\.0\.13\?[\s\S]*42\.1 MiB/, 'the download still asks first');
   await page.click('#layer [data-close]'); await settle();
   assert.match(await text('#uState'), /Version 1\.0\.13 is available/);
   await page.evaluate(() => { delete window.__kbTestFeedFiles; });

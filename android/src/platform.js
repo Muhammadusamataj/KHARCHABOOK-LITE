@@ -82,7 +82,7 @@ export async function scanQr(useAlternate = false) {
   if (window.__pairText) { const text = window.__pairText; window.__pairText = ''; return text; }
   return (await CapacitorBarcodeScanner.scanBarcode({
     hint: CapacitorBarcodeScannerTypeHint.QR_CODE,
-    scanInstructions: 'Center the entire KharchaBook QR code in the frame.',
+    scanInstructions: 'Center the entire Diwan-e-Hisaab QR code in the frame.',
     android: { scanningLibrary: useAlternate ? CapacitorBarcodeScannerAndroidScanningLibrary.MLKIT : CapacitorBarcodeScannerAndroidScanningLibrary.ZXING },
   })).ScanResult;
 }

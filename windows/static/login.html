@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Sign in · KharchaBook</title>
+<title>Sign in · Diwan-e-Hisaab</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <script>try{var t=localStorage.getItem("kb.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -20,7 +20,7 @@
 <body>
 <main class="login">
   <span class="brand-mark xl" aria-hidden="true"></span>
-  <h1 class="title" style="font-size:26px">KharchaBook</h1>
+  <h1 class="title" style="font-size:26px">Diwan-e-Hisaab</h1>
   <p class="muted">Enter the passcode set on the main computer<br>(Settings › Phone Access).</p>
   <form id="f" autocomplete="on">
     <div class="field"><label for="p">Passcode</label><input class="input" id="p" type="password" autocomplete="current-password" required autofocus></div>
@@ -40,7 +40,7 @@
   fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-KB':'1'},body:JSON.stringify({passcode:document.getElementById('p').value,device:d.value})})
    .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
    .then(function(x){if(x.ok)location.href='/';else{e.textContent=x.j.error||'Sign in failed';b.disabled=false;document.getElementById('p').select()}})
-   .catch(function(){e.textContent='Can’t reach the computer. Check that KharchaBook is open and you’re on the same Wi‑Fi.';b.disabled=false});
+   .catch(function(){e.textContent='Can’t reach the computer. Check that Diwan-e-Hisaab is open and you’re on the same Wi‑Fi.';b.disabled=false});
  };
 })();
 </script>

@@ -121,7 +121,7 @@ def verify_manifest(data,sig,keys=None):
  for k in(keys or TRUSTED_KEYS):
   try:Ed25519PublicKey.from_public_bytes(base64.b64decode(k)).verify(sigb,data);ok=True;break
   except (InvalidSignature,ValueError):continue
- if not ok:raise UpdateError('The update information is not signed by the KharchaBook publisher, so it was refused.')
+ if not ok:raise UpdateError('The update information is not signed by the Diwan-e-Hisaab publisher, so it was refused.')
  try:man=json.loads(data.decode('utf-8'))
  except Exception:raise UpdateError('The update information is unreadable.')
  if man.get('format')!=FORMAT or not isinstance(man.get('releases'),list) or not isinstance(man.get('sequence'),int):

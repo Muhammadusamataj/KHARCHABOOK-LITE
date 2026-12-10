@@ -124,10 +124,10 @@ async function api(path, opts = {}){
   if (MOCK) return MOCK.api(path, opts);
   let r;
   try { r = await fetch('/api/' + path, {...opts, headers: {'Content-Type':'application/json', 'X-KB': '1', ...(opts.headers || {})}}); }
-  catch(e){ const err = new Error(K.info.remote ? 'Can’t reach the computer running KharchaBook. Check that it’s on and on the same Wi‑Fi.' : 'KharchaBook isn’t responding. Close it and open it again.'); err.offline = true; throw err; }
+  catch(e){ const err = new Error(K.info.remote ? 'Can’t reach the computer running Diwan-e-Hisaab. Check that it’s on and on the same Wi‑Fi.' : 'Diwan-e-Hisaab isn’t responding. Close it and open it again.'); err.offline = true; throw err; }
   let data = {}; try { data = await r.json(); } catch(e){}
   if (r.status === 401 && data.auth){ location.href = '/login'; throw new Error('Please sign in'); }
-  if (r.status === 423 && data.locked && K.privacy){ K.privacy.onLocked(); const err = new Error('KharchaBook is locked.'); err.status = 423; throw err; }
+  if (r.status === 423 && data.locked && K.privacy){ K.privacy.onLocked(); const err = new Error('Diwan-e-Hisaab is locked.'); err.status = 423; throw err; }
   if (r.status === 503 && data.recovery && !K.info.safe_mode){ K.info.safe_mode = data.error; setTimeout(boot, 0); }
   if (!r.ok){ const err = new Error(data.error || 'Something went wrong. Please try again.'); err.status = r.status; throw err; }
   reportRecoveryWarning(r);
@@ -289,6 +289,8 @@ async function viewDashboard(){
   if (!d.ledgers.length) return K.info.remote ? `<div class="card">${emptyState(I.book, 'No registers yet', 'Create a register on the main computer first.')}</div>` : K.onboarding();
   const maxL = Math.max(1, ...d.ledgers.map(l => Math.max(0, l.expenses)));
   const ledgersSorted = [...d.ledgers].sort((a, b) => b.expenses - a.expenses);
+  const owed = d.owed || {total: 0, parties: 0, top: []};
+  const relDay = iso => iso === today() ? 'Today' : iso === new Date(Date.now() - 864e5).toLocaleDateString('en-CA') ? 'Yesterday' : fdateShort(iso);
   return `
 <div class="qp-home" data-qp-dashboard="2">
     <div class="page-head qp-home-heading">
@@ -305,31 +307,51 @@ async function viewDashboard(){
       <div><span>Total spent</span><strong class="money" data-mobile-spending-total>${money(t.expenses)}</strong></div>
       <div><span>This month</span><strong class="money" data-mobile-spending-month>${money(t.this_month)}</strong></div>
     </section>
-    <div id="tidyLine"></div>
-    <section class="qp-home-review" aria-label="Review entries requiring attention">
-      <div class="qp-home-review-icon" aria-hidden="true">${I.alert}</div>
-      <div><strong>Needs Attention</strong><p>Review missing receipts, vouchers and sync conflicts.</p></div>
-      <button class="btn" data-go="attention">Review now ${I.chevR}</button>
-    </section>
     ${K.sampleBanner(d.samples)}
-    ${accountingNote(checks)}
+    <section class="card qp-tasks" aria-label="To do">
+      <div id="tidyLine"></div>
+      <section class="qp-home-review" aria-label="Review entries requiring attention">
+        <div class="qp-home-review-icon" aria-hidden="true">${I.alert}</div>
+        <div><strong>Needs Attention</strong><p id="homeAttnText">Missing receipts, vouchers and sync conflicts.</p></div>
+        <button class="btn" data-go="attention">Review now ${I.chevR}</button>
+      </section>
+      ${accountingNote(checks)}
+    </section>
+    <div id="askHome"></div>
     <section class="card hero qp-balance-hero" aria-label="Spending overview">
       <div class="qp-hero-main">
-        <div>
-          <div class="qp-hero-label">Total spent across all registers</div>
-          <div class="metric-big money qp-hero-value">${moneyParts(t.expenses)}</div>
-          <div class="qp-hero-caption">${nf.format(t.entries)} ${t.entries === 1 ? 'entry' : 'entries'} across ${nf.format(d.ledgers.length)} ${d.ledgers.length === 1 ? 'register' : 'registers'}</div>
-        </div>
+        <div class="qp-hero-label">Total spent</div>
+        <div class="metric-big money qp-hero-value">${moneyParts(t.expenses)}</div>
+        <div class="qp-hero-caption">${nf.format(t.entries)} ${t.entries === 1 ? 'entry' : 'entries'} in ${nf.format(d.ledgers.length)} ${d.ledgers.length === 1 ? 'register' : 'registers'}</div>
         <div class="qp-hero-mark" aria-hidden="true">${I.wallet}</div>
       </div>
       <div class="qp-hero-stat-grid" aria-label="Spending breakdown">
-        ${Number.isFinite(t.today_expenses) ? `<div class="qp-hero-stat" title="Net expenses dated today"><span>Today</span><strong class="money">${money(t.today_expenses)}</strong></div>` : ''}
-        <div class="qp-hero-stat"><span>This month</span><strong class="money">${money(t.this_month)}</strong>${delta ? `<div class="qp-hero-stat-note">${delta}</div>` : ''}</div>
-        <div class="qp-hero-stat"><span>Project spending</span><strong class="money">${money(t.project)}</strong></div>
-        <div class="qp-hero-stat"><span>General spending</span><strong class="money">${money(t.general)}</strong></div>
+        <div class="qp-hero-stat"><span>This month</span><strong class="money">${money(t.this_month)}</strong><div class="qp-hero-stat-note">${delta || 'Nothing last month to compare'}</div></div>
+        <div class="qp-hero-stat qp-owed-stat" title="Still owed on open supplier bills (Payables)"><span>Owed to suppliers</span><strong class="money">${money(owed.total)}</strong><div class="qp-hero-stat-note">${owed.parties ? `${nf.format(owed.parties)} ${owed.parties === 1 ? 'supplier' : 'suppliers'}` : 'No unpaid bills'}</div></div>
+        ${Number.isFinite(t.today_expenses) ? `<div class="qp-hero-stat" title="Net expenses dated today"><span>Today</span><strong class="money">${money(t.today_expenses)}</strong><div class="qp-hero-stat-note">${fdateShort(today())}</div></div>` : ''}
       </div>
     </section>
     <div class="qp-workspace-grid">
+      <section class="card qp-registers-panel" aria-label="Spending by register">
+        <div class="qp-section-head"><h2>Registers</h2><button class="btn plain sm" data-go="registers">See all ${I.chevR}</button></div>
+        <div class="list">${ledgersSorted.map(l => `
+          <div class="row link qp-reg-row" data-ledger="${esc(l.id)}" role="link" tabindex="0">
+            <div class="avatar ${l.type}">${l.type === 'plot' ? I.plot : I.house}</div>
+            <div class="main"><div class="t">${esc(l.name)}</div>
+              <div class="s">${(l.top || []).length ? 'Most on ' + l.top.map(x => esc(x.name)).join(' · ') : `${l.count} ${l.count === 1 ? 'entry' : 'entries'}`}</div>
+              <div class="share ${l.type==='plot'?'':'gray'}"><i style="width:${Math.max(1.5, Math.max(0,l.expenses) / maxL * 100)}%"></i></div></div>
+            <div class="end"><div class="t money">${money(l.expenses)}</div>
+              <div class="s">${l.this_month ? `This month <span class="money">${money(l.this_month)}</span>` : `${l.count} ${l.count === 1 ? 'entry' : 'entries'}`}</div>
+              ${Number.isFinite(l.total) && l.total !== l.expenses ? `<div class="s" title="Opening amount plus net spending">Balance <span class="money">${money(l.total)}</span></div>` : ''}
+            </div>
+          </div>`).join('')}</div>
+      </section>
+      <section class="card qp-quick-panel" aria-label="Quick add">
+        <div class="qp-section-head"><h2>Quick Add</h2><span class="qp-section-context">Enter to save</span></div>
+        ${quickAddForm()}
+      </section>
+    </div>
+    <div class="qp-workspace-grid ${owed.top.length ? '' : 'qp-one'}">
       <section class="card qp-chart-panel" aria-label="Monthly spending">
         <div class="qp-section-head">
           <h2>Monthly spending</h2>
@@ -338,40 +360,33 @@ async function viewDashboard(){
         <div class="qp-chart-wrap"><div class="chart" id="chart">${barChart(d.monthly)}<div class="tip" id="tip"></div></div></div>
         <div class="qp-panel-footer"><span class="qp-chart-legend"><i aria-hidden="true"></i> Current month</span><button class="btn plain sm" data-go="report">Open reports ${I.chevR}</button></div>
       </section>
-      <section class="card qp-quick-panel" aria-label="Quick add">
-        <div class="qp-section-head"><h2>Quick Add</h2><span class="qp-section-context">Enter to save</span></div>
-        ${quickAddForm()}
-      </section>
+      ${owed.top.length ? `<section class="card qp-owed-panel" aria-label="Owed to suppliers">
+        <div class="qp-section-head"><h2>Owed to suppliers</h2><span class="qp-section-context">Open bills</span></div>
+        <div class="list">${owed.top.map(x => `<div class="row"><div class="avatar">${esc(initials(x.name))}</div><div class="main"><div class="t">${esc(x.name)}</div></div><div class="end"><div class="t money">${money(x.amount)}</div></div></div>`).join('')}</div>
+        <div class="qp-panel-footer"><span class="faint">Pay from a register's Project Tools › Payables</span></div>
+      </section>` : ''}
     </div>
-    <div id="askHome"></div>
-
-  <div class="grid dash-mid qp-lower-grid">
-    <section class="card">
+    <section class="card qp-recent-panel">
       <div class="card-head"><h2>Recent Transactions</h2></div>
       ${d.recent.length ? `<div class="list">${d.recent.map(x => `
         <div class="row link" data-ledger="${esc(x.ledger_id)}" data-hl="${esc(x.id)}" role="link" tabindex="0">
           <div class="avatar">${esc(initials(x.category))}</div>
-          <div class="main"><div class="t">${esc(x.description)}</div><div class="s">${esc(x.ledger_name)} · ${fdateShort(x.date)}</div></div>
+          <div class="main"><div class="t">${esc(x.description)}</div><div class="s">${esc(x.ledger_name)} · ${relDay(x.date)}</div></div>
           <div class="end"><div class="t money ${x.direction==='adjustment'?'adj':''}">${x.direction==='adjustment'?'−':''}${money(x.amount)}</div><div class="s">${esc(x.category)}</div></div>
         </div>`).join('')}</div>` : emptyState(I.wallet, 'No expenses yet', 'Use Quick Add to record your first expense.')}
-    </section>
-    <section class="card">
-      <div class="card-head"><h2>Spending by Register</h2><button class="btn plain sm" data-go="registers">See All</button></div>
-      <div class="list">${ledgersSorted.map(l => `
-        <div class="row link" data-ledger="${esc(l.id)}" role="link" tabindex="0">
-          <div class="avatar ${l.type}">${l.type === 'plot' ? I.plot : I.house}</div>
-          <div class="main"><div class="t">${esc(l.name)}</div><div class="share ${l.type==='plot'?'':'gray'}"><i style="width:${Math.max(1.5, Math.max(0,l.expenses) / maxL * 100)}%"></i></div></div>
-          <div class="quiet"><button class="icon-btn sm" title="Export Excel" aria-label="Export ${esc(l.name)} to Excel" data-xlsx="${esc(l.id)}">${I.table}</button><button class="icon-btn sm" title="Export PDF" aria-label="Export ${esc(l.name)} to PDF" data-pdf="${esc(l.id)}">${I.pdf}</button></div>
-          <div class="end"><div class="t money">${money(l.expenses)}</div>
-            ${Number.isFinite(l.total) && l.total !== l.expenses ? `<div class="s" title="Opening amount plus net spending">Balance <span class="money">${money(l.total)}</span></div>` : ''}
-            <div class="s">${l.count} ${l.count === 1 ? 'entry' : 'entries'}</div>
-          </div>
-        </div>`).join('')}</div>
     </section>
   </div>
   </div>`;
 }
-viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); };
+viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); homeAttention(); };
+// Needs Attention row on Overview: say how many things wait, per register, without slowing the page.
+async function homeAttention(){
+  const el = $('#homeAttnText'); if (!el || K.info.remote) return;
+  let n = 0, regs = 0;
+  await Promise.all(S.ledgers.map(async l => { try { const r = await api('needs-attention?ledger=' + encodeURIComponent(l.id)); const c = (r.items || []).length + (r.documents || []).length + (r.conflicts || []).length; n += c; if (c) regs++; } catch(e){} }));
+  if (!document.contains(el)) return;
+  el.textContent = n ? `${nf.format(n)} to review in ${nf.format(regs)} ${regs === 1 ? 'register' : 'registers'}: receipts, vouchers or sync conflicts.` : 'All clear: no missing receipts, vouchers or sync conflicts.';
+}
 
 function barChart(months){
   const W = 640, H = 150, top = 14, bottom = 22, n = months.length;
@@ -511,13 +526,9 @@ async function viewLedger(r){
   <div class="page-head qp-register-heading">
     <div class="qp-register-identity"><button class="crumb" data-go="registers">${I.chevL} All registers</button><h1 class="title">${esc(l.name)}</h1>${l.address ? `<div class="subtitle">${esc(l.address)}</div>` : ''}</div>
     <div class="actions qp-register-actions">
-      <button class="btn hide-m" data-xlsx="${esc(l.id)}" title="Export Excel (E)">${I.table} Excel</button>
-      <button class="btn hide-m" data-pdf="${esc(l.id)}" title="Export PDF (P)">${I.pdf} PDF</button>
-      <button class="btn" data-action="supporting-documents">${I.clip} Supporting Documents</button>
-      ${plot ? '<button class="btn" data-action="construction-schedule">Construction Schedule</button>' : ''}
-      ${plot && !K.info.remote ? '<button class="btn" data-action="construction-stock">Construction Stock</button>' : ''}
       ${plot && !K.info.remote ? '<button class="btn" data-action="saathi" title="Hisaab Saathi">Books Assistant</button>' : ''}
-      ${K.info.remote ? '' : `<button class="btn" data-action="project-picture">${plot ? 'Project picture' : 'Money in &amp; left'}</button>`}
+      <button class="btn" data-action="register-work-menu" aria-haspopup="menu">${plot ? 'Construction' : 'Project'} ${I.chevD}</button>
+      <button class="btn hide-m" data-action="register-export-menu" aria-haspopup="menu">${I.down} Export ${I.chevD}</button>
       <button class="btn" data-action="ledger-menu" aria-label="Project tools and more actions">${I.more} Project Tools</button>
       <button class="btn primary" data-action="add">${I.plus} Add Expense <span class="kbd">N</span></button>
     </div>
@@ -2141,7 +2152,7 @@ async function download(url, label){
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     t.update({text: `${label} saved to Downloads`, sub: name, icon: 'check', duration: 3800});
-  } catch(e){ t.update({text: e.offline ? 'Can’t reach KharchaBook' : e.message, err: true, icon: 'alert', duration: 4500}); }
+  } catch(e){ t.update({text: e.offline ? 'Can’t reach Diwan-e-Hisaab' : e.message, err: true, icon: 'alert', duration: 4500}); }
 }
 /* Register exports. With a search or date filter active you choose: the filtered entries (with a
    correct brought-forward / running total) or the full register (the original format, unchanged). */
@@ -2794,6 +2805,18 @@ document.addEventListener('click', async e => {
       m.onclick = ev => { const b = ev.target.closest('.mi'); if (!b) return; closeMenu(); b.dataset.x ? exportXlsx(b.dataset.x) : exportPdf(b.dataset.p); };
     }
     else if (act === 'supporting-documents' && S.led) K.openProjectFile(S.led.id, {supporting:true});
+    else if ((act === 'register-work-menu' || act === 'register-export-menu') && S.led){
+      const L = S.led, plot = L.type === 'plot', it = (attr, icon, label, k) => `<button class="mi" ${attr}>${icon || ''}<span>${label}</span>${k ? `<span class="k">${k}</span>` : ''}</button>`;
+      const html = act === 'register-export-menu'
+        ? `<div class="menu-head">Export</div>${it(`data-xlsx="${esc(L.id)}"`, I.table, 'Excel', 'E')}${it(`data-pdf="${esc(L.id)}"`, I.pdf, 'PDF', 'P')}`
+        : `<div class="menu-head">${plot ? 'Construction' : 'Project'}</div>`
+          + (plot && !K.info.remote ? it('data-action="construction-stock"', '', 'Construction Stock') : '')
+          + (plot ? it('data-action="construction-schedule"', '', 'Construction Schedule') : '')
+          + (K.info.remote ? '' : it('data-action="project-picture"', '', plot ? 'Project picture' : 'Money in &amp; left'))
+          + it('data-action="supporting-documents"', I.clip, 'Supporting Documents');
+      const m = openMenu(a, html); m.classList.add('menu-register');
+      m.addEventListener('click', ev => { if (ev.target.closest('.mi')) setTimeout(closeMenu); });
+    }
     else if (act === 'ledger-menu' && S.led){
       const plot = S.led.type === 'plot', local = !K.info.remote;
       const mi = (k, icon, label, kbd) => `<button class="mi" data-m="${k}">${icon || ''}${label}${kbd ? `<span class="end"><span class="kbd">${kbd}</span></span>` : ''}</button>`;
@@ -2918,7 +2941,7 @@ async function boot(){
   render();
   if (K.loadPages) K.loadPages();
   const ur = K.info.update_result;
-  if (ur){ toast(ur.ok ? {text: `KharchaBook updated to ${ur.to}`, sub: 'Your data was backed up first', duration: 7000} : {text: `The update to ${ur.to} didn’t finish`, sub: `You’re still on ${K.info.version}. Your data is safe.`, err: true, duration: 10000});
+  if (ur){ toast(ur.ok ? {text: `Diwan-e-Hisaab updated to ${ur.to}`, sub: 'Your data was backed up first', duration: 7000} : {text: `The update to ${ur.to} didn’t finish`, sub: `You’re still on ${K.info.version}. Your data is safe.`, err: true, duration: 10000});
     api('updates/ack', {method:'POST'}).catch(() => {}); }
   if (K.info.update && K.info.update.state === 'available') toast({text: `Update available: ${K.info.update.version}`, action: 'View', onAction: () => { history.pushState({}, '', '?view=settings&section=updates'); render(); }, duration: 8000});
   updateReadyNotice();
@@ -2929,7 +2952,7 @@ async function boot(){
     if (K.info.remote || !u || u.install_mode !== 'auto' || u.state !== 'ready' || autoInstallTried === u.version) return;
     if ($('#layer .scrim:not(.closing)')) return;
     try { await api('updates/install', {method:'POST', body: JSON.stringify({auto:true})});
-      document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><span class="spinner"></span><h3>Installing the update…</h3><p>KharchaBook will open again in a moment.</p></div>';
+      document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><span class="spinner"></span><h3>Installing the update…</h3><p>Diwan-e-Hisaab will open again in a moment.</p></div>';
     } catch(e){ autoInstallTried = u.version; toast({text: e.message, err: true}); }
   }, 60 * 1000);
   setTimeout(reportWindow, 2000);

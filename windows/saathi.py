@@ -1679,9 +1679,9 @@ class Saathi:
                     reply = t(f'{len(new)} baat samajh aayi. Neeche check karein.',
                               f'I understood {len(new)} {"thing" if len(new) == 1 else "things"}. Please check below.')
                 elif QUESTION_WORDS.search(text):
-                    reply = t('Abhi ka stock aur kami ki list dekhein. Kharche ke sawal ke liye “Ask KharchaBook” behtar hai.',
+                    reply = t('Abhi ka stock aur kami ki list dekhein. Kharche ke sawal ke liye “Ask Diwan-e-Hisaab” behtar hai.',
                               'See the stock now and the list of what is missing. For questions about spending, '
-                              '“Ask KharchaBook” is better.')
+                              '“Ask Diwan-e-Hisaab” is better.')
                 else:
                     reply = t('Is mein koi aamad, istemal ya payment samajh nahi aayi. Misaal: “376 bori raft pe lagi”.',
                               'I found no delivery, use or payment in this. Example: “376 bags of cement used on raft”.')

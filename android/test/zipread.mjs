@@ -25,9 +25,9 @@ const apk = await readZipEntries(counted, zipName('KharchaBook-Lite-Android-1.0.
 assert.deepEqual(apk['Updates/KharchaBook-Lite-Android-1.0.2.apk'], big.slice().reverse());
 ok('only the requested files are read and unpacked; the rest of the ZIP is never loaded');
 
-await assert.rejects(readZipEntries(new Blob([strToU8('not a zip at all')]), () => true), /not a KharchaBook Android update package/);
+await assert.rejects(readZipEntries(new Blob([strToU8('not a zip at all')]), () => true), /not a Diwan-e-Hisaab Android update package/);
 const cut = new Blob([zip.slice(0, zip.length - 30)]);
-await assert.rejects(readZipEntries(cut, () => true), /not a KharchaBook Android update package/);
+await assert.rejects(readZipEntries(cut, () => true), /not a Diwan-e-Hisaab Android update package/);
 ok('a damaged or wrong file is refused plainly');
 
 // 2. the real public update ZIP (all 17 APKs): verify the signed list, read only the newest APK, check its hash

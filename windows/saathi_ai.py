@@ -69,7 +69,7 @@ SCHEMA = {
     'additionalProperties': False,
 }
 
-SYSTEM = """You help a house owner in Pakistan keep the books of their house construction in the KharchaBook app.
+SYSTEM = """You help a house owner in Pakistan keep the books of their house construction in the Diwan-e-Hisaab app.
 The owner writes as they talk: Roman Urdu, English, sometimes Urdu script, with typing mistakes. You turn the owner's LATEST
 message into draft rows. The app, not you, does every sum, checks the stock and saves only after the owner confirms.
 
@@ -138,7 +138,7 @@ def _num(value):
 def check(result, texts, today, draft_len, stages):
     """The AI's JSON -> (new intents, changes, removes, reply, warnings). Drops any figure the owner did not type."""
     if not isinstance(result, dict):
-        raise AIError('The AI gave an answer KharchaBook could not read.')
+        raise AIError('The AI gave an answer Diwan-e-Hisaab could not read.')
     allowed = {n.normalize() for n in allowed_numbers(texts)}
     warnings = []
     intents = []
@@ -229,7 +229,7 @@ def _sdk():
     try:
         import anthropic
     except ImportError:   # a build without the package still works: Gemini, the AI server and the built-in rules remain
-        raise AIError(W.t('Is KharchaBook mein Claude ka hissa shamil nahi. Gemini ya app ke qaide istemal karein.', 'This KharchaBook does not include the Claude part. Use Gemini or the app rules.')) from None
+        raise AIError(W.t('Is Diwan-e-Hisaab mein Claude ka hissa shamil nahi. Gemini ya app ke qaide istemal karein.', 'This Diwan-e-Hisaab does not include the Claude part. Use Gemini or the app rules.')) from None
     return anthropic
 
 

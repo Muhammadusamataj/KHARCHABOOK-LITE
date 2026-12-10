@@ -52,6 +52,19 @@ class PayablePosting(unittest.TestCase):
         self.assertEqual((row['status'], row['paid'], row['outstanding']), (state, paid, outstanding))
         return row
 
+    def test_overview_owed_matches_open_bills(self):
+        # Overview 2.9.0: "Owed to suppliers" is what the open bills still owe, read only
+        self.assertEqual(self.pc.get('/api/dashboard')[1]['owed'], {'total': 0, 'parties': 0, 'top': []})
+        bill = self.create(amount=10000)
+        self.create(reference='INV-002', amount=2500)
+        self.assertEqual(self.pc.get('/api/dashboard')[1]['owed'],
+                         {'total': 12500, 'parties': 1, 'top': [{'name': 'Synthetic supplier', 'amount': 12500}]})
+        status, result, _ = self.pc.post(self.settlement, self.new_payment(bill, 4000, '91'))
+        self.assertEqual(status, 200, result)
+        self.assertEqual(self.pc.get('/api/dashboard')[1]['owed']['total'], 8500)
+        led = next(x for x in self.pc.get('/api/dashboard')[1]['ledgers'] if x['id'] == self.lid)
+        self.assertEqual([x['total'] for x in led['top']], [4000])
+
     def test_unpaid_link_post_retry_and_reversal(self):
         existing = add(self.pc, self.lid, 'Already posted first payment', 2000, voucher='V9')
         old = self.ledger()

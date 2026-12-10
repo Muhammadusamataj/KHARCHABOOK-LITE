@@ -73,8 +73,8 @@ def wait_for_user(icon_path, status):
     with artwork:
         menu = Menu(
             MenuItem(lambda _: status(), None, enabled=False),
-            MenuItem('Open KharchaBook', choose_open, default=True),
-            MenuItem('Exit KharchaBook Completely', choose_exit),
+            MenuItem('Open Diwan-e-Hisaab', choose_open, default=True),
+            MenuItem('Exit Diwan-e-Hisaab Completely', choose_exit),
         )
-        Icon('KharchaBookLite', artwork, 'KharchaBook Lite', menu).run()
+        Icon('KharchaBookLite', artwork, 'Diwan-e-Hisaab', menu).run()
     return reopen

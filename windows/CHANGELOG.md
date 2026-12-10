@@ -1,3 +1,11 @@
+## 2.9.0 (sequence 76) - KharchaBook is now Diwan-e-Hisaab
+
+- **New name**: the app is now called **Diwan-e-Hisaab** (دیوانِ حساب). The window, the sidebar, the sign-in page, the tray menu, messages, PDF reports, the installer and the Start menu and desktop shortcuts use the new name. Excel, PDF and receipt files you export now start with Diwan_.
+- **New logo**: the Mohr seal (a gold and white ring around the letter د on green) is the icon of the program, the installer, the tray, the browser tab, the sidebar and the About card.
+- On update the old KharchaBook Lite shortcuts are replaced with Diwan-e-Hisaab ones. Your data stays where it was (the same data folder and file); the program folder, the backups folder and older backup files keep their names, and older backups still restore.
+- The phone app gets the same name and logo in Android 1.1.0. Phones and computers pair and sync exactly as before.
+- No change to entries, accounts or the data format (14).
+
 ## 2.8.15 (sequence 75) - My Pages: write what you want to see, get a page from your books
 
 - **My Pages** (**+ New** › Page; saved pages are listed in the sidebar): write what you want to see in Roman Urdu or English, for example "cement ka stage-wise hisaab", "is mahine ka kharcha category wise", "Baber ko kitne diye har mahine" or "bijli bill har mahine". The app makes a page with the total, a bar chart, a table and the entries behind it.

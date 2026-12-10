@@ -52,6 +52,7 @@ async function main() {
         try {
           await page.goto(root + '/?view=ledger&id=' + id);
           if (trigger.startsWith('[data-m=')) await page.locator('[data-action="ledger-menu"]').click();
+          else await page.locator('[data-action="register-work-menu"]').click();
           await page.locator(trigger).click();
           const dialog = page.getByRole('dialog', {name, exact:true});
           const body = dialog.locator('.sheet-body');

@@ -306,7 +306,7 @@ class GoBackDataFormat(unittest.TestCase):
             c.commit()
         code, refused, _ = self.pc.upload('/api/restore/inspect', newer)
         self.assertEqual(code, 400, refused)
-        self.assertIn('newer KharchaBook', refused['error'])
+        self.assertIn('newer Diwan-e-Hisaab', refused['error'])
         self.assertIn(f'data format {app.store.SCHEMA_VERSION + 1}', refused['error'])
 
 

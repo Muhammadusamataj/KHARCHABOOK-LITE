@@ -129,7 +129,7 @@ async function Home() {
   if (route !== homeRoute) return;
   const hasEntries = ls.some(l => l.count || l.pending_count || l.attention);
   $('#app').innerHTML = `<div class="bar qp-mobile-topbar">
-    <div class="qp-mobile-brand"><span class="qp-mobile-logo" aria-hidden="true">K</span><h1>KharchaBook</h1></div>
+    <div class="qp-mobile-brand"><span class="qp-mobile-logo" aria-hidden="true"></span><h1>Diwan-e-Hisaab</h1></div>
     <div class="qp-mobile-top-actions"><button class="icon-btn" id="hAsk" aria-label="Ask the guide">${I.ask}</button><button class="icon-btn" id="hSet" aria-label="Settings">${I.gear}</button></div>
   </div>
   <div class="page qp-mobile-home">
@@ -142,7 +142,7 @@ async function Home() {
       <div class="field"><label for="qkDesc">Description</label><input class="input" id="qkDesc" maxlength="500" required placeholder="e.g. Bricks"></div>
       <div class="grid2"><div class="field"><label for="qkAmt">Amount (Rs)</label><input class="input" id="qkAmt" inputmode="numeric" required></div><div class="field"><label for="qkDate">Date</label><input class="input" id="qkDate" type="date" value="${today()}"></div></div>
       <div class="row-btns" style="margin-top:10px"><button class="btn" data-close-form type="button">Clear</button><button class="btn primary" type="submit">Quick add</button></div><p id="qkMsg" class="small muted" role="status"></p></form></section>` : ''}
-    ${upd ? `<button type="button" class="kb-update-ready" id="hUpdate"><strong>KharchaBook Lite ${esc(upd.version)} is available</strong><span>Signed update checked automatically. Tap to download (${(upd.size / 1048576).toFixed(1)} MiB); Android asks before installing.</span></button>` : ''}
+    ${upd ? `<button type="button" class="kb-update-ready" id="hUpdate"><strong>Diwan-e-Hisaab ${esc(upd.version)} is available</strong><span>Signed update checked automatically. Tap to download (${(upd.size / 1048576).toFixed(1)} MiB); Android asks before installing.</span></button>` : ''}
     ${primary ? `<section class="qp-mobile-feature" aria-label="Register summary">
       <div class="qp-mobile-feature-top"><span class="qp-mobile-feature-label">Confirmed balance</span></div>
       <h3>${esc(primary.name)}</h3><div class="qp-mobile-feature-total num">${money(primary.total)}</div>
@@ -161,7 +161,7 @@ async function Home() {
     <div class="qp-mobile-section-title" id="qpHomeRegisters"><div><span class="qp-mobile-kicker">YOUR REGISTERS</span><h3>All registers</h3></div><span class="qp-mobile-count">${ls.length}</span></div>
     ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<section class="qp-mobile-group"><div class="qp-mobile-group-label">${t}</div><div class="card qp-mobile-registers">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
       <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div></section>`).join('')
-      : `<div class="empty"><b>No registers yet</b>Pair this phone with KharchaBook Lite on your computer, then sync. Your registers will be kept here for offline use.</div>`}
+      : `<div class="empty"><b>No registers yet</b>Pair this phone with Diwan-e-Hisaab on your computer, then sync. Your registers will be kept here for offline use.</div>`}
     ${recent.length ? `<div class="label">Recently added</div><div class="card" id="hRecentList">${recent.map(row => rowHtml(row, row.register_name)).join('')}</div>` : hasEntries ? '<div class="label">Recently added</div><div class="empty">No entries have a recorded creation time. Open a register to see them.</div>' : ''}
   </div>${mobileTabs(homeRoute.focusRegisters ? 'registers' : 'home', ls.length === 1 ? primary.id : '', ls.length > 1)}`;
   $('#hAssistant')?.addEventListener('click', () => {
@@ -216,8 +216,8 @@ let forcedInsight = null;
 const pause = ms => new Promise(r => setTimeout(r, ms));
 function guideError(err) {
   const m = String(err && err.message || err);
-  if (/unknown_route/.test(m)) return 'Update KharchaBook on the computer (2.8.4 or later) to ask from the phone.';
-  if (err instanceof SyncUnavailable) return 'The computer could not be reached. Open KharchaBook on the computer and connect to the same Wi‑Fi, or turn on Tailscale.';
+  if (/unknown_route/.test(m)) return 'Update Diwan-e-Hisaab on the computer (2.8.4 or later) to ask from the phone.';
+  if (err instanceof SyncUnavailable) return 'The computer could not be reached. Open Diwan-e-Hisaab on the computer and connect to the same Wi‑Fi, or turn on Tailscale.';
   return syncMessage(err);
 }
 function paintGuide(out, a) {
@@ -244,7 +244,7 @@ function paintGuide(out, a) {
   const stop = $('#agStop', out); if (stop) stop.onclick = () => engine.aiStop(a.id).catch(() => {});
   const save = async (good, better) => {
     try { const r = await engine.aiRate(a.id, good, better); if (r && r.ok === false) throw new Error(r.error || 'Could not save.'); a.rated = good ? 'good' : 'wrong'; paintGuide(out, a); }
-    catch (err) { toast(/unknown_route/.test(String(err && err.message || err)) ? 'Update KharchaBook on the computer (2.8.5 or later) to rate answers.' : guideError(err), true); }
+    catch (err) { toast(/unknown_route/.test(String(err && err.message || err)) ? 'Update Diwan-e-Hisaab on the computer (2.8.5 or later) to rate answers.' : guideError(err), true); }
   };
   const good = $('#agGood', out), fix = $('#agFix', out);
   if (good) {
@@ -581,7 +581,7 @@ async function documentsAllowed() {
   try { state = await Filesystem.checkPermissions(); if (state.publicStorage !== 'granted') state = await Filesystem.requestPermissions(); }
   catch (err) { return true; }   // the permission API is unavailable: the write itself reports any problem
   if (state.publicStorage === 'granted') return true;
-  toast('Storage permission was not allowed, so nothing was saved. Allow Files and media for KharchaBook in Android Settings, then try again.', true);
+  toast('Storage permission was not allowed, so nothing was saved. Allow Files and media for Diwan-e-Hisaab in Android Settings, then try again.', true);
   return false;
 }
 async function saveToDocuments(path, bytes) { await Filesystem.writeFile({ path, directory: Directory.Documents, data: b64(bytes), recursive: true }); }
@@ -734,7 +734,7 @@ async function addToSharedBill(expenseId, led) {
   } catch (err) {
     if (!active(token)) return;
     const old = /unknown_route/.test(String(err && err.message));
-    toast(old ? 'Update KharchaBook on the computer to use Add to Shared Bill.' : (err.message || String(err)), true); closeSheet();
+    toast(old ? 'Update Diwan-e-Hisaab on the computer to use Add to Shared Bill.' : (err.message || String(err)), true); closeSheet();
   }
 }
 async function detail(id, r, led) {
@@ -1111,7 +1111,7 @@ async function Settings() {
   if (route !== settingsRoute) return;
   $('#app').innerHTML = `<div class="bar qp-settings-topbar"><button class="icon-btn" id="sBack" aria-label="Back">${I.back}</button><h1>Settings</h1></div>
     <div class="page qp-mobile-settings"><div id="syncBar">${syncBar}</div>
-    <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Computer</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>${st.paired ? esc(st.pc_name || 'Paired computer') : 'Not paired'}</b><span>${st.paired ? 'Reconnects automatically on the same Wi-Fi.' : 'On the computer open Settings › Phone Access › KharchaBook Android app › Pair.'}</span></div></div>
+    <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Computer</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>${st.paired ? esc(st.pc_name || 'Paired computer') : 'Not paired'}</b><span>${st.paired ? 'Reconnects automatically on the same Wi-Fi.' : 'On the computer open Settings › Phone Access › Diwan-e-Hisaab Android app › Pair.'}</span></div></div>
       <div class="item"><div class="row-btns"><button class="btn primary" id="sScan">Scan pairing code</button><button class="btn" id="sPin">Use PIN</button></div></div></div></section>
     ${RELAY_RELEASE_ENABLED && st.paired ? `<div class="label">Remote sync</div><div class="card"><div class="item"><div class="m"><b>${relay ? 'Relay configured' : 'Direct connection only'}</b><span>Uses the relay when Windows cannot be reached directly.</span></div><button class="btn" id="sRelay">Configure</button></div></div>` : ''}
     <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>On this phone</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>${c.pending} entries and ${c.files} receipts waiting to sync</b><span>${c.failed + c.files_failed} failed · ${c.attention} need review · ${c.provisional} without a voucher number</span></div></div></div></section>
@@ -1121,7 +1121,7 @@ async function Settings() {
       <div class="item"><div class="row-btns">${[['system','System'],['light','Light'],['dark','Dark']].map(([v,l]) => `<button class="btn sm" data-ui-theme="${v}" ${uiTheme === v ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
       <div class="item"><div class="m"><b>Row density</b><span>Compact fits more entries.</span></div></div>
       <div class="item"><div class="row-btns">${[['comfortable','Comfortable'],['compact','Compact']].map(([v,l]) => `<button class="btn sm" data-ui-density="${v}" ${uiDensity === v ? 'disabled' : ''}>${l}</button>`).join('')}</div></div></div></section>
-    <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Software updates</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>KharchaBook Lite ${esc(info.version)}</b><span id="uState">Updates are checked for a valid KharchaBook signature before Android is asked to install them.</span></div></div>
+    <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Software updates</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>Diwan-e-Hisaab ${esc(info.version)}</b><span id="uState">Updates are checked for a valid Diwan-e-Hisaab signature before Android is asked to install them.</span></div></div>
       <div class="item"><div class="row-btns"><button class="btn primary" id="uOnline">Check for updates</button></div></div>
       <details class="item kb-more" id="uMore" ${updateMoreOpen ? 'open' : ''}><summary>More update options</summary>
       <label class="kb-assist-toggle kb-more-row" for="uAuto"><div class="m"><b>Check automatically</b><span>Once a day, only the small signed list is checked. Nothing downloads or installs without you.</span></div><input type="checkbox" id="uAuto" ${updateAuto ? 'checked' : ''}></label>
@@ -1206,7 +1206,7 @@ async function Settings() {
   $('#sPin').onclick = openPin;
   const say = (t, bad) => { const el = $('#uState'); if (el) { el.textContent = t; el.style.color = bad ? 'var(--danger)' : ''; } };
   $('#uFeed').onclick = () => {
-    const form = sheet(`<h2>Update address</h2><p class="muted">Leave blank to use the official KharchaBook updates. Every update is still checked for the KharchaBook signature.</p><input class="input" id="uAddress" type="url" aria-label="Update address" value="${esc(updateFeed)}"><p id="uAddressError" role="status"></p><div class="row-btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="uSaveFeed">Save</button></div>`);
+    const form = sheet(`<h2>Update address</h2><p class="muted">Leave blank to use the official Diwan-e-Hisaab updates. Every update is still checked for the Diwan-e-Hisaab signature.</p><input class="input" id="uAddress" type="url" aria-label="Update address" value="${esc(updateFeed)}"><p id="uAddressError" role="status"></p><div class="row-btns"><button class="btn" data-close>Cancel</button><button class="btn primary" id="uSaveFeed">Save</button></div>`);
     $('#uSaveFeed', form).onclick = async () => {
       try {
         const address = $('#uAddress', form).value.trim();
@@ -1240,14 +1240,14 @@ async function Settings() {
         return { path: (await Filesystem.getUri({ path, directory: Directory.Cache })).uri }; }, say); } catch (e) { say(e.message || String(e), true); } };
 }
 async function offerUpdate(manifest, sig, getApk, say, online = false) {
-  if (!manifest || !sig) throw new Error('This file is not a KharchaBook Android update package.');
+  if (!manifest || !sig) throw new Error('This file is not a Diwan-e-Hisaab Android update package.');
   const m = await verifyManifest(manifest, sig, TRUSTED_UPDATE_KEYS), self = await KbUpdate.selfInfo();
   const rel = selectRelease(m, { packageName: self.packageName, versionCode: Number(self.versionCode), lastSequence: await store.meta('update_sequence', 0) });
   await store.setMeta('update_sequence', Math.max(m.sequence, await store.meta('update_sequence', 0)));
   if (online) await rememberUpdate(rel);
-  if (!rel) return say(`KharchaBook Lite ${info.version} is up to date.`);
+  if (!rel) return say(`Diwan-e-Hisaab ${info.version} is up to date.`);
   if (online && !await confirmSheet(
-    `Download KharchaBook Lite ${rel.version}?`,
+    `Download Diwan-e-Hisaab ${rel.version}?`,
     `${(rel.size / (1024 * 1024)).toFixed(1)} MiB. ${rel.notes || ''}`,
     'Download'
   )) return say(`Version ${rel.version} is available.`);
@@ -1265,8 +1265,8 @@ async function offerUpdate(manifest, sig, getApk, say, online = false) {
   }
   const facts = checkPackageFacts(rel, await KbUpdate.apkInfo({ path: uri }), self);
   say(`Version ${rel.version} is verified${facts.certChecked ? ' (signature, file and signing certificate)' : ' (signature and file; Android checks the signing certificate during install)'}.`);
-  const s = sheet(`<h2>Install KharchaBook Lite ${esc(rel.version)}?</h2><p class="muted" style="margin-bottom:8px">${esc(rel.notes || '')}</p><p class="small muted" style="margin-bottom:14px">Your entries, receipts and settings stay on this phone. Android will ask you to confirm the installation.</p><div class="row-btns"><button class="btn" data-close style="flex:1">Not now</button><button class="btn primary" id="uGo" style="flex:1">Install</button></div>`);
-  $('#uGo', s).onclick = async () => { closeSheet(); if (!(await KbUpdate.canInstall()).allowed) { toast('Allow KharchaBook to install updates, then tap Install again.'); await KbUpdate.openInstallPermission(); return; } await KbUpdate.install({ path: uri }); };
+  const s = sheet(`<h2>Install Diwan-e-Hisaab ${esc(rel.version)}?</h2><p class="muted" style="margin-bottom:8px">${esc(rel.notes || '')}</p><p class="small muted" style="margin-bottom:14px">Your entries, receipts and settings stay on this phone. Android will ask you to confirm the installation.</p><div class="row-btns"><button class="btn" data-close style="flex:1">Not now</button><button class="btn primary" id="uGo" style="flex:1">Install</button></div>`);
+  $('#uGo', s).onclick = async () => { closeSheet(); if (!(await KbUpdate.canInstall()).allowed) { toast('Allow Diwan-e-Hisaab to install updates, then tap Install again.'); await KbUpdate.openInstallPermission(); return; } await KbUpdate.install({ path: uri }); };
 }
 
 // ---- automatic update check (1.0.14). Only the small signed list is fetched, at most once a day, and only when a
@@ -1320,7 +1320,7 @@ async function MyPages() {
       ${pageDraft ? `<div class="row-btns"><button class="btn" id="pgDrop">Close</button><button class="btn primary" id="pgSave">Save on this phone</button></div>${pageHtml(pageDraft.page, 'made by the app rules')}` : ''}
       ${pc.pages.length ? `<div class="label">From the computer${pc.fetched_at ? ' · ' + esc(Pages.fdate(pc.fetched_at.slice(0, 10))) : ''}</div><div class="card">${pc.pages.map(p => item(p, 'pc')).join('')}</div>` : ''}
       ${mine.length ? `<div class="label">On this phone</div><div class="card">${mine.map(p => item(p, 'phone')).join('')}</div>` : ''}
-      ${!pc.pages.length && !mine.length && !pageDraft ? `<p class="small muted">Pages saved in My Pages on the computer come here when the phone syncs.${pc.old_windows ? ' Update KharchaBook on the computer (2.8.15 or later) for that.' : ''}</p>` : ''}
+      ${!pc.pages.length && !mine.length && !pageDraft ? `<p class="small muted">Pages saved in My Pages on the computer come here when the phone syncs.${pc.old_windows ? ' Update Diwan-e-Hisaab on the computer (2.8.15 or later) for that.' : ''}</p>` : ''}
     </div>`;
   $('#pgBack').onclick = () => { pageDraft = null; go('home'); };
   const make = async text => {
@@ -1447,5 +1447,5 @@ async function autoUpdateCheck(now = false) {
     App.addListener('resume', () => { autoSync(); autoUpdateCheck(); }); App.addListener('backButton', androidBack);
     setInterval(() => { if (!document.hidden) autoSync(); }, 60000);
     await render(); autoSync(); autoUpdateCheck();
-  } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">KharchaBook could not open its data on this phone: ${esc(e.message || e)}</div></div>`; }
+  } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">Diwan-e-Hisaab could not open its data on this phone: ${esc(e.message || e)}</div></div>`; }
 })();

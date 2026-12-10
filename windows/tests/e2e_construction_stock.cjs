@@ -53,7 +53,7 @@ async function run() {
       await eventually(()=>entry.locator('[data-stock-rate]').innerText(),expectedRate);
       await page.locator('#exSave').click();
       await page.locator('#exForm').waitFor({state:'hidden'});
-      await page.locator('[data-action="construction-stock"]').click();
+      await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
       await stock.waitFor();
     }
     async function issue(day, qty, substage, splits) {
@@ -135,7 +135,7 @@ async function run() {
     await api('expenses',{ledger_id:wirePlot,date:'2026-11-25',description:'Possession Fee',amount:1000,category:'Government Fees'});
     const wireRegister = (await api('ledger/'+wirePlot)).items;
     await page.goto(base+'/?view=ledger&id='+wirePlot);
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     await stock.getByText(/Raft:.*3,800/).click();
     await stock.getByRole('button',{name:'Use suggestion: Binding Wire'}).click();
     const wire = stock.locator('[data-stock-material]');
@@ -231,7 +231,7 @@ async function run() {
     assert.equal(upload.status,201,await upload.text());
     const originals = (await api('ledger/'+receiptPlot)).items;
     await page.goto(base+'/?view=ledger&id='+receiptPlot);
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     await stock.getByRole('button',{name:'Review saved expenses (7)',exact:true}).click();
     await stock.getByText('Other Plot spending (3)',{exact:true}).waitFor();
     await stock.getByText(/Suggested stage: Foundation \/ Lean \/ PCC \(description\)/).waitFor();
@@ -321,7 +321,7 @@ async function run() {
       stage:'Foundation',substage:'Raft',item:'Polythene shopper'
     });
     await page.reload();
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     await stock.getByText(/Raft:.*5,050/).click();
     await stock.getByRole('button',{name:'Review as material: Polythene'}).click();
     assert.equal(await stock.locator('[name="work_kind"]').inputValue(),'direct');
@@ -340,7 +340,7 @@ async function run() {
         description:`Loader rent for Raft ${index}`,amount:100+index,category:'Transport'});
     }
     await page.goto(base+'/?view=ledger&id='+pagingPlot);
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     await stock.getByText(/Raft: No linked costs yet/).click();
     await stock.getByText('concrete: 10 m3 measured',{exact:true}).waitFor();
     await stock.getByRole('button',{name:'Review saved expenses (41)',exact:true}).click();
@@ -378,7 +378,7 @@ async function run() {
     await paymentPaper.close();
     assert.equal(paymentUpload.status,201,await paymentUpload.text());
     await page.goto(base+'/?view=ledger&id='+paymentPlot);
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     await stock.getByRole('button',{name:'Review saved expenses (1)',exact:true}).click();
     const paymentRead = page.waitForResponse(response=>response.url().includes('/construction-stock/receipts?'));
     await stock.locator(`[data-read-saved-receipts="${paymentEntry}"]`).click();
@@ -404,7 +404,7 @@ async function run() {
     const originalRegister = (await api('ledger/'+id)).items;
     const originalStock = await api(costRoute);
     await page.goto(base+'/?view=ledger&id='+id);
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     const raftCosts = stock.locator('details[data-paged-list]').filter({hasText:/Raft:.*457,725/});
     await raftCosts.locator(':scope > summary').click();
     await raftCosts.getByText('Stock batches (3)',{exact:true}).click();
@@ -416,7 +416,7 @@ async function run() {
     assert.deepEqual(await api(costRoute),originalStock);
 
     await page.goto(base+'/?view=ledger&id='+id);
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     await stock.getByText('Record an action',{exact:true}).click();
     await stock.locator('[name="kind"]').selectOption('correct_issue');
     const leanIssue = originalStock.movements.find(row=>row.kind==='issue' && row.substage==='Lean / PCC');
@@ -432,7 +432,7 @@ async function run() {
     assert.deepEqual((await api('ledger/'+id)).items,originalRegister);
 
     await page.goto(base+'/?view=ledger&id='+wirePlot);
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     await stock.getByText(/Raft:.*3,800/).click();
     await stock.getByRole('button',{name:'View original entry'}).click();
     await page.getByRole('dialog',{name:'Entry Preview: Steel binding Wire'}).waitFor();
@@ -449,7 +449,7 @@ async function run() {
     });
     const beforeBillView = await api('payables?ledger='+paymentPlot);
     await page.goto(base+'/?view=ledger&id='+paymentPlot);
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     await stock.getByText(/Plinth Layout:.*4,200/).click();
     await stock.getByRole('button',{name:'View supplier bill'}).click();
     const billView = page.getByRole('dialog',{name:'Payable bill'});
@@ -473,7 +473,7 @@ async function run() {
     const beforeManualEntries = (await api('ledger/'+manualPlot)).items;
     const beforeManualAttachments = await api(manualAttachmentsRoute);
     await page.goto(base+'/?view=ledger&id='+manualPlot);
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     await stock.getByRole('button',{name:'Review saved expenses (1)',exact:true}).click();
     const unreadableRead = page.waitForResponse(response=>response.url().includes('/construction-stock/receipts?'));
     await stock.locator(`[data-read-saved-receipts="${manualEntry}"]`).click();
@@ -529,7 +529,7 @@ async function run() {
     const beforeRoundTrip = await roundTripState();
     await page.setViewportSize({width:480,height:720});
     await page.goto(base+'/?view=ledger&id='+north);
-    await page.locator('[data-action="construction-stock"]').click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-stock"]').click();
     await stock.locator('details[data-paged-list] > summary').filter({hasText:'Raft:'}).click();
     const northCost = stock.getByRole('listitem').filter({hasText:'North survey visit'});
     const correctNorth = northCost.getByRole('button',{name:'Correct stage item',exact:true});

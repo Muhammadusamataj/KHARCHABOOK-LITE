@@ -252,7 +252,7 @@ class Privacy:
 
     def recover_with_hello(self, verify=None):
         """Windows Hello (the PC's own PIN, fingerprint or face). Returns a reset token."""
-        ok, why = (verify or hello_verify)('Unlock KharchaBook and choose a new PIN')
+        ok, why = (verify or hello_verify)('Unlock Diwan-e-Hisaab and choose a new PIN')
         if not ok:
             raise Invalid(why or 'Windows did not confirm it was you.')
         with self.lock_:

@@ -40,7 +40,7 @@ function acctName(code, name){ return PLAIN_NAMES[code] || name; }
 const SECTION_HELP = {
   'summary':'Your money in simple words. Start here.',
   'accounts':'The list of "boxes" your money is sorted into (cash, material, labour…). Codes never change.',
-  'opening':'How much money or debt an account had before you started using KharchaBook.',
+  'opening':'How much money or debt an account had before you started using Diwan-e-Hisaab.',
   'account-ledger':'Every entry in one account, with a running balance, like a bank statement.',
   'trial-balance':'A check that both sides of every entry add up. "Balanced" only means debits equal credits; it does not prove every entry is complete or in the right account. Clear the review items and have an accountant check before relying on these figures.',
   'profit-loss':'Money earned minus running costs for a period. Plot purchases are not costs; they stay as property.',

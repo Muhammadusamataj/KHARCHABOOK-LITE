@@ -88,7 +88,7 @@ async function main(){
       await shot('contractors');
       await close('contractorTitle');
 
-      await page.locator('[data-action="construction-schedule"]').click();
+      await page.locator('[data-action="register-work-menu"]').click(); await page.locator('.menu [data-action="construction-schedule"]').click();
       await page.locator('#scheduleTitle').waitFor();
       await shot('schedule');
       await close('scheduleTitle');

@@ -73,7 +73,7 @@ async function main() {
     await close('contractorTitle');
     console.log('PASS discounted contractor agreement links the existing Rs 5,000 advance without another expense');
 
-    await el('[data-action="construction-schedule"]').click();
+    await el('[data-action="register-work-menu"]').click(); await el('.menu [data-action="construction-schedule"]').click();
     await el('#scNew').click();
     await el('#scTitle').fill('Foundation milestone');
     await el('#scTargetKind').selectOption('month');
