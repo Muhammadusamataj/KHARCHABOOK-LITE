@@ -12,7 +12,7 @@ every disposable database, so a snapshot must always use the current modules, no
 import datetime
 
 FORMAT = 1
-VIEWS = ('hisab', 'udhaar', 'parties', 'party_detail', 'projects')
+VIEWS = ('hisab', 'udhaar', 'parties', 'party_detail', 'projects', 'stages', 'weekly')
 
 
 def plain(value):
@@ -209,6 +209,46 @@ def projects(conn, body=None):
             'unknown_count': sum(1 for p in items if not p['verified'])}
 
 
+def stages(conn):
+    """Stage Hisaab for the phone (2.9.x): each Plot's Construction Stock stage report, stock on hand and budget.
+    The same figures the computer's Construction Stock and Plot budget show; nothing is written."""
+    import construction_stock as cs
+    import project_file
+
+    order = [(s, sub) for s, subs in cs.STAGES.items() for sub in subs]
+    rank = lambda r: (order.index((r['stage'], r['substage'])) if (r['stage'], r['substage']) in order else len(order),
+                      r['stage'].casefold(), r['substage'].casefold())
+    plots = []
+    for register in ledgers(conn):
+        if register['type'] != 'plot':
+            continue
+        st = cs.state(conn, register['id'])
+        rows = sorted(st['report'], key=rank)
+        report = [{'stage': r['stage'], 'substage': r['substage'], 'cost': r['known_cost'],
+                   'unpriced_lines': r['unpriced_lines'], 'lines': len(r['lines']),
+                   'breakdown': {k: v for k, v in r['breakdown'].items() if v},
+                   'completed_on': r.get('completed_on'), 'quantities': r.get('quantities') or [],
+                   'work_unit_costs': r.get('work_unit_costs') or []} for r in rows]
+        stock = [{k: s.get(k) for k in ('item', 'unit', 'specification', 'available', 'reserved', 'free')}
+                 for s in st['stock'] if str(s.get('available')) not in ('0', '0.000', '')]
+        cur = st.get('current_stage') or {}
+        budget = project_file.budget(conn, register['id'], heads=False)
+        plots.append({
+            'id': register['id'], 'name': register['name'],
+            'current_stage': {'stage': cur.get('stage'), 'substage': cur.get('substage')} if cur.get('stage') else None,
+            'stages': report, 'stage_cost': sum(r['cost'] for r in report),
+            'rates': st['rate_summary'],
+            'unpriced_lines': sum(r['unpriced_lines'] for r in report), 'stock': stock,
+            'budget': {'target': budget['target'], 'actual': budget['actual'], 'remaining': budget['remaining'],
+                       'used_percent': budget['used_percent'],
+                       'items': [{k: i[k] for k in ('phase', 'budget', 'actual', 'committed')} for i in budget['items']
+                                 if i['budget'] is not None or i['committed']]},
+        })
+    plots.sort(key=lambda p: p['name'].casefold())
+    import budget_alerts
+    return {'plots': plots, 'alerts': budget_alerts.alerts(conn)}
+
+
 def build(conn, view, body, app_version, server_id, epoch, protocol):
     import store
 
@@ -222,6 +262,11 @@ def build(conn, view, body, app_version, server_id, epoch, protocol):
         data = parties(conn)
     elif view == 'party_detail':
         data = party_detail(conn, body)
+    elif view == 'stages':
+        data = stages(conn)
+    elif view == 'weekly':
+        import weekly_report
+        data = weekly_report.build(conn, back=(body or {}).get('back') or 0)
     else:
         data = projects(conn, body)
     return plain({

@@ -395,7 +395,11 @@ def dashboard(c):
   b=payables.describe(c,row)
   if b['status'] in('unpaid','partial') and (b['outstanding'] or 0)>0:owed[b['party']]=owed.get(b['party'],0)+b['outstanding']
  real=[l for l in ledgers if not l.get('is_sample')]
- return {'ledgers':ledgers,'recent':recent,
+ import budget_alerts
+ try:phones=[{'id':d['id'],'name':d.get('name') or 'Phone','at':(d.get('attention') or {}).get('at'),'total':(d.get('attention') or {}).get('total',0),
+              'items':((d.get('attention') or {}).get('items') or [])[:6]} for d in SYNC.public_devices() if not d.get('revoked_at') and (d.get('attention') or {}).get('total')]
+ except Exception:phones=[]   # the Overview never fails because of the phone list
+ return {'ledgers':ledgers,'recent':recent,'budget_alerts':budget_alerts.alerts(c),'phone_attention':phones,
          'owed':{'total':sum(owed.values()),'parties':len(owed),'top':[{'name':k,'amount':v} for k,v in sorted(owed.items(),key=lambda kv:-kv[1])[:5]]},'monthly':[{'month':k,'total':bym.get(k,0)} for k in months],
          'samples':[{'id':l['id'],'name':l['name'],'kind':l['is_sample']} for l in ledgers if l.get('is_sample')],
          'totals':{'expenses':sum(l['expenses'] for l in ledgers),'entries':sum(l['count'] for l in ledgers),
@@ -692,6 +696,11 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,{'ledgers':ledgers,'entries':sum(l['count'] for l in ledgers)})
   if p=='/api/dashboard':
    with connection() as c:return self.send(200,dashboard(c))
+  if p=='/api/weekly-report':   # Hafte ki report (2.9.x): read only
+   import weekly_report
+   try:back=int(q.get('back') or 0)
+   except ValueError:raise store.Invalid('Choose a week.')
+   with connection() as c:return self.send(200,weekly_report.build(c,back=back))
   if p=='/api/meta':
    with connection() as c:return self.send(200,meta(c,q.get('ledger')))
   if p=='/api/ask':   # Ask KharchaBook: a plain question answered from the saved entries (read-only)
@@ -935,6 +944,9 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     result=accounting.party_ledger(c,f) if p.endswith('party-ledger') else accounting.ledger(c,f)
    return self.send(200,result)
+  if p=='/api/missing-vouchers':   # entries without a voucher number, with the numbers they would get (2.9.x)
+   import missing_vouchers
+   with connection() as c:return self.send(200,missing_vouchers.preview(c,q.get('ledger',''),q.get('mode','by_date')))
   if p=='/api/construction-stock':
    if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
    with connection() as c:result=construction_stock.state(c,q.get('ledger',''))
@@ -1897,6 +1909,12 @@ class Handler(BaseHTTPRequestHandler):
     else:
      raise store.Invalid('Unknown accounting action.')
    return self.send(200,result)
+  if p=='/api/missing-vouchers/assign':
+   import missing_vouchers
+   data=self.body()
+   if not isinstance(data,dict):raise store.Invalid('Choose the entries again.')
+   with connection() as c:result=missing_vouchers.assign(c,q.get('ledger',''),data.get('mode'),data.get('plan'),self.source())
+   return self.send(200,result)   # after the commit, like every other save
   if p in ('/api/construction-stock','/api/construction-stock/preview','/api/construction-stock/quote','/api/construction-stock/receipts'):
    if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
    data=self.body()

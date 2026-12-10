@@ -162,7 +162,7 @@ def save_commitment(c,lid,data,source='desktop'):
              'Contractor agreement saved: '+vendor,before=previous or None,after=item,source=source)
  return commitments(c,lid)
 
-def budget(c,lid,from_date=None,to_date=None):
+def budget(c,lid,from_date=None,to_date=None,heads=True):   # heads=False: read only (Overview alerts, phone snapshot)
  ledger=store.get_ledger(c,lid)
  if not ledger or ledger['type']!='plot':raise store.Invalid('Choose a Plot register.')
  saved=store.get_meta(c,BUDGET_PREFIX+lid,{})
@@ -189,7 +189,7 @@ def budget(c,lid,from_date=None,to_date=None):
  return {'items':items,'actual':total,'target':target,'remaining':None if target is None else target-total,
          'used_percent':None if not target else total*100/target,
          'purchase_price':ledger['opening'],'acquisition_fees':fees,'plot_cost':ledger['opening']+fees,
-         'construction_cost':total-ledger['opening']-fees,'head_budgets':head_budget_report(c,lid,from_date,to_date)} 
+         'construction_cost':total-ledger['opening']-fees,'head_budgets':head_budget_report(c,lid,from_date,to_date) if heads else None} 
 
 def head_budgets(c,lid):
  if not store.get_ledger(c,lid):raise store.Invalid('Register not found.')

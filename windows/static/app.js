@@ -69,6 +69,34 @@ function parseQty(raw){
 }
 const qtyUnitFmt = (q, u) => qtyFmt(q).replace(/,/g, '') + (u ? ' ' + u : '');
 const qtyFmt = q => { q = Number(q || 1); return Number.isInteger(q) ? nf.format(q) : String(+q.toFixed(3)); };
+// Stuck on a phone (2.9.x): what each paired phone reported at its last sync as not reaching this computer.
+function phoneAttentionPanel(phones) {
+  if (!phones.length) return '';
+  const kind = {receipt: 'Receipt', entry: 'Entry', edit: 'Proposed edit', voucher: 'No voucher number'};
+  return `<section class="card qp-budget-alerts" aria-label="Stuck on a phone" id="phoneAttention">
+      <div class="qp-section-head"><h2>Stuck on a phone</h2><span class="qp-section-context">Reported at the phone's last sync</span></div>
+      ${phones.map(p => `<div class="list">${p.items.map(x => `<div class="row"><div class="main"><div class="t">${esc(x.description || kind[x.kind] || 'Item')}</div>
+        <div class="s">${esc(p.name)} · ${esc(kind[x.kind] || '')}${x.register ? ' · ' + esc(x.register) : ''}${x.reason ? ' · ' + esc(x.reason) : ''}</div></div>
+        <div class="end">${Number.isInteger(x.amount) ? `<div class="t money">${money(x.amount)}</div>` : ''}</div></div>`).join('')}</div>
+        ${p.total > p.items.length ? `<div class="qp-panel-footer"><span class="faint">${p.total - p.items.length} more on ${esc(p.name)}</span></div>` : ''}`).join('')}
+      <div class="qp-panel-footer"><span class="faint">Fix these on the phone: Home › Review › Needs attention.</span></div>
+    </section>`;
+}
+
+// Budget alerts (2.9.x): budgets at 80% or past 100%, from the budgets already set (Plot, phase, head). Read only.
+function budgetAlertsPanel(list) {
+  if (!list.length) return '';
+  const kind = {project: 'Plot budget', phase: 'Phase', head: 'Head'};
+  return `<section class="card qp-budget-alerts" aria-label="Budget alerts" id="budgetAlerts">
+      <div class="qp-section-head"><h2>Budget alerts</h2><span class="qp-section-context">80% or more used</span></div>
+      <div class="list">${list.slice(0, 8).map(a => `<div class="row link" data-ledger="${esc(a.ledger_id)}" role="link" tabindex="0">
+        <div class="main"><div class="t">${esc(a.kind === 'project' ? a.ledger : a.name)}</div>
+          <div class="s">${esc(a.kind === 'project' ? kind.project : kind[a.kind] + ' · ' + a.ledger)} · <span class="money">${money(a.spent)}</span> of <span class="money">${money(a.budget)}</span></div></div>
+        <div class="end"><span class="pill ${a.level === 'over' ? 'bad' : 'warn'}">${a.level === 'over' ? 'Over' : 'Near'} · ${esc(String(Math.round(a.percent)))}%</span>
+          <div class="s">${a.left < 0 ? `<span class="money">${money(-a.left)}</span> over` : `<span class="money">${money(a.left)}</span> left`}</div></div></div>`).join('')}</div>
+      ${list.length > 8 ? `<div class="qp-panel-footer"><span class="faint">${list.length - 8} more</span></div>` : ''}
+    </section>`;
+}
 const initials = s => (s || '?').replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w => w[0]).join('').toUpperCase() || '•';
 
 /* Amount field accepts plain numbers, commas and simple arithmetic: "3*15500", "1,200+800". */
@@ -331,6 +359,9 @@ async function viewDashboard(){
         ${Number.isFinite(t.today_expenses) ? `<div class="qp-hero-stat" title="Net expenses dated today"><span>Today</span><strong class="money">${money(t.today_expenses)}</strong><div class="qp-hero-stat-note">${fdateShort(today())}</div></div>` : ''}
       </div>
     </section>
+    ${budgetAlertsPanel(d.budget_alerts || [])}
+    ${phoneAttentionPanel(d.phone_attention || [])}
+    <button type="button" class="card qp-weekly-card ${new Date().getDay() === 0 ? 'ready' : ''}" data-go="weekly" id="weeklyCard"><b>${new Date().getDay() === 0 ? 'This week\'s report is ready' : 'Weekly report'}</b><span>Spending, stock used on stages and entries still missing a voucher or category · Monday to Sunday</span>${I.chevR}</button>
     <div class="qp-workspace-grid">
       <section class="card qp-registers-panel" aria-label="Spending by register">
         <div class="qp-section-head"><h2>Registers</h2><button class="btn plain sm" data-go="registers">See all ${I.chevR}</button></div>
@@ -2828,7 +2859,7 @@ document.addEventListener('click', async e => {
         ${grp('Project', [mi('project-file', I.book, 'Project File'), plot && mi('budget', I.table, 'Project Budget'), plot && mi('contractors', I.layers, 'Contractor Agreements'),
           mi('headbudget', I.layers, 'Head Budgets'), local && mi('project-report', I.doc, 'Project Report')])}
       </div><div class="tools-col">
-        ${grp('Check', [mi('attention', I.alert, 'Needs Attention'), mi('supplier-history', I.clock, 'Supplier History'), mi('hist', I.clock, 'Change History')])}
+        ${grp('Check', [mi('attention', I.alert, 'Needs Attention'), mi('novoucher', I.layers, 'Entries without a voucher number'), mi('supplier-history', I.clock, 'Supplier History'), mi('hist', I.clock, 'Change History')])}
         ${local ? grp('Money owed &amp; bank', [mi('payables', I.table, 'Payables'), mi('receivables', I.table, 'Receivables'), mi('credits', I.table, 'Credit Notes'),
           mi('cashbank', I.table, 'Cash &amp; Bank'), mi('bankrecon', I.table, 'Bank Reconciliation')]) : ''}
         ${local ? grp('Accounting reports', [mi('account-ledger', I.book, 'Account Ledger'), mi('party-ledger', I.book, 'Party Ledger'), mi('trial-balance', I.book, 'Trial Balance'),
@@ -2840,6 +2871,7 @@ document.addEventListener('click', async e => {
         if (k === 'payables') K.openPayables(L.id); if (k === 'receivables') K.openReceivables(L.id); if (k === 'credits') K.openCredits(L.id); if (k === 'cashbank') K.openCashBank(L.id); if (k === 'bankrecon') K.openBankRecon(L.id); if (k === 'account-ledger') K.openAccounting('account-ledger'); if (k === 'party-ledger') K.openAccounting('party-ledger'); if (k === 'trial-balance') K.openAccounting('trial-balance'); if (k === 'profit-loss') K.openAccounting('profit-loss'); if (k === 'balance-sheet') K.openAccounting('balance-sheet'); if (k === 'project-report') K.openAccounting('project-report', '', {ledger:L.id}); if (k === 'journal-correction') K.openAccounting('journal-correction', '', {ledger:L.id});
         if (k === 'edit') openRegister(L); if (k === 'report') go('report', L.id); if (k === 'x') exportXlsx(L.id); if (k === 'p') exportPdf(L.id);
          if (k === 'voucher') K.openVoucher({ledgerId: L.id}); if (k === 'import') K.openImport({ledgerId: L.id}); if (k === 'hist') go('history', L.id); if (k === 'attention') openNeedsAttention(L.id, a); if (k === 'budget') openPlotBudget(L.id); if (k === 'headbudget') openHeadBudgets(L.id); if (k === 'contractors') openContractorAgreements(L.id);
+        if (k === 'novoucher') K.openMissingVouchers(L.id);
         if (k === 'del') confirmDeleteRegister(L);
         if (k === 'bills'){ S.rep = {...(S.rep || {}), book: 'bills', period: (S.filters.from || S.filters.to) ? 'custom' : 'all', from: S.filters.from, to: S.filters.to}; go('report', L.id); }
         if (k === 'rcpt') K.exportReceipts(L.id, Object.fromEntries(Object.entries({from: S.filters.from, to: S.filters.to}).filter(([, v]) => v))); };

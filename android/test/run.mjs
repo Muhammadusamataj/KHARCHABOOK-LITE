@@ -601,7 +601,7 @@ test('issue 79: old Windows without the insights route keeps verified figures an
   assert.match(never.error, /unknown_route/);
 
   // Sync-time refresh reports all four views but never overwrites a good saved snapshot.
-  assert.equal((await refreshAllSnapshots(store, oldPc)).length, 4);
+  assert.equal((await refreshAllSnapshots(store, oldPc)).length, 6);   // every view, Stage Hisaab and the weekly report included
   const stillGood = await readSnapshot(store, engine, 'hisab');
   assert.equal(stillGood.data.register_total, fresh.data.register_total);
   assert.equal(stillGood.error, '', 'a transient old-PC error must not be stored as a financial value');

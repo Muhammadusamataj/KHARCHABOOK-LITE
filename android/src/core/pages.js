@@ -11,7 +11,7 @@ export const MAX_ENTRIES = 300;
 export const SOURCES = ['register', 'stages'];
 export const PERIODS = ['all', 'today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year', 'custom'];
 export const GROUPS = ['none', 'category', 'subcategory', 'item', 'stage', 'month', 'week', 'day', 'person', 'register'];
-export const MEASURES = ['amount', 'qty', 'count'];
+export const MEASURES = ['amount', 'qty', 'count', 'rate'];
 const STAGE_NOTE = /Stage:\s*([^\n]+)/i;
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const BREAKDOWN = ['Stock issued', 'Direct material', 'Labour', 'Transport', 'Services'];
@@ -74,7 +74,7 @@ export function normalize(spec) {
   else if (out.from && out.to && out.from > out.to) [out.from, out.to] = [out.to, out.from];
   if (out.source === 'stages') {
     if (!['stage', 'none'].includes(out.group)) out.group = 'stage';
-    if (out.measure === 'count') out.measure = 'amount';
+    if (['count', 'rate'].includes(out.measure)) out.measure = 'amount';
     if (out.measure === 'qty' && !out.items.length) out.measure = 'amount';
   }
   if (out.group === 'none') out.chart = false;
@@ -88,6 +88,7 @@ export function titleFor(spec) {
   let what = (spec.items.length ? spec.items : spec.subcategories.length ? spec.subcategories
     : spec.categories.length ? spec.categories : spec.words.map(titleCase)).join(', ');
   if (!what) what = spec.measure === 'amount' ? t('Kharcha', 'Spending') : t('Entries', 'Entries');
+  if (spec.measure === 'rate') what = (spec.items.length || spec.subcategories.length || spec.categories.length || spec.words.length ? what + ' ' : '') + t('rate', 'rate');
   const parts = [what];
   const group = {
     category: t('category-wise', 'by category'), subcategory: t('sub-category-wise', 'by sub-category'),
@@ -219,24 +220,28 @@ function computeIn(spec, ledgers, rowsFor, todayISO, stagesFor) {
   if (spec.source === 'stages') return stagesPage(page, spec, chosen, stagesFor);
   const groups = new Map(), entries = [], units = new Set();
   let count = 0, total = 0;
+  let paid = 0;   // rate pages: the rupees behind the quantity (rate = rupees / quantity)
   for (const led of chosen) {
     for (const row of rowsFor(led.id)) {
       if (!matches(row, spec, lo, hi)) continue;
       const amount = Math.trunc(Number(row.amount || 0));
       const qty = Number(row.qty || 0);
       const unit = String(row.unit || '');
-      const value = spec.measure === 'amount' ? amount : spec.measure === 'qty' ? qty : 1;
-      if (spec.measure === 'qty') units.add(low(unit));
+      if (spec.measure === 'rate' && qty <= 0) continue;   // a rate needs a quantity
+      const value = spec.measure === 'amount' ? amount : ['qty', 'rate'].includes(spec.measure) ? qty : 1;
+      if (['qty', 'rate'].includes(spec.measure)) units.add(low(unit));
       count += 1;
       total += value;
+      paid += amount;
       if (spec.group !== 'none') {
         let [key, label] = keyOf(row, spec.group, led.name);
         let sort = key;
-        if (spec.measure === 'qty') { sort = key + '\u0001' + low(unit); key = sort; }
-        if (!groups.has(key)) groups.set(key, { label, unit: spec.measure === 'qty' ? unit : '', value: 0, count: 0, sort });
+        if (['qty', 'rate'].includes(spec.measure)) { sort = key + '\u0001' + low(unit); key = sort; }
+        if (!groups.has(key)) groups.set(key, { label, unit: ['qty', 'rate'].includes(spec.measure) ? unit : '', value: 0, count: 0, sort, paid: 0 });
         const g = groups.get(key);
         g.value += value;
         g.count += 1;
+        g.paid += amount;
       }
       entries.push({
         date: row.date, register: led.name, description: row.description || '', category: row.category || '',
@@ -246,13 +251,19 @@ function computeIn(spec, ledgers, rowsFor, todayISO, stagesFor) {
     }
   }
   page.total = { value: spec.measure === 'qty' ? num(total) : total, count, unit: units.size === 1 ? [...units][0] : '' };
-  if (spec.measure === 'qty' && units.size > 1) {
+  if (spec.measure === 'rate') Object.assign(page.total, { value: rateOf(paid, total), qty: num(total), amount: paid });
+  if (['qty', 'rate'].includes(spec.measure) && units.size > 1) {
     page.total.value = null;
     page.notes.push(t('In entries ki units alag alag hain, is liye kul miqdar nahi jori. Har unit alag dikhayi hai.',
       'These entries use different units, so no single total is shown. Each unit is shown on its own.'));
   }
+  for (const g of groups.values()) {
+    if (spec.measure === 'rate') { g.qty = num(g.value); g.amount = g.paid; g.value = rateOf(g.paid, g.value); }
+    delete g.paid;
+  }
   const timeGroup = ['month', 'week', 'day'].includes(spec.group);
   let out = [...groups.values()].sort(timeGroup ? (a, b) => cmp(a.sort, b.sort)
+    : spec.measure === 'rate' ? (a, b) => (a.value - b.value) || cmp(low(a.label), low(b.label))   // lowest rate first: the cheaper supplier on top
     : (a, b) => (b.value - a.value) || cmp(low(a.label), low(b.label)));
   for (const g of out) { if (spec.measure === 'qty') g.value = num(g.value); delete g.sort; }
   if (spec.top && out.length > spec.top) {
@@ -271,6 +282,13 @@ function computeIn(spec, ledgers, rowsFor, todayISO, stagesFor) {
       'The register knows the stage only for entries the Books Assistant wrote or with “Stage:” in the note.'));
   }
   return page;
+}
+
+/** Rupees per unit to 2 decimals, half up, the same as rate_of() on the computer. */
+export function rateOf(paid, qty) {
+  if (!qty) return null;
+  const v = Math.floor(Number(paid) * 100 / Number(qty) + 0.5);
+  return v / 100;
 }
 
 function lineCost(line) {
@@ -336,7 +354,7 @@ const GROUP_WORDS = {
   category: set(['category', 'categories', 'qisam', 'kisam', 'categorywise']),
   subcategory: set(['subcategory', 'subcategories', 'sub']),
   item: set(['item', 'items', 'cheez', 'cheezein', 'cheezon', 'saman', 'samaan', 'material', 'materials']),
-  person: set(['person', 'people', 'shakhs', 'log', 'logon', 'naam', 'contractor', 'contractors', 'theekedar', 'thekedar', 'who', 'kisko', 'kis']),
+  person: set(['person', 'people', 'shakhs', 'log', 'logon', 'naam', 'contractor', 'contractors', 'theekedar', 'thekedar', 'who', 'kisko', 'kis', 'supplier', 'suppliers', 'dukan', 'dukandar', 'vendor', 'vendors']),
   register: set(['register', 'registers', 'plots', 'khata', 'khatay']),
 };
 const WISE = set(['wise', 'by', 'per', 'har', 'hr', 'each', 'every', 'mutabiq', 'hisaab', 'hisab']);
@@ -346,12 +364,13 @@ const YEAR = set(['saal', 'sal', 'year', 'baras']);
 const QTY_WORDS = set(['quantity', 'qty', 'miqdar', 'kitni', 'kitne', 'bori', 'boriyan', 'bags', 'bag', 'kg', 'ton', 'tons',
   'dumper', 'trolley', 'laga', 'lagi', 'lage', 'used', 'istemal', 'consumed', 'lagaya']);
 const COUNT_WORDS = set(['entries', 'entry', 'count', 'dafa', 'martaba', 'times', 'ginti']);
+const RATE_WORDS = set(['rate', 'rates', 'bhao', 'bhaao', 'bhav', 'bhaav', 'ausat', 'average', 'avg']);
 const CHART_WORDS = set(['chart', 'graph', 'grafh', 'graf', 'bar', 'bars', 'diagram']);
 const LIST_WORDS = set(['list', 'entries', 'tafseel', 'detail', 'details', 'sab', 'saari', 'sari', 'all']);
 const TOP = set(['top', 'zyada', 'ziada', 'zyadah', 'biggest', 'largest']);
 const MONEY_WORDS = set(['kharcha', 'kharch', 'kharchay', 'kharche', 'cost', 'rupay', 'rupees', 'rs', 'paisa', 'paise', 'paisay',
   'raqam', 'amount', 'spent', 'spending', 'lagat', 'qeemat', 'price']);
-const STOP = union(MONEY_WORDS, WISE, THIS, LAST, YEAR, QTY_WORDS, COUNT_WORDS, CHART_WORDS, LIST_WORDS, TOP, set([
+const STOP = union(MONEY_WORDS, WISE, THIS, LAST, YEAR, QTY_WORDS, COUNT_WORDS, RATE_WORDS, CHART_WORDS, LIST_WORDS, TOP, set([
   'ka', 'ki', 'ke', 'ko', 'se', 'pe', 'py', 'par', 'mein', 'mn', 'me', 'aur', 'or', 'and', 'the', 'of', 'for',
   'in', 'on', 'to', 'show', 'dikhao', 'dikhaao', 'batao', 'btao', 'bataen', 'page', 'banao', 'bnao', 'chahiye',
   'kya', 'kitna', 'kitni', 'kitne', 'hai', 'hain', 'tha', 'thi', 'hua', 'hue', 'hui', 'wala', 'wali', 'wale',
@@ -429,8 +448,9 @@ export function fromWords(raw0, todayISO, known = {}, contextLedger = null) {
         && !Object.values(GROUP_WORDS).some(v => v.has(w))) spec.words.push(w);
   }
   if (meets(ws, COUNT_WORDS) && !meets(ws, DETAIL) && meets(set(['kitni', 'kitne', 'how', 'count']), ws)) spec.measure = 'count';
+  else if (spec.items.length && meets(ws, RATE_WORDS)) spec.measure = 'rate';   // "cement ka rate mahine-wise": rupees per bag in each month
   else if (spec.items.length && meets(ws, QTY_WORDS) && !meets(ws, MONEY_WORDS)) spec.measure = 'qty';
-  if ((spec.group === 'stage' || spec.stages.length) && plots.length && !spec.categories.length
+  if ((spec.group === 'stage' || spec.stages.length) && plots.length && !spec.categories.length && spec.measure !== 'rate'
       && !spec.subcategories.length && !spec.words.length && ['stage', 'none'].includes(spec.group)) {
     spec.source = 'stages';
     spec.group = 'stage';

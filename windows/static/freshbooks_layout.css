@@ -150,3 +150,25 @@
   /* the top summary already shows Total spent and This month on a narrow screen */
   .qp-home .qp-balance-hero .qp-hero-main, .qp-home .qp-balance-hero .qp-hero-stat:first-child { display:none; }
 }
+
+/* Budget alerts and weekly report (2.9.x) */
+.qp-budget-alerts { margin-bottom:16px; }
+.qp-weekly-card { display:flex; align-items:center; gap:12px; width:100%; margin-bottom:16px; padding:14px 16px; text-align:left; font:inherit; color:var(--text); border:0; cursor:pointer; }
+.qp-weekly-card b { white-space:nowrap; }
+.qp-weekly-card span { flex:1; color:var(--text-2); font-size:13px; }
+.qp-weekly-card.ready { box-shadow:inset 4px 0 0 var(--accent); }
+.qp-weekly-card svg { width:16px; height:16px; flex:none; }
+.wk-head { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.wk-nav { display:flex; gap:8px; }
+.wk-total, .wk-reg { margin-bottom:16px; padding:16px; }
+.wk-kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; }
+.wk-kpis > div { display:grid; gap:2px; }
+.wk-kpis span { font-size:12px; color:var(--text-2); text-transform:uppercase; letter-spacing:.04em; }
+.wk-kpis strong { font-size:22px; }
+.wk-kpis small { color:var(--text-2); }
+.wk-reg h3 { margin:14px 0 6px; font-size:13px; color:var(--text-2); text-transform:uppercase; letter-spacing:.04em; }
+.wk-warn { margin:10px 0 0; padding:8px 10px; border-radius:8px; background:rgba(245,158,11,.14); }
+.mv-table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13.5px; }
+.mv-table th, .mv-table td { padding:6px 8px; border-bottom:1px solid var(--sep, rgba(0,0,0,.08)); text-align:left; vertical-align:top; }
+.mv-table .num { text-align:right; }
+.seg { display:flex; gap:16px; flex-wrap:wrap; margin:8px 0; }

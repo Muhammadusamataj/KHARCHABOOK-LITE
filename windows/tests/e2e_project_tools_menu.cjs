@@ -12,7 +12,7 @@ const GROUPS = {
   'Add': ['New Multi-line Voucher', 'Import from Excel…'],
   'Print & export': ['Export Excel', 'Export PDF', 'Report & Preview', 'Summary by Category…', 'Print Bills (PDF)', 'Export Receipts (ZIP)'],
   'Project': ['Project File', 'Project Budget', 'Contractor Agreements', 'Head Budgets', 'Project Report'],
-  'Check': ['Needs Attention', 'Supplier History', 'Change History'],
+  'Check': ['Needs Attention', 'Entries without a voucher number', 'Supplier History', 'Change History'],
   'Money owed & bank': ['Payables', 'Receivables', 'Credit Notes', 'Cash & Bank', 'Bank Reconciliation'],
   'Accounting reports': ['Account Ledger', 'Party Ledger', 'Trial Balance', 'Profit & Loss', 'Balance Sheet', 'Journal Corrections'],
 };
@@ -34,7 +34,7 @@ async function run() {
       assert.deepEqual((await g.getByRole('menuitem').allInnerTexts()).map(s => s.replace(/\s+[A-Z]$/, '').trim()), items, title);
     }
     const all = await menu.getByRole('menuitem').count();
-    assert.equal(all, 29, '27 tools + Edit + Delete');
+    assert.equal(all, 30, '28 tools + Edit + Delete');
     assert.deepEqual(await menu.locator('.tools-foot [role=menuitem]').allInnerTexts(), ['Edit Register…', 'Delete Register…']);
     const fit = await menu.evaluate(m => ({sh: m.scrollHeight, ch: m.clientHeight, r: m.getBoundingClientRect().toJSON()}));
     assert.ok(fit.sh <= fit.ch + 1, 'no scrolling needed at 1280x720: ' + JSON.stringify(fit));

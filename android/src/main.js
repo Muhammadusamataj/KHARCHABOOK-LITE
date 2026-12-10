@@ -11,10 +11,10 @@ import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from 
 import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, updateFeed as feedOf, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
 import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
-import { openDb, http, files, takePhoto, scanQr, discoverPairing, discoverLan, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
+import { openDb, http, files, takePhoto, shareFile, scanQr, discoverPairing, discoverLan, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
 import { readZipEntries, zipName } from './core/zipread.js';
 import { zipSync } from 'fflate';
-import { offlineXlsx, offlinePdf, offlineExportName, exportStamp, receiptZipNames, needsReview } from './core/export.js';
+import { offlineXlsx, offlinePdf, linesPdf, offlineExportName, exportStamp, receiptZipNames, needsReview } from './core/export.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,16 +46,31 @@ function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(p
 function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
 const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; updateMoreOpen = false; render(); window.scrollTo(0, 0); };
-async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, assistant: Assistant, pages: MyPages, page: MyPage, attention: Attention }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
+async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, stages: StageHisaab, weekly: WeeklyReport, assistant: Assistant, pages: MyPages, page: MyPage, attention: Attention }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
+// 2.9.x: after each sync, tell the computer what is stuck on this phone, so the owner sees it there too.
+// Only to a computer that asks for it (hello.phone_attention); each report replaces the last.
+async function reportAttention() {
+  if (!await store.meta('pc_phone_attention')) return;
+  const a = await store.attention(), nv = await store.missingVouchers();
+  const items = [
+    ...a.files.map(x => ({ kind: 'receipt', description: x.description || x.name, register: x.register, reason: x.error || x.status })),
+    ...a.entries.map(x => ({ kind: 'entry', description: x.description, date: x.date, amount: Number.isInteger(x.amount) ? x.amount : undefined, register: x.register, reason: x.error || x.status })),
+    ...a.edits.map(x => ({ kind: 'edit', description: x.description, date: x.date, amount: Number.isInteger(x.amount) ? x.amount : undefined, register: x.register, reason: x.error || x.status })),
+    ...nv.items.map(x => ({ kind: 'voucher', description: x.description, date: x.date, amount: Number.isInteger(x.amount) ? x.amount : undefined, register: x.register, reason: 'No voucher number yet' })),
+  ];
+  await engine.call('phone_attention', { items: items.slice(0, 60), total: items.length });
+}
 async function syncNow(manual) {
   const st = await engine.state(); if (!st.paired) { if (manual) toast('Pair this phone with the computer first.', true); return; }
   lastAuto = Date.now(); const p = engine.sync(); refreshBar(); const r = await p;
   if (manual) toast(r.ok ? 'Up to date with the computer' : r.error, !r.ok);
-  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'pages', 'page', 'attention'];
+  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'stages', 'weekly', 'pages', 'page', 'attention'];
   const canRender = () => views.includes(route.name) && !$('#layer').firstChild;
-  if (r.ok) refreshAllSnapshots(store, engine).then(() => { if (canRender()) render(); }).catch(() => {});
+  if (r.ok) reportAttention().catch(() => {});
+  // Settings shows no snapshot, and re-drawing it would wipe an answer on screen (Check the computer, update state).
+  if (r.ok) refreshAllSnapshots(store, engine).then(() => { if (canRender() && route.name !== 'settings') render(); }).catch(() => {});
   if (r.ok) Pages.refreshPcPages(store, engine).then(() => { if (['pages', 'page'].includes(route.name) && !$('#layer').firstChild) render(); }).catch(() => {});
   if (canRender()) render(); else refreshBar();
 }
@@ -126,6 +141,9 @@ async function Home() {
   const pending = ls.reduce((sum,l) => sum + Number(l.pending_count || 0),0);
   const recent = await store.recentEntries();
   const syncBar = await barHtml(), upd = await knownUpdate();
+  // Budget alerts (2.9.x): from the computer's Stage Hisaab copy saved at the last sync; nothing is worked out here.
+  const alerts = ((await readSnapshot(store, engine, 'stages')).data?.alerts) || [];
+  const noVoucher = (await store.missingVouchers()).items.length;
   if (route !== homeRoute) return;
   const hasEntries = ls.some(l => l.count || l.pending_count || l.attention);
   $('#app').innerHTML = `<div class="bar qp-mobile-topbar">
@@ -149,6 +167,8 @@ async function Home() {
       <p>${primary.count} ${primary.count === 1 ? 'entry' : 'entries'} on computer${primary.pending_count ? ` · ${primary.pending_count} pending sync` : ''}</p>
       <button class="qp-mobile-feature-action" id="hOpenPrimary">Open register <span aria-hidden="true">→</span></button>
     </section>` : ''}
+    ${alerts.length ? `<button type="button" class="card sg-alerts" id="hAlerts" data-go="stages"><b>Budget alert${alerts.length === 1 ? '' : 's'}</b>${alerts.slice(0, 3).map(a => `<span class="sg-alert ${a.level}"><i>${a.level === 'over' ? 'Over' : 'Near'} ${esc(String(Math.round(a.percent)))}%</i> ${esc(a.kind === 'project' ? 'Plot budget · ' + a.ledger : a.name + ' · ' + a.ledger)}</span>`).join('')}${alerts.length > 3 ? `<span class="small muted">${alerts.length - 3} more in Stage Hisaab</span>` : ''}</button>` : ''}
+    ${noVoucher ? `<button type="button" class="card sg-alerts nv-home" id="hNoVoucher" data-go="attention"><b>${noVoucher} ${noVoucher === 1 ? 'entry' : 'entries'} without a voucher number</b><span class="small muted">Give them numbers in one go</span></button>` : ''}
     ${pending ? `<div class="qp-mobile-pending"><strong>${pending} ${pending === 1 ? 'entry' : 'entries'} awaiting sync</strong><span>Saved locally; amounts will be confirmed after syncing with Windows.</span></div>` : ''}
     <div class="qp-mobile-section-title" id="qpHomeInsights"><div><span class="qp-mobile-kicker">WINDOWS HISAB</span><h3>Financial views</h3></div><span class="qp-mobile-count">READ ONLY</span></div>
     <div class="qp-insight-grid" id="qbInsightMenu">
@@ -156,6 +176,8 @@ async function Home() {
       <button class="qp-insight-tile" data-go="udhaar"><span class="qp-insight-icon">₨</span><b>Udhaar</b><span>Supplier bills and remaining</span></button>
       <button class="qp-insight-tile" data-go="party"><span class="qp-insight-icon">◎</span><b>Party Ledger</b><span>Every supplier transaction</span></button>
       <button class="qp-insight-tile" data-go="projects"><span class="qp-insight-icon">▦</span><b>Project Summary</b><span>Project-wise spending</span></button>
+      <button class="qp-insight-tile sg-tile" data-go="stages" id="hStages"><span class="qp-insight-icon">▤</span><b>Stage Hisaab</b><span>Stage cost, material on site, budget</span></button>
+      <button class="qp-insight-tile sg-tile" data-go="weekly" id="hWeekly"><span class="qp-insight-icon">7</span><b>${new Date().getDay() === 0 ? 'This week\'s report is ready' : 'Weekly report'}</b><span>Spent, stock used, entries not complete · Monday to Sunday</span></button>
     </div>
     <button type="button" class="card assistant-entry mp-entry" data-go="pages" id="hPages"><b>My Pages</b><span>Pages you make from words: kharcha by month, category, stage · computer and phone · read only</span></button>
     <div class="qp-mobile-section-title" id="qpHomeRegisters"><div><span class="qp-mobile-kicker">YOUR REGISTERS</span><h3>All registers</h3></div><span class="qp-mobile-count">${ls.length}</span></div>
@@ -335,6 +357,100 @@ function emptyInsight(title, detail) {
   return `<div class="empty"><b>${esc(title)}</b>${esc(detail)}</div>`;
 }
 
+// Stage Hisaab (2.9.x): each Plot's stages, what they cost, material on site and the budget, from the computer's
+// Construction Stock at the last sync. Read only; works offline from the saved copy.
+async function StageHisaab() {
+  const here = route;
+  const snap = await insightSnapshot('stages', {}, Boolean(route.refresh));
+  if (route !== here) return;
+  if (/unknown insights view/i.test(snap.error || '')) snap.error = 'Update KharchaBook on the computer to see Stage Hisaab on the phone.';
+  const plots = (snap.data && snap.data.plots) || [];
+  const plot = plots.find(p => p.id === route.plot) || plots[0];
+  // Construction Stock keeps names and units in a plain form (cement, bag); show them as the owner writes them.
+  const name = s => String(s || '').replace(/^\p{Ll}/u, c => c.toUpperCase());
+  const unit = (u, n) => { u = String(u || ''); return Number(n) !== 1 && /^(bag|ton|dumper|truck|length|brick|trolley|piece)$/i.test(u) ? u + 's' : u; };
+  const monthName = m => { const [y, mo] = String(m).split('-').map(Number); return mo ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][mo - 1] + ' ' + y : String(m); };
+  const qty = q => { const n = q.quantity ?? q.available; return `${esc(String(n))} ${esc(unit(q.unit, n))}`; };
+  let content;
+  if (!snap.data) content = emptyInsight('No Stage Hisaab yet', 'Pair and sync once to load the stages from the computer.');
+  else if (!plot) content = emptyInsight('No Plot registers', 'Stages show for Plot registers that use Construction Stock on the computer.');
+  else {
+    const b = plot.budget || {};
+    const used = b.target ? Math.round(b.used_percent || 0) : null;
+    const groups = [];
+    for (const r of plot.stages) { let g = groups.find(x => x.stage === r.stage); if (!g) groups.push(g = { stage: r.stage, rows: [], cost: 0 }); g.rows.push(r); g.cost += r.cost; }
+    content = `${plots.length > 1 ? `<div class="sg-plots" role="tablist">${plots.map(p => `<button class="chip ${p.id === plot.id ? 'ok' : ''}" data-sg-plot="${esc(p.id)}" role="tab" aria-selected="${p.id === plot.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
+    <section class="qp-insight-hero">
+      <span class="qp-insight-kicker">${esc(plot.name)} · cost on stages</span>
+      <div class="qp-insight-total num">${money(plot.stage_cost)}</div>
+      <p>${plot.stages.length} stage line${plot.stages.length === 1 ? '' : 's'}${plot.current_stage ? ` · now on ${esc(plot.current_stage.stage)} – ${esc(plot.current_stage.substage)}` : ''}</p>
+      ${plot.unpriced_lines ? `<span class="chip bad">${plot.unpriced_lines} line${plot.unpriced_lines === 1 ? '' : 's'} without a price</span>` : ''}
+    </section>
+    ${used !== null ? `<div class="card sg-budget" id="sgBudget"><div class="sg-row"><b>Plot budget</b><span class="num">${money(b.actual)} of ${money(b.target)}</span></div>
+      <div class="sg-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(used, 100)}" aria-label="Budget used"><i style="width:${Math.min(used, 100)}%" class="${used >= 100 ? 'over' : used >= 80 ? 'near' : ''}"></i></div>
+      <div class="sg-row small"><span>${used}% used</span><span class="num">${b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}</span></div></div>` : ''}
+    ${groups.length ? groups.map(g => `<div class="label sg-label"><span>${esc(g.stage)}</span><span class="num">${money(g.cost)}</span></div><div class="card">${g.rows.map(r => `<div class="item sg-item" data-sg-stage="${esc(r.stage + ' - ' + r.substage)}"><div class="m">
+        <b>${esc(r.substage)}${r.completed_on ? ` <span class="chip ok">Done ${dmy(r.completed_on)}</span>` : ''}</b>
+        <span>${Object.entries(r.breakdown).map(([k, v]) => `${esc(k)} ${money(v)}`).join(' · ') || 'No cost yet'}</span>
+        ${r.quantities.length ? `<span>${r.quantities.map(q => `${esc(name(q.item))} ${qty(q)}`).join(' · ')}</span>` : ''}
+        ${r.work_unit_costs.filter(w => w.cost_per_unit).map(w => `<span>${money(Number(w.cost_per_unit))} per ${esc(w.unit)} of ${esc(name(w.item))}</span>`).join('')}
+        ${r.unpriced_lines ? `<span class="sg-warn">${r.unpriced_lines} line${r.unpriced_lines === 1 ? '' : 's'} without a price: cost is at least this</span>` : ''}
+      </div><div class="e"><b class="num">${money(r.cost)}</b></div></div>`).join('')}</div>`).join('')
+      : emptyInsight('No stage costs yet', 'Issue material or record labour to a stage in Construction Stock on the computer.')}
+    ${(plot.rates || []).length ? `<div class="label">Rates</div><div class="card" id="sgRates">${plot.rates.map(r => {
+        const up = r.change_percent === null ? '' : Number(r.change_percent) > 0 ? 'bad' : Number(r.change_percent) < 0 ? 'ok' : '';
+        const cheapest = r.suppliers.length > 1 ? r.suppliers[0] : null;
+        return `<details class="item sg-rate" data-sg-rate="${esc(r.item)}"><summary><div class="m"><b>${esc(name(r.item))}</b>
+          <span>${money(Number(r.latest_rate))} per ${esc(r.per)} · ${dmy(r.latest_date)}${r.latest_supplier ? ` · ${esc(r.latest_supplier)}` : ''}</span>
+          <span>Average ${money(Number(r.average_rate))} over ${r.buys} purchase${r.buys === 1 ? '' : 's'}${cheapest ? ` · lowest: ${esc(cheapest.supplier || 'No supplier name')}` : ''}</span></div>
+          <div class="e">${r.change_percent !== null ? `<span class="chip ${up}">${Number(r.change_percent) > 0 ? '+' : ''}${esc(r.change_percent)}%</span>` : ''}</div></summary>
+          <div class="sg-rate-body"><b>By month</b>${r.months.map(m => `<div class="sg-row small"><span>${esc(monthName(m.month))} · ${esc(String(m.quantity))} ${esc(unit(r.unit, m.quantity))}</span><span class="num">${money(Number(m.rate))}</span></div>`).join('')}
+          <b>By supplier</b>${r.suppliers.map(s => `<div class="sg-row small"><span>${esc(s.supplier || 'No supplier name')} · ${s.buys} purchase${s.buys === 1 ? '' : 's'}</span><span class="num">${money(Number(s.rate))}</span></div>`).join('')}</div></details>`; }).join('')}</div>`
+      : ''}
+    <div class="label">Material on site</div>
+    ${plot.stock.length ? `<div class="card" id="sgStock">${plot.stock.map(s => `<div class="item"><div class="m"><b>${esc(name(s.item))}${s.specification ? ` · ${esc(s.specification)}` : ''}</b>${Number(s.reserved) ? `<span>${esc(String(s.reserved))} ${esc(unit(s.unit, s.reserved))} kept for a stage · ${esc(String(s.free))} ${esc(unit(s.unit, s.free))} free</span>` : ''}</div><div class="e"><b class="num">${qty(s)}</b></div></div>`).join('')}</div>`
+      : emptyInsight('No material on site', 'Stock bought but not yet used shows here.')}
+    ${(b.items || []).length ? `<div class="label">Budget by head</div><div class="card" id="sgHeads">${b.items.map(i => { const p = i.budget ? Math.round(i.actual * 100 / i.budget) : null;
+        return `<div class="item"><div class="m"><b>${esc(i.phase)}</b><span>${i.budget ? `${money(i.actual)} of ${money(i.budget)} · ${p}%` : `${money(i.actual)} spent`}${i.committed ? ` · ${money(i.committed)} still owed on agreements` : ''}</span></div><div class="e">${p !== null ? `<span class="chip ${p >= 100 ? 'bad' : p >= 80 ? 'pending' : 'ok'}">${p >= 100 ? 'Over' : p >= 80 ? 'Near' : 'Within'}</span>` : ''}</div></div>`; }).join('')}</div>` : ''}`;
+  }
+  $('#app').innerHTML = insightShell({ title: 'Stage Hisaab', sub: 'Stage-wise cost, material on site, budget', snap, content });
+  bindInsightShell(snap);
+  document.querySelectorAll('[data-sg-plot]').forEach(btn => { btn.onclick = () => go('stages', { plot: btn.dataset.sgPlot }); });
+}
+
+// Hafte ki report (2.9.x): the computer's weekly report (Monday to Sunday) saved at the last sync. Read only.
+async function WeeklyReport() {
+  const here = route;
+  const back = Math.max(0, Number(route.back) || 0);
+  const body = back ? { back } : {};
+  const snap = await insightSnapshot('weekly', body, Boolean(route.refresh) || (back > 0 && !(await hasSnapshot(store, 'weekly', body))));
+  if (route !== here) return;
+  if (/unknown insights view/i.test(snap.error || '')) snap.error = 'Update KharchaBook on the computer to see the weekly report on the phone.';
+  const w = snap.data;
+  const name = s => String(s || '').replace(/^\p{Ll}/u, c => c.toUpperCase());
+  const change = (now, before) => !before ? '' : `${Math.round((now - before) * 100 / Math.abs(before)) > 0 ? '+' : ''}${Math.round((now - before) * 100 / Math.abs(before))}% on the week before`;
+  let content;
+  if (!w) content = emptyInsight('No weekly report yet', 'Pair and sync once to load the week from the computer.');
+  else content = `<div class="wk-nav-row"><button class="btn sm" id="wkPrev">‹ Week before</button>${back ? '<button class="btn sm" id="wkNext">Next week ›</button>' : ''}</div>
+    <section class="qp-insight-hero">
+      <span class="qp-insight-kicker">${esc(Pages.fdate(w.from))} – ${esc(Pages.fdate(w.to))}${w.complete ? '' : ' · so far'}</span>
+      <div class="qp-insight-total num">${money(w.total)}</div>
+      <p>${w.entries} ${w.entries === 1 ? 'entry' : 'entries'}${w.previous ? ' · ' + esc(change(w.total, w.previous)) : ''}</p>
+      ${w.incomplete_count ? `<span class="chip bad">${w.incomplete_count} not complete yet</span>` : '<span class="chip ok">All entries complete</span>'}
+    </section>
+    ${w.registers.length ? w.registers.map(x => `<div class="label sg-label"><span>${esc(x.name)}</span><span class="num">${money(x.spent)}</span></div><div class="card wk-card" data-wk-register="${esc(x.id)}">
+      ${x.top.map(t => `<div class="item"><div class="m"><b>${esc(t.name)}</b></div><div class="e"><b class="num">${money(t.amount)}</b></div></div>`).join('')}
+      ${x.stock_used.length ? `<div class="item"><div class="m"><b>Stock used</b>${x.stock_used.map(s => `<span>${esc(s.substage)}: ${esc(name(s.item))} ${esc(s.quantity)} ${esc(s.unit)}</span>`).join('')}</div></div>` : ''}
+      ${x.no_labour.length ? `<div class="item"><div class="m"><span class="sg-warn">Stock used but no labour recorded: ${x.no_labour.map(esc).join(', ')}</span></div></div>` : ''}
+      ${x.owed.map(o => `<div class="item"><div class="m"><b>${esc(o.vendor)}</b><span>${esc(o.phase)} · still owed</span></div><div class="e"><b class="num">${money(o.outstanding)}</b></div></div>`).join('')}
+      ${x.incomplete.map(e => `<div class="item"><div class="m"><b>${esc(e.description || 'Entry')}</b><span class="sg-warn">${esc(Pages.fdate(e.date))} · no ${e.missing.map(m => m === 'voucher' ? 'voucher number' : m).join(', no ')}</span></div><div class="e"><b class="num">${money(e.amount)}</b></div></div>`).join('')}
+    </div>`).join('') : emptyInsight('Nothing this week', 'No entries, stock used or money owed for this week.')}`;
+  $('#app').innerHTML = insightShell({ title: 'Weekly report', sub: 'Monday to Sunday, from the computer', snap, content });
+  bindInsightShell(snap);
+  $('#wkPrev')?.addEventListener('click', () => go('weekly', { back: back + 1 }));
+  $('#wkNext')?.addEventListener('click', () => go('weekly', back - 1 ? { back: back - 1 } : {}));
+}
+
 async function Hisab() {
   const here = route;
   const body = route.from || route.to ? { from: route.from || '', to: route.to || '' } : {};
@@ -401,6 +517,25 @@ async function Udhaar() {
   bindInsightShell(snap);
 }
 
+// 2.9.x: send a supplier's hisaab, a page or a register as a PDF through the Android share menu (WhatsApp and others).
+// Amounts in the PDF are the figures on the screen; nothing is worked out again.
+const shareName = (s, ext) => (String(s || 'Hisaab').replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Hisaab') + ' ' + today() + '.' + ext;
+const plainMoney = n => 'Rs ' + Math.round(Number(n) || 0).toLocaleString('en-US');
+async function sendPdf(title, lines, text) {
+  try { await shareFile(linesPdf(title, lines), shareName(title, 'pdf'), 'application/pdf', { text, title }); }
+  catch (err) { toast(err.message || String(err), true); }
+}
+function pageLines(page, origin) {
+  const v = (x, unit) => x === null || x === undefined ? '-' : page.measure === 'qty' ? `${x} ${unit || ''}`.trim()
+    : page.measure === 'count' ? String(x) : page.measure === 'rate' ? `${plainMoney(x)}${unit ? ' per ' + unit : ''}` : plainMoney(x);
+  const tot = page.total || {};
+  return [page.title, [page.period, page.registers.join(', '), origin].filter(Boolean).join(' - '), '',
+    `${page.measure === 'rate' ? 'Average rate' : 'Total'}: ${v(tot.value, tot.unit)} (${tot.count || 0} ${page.stage_report ? 'stage lines' : 'entries'})`, '',
+    ...page.groups.map(g => `${g.label} | ${v(g.value, g.unit)} | ${g.count}`),
+    ...(page.entries.length ? ['', 'Date | Register | Description | Amount', ...page.entries.map(e => `${Pages.fdate(e.date)} | ${e.register} | ${e.description} | ${plainMoney(e.amount)}`)] : []),
+    ...(page.notes.length ? ['', ...page.notes] : [])];
+}
+
 async function PartyLedger() {
   const here = route;
   const detail = Boolean(route.party_key);
@@ -424,11 +559,19 @@ async function PartyLedger() {
       <p>${esc(d.party || 'Party')} · ${rows.length} transaction${rows.length === 1 ? '' : 's'}</p>
       <span class="chip ${d.verified ? 'ok' : 'bad'}">${d.verified ? 'Windows verified' : 'Needs review'}</span>
     </section>
+    ${rows.length ? '<button class="btn block" id="pShare">Send this hisaab (PDF, WhatsApp)</button>' : ''}
     <div class="card" style="padding:12px"><div class="qp-insight-period"><input id="pQ" type="search" placeholder="Search date, voucher, detail" aria-label="Search transactions"><select id="pKind" aria-label="Filter type"><option value="">All types</option>${[...new Set(rows.map(r => r.kind).filter(Boolean))].map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select></div></div>
     ${rows.length ? `<div class="card" id="pRows"></div>` : emptyInsight('No transactions for this party', 'The Windows ledger has no rows for this supplier yet.')}`;
   }
   $('#app').innerHTML = insightShell({ title: 'Party Ledger', sub: detail ? d.party || 'Supplier history' : 'Supplier-wise transaction history', snap, content });
   bindInsightShell(snap);
+  $('#pShare')?.addEventListener('click', () => {
+    const rows = d.rows || [], title = `${d.party || 'Party'} hisaab`;
+    sendPdf(title, [title, `From the computer's ledger, ${snap.generated_at ? 'as of ' + dmy(snap.generated_at.slice(0, 10)) : ''}`, '',
+      'Date | Reference | Detail | Type | Amount | Balance',
+      ...rows.map(r => `${r.date ? dmy(r.date) : '-'} | ${r.reference || '-'} | ${r.description || ''} | ${r.kind || ''} | ${plainMoney(r.amount)} | ${plainMoney(r.running)}`),
+      '', `Balance: ${plainMoney(d.closing)}`], `${title}: balance ${plainMoney(d.closing)} (${rows.length} transactions).`);
+  });
   if (!detail) {
     $$('#pList [data-party]').forEach(b => b.onclick = () => go('party', { party_key: b.dataset.party }));
     $('#pSearch')?.addEventListener('input', event => {
@@ -495,8 +638,8 @@ async function Ledger() {
   if (route !== registerRoute) return;
   if (v.ledger.type === 'plot' && !act.includes(registerRoute.id)) { await store.setMeta('active_ledgers', [...act.filter(x => x !== registerRoute.id).slice(-7), registerRoute.id]); setTimeout(() => syncNow(false), 0); }   // voucher numbers are reserved (on the next sync, started now) only for registers you actually use
   const t = v.totals, added = registerRoute.added || '';
-  const today = new Date(); today.setHours(0,0,0,0);
-  const start = new Date(today), end = new Date(today);
+  const midnight = new Date(); midnight.setHours(0,0,0,0);
+  const start = new Date(midnight), end = new Date(midnight);
   start.setDate(start.getDate() - ({today:0,yesterday:1,week:6}[added] ?? 0));
   end.setDate(end.getDate() + (added === 'yesterday' ? 0 : 1));
   const list = v.items.filter(row => {
@@ -527,12 +670,17 @@ async function Ledger() {
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
     </div>
     ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.filter(row => !needsReview(row)).reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
-    <div class="qp-ledger-actions">${v.ledger.type === 'plot' ? '<button class="btn" id="lAssistant">Books Assistant</button>' : ''}<button class="btn" id="lDocs">Supporting Documents</button><button class="btn" id="lExport">Export offline</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
+    <div class="qp-ledger-actions">${v.ledger.type === 'plot' ? '<button class="btn" id="lAssistant">Books Assistant</button><button class="btn" id="lStages">Stage Hisaab</button>' : ''}<button class="btn" id="lDocs">Supporting Documents</button><button class="btn" id="lExport">Export offline</button><button class="btn" id="lShare">Send (WhatsApp)</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
     ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</section></div>
     <div class="fab qp-register-fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>${mobileTabs('registers',route.id)}`;
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
-  $('#lDocs').onclick = () => openComputerFiles(v.ledger.id); $('#lAssistant')?.addEventListener('click', () => go('assistant', { id: v.ledger.id }));
+  $('#lDocs').onclick = () => openComputerFiles(v.ledger.id); $('#lAssistant')?.addEventListener('click', () => go('assistant', { id: v.ledger.id })); $('#lStages')?.addEventListener('click', () => go('stages', { plot: v.ledger.id }));
   const addedLabel = { today: 'Today added', yesterday: 'Yesterday added', week: 'Added in the last 7 days' }[added] || '';
+  $('#lShare').onclick = () => {
+    const label = [q.trim() ? `search "${q.trim()}"` : '', addedLabel].filter(Boolean).join(', ');
+    shareFile(offlinePdf(list, v.ledger.name, { generated: today(), filter: label }), shareName(v.ledger.name, 'pdf'), 'application/pdf',
+      { text: `${v.ledger.name}: ${list.length} entries`, title: v.ledger.name }).catch(err => toast(err.message || String(err), true));
+  };
   $('#lExport').onclick = () => openOfflineExport(list, v.ledger.name, [q.trim() ? `search "${q.trim()}"` : '', addedLabel].filter(Boolean).join(', '));
   $('#lReceipt').onclick = async event => {
     const button = event.currentTarget;
@@ -1288,6 +1436,7 @@ function pageValue(page, v, unit) {
   if (v === null || v === undefined) return '—';
   if (page.measure === 'qty') return pageNum.format(v) + (unit ? ' ' + unit : '');
   if (page.measure === 'count') return pageNum.format(v) + (v === 1 ? ' entry' : ' entries');
+  if (page.measure === 'rate') return money(v) + (unit ? ' per ' + unit : '');
   return money(v);
 }
 function pageHtml(page, origin) {
@@ -1299,9 +1448,10 @@ function pageHtml(page, origin) {
   const entries = page.entries.length ? `<details class="mp-entries" ${page.spec.group === 'none' ? 'open' : ''}><summary>Entries (${page.entries.length + page.more_entries})</summary><div class="card">${page.entries.map(e => `<div class="item"><div class="m"><b>${esc(e.description)}</b><span>${esc(Pages.fdate(e.date))} · ${esc(e.register)}${e.category ? ' · ' + esc(e.category) : ''}${e.phone ? ' · on phone' : ''}</span></div><div class="e"><b class="num">${money(e.amount)}</b>${e.unit ? `<span class="num">${esc(pageNum.format(e.qty) + ' ' + e.unit)}</span>` : ''}</div></div>`).join('')}</div></details>` : '';
   return `<article class="mp-page">
     <h2>${esc(page.title)}</h2><p class="small muted">${esc([page.period, page.registers.length > 2 ? page.registers.length + ' registers' : page.registers.join(', '), origin].filter(Boolean).join(' · '))}</p>
-    <section class="fb-kpis" aria-label="Summary"><div class="fb-kpi wide"><span>Total</span><b class="num">${esc(pageValue(page, tot.value, tot.unit))}</b><small>${tot.count || 0} ${page.stage_report ? 'stage lines' : tot.count === 1 ? 'entry' : 'entries'}</small></div>
+    <section class="fb-kpis" aria-label="Summary"><div class="fb-kpi wide"><span>${page.measure === 'rate' ? 'Average rate' : 'Total'}</span><b class="num">${esc(pageValue(page, tot.value, tot.unit))}</b><small>${tot.count || 0} ${page.stage_report ? 'stage lines' : tot.count === 1 ? 'entry' : 'entries'}</small></div>
+      ${page.measure === 'rate' && tot.qty ? `<div class="fb-kpi"><span>Bought</span><b class="num">${esc(pageNum.format(tot.qty))} ${esc(tot.unit || '')}</b><small class="num">for ${money(tot.amount || 0)}</small></div>` : ''}
       ${page.stage_report && page.measure === 'qty' ? `<div class="fb-kpi"><span>Cost of it</span><b class="num">${money(tot.amount || 0)}</b></div>` : ''}
-      ${big ? `<div class="fb-kpi"><span>Biggest</span><b>${esc(big.label)}</b><small class="num">${esc(pageValue(page, big.value, big.unit))}</small></div>` : ''}</section>
+      ${big ? `<div class="fb-kpi"><span>${page.measure === 'rate' ? 'Highest rate' : 'Biggest'}</span><b>${esc(big.label)}</b><small class="num">${esc(pageValue(page, big.value, big.unit))}</small></div>` : ''}</section>
     ${bars}${groups}${entries}
     ${page.notes.length ? `<ul class="mp-notes">${page.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
   </article>`;
@@ -1361,8 +1511,13 @@ async function MyPage() {
   if (route !== myRoute) return;
   $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="pgBack" aria-label="Back">${I.back}</button><h1>${esc(hit.spec.title)}</h1></div>
     <div class="page">${pageHtml(page, origin)}
+      <button class="btn block" id="pgShare">Send this page (PDF, WhatsApp)</button>
       ${myRoute.from === 'phone' ? '<button class="btn block danger" id="pgRemove">Remove this page</button>' : '<p class="small muted">Change or remove this page in My Pages on the computer.</p>'}</div>`;
   $('#pgBack').onclick = () => go('pages');
+  $('#pgShare').onclick = () => {
+    const tot = page.total || {};
+    sendPdf(page.title, pageLines(page, origin), `${page.title} (${page.period}): ${tot.value === null || tot.value === undefined ? '' : page.measure === 'amount' ? plainMoney(tot.value) : page.measure === 'rate' ? `average ${plainMoney(tot.value)}${tot.unit ? ' per ' + tot.unit : ''}` : `${tot.value}${tot.unit ? ' ' + tot.unit : ''}`}`);
+  };
   $('#pgRemove')?.addEventListener('click', async () => {
     if (!await confirmSheet('Remove this page?', `“${hit.spec.title}” leaves this phone. Your entries are not touched.`, 'Remove page', true)) return;
     await Pages.removePhonePage(store, hit.id); toast('Page removed'); go('pages');
@@ -1387,15 +1542,24 @@ async function Attention() {
     <span class="small muted">Receipt for ${esc(x.description || 'an entry')}${x.register ? ' · ' + esc(x.register) : ''}</span>${reason(x)}
     <div class="row-btns"><button class="btn sm primary" data-att-retry="${esc(x.id)}">Send again</button><button class="btn sm danger" data-att-remove="${esc(x.id)}">Remove from phone</button></div></div>`;
   const total = a.entries.length + a.edits.length + a.files.length;
+    const nv = await store.missingVouchers();
+  const vouchers = nv.items.length ? `<div class="label">No voucher number yet</div><div class="card" id="nvList">${nv.items.map(x => `<div class="item"><div class="m"><b>${esc(x.description || 'Entry')}</b><span>${esc(Pages.fdate(x.date))} · ${esc(x.register)} · ${money(x.amount)}</span></div><div class="e"><b>${x.voucher ? esc(x.voucher) : '<span class="small muted">none free</span>'}</b></div></div>`).join('')}
+      <div style="padding:10px 12px">${nv.short.length ? `<p class="small muted">Not enough numbers reserved for ${nv.short.map(esc).join(', ')}. Sync with the computer to get more.</p>` : ''}
+      ${nv.items.some(x => x.voucher) ? '<button class="btn primary block" id="nvOk">Give these numbers</button>' : ''}<p class="small muted">One number for each date, from the numbers the computer keeps for this phone. Entries made on the computer are numbered there (register menu › Entries without a voucher number).</p></div></div>` : '';
   $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="atBack" aria-label="Back">${I.back}</button><h1>Needs attention</h1></div>
     <div class="page att-page">
       ${total ? `<p class="small muted">The computer did not take these. Each one says why. Nothing here changes the computer's books until it is sent again.</p>` : '<p class="muted">Nothing needs attention. Everything on this phone has reached the computer or is waiting to sync.</p>'}
       ${a.files.length ? `<div class="label">Receipts</div><div class="card">${a.files.map(file).join('')}</div>` : ''}
       ${a.entries.length ? `<div class="label">Entries</div><div class="card">${a.entries.map(entry).join('')}</div>` : ''}
       ${a.edits.length ? `<div class="label">Proposed edits</div><div class="card">${a.edits.map(edit).join('')}</div>` : ''}
+      ${vouchers}
     </div>`;
   $('#atBack').onclick = () => go('home');
   const act = fn => async ev => { const b = ev.currentTarget; b.disabled = true; try { await fn(b); } catch (e) { toast(e.message || String(e), true); } if (route === myRoute) await Attention(); };
+  $('#nvOk')?.addEventListener('click', act(async () => {
+    const n = await store.assignMissingVouchers(nv.items.map(x => [x.id, x.voucher]));
+    toast(`${n} ${n === 1 ? 'entry' : 'entries'} numbered`); syncNow(false);
+  }));
   $$('[data-att-retry]').forEach(b => b.onclick = act(async b => { await store.retryFile(b.dataset.attRetry); toast('It will be sent on the next sync'); syncNow(false); }));
   $$('[data-att-remove]').forEach(b => b.onclick = act(async b => {
     if (!await confirmSheet('Remove this receipt from the phone?', 'It will not be sent to the computer. The entry stays.', 'Remove', true)) return;

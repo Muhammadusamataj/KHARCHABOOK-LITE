@@ -556,3 +556,28 @@ input[type=search]:focus-visible,.qp-insight-period input:focus-visible,.qp-insi
 .att-head b{color:var(--text);overflow-wrap:anywhere}
 .att-reason{margin:0;font-size:13px;color:var(--danger);overflow-wrap:anywhere}
 .att-inline{border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;background:var(--surface)}
+/* Stage Hisaab (phone, 2.9.x) */
+.qp-insight-grid .sg-tile { grid-column:1 / -1; }
+.sg-plots { display:flex; gap:6px; overflow-x:auto; margin-bottom:12px; }
+.sg-plots .chip { flex:none; border:0; font:inherit; font-size:13px; padding:6px 12px; }
+.sg-label { display:flex; justify-content:space-between; gap:8px; }
+.sg-item .m span { overflow-wrap:anywhere; }
+.sg-warn { color:var(--warn); }
+.sg-budget { padding:12px; }
+.sg-row { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.sg-row.small { font-size:13px; color:var(--text-2); }
+.sg-meter { height:8px; border-radius:4px; background:var(--accent-soft); margin:8px 0 6px; overflow:hidden; }
+.sg-meter i { display:block; height:100%; border-radius:4px; background:var(--accent); }
+.sg-meter i.near { background:var(--warn); }
+.sg-meter i.over { background:var(--danger); }
+.sg-rate { display:block; }
+.sg-rate > summary { display:flex; justify-content:space-between; gap:8px; list-style:none; cursor:pointer; }
+.sg-rate > summary::-webkit-details-marker { display:none; }
+.sg-rate-body { padding:8px 0 2px; display:grid; gap:4px; }
+.sg-rate-body b { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--text-2); margin-top:6px; }
+.sg-alerts { display:grid; gap:6px; width:100%; text-align:left; padding:12px; margin-bottom:12px; border:0; font:inherit; color:var(--text); border-left:4px solid var(--warn); }
+.sg-alert { font-size:13.5px; overflow-wrap:anywhere; }
+.sg-alert i { font-style:normal; font-weight:700; color:var(--warn); margin-right:4px; }
+.sg-alert.over i { color:var(--danger); }
+.wk-nav-row { display:flex; gap:8px; justify-content:space-between; margin-bottom:12px; }
+.wk-card .m span { overflow-wrap:anywhere; }
