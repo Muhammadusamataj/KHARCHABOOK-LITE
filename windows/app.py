@@ -396,7 +396,10 @@ def dashboard(c):
   if b['status'] in('unpaid','partial') and (b['outstanding'] or 0)>0:owed[b['party']]=owed.get(b['party'],0)+b['outstanding']
  real=[l for l in ledgers if not l.get('is_sample')]
  import budget_alerts
- return {'ledgers':ledgers,'recent':recent,'budget_alerts':budget_alerts.alerts(c),
+ try:phones=[{'id':d['id'],'name':d.get('name') or 'Phone','at':(d.get('attention') or {}).get('at'),'total':(d.get('attention') or {}).get('total',0),
+              'items':((d.get('attention') or {}).get('items') or [])[:6]} for d in SYNC.public_devices() if not d.get('revoked_at') and (d.get('attention') or {}).get('total')]
+ except Exception:phones=[]   # the Overview never fails because of the phone list
+ return {'ledgers':ledgers,'recent':recent,'budget_alerts':budget_alerts.alerts(c),'phone_attention':phones,
          'owed':{'total':sum(owed.values()),'parties':len(owed),'top':[{'name':k,'amount':v} for k,v in sorted(owed.items(),key=lambda kv:-kv[1])[:5]]},'monthly':[{'month':k,'total':bym.get(k,0)} for k in months],
          'samples':[{'id':l['id'],'name':l['name'],'kind':l['is_sample']} for l in ledgers if l.get('is_sample')],
          'totals':{'expenses':sum(l['expenses'] for l in ledgers),'entries':sum(l['count'] for l in ledgers),

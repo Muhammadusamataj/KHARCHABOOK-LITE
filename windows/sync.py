@@ -177,7 +177,7 @@ class Engine:
    if d['id']==did:return d
   return None
  def public_devices(self):
-  return [{k:d.get(k) for k in('id','name','created','last_seen','revoked_at','app_version','edit_register_entries')} for d in self.devices()]
+  return [{k:d.get(k) for k in('id','name','created','last_seen','revoked_at','app_version','edit_register_entries','attention')} for d in self.devices()]
  def _patch(self,did,**kv):
   def f(s):
    for d in (s.get('sync') or {}).get('devices') or []:
@@ -353,6 +353,7 @@ class Engine:
   if route=='apk_chunk':return self._apk_chunk(b)
   if route=='insights_snapshot':return self._insights_snapshot(b)
   if route=='pages_list':return self._pages_list()
+  if route=='phone_attention':return self._phone_attention(dev,b)
   if route=='sb_list':return self._shared_bill_list(b)
   if route=='sb_entry':return self._shared_bill_entry(b)
   if route=='sb_preview':return self._shared_bill_preview(b)
@@ -378,6 +379,22 @@ class Engine:
   raw=json.dumps(out,ensure_ascii=False,separators=(',',':')).encode()
   if len(raw)>MAX_INSIGHTS_BYTES:raise SyncError('snapshot_too_large',413,'The phone snapshot is too large; narrow the report on Windows first.')
   return out
+ def _phone_attention(self,dev,b):
+  # 2.9.x, additive: the phone tells this computer what is stuck on it (receipts and entries the computer did not take,
+  # proposed edits refused, entries without a voucher number), so the owner sees it here too. Kept with the phone's
+  # pairing in the settings, never in the books; each report replaces the last one. Old phones never send it.
+  items=[]
+  for x in (b.get('items') or [])[:60]:
+   if not isinstance(x,dict):continue
+   kind=str(x.get('kind') or '')
+   if kind not in('receipt','entry','edit','voucher'):continue
+   amount=x.get('amount')
+   items.append({'kind':kind,'description':str(x.get('description') or '')[:120],'date':str(x.get('date') or '')[:10],
+                 'register':str(x.get('register') or '')[:80],'reason':str(x.get('reason') or '')[:240],
+                 'amount':amount if isinstance(amount,int) and not isinstance(amount,bool) else None})
+  total=b.get('total');total=total if isinstance(total,int) and not isinstance(total,bool) and total>=0 else len(items)
+  with self.lock:self._patch(dev['id'],attention={'at':store.now(),'items':items,'total':max(total,len(items))})
+  return {'status':'ok'}
  def _pages_list(self):
   # My Pages (2.8.15): additive, authenticated, read-only. Old phones never call it; old Windows returns unknown_route.
   import pages
@@ -496,7 +513,7 @@ class Engine:
   return {'index':idx,'total':total,'size':size,'data':b64e(data)}
  def _hello(self):
   with self.connect() as c:db_id=(c.execute("SELECT value FROM app_meta WHERE key='db_id'").fetchone() or [''])[0]
-  return {'server_id':self.server_id(),'db_id':db_id,'epoch':self.epoch(),'protocol':PROTOCOL,'min_protocol':MIN_PROTOCOL,'rate_basis':True,'note':True,'receipts_any_entry':True,'app_version':self.version,'time':store.now()}
+  return {'server_id':self.server_id(),'db_id':db_id,'epoch':self.epoch(),'protocol':PROTOCOL,'min_protocol':MIN_PROTOCOL,'rate_basis':True,'note':True,'receipts_any_entry':True,'phone_attention':True,'app_version':self.version,'time':store.now()}
  def _pull(self,dev,b):
   known=b.get('ledgers') or {};want=b.get('reserve') or {};ask=[str(x) for x in (b.get('check') or [])][:2000]
   out=self._hello();out.update(ledgers=[],changed={},vouchers={},gone={})

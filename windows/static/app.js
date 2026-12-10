@@ -69,6 +69,20 @@ function parseQty(raw){
 }
 const qtyUnitFmt = (q, u) => qtyFmt(q).replace(/,/g, '') + (u ? ' ' + u : '');
 const qtyFmt = q => { q = Number(q || 1); return Number.isInteger(q) ? nf.format(q) : String(+q.toFixed(3)); };
+// Stuck on a phone (2.9.x): what each paired phone reported at its last sync as not reaching this computer.
+function phoneAttentionPanel(phones) {
+  if (!phones.length) return '';
+  const kind = {receipt: 'Receipt', entry: 'Entry', edit: 'Proposed edit', voucher: 'No voucher number'};
+  return `<section class="card qp-budget-alerts" aria-label="Stuck on a phone" id="phoneAttention">
+      <div class="qp-section-head"><h2>Stuck on a phone</h2><span class="qp-section-context">Reported at the phone's last sync</span></div>
+      ${phones.map(p => `<div class="list">${p.items.map(x => `<div class="row"><div class="main"><div class="t">${esc(x.description || kind[x.kind] || 'Item')}</div>
+        <div class="s">${esc(p.name)} · ${esc(kind[x.kind] || '')}${x.register ? ' · ' + esc(x.register) : ''}${x.reason ? ' · ' + esc(x.reason) : ''}</div></div>
+        <div class="end">${Number.isInteger(x.amount) ? `<div class="t money">${money(x.amount)}</div>` : ''}</div></div>`).join('')}</div>
+        ${p.total > p.items.length ? `<div class="qp-panel-footer"><span class="faint">${p.total - p.items.length} more on ${esc(p.name)}</span></div>` : ''}`).join('')}
+      <div class="qp-panel-footer"><span class="faint">Fix these on the phone: Home › Review › Needs attention.</span></div>
+    </section>`;
+}
+
 // Budget alerts (2.9.x): budgets at 80% or past 100%, from the budgets already set (Plot, phase, head). Read only.
 function budgetAlertsPanel(list) {
   if (!list.length) return '';
@@ -346,6 +360,7 @@ async function viewDashboard(){
       </div>
     </section>
     ${budgetAlertsPanel(d.budget_alerts || [])}
+    ${phoneAttentionPanel(d.phone_attention || [])}
     <button type="button" class="card qp-weekly-card ${new Date().getDay() === 0 ? 'ready' : ''}" data-go="weekly" id="weeklyCard"><b>${new Date().getDay() === 0 ? 'This week\'s report is ready' : 'Weekly report'}</b><span>Spending, stock used on stages and entries still missing a voucher or category · Monday to Sunday</span>${I.chevR}</button>
     <div class="qp-workspace-grid">
       <section class="card qp-registers-panel" aria-label="Spending by register">

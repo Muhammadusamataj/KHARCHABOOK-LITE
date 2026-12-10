@@ -49,12 +49,26 @@ const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; upd
 async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, stages: StageHisaab, weekly: WeeklyReport, assistant: Assistant, pages: MyPages, page: MyPage, attention: Attention }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
+// 2.9.x: after each sync, tell the computer what is stuck on this phone, so the owner sees it there too.
+// Only to a computer that asks for it (hello.phone_attention); each report replaces the last.
+async function reportAttention() {
+  if (!await store.meta('pc_phone_attention')) return;
+  const a = await store.attention(), nv = await store.missingVouchers();
+  const items = [
+    ...a.files.map(x => ({ kind: 'receipt', description: x.description || x.name, register: x.register, reason: x.error || x.status })),
+    ...a.entries.map(x => ({ kind: 'entry', description: x.description, date: x.date, amount: Number.isInteger(x.amount) ? x.amount : undefined, register: x.register, reason: x.error || x.status })),
+    ...a.edits.map(x => ({ kind: 'edit', description: x.description, date: x.date, amount: Number.isInteger(x.amount) ? x.amount : undefined, register: x.register, reason: x.error || x.status })),
+    ...nv.items.map(x => ({ kind: 'voucher', description: x.description, date: x.date, amount: Number.isInteger(x.amount) ? x.amount : undefined, register: x.register, reason: 'No voucher number yet' })),
+  ];
+  await engine.call('phone_attention', { items: items.slice(0, 60), total: items.length });
+}
 async function syncNow(manual) {
   const st = await engine.state(); if (!st.paired) { if (manual) toast('Pair this phone with the computer first.', true); return; }
   lastAuto = Date.now(); const p = engine.sync(); refreshBar(); const r = await p;
   if (manual) toast(r.ok ? 'Up to date with the computer' : r.error, !r.ok);
   const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'stages', 'weekly', 'pages', 'page', 'attention'];
   const canRender = () => views.includes(route.name) && !$('#layer').firstChild;
+  if (r.ok) reportAttention().catch(() => {});
   if (r.ok) refreshAllSnapshots(store, engine).then(() => { if (canRender()) render(); }).catch(() => {});
   if (r.ok) Pages.refreshPcPages(store, engine).then(() => { if (['pages', 'page'].includes(route.name) && !$('#layer').firstChild) render(); }).catch(() => {});
   if (canRender()) render(); else refreshBar();
