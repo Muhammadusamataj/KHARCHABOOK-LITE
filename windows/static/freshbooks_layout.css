@@ -168,3 +168,7 @@
 .wk-kpis small { color:var(--text-2); }
 .wk-reg h3 { margin:14px 0 6px; font-size:13px; color:var(--text-2); text-transform:uppercase; letter-spacing:.04em; }
 .wk-warn { margin:10px 0 0; padding:8px 10px; border-radius:8px; background:rgba(245,158,11,.14); }
+.mv-table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13.5px; }
+.mv-table th, .mv-table td { padding:6px 8px; border-bottom:1px solid var(--sep, rgba(0,0,0,.08)); text-align:left; vertical-align:top; }
+.mv-table .num { text-align:right; }
+.seg { display:flex; gap:16px; flex-wrap:wrap; margin:8px 0; }

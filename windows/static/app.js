@@ -2844,7 +2844,7 @@ document.addEventListener('click', async e => {
         ${grp('Project', [mi('project-file', I.book, 'Project File'), plot && mi('budget', I.table, 'Project Budget'), plot && mi('contractors', I.layers, 'Contractor Agreements'),
           mi('headbudget', I.layers, 'Head Budgets'), local && mi('project-report', I.doc, 'Project Report')])}
       </div><div class="tools-col">
-        ${grp('Check', [mi('attention', I.alert, 'Needs Attention'), mi('supplier-history', I.clock, 'Supplier History'), mi('hist', I.clock, 'Change History')])}
+        ${grp('Check', [mi('attention', I.alert, 'Needs Attention'), mi('novoucher', I.layers, 'Entries without a voucher number'), mi('supplier-history', I.clock, 'Supplier History'), mi('hist', I.clock, 'Change History')])}
         ${local ? grp('Money owed &amp; bank', [mi('payables', I.table, 'Payables'), mi('receivables', I.table, 'Receivables'), mi('credits', I.table, 'Credit Notes'),
           mi('cashbank', I.table, 'Cash &amp; Bank'), mi('bankrecon', I.table, 'Bank Reconciliation')]) : ''}
         ${local ? grp('Accounting reports', [mi('account-ledger', I.book, 'Account Ledger'), mi('party-ledger', I.book, 'Party Ledger'), mi('trial-balance', I.book, 'Trial Balance'),
@@ -2856,6 +2856,7 @@ document.addEventListener('click', async e => {
         if (k === 'payables') K.openPayables(L.id); if (k === 'receivables') K.openReceivables(L.id); if (k === 'credits') K.openCredits(L.id); if (k === 'cashbank') K.openCashBank(L.id); if (k === 'bankrecon') K.openBankRecon(L.id); if (k === 'account-ledger') K.openAccounting('account-ledger'); if (k === 'party-ledger') K.openAccounting('party-ledger'); if (k === 'trial-balance') K.openAccounting('trial-balance'); if (k === 'profit-loss') K.openAccounting('profit-loss'); if (k === 'balance-sheet') K.openAccounting('balance-sheet'); if (k === 'project-report') K.openAccounting('project-report', '', {ledger:L.id}); if (k === 'journal-correction') K.openAccounting('journal-correction', '', {ledger:L.id});
         if (k === 'edit') openRegister(L); if (k === 'report') go('report', L.id); if (k === 'x') exportXlsx(L.id); if (k === 'p') exportPdf(L.id);
          if (k === 'voucher') K.openVoucher({ledgerId: L.id}); if (k === 'import') K.openImport({ledgerId: L.id}); if (k === 'hist') go('history', L.id); if (k === 'attention') openNeedsAttention(L.id, a); if (k === 'budget') openPlotBudget(L.id); if (k === 'headbudget') openHeadBudgets(L.id); if (k === 'contractors') openContractorAgreements(L.id);
+        if (k === 'novoucher') K.openMissingVouchers(L.id);
         if (k === 'del') confirmDeleteRegister(L);
         if (k === 'bills'){ S.rep = {...(S.rep || {}), book: 'bills', period: (S.filters.from || S.filters.to) ? 'custom' : 'all', from: S.filters.from, to: S.filters.to}; go('report', L.id); }
         if (k === 'rcpt') K.exportReceipts(L.id, Object.fromEntries(Object.entries({from: S.filters.from, to: S.filters.to}).filter(([, v]) => v))); };

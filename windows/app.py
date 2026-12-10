@@ -941,6 +941,9 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:
     result=accounting.party_ledger(c,f) if p.endswith('party-ledger') else accounting.ledger(c,f)
    return self.send(200,result)
+  if p=='/api/missing-vouchers':   # entries without a voucher number, with the numbers they would get (2.9.x)
+   import missing_vouchers
+   with connection() as c:return self.send(200,missing_vouchers.preview(c,q.get('ledger',''),q.get('mode','by_date')))
   if p=='/api/construction-stock':
    if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
    with connection() as c:result=construction_stock.state(c,q.get('ledger',''))
@@ -1903,6 +1906,11 @@ class Handler(BaseHTTPRequestHandler):
     else:
      raise store.Invalid('Unknown accounting action.')
    return self.send(200,result)
+  if p=='/api/missing-vouchers/assign':
+   import missing_vouchers
+   data=self.body()
+   if not isinstance(data,dict):raise store.Invalid('Choose the entries again.')
+   with connection() as c:return self.send(200,missing_vouchers.assign(c,q.get('ledger',''),data.get('mode'),data.get('plan'),self.source()))
   if p in ('/api/construction-stock','/api/construction-stock/preview','/api/construction-stock/quote','/api/construction-stock/receipts'):
    if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
    data=self.body()

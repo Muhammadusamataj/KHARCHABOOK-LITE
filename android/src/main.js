@@ -128,6 +128,7 @@ async function Home() {
   const syncBar = await barHtml(), upd = await knownUpdate();
   // Budget alerts (2.9.x): from the computer's Stage Hisaab copy saved at the last sync; nothing is worked out here.
   const alerts = ((await readSnapshot(store, engine, 'stages')).data?.alerts) || [];
+  const noVoucher = (await store.missingVouchers()).items.length;
   if (route !== homeRoute) return;
   const hasEntries = ls.some(l => l.count || l.pending_count || l.attention);
   $('#app').innerHTML = `<div class="bar qp-mobile-topbar">
@@ -152,6 +153,7 @@ async function Home() {
       <button class="qp-mobile-feature-action" id="hOpenPrimary">Open register <span aria-hidden="true">→</span></button>
     </section>` : ''}
     ${alerts.length ? `<button type="button" class="card sg-alerts" id="hAlerts" data-go="stages"><b>Budget alert${alerts.length === 1 ? '' : 's'}</b>${alerts.slice(0, 3).map(a => `<span class="sg-alert ${a.level}"><i>${a.level === 'over' ? 'Over' : 'Near'} ${esc(String(Math.round(a.percent)))}%</i> ${esc(a.kind === 'project' ? 'Plot budget · ' + a.ledger : a.name + ' · ' + a.ledger)}</span>`).join('')}${alerts.length > 3 ? `<span class="small muted">${alerts.length - 3} more in Stage Hisaab</span>` : ''}</button>` : ''}
+    ${noVoucher ? `<button type="button" class="card sg-alerts nv-home" id="hNoVoucher" data-go="attention"><b>${noVoucher} ${noVoucher === 1 ? 'entry' : 'entries'} without a voucher number</b><span class="small muted">Give them numbers in one go</span></button>` : ''}
     ${pending ? `<div class="qp-mobile-pending"><strong>${pending} ${pending === 1 ? 'entry' : 'entries'} awaiting sync</strong><span>Saved locally; amounts will be confirmed after syncing with Windows.</span></div>` : ''}
     <div class="qp-mobile-section-title" id="qpHomeInsights"><div><span class="qp-mobile-kicker">WINDOWS HISAB</span><h3>Financial views</h3></div><span class="qp-mobile-count">READ ONLY</span></div>
     <div class="qp-insight-grid" id="qbInsightMenu">
@@ -1525,14 +1527,23 @@ async function Attention() {
     <span class="small muted">Receipt for ${esc(x.description || 'an entry')}${x.register ? ' · ' + esc(x.register) : ''}</span>${reason(x)}
     <div class="row-btns"><button class="btn sm primary" data-att-retry="${esc(x.id)}">Send again</button><button class="btn sm danger" data-att-remove="${esc(x.id)}">Remove from phone</button></div></div>`;
   const total = a.entries.length + a.edits.length + a.files.length;
+    const nv = await store.missingVouchers();
+  const vouchers = nv.items.length ? `<div class="label">No voucher number yet</div><div class="card" id="nvList">${nv.items.map(x => `<div class="item"><div class="m"><b>${esc(x.description || 'Entry')}</b><span>${esc(Pages.fdate(x.date))} · ${esc(x.register)} · ${money(x.amount)}</span></div><div class="e"><b>${x.voucher ? esc(x.voucher) : '<span class="small muted">none free</span>'}</b></div></div>`).join('')}
+      <div style="padding:10px 12px">${nv.short.length ? `<p class="small muted">Not enough numbers reserved for ${nv.short.map(esc).join(', ')}. Sync with the computer to get more.</p>` : ''}
+      ${nv.items.some(x => x.voucher) ? '<button class="btn primary block" id="nvOk">Give these numbers</button>' : ''}<p class="small muted">One number for each date, from the numbers the computer keeps for this phone. Entries made on the computer are numbered there (register menu › Entries without a voucher number).</p></div></div>` : '';
   $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="atBack" aria-label="Back">${I.back}</button><h1>Needs attention</h1></div>
     <div class="page att-page">
       ${total ? `<p class="small muted">The computer did not take these. Each one says why. Nothing here changes the computer's books until it is sent again.</p>` : '<p class="muted">Nothing needs attention. Everything on this phone has reached the computer or is waiting to sync.</p>'}
       ${a.files.length ? `<div class="label">Receipts</div><div class="card">${a.files.map(file).join('')}</div>` : ''}
       ${a.entries.length ? `<div class="label">Entries</div><div class="card">${a.entries.map(entry).join('')}</div>` : ''}
       ${a.edits.length ? `<div class="label">Proposed edits</div><div class="card">${a.edits.map(edit).join('')}</div>` : ''}
+      ${vouchers}
     </div>`;
   $('#atBack').onclick = () => go('home');
+  $('#nvOk')?.addEventListener('click', act(async () => {
+    const n = await store.assignMissingVouchers(nv.items.map(x => [x.id, x.voucher]));
+    toast(`${n} ${n === 1 ? 'entry' : 'entries'} numbered`); syncNow(false);
+  }));
   const act = fn => async ev => { const b = ev.currentTarget; b.disabled = true; try { await fn(b); } catch (e) { toast(e.message || String(e), true); } if (route === myRoute) await Attention(); };
   $$('[data-att-retry]').forEach(b => b.onclick = act(async b => { await store.retryFile(b.dataset.attRetry); toast('It will be sent on the next sync'); syncNow(false); }));
   $$('[data-att-remove]').forEach(b => b.onclick = act(async b => {

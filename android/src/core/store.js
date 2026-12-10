@@ -187,6 +187,29 @@ export class Store {
     return files.map(f => f.path);
   }
   /** 1.0.25: everything the sync bar counts as failed or needing review, each with its reason, for the Needs attention screen. */
+  /** 2.9.x: this phone's entries still without a voucher number, with the numbers they would get from the numbers the
+   *  computer reserved for this phone: one number for each date in a register (the owner's habit), oldest first. */
+  async missingVouchers() {
+    const names = Object.fromEntries((await this.db.query('SELECT id,name FROM ledgers', [])).map(l => [l.id, l.name]));
+    const rows = await this.db.query(`SELECT id,ledger_id,date,description,amount FROM local WHERE trim(coalesce(voucher,''))='' AND voucher_new IS NULL
+      AND status NOT IN ('discarded','deleted_pc','conflict','missing') ORDER BY ledger_id,date,created_at`, []);
+    const out = [], short = [];
+    for (const lid of [...new Set(rows.map(r => r.ledger_id))]) {
+      const free = await this.freeVouchers(lid), byDate = new Map();
+      for (const r of rows.filter(x => x.ledger_id === lid)) {
+        if (!byDate.has(r.date)) byDate.set(r.date, free.shift() || null);
+        out.push({ ...r, register: names[lid] || '', voucher: byDate.get(r.date) });
+      }
+      if (out.some(r => r.ledger_id === lid && !r.voucher)) short.push(names[lid] || '');
+    }
+    return { items: out, short };
+  }
+  /** Give the numbers missingVouchers() showed; entries that got no number (not enough reserved) are left as they are. */
+  async assignMissingVouchers(plan) {
+    let n = 0;
+    for (const [id, voucher] of plan) { if (voucher) { await this.assignVoucher(id, voucher); n++; } }
+    return n;
+  }
   async attention() {
     const names = Object.fromEntries((await this.db.query('SELECT id,name FROM ledgers', [])).map(l => [l.id, l.name]));
     const entries = (await this.db.query(`SELECT id,ledger_id,date,description,amount,direction,status,error FROM local WHERE status='failed' OR status IN ${ATTENTION} ORDER BY created_at DESC`, []))
