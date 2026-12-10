@@ -751,7 +751,7 @@ class RelayLedgerCommit(unittest.TestCase):
    sealed=e.app.sync.seal(device.key,{'op_id':oid,'kind':'receipt_chunk','blob':blob},b'kbrelay1|operation|'+ctx)
    result=relay_worker.consume_operation(e.app.SYNC,device.id,oid,json.dumps(sealed).encode())
    return e.app.sync.unseal(device.key,json.loads(result),b'kbrelay1|result|'+ctx)
-  self.assertEqual(send(other,0,original[:100])['status'],'conflict')
+  self.assertEqual(send(other,0,original[:100])['status'],'partial','2.8.16: another paired phone may also add a receipt; its chunks are staged apart')
   self.assertEqual(send(phone,0,original[:100])['status'],'partial')
   shutil.rmtree(e.app.WORK)
   e.app.WORK.mkdir()

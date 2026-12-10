@@ -187,7 +187,7 @@ class SafeModeReplaceEpoch(unittest.TestCase):
 
 class ReceiptChunkWithoutSyncTables(unittest.TestCase):
     """L4: a database without sync tables (restored or never synced) must answer a
-    receipt chunk with a clear refusal, not crash."""
+    receipt chunk without crashing. Since 2.8.16 a paired phone may add a receipt to a computer entry, so it is taken."""
 
     def setUp(self):
         import importlib
@@ -213,7 +213,7 @@ class ReceiptChunkWithoutSyncTables(unittest.TestCase):
                 'size': len(data), 'name': 'r.png', 'index': index, 'total': 1,
                 'data': base64.b64encode(data).decode()}
 
-    def test_relay_receipt_chunk_is_refused_not_crashed(self):
+    def test_relay_receipt_chunk_is_answered_not_crashed(self):
         import uuid
         sync = self.e.app.sync
         oid = uuid.uuid4().hex
@@ -222,12 +222,12 @@ class ReceiptChunkWithoutSyncTables(unittest.TestCase):
                            b'kbrelay1|operation|' + ctx)
         out = self.relay_worker.consume_operation(self.e.app.SYNC, self.phone.id, oid, json.dumps(sealed).encode())
         result = sync.unseal(self.phone.key, json.loads(out), b'kbrelay1|result|' + ctx)
-        self.assertEqual(result['status'], 'conflict', result)
+        self.assertEqual(result['status'], 'ok', result)
 
-    def test_direct_receipt_chunk_is_refused_not_crashed(self):
+    def test_direct_receipt_chunk_is_answered_not_crashed(self):
         st, r = self.phone.call('blob', self.blob())
         self.assertEqual(st, 200, r)
-        self.assertEqual(r['status'], 'conflict', r)
+        self.assertEqual(r['status'], 'ok', r)
 
 
 if __name__ == '__main__':
