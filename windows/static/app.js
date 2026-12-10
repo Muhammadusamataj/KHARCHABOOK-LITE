@@ -226,6 +226,7 @@ function paintSide(){
   const r = route();
   $('#sideRegisters').innerHTML = S.ledgers.map(l => `<button class="side-reg ${r.view==='ledger' && r.id===l.id ? 'active' : ''}" data-ledger="${esc(l.id)}" title="${esc(l.name)}"><span class="dot ${l.type}"></span><span class="nm">${esc(l.name)}</span>${l.is_sample ? '<span class="tag xs">Sample</span>' : ''}</button>`).join('') ||
     `<div class="faint" style="padding:4px 10px;font-size:12.5px">No registers yet</div>`;
+  if (K.paintPages) K.paintPages();   // My Pages (mypages.js)
 }
 
 async function render(){
@@ -2783,10 +2784,10 @@ document.addEventListener('click', async e => {
       const local = !K.info.remote, inLedger = route().view === 'ledger' && S.led;
       const m = openMenu(a, `<div class="mh">Create</div><button class="mi" data-n="add">${I.plus}Expense<span class="end"><span class="kbd">N</span></span></button>`
         + (inLedger ? `<button class="mi" data-n="voucher">${I.layers}Multi-line Voucher<span class="end"><span class="kbd">V</span></span></button>` : '')
-        + (local ? `<button class="mi" data-n="register">${I.book}Register</button><button class="mi" data-n="import">${I.upload}Import from Excel…</button>` : ''));
+        + (local ? `<button class="mi" data-n="register">${I.book}Register</button><button class="mi" data-n="page">${I.doc}Page (My Pages)</button><button class="mi" data-n="import">${I.upload}Import from Excel…</button>` : ''));
       m.classList.add('menu-new');
       m.onclick = ev => { const b = ev.target.closest('[data-n]'); if (!b) return; closeMenu();
-        ({add: () => openExpense(), voucher: () => K.openVoucher(), register: () => openRegister(), import: () => K.openImport({ledgerId: inLedger ? S.led.id : null})})[b.dataset.n](); };
+        ({add: () => openExpense(), voucher: () => K.openVoucher(), register: () => openRegister(), page: () => go('pages'), import: () => K.openImport({ledgerId: inLedger ? S.led.id : null})})[b.dataset.n](); };
     }
     else if (act === 'export-menu'){
       const m = openMenu(a, S.ledgers.map(l => `<div class="mh">${esc(l.name)}</div><button class="mi" data-x="${esc(l.id)}">${I.table}Excel (original format)</button><button class="mi" data-p="${esc(l.id)}">${I.pdf}PDF statement</button>`).join('<div class="sep"></div>'));
@@ -2915,6 +2916,7 @@ async function boot(){
   const summary = await summaryP;
   if (summary){ S.ledgers = summary.ledgers; paintSide(); } else { try { await loadLedgers(); } catch(e){} }
   render();
+  if (K.loadPages) K.loadPages();
   const ur = K.info.update_result;
   if (ur){ toast(ur.ok ? {text: `KharchaBook updated to ${ur.to}`, sub: 'Your data was backed up first', duration: 7000} : {text: `The update to ${ur.to} didn’t finish`, sub: `You’re still on ${K.info.version}. Your data is safe.`, err: true, duration: 10000});
     api('updates/ack', {method:'POST'}).catch(() => {}); }

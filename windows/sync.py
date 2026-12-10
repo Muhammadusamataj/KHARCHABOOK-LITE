@@ -352,6 +352,7 @@ class Engine:
   if route=='apk_manifest':return self._apk_manifest()
   if route=='apk_chunk':return self._apk_chunk(b)
   if route=='insights_snapshot':return self._insights_snapshot(b)
+  if route=='pages_list':return self._pages_list()
   if route=='sb_list':return self._shared_bill_list(b)
   if route=='sb_entry':return self._shared_bill_entry(b)
   if route=='sb_preview':return self._shared_bill_preview(b)
@@ -376,6 +377,13 @@ class Engine:
    out=insights_snapshot.build(c,view,b,self.version,self.server_id(),self.epoch(),PROTOCOL)
   raw=json.dumps(out,ensure_ascii=False,separators=(',',':')).encode()
   if len(raw)>MAX_INSIGHTS_BYTES:raise SyncError('snapshot_too_large',413,'The phone snapshot is too large; narrow the report on Windows first.')
+  return out
+ def _pages_list(self):
+  # My Pages (2.8.15): additive, authenticated, read-only. Old phones never call it; old Windows returns unknown_route.
+  import pages
+  with self.connect() as c:out=pages.for_phone(c)
+  raw=json.dumps(out,ensure_ascii=False,separators=(',',':')).encode()
+  if len(raw)>MAX_INSIGHTS_BYTES:raise SyncError('snapshot_too_large',413,'Too many saved pages for the phone; remove a few on Windows first.')
   return out
  def _sb_ledger(self,b):
   # Use the same register-id rule as desktop; imported books may carry non-uuid ids.

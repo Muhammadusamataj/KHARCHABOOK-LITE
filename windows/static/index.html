@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="/static/quiet_precision.css">
 <link rel="stylesheet" href="/static/freshbooks_style.css">
 <link rel="stylesheet" href="/static/freshbooks_layout.css">
+<link rel="stylesheet" href="/static/mypages.css">
 </head>
 <body>
 <div class="app">
@@ -24,6 +25,10 @@
     <button class="side-new" id="sideNew" type="button" data-action="new-menu" aria-haspopup="menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg><span>New</span></button>
     <button class="side-ask" id="askOpen" type="button" aria-label="Ask KharchaBook (Ctrl+K)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.6 3.6"/></svg><span>Ask</span><span class="kbd">Ctrl K</span></button>
     <nav class="side-nav" id="sideNav"></nav>
+    <div class="side-section side-pages" hidden>
+      <div class="side-label"><span>My Pages</span><button class="icon-btn sm" data-page-new title="Make a page" aria-label="Make a page"><svg viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></svg></button></div>
+      <div id="sidePages" class="side-registers"></div>
+    </div>
     <div class="side-section">
       <div class="side-label"><span>Registers</span><button class="icon-btn sm" data-action="new-register" title="New register" aria-label="New register"><svg viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></svg></button></div>
       <div id="sideRegisters" class="side-registers"></div>
@@ -43,6 +48,7 @@
 <script src="/static/assist.js"></script>
 <script src="/static/ask.js"></script>
 <script src="/static/tidy.js"></script>
+<script src="/static/mypages.js"></script>
 <script src="/static/money.js"></script>
 <script src="/static/attach.js"></script>
 <script src="/static/analysis.js"></script>

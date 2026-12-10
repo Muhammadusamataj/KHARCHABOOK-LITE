@@ -1,0 +1,66 @@
+/* My Pages (2.8.15): the maker, the page (summary cards, bar chart, tables) and the sidebar list. Tokens only. */
+.sidebar .side-page svg { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; opacity:.8; }
+.sidebar .side-page.faint { opacity:.7; }
+
+.mp-maker { display:flex; flex-direction:column; gap:10px; margin-bottom:16px; }
+.mp-maker label { font-size:13.5px; color:var(--text-2); }
+.mp-maker label b { color:var(--text); }
+.mp-ask { display:flex; gap:10px; align-items:flex-start; }
+.mp-ask textarea { flex:1; resize:vertical; min-height:44px; font-size:15px; }
+.mp-ask .btn { height:44px; white-space:nowrap; }
+.mp-examples { display:flex; flex-wrap:wrap; gap:6px; }
+.mp-examples .chip { height:28px; padding:0 11px; cursor:pointer; }
+
+.mp-work { display:flex; flex-direction:column; gap:12px; }
+.mp-editor { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 14px; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r); background:var(--surface); }
+.mp-field { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:var(--text-2); }
+.mp-field .input { height:34px; min-width:140px; font-weight:500; }
+.mp-dates { display:contents; }
+.mp-dates[hidden] { display:none; }
+.mp-check { display:inline-flex; align-items:center; gap:6px; height:34px; font-size:13px; color:var(--text-2); }
+.mp-save:empty { display:none; }
+.mp-save { display:flex; gap:8px; }
+
+.mp-page { padding:20px 22px; display:flex; flex-direction:column; gap:18px; }
+.mp-head h2 { margin:0; font-size:20px; font-weight:650; color:var(--text); }
+.mp-sub { margin-top:4px; font-size:13px; color:var(--text-2); }
+.mp-kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; }
+.mp-kpi { display:flex; flex-direction:column; gap:3px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--r); background:var(--surface-2); }
+.mp-kpi span { font-size:12px; font-weight:600; color:var(--text-2); text-transform:uppercase; letter-spacing:.04em; }
+.mp-kpi b { font-size:22px; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.mp-kpi small { font-size:12.5px; color:var(--text-3); }
+
+/* one series, one hue: the accent; values in text ink beside the bar */
+.mp-chart { margin:0; display:flex; flex-direction:column; gap:2px; }
+.mp-bar-row { display:grid; grid-template-columns:minmax(90px, 26%) 1fr minmax(90px, auto); align-items:center; gap:12px; padding:5px 6px; border-radius:var(--r-sm); }
+.mp-bar-row:hover { background:var(--fill-2); }
+.mp-bar-label { font-size:13px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mp-bar-label small { color:var(--text-3); }
+.mp-bar-track { height:14px; display:flex; align-items:center; }
+.mp-bar { display:block; height:12px; min-width:2px; border-radius:0 4px 4px 0; background:var(--accent); }
+.mp-bar-val { font-size:13px; color:var(--text-2); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.mp-chart figcaption { font-size:12.5px; color:var(--text-3); padding:4px 6px; }
+
+.mp-table .num, .mp-entries .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.mp-entries summary { cursor:pointer; font-weight:600; color:var(--text); padding:4px 0 10px; }
+.mp-notes { margin:0; padding:12px 16px 12px 30px; border-radius:var(--r); background:var(--fill-2); color:var(--text-2); font-size:13px; display:flex; flex-direction:column; gap:4px; }
+.mp-hint { margin:0; font-size:12.5px; color:var(--text-3); }
+
+@media (max-width: 860px) {
+  .mp-ask { flex-direction:column; align-items:stretch; }
+  .mp-page { padding:16px; }
+  .mp-bar-row { grid-template-columns:minmax(70px, 34%) 1fr auto; gap:8px; }
+  .mp-field .input { min-width:0; }
+}
+@media (forced-colors: active) { .mp-bar { background:CanvasText; } }
+@media print {
+  .sidebar, .tabbar, .page-head .actions, .mp-editor, .mp-save, .mp-maker { display:none !important; }
+  .mp-page { border:0; box-shadow:none; }
+}
+
+/* Sidebar: My Pages shows only once a page is saved (new pages start from + New > Page). Its list gives up room first,
+   so Registers keeps its space on a short window; both lists scroll inside themselves. */
+.sidebar .side-pages[hidden]{display:none}
+.sidebar .side-pages{flex:0 100 auto;max-height:26vh;min-height:0}
+.sidebar .side-pages + .side-section{flex:1 1 96px;margin-top:14px}
+.sidebar .side-section > .side-registers{flex:1 1 auto;min-height:0}

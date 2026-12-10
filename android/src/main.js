@@ -2,6 +2,8 @@ import { purchaseGross, reviewAmount } from './core/rate_basis.js';
 import { parseDescription, itemKey, typical } from './core/assist.js';
 import { extract as receiptSuggestions, rowsFromWords } from './core/receipt.js';
 import * as Saathi from './core/saathi.js';
+import * as Pages from './core/pages.js';
+import * as W from './core/saathi_words.js';
 // KharchaBook Lite for Android — screens. All data comes from the phone's own database (src/core/store.js).
 import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
 import { SyncEngine, SyncUnavailable, RELAY_RELEASE_ENABLED, syncMessage } from './core/sync.js';
@@ -44,16 +46,17 @@ function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(p
 function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
 const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; updateMoreOpen = false; render(); window.scrollTo(0, 0); };
-async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, assistant: Assistant }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
+async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, assistant: Assistant, pages: MyPages, page: MyPage }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
 async function syncNow(manual) {
   const st = await engine.state(); if (!st.paired) { if (manual) toast('Pair this phone with the computer first.', true); return; }
   lastAuto = Date.now(); const p = engine.sync(); refreshBar(); const r = await p;
   if (manual) toast(r.ok ? 'Up to date with the computer' : r.error, !r.ok);
-  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects'];
+  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'pages', 'page'];
   const canRender = () => views.includes(route.name) && !$('#layer').firstChild;
   if (r.ok) refreshAllSnapshots(store, engine).then(() => { if (canRender()) render(); }).catch(() => {});
+  if (r.ok) Pages.refreshPcPages(store, engine).then(() => { if (['pages', 'page'].includes(route.name) && !$('#layer').firstChild) render(); }).catch(() => {});
   if (canRender()) render(); else refreshBar();
 }
 const autoSync = () => { if (Date.now() - lastAuto > 20000) syncNow(false); };
@@ -153,6 +156,7 @@ async function Home() {
       <button class="qp-insight-tile" data-go="party"><span class="qp-insight-icon">◎</span><b>Party Ledger</b><span>Every supplier transaction</span></button>
       <button class="qp-insight-tile" data-go="projects"><span class="qp-insight-icon">▦</span><b>Project Summary</b><span>Project-wise spending</span></button>
     </div>
+    <button type="button" class="card assistant-entry mp-entry" data-go="pages" id="hPages"><b>My Pages</b><span>Pages you make from words: kharcha by month, category, stage · computer and phone · read only</span></button>
     <div class="qp-mobile-section-title" id="qpHomeRegisters"><div><span class="qp-mobile-kicker">YOUR REGISTERS</span><h3>All registers</h3></div><span class="qp-mobile-count">${ls.length}</span></div>
     ${ls.length ? groups.filter(g => g[1].length).map(([t, list]) => `<section class="qp-mobile-group"><div class="qp-mobile-group-label">${t}</div><div class="card qp-mobile-registers">${list.map(l => `<button class="item" data-l="${esc(l.id)}"><div class="m"><b>${esc(l.name)}</b><span>${l.count} entries on computer${l.pending_count ? ` · <b style="display:inline">${l.pending_count} not yet on computer</b>` : ''}${l.attention ? ` · ${l.attention} need review` : ''}</span></div>
       <div class="e"><b class="num">${money(l.total)}</b>${l.pending_count ? `<span class="num">${l.pending_net < 0 ? '−' : '+'} ${money(Math.abs(l.pending_net))} on phone</span>` : ''}</div></button>`).join('')}</div></section>`).join('')
@@ -1262,7 +1266,102 @@ async function offerUpdate(manifest, sig, getApk, say, online = false) {
 // sequence checks as a manual check. Nothing is downloaded or installed here.
 const rememberUpdate = rel => store.setMeta('update_available', rel ? { version: rel.version, version_code: rel.version_code, size: rel.size } : null);
 // Android's Back button (a named function so the screen tests can press it too).
-function androidBack() { if ($('#layer').firstChild) return closeSheet(); if (route.name === 'entry') return $('#eBack')?.click(); if (route.name === 'assistant') return go('ledger', { id: route.id }); if (route.name !== 'home') return go('home'); App.minimizeApp(); }
+// ---- My Pages (1.0.24): pages made from words, worked out from this phone's copy of the books (core/pages.js).
+// The computer's saved pages come with sync; stage pages show the computer's figures from the last sync.
+const PAGE_EXAMPLES = ['har mahine ka kharcha', 'is mahine ka kharcha category wise', 'pichle mahine ki entries', 'Spending by register this year'];
+let pageDraft = null;   // {spec, page, request}
+async function pageBooks() {
+  const ls = await store.ledgers(), rows = new Map();
+  for (const l of ls) rows.set(l.id, (await store.view(l.id)).items);
+  return { ledgers: ls.map(l => ({ id: l.id, name: l.name, type: l.type })), rowsFor: lid => rows.get(lid) || [] };
+}
+const pageNum = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+function pageValue(page, v, unit) {
+  if (v === null || v === undefined) return '—';
+  if (page.measure === 'qty') return pageNum.format(v) + (unit ? ' ' + unit : '');
+  if (page.measure === 'count') return pageNum.format(v) + (v === 1 ? ' entry' : ' entries');
+  return money(v);
+}
+function pageHtml(page, origin) {
+  const tot = page.total || {};
+  const big = page.groups.length > 1 ? page.groups.reduce((m, g) => (g.value || 0) > (m.value || 0) ? g : m) : null;
+  const max = Math.max(1, ...page.groups.map(g => g.value || 0));
+  const bars = page.spec.chart && page.groups.length ? `<div class="mp-chart" role="img" aria-label="Bar chart: ${esc(page.title)}">${page.groups.slice(0, 24).map(g => `<div class="mp-bar-row"><span class="mp-bar-label">${esc(g.label)}</span><span class="mp-bar-val num">${esc(pageValue(page, g.value, g.unit))}</span><span class="mp-bar-track"><span class="mp-bar" style="width:${Math.max(0.5, (g.value || 0) / max * 100).toFixed(1)}%"></span></span></div>`).join('')}</div>` : '';
+  const groups = page.groups.length && !page.spec.chart ? `<div class="card">${page.groups.map(g => `<div class="item"><div class="m"><b>${esc(g.label)}</b><span>${g.count} ${page.stage_report ? 'lines' : g.count === 1 ? 'entry' : 'entries'}${g.stage ? ' · ' + esc(g.stage) : ''}</span></div><div class="e"><b class="num">${esc(pageValue(page, g.value, g.unit))}</b>${page.stage_report && page.measure === 'qty' ? `<span class="num">${money(g.amount || 0)}</span>` : ''}</div></div>`).join('')}</div>` : '';
+  const entries = page.entries.length ? `<details class="mp-entries" ${page.spec.group === 'none' ? 'open' : ''}><summary>Entries (${page.entries.length + page.more_entries})</summary><div class="card">${page.entries.map(e => `<div class="item"><div class="m"><b>${esc(e.description)}</b><span>${esc(Pages.fdate(e.date))} · ${esc(e.register)}${e.category ? ' · ' + esc(e.category) : ''}${e.phone ? ' · on phone' : ''}</span></div><div class="e"><b class="num">${money(e.amount)}</b>${e.unit ? `<span class="num">${esc(pageNum.format(e.qty) + ' ' + e.unit)}</span>` : ''}</div></div>`).join('')}</div></details>` : '';
+  return `<article class="mp-page">
+    <h2>${esc(page.title)}</h2><p class="small muted">${esc([page.period, page.registers.length > 2 ? page.registers.length + ' registers' : page.registers.join(', '), origin].filter(Boolean).join(' · '))}</p>
+    <section class="fb-kpis" aria-label="Summary"><div class="fb-kpi wide"><span>Total</span><b class="num">${esc(pageValue(page, tot.value, tot.unit))}</b><small>${tot.count || 0} ${page.stage_report ? 'stage lines' : tot.count === 1 ? 'entry' : 'entries'}</small></div>
+      ${page.stage_report && page.measure === 'qty' ? `<div class="fb-kpi"><span>Cost of it</span><b class="num">${money(tot.amount || 0)}</b></div>` : ''}
+      ${big ? `<div class="fb-kpi"><span>Biggest</span><b>${esc(big.label)}</b><small class="num">${esc(pageValue(page, big.value, big.unit))}</small></div>` : ''}</section>
+    ${bars}${groups}${entries}
+    ${page.notes.length ? `<ul class="mp-notes">${page.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+  </article>`;
+}
+async function MyPages() {
+  const myRoute = route;
+  const [mine, pc] = await Promise.all([Pages.phonePages(store), Pages.pcPages(store)]);
+  if (route !== myRoute) return;
+  const item = (p, from) => `<button class="item" data-page="${esc(p.id)}" data-from="${from}"><div class="m"><b>${esc(p.spec.title)}</b><span>${from === 'pc' ? (p.spec.source === 'stages' ? 'Computer figures' : 'Made on the computer') : 'Made on this phone'}</span></div><span class="e" aria-hidden="true">›</span></button>`;
+  $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="pgBack" aria-label="Back">${I.back}</button><h1>My Pages</h1></div>
+    <div class="page mp-list">
+      <form class="card mp-maker" id="pgForm"><label for="pgText"><b>What do you want to see?</b> <span class="small muted">Roman Urdu or English · works offline · never changes an entry</span></label>
+        <textarea class="input" id="pgText" rows="2" maxlength="500" placeholder="e.g. har mahine ka kharcha">${esc(pageDraft?.request || '')}</textarea>
+        <div class="mp-examples">${PAGE_EXAMPLES.map(x => `<button type="button" class="chip" data-example="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+        <button class="btn primary block" type="submit">Make page</button></form>
+      ${pageDraft ? `<div class="row-btns"><button class="btn" id="pgDrop">Close</button><button class="btn primary" id="pgSave">Save on this phone</button></div>${pageHtml(pageDraft.page, 'made by the app rules')}` : ''}
+      ${pc.pages.length ? `<div class="label">From the computer${pc.fetched_at ? ' · ' + esc(Pages.fdate(pc.fetched_at.slice(0, 10))) : ''}</div><div class="card">${pc.pages.map(p => item(p, 'pc')).join('')}</div>` : ''}
+      ${mine.length ? `<div class="label">On this phone</div><div class="card">${mine.map(p => item(p, 'phone')).join('')}</div>` : ''}
+      ${!pc.pages.length && !mine.length && !pageDraft ? `<p class="small muted">Pages saved in My Pages on the computer come here when the phone syncs.${pc.old_windows ? ' Update KharchaBook on the computer (2.8.15 or later) for that.' : ''}</p>` : ''}
+    </div>`;
+  $('#pgBack').onclick = () => { pageDraft = null; go('home'); };
+  const make = async text => {
+    text = String(text || '').trim(); if (!text) return;
+    const books = await pageBooks();
+    const known = Pages.knownFrom(books.ledgers, books.rowsFor, []);
+    const doIt = () => { const spec = Pages.fromWords(text, today(), known); return { spec, page: Pages.compute(spec, books.ledgers, books.rowsFor, today(), null) }; };
+    const w = W.languageOf(text);
+    pageDraft = { ...(w ? W.speaking(w, doIt) : doIt()), request: text };
+    if (route === myRoute) await MyPages();
+    document.querySelector('.mp-page')?.scrollIntoView({ block: 'start' });
+  };
+  $('#pgForm').onsubmit = e => { e.preventDefault(); make($('#pgText').value).catch(err => toast(err.message || String(err), true)); };
+  $('#pgText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#pgForm').requestSubmit(); } };
+  $$('[data-example]').forEach(b => b.onclick = () => { $('#pgText').value = b.dataset.example; $('#pgForm').requestSubmit(); });
+  $('#pgDrop')?.addEventListener('click', () => { pageDraft = null; MyPages(); });
+  $('#pgSave')?.addEventListener('click', async () => {
+    try { const saved = await Pages.savePhonePage(store, pageDraft.spec); pageDraft = null; toast('Saved on this phone'); go('page', { id: saved.id, from: 'phone' }); }
+    catch (err) { toast(err.message || String(err), true); }
+  });
+  $$('[data-page]').forEach(b => b.onclick = () => go('page', { id: b.dataset.page, from: b.dataset.from }));
+}
+async function MyPage() {
+  const myRoute = route;
+  const list = route.from === 'pc' ? (await Pages.pcPages(store)).pages : await Pages.phonePages(store);
+  const hit = list.find(p => p.id === myRoute.id);
+  if (route !== myRoute) return;
+  if (!hit) return go('pages');
+  let page, origin;
+  if (hit.spec.source === 'stages') {
+    page = hit.snapshot || Pages.compute(hit.spec, [], () => [], today(), null);
+    origin = hit.snapshot ? `computer figures from ${Pages.fdate(String(hit.snapshot.computed_at || '').slice(0, 10) || today())}` : '';
+  } else {
+    const books = await pageBooks();
+    page = Pages.compute(hit.spec, books.ledgers, books.rowsFor, today(), null);
+    origin = 'worked out on this phone, with entries not yet synced';
+  }
+  if (route !== myRoute) return;
+  $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="pgBack" aria-label="Back">${I.back}</button><h1>${esc(hit.spec.title)}</h1></div>
+    <div class="page">${pageHtml(page, origin)}
+      ${myRoute.from === 'phone' ? '<button class="btn block danger" id="pgRemove">Remove this page</button>' : '<p class="small muted">Change or remove this page in My Pages on the computer.</p>'}</div>`;
+  $('#pgBack').onclick = () => go('pages');
+  $('#pgRemove')?.addEventListener('click', async () => {
+    if (!await confirmSheet('Remove this page?', `“${hit.spec.title}” leaves this phone. Your entries are not touched.`, 'Remove page', true)) return;
+    await Pages.removePhonePage(store, hit.id); toast('Page removed'); go('pages');
+  });
+}
+
+function androidBack() { if ($('#layer').firstChild) return closeSheet(); if (route.name === 'entry') return $('#eBack')?.click(); if (route.name === 'assistant') return go('ledger', { id: route.id }); if (route.name === 'page') return go('pages'); if (route.name !== 'home') return go('home'); App.minimizeApp(); }
 async function knownUpdate() {
   const u = await store.meta('update_available', null);
   return u && Number(u.version_code) > Number(info.build || 0) ? u : null;   // already installed -> nothing to show
@@ -1291,7 +1390,7 @@ async function autoUpdateCheck(now = false) {
     engine = new SyncEngine({ discover: discoverLan, store, http, files, appVersion: info.version, deviceName: 'Android phone', onChange: refreshBar });
     // USB acceptance harness only. Enabled by the debug test package after an explicit
     // session flag; normal launches (including release builds) never create this object.
-    if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml, back: androidBack, readReceiptText, receiptSuggestions, rowsFromWords, saathi: Saathi, cleanLine };
+    if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml, back: androidBack, readReceiptText, receiptSuggestions, rowsFromWords, saathi: Saathi, cleanLine, pages: Pages };
     window.addEventListener('error', e => toast(e.message || 'Something went wrong', true));
     App.addListener('resume', () => { autoSync(); autoUpdateCheck(); }); App.addListener('backButton', androidBack);
     setInterval(() => { if (!document.hidden) autoSync(); }, 60000);

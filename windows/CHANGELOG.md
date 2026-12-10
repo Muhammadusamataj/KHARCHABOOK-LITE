@@ -1,3 +1,13 @@
+## 2.8.15 (sequence 75) - My Pages: write what you want to see, get a page from your books
+
+- **My Pages** (**+ New** › Page; saved pages are listed in the sidebar): write what you want to see in Roman Urdu or English, for example "cement ka stage-wise hisaab", "is mahine ka kharcha category wise", "Baber ko kitne diye har mahine" or "bijli bill har mahine". The app makes a page with the total, a bar chart, a table and the entries behind it.
+- Change a page without typing again: period, group by (category, item, stage, month, week, day, person, register), amount / quantity / number of entries, registers, chart and entries.
+- **Save** a page and it stays under My Pages in the sidebar. It is worked out again from the books every time it opens, so it is always up to date. Rename, reorder or remove it at any time.
+- Stage pages come from Construction Stock: what was used and spent on each stage, with labour, stock and transport columns, and the quantity of a material on each stage.
+- With the Books Assistant's AI turned on (Claude, Gemini or your own AI server), harder requests are understood better. Only your request and the names of categories and stages are sent; never entries, amounts, registers or names of people. Without the AI the app's own rules make the page.
+- Read only: making, saving or removing a page never changes an entry. Saved pages also appear on the phone (Android 1.0.24).
+- No change to entries, accounts or the data format (14).
+
 ## 2.8.14 (sequence 74) - A new look: dark sidebar, + New, summary cards, status pills and a full-page entry form
 
 - **Sidebar**: dark green, with a big **+ New** button at the top. It opens one menu to start an Expense, a Multi-line Voucher (inside a register), a Register or an Excel import.
