@@ -33,7 +33,7 @@ async function openMissingVouchers(lid, mode = 'by_date'){
     try {
       const out = await api(`/api/missing-vouchers/assign?ledger=${encodeURIComponent(lid)}`, {method: 'POST',
         body: JSON.stringify({mode: p.mode, plan: p.items.map(r => [r.id, r.voucher])})});
-      closeSheet(); toast(`${out.saved} ${out.saved === 1 ? 'entry' : 'entries'} numbered (${out.vouchers} voucher${out.vouchers === 1 ? '' : 's'})`);
+      closeSheet(); toast({text: `${out.saved} ${out.saved === 1 ? 'entry' : 'entries'} numbered (${out.vouchers} voucher${out.vouchers === 1 ? '' : 's'})`});
       K.invalidate(lid); K.refreshView({});
     } catch (e) { ok.disabled = false; toast({text: e.message, err: true}); }
   };

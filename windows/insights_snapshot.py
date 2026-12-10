@@ -232,7 +232,7 @@ def stages(conn):
         stock = [{k: s.get(k) for k in ('item', 'unit', 'specification', 'available', 'reserved', 'free')}
                  for s in st['stock'] if str(s.get('available')) not in ('0', '0.000', '')]
         cur = st.get('current_stage') or {}
-        budget = project_file.budget(conn, register['id'])
+        budget = project_file.budget(conn, register['id'], heads=False)
         plots.append({
             'id': register['id'], 'name': register['name'],
             'current_stage': {'stage': cur.get('stage'), 'substage': cur.get('substage')} if cur.get('stage') else None,

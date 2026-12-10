@@ -21,6 +21,8 @@ def _item(register, kind, name, budget, spent):
 
 
 def alerts(c):
+    import sqlite3
+
     import project_file
     import store
 
@@ -30,13 +32,17 @@ def alerts(c):
         if register.get('is_sample'):
             continue
         if register['type'] == 'plot':
-            plan = project_file.budget(c, register['id'])
+            plan = project_file.budget(c, register['id'], heads=False)
             out.append(_item(register, 'project', 'Plot budget', plan['target'], plan['actual']))
             for line in plan['items']:
                 out.append(_item(register, 'phase', line['phase'], line['budget'], line['actual']))
+        # Head budgets are rare; the head report files new entries under their accounts (a write), so it runs only
+        # where a head budget is set, and a busy database never stops the Overview from opening.
+        if not project_file.head_budgets(c, register['id']):
+            continue
         try:
             heads = project_file.head_budget_report(c, register['id'])
-        except store.Invalid:
+        except (store.Invalid, sqlite3.OperationalError):
             continue
         for line in heads.get('items') or []:
             out.append(_item(register, 'head', line['name'], line['budget'], line['spent']))

@@ -69,7 +69,8 @@ async function syncNow(manual) {
   const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'stages', 'weekly', 'pages', 'page', 'attention'];
   const canRender = () => views.includes(route.name) && !$('#layer').firstChild;
   if (r.ok) reportAttention().catch(() => {});
-  if (r.ok) refreshAllSnapshots(store, engine).then(() => { if (canRender()) render(); }).catch(() => {});
+  // Settings shows no snapshot, and re-drawing it would wipe an answer on screen (Check the computer, update state).
+  if (r.ok) refreshAllSnapshots(store, engine).then(() => { if (canRender() && route.name !== 'settings') render(); }).catch(() => {});
   if (r.ok) Pages.refreshPcPages(store, engine).then(() => { if (['pages', 'page'].includes(route.name) && !$('#layer').firstChild) render(); }).catch(() => {});
   if (canRender()) render(); else refreshBar();
 }
@@ -637,8 +638,8 @@ async function Ledger() {
   if (route !== registerRoute) return;
   if (v.ledger.type === 'plot' && !act.includes(registerRoute.id)) { await store.setMeta('active_ledgers', [...act.filter(x => x !== registerRoute.id).slice(-7), registerRoute.id]); setTimeout(() => syncNow(false), 0); }   // voucher numbers are reserved (on the next sync, started now) only for registers you actually use
   const t = v.totals, added = registerRoute.added || '';
-  const today = new Date(); today.setHours(0,0,0,0);
-  const start = new Date(today), end = new Date(today);
+  const midnight = new Date(); midnight.setHours(0,0,0,0);
+  const start = new Date(midnight), end = new Date(midnight);
   start.setDate(start.getDate() - ({today:0,yesterday:1,week:6}[added] ?? 0));
   end.setDate(end.getDate() + (added === 'yesterday' ? 0 : 1));
   const list = v.items.filter(row => {
@@ -1515,7 +1516,7 @@ async function MyPage() {
   $('#pgBack').onclick = () => go('pages');
   $('#pgShare').onclick = () => {
     const tot = page.total || {};
-    sendPdf(page.title, pageLines(page, origin), `${page.title} (${page.period}): ${tot.value === null || tot.value === undefined ? '' : page.measure === 'amount' ? plainMoney(tot.value) : tot.value}`);
+    sendPdf(page.title, pageLines(page, origin), `${page.title} (${page.period}): ${tot.value === null || tot.value === undefined ? '' : page.measure === 'amount' ? plainMoney(tot.value) : page.measure === 'rate' ? `average ${plainMoney(tot.value)}${tot.unit ? ' per ' + tot.unit : ''}` : `${tot.value}${tot.unit ? ' ' + tot.unit : ''}`}`);
   };
   $('#pgRemove')?.addEventListener('click', async () => {
     if (!await confirmSheet('Remove this page?', `“${hit.spec.title}” leaves this phone. Your entries are not touched.`, 'Remove page', true)) return;
@@ -1554,11 +1555,11 @@ async function Attention() {
       ${vouchers}
     </div>`;
   $('#atBack').onclick = () => go('home');
+  const act = fn => async ev => { const b = ev.currentTarget; b.disabled = true; try { await fn(b); } catch (e) { toast(e.message || String(e), true); } if (route === myRoute) await Attention(); };
   $('#nvOk')?.addEventListener('click', act(async () => {
     const n = await store.assignMissingVouchers(nv.items.map(x => [x.id, x.voucher]));
     toast(`${n} ${n === 1 ? 'entry' : 'entries'} numbered`); syncNow(false);
   }));
-  const act = fn => async ev => { const b = ev.currentTarget; b.disabled = true; try { await fn(b); } catch (e) { toast(e.message || String(e), true); } if (route === myRoute) await Attention(); };
   $$('[data-att-retry]').forEach(b => b.onclick = act(async b => { await store.retryFile(b.dataset.attRetry); toast('It will be sent on the next sync'); syncNow(false); }));
   $$('[data-att-remove]').forEach(b => b.onclick = act(async b => {
     if (!await confirmSheet('Remove this receipt from the phone?', 'It will not be sent to the computer. The entry stays.', 'Remove', true)) return;

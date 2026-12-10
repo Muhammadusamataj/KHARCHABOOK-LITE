@@ -43,6 +43,25 @@ class SiteTools(unittest.TestCase):
         self.assertEqual(alerts[0]['ledger'], 'Tools Plot')
         self.assertEqual(self.history(), before, 'reading alerts writes nothing')
 
+    def test_overview_writes_nothing_to_the_books(self):
+        # The Overview is read while saves run; a write inside it failed as 'database is locked' (found by the e2e suite).
+        add(self.e, self.plot, 'Cement', 62500, category='Miscellaneous')
+        add(self.e, self.home, 'School fee', 46500, category='Education')
+        db = self.e.home / 'kharchabook.sqlite3'
+        with sqlite3.connect(db) as c:   # a head the accounts have not seen yet (as after an import or a phone sync)
+            c.execute("UPDATE expenses SET category='Shuttering hire' WHERE ledger_id=?", (self.plot,))
+        count = lambda: sqlite3.connect(db).execute('SELECT (SELECT COUNT(*) FROM account_mappings), (SELECT COUNT(*) FROM history)').fetchone()
+        before = count()
+        self.assertEqual(self.e.get('/api/dashboard')[0], 200)
+        self.assertEqual(count(), before)
+        import budget_alerts, insights_snapshot, store
+        c = store.connect(str(db))
+        try:
+            budget_alerts.alerts(c); insights_snapshot.stages(c)
+            self.assertEqual(c.total_changes, 0, 'budget alerts and the Stage Hisaab snapshot only read')
+        finally:
+            c.rollback(); c.close()
+
     # ---- weekly report
     def test_weekly_report_covers_monday_to_sunday_with_incomplete_entries(self):
         import weekly_report

@@ -619,6 +619,53 @@ await t('Stage Hisaab: each stage cost, material on site and budget from the com
   await page.click('#lStages'); await page.waitForSelector('#iRefresh'); assert.match(await text(), /Raft/);
   await page.click('#iBack'); await page.waitForSelector('#hSet');
 });
+await t('2.9.x: weekly report from the computer, budget alert on Home, and Send (WhatsApp) makes a PDF', async () => {
+  const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();   // local date, not UTC
+  await pc('POST', '/api/expenses', { ledger_id: plot, date: monday, description: 'Weekly test bricks', amount: 12345, category: 'Material' });
+  const set = await pc('PUT', '/api/plot-budget?ledger=' + plot, { phase: 'Material', budget: 1000 });
+  assert.ok(set.items, JSON.stringify(set).slice(0, 200));
+  await page.click('#syncBtn'); await upToDate();
+  // the snapshots refresh after a sync; open each once so the saved copy is current
+  await page.click('#hWeekly'); await page.waitForSelector('#iRefresh'); await page.click('#iRefresh');
+  await page.waitForFunction(() => /12,345/.test(document.querySelector('#app')?.innerText || ''), null, { timeout: 20000 });   // Plot entries get a voucher by themselves, so the spend is what shows await settle();
+  assert.match(await text(), /Weekly report[\s\S]*Sample Plot 883[\s\S]*Weekly test bricks[\s\S]*12,345/i);
+  await captureBoth('weekly-report');
+  await page.setViewportSize({ width: 320, height: 700 }); await settle();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'nothing runs off a 320 px screen');
+  await page.setViewportSize({ width: 392, height: 850 });
+  await page.click('#wkPrev'); await page.waitForSelector('#wkNext'); await page.click('#wkNext'); await page.waitForSelector('#wkPrev');
+  await page.click('#iBack'); await page.waitForSelector('#hSet');
+  await page.click('#hStages'); await page.waitForSelector('#iRefresh'); await page.click('#iRefresh'); await settle();
+  await page.click('#iBack'); await page.waitForSelector('#hAlerts');
+  assert.match(await text('#hAlerts'), /Budget alert[\s\S]*Over \d+%[\s\S]*Material · Sample Plot 883/);
+  await page.click('#hAlerts'); await page.waitForSelector('#sgHeads');
+  await page.click('#iBack'); await page.waitForSelector('#hSet');
+  // Send (WhatsApp): the register list as a PDF through the share menu
+  await page.evaluate(() => { window.__kbShared = []; });
+  await page.locator('[data-l]').filter({ hasText: 'Sample Plot 883' }).click(); await page.waitForSelector('#lShare');
+  await page.click('#lShare');
+  await page.waitForFunction(() => (window.__kbShared || []).length === 1);
+  const shared = await page.evaluate(() => window.__kbShared[0]);
+  assert.equal(shared.mime, 'application/pdf');
+  assert.equal(shared.head, '%PDF-1.4');
+  assert.match(shared.name, /^Sample Plot 883 \d{4}-\d{2}-\d{2}\.pdf$/);
+  assert.ok(shared.size > 500);
+  await page.click('#lBack'); await page.waitForSelector('#hSet');
+  // a rate page from the computer: monthly average rate per unit, and it goes out as a PDF the same way
+  const prev = await pc('POST', '/api/pages/preview', { text: 'cement ka rate mahine-wise', ledger: plot });
+  assert.equal(prev.spec.measure, 'rate');
+  const rate = await pc('POST', '/api/pages/save', { spec: prev.spec });
+  await page.click('#syncBtn'); await upToDate();
+  await page.click('#hPages'); await page.waitForSelector('#pgText');
+  await page.waitForSelector(`[data-page="${rate.id}"]`, { timeout: 20000 }); await page.click(`[data-page="${rate.id}"]`); await page.waitForSelector('.mp-page');
+  assert.match(await text(), /Average rate[\s\S]*Rs [\d,.]+ per bag/i);
+  await page.click('#pgShare');
+  await page.waitForFunction(() => (window.__kbShared || []).length === 2);
+  const pdf = await page.evaluate(() => window.__kbShared[1]);
+  assert.equal(pdf.head, '%PDF-1.4'); assert.match(pdf.text, /per bag/);
+  await page.click('#pgBack'); await page.waitForSelector('#pgText');
+  await page.evaluate(() => window.__kbTest.go('home')); await page.waitForSelector('#hSet');
+});
 await t('no horizontal overflow on any main screen at phone width', async () => {
   for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
 });
