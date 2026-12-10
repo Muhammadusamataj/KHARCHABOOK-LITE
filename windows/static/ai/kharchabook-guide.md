@@ -1,18 +1,18 @@
-# KharchaBook Lite guide for the AI
+# Diwan-e-Hisaab guide for the AI
 
-The AI reads this guide. For each question KharchaBook picks the closest sections and gives them to the AI.
+The AI reads this guide. For each question Diwan-e-Hisaab picks the closest sections and gives them to the AI.
 Rules for writing it:
 - Write only what the app really does, using the names on its screens.
 - Each section starts with `## Title`, then a `Keywords:` line (English and Roman Urdu words people type), then plain text.
 - Keep a section under about 120 words.
 - The owner can add their own notes in "AI notes.txt" in the data folder (Settings › AI assistant › Your notes for the AI). The AI reads those notes too.
 
-## What KharchaBook is
+## What Diwan-e-Hisaab is
 Keywords: kharchabook, app, kya hai, what is, about, offline, purpose, kaam
-KharchaBook Lite records the spending for building a house in Pakistan.
+Diwan-e-Hisaab records the spending for building a house in Pakistan.
 - It works offline on this PC, and this PC keeps the main copy of the books.
 - Each project or plot has its own register. Each expense goes under a head (category), and the money comes out of the "Paid from" account (cash or a bank).
-- KharchaBook posts the accounting entries by itself and keeps every change in History.
+- Diwan-e-Hisaab posts the accounting entries by itself and keeps every change in History.
 - The AI can explain things, but it never saves or changes an entry.
 
 ## Main screens
@@ -78,7 +78,7 @@ Keywords: contractor, theka, thekedar, agreement, quote, quotation, rate, certif
 Project Tools › Contractor Agreements keeps each contractor's agreed amount or rate (gross agreement, optional discount), and the advances and payments linked to it, so you can see paid and remaining.
 - Each payment is still saved as a normal expense, with the head for the work.
 - A quote is not a payment.
-- KharchaBook does not know market rates. To check a price, compare 2-3 quotes from your area.
+- Diwan-e-Hisaab does not know market rates. To check a price, compare 2-3 quotes from your area.
 
 ## Money you owe (payables)
 Keywords: payable, payables, unpaid, udhaar, udhar, baqi dena, owe, credit pe, part payment, bill baqi
@@ -176,7 +176,7 @@ Keywords: recurring, monthly, har mahine, rent, kiraya, bill every month, repeat
 Keywords: asset, expense, machine, furniture, generator, mixer, depreciation, tool
 An expense is used up, such as cement in the wall, labour or fees. An asset is something you keep using for years, such as a generator, a mixer or a vehicle.
 - For a house project, almost everything is project cost.
-- If you buy a tool you will reuse or resell, ask your accountant whether to keep it as an asset. KharchaBook will not change it by itself.
+- If you buy a tool you will reuse or resell, ask your accountant whether to keep it as an asset. Diwan-e-Hisaab will not change it by itself.
 
 ## Plot price and registry
 Keywords: plot, plot price, registry, transfer, stamp, stamp paper, dealer, acquisition, intiqal
@@ -186,7 +186,7 @@ Keywords: plot, plot price, registry, transfer, stamp, stamp paper, dealer, acqu
 
 ## Starting in the middle of a project
 Keywords: opening, opening balance, shuru, pehle se, starting balance, beech mein, already spent, purana kharcha
-If you start KharchaBook in the middle of a project:
+If you start Diwan-e-Hisaab in the middle of a project:
 1. Set the register's opening amount in Edit Register. For a plot, this is the plot price.
 2. Add new expenses as usual.
 
@@ -243,9 +243,9 @@ Keywords: report, reports, pdf, excel, export, print, share, accountant, handove
 
 ## Backups and moving to a new PC
 Keywords: backup, back up, restore, new pc, naya computer, naye computer, computer, laptop, format, merge, data safe, data, google drive, usb
-KharchaBook makes backups by itself. Settings › Backup & Recovery shows where and when, and can add a second folder such as another drive or Google Drive.
+Diwan-e-Hisaab makes backups by itself. Settings › Backup & Recovery shows where and when, and can add a second folder such as another drive or Google Drive.
 
-On a new PC, install KharchaBook and choose Restore:
+On a new PC, install Diwan-e-Hisaab and choose Restore:
 - **Replace** brings back everything.
 - **Merge** adds a backup into the book that is already open.
 
@@ -262,9 +262,9 @@ On the phone:
 ## PIN lock and demo
 Keywords: pin, lock, password, demo, dikhana, kisi ko dikhana, hide, hide amounts, amount chupana, raqam chhupana, chupana, chhupana, privacy, forgot pin, recovery code, windows hello
 Settings › Privacy & Demo:
-- **Hide amounts** (in the sidebar) keeps KharchaBook working but shows every amount as •••••. **Show amounts** asks for your PIN. While amounts are hidden, saving or printing a PDF or Excel file waits until they are shown.
-- **Hide amounts when KharchaBook opens**: every start begins with the amounts hidden. It can only be changed while the amounts are shown.
-- **Show demo** shows KharchaBook on a sample book in the same window. Your own books are never opened in the demo, and the sample is new each time.
+- **Hide amounts** (in the sidebar) keeps Diwan-e-Hisaab working but shows every amount as •••••. **Show amounts** asks for your PIN. While amounts are hidden, saving or printing a PDF or Excel file waits until they are shown.
+- **Hide amounts when Diwan-e-Hisaab opens**: every start begins with the amounts hidden. It can only be changed while the amounts are shown.
+- **Show demo** shows Diwan-e-Hisaab on a sample book in the same window. Your own books are never opened in the demo, and the sample is new each time.
 - **End demo** (at the bottom of the demo) brings the window back to the PIN screen; your PIN opens your books.
 - **Lock** (Ctrl+L) covers the window until your PIN is entered.
 
@@ -275,12 +275,12 @@ The lock covers the app on this computer. Phones signed in through Phone Access 
 ## Software updates
 Keywords: update, updates, new version, naya version, upgrade, install update
 1. Open Settings › Software Updates and press Check for Updates.
-2. Updates are signed. KharchaBook installs one only after you agree.
+2. Updates are signed. Diwan-e-Hisaab installs one only after you agree.
 3. The phone app gets its own signed update.
 
 ## The AI assistant
 Keywords: ai, assistant, model, ollama, server, ai server, tailscale ai, rate answer, right, wrong, teach
-Settings › AI assistant offers two kinds of AI. Both explain how KharchaBook works and can answer general questions.
+Settings › AI assistant offers two kinds of AI. Both explain how Diwan-e-Hisaab works and can answer general questions.
 - **A model on this PC.**
 - **Your own AI server**: Ollama on another computer on your Tailscale network.
 

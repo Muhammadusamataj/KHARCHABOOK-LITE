@@ -1,6 +1,6 @@
 {
   "name": "kharchabook-lite-android",
-  "version": "1.0.24",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "KharchaBook Lite Android companion (offline-first; syncs with KharchaBook Lite for Windows over the local network)",

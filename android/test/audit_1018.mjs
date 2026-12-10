@@ -77,7 +77,7 @@ test('H1: an impostor on the Wi-Fi that does not know the PIN never receives any
     const engine = new SyncEngine({ store, http: impostor, files });
     const pin = String(nodeCrypto.randomInt(1e6)).padStart(6, '0');
     let paired = null;
-    try { const p = await engine.startPin('http://192.168.1.66:8765', pin); paired = await p.finish(); } catch (e) { assert.match(e.message, advertise ? /could not prove/ : /Update KharchaBook on the computer/); }
+    try { const p = await engine.startPin('http://192.168.1.66:8765', pin); paired = await p.finish(); } catch (e) { assert.match(e.message, advertise ? /could not prove/ : /Update Diwan-e-Hisaab on the computer/); }
     assert.equal(paired, null, 'phone must not pair with an impostor');
     assert.equal(await store.meta('device_key'), null);
     assert.ok(!seen.some(b => b.pin === 'finish' || 'c' in b), 'nothing sealed with the PIN-derived key may leave the phone: ' + JSON.stringify(seen.map(b => b.pin)));

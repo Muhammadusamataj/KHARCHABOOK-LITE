@@ -45,13 +45,13 @@ GUIDE = [
      'If you are unsure, use Miscellaneous and fix it later in Tidy up — the amount does not change.'),
     ('cash_bank', ('cash', 'bank', 'paid from', 'jazzcash', 'easypaisa', 'cheque'),
      '“Paid from” says where the money came out of: Cash in hand, or a bank/wallet account. The expense head stays the same; only the money side changes. '
-     'KharchaBook records the expense under its head and takes the money out of the account you choose. If you do not choose, the register’s default is used, and Needs Attention reminds you.'),
+     'Diwan-e-Hisaab records the expense under its head and takes the money out of the account you choose. If you do not choose, the register’s default is used, and Needs Attention reminds you.'),
     ('advance', ('advance', 'peshgi', 'pehle'),
      'An advance to a contractor is money paid before the work is done. Record the payment as usual (head = the work, e.g. Labour) and link it to the contractor in Contractor Agreements as an advance; '
      'the agreement then shows paid / remaining. Money you still owe a supplier is a payable: Payables shows what is left to pay.'),
     ('asset_expense', ('asset', 'expense', 'machine', 'furniture', 'generator', 'depreciation'),
      'An expense is used up (cement in the wall, labour, fees). An asset is something you keep using for years (a generator, a mixer, a vehicle). '
-     'For a house project, almost everything is project cost (expense into the project). Buy a tool you will reuse or resell? Ask your accountant whether to keep it as an asset; KharchaBook will not change it by itself.'),
+     'For a house project, almost everything is project cost (expense into the project). Buy a tool you will reuse or resell? Ask your accountant whether to keep it as an asset; Diwan-e-Hisaab will not change it by itself.'),
     ('plot_price', ('plot', 'registry', 'transfer', 'stamp', 'acquisition'),
      'The plot’s purchase price is the register’s plot price; registry, transfer, stamp paper and dealer fees are acquisition costs. Together with construction they make the total project cost shown in Project picture.'),
     ('double_entry', ('double', 'debit', 'credit', 'journal', 'trial', 'balance sheet'),
@@ -69,13 +69,13 @@ GUIDE = [
      'Project Tools › Contractor Agreements keeps each contractor’s agreed amount or rate and the advances and payments linked to it, so you can see paid and remaining. '
      'Each payment is still saved as a normal expense, with the head for the work (for example Labour).'),
     ('opening', ('opening', 'shuru', 'pehle se', 'starting balance', 'beech mein', 'middle', 'already spent'),
-     'If you start KharchaBook in the middle of a project, set the register’s opening amount in Edit Register (for a plot it is the plot price), then add new expenses as usual. '
+     'If you start Diwan-e-Hisaab in the middle of a project, set the register’s opening amount in Edit Register (for a plot it is the plot price), then add new expenses as usual. '
      'Opening cash, bank and other account balances go in Accounts › Opening Balances, best done with your accountant.'),
     ('voucher', ('voucher', 'bill number', 'bill no', 'parchi', 'slip', 'multi-line', 'multi line'),
      'The voucher number is the number on the bill or your own slip; it helps you find the paper later. For one bill with several items use Project Tools › New Multi-line Voucher, and Print Bills (PDF) prints them.'),
     ('backup', ('backup', 'back up', 'restore', 'new pc', 'naya computer', 'naye computer', 'new computer', 'computer badal', 'format', 'merge', 'data safe'),
-     'KharchaBook makes backups by itself; Settings › Backup & Recovery shows where and when, and can add a second folder such as another drive or Google Drive. '
-     'On a new PC, install KharchaBook and choose Restore: Replace brings back everything, Merge adds a backup into the book that is already open.'),
+     'Diwan-e-Hisaab makes backups by itself; Settings › Backup & Recovery shows where and when, and can add a second folder such as another drive or Google Drive. '
+     'On a new PC, install Diwan-e-Hisaab and choose Restore: Replace brings back everything, Merge adds a backup into the book that is already open.'),
     ('phone', ('phone', 'mobile app', 'android', 'sync', 'pair'),
      'Settings › Phone Access pairs the Android app with this PC once. Entries made on the phone are kept on the phone and arrive here when you sync on the same Wi-Fi; this PC keeps the main copy.'),
     ('payroll', ('payroll', 'salary', 'tankhwah', 'employee', 'staff', 'mulazim', 'naukar'),
@@ -88,7 +88,7 @@ GUIDE = [
      'Every change is kept in History (Project Tools › Change History) and can usually be undone. A deleted entry goes to Recently Deleted on the left, where you can restore it. '
      'A wrong posting in the accounts is fixed with Journal Corrections, which keeps the original.'),
 ]
-GENERAL_GUIDE = ('KharchaBook records each expense under a head, takes the money from the “Paid from” account, and keeps every change in History. '
+GENERAL_GUIDE = ('Diwan-e-Hisaab records each expense under a head, takes the money from the “Paid from” account, and keeps every change in History. '
                  'Ask about heads, cash or bank, advances, money owed, contractors, payroll, stock, budgets, backups, the phone or undoing a mistake — or ask about your spending, like “steel november”.')
 
 
@@ -161,7 +161,7 @@ def check_figures(text, allowed):
     return MONEYISH.sub(fix, text), removed
 
 
-SYSTEM = ('You explain one help note from KharchaBook Lite, an offline expense app for a house-building project in Pakistan, to a user who is not an accountant.\n'
+SYSTEM = ('You explain one help note from Diwan-e-Hisaab, an offline expense app for a house-building project in Pakistan, to a user who is not an accountant.\n'
           'Write ONLY in simple English with English letters, even if the user writes Roman Urdu. Never use Urdu, Arabic or Hindi script.\n'
           "Use 2 or 3 short sentences. Say only what the HELP NOTE (and the KHARCHABOOK GUIDE, when given) says, applied to the user's question, in plainer words. "
           'Do not add rules, numbers or amounts. Do not decide for the user: if the note says to ask the accountant or to choose, say so. '
@@ -202,9 +202,9 @@ RULES = ('Write ONLY in simple English with English letters, even if the user wr
          'If the user asks for a rate or price, or whether a quote or demand is fair, say you do not have local rates and suggest comparing '
          '2-3 quotes from the area; never say a price is fair or correct. For safety of the structure (cracks, columns, slab, foundation) advise '
          'asking a qualified engineer. You cannot see, save or change the user\'s entries; never say you did.')
-CHAT_SYSTEM = ('You help the owner of KharchaBook Lite, an offline app that records spending for building a house in Pakistan. '
+CHAT_SYSTEM = ('You help the owner of Diwan-e-Hisaab, an offline app that records spending for building a house in Pakistan. '
                'Answer the question with practical, general advice. ' + RULES + '\n' + GLOSSARY)
-EXPLAIN_SYSTEM = ('You explain the user\'s own spending, recorded in KharchaBook Lite (building a house in Pakistan). '
+EXPLAIN_SYSTEM = ('You explain the user\'s own spending, recorded in Diwan-e-Hisaab (building a house in Pakistan). '
                   'FACTS below were computed exactly by the app from the user\'s entries. Explain them in answer to the question: say which '
                   'heads or items make the biggest part or changed most. Copy amounts exactly as written in FACTS (for example Rs 412,500); '
                   'do not add, subtract or round amounts yourself. ' + RULES + '\n' + GLOSSARY)

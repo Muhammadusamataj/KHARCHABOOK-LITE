@@ -26,7 +26,7 @@ export async function verifyManifest(manifestBytes, sigBytes, trustedKeysB64) {
   let sig; try { sig = unb64(new TextDecoder().decode(sigBytes).trim()); } catch (e) { throw new Error('The update signature is not readable.'); }
   let ok = false;
   for (const k of trustedKeysB64) { try { if (await ed.verifyAsync(sig, manifestBytes, unb64(k))) { ok = true; break; } } catch (e) {} }
-  if (!ok) throw new Error('This update is not signed by KharchaBook. It was not installed.');
+  if (!ok) throw new Error('This update is not signed by Diwan-e-Hisaab. It was not installed.');
   const m = JSON.parse(new TextDecoder().decode(manifestBytes));
   if (m.format !== FORMAT || !Number.isInteger(m.sequence) || !Array.isArray(m.releases)) throw new Error('This update list is not in a known format.');
   return m;

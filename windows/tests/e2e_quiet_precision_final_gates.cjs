@@ -277,11 +277,11 @@ async function updateGate(page) {
   const available = status.release;
   if (!available || !newerVersion(available.version, appVersion)) {
     assert.equal(status.state, 'uptodate', 'a feed without a newer release must never offer one');
-    await page.getByText('KharchaBook is up to date', { exact: true }).waitFor({ timeout: 60000 });
+    await page.getByText('Diwan-e-Hisaab is up to date', { exact: true }).waitFor({ timeout: 60000 });
     console.log('PASS Gate B up-to-date: packaged ' + appVersion + ' accepted the published signed feed and refused every release older than itself');
   } else {
     assert.equal(status.state, 'available', 'a newer signed release should be offered');
-    await page.getByText(new RegExp('KharchaBook ' + available.version.replace(/\./g, '\\.') + ' is available')).waitFor({ timeout: 60000 });
+    await page.getByText(new RegExp('Diwan-e-Hisaab ' + available.version.replace(/\./g, '\\.') + ' is available')).waitFor({ timeout: 60000 });
     const dl = page.waitForResponse(r => r.url().includes('/api/updates/download') && r.request().method() === 'POST');
     await page.locator('#upDl').click(); assert((await dl).ok());
     await page.locator('#upInstall').waitFor({ timeout: 60000 });
@@ -292,7 +292,7 @@ async function updateGate(page) {
     let installRequests = 0;
     await page.route('**/api/updates/install', async route => { installRequests++; await route.continue(); });
     await page.locator('#upInstall').click();
-    await page.getByRole('heading', { name: 'Install KharchaBook ' + available.version + '?' }).waitFor();
+    await page.getByRole('heading', { name: 'Install Diwan-e-Hisaab ' + available.version + '?' }).waitFor();
     await page.getByRole('button', { name: 'Not Now', exact: true }).click();
     await page.locator('#inGo').waitFor({ state: 'detached' });
     assert.equal(installRequests, 0, 'Cancel must not call install or execute the downloaded installer');
@@ -337,7 +337,7 @@ async function run() {
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       const check = page.waitForResponse(r => r.url().includes('/api/updates/check') && r.request().method() === 'POST');
       await page.locator('#upCheck').click(); assert((await check).ok());
-      await page.getByText('KharchaBook is up to date', { exact: true }).waitFor({ timeout: 60000 });
+      await page.getByText('Diwan-e-Hisaab is up to date', { exact: true }).waitFor({ timeout: 60000 });
       assert.equal((await api('updates')).data.status.state, 'uptodate');
       console.log('PASS Gate B up-to-date: packaged ' + (await api('info')).data.version + ' accepted the published signed feed and reported no newer stable release');
       assert.deepEqual(jsErrors, []); return;

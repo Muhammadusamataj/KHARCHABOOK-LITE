@@ -9,8 +9,10 @@
 :root { --fb-side:#0f2c24; --fb-side-2:#16392f; --fb-side-text:rgba(255,255,255,.80); --fb-side-dim:rgba(255,255,255,.52); --fb-side-hi:#ffffff; --fb-side-line:rgba(255,255,255,.10); }
 .sidebar { background:var(--fb-side); border-right:0; color:var(--fb-side-text); }
 .sidebar .brand { color:var(--fb-side-hi); font-size:16px; padding-bottom:14px; }
-.sidebar .brand-mark { background:#2dd4a8; box-shadow:none; }
-.sidebar .brand-mark::before, .sidebar .brand-mark::after { background:#0f2c24; }
+/* Diwan-e-Hisaab Mohr mark (branding/diwan) replaces the old two-line mark everywhere */
+.brand-mark { background:url(brand-mark.svg) center/contain no-repeat; box-shadow:none; border-radius:0; }
+.brand-mark.lg, .brand-mark.xl { background-image:url(/favicon.svg); }
+.brand-mark::before, .brand-mark::after { content:none; display:none; }
 .side-new {
   display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:42px; margin:0 0 12px;
   border:0; border-radius:12px; background:#2dd4a8; color:#062019; font-weight:700; font-size:14px; cursor:pointer;
@@ -111,3 +113,40 @@
 }
 @keyframes fbPage { from { transform:translateX(36px); opacity:0; } to { transform:none; opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .scrim > .qp-expense-sheet { animation:none; } }
+
+/* Register header: name on the left, one row of actions on the right on a PC window */
+@media (min-width:1240px) {
+  .qp-register-page .qp-register-identity { flex:1 1 200px; }
+  .qp-register-page .qp-register-actions { flex-wrap:nowrap; }
+}
+
+/* Overview 2.9.0: one To do card, a slim Ask line, four cards, registers beside Quick Add, owed beside the chart */
+.qp-home .qp-tasks { padding:4px 0; border-radius:16px; box-shadow:var(--fb-shadow); overflow:hidden; }
+.qp-home .qp-tasks > *, .qp-home .qp-tasks #tidyLine > * { margin:0 !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; background:transparent !important; }
+.qp-home .qp-tasks > * + *, .qp-home .qp-tasks #tidyLine:not(:empty) + * { border-top:1px solid var(--line) !important; }
+.qp-home .qp-tasks #tidyLine:empty { display:none; }
+.qp-home .qp-tasks .qp-tidy-line, .qp-home .qp-tasks .qp-accounting-note, .qp-home .qp-tasks .qp-home-review { padding:11px 18px !important; min-height:0; }
+.qp-home .qp-tasks .qp-home-review-icon { width:32px; height:32px; border-radius:9px; }
+.qp-home .qp-tasks .qp-home-review p { margin-top:2px; }
+.qp-home .qp-tasks .qp-home-review .btn, .qp-home .qp-tasks .btn { min-height:34px; }
+.qp-home .qp-tasks .qp-accounting-note b { font-weight:600; }
+.qp-home #askHome .qp-ask-home { padding:10px 14px; box-shadow:none; border:1px solid var(--line); border-radius:14px; }
+.qp-home #askHome .ask-home-head { display:none; }
+.qp-home .qp-balance-hero .qp-hero-label, .qp-home .qp-balance-hero .qp-hero-stat > span {
+  font-variant-caps:normal; letter-spacing:0; font-size:13px; font-weight:600; margin-bottom:6px; display:block;
+}
+.qp-home .qp-hero-stat-note { font-size:12px; margin-top:6px; }
+.qp-home .qp-owed-stat strong { color:#b45309 !important; }
+.qp-home .qp-workspace-grid.qp-one { grid-template-columns:1fr; }
+.qp-home .qp-registers-panel .list { padding:0 6px 8px; }
+.qp-home .qp-reg-row .main .s { margin:2px 0 6px; color:var(--text-2); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.qp-home .qp-reg-row .end .s { font-size:12px; color:var(--text-2); }
+.qp-home .qp-owed-panel .list { padding:0 6px; }
+.qp-home .qp-owed-panel .qp-panel-footer { padding:10px 20px 14px; font-size:12px; }
+.qp-home .qp-recent-panel { border-radius:16px; }
+.qp-home #askHome .ask-help > p { display:none; }
+.qp-home #askHome .ask-help { margin-top:8px; }
+@media (max-width:640px) {
+  /* the top summary already shows Total spent and This month on a narrow screen */
+  .qp-home .qp-balance-hero .qp-hero-main, .qp-home .qp-balance-hero .qp-hero-stat:first-child { display:none; }
+}

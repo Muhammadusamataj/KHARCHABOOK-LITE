@@ -188,7 +188,7 @@ async function endDemo(){
   await p.waitForFunction(() => document.body.innerText.includes('777,777'), null, {timeout: 20000});
   ok(true, 'the right PIN shows the amounts again');
   const on = await call('privacy/hide-on-open', {on: true});
-  ok(on.status === 200 && on.d.hide_on_open === true, 'Hide amounts when KharchaBook opens can be switched on');
+  ok(on.status === 200 && on.d.hide_on_open === true, 'Hide amounts when Diwan-e-Hisaab opens can be switched on');
   await call('privacy/hide-on-open', {on: false});
 
   // 9. Lock with Ctrl+L, then turn the PIN off.

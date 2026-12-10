@@ -21,8 +21,8 @@ from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
-APP_NAME='KharchaBook Lite'
-VERSION='2.8.15'
+APP_NAME='Diwan-e-Hisaab'
+VERSION='2.9.0'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -256,7 +256,7 @@ def setup():
   if DB.exists():
    with closing(sqlite3.connect(DB.resolve().as_uri()+'?mode=ro',uri=True)) as probe:
     schema=probe.execute('PRAGMA user_version').fetchone()[0]
-   if schema>store.SCHEMA_VERSION:raise backup.BackupError(f'This data was saved by a newer KharchaBook (data format {schema}; this version reads up to {store.SCHEMA_VERSION}). Install the newer version to open it. Nothing was changed.')
+   if schema>store.SCHEMA_VERSION:raise backup.BackupError(f'This data was saved by a newer Diwan-e-Hisaab (data format {schema}; this version reads up to {store.SCHEMA_VERSION}). Install the newer version to open it. Nothing was changed.')
    if schema<store.SCHEMA_VERSION:
     identity=recovery.accounting_identity(DB)
     safety_backup(f'migration from data v{schema}')
@@ -381,8 +381,22 @@ def dashboard(c):
   bym[row['m']]=row['t']
   if row['m']==month:today_total=row['today_total']
  recent=[dict(r) for r in c.execute('SELECT e.*,l.name ledger_name,l.type ledger_type,l.is_sample FROM expenses e JOIN ledgers l ON l.id=e.ledger_id ORDER BY e.date DESC,e.created_at DESC,e.rowid DESC LIMIT 8')]
+ # Overview: each register's spending this month and its three biggest heads (read only)
+ per={l['id']:{'month':0,'top':[]} for l in ledgers}
+ for row in c.execute(f"SELECT ledger_id,sum({store.NET}) t FROM expenses WHERE substr(date,1,7)=? GROUP BY ledger_id",(month,)):
+  if row['ledger_id'] in per:per[row['ledger_id']]['month']=row['t'] or 0
+ for row in c.execute(f"SELECT ledger_id,category,sum({store.NET}) t FROM expenses GROUP BY ledger_id,category HAVING t>0 ORDER BY ledger_id,t DESC"):
+  x=per.get(row['ledger_id'])
+  if x is not None and len(x['top'])<3:x['top'].append({'name':row['category'] or 'Uncategorised','total':row['t']})
+ for l in ledgers:l['this_month']=per[l['id']]['month'];l['top']=per[l['id']]['top']
+ # Overview: what is still owed to suppliers on open bills (the same figure Payables shows)
+ owed={}
+ for row in c.execute('SELECT * FROM payable_bills WHERE archived_at IS NULL'):
+  b=payables.describe(c,row)
+  if b['status'] in('unpaid','partial') and (b['outstanding'] or 0)>0:owed[b['party']]=owed.get(b['party'],0)+b['outstanding']
  real=[l for l in ledgers if not l.get('is_sample')]
- return {'ledgers':ledgers,'recent':recent,'monthly':[{'month':k,'total':bym.get(k,0)} for k in months],
+ return {'ledgers':ledgers,'recent':recent,
+         'owed':{'total':sum(owed.values()),'parties':len(owed),'top':[{'name':k,'amount':v} for k,v in sorted(owed.items(),key=lambda kv:-kv[1])[:5]]},'monthly':[{'month':k,'total':bym.get(k,0)} for k in months],
          'samples':[{'id':l['id'],'name':l['name'],'kind':l['is_sample']} for l in ledgers if l.get('is_sample')],
          'totals':{'expenses':sum(l['expenses'] for l in ledgers),'entries':sum(l['count'] for l in ledgers),
                    'project':sum(l['expenses'] for l in ledgers if l['type']=='plot'),
@@ -587,16 +601,16 @@ class Handler(BaseHTTPRequestHandler):
   if DEMO and path.startswith(DEMO_BLOCKED):
    return self.reject_request('Not available in the demo. It uses a sample book only.')
   if not DEMO and PRIVACY.locked() and not lock_screen_path(path):
-   self.close_connection=True;self.error('KharchaBook is locked.',423,locked=True);return False
+   self.close_connection=True;self.error('Diwan-e-Hisaab is locked.',423,locked=True);return False
   if not DEMO and PRIVACY.amounts_hidden() and amount_file_path(self.command,path):
    msg='The amounts are hidden. Show them with your PIN first, then save or print.'
    if path.startswith('/api/'):self.error(msg,423,amounts_hidden=True)
-   else:self.send(423,'<!doctype html><meta charset="utf-8"><title>KharchaBook</title><body style="font:15px system-ui;padding:40px;color:#333">'+msg+'</body>','text/html; charset=utf-8')
+   else:self.send(423,'<!doctype html><meta charset="utf-8"><title>Diwan-e-Hisaab</title><body style="font:15px system-ui;padding:40px;color:#333">'+msg+'</body>','text/html; charset=utf-8')
    return False
   return True
  def safe_mode_block(self,p):
   if SAFE_MODE and p.startswith('/api/') and not p.startswith(('/api/info','/api/backups','/api/restore','/api/client-error','/api/reveal')):
-   self.error('KharchaBook couldn’t open your data. Restore a backup to continue.',503,recovery=True);return True
+   self.error('Diwan-e-Hisaab couldn’t open your data. Restore a backup to continue.',503,recovery=True);return True
   return False
  def static(self,rel):
   f=(STATIC/rel).resolve()
@@ -660,7 +674,7 @@ class Handler(BaseHTTPRequestHandler):
   if p.startswith('/static/'):return self.static(unquote(p[8:]))
   if p in('/favicon.svg','/icon.png'):return self.static(p[1:])
   if p=='/favicon.ico':return self.static('favicon.ico')
-  if p=='/manifest.webmanifest':return self.send(200,{'name':APP_NAME,'short_name':'KharchaBook','start_url':'/','display':'standalone','background_color':'#f5f5f7','theme_color':'#f5f5f7','icons':[{'src':'/icon.png','sizes':'512x512','type':'image/png'}]})
+  if p=='/manifest.webmanifest':return self.send(200,{'name':APP_NAME,'short_name':'Diwan-e-Hisaab','start_url':'/','display':'standalone','background_color':'#f5f5f7','theme_color':'#f5f5f7','icons':[{'src':'/icon.png','sizes':'512x512','type':'image/png'}]})
   if p=='/health':
    if q.get('instance')=='1':
     if self.remote or not secrets.compare_digest(self.headers.get('X-KB-Token') or '',TOKEN):
@@ -994,7 +1008,7 @@ class Handler(BaseHTTPRequestHandler):
     if value.tzinfo is None and raw[10]=='T':return local_start<=value.date()<local_end
     return utc_start<=(value if value.tzinfo else value.replace(tzinfo=datetime.timezone.utc))<utc_end
    if kind=='xlsx':
-    name='KharchaBook_'+''.join(x for x in l['name'] if x.isalnum() or x in '-_').replace(' ','_')+'_'+datetime.date.today().isoformat()
+    name='Diwan_'+''.join(x for x in l['name'] if x.isalnum() or x in '-_').replace(' ','_')+'_'+datetime.date.today().isoformat()
     X='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     if not (dfrom or dto or sq or added_filter or direction):
      full=rows(c,lid)
@@ -1035,7 +1049,7 @@ class Handler(BaseHTTPRequestHandler):
   opts={'summary':q.get('summary','1')!='0','vouchers':q.get('vouchers')=='1','signatures':brand.get('signatures',True) if q.get('signatures') is None else q.get('signatures')=='1',
         'mode':'summary' if q.get('mode')=='summary' else 'full','notes':str(q.get('notes') or '')[:600],'receipts':q.get('receipts')=='1','match':(q.get('q') or '').strip()[:100],'created_filter':added_filter,'direction_filter':direction}
   pdf=report_pdf.build(l,items,q.get('from') or None,q.get('to') or None,str(STATIC/'fonts'),brand=brand,options=opts)
-  return pdf,('KharchaBook_Summary_' if opts['mode']=='summary' else 'KharchaBook_Statement_')+safe_name(l['name'])+'_'+datetime.date.today().isoformat()+('_filtered' if opts['match'] or added_filter or direction else '')+'.pdf','application/pdf'
+  return pdf,('Diwan_Summary_' if opts['mode']=='summary' else 'Diwan_Statement_')+safe_name(l['name'])+'_'+datetime.date.today().isoformat()+('_filtered' if opts['match'] or added_filter or direction else '')+'.pdf','application/pdf'
 
  def build_bill_book(self,q):
   """Receipt-only export; no database or attachment mutations."""
@@ -1115,7 +1129,7 @@ class Handler(BaseHTTPRequestHandler):
      document_entries,document_links=project_file.printable_entries(documents)
      data=bill_book.build(l,document_entries,document_links,prefix=[data],scope=f'Supporting documents: {len(documents)} selected · {all_document_count-len(documents)} deliberately excluded. Financial scope: {scope}',fontdir=str(STATIC/'fonts'),section='supporting')
    except bill_book.BookLimitError as e:raise store.Invalid(str(e))
-  name=('KharchaBook_Project_Handover_' if q.get('book')=='handover' else 'KharchaBook_Project_Report_Bills_' if prefix else 'KharchaBook_Bills_')+safe_name(l['name'])+'_'+datetime.date.today().isoformat()+'.pdf'
+  name=('Diwan_Project_Handover_' if q.get('book')=='handover' else 'Diwan_Project_Report_Bills_' if prefix else 'Diwan_Bills_')+safe_name(l['name'])+'_'+datetime.date.today().isoformat()+'.pdf'
   return data,name,'application/pdf'
 
  ATT_HDR={'Cross-Origin-Resource-Policy':'same-origin'}
@@ -1178,7 +1192,7 @@ class Handler(BaseHTTPRequestHandler):
     while nm in used:nm=f'{base} ({i}){attachments.TYPES[a["mime"]]}';i+=1
     used.add(nm);z.write(f,nm)
   data=out.read_bytes();out.unlink(missing_ok=True)
-  name='KharchaBook_Receipts_'+safe_name(l['name'])+'_'+datetime.date.today().isoformat()+'.zip'
+  name='Diwan_Receipts_'+safe_name(l['name'])+'_'+datetime.date.today().isoformat()+'.zip'
   return data,name
  def receive_attachment(self):
   path,name=self.upload(attachments.MAX_BYTES)
@@ -1461,7 +1475,7 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body();folder=d.get('folder') or str(downloads_dir())
    ok,folder=backup.check_folder(folder)
    if not ok:raise store.Invalid(folder)
-   out=backup.unique(Path(folder)/backup.backup_name('KharchaBook Transfer ' if d.get('transfer') else 'KharchaBook Backup '))
+   out=backup.unique(Path(folder)/backup.backup_name('Diwan-e-Hisaab Transfer ' if d.get('transfer') else 'Diwan-e-Hisaab Backup '))
    reason='transfer' if d.get('transfer') else 'manual'
    if d.get('password'):
     tmp=WORK/f'plain-{uuid.uuid4().hex}.kbackup'
@@ -2254,7 +2268,7 @@ class Handler(BaseHTTPRequestHandler):
   flush_change_recovery()
   st=self.update_state()
   if st['rollback_incompatible']:
-   raise store.Invalid(f"Going back to version {st['previous'] or 'the previous version'} is not possible: it cannot open data format {store.SCHEMA_VERSION}, which needs KharchaBook {st['rollback_needs']} or newer. Your data stays as it is; the verified pre-upgrade backup is kept in Safety.")
+   raise store.Invalid(f"Going back to version {st['previous'] or 'the previous version'} is not possible: it cannot open data format {store.SCHEMA_VERSION}, which needs Diwan-e-Hisaab {st['rollback_needs']} or newer. Your data stays as it is; the verified pre-upgrade backup is kept in Safety.")
   if not st['can_rollback']:raise store.Invalid('There is no previous version to go back to.')
   try:script,env=write_rollback_script(INSTALL_DIR,st['previous'])
   except updates.UpdateError as e:raise store.Invalid(str(e))
@@ -2475,7 +2489,7 @@ rmdir "%INST%\_rb" >nul 2>&1
 if exist "%INST%\_rb" goto done
 goto restart
 :giveup
-rem KharchaBook did not exit (or its exe stayed in use) for a minute: nothing was changed; open the current version again
+rem Diwan-e-Hisaab did not exit (or its exe stayed in use) for a minute: nothing was changed; open the current version again
 rmdir "%INST%\_rb" >nul 2>&1
 :restart
 start "" "%INST%\KharchaBook.exe"

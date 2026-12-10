@@ -16,13 +16,13 @@ export class SyncUnavailable extends Error {}
 export class SyncStop extends Error { constructor(code, msg) { super(msg || code); this.code = code; } }
 const MESSAGES = {
   not_paired: 'Pair this phone with the computer first.',
-  unreachable: 'The computer was not found. Make sure the phone and the computer are on the same Wi‑Fi and KharchaBook is open.',
+  unreachable: 'The computer was not found. Make sure the phone and the computer are on the same Wi‑Fi and Diwan-e-Hisaab is open.',
   revoked: 'This phone was removed on the computer. Pair again to continue.',
   unknown_device: 'The computer does not recognise this phone. Pair again to continue.',
   disabled: 'Phone access is turned off on the computer.',
-  protocol: 'This app and the computer need the same KharchaBook version. Update both before syncing.',
+  protocol: 'This app and the computer need the same Diwan-e-Hisaab version. Update both before syncing.',
   note: 'Update Windows to save notes. Nothing was sent or lost.',
-  wrong_computer: 'A different KharchaBook computer answered. Sync was stopped.',
+  wrong_computer: 'A different Diwan-e-Hisaab computer answered. Sync was stopped.',
   bad_reply: 'The reply from the computer could not be verified.',
 };
 
@@ -38,9 +38,9 @@ const MISSING = 'This entry is no longer on the computer (its data may have been
 
 export function parsePairing(text) {
   const p = String(text || '').trim().split('|');
-  if (p.length < 4 || p[0] !== 'kbpair1' || !/^[0-9a-f]{8,64}$/.test(p[1]) || !/^[\d.]+:\d+$/.test(p[2])) throw new Error('This is not a KharchaBook pairing code.');
+  if (p.length < 4 || p[0] !== 'kbpair1' || !/^[0-9a-f]{8,64}$/.test(p[1]) || !/^[\d.]+:\d+$/.test(p[2])) throw new Error('This is not a Diwan-e-Hisaab pairing code.');
   let key; try { key = unb64(p[3]); } catch (e) { key = null; }
-  if (!key || key.length !== 32) throw new Error('This is not a KharchaBook pairing code.');
+  if (!key || key.length !== 32) throw new Error('This is not a Diwan-e-Hisaab pairing code.');
   const tail = p[5] ? manualBase(String(p[5]).includes('://') ? p[5] : 'http://' + p[5]) : '';
   return { server_id: p[1], base: 'http://' + p[2], key, name: p[4] || 'Computer', tail };
 }
@@ -97,7 +97,7 @@ export class SyncEngine {
     if (!/^[a-f0-9]{32}$/.test(offer.id) || !/^[a-f0-9]{8,64}$/.test(offer.server_id)) throw new Error(MESSAGES.bad_reply);
     // 1.0.18 (audit H1): the computer must prove it knows the PIN before this phone sends anything sealed with it.
     // A computer that cannot do that (older Windows, or an impostor on the Wi-Fi) is never sent the phone's key.
-    if (offer.confirm !== 1) throw new Error('Update KharchaBook on the computer to pair with a PIN, or scan the QR code instead.');
+    if (offer.confirm !== 1) throw new Error('Update Diwan-e-Hisaab on the computer to pair with a PIN, or scan the QR code instead.');
     const pc = unb64(offer.public);
     const publicKey = await crypto.subtle.importKey('raw', pc, curve, false, []);
     const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: publicKey }, keys.privateKey, 256);

@@ -55,6 +55,7 @@ async function main() {
   assert.equal(process.env.KB_UNSIGNED_TEST, '1');
   setup(V.old,'old.exe');
   const baseline = await start(V.old);
+  console.log('INFO old Start menu shortcut present: ' + fs.existsSync(path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'KharchaBook Lite.lnk')));
   console.log('CHECK baseline-ledgers');
   assert.equal(baseline.current.counts.ledgers,0, 'baseline should have 0 ledgers');
   const {id:ledger} = await api('ledgers',{name:'Synthetic upgrade plot',type:'plot',opening:10000});
@@ -141,6 +142,14 @@ async function main() {
   assert.deepEqual(checks.unset_registers,['Synthetic upgrade plot']);
   console.log('PASS ' + V.new + ' Summary reconciles, paid-from choices and Overview checks respond');
   console.log('PASS data format ' + V.schema + '; trial balance balanced; P&L, balance sheet and journal register respond');
+  // 2.9.0 rename: Setup replaces the old "KharchaBook Lite" shortcuts with "Diwan-e-Hisaab" ones (data and program folder unchanged).
+  const shortcutDirs = [path.join(process.env.USERPROFILE || '', 'Desktop'), path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs')];
+  console.log('CHECK shortcuts-renamed');
+  for (const dir of shortcutDirs) {
+    assert.ok(fs.existsSync(path.join(dir, 'Diwan-e-Hisaab.lnk')), 'Diwan-e-Hisaab shortcut missing in ' + dir);
+    assert.ok(!fs.existsSync(path.join(dir, 'KharchaBook Lite.lnk')), 'old KharchaBook Lite shortcut still in ' + dir);
+  }
+  console.log('PASS shortcuts: Diwan-e-Hisaab on Desktop and Start menu; old KharchaBook Lite shortcuts removed');
   console.log('PASS unsigned Setup over ' + V.old + '; same database, IDs, vouchers, timestamps, Rs 11,050, receipt/document SHA-256, verified pre-upgrade backup and original rollback binary');
 
   const scrollEnv = {...env, QP_DISPOSABLE:'1', QP_URL:base, QP_EXPECT_DB:db,

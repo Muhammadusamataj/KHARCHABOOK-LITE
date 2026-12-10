@@ -195,7 +195,7 @@ def read_manifest(folder):
 
 
 def write_manifest(folder, m):
-    m = {'format': 1, 'app': 'KharchaBook Lite', 'note': 'KharchaBook AI models. Keep this file with the models; any KharchaBook install can use this folder.',
+    m = {'format': 1, 'app': 'KharchaBook Lite', 'note': 'KharchaBook AI models. Keep this file with the models; any Diwan-e-Hisaab install can use this folder.',
          'updated': datetime.datetime.now().isoformat(timespec='seconds'), 'files': m.get('files', {})}
     p = Path(folder) / MANIFEST
     tmp = p.with_suffix('.tmp'); tmp.write_text(json.dumps(m, indent=1), encoding='utf-8')

@@ -1,6 +1,6 @@
 {
   "appId": "com.kharchabook.lite",
-  "appName": "KharchaBook Lite",
+  "appName": "Diwan-e-Hisaab",
   "webDir": "www",
   "android": { "allowMixedContent": false },
   "plugins": { "CapacitorHttp": { "enabled": false }, "CapacitorSQLite": { "androidIsEncryption": false } }

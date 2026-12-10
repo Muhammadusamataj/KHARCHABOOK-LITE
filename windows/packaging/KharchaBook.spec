@@ -13,6 +13,6 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='KharchaBook',
-          console=False, icon=os.path.join(ROOT, 'assets', 'kharchabook.ico'),
+          console=False, icon=os.path.join(ROOT, 'assets', 'diwan.ico'),
           version=os.path.join(SPECPATH, 'version_info.txt'), upx=False)
 coll = COLLECT(exe, a.binaries, a.datas, name='KharchaBook', upx=False)

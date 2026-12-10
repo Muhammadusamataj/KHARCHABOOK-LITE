@@ -85,7 +85,7 @@ def insight(c, eid):
     return out
 
 
-def printable(c, eid, brand='KharchaBook'):
+def printable(c, eid, brand='Diwan-e-Hisaab'):
     """Voucher-style page for one entry, with its receipt images (Print / Save as PDF)."""
     import datetime, html
     import attachments

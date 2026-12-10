@@ -121,7 +121,7 @@ def build(ledger,items,dfrom=None,dto=None,fontdir='fonts',brand=None,options=No
  else:
   p0=dfrom or today.isoformat();p1=dto or today.isoformat()
  period_txt=f'{dlong(p0)} – {dlong(p1)}'+(f' · entries matching “{esc(match[:40])}”' if match else '')+(' · filtered by entry creation date' if creation_filter else '')+(' · '+direction_filter+' entries' if direction_filter else '')
- meta_info={'name':ledger['name'],'issued':dlong(today.isoformat()),'period':period_txt,'sample':sample,'brand':brand.get('name') or 'KharchaBook Lite'}
+ meta_info={'name':ledger['name'],'issued':dlong(today.isoformat()),'period':period_txt,'sample':sample,'brand':brand.get('name') or 'Diwan-e-Hisaab'}
 
  st=lambda name,**k:ParagraphStyle(name,**{'fontName':F['r'],'fontSize':8.6,'leading':11.4,'textColor':INK,**k})
  S={'eyebrow':st('eb',fontName=F['s'],fontSize=7.4,leading=9,textColor=ACCENT),
@@ -142,7 +142,7 @@ def build(ledger,items,dfrom=None,dto=None,fontdir='fonts',brand=None,options=No
  W,H=A4;L=20*mm;CW=W-40*mm
  buf=io.BytesIO()
  doc=BaseDocTemplate(buf,pagesize=A4,leftMargin=L,rightMargin=L,topMargin=22*mm,bottomMargin=22*mm,
-   title=f"{ledger['name']} — {'Expense Summary' if options['mode']=='summary' else 'Expense Statement'}",author=brand.get('name') or 'KharchaBook Lite',subject='Expense Statement',creator='KharchaBook Lite')
+   title=f"{ledger['name']} — {'Expense Summary' if options['mode']=='summary' else 'Expense Statement'}",author=brand.get('name') or 'Diwan-e-Hisaab',subject='Expense Statement',creator='Diwan-e-Hisaab')
  doc.addPageTemplates([PageTemplate(id='p',frames=[Frame(L,22*mm,CW,H-44*mm,id='f',leftPadding=0,rightPadding=0,topPadding=0,bottomPadding=0)])])
  E=[]
  # -- masthead
@@ -157,7 +157,7 @@ def build(ledger,items,dfrom=None,dto=None,fontdir='fonts',brand=None,options=No
   except Exception:pass
  if brand.get('name'):left.append(P(esc(brand['name']),st('bn',fontName=F['s'],fontSize=11,leading=14)))
  if brand.get('details'):left.append(P(esc(brand['details']),st('bd',fontSize=7.6,leading=10,textColor=MUTED)))
- if not left:left=[P('<font color="#0b7a75">●</font>&nbsp;&nbsp;KharchaBook',st('wm',fontName=F['s'],fontSize=10.5,leading=13))]
+ if not left:left=[P('<font color="#0b7a75">●</font>&nbsp;&nbsp;Diwan-e-Hisaab',st('wm',fontName=F['s'],fontSize=10.5,leading=13))]
  mast=Table([[left,P('SAMPLE DATA — NOT REAL RECORDS' if sample else ('EXPENSE SUMMARY' if options['mode']=='summary' else 'EXPENSE STATEMENT'),st('es',fontName=F['s'],fontSize=7.4,leading=13,textColor=RED if sample else MUTED,alignment=TA_RIGHT))]],colWidths=[CW*0.62,CW*0.38])
  mast.setStyle(TableStyle([('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),0),('TOPPADDING',(0,0),(-1,-1),0),('BOTTOMPADDING',(0,0),(-1,-1),7),('VALIGN',(0,0),(-1,-1),'BOTTOM'),('LINEBELOW',(0,0),(-1,0),0.6,INK)]))
  E.append(mast)

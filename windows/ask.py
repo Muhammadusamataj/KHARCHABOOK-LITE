@@ -437,7 +437,7 @@ def _owed(c, u):
     explain = []
     if not rows:
         explain.append('No unpaid bills are recorded' + (' for that name' if names else '') + '. When you buy on credit, choose '
-                       '"Unpaid (udhaar)" in the entry form and KharchaBook keeps the balance for that supplier.')
+                       '"Unpaid (udhaar)" in the entry form and Diwan-e-Hisaab keeps the balance for that supplier.')
     return {'kind': 'owed', 'owed': rows, 'count': sum(r['bills'] for r in rows), 'amount': sum(r['outstanding'] for r in rows), 'explain': explain}
 
 
@@ -447,7 +447,7 @@ EXAMPLES = ['steel', 'cement november', 'steel 1 nov se 20 nov', 'head wise', 'i
 # ---------------------------------------------------------------------------
 # printable answer (Print / Save as PDF from the window)
 # ---------------------------------------------------------------------------
-def printable(a, brand='KharchaBook'):
+def printable(a, brand='Diwan-e-Hisaab'):
     e = html.escape
     money = lambda n: 'Rs ' + f'{round(n or 0):,}'
     u = a['understood']

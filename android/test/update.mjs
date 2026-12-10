@@ -28,9 +28,9 @@ await t('a correctly signed list is accepted and the newest release is chosen', 
   assert.equal(selectRelease(m, { packageName: self.packageName, versionCode: 102 }), null, 'already up to date');
 });
 await t('a list signed by another key, or changed after signing, is refused', async () => {
-  await assert.rejects(verifyManifest(...make(list, evil), [good.pub]), /not signed by KharchaBook/);
+  await assert.rejects(verifyManifest(...make(list, evil), [good.pub]), /not signed by Diwan-e-Hisaab/);
   const [data, sig] = make(list); const changed = new Uint8Array(Buffer.from(Buffer.from(data).toString().replace('"sequence":3', '"sequence":9')));
-  await assert.rejects(verifyManifest(changed, sig, [good.pub]), /not signed by KharchaBook/);
+  await assert.rejects(verifyManifest(changed, sig, [good.pub]), /not signed by Diwan-e-Hisaab/);
   await assert.rejects(verifyManifest(data, new Uint8Array(Buffer.from('not base64 !!')), [good.pub]), /signature/);
 });
 await t('an older list than one already seen is refused (no roll-back)', async () => {

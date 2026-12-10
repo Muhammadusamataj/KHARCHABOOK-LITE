@@ -3,7 +3,7 @@
    Demo: the real window locks and a second copy opens on a sample book; the real book is never opened there.
    Forgot PIN: Windows Hello, or the recovery code shown once when the PIN is made.
    Hide amounts: the app stays usable but every amount on screen shows as dots until the PIN is entered;
-   with "Hide amounts when KharchaBook opens" each start begins hidden. */
+   with "Hide amounts when Diwan-e-Hisaab opens" each start begins hidden. */
 'use strict';
 (function(){
 const K = window.KB;
@@ -102,7 +102,7 @@ function showLock(){
   box.id = 'kbLock'; box.className = 'kb-lock'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'kbLockTitle');
   box.innerHTML = `<div class="kb-lock-card">
     <span class="kb-lock-icon" aria-hidden="true">${I.lock}</span>
-    <h1 id="kbLockTitle">KharchaBook is locked</h1>
+    <h1 id="kbLockTitle">Diwan-e-Hisaab is locked</h1>
     <p class="kb-lock-sub">${demo ? 'The demo is closed. Enter your PIN to return to your books.' : 'Enter your PIN to open your books.'}</p>
     <form id="kbUnlock" class="kb-lock-form" autocomplete="off">
       <label for="kbPin" class="sr-only">PIN</label>
@@ -159,7 +159,7 @@ function showLock(){
 async function post(path, body){
   let r;
   try { r = await fetch('/api/' + path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-KB': '1'}, body: JSON.stringify(body)}); }
-  catch(e){ throw new Error('KharchaBook isn’t responding. Close it and open it again.'); }
+  catch(e){ throw new Error('Diwan-e-Hisaab isn’t responding. Close it and open it again.'); }
   let d = {}; try { d = await r.json(); } catch(e){}
   if (!r.ok){ const err = new Error(d.error || 'Something went wrong.'); err.wait = d.wait || 0; err.status = r.status; throw err; }
   return d;
@@ -203,8 +203,8 @@ function showCode(el, code, done){
   $('#kbCodePrint').onclick = () => {
     const w = window.open('', '_blank', 'width=560,height=420');
     if (!w){ toast({text: 'Printing was blocked. Write the code down instead.', err: true}); return; }
-    w.document.write(`<!doctype html><title>KharchaBook recovery code</title><body style="font-family:Segoe UI,Arial,sans-serif;padding:40px">
-      <h2>KharchaBook recovery code</h2><p>Use this if you forget your PIN. Keep it somewhere safe.</p>
+    w.document.write(`<!doctype html><title>Diwan-e-Hisaab recovery code</title><body style="font-family:Segoe UI,Arial,sans-serif;padding:40px">
+      <h2>Diwan-e-Hisaab recovery code</h2><p>Use this if you forget your PIN. Keep it somewhere safe.</p>
       <p style="font:700 28px Consolas,monospace;letter-spacing:.08em">${esc(code)}</p><p>Made on ${esc(new Date().toLocaleString('en-GB'))}</p>
       <script>window.onload=()=>{window.print();}<\/script></body>`);
     w.document.close();
@@ -218,7 +218,7 @@ P.openPinSheet = (opts = {}) => new Promise(resolve => {
   const sheet = openSheet(`<div class="sheet kb-pin-sheet" role="dialog" aria-labelledby="kbPinTitle">
     <div class="sheet-head"><h2 id="kbPinTitle">${change ? 'Change PIN' : 'Set a PIN'}</h2><button class="btn" data-close>Cancel</button></div>
     <div class="sheet-body" id="kbPinBody">
-      <p class="muted">${opts.why ? esc(opts.why) + ' ' : ''}The PIN locks KharchaBook on this computer. Only you should know it.</p>
+      <p class="muted">${opts.why ? esc(opts.why) + ' ' : ''}The PIN locks Diwan-e-Hisaab on this computer. Only you should know it.</p>
       ${pinFields(change)}<div class="kb-lock-err" id="kbNewErr" role="alert"></div>
     </div>
     <div class="sheet-foot"><button class="btn primary" id="kbNewSave">Save PIN</button></div></div>`);
@@ -269,7 +269,7 @@ function demoBanner(){
     const back = K.info && K.info.demo_return;
     try { await post('demo/end', {}); } catch(e){}
     if (/^http:\/\/127\.0\.0\.1:\d+\/$/.test(back || '')) { setTimeout(() => location.replace(back), 600); return; }
-    document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><h3>The demo is closed.</h3><p>Go back to the KharchaBook window and enter your PIN.</p></div>';
+    document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><h3>The demo is closed.</h3><p>Go back to the Diwan-e-Hisaab window and enter your PIN.</p></div>';
   };
 }
 
@@ -297,14 +297,14 @@ P.sectionHtml = async () => {
   const s = P.state;
   const row = (t, sub, end) => `<div class="settings-row"><div class="main"><div class="t">${t}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>${end || ''}</div>`;
   const grp = (label, rows, foot) => `<div class="group-label">${label}</div><div class="settings-group">${rows}</div>${foot ? `<div class="group-foot">${foot}</div>` : ''}`;
-  if (!s.pin_set) return grp('PIN', row('Set a PIN', 'Lock KharchaBook with one click, and show a demo on sample data without showing your books.', '<button class="btn primary" id="kbSetPin">Set a PIN…</button>'),
+  if (!s.pin_set) return grp('PIN', row('Set a PIN', 'Lock Diwan-e-Hisaab with one click, and show a demo on sample data without showing your books.', '<button class="btn primary" id="kbSetPin">Set a PIN…</button>'),
       'Nothing leaves this computer. The PIN is stored only as a secure hash.');
   const hidden = s.amounts_hidden;
-  return grp('Hide amounts', row('Hide amounts when KharchaBook opens', hidden ? 'Show the amounts with your PIN to change this.' : 'Every start begins with the amounts hidden; your PIN shows them.',
-        `<button class="switch" role="switch" id="kbHideOpen" aria-checked="${!!s.hide_on_open}" aria-label="Hide amounts when KharchaBook opens"${hidden ? ' disabled' : ''}></button>`)
+  return grp('Hide amounts', row('Hide amounts when Diwan-e-Hisaab opens', hidden ? 'Show the amounts with your PIN to change this.' : 'Every start begins with the amounts hidden; your PIN shows them.',
+        `<button class="switch" role="switch" id="kbHideOpen" aria-checked="${!!s.hide_on_open}" aria-label="Hide amounts when Diwan-e-Hisaab opens"${hidden ? ' disabled' : ''}></button>`)
       + row(hidden ? 'Amounts are hidden' : 'Hide amounts now', hidden ? 'Every amount shows as •••••. Saving or printing a PDF or Excel file waits until they are shown.' : 'You can keep working; every amount shows as •••••, and your PIN shows them again.',
         hidden ? '<button class="btn primary" id="kbShowNow">Show amounts…</button>' : '<button class="btn" id="kbHideNow">Hide amounts</button>'))
-    + grp('Demo', row('Show a demo', 'Shows KharchaBook on a sample book in this window. Your books are not opened in the demo, and the sample is new each time. End demo brings you back to the PIN screen.', '<button class="btn primary" id="kbDemo">Show demo</button>'))
+    + grp('Demo', row('Show a demo', 'Shows Diwan-e-Hisaab on a sample book in this window. Your books are not opened in the demo, and the sample is new each time. End demo brings you back to the PIN screen.', '<button class="btn primary" id="kbDemo">Show demo</button>'))
     + grp('Lock', row('Lock now', 'Covers this window until the PIN is entered. Shortcut: Ctrl+L.', '<button class="btn" id="kbLockNow">Lock now</button>'))
     + grp('PIN', row('Change PIN', s.set_at ? 'Set on ' + esc(s.set_at) : '', '<button class="btn" id="kbChange">Change PIN…</button>')
       + row('Turn off the PIN', 'Removes the lock and the demo button’s protection.', '<button class="btn danger" id="kbRemove">Turn off…</button>'),
@@ -318,7 +318,7 @@ P.sectionBind = () => {
   $('#kbShowNow')?.addEventListener('click', P.showAmounts);
   $('#kbHideOpen')?.addEventListener('click', async e => {
     const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
-    try { P.state = await post('privacy/hide-on-open', {on}); b.setAttribute('aria-checked', String(!!P.state.hide_on_open)); toast({text: on ? 'Amounts will be hidden each time KharchaBook opens' : 'Amounts will show when KharchaBook opens'}); }
+    try { P.state = await post('privacy/hide-on-open', {on}); b.setAttribute('aria-checked', String(!!P.state.hide_on_open)); toast({text: on ? 'Amounts will be hidden each time Diwan-e-Hisaab opens' : 'Amounts will show when Diwan-e-Hisaab opens'}); }
     catch(x){ toast({text: x.message, err: true}); }
   });
   $('#kbLockNow')?.addEventListener('click', P.lockNow);

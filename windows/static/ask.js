@@ -182,7 +182,7 @@ function bindAsk(host, input) {
   askNow(input, out, actions);
 }
 
-const panel = (id) => `<div class="ask-box"><span class="ask-icon">${K.I.search}</span><input class="input ask-input" id="${id}" type="search" autocomplete="off" placeholder="Ask: steel, cement november, head wise, is mahine total…" aria-label="Ask KharchaBook"></div>
+const panel = (id) => `<div class="ask-box"><span class="ask-icon">${K.I.search}</span><input class="input ask-input" id="${id}" type="search" autocomplete="off" placeholder="Ask: steel, cement november, head wise, is mahine total…" aria-label="Ask Diwan-e-Hisaab"></div>
   <div class="ask-actions" hidden><button type="button" class="btn sm" data-ask-register hidden>Show in register</button><button type="button" class="btn sm" data-ask-print>Print / Save PDF</button></div>
   <div class="ask-answer" aria-live="polite"></div>
   <div class="ask-loading faint" role="status" hidden>Answering…</div>`;
@@ -190,7 +190,7 @@ const panel = (id) => `<div class="ask-box"><span class="ask-icon">${K.I.search}
 K.openAsk = function (q) {
   if (sheetEl && sheetEl.isConnected) { const i = sheetEl.querySelector('#askQ'); if (q != null) { i.value = q; i.dispatchEvent(new Event('input')); } i.focus(); return; }
   sheetEl = K.openSheet(`<div class="sheet ask-sheet" role="dialog" aria-modal="true" aria-labelledby="askT">
-    <div class="sheet-head"><div><h2 id="askT">Ask KharchaBook</h2><div class="muted" style="font-size:13px;margin-top:3px">Answers come from your saved entries. Nothing is changed.</div></div>
+    <div class="sheet-head"><div><h2 id="askT">Ask Diwan-e-Hisaab</h2><div class="muted" style="font-size:13px;margin-top:3px">Answers come from your saved entries. Nothing is changed.</div></div>
       <button type="button" class="icon-btn" data-close aria-label="Close">${K.I.x}</button></div>
     <div class="sheet-body">${panel('askQ')}</div></div>`);
   const input = sheetEl.querySelector('#askQ');
@@ -203,7 +203,7 @@ K.openAsk = function (q) {
 K.mountAskHome = function () {
   const host = document.getElementById('askHome');
   if (!host || K.info.safe_mode) return;
-  host.innerHTML = `<section class="card qp-ask-home" aria-label="Ask KharchaBook"><div class="ask-home-head"><b>Ask KharchaBook</b><span class="faint">Ctrl+K from any screen</span></div>${panel('askHomeQ')}</section>`;
+  host.innerHTML = `<section class="card qp-ask-home" aria-label="Ask Diwan-e-Hisaab"><div class="ask-home-head"><b>Ask Diwan-e-Hisaab</b><span class="faint">Ctrl+K from any screen</span></div>${panel('askHomeQ')}</section>`;
   bindAsk(host, host.querySelector('#askHomeQ'));
 };
 

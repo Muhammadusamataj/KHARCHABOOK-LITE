@@ -456,7 +456,7 @@ class T(unittest.TestCase):
     zo.writestr(n,d)
   st,r,_=a.upload('/api/restore/inspect',t);self.assertEqual(st,400);self.assertIn('integrity',r['error'])
   other=a.home/'other.sqlite3';c=sqlite3.connect(other);c.execute('create table x(a)');c.commit();c.close()
-  st,r,_=a.upload('/api/restore/inspect',other);self.assertEqual(st,400);self.assertIn('KharchaBook',r['error'])
+  st,r,_=a.upload('/api/restore/inspect',other);self.assertEqual(st,400);self.assertIn('Diwan-e-Hisaab',r['error'])
   txt=a.home/'notes.kbackup';txt.write_text('hello');st,r,_=a.upload('/api/restore/inspect',txt);self.assertEqual(st,400)
   self.assertEqual(a.get('/api/dashboard')[1]['totals']['entries'],3,'nothing changed by rejected files')
 

@@ -47,7 +47,7 @@ def encrypt_backup(plain_path,out_path,password,meta=None):
      n=prefix+i.to_bytes(4,'big');ct=aes.encrypt(n,b,ENC_AAD+i.to_bytes(4,'big')+(b'F' if final else b'C'))
      fo.write(len(ct).to_bytes(4,'big')+ct);i+=1
      if final:break
-   z.writestr('README.txt','KharchaBook Lite backup protected with a password.\r\nOpen it in KharchaBook (Settings > Backup & Transfer) and enter the password.\r\n')
+   z.writestr('README.txt','Diwan-e-Hisaab backup protected with a password.\r\nOpen it in Diwan-e-Hisaab (Settings > Backup & Transfer) and enter the password.\r\n')
   os.replace(part,out_path)
  finally:
   if part.exists():part.unlink()
@@ -120,7 +120,7 @@ def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_roo
   try:
    ok,msg=True,c.execute('PRAGMA quick_check').fetchone()[0]
    if msg!='ok':raise BackupError('The database failed its integrity check, backup not written: '+msg)
-   if not store.is_kharchabook_db(c):raise BackupError('The selected database is not a KharchaBook database.')
+   if not store.is_kharchabook_db(c):raise BackupError('The selected database is not a Diwan-e-Hisaab database.')
    s=summarize(c);schema=c.execute('PRAGMA user_version').fetchone()[0]
    acct={}
    for table in ACCOUNTING_COUNT_TABLES:
@@ -168,7 +168,7 @@ def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_roo
     if ndocs:manifest['counts']['documents']=ndocs
     if object_root is not None:manifest.update(format_version=FORMAT_VERSION+1,attachment_storage='recovery-objects-v1')
     z.writestr('manifest.json',json.dumps(manifest,indent=1,ensure_ascii=False))
-    z.writestr('README.txt','KharchaBook Lite backup (data + bill/receipt attachments).\r\nTo restore or move to another computer: open KharchaBook > Settings > Backup & Transfer > Restore or Transfer, then choose this file.\r\nDo not edit or unzip this file.\r\n')
+    z.writestr('README.txt','Diwan-e-Hisaab backup (data + bill/receipt attachments).\r\nTo restore or move to another computer: open Diwan-e-Hisaab > Settings > Backup & Transfer > Restore or Transfer, then choose this file.\r\nDo not edit or unzip this file.\r\n')
    with zipfile.ZipFile(part) as z:   # read-back verification (CRC of every member) before publishing the file
     if z.testzip() is not None:raise BackupError('Backup verification failed.')
    os.replace(part,out_path)
@@ -222,10 +222,10 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
   except zipfile.BadZipFile:raise BackupError('This backup file is damaged or incomplete (it may not have finished copying).')
   with z:
    names=set(z.namelist())
-   if 'manifest.json' not in names or ('kharchabook.sqlite3' not in names and 'payload.bin' not in names):raise BackupError('This file isn’t a KharchaBook backup.')
+   if 'manifest.json' not in names or ('kharchabook.sqlite3' not in names and 'payload.bin' not in names):raise BackupError('This file isn’t a Diwan-e-Hisaab backup.')
    try:manifest=json.loads(z.read('manifest.json'))
    except Exception:raise BackupError('The backup’s description file is unreadable.')
-   if manifest.get('format')!=FORMAT:raise BackupError('This file isn’t a KharchaBook backup.')
+   if manifest.get('format')!=FORMAT:raise BackupError('This file isn’t a Diwan-e-Hisaab backup.')
    if manifest.get('encrypted'):
     if 'payload.bin' not in names:raise BackupError('This backup file is damaged or incomplete.')
     if not password:raise PasswordRequired('This backup is protected with a password.')
@@ -236,7 +236,7 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
    if local_objects:
     sibling=path.parent/'Attachment Objects'
     if sibling.is_dir() or object_root is None:object_root=sibling
-   if not local_objects and int(manifest.get('format_version',0))>FORMAT_VERSION:raise BackupError('This backup was made by a newer KharchaBook. Please update KharchaBook on this computer first.')
+   if not local_objects and int(manifest.get('format_version',0))>FORMAT_VERSION:raise BackupError('This backup was made by a newer Diwan-e-Hisaab. Please update Diwan-e-Hisaab on this computer first.')
    try:
     with z.open('kharchabook.sqlite3') as src,open(dbp,'wb') as dst:shutil.copyfileobj(src,dst)
    except Exception:raise BackupError('This backup file is damaged or incomplete.')
@@ -249,7 +249,7 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
   for ext in('-wal','-shm'):   # a raw copy taken while the app ran
    if Path(str(path)+ext).exists():shutil.copyfile(str(path)+ext,str(dbp)+ext)
  else:
-  raise BackupError('This file isn’t a KharchaBook backup. Choose a .kbackup file (or a kharchabook.sqlite3 database).')
+  raise BackupError('This file isn’t a Diwan-e-Hisaab backup. Choose a .kbackup file (or a kharchabook.sqlite3 database).')
  try:
   c=sqlite3.connect(str(dbp))
   try:
@@ -258,10 +258,10 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
    c.row_factory=sqlite3.Row
    if not store.is_kharchabook_db(c):
     names={r[0] for r in c.execute("SELECT name FROM sqlite_master")}
-    if not names and head==b'SQLite format 3\x00':raise BackupError('This database file looks incomplete — it was probably copied while KharchaBook was open. Use Settings › Backup & Transfer › Save Transfer File on the other computer instead.')
-    raise BackupError('This database isn’t from KharchaBook.')
+    if not names and head==b'SQLite format 3\x00':raise BackupError('This database file looks incomplete — it was probably copied while Diwan-e-Hisaab was open. Use Settings › Backup & Transfer › Save Transfer File on the other computer instead.')
+    raise BackupError('This database isn’t from Diwan-e-Hisaab.')
    schema=c.execute('PRAGMA user_version').fetchone()[0]
-   if schema>store.SCHEMA_VERSION:raise BackupError(f'This backup was made by a newer KharchaBook (data format {schema}; this version reads up to {store.SCHEMA_VERSION}). Please update this computer first. Nothing was changed.')
+   if schema>store.SCHEMA_VERSION:raise BackupError(f'This backup was made by a newer Diwan-e-Hisaab (data format {schema}; this version reads up to {store.SCHEMA_VERSION}). Please update this computer first. Nothing was changed.')
   finally:c.close()
  except sqlite3.DatabaseError as e:
   raise BackupError('This file is not a readable database ('+str(e)[:60]+').')
@@ -653,7 +653,7 @@ def drop_rows_without_files(c,live_root,source='restore'):
  for r in [dict(x) for x in c.execute('SELECT * FROM attachments')]:
   if not attachments.file_path(r['sha256'],r['ext'],live_root).exists():
    c.execute('DELETE FROM attachments WHERE id=?',(r['id'],));n+=1
- if n:store.hist(c,'delete','attachment-record',None,None,f'{n} receipt record(s) without files removed (the backup was made by an older KharchaBook)',source=source)
+ if n:store.hist(c,'delete','attachment-record',None,None,f'{n} receipt record(s) without files removed (the backup was made by an older Diwan-e-Hisaab)',source=source)
  return n
 
 def replace_database(live_db,incoming_db):
@@ -666,7 +666,7 @@ def replace_database(live_db,incoming_db):
 # folders / listing / retention
 # ---------------------------------------------------------------------------
 AUTO_PREFIX='KharchaBook Auto '
-def backup_name(prefix='KharchaBook Backup '):return f'{prefix}{datetime.datetime.now():%Y-%m-%d %H%M}.kbackup'
+def backup_name(prefix='Diwan-e-Hisaab Backup '):return f'{prefix}{datetime.datetime.now():%Y-%m-%d %H%M}.kbackup'
 
 def unique(path):
  path=Path(path)
@@ -751,7 +751,7 @@ def check_folder(folder,create_parents=True):
   t=f/('.kb-write-test-'+uuid.uuid4().hex[:6]);t.write_bytes(b'ok');t.unlink()
   return True,str(f)
  except Exception as e:
-  return False,'KharchaBook can’t save to this folder ('+(e.strerror or str(e))[:80]+').'
+  return False,'Diwan-e-Hisaab can’t save to this folder ('+(e.strerror or str(e))[:80]+').'
 
 # ---------------------------------------------------------------------------
 # scheduler

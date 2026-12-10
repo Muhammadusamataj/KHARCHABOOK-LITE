@@ -23,7 +23,7 @@ def guard_location(db,marker,alternatives=()):
  if db.exists():
   with closing(sqlite3.connect(db.resolve().as_uri()+'?mode=ro',uri=True)) as c:
    if not store.is_kharchabook_db(c):
-    raise backup.BackupError(f'This file is not a valid KharchaBook database: {db}')
+    raise backup.BackupError(f'This file is not a valid Diwan-e-Hisaab database: {db}')
    if c.execute('SELECT 1 FROM ledgers LIMIT 1').fetchone():return
  for other in alternatives:
   if other.resolve()==db.resolve() or not other.is_file():continue

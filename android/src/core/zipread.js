@@ -4,7 +4,7 @@
 // reads and unpacks only the entries that are asked for. Works on a File/Blob (anything with .size and .slice()).
 import { inflateSync } from 'fflate';
 
-const NOT_UPDATE = 'This file is not a KharchaBook Android update package.';
+const NOT_UPDATE = 'This file is not a Diwan-e-Hisaab Android update package.';
 const bytes = async (blob, start, end) => new Uint8Array(await blob.slice(start, end).arrayBuffer());
 
 export async function readZipEntries(blob, wanted) {

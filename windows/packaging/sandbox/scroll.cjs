@@ -45,9 +45,11 @@ async function main() {
       page.setDefaultTimeout(5000);
       for (const [name, trigger, openEditor, lastControl] of cases) {
         try {
-          await page.goto(root + '/?view=ledger&id=' + id);
+          await page.goto(root + '/?view=ledger&id=' + id, {timeout:20000});   // the first cold page load can take over 5 s
           if (trigger.startsWith('[data-m=')) await page.locator('[data-action="ledger-menu"]').click();
-          await page.locator(trigger).click();
+          // 2.9.0: Supporting Documents and Construction Schedule moved into the register's Construction/Project menu.
+          else await page.locator('[data-action="register-work-menu"]').click();
+          await page.locator(trigger.startsWith('[data-action=') ? '.mi' + trigger : trigger).click();
           const dialog = page.getByRole('dialog', {name, exact:true});
           const body = dialog.locator('.sheet-body');
           await dialog.waitFor();

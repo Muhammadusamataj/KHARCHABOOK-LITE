@@ -12,7 +12,7 @@
 .bar .icon-btn, .bar button.icon-btn { color:rgba(255,255,255,.88); }
 .bar .icon-btn:active { background:rgba(255,255,255,.10); }
 .bar .icon-btn svg { stroke:currentColor; }
-.bar .qp-mobile-logo { background:var(--fb-mint); color:var(--fb-dark); }
+.qp-mobile-logo, .bar .qp-mobile-logo { background:url(brand-mark.svg) center/contain no-repeat; color:transparent; box-shadow:none; border-radius:0; }
 .bar .muted, .bar small, .bar span:not(.qp-mobile-logo) { color:rgba(255,255,255,.72); }
 .bar .btn:not(.primary) { background:rgba(255,255,255,.10); color:#fff; border-color:transparent; }
 

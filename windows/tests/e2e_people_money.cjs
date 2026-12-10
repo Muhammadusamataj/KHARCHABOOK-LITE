@@ -45,7 +45,7 @@ async function run() {
 
     // 2) Project picture: totals, estimate progress, money received and what is left.
     await page.goto(base + '/?view=ledger&id=' + plot);
-    await page.getByRole('button', {name: 'Project picture'}).click();
+    await page.locator('[data-action="register-work-menu"]').click(); await page.getByRole('menuitem', {name: 'Project picture'}).click();
     const mp = page.locator('.mp-sheet');
     await mp.locator('.mp-sec').first().waitFor();
     let t = await mp.innerText();

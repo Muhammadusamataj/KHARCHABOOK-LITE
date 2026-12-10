@@ -28,14 +28,14 @@ async function viewSettings(r){
     general: 'Appearance and everyday entry preferences.',
     categories: 'Keep expense categories clear and consistent.',
     assist: 'Suggestions while you enter expenses. Nothing is saved or changed for you.',
-    ai: 'An optional AI on this PC, or on your own AI server, that explains how KharchaBook works. Your figures always come from the app.',
+    ai: 'An optional AI on this PC, or on your own AI server, that explains how Diwan-e-Hisaab works. Your figures always come from the app.',
     backup: 'Protect your books and manage recovery options.',
     phone: 'Manage companion access and trusted connections.',
-    privacy: 'Lock KharchaBook with a PIN, and show a demo on sample data.',
+    privacy: 'Lock Diwan-e-Hisaab with a PIN, and show a demo on sample data.',
     branding: 'Control how your reports are presented.',
     data: 'Review the history of your financial records.',
     updates: 'Check signed software updates and their status.',
-    about: 'Details about this KharchaBook installation.'
+    about: 'Details about this Diwan-e-Hisaab installation.'
   };
   return `<div class="qp-settings-page">
     <div class="page-head qp-settings-heading">
@@ -112,7 +112,7 @@ SECTION.general = {
 };
 
 /* ---------- Backup & Transfer (several destinations at once) ---------- */
-const CLOUD_TXT = {none: '', pending: 'Google Drive for Desktop isn’t running, so the upload is waiting. Start Google Drive to upload it.', unknown: 'Saved in your Google Drive folder. Google Drive for Desktop uploads it in the background — KharchaBook can’t see when the upload finishes; check the Drive icon in the taskbar.'};
+const CLOUD_TXT = {none: '', pending: 'Google Drive for Desktop isn’t running, so the upload is waiting. Start Google Drive to upload it.', unknown: 'Saved in your Google Drive folder. Google Drive for Desktop uploads it in the background — Diwan-e-Hisaab can’t see when the upload finishes; check the Drive icon in the taskbar.'};
 function destCard(d, cloud){
   const st = d.last_error ? `<span class="st warn">${I.alert} ${esc(d.last_error)}${d.failures > 1 ? ` · ${d.failures} tries` : ''} — will retry automatically</span>`
     : d.in_progress ? `<span class="st"><span class="spinner"></span> Copying…</span>`
@@ -151,10 +151,10 @@ SECTION.backup = {
       recovery.error || 'Local recovery copies are kept after every committed change, with daily and weekly retention.', ''))}
     <div class="group-label">Where backups go</div>
     <div class="dests">${b.destinations.map(d => destCard(d, SECTION.backup.cloud)).join('')}</div>
-    <div class="group-foot">Each destination gets its own verified copy. If one is unavailable (USB unplugged, Google Drive not running), the others still back up, and the missed one is retried automatically. KharchaBook never syncs its live database — only finished backup files are written.</div>
+    <div class="group-foot">Each destination gets its own verified copy. If one is unavailable (USB unplugged, Google Drive not running), the others still back up, and the missed one is retried automatically. Diwan-e-Hisaab never syncs its live database — only finished backup files are written.</div>
     ${group('Schedule',
       srow('Back up automatically', 'Only when something changed', `<div class="seg" id="bkEvery" role="group" aria-label="How often">${[['hourly','Hourly'],['daily','Daily'],['weekly','Weekly'],['off','Off']].map(([k,t]) => `<button type="button" data-v="${k}" aria-pressed="${sch.every===k}">${t}</button>`).join('')}</div>`) +
-      srow('Also when closing KharchaBook', 'If something changed since the last backup', `<button class="switch" role="switch" id="bkExit" aria-checked="${!!sch.on_exit}" aria-label="Back up when closing"></button>`))}
+      srow('Also when closing Diwan-e-Hisaab', 'If something changed since the last backup', `<button class="switch" role="switch" id="bkExit" aria-checked="${!!sch.on_exit}" aria-label="Back up when closing"></button>`))}
     ${group('Backup password',
       srow(b.has_password ? 'Password is set' : 'No password set', b.has_password ? 'Destinations marked “Password-protect” are encrypted (AES-256). Keep the password safe — backups can’t be opened without it.' : 'Optional. Recommended for Google Drive copies. Stored protected by Windows for this user.',
         `<span class="actions"><button class="btn sm" id="bkPw">${b.has_password ? 'Change…' : 'Set Password…'}</button>${b.has_password ? '<button class="btn sm danger" id="bkPwOff">Remove</button>' : ''}</span>`))}
@@ -299,7 +299,7 @@ function openRestoreSheet(res){
     <div class="sheet-body">
       <div class="info-card"><div><div class="lbl">This backup</div><div class="big">${plural(inf.counts.ledgers, 'register')} · ${plural(inf.counts.expenses, 'entry', 'entries')}</div>
         ${inf.attachments && inf.attachments.count ? `<div class="s">${plural(inf.attachments.count, 'attachment')}${inf.counts.documents ? ' including ' + plural(inf.counts.documents, 'supporting document') : ''} · verified</div>` : ''}
-        <div class="s">${inf.computer ? 'From ' + esc(inf.computer) + ' · ' : ''}${esc(dt(inf.created_at))}${inf.app_version ? ' · KharchaBook ' + esc(inf.app_version) : ''}</div></div>
+        <div class="s">${inf.computer ? 'From ' + esc(inf.computer) + ' · ' : ''}${esc(dt(inf.created_at))}${inf.app_version ? ' · Diwan-e-Hisaab ' + esc(inf.app_version) : ''}</div></div>
         ${cur ? `<div><div class="lbl">On this computer now</div><div class="big">${plural(cur.ledgers, 'register')} · ${plural(cur.expenses, 'entry', 'entries')}</div></div>` : ''}</div>
        <div class="reg-list">${regRows}</div>
        ${inf.construction_stock?.plots ? `<p class="hint">This backup includes linked construction stock for ${plural(inf.construction_stock.plots,'Plot')}. Merge keeps complete matching timelines together. ${inf.construction_stock.linked_bills ? 'Include payable bills and payment links below.' : ''}</p>` : ''}
@@ -382,44 +382,44 @@ function showRestoreDone(r){
 // Away-from-home sync over the owner's own Tailscale network (2.8.4). Messages: docs/TAILSCALE_SYNC_DESIGN.md section 8.
 const TS_REASON = {
   not_installed: 'Tailscale isn’t installed on this computer. Install it from tailscale.com, sign in, then turn this on again.',
-  not_connected: 'Tailscale isn’t connected on this computer. Open Tailscale and sign in; KharchaBook will retry every minute.',
-  mismatch: 'KharchaBook couldn’t confirm the Tailscale address. Restart Tailscale; KharchaBook will retry every minute.',
+  not_connected: 'Tailscale isn’t connected on this computer. Open Tailscale and sign in; Diwan-e-Hisaab will retry every minute.',
+  mismatch: 'Diwan-e-Hisaab couldn’t confirm the Tailscale address. Restart Tailscale; Diwan-e-Hisaab will retry every minute.',
   exit_node: 'Tailscale is using an exit node; away-from-home sync is paused. Turn off the exit node on this computer.',
 };
 const tailscaleStatus = t => !t.enabled ? 'Off: phones sync only on the same Wi‑Fi.'
   : t.running ? `Ready at ${t.ip}:${t.port}. On each phone, scan a new pairing code once.`
-  : t.reason === 'bind_error' ? `Away-from-home sync couldn’t start (${t.error || 'unknown error'}). KharchaBook will retry every minute.`
+  : t.reason === 'bind_error' ? `Away-from-home sync couldn’t start (${t.error || 'unknown error'}). Diwan-e-Hisaab will retry every minute.`
   : TS_REASON[t.reason] || TS_REASON.not_connected;
 const tailscaleGroup = t => group('Away from home',
   srow('Sync away from home (Tailscale)', `<span id="tsStatus">${esc(tailscaleStatus(t))}</span>`, `<button class="switch" role="switch" id="tsSwitch" aria-checked="${!!t.enabled}" aria-label="Sync away from home (Tailscale)"></button>`) +
   (t.enabled && t.ip_changed ? `<div class="settings-row"><div class="notice warn" role="status" id="tsChanged">Your Tailscale address changed. Scan a new pairing code on each phone to sync away from home; Wi‑Fi sync still works.</div></div>` : '') +
-  `<details class="settings-row trouble"><summary>Away-from-home sync not working?</summary><p>Away from home the phone needs the Tailscale app connected, and this computer must be on, awake and running KharchaBook. If it still fails, open Windows Security › Firewall › Allow an app and allow KharchaBook on Private networks.</p></details>`,
+  `<details class="settings-row trouble"><summary>Away-from-home sync not working?</summary><p>Away from home the phone needs the Tailscale app connected, and this computer must be on, awake and running Diwan-e-Hisaab. If it still fails, open Windows Security › Firewall › Allow an app and allow Diwan-e-Hisaab on Private networks.</p></details>`,
   'Use Scan pairing code, not PIN, to set up away-from-home sync. Phones paired before turning this on need one new scan.');
 SECTION.phone = {
   async html(){
-    if (REMOTE()) return group('This device', srow('Signed in', 'You’re using the KharchaBook data on the main computer over Wi‑Fi.', `<button class="btn sm" id="phOut">Sign Out</button>`));
+    if (REMOTE()) return group('This device', srow('Signed in', 'You’re using the Diwan-e-Hisaab data on the main computer over Wi‑Fi.', `<button class="btn sm" id="phOut">Sign Out</button>`));
     const s = await api('lan'); SECTION.phone.data = s;
     if (!s.enabled) return `
-      <div class="card phone-intro"><div class="ph-art">${I.phone}</div><div><h3>Use KharchaBook on your phone</h3><p class="muted">Phones on the same Wi‑Fi can add and look up expenses in this computer’s books. A passcode keeps other devices out. Nothing goes to the internet.</p></div></div>
+      <div class="card phone-intro"><div class="ph-art">${I.phone}</div><div><h3>Use Diwan-e-Hisaab on your phone</h3><p class="muted">Phones on the same Wi‑Fi can add and look up expenses in this computer’s books. A passcode keeps other devices out. Nothing goes to the internet.</p></div></div>
       ${group('Turn on phone access', `<div class="settings-row col"><div class="field" style="width:100%"><label for="phPass">Choose a passcode (at least 6 characters)</label>
         <div class="pass-row"><input class="input" type="password" id="phPass" autocomplete="new-password" minlength="6" placeholder="Passcode for your phones"><button class="btn primary" id="phOn">Turn On</button></div><div class="hint" id="phErr"></div></div></div>`,
-        'Use only on a Wi‑Fi you trust, such as your home or office. Phone browser access isn’t encrypted, so anyone else on the same Wi‑Fi could take over a signed-in phone’s session. Don’t turn it on at cafés, hotels or other shared networks. Windows may ask once to allow KharchaBook on private networks — choose Allow.')}`;
+        'Use only on a Wi‑Fi you trust, such as your home or office. Phone browser access isn’t encrypted, so anyone else on the same Wi‑Fi could take over a signed-in phone’s session. Don’t turn it on at cafés, hotels or other shared networks. Windows may ask once to allow Diwan-e-Hisaab on private networks — choose Allow.')}`;
     return `
       <div class="card phone-on">${s.qr ? `<div class="qr" aria-hidden="true">${s.qr}</div>` : ''}<div class="main">
         <div class="lbl">${s.running ? '<span class="dot-live"></span> Phone access is on' : 'Phone access is on, but not running'}</div>
         ${s.url ? `<div class="url">${esc(s.url)}</div><p class="muted">Scan the code with your phone’s camera, or type the address into the phone’s browser. Then enter your passcode. Tip: “Add to Home Screen” to open it like an app.</p>` : `<p class="danger">${esc(s.error || 'Not connected to a network.')}</p>`}
         <div class="actions"><button class="btn sm" id="phCopy" ${s.url ? '' : 'disabled'}>${I.copy} Copy Address</button><button class="btn sm" id="phPassChg">Change Passcode…</button><button class="btn sm danger" id="phOff">Turn Off</button></div></div></div>
-      ${group('Connection', srow('Status', s.running ? `Listening on ${esc(s.url)}${s.ip_changed ? ' — this PC’s network address just changed; KharchaBook will switch to the new one within a minute' : ''}` : esc(s.error || 'Not running'), `<button class="btn sm" id="phTest" ${s.url ? '' : 'disabled'}>Test Connection</button>`) +
+      ${group('Connection', srow('Status', s.running ? `Listening on ${esc(s.url)}${s.ip_changed ? ' — this PC’s network address just changed; Diwan-e-Hisaab will switch to the new one within a minute' : ''}` : esc(s.error || 'Not running'), `<button class="btn sm" id="phTest" ${s.url ? '' : 'disabled'}>Test Connection</button>`) +
         `<details class="settings-row trouble"><summary>Phone can’t connect?</summary><ol>
           <li>Phone and computer must be on the <b>same Wi‑Fi</b> (not mobile data, not a “Guest” network — guest networks block devices from seeing each other).</li>
-          <li>When Windows asked about KharchaBook and the firewall, it needs <b>Allow on private networks</b>. Fix: Windows Security › Firewall › Allow an app › KharchaBook › tick Private.</li>
+          <li>When Windows asked about Diwan-e-Hisaab and the firewall, it needs <b>Allow on private networks</b>. Fix: Windows Security › Firewall › Allow an app › Diwan-e-Hisaab › tick Private.</li>
           <li>Your Wi‑Fi should be set to <b>Private</b> in Windows (Settings › Network › Wi‑Fi › your network › Private network).</li>
           <li>If the computer’s address changed (after a restart of the router), scan the new QR code.</li>
           <li>This is local-network access only. It doesn’t sync to the cloud and doesn’t work over the internet.</li></ol></details>`,
         'Trusted Wi‑Fi only: phone browser access isn’t encrypted on the network. If you think someone else on this Wi‑Fi may have seen the traffic, click Turn Off to sign out every phone, or change the passcode. Sync with the Android app is encrypted separately.')}
       ${group('Signed-in devices', s.sessions.length ? s.sessions.slice().reverse().map(x => srow(esc(x.device), `Signed in ${esc(ago(x.created))} · last used ${esc(ago(x.last_seen))}`, `<button class="btn sm" data-revoke="${esc(x.id)}">Sign Out</button>`)).join('') : srow('No devices yet', 'Phones appear here after they sign in.'),
         `Phones can add, edit and export entries. Backups, restore, categories and settings can only be changed on this computer. Phones are signed out after ${s.session_days?.idle || 7} days without use (or ${s.session_days?.max || 30} days after sign-in).`)}
-      ${group('KharchaBook Android app', (s.sync_devices || []).filter(d => !d.revoked_at).map(d => srow(esc(d.name), `Paired ${esc(ago(d.created))} · last sync ${esc(ago(d.last_seen))}${d.last_route === 'tailscale' ? ' over Tailscale' : d.last_route === 'wifi' ? ' on Wi‑Fi' : ''}`,`<button class="btn sm" data-syedit="${esc(d.id)}" data-allowed="${!d.edit_register_entries}">${d.edit_register_entries ? "Disable register edits" : "Allow register edits"}</button> <button class="btn sm" data-syrevoke="${esc(d.id)}">Remove</button>`)).join('') + srow('Pair a phone', s.running ? 'Shows a one-time QR code to scan in the Android app.' : 'Turn on phone access first.', `<button class="btn sm" id="syPair" ${s.running ? '' : 'disabled'}>Pair Phone</button>`),
+      ${group('Diwan-e-Hisaab Android app', (s.sync_devices || []).filter(d => !d.revoked_at).map(d => srow(esc(d.name), `Paired ${esc(ago(d.created))} · last sync ${esc(ago(d.last_seen))}${d.last_route === 'tailscale' ? ' over Tailscale' : d.last_route === 'wifi' ? ' on Wi‑Fi' : ''}`,`<button class="btn sm" data-syedit="${esc(d.id)}" data-allowed="${!d.edit_register_entries}">${d.edit_register_entries ? "Disable register edits" : "Allow register edits"}</button> <button class="btn sm" data-syrevoke="${esc(d.id)}">Remove</button>`)).join('') + srow('Pair a phone', s.running ? 'Shows a one-time QR code to scan in the Android app.' : 'Turn on phone access first.', `<button class="btn sm" id="syPair" ${s.running ? '' : 'disabled'}>Pair Phone</button>`),
         'The Android app keeps a copy of your registers for offline use and can add new entries and receipts. Everything it sends is encrypted for this computer only. It cannot edit or delete existing entries.')}
       ${tailscaleGroup(s.tailscale || {})}`;
   },
@@ -453,9 +453,9 @@ SECTION.phone = {
     $('#syPair')?.addEventListener('click', async () => {
       let d; try { d = await api('lan/sync/pair', {method:'POST'}); } catch(e){ toast({text: e.message, err: true}); return; }
       const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="syT"><div class="sheet-head"><h2 id="syT">Pair Phone</h2></div>
-        <div class="sheet-body" style="text-align:center"><p class="muted" style="margin-top:0">On the phone open KharchaBook › Settings › Scan pairing code. Keep the whole QR code in the frame.</p>
+        <div class="sheet-body" style="text-align:center"><p class="muted" style="margin-top:0">On the phone open Diwan-e-Hisaab › Settings › Scan pairing code. Keep the whole QR code in the frame.</p>
         ${d.tailscale ? '<p class="muted" id="syTail">This code also sets up away-from-home sync over Tailscale.</p>' : ''}
-        ${d.qr ? `<div class="qr-pair"><img src="${esc(d.qr)}" alt="KharchaBook phone pairing QR code"></div>` : '<p role="alert">The QR code could not be generated. Choose Use PIN below.</p>'}
+        ${d.qr ? `<div class="qr-pair"><img src="${esc(d.qr)}" alt="Diwan-e-Hisaab phone pairing QR code"></div>` : '<p role="alert">The QR code could not be generated. Choose Use PIN below.</p>'}
         ${SECTION.phone.data?.tailscale?.enabled ? '<p class="faint" id="syPinTail">PIN pairing works on the same Wi‑Fi only and turns off away-from-home sync on that phone.</p>' : ''}
         <div id="syPinBox" hidden><p>Enter this six-digit PIN on the phone within two minutes.</p><p class="pair-match" id="syPinCode"></p></div>
         <div id="syConfirm" hidden><p>Compare this number with the one on the phone. Approve only if they match.</p><p class="pair-match" id="syMatch"></p><button type="button" class="btn" id="syReject">Reject</button> <button type="button" class="btn primary" id="syApprove">Approve phone</button></div>
@@ -544,7 +544,7 @@ SECTION.data = {
     const samples = S.ledgers.filter(l => l.is_sample);
     return group('Bring in data',
         srow('Import from Excel or CSV', 'Your old registers — preview first, duplicates are skipped.', `<button class="btn sm" id="dtImport">${I.upload} Import…</button>`) +
-        srow('Restore or transfer', 'From a KharchaBook backup file', `<button class="btn sm" data-go-sec="backup">Open</button>`))
+        srow('Restore or transfer', 'From a Diwan-e-Hisaab backup file', `<button class="btn sm" data-go-sec="backup">Open</button>`))
       + group('Recover', srow('Recently deleted', `${plural(K.info.counts?.deleted || 0, 'item')} you can bring back`, `<button class="btn sm" data-go="deleted">View</button>`) +
         srow('Change history', 'Every addition, edit and deletion, with undo', `<button class="btn sm" data-go="history">View</button>`))
       + group('Sample data', samples.length ? srow('Sample registers are loaded', samples.map(s => esc(s.name)).join(', '), `<button class="btn sm danger" id="dtRmSample">Remove</button>`) : srow('Explore with sample data', 'Adds two clearly marked example registers you can remove any time.', `<button class="btn sm" id="dtSample">Add Samples</button>`))
@@ -655,7 +655,7 @@ SECTION.ai = {
         <div class="field" style="width:100%"><label for="aiSrvModel">Model</label>
         <div class="pass-row"><select class="input" id="aiSrvModel" ${opts.length ? '' : 'disabled'}>${opts.length ? opts.map(m => `<option value="${esc(m)}" ${m === pick ? 'selected' : ''}>${esc(m)}</option>`).join('') : '<option value="">Click Find models first</option>'}</select><button class="btn primary" id="aiSrvUse" ${busy || !opts.length ? 'disabled' : ''}>Test and use</button></div></div></div>` +
       (srv.url ? srow(esc(srv.url), state, srv.on ? `<span class="actions"><button class="btn sm" id="aiSrvOff" ${busy ? 'disabled' : ''}>Stop using</button></span>` : '', 'aiSrvState') : ''),
-      'Ollama on another computer in your Tailscale network, or on this PC. While it is in use it answers instead of a model on this PC. It is sent your question and the matching parts of KharchaBook’s guide and your notes; for a question about your spending (“is mahine kharcha zyada kyun”), also the figures Ask shows for it. Only addresses on this PC, your own network or Tailscale are accepted.') +
+      'Ollama on another computer in your Tailscale network, or on this PC. While it is in use it answers instead of a model on this PC. It is sent your question and the matching parts of Diwan-e-Hisaab’s guide and your notes; for a question about your spending (“is mahine kharcha zyada kyun”), also the figures Ask shows for it. Only addresses on this PC, your own network or Tailscale are accepted.') +
       (srv.url ? SECTION.ai.teachHtml(d) : '');
   },
   // Teaching the AI server (2026-12-04): the owner's notes it reads, and the answers marked right or wrong.
@@ -663,11 +663,11 @@ SECTION.ai = {
     const k = d.knowledge || {}, f = d.feedback || {};
     const rated = (f.good || 0) + (f.wrong || 0);
     return group('Teach your AI server',
-      srow('Your notes for the AI', `${k.notes ? `${k.notes} note${k.notes === 1 ? '' : 's'}` : 'No notes yet'}. Write what it should know (your mistri’s name, how you name heads…); it reads the notes that match each question, together with KharchaBook’s guide (${k.guide || 0} topics).`,
+      srow('Your notes for the AI', `${k.notes ? `${k.notes} note${k.notes === 1 ? '' : 's'}` : 'No notes yet'}. Write what it should know (your mistri’s name, how you name heads…); it reads the notes that match each question, together with Diwan-e-Hisaab’s guide (${k.guide || 0} topics).`,
         '<span class="actions"><button class="btn sm" id="aiNotesOpen">Open notes</button></span>') +
       srow('Answers you rated', rated ? `${f.good || 0} right, ${f.wrong || 0} wrong${f.corrections ? ` (${f.corrections} with the right answer written in)` : ''}. Your right answers are shown to the AI for similar questions.` : 'None yet. Under each AI answer in Ask, choose Right or Wrong and write the right answer.',
         f.exists ? '<span class="actions"><button class="btn sm" id="aiFbShow">Show file</button></span>' : ''),
-      'Notes and ratings stay in your KharchaBook data folder on this PC. They can later be used to train the model on the mistakes it makes.');
+      'Notes and ratings stay in your Diwan-e-Hisaab data folder on this PC. They can later be used to train the model on the mistakes it makes.');
   },
   statusHtml(d){
     const j = d.job || {}, what = {download: 'Downloading', check: 'Checking files', move: 'Moving models', speed: 'Testing speed', server: 'Testing your AI server'}[j.kind] || 'Working';
@@ -737,7 +737,7 @@ SECTION.ai = {
 SECTION.about = {
   async html(){
     const u = REMOTE() ? {version: K.info.version} : await api('updates'); SECTION.about.data = u;
-    return `<div class="card about"><span class="brand-mark lg" aria-hidden="true"></span><div><h3>KharchaBook Lite</h3><div class="muted">Version ${esc(u.version)} · Private &amp; offline${u.schema ? ' · data format v' + u.schema : ''}</div></div></div>`
+    return `<div class="card about"><span class="brand-mark lg" aria-hidden="true"></span><div><h3>Diwan-e-Hisaab</h3><div class="muted">Version ${esc(u.version)} · Private &amp; offline${u.schema ? ' · data format v' + u.schema : ''}</div></div></div>`
       + (REMOTE() ? '' : group('Updates', srow('Software updates', 'Check, download and install verified updates, or go back to the previous version.', `<button class="btn sm" data-go-sec="updates">Open</button>`) +
         (u.pre_update_backups?.length ? srow('Data from before the last update', esc(dt(u.pre_update_backups[0].modified)), `<button class="btn sm" data-restore-path="${esc(u.pre_update_backups[0].path)}">Restore…</button>`) : '')))
       + group('Credits', srow('Typeface', 'Inter — SIL Open Font License') + srow('Components', 'SQLite, openpyxl, ReportLab, Pillow, segno, cryptography'));
@@ -810,26 +810,26 @@ SECTION.updates = {
     const srcSet = cfg.source === 'https' ? !!cfg.url : !!cfg.folder;
     const card = !srcSet ? `<span class="status">${I.down}</span><div class="main"><div class="t">Set where updates come from</div><div class="s">Open Advanced below and choose Use Official, a folder or an address.</div></div>`
       : st.state === 'checking' ? `<span class="status"><span class="spinner"></span></span><div class="main"><div class="t">Checking for updates…</div></div>`
-      : st.state === 'available' ? `<span class="status ok">${I.down}</span><div class="main"><div class="t">KharchaBook ${esc(rel.version)} is available${rel.channel === 'beta' ? ' <span class="tag warn">Beta</span>' : ''}</div><div class="s">You have ${esc(u.version)}${rel.released ? ' · released ' + esc(fdate(rel.released)) : ''}</div></div><button class="btn primary" id="upDl">${I.down} Download</button>`
+      : st.state === 'available' ? `<span class="status ok">${I.down}</span><div class="main"><div class="t">Diwan-e-Hisaab ${esc(rel.version)} is available${rel.channel === 'beta' ? ' <span class="tag warn">Beta</span>' : ''}</div><div class="s">You have ${esc(u.version)}${rel.released ? ' · released ' + esc(fdate(rel.released)) : ''}</div></div><button class="btn primary" id="upDl">${I.down} Download</button>`
       : st.state === 'staging' ? `<span class="status"><span class="spinner"></span></span><div class="main"><div class="t">Downloading and verifying ${esc(rel.version)}…</div><div class="progress"><i style="width:${st.progress}%"></i></div></div>`
       : st.state === 'ready' ? `<span class="status ok">${I.check}</span><div class="main"><div class="t">${esc(rel.version)} is ready to install</div><div class="s">Verified: publisher signature and file fingerprint (SHA-256) match.${cfg.install_mode === 'auto' ? ' Auto install runs when no entry form is open.' : ''}</div></div><button class="btn primary" id="upInstall" ${u.can_install ? '' : 'disabled title="Only in the installed Windows app"'}>Install &amp; Restart…</button>`
       : st.state === 'error' ? `<span class="status warn">${I.alert}</span><div class="main"><div class="t">Couldn’t check for updates</div><div class="s">${esc(st.error)}</div></div><button class="btn" id="upCheck2">Try Again</button>`
-      : st.state === 'uptodate' ? `<span class="status ok">${I.check}</span><div class="main"><div class="t">KharchaBook is up to date</div><div class="s">Version ${esc(u.version)} · checked ${esc(ago(st.checked_at))}</div></div>`
+      : st.state === 'uptodate' ? `<span class="status ok">${I.check}</span><div class="main"><div class="t">Diwan-e-Hisaab is up to date</div><div class="s">Version ${esc(u.version)} · checked ${esc(ago(st.checked_at))}</div></div>`
       : `<span class="status">${I.down}</span><div class="main"><div class="t">Version ${esc(u.version)}</div><div class="s">Not checked yet.</div></div>`;
     return `<div class="card backup-hero">${card}</div>
     ${rel && (st.state === 'available' || st.state === 'ready' || st.state === 'staging') && rel.notes ? `<div class="group-label">What’s new in ${esc(rel.version)}</div><div class="card notes">${esc(rel.notes).replace(/\n/g, '<br>')}</div>` : ''}
     ${group('Update settings',
       srow('Channel', 'Stable is recommended. Beta gets new versions earlier for testing.', `<div class="seg" id="upCh" role="group" aria-label="Update channel"><button type="button" data-v="stable" aria-pressed="${cfg.channel !== 'beta'}">Stable</button><button type="button" data-v="beta" aria-pressed="${cfg.channel === 'beta'}">Beta</button></div>`) +
-      srow('Updates from', cfg.official ? 'KharchaBook official updates (signed)' : (srcSet ? 'Your own update folder or address (see Advanced below)' : 'Not set: open Advanced below'), '') +
-      srow('Check automatically', 'Once a day while KharchaBook is open. Works offline — it simply waits.', `<button class="switch" role="switch" id="upAuto" aria-checked="${cfg.auto_check !== false}" aria-label="Check automatically"></button>`) +
+      srow('Updates from', cfg.official ? 'Diwan-e-Hisaab official updates (signed)' : (srcSet ? 'Your own update folder or address (see Advanced below)' : 'Not set: open Advanced below'), '') +
+      srow('Check automatically', 'Once a day while Diwan-e-Hisaab is open. Works offline — it simply waits.', `<button class="switch" role="switch" id="upAuto" aria-checked="${cfg.auto_check !== false}" aria-label="Check automatically"></button>`) +
       srow('Download automatically', cfg.auto_check === false ? 'Turn on “Check automatically” first.' : 'A new version is downloaded and verified in the background, so it is ready to install. Installing still waits for you, and your data is backed up first.', `<button class="switch" role="switch" id="upAutoDl" aria-checked="${cfg.auto_check !== false && cfg.auto_download !== false}" aria-label="Download automatically" ${cfg.auto_check === false ? 'disabled' : ''}></button>`) +
-      srow('Check interval', 'How often KharchaBook looks for a new version while it is open.', `<select class="input" id="upInterval" aria-label="Check interval" ${cfg.auto_check === false ? 'disabled' : ''}><option value="1800" ${cfg.check_interval === 1800 ? 'selected' : ''}>Every 30 minutes</option><option value="3600" ${cfg.check_interval === 3600 ? 'selected' : ''}>Every hour</option><option value="86400" ${cfg.check_interval !== 1800 && cfg.check_interval !== 3600 ? 'selected' : ''}>Every day (recommended)</option></select>`) +
+      srow('Check interval', 'How often Diwan-e-Hisaab looks for a new version while it is open.', `<select class="input" id="upInterval" aria-label="Check interval" ${cfg.auto_check === false ? 'disabled' : ''}><option value="1800" ${cfg.check_interval === 1800 ? 'selected' : ''}>Every 30 minutes</option><option value="3600" ${cfg.check_interval === 3600 ? 'selected' : ''}>Every hour</option><option value="86400" ${cfg.check_interval !== 1800 && cfg.check_interval !== 3600 ? 'selected' : ''}>Every day (recommended)</option></select>`) +
       srow('When an update is ready', 'Auto install only when no entry form is open. Your data is backed up and checked first, either way.', `<div class="seg" id="upMode" role="group" aria-label="When an update is ready"><button type="button" data-v="prompt" aria-pressed="${cfg.install_mode !== 'auto' && cfg.install_mode !== 'off'}">Ask me</button><button type="button" data-v="auto" aria-pressed="${cfg.install_mode === 'auto'}" ${cfg.auto_check === false || cfg.auto_download === false ? 'disabled title="Turn on Check and Download first"' : ''}>Auto install</button><button type="button" data-v="off" aria-pressed="${cfg.install_mode === 'off'}">Off</button></div>`) +
       `<div class="settings-row"><span class="spacer"></span><button class="btn" id="upCheck" ${srcSet ? '' : 'disabled'}>Check for Updates</button></div>`,
-      'Only updates signed by the KharchaBook publisher are accepted, and only newer versions. Before installing, your data is backed up and checked; if anything goes wrong, KharchaBook re-opens on the current version.')}
+      'Only updates signed by the Diwan-e-Hisaab publisher are accepted, and only newer versions. Before installing, your data is backed up and checked; if anything goes wrong, Diwan-e-Hisaab re-opens on the current version.')}
     <details class="up-advanced" id="upAdvanced"><summary>Advanced</summary>${group('',
-      srow('Get updates from', cfg.official ? 'KharchaBook official updates (signed)' : cfg.source === 'https' ? esc(cfg.url || 'Not set') : esc(cfg.folder || 'No folder chosen'), `<span class="actions"><button class="btn sm" id="upFolder">${cfg.source === 'https' ? 'Use a Folder…' : (cfg.folder ? 'Change…' : 'Choose Folder…')}</button><button class="btn sm" id="upUrl">Web Address…</button>${cfg.official ? '' : '<button class="btn sm" id="upOfficial">Use Official</button>'}</span>`),
-      'Use a folder or another address only to update a PC without internet, for example from a USB drive. Updates from anywhere must still carry the KharchaBook publisher signature.')}</details>
+      srow('Get updates from', cfg.official ? 'Diwan-e-Hisaab official updates (signed)' : cfg.source === 'https' ? esc(cfg.url || 'Not set') : esc(cfg.folder || 'No folder chosen'), `<span class="actions"><button class="btn sm" id="upFolder">${cfg.source === 'https' ? 'Use a Folder…' : (cfg.folder ? 'Change…' : 'Choose Folder…')}</button><button class="btn sm" id="upUrl">Web Address…</button>${cfg.official ? '' : '<button class="btn sm" id="upOfficial">Use Official</button>'}</span>`),
+      'Use a folder or another address only to update a PC without internet, for example from a USB drive. Updates from anywhere must still carry the Diwan-e-Hisaab publisher signature.')}</details>
      ${u.previous ? group('Go back', u.rollback_incompatible
        ? srow(`Previous version ${esc(u.previous)}`, 'This version cannot open the new data format. Your pre-upgrade backup is saved in Safety.')
        : srow(`Go back to version ${esc(u.previous)}`, 'If something doesn’t feel right after an update. Your data stays as it is now.', `<button class="btn sm" id="abRollback">Go Back…</button>`)) : ''}`;
@@ -844,7 +844,7 @@ SECTION.updates = {
     $('#upAutoDl').onclick = e => cfg({auto_download: e.currentTarget.getAttribute('aria-checked') !== 'true'});
     $('#upInterval')?.addEventListener('change', e => cfg({check_interval: Number(e.currentTarget.value)}));
     $('#upMode')?.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) cfg({install_mode: b.dataset.v}); });
-    $('#upFolder').onclick = async () => { let p = null; try { p = (await api('pick-folder', {method:'POST', body: JSON.stringify({title: 'Choose the KharchaBook update folder'})})).path; } catch(e){}
+    $('#upFolder').onclick = async () => { let p = null; try { p = (await api('pick-folder', {method:'POST', body: JSON.stringify({title: 'Choose the Diwan-e-Hisaab update folder'})})).path; } catch(e){}
       if (p === null && K.info.platform !== 'nt') p = prompt('Update folder (full path):', u.config.folder || ''); if (p) cfg({source: 'folder', folder: p}); };
     if ($('#upOfficial')) $('#upOfficial').onclick = async () => { await api('updates/config', {method:'PUT', body: JSON.stringify({official: true})}); render(); };
     $('#upUrl').onclick = () => nameSheet('Update web address (HTTPS)', u.config.url || 'https://', async v => { await api('updates/config', {method:'PUT', body: JSON.stringify({source: 'https', url: v})}); render(); });
@@ -852,19 +852,19 @@ SECTION.updates = {
       for (let i = 0; i < 600; i++){ await new Promise(r => setTimeout(r, 500)); const x = await api('updates'); if (x.status.state !== 'staging'){ render(); break; } const bar = $('.progress i'); if (bar) bar.style.width = x.status.progress + '%'; } });
     $('#upInstall')?.addEventListener('click', () => {
       const v = u.status.release.version;
-      const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="inT"><div class="sheet-head"><h2 id="inT">Install KharchaBook ${esc(v)}?</h2><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
-        <div class="sheet-body"><ol class="steps"><li>Your data is backed up and checked.</li><li>KharchaBook closes (phones are disconnected for a moment).</li><li>The verified installer runs.</li><li>KharchaBook opens again — on ${esc(v)}, or on ${esc(u.version)} if anything went wrong.</li></ol></div>
+      const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="inT"><div class="sheet-head"><h2 id="inT">Install Diwan-e-Hisaab ${esc(v)}?</h2><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+        <div class="sheet-body"><ol class="steps"><li>Your data is backed up and checked.</li><li>Diwan-e-Hisaab closes (phones are disconnected for a moment).</li><li>The verified installer runs.</li><li>Diwan-e-Hisaab opens again — on ${esc(v)}, or on ${esc(u.version)} if anything went wrong.</li></ol></div>
         <div class="sheet-foot"><span class="spacer"></span><button class="btn" data-close>Not Now</button><button class="btn primary" id="inGo">Install &amp; Restart</button></div></div>`);
       $('#inGo', sh).onclick = async () => { $('#inGo', sh).disabled = true;
-        try { await api('updates/install', {method:'POST'}); document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><span class="spinner"></span><h3>Installing the update…</h3><p>KharchaBook will open again in a moment.</p></div>'; }
+        try { await api('updates/install', {method:'POST'}); document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><span class="spinner"></span><h3>Installing the update…</h3><p>Diwan-e-Hisaab will open again in a moment.</p></div>'; }
         catch(e){ $('#inGo', sh).disabled = false; toast({text: e.message, err: true}); } };
     });
     $('#abRollback')?.addEventListener('click', () => {
       const v = u.previous;
       const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rbT"><div class="sheet-head"><h2 id="rbT">Go back to ${esc(v)}?</h2><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
-        <div class="sheet-body"><p>KharchaBook will close, switch to version ${esc(v)} and open again. Your registers and entries stay exactly as they are now.</p></div>
+        <div class="sheet-body"><p>Diwan-e-Hisaab will close, switch to version ${esc(v)} and open again. Your registers and entries stay exactly as they are now.</p></div>
         <div class="sheet-foot"><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="rbGo">Go Back</button></div></div>`);
-      $('#rbGo', sh).onclick = async () => { try { await api('rollback', {method:'POST'}); document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><h3>Switching versions…</h3><p>KharchaBook will open again in a moment.</p></div>'; } catch(e){ toast({text: e.message, err: true}); } };
+      $('#rbGo', sh).onclick = async () => { try { await api('rollback', {method:'POST'}); document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><h3>Switching versions…</h3><p>Diwan-e-Hisaab will open again in a moment.</p></div>'; } catch(e){ toast({text: e.message, err: true}); } };
     });
     if (u.status.state === 'staging') setTimeout(() => { if (route().view === 'settings' && $('#secBody')?.dataset.current === 'updates') render(); }, 1000);
   }
@@ -884,12 +884,12 @@ K.removeSamples = removeSamples;
 K.onboarding = () => `
   <div class="welcome">
     <span class="brand-mark xl" aria-hidden="true"></span>
-    <h1 class="title">Welcome to KharchaBook</h1>
+    <h1 class="title">Welcome to Diwan-e-Hisaab</h1>
     <p class="subtitle">A calm, private book for your plots, projects and home expenses. Everything stays on this computer.</p>
     <div class="welcome-grid">
       <button class="card welcome-card" data-action="new-register"><span class="avatar plot">${I.book}</span><b>Start a new register</b><span>For a plot, a project or your household.</span></button>
       <button class="card welcome-card" data-action="import-excel"><span class="avatar">${I.table}</span><b>Import from Excel</b><span>Bring in your existing register sheets.</span></button>
-      <label class="card welcome-card file-btn"><span class="avatar">${I.shield}</span><b>Restore or transfer</b><span>From a KharchaBook backup or another PC.</span><input type="file" id="wcFile" accept=".kbackup,.sqlite3,.db"></label>
+      <label class="card welcome-card file-btn"><span class="avatar">${I.shield}</span><b>Restore or transfer</b><span>From a Diwan-e-Hisaab backup or another PC.</span><input type="file" id="wcFile" accept=".kbackup,.sqlite3,.db"></label>
     </div>
     <button class="btn plain" data-action="load-sample">Just looking? Explore with sample data</button>
   </div>`;
@@ -899,7 +899,7 @@ K.sampleBanner = samples => {
   const suspected = samples.some(s => s.kind === 2);
   const title = suspected ? 'Sample data may be real records' : 'Sample data — not your records';
   const detail = suspected
-    ? `<b>Are these your real records?</b> ${samples.map(s => esc(s.name)).join(' and ')} match the example data that came with an earlier version of KharchaBook.`
+    ? `<b>Are these your real records?</b> ${samples.map(s => esc(s.name)).join(' and ')} match the example data that came with an earlier version of Diwan-e-Hisaab.`
     : `<b>You’re exploring sample data.</b> It isn’t part of your records and is marked “Sample” in statements.`;
   const actions = suspected
     ? `<button class="btn sm" data-action="keep-samples">Yes, Keep Them</button><button class="btn sm" data-action="remove-samples">Remove</button>`
@@ -908,7 +908,7 @@ K.sampleBanner = samples => {
 };
 K.recovery = async () => {
   let b = {backups: []}; try { b = await api('backups'); } catch(e){}
-  return `<div class="welcome"><div class="done-ic warn">${I.alert}</div><h1 class="title">KharchaBook couldn’t open your data</h1>
+  return `<div class="welcome"><div class="done-ic warn">${I.alert}</div><h1 class="title">Diwan-e-Hisaab couldn’t open your data</h1>
     <p class="subtitle">${esc(K.info.safe_mode || '')}</p><p class="muted">Nothing has been deleted. Restore your most recent backup below — the damaged file is kept aside.</p>
     <div class="card" style="width:min(640px,100%);text-align:left">${b.backups.length ? b.backups.slice(0, 8).map(x => srow(esc(dt(x.modified)), `${x.kind === 'safety' ? 'Safety copy' : 'Backup'}${x.entries != null ? ' · ' + plural(x.entries, 'entry', 'entries') : ''}`, `<button class="btn sm primary" data-restore-path="${esc(x.path)}">Restore</button>`)).join('') : srow('No backups found here', 'Choose a backup file instead.')}
     <div class="settings-row"><label class="btn file-btn">${I.upload} Choose Backup File…<input type="file" id="rcFile" accept=".kbackup,.sqlite3,.db"></label></div></div></div>`;
@@ -1082,7 +1082,7 @@ const FIELD_LABEL = {date:'Date', voucher:'Voucher', description:'Description', 
 async function openImport({ledgerId}){
   const sheet = openSheet(`
   <div class="sheet xwide" role="dialog" aria-modal="true" aria-labelledby="imTitle">
-    <div class="sheet-head"><div><h2 id="imTitle">Import from Excel</h2><div class="muted" style="font-size:13px;margin-top:3px">Your original register sheets work as they are — including KharchaBook’s own Excel files.</div></div><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
+    <div class="sheet-head"><div><h2 id="imTitle">Import from Excel</h2><div class="muted" style="font-size:13px;margin-top:3px">Your original register sheets work as they are — including Diwan-e-Hisaab’s own Excel files.</div></div><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
     <div class="sheet-body" id="imBody">
       <label class="drop" id="imDrop"><input type="file" id="imFile" accept=".xlsx,.xlsm,.csv">${I.upload}<b>Choose an Excel or CSV file</b><span>or drop it here</span></label>
     </div>
@@ -1103,7 +1103,7 @@ K.openImport = openImport;
 function importStep2(sheet, ins, ledgerId, dateOrder = "auto"){
   const det = ins.detected; let mapping = {...det.mapping}, items = [], filter = 'all', opening = null, previewId = null, show = 300, seq = 0, busy = false;
   const chosen = new Set();
-  const guessName = det.title || ins.name.replace(/\.(xlsx|xlsm|csv)$/i, '').replace(/^KharchaBook_/, '').replace(/_\d{4}-\d{2}-\d{2}$/, '').replace(/_/g, ' ');
+  const guessName = det.title || ins.name.replace(/\.(xlsx|xlsm|csv)$/i, '').replace(/^(KharchaBook|Diwan)_/, '').replace(/_\d{4}-\d{2}-\d{2}$/, '').replace(/_/g, ' ');
   const isPlot = 'cr' in mapping || 'voucher' in mapping || 'qty' in mapping;
   let target = ledgerId && findLedger(ledgerId) ? ledgerId : '__new';
   const cols = det.headers.length ? det.headers : (ins.preview_rows[0] || []).map((_, i) => 'Column ' + (i + 1));
