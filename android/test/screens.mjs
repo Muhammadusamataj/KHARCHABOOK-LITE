@@ -550,6 +550,41 @@ await t('1.0.24 My Pages: the computer’s pages arrive with sync, the phone mak
   assert.equal(JSON.stringify((await pc('GET', '/api/ledger/' + plot)).items), before, 'pages never change an entry');
   for (const id of [stage.id, month.id]) await pc('POST', '/api/pages/remove', { id });
 });
+await t('1.0.25 receipts on a computer entry are sent; Needs attention shows each refused receipt with its reason, Send again works', async () => {
+  const id = (await pc('POST', '/api/expenses', { ledger_id: plot, date: '2026-11-20', description: 'Desk possession fee', amount: 75000 })).id;
+  await page.click('#syncBtn'); await upToDate();
+  await page.locator('[data-l]').filter({ hasText: 'Sample Plot 883' }).click(); await page.waitForSelector('#lList');
+  await page.click(`#lList [data-e="${id}"]`); await page.waitForSelector('#dAddPhoto');
+  await page.evaluate(() => { window.__kbTestPhotoGate = null; });
+  await page.click('#dAddPhoto'); await page.waitForFunction(() => !document.querySelector('#layer').firstChild);
+  const filesSynced = async (want) => { for (let i = 0; i < 80; i++) { const st = await page.evaluate(async id => (await window.__kbTest.store.filesFor(id)).map(f => f.status), id);
+    if (st.length >= want && st.every(x => x === 'synced')) return; await page.waitForTimeout(250); } throw new Error('receipts not synced'); };
+  await filesSynced(1);
+  const att = async () => (await pc('GET', '/api/expense/' + id + '/attachments')).items.length;
+  assert.equal(await att(), 1, 'the computer took the phone receipt on its own entry');
+  // A receipt an older computer refused: the bar offers Review, the screen says why, Send again sends it.
+  await offline(true);
+  await page.click(`#lList [data-e="${id}"]`); await page.waitForSelector('#dAddPhoto'); await page.click('#dAddPhoto');
+  await page.waitForFunction(() => !document.querySelector('#layer').firstChild);
+  await page.evaluate(async id => { const f = (await window.__kbTest.store.filesFor(id)).find(x => x.status !== 'synced');
+    await window.__kbTest.store.db.run("UPDATE files SET status='failed', error='Test refusal reason' WHERE id=?", [f.id]); }, id);
+  await page.click(`#lList [data-e="${id}"]`); await page.waitForSelector('[data-file-retry]');
+  assert.match(await text('#layer'), /was not taken by the computer:[\s\S]*Test refusal reason/);
+  await page.click('#layer [data-close]'); await page.waitForFunction(() => !document.querySelector('#layer').firstChild);
+  await page.click('#lBack'); await page.waitForSelector('#hSet'); await page.evaluate(() => window.__kbTest.render()); await page.waitForSelector('#attBtn');
+  await page.click('#attBtn'); await page.waitForSelector('[data-att-retry]');
+  assert.match(await text(), /Needs attention[\s\S]*Receipts[\s\S]*Desk possession fee[\s\S]*Test refusal reason/i);
+  await captureBoth('needs-attention');
+  await page.setViewportSize({ width: 320, height: 700 }); await settle();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'nothing runs off a 320 px screen');
+  await page.setViewportSize({ width: 392, height: 850 });
+  await offline(false);
+  await page.click('[data-att-retry]');
+  await page.waitForFunction(() => /Nothing needs attention/.test(document.querySelector('#app')?.innerText || ''), null, { timeout: 20000 });
+  await filesSynced(2);
+  assert.equal(await att(), 2, 'sent again and taken');
+  await page.click('#atBack'); await page.waitForSelector('#hSet');
+});
 await t('no horizontal overflow on any main screen at phone width', async () => {
   for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
 });

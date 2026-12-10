@@ -496,7 +496,7 @@ class Engine:
   return {'index':idx,'total':total,'size':size,'data':b64e(data)}
  def _hello(self):
   with self.connect() as c:db_id=(c.execute("SELECT value FROM app_meta WHERE key='db_id'").fetchone() or [''])[0]
-  return {'server_id':self.server_id(),'db_id':db_id,'epoch':self.epoch(),'protocol':PROTOCOL,'min_protocol':MIN_PROTOCOL,'rate_basis':True,'note':True,'app_version':self.version,'time':store.now()}
+  return {'server_id':self.server_id(),'db_id':db_id,'epoch':self.epoch(),'protocol':PROTOCOL,'min_protocol':MIN_PROTOCOL,'rate_basis':True,'note':True,'receipts_any_entry':True,'app_version':self.version,'time':store.now()}
  def _pull(self,dev,b):
   known=b.get('ledgers') or {};want=b.get('reserve') or {};ask=[str(x) for x in (b.get('check') or [])][:2000]
   out=self._hello();out.update(ledgers=[],changed={},vouchers={},gone={})
@@ -674,10 +674,9 @@ class Engine:
      return {'status':'conflict','att_id':aid,'error':'The existing receipt was removed or its original file is damaged.'}
     return {'status':'conflict','att_id':aid,'error':'A different receipt already uses this identity.'}
    if not store.get_expense(c,eid):return {'status':'conflict','att_id':aid,'error':'The entry for this receipt is not on the computer.','reason':'expense_missing'}
-   # H3: a phone attaches receipts only to an entry it recorded (accepted create, not a replayed or refused one)
-   # or one it was allowed to edit (accepted register edit). A refused operation naming a PC entry is no ownership.
-   owner=c.execute("SELECT 1 FROM sync_ops WHERE device_id=? AND entity_id=? AND json_extract(result,'$.status')='ok' AND ((kind='create' AND coalesce(json_extract(result,'$.already'),0)=0) OR kind IN ('edit','edit_register'))",(dev['id'],eid)).fetchone()
-   if not owner:return {'status':'conflict','att_id':aid,'error':'This receipt can only be attached to an entry recorded on this phone.','reason':'not_owner'}
+   # 2.8.16 (owner, 2026-12-10): a paired phone may add a receipt to any entry on the computer, also one made on the
+   # computer. It only adds a file: the entry itself is not changed, nothing is replaced or removed, and the
+   # attachment records which phone sent it (self._source). Before 2.8.16 only the phone's own entries were allowed.
   root=spool or self.work.parent/'Direct Receipt Staging'
   d=root/dev['id']/aid
   metadata={'sha256':sha,'expense_id':eid,'size':size,'total':total}

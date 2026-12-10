@@ -306,17 +306,35 @@ test('unsynced entries can be edited and deleted; confirmed ones cannot', async 
   const rows = (await pcLedger(home)).items; assert.equal(rows.find(x => x.id === ids[0]).amount, 15); assert.ok(!rows.some(x => x.id === ids[1]));
   await assert.rejects(store.updateLocal(ids[0], { amount: 1 }), /only be changed there/); await assert.rejects(store.deleteLocal(ids[0]), /only be deleted there/);
 });
-test('a receipt for a Windows entry is refused; a later receipt on this phone\u2019s own entry syncs exactly once', async () => {
-  // H3 (2.8.2): a phone may attach a receipt only to an entry it recorded itself or was allowed to edit and did edit.
+test('a receipt for a Windows entry is sent (2.8.16), an old refused one is sent again, and a later receipt on this phone’s own entry syncs exactly once', async () => {
+  // 2.8.16 / 1.0.25 (owner): a paired phone may add a receipt to an entry made on the computer. The entry itself is not changed.
   const created=(await pc('POST','/api/expenses',{ledger_id:plot,date:'2026-11-13',voucher:'V91',description:'PC receipt target',amount:456})).data.id;
   assert.equal((await sync()).ok,true);
   const pcFile=join(work,'later-pc-receipt.pdf');writeFileSync(pcFile,sample.pdf);
-  const refused=await store.addFile(created,{path:pcFile,name:'later-pc-receipt.pdf',mime:'application/pdf',size:sample.pdf.length,sha256:await sha256Hex(sample.pdf)});
+  const sent=await store.addFile(created,{path:pcFile,name:'later-pc-receipt.pdf',mime:'application/pdf',size:sample.pdf.length,sha256:await sha256Hex(sample.pdf)});
   assert.equal((await sync()).ok,true);
-  const held=(await store.filesFor(created))[0];
-  assert.equal(held.status,'conflict');assert.match(held.error,/recorded on this phone/);
-  assert.equal((await pc('GET','/api/attachment/'+refused)).status,404);
-  const pcRow=(await pcLedger(plot)).items.find(x=>x.id===created);assert.equal(pcRow.att,0);assert.equal(pcRow.voucher,'V91');
+  assert.equal((await store.filesFor(created))[0].status,'synced');
+  assert.equal((await pc('GET','/api/attachment/'+sent)).status,200);
+  let pcRow=(await pcLedger(plot)).items.find(x=>x.id===created);assert.equal(pcRow.att,1);assert.equal(pcRow.voucher,'V91');assert.equal(pcRow.amount,456);
+  // A receipt an older Windows refused for that reason goes back into the queue once and is sent; it shows on Needs attention until then.
+  const old=(await pc('POST','/api/expenses',{ledger_id:plot,date:'2026-11-13',description:'Refused earlier',amount:111})).data.id;
+  assert.equal((await sync()).ok,true);
+  const oldFile=join(work,'refused-earlier.pdf');writeFileSync(oldFile,sample.pdf);
+  const oldId=await store.addFile(old,{path:oldFile,name:'refused-earlier.pdf',mime:'application/pdf',size:sample.pdf.length,sha256:await sha256Hex(sample.pdf)});
+  await store.db.run("UPDATE files SET status='conflict', error='This receipt can only be attached to an entry recorded on this phone.' WHERE id=?",[oldId]);
+  const listed=(await store.attention()).files.find(f=>f.id===oldId);assert.ok(listed,'listed on Needs attention');assert.equal(listed.description,'Refused earlier');assert.match(listed.error,/recorded on this phone/);
+  const failedBefore=(await store.counts()).files_failed;
+  assert.equal((await sync()).ok,true);
+  assert.equal((await store.filesFor(old))[0].status,'synced','sent once Windows says it takes these receipts');
+  assert.equal((await store.attention()).files.some(f=>f.id===oldId),false);assert.equal((await store.counts()).files_failed,failedBefore-1);
+  pcRow=(await pcLedger(plot)).items.find(x=>x.id===old);assert.equal(pcRow.att,1);
+  // Any other refusal stays, and Send again puts it back into the queue.
+  const other=join(work,'other.pdf');writeFileSync(other,sample.pdf);
+  const otherId=await store.addFile(old,{path:other,name:'other.pdf',mime:'application/pdf',size:sample.pdf.length,sha256:await sha256Hex(sample.pdf)});
+  await store.db.run("UPDATE files SET status='failed', error='Some other reason' WHERE id=?",[otherId]);
+  await sync();assert.equal((await store.filesFor(old)).find(f=>f.id===otherId).status,'failed','other refusals are not retried by themselves');
+  await store.retryFile(otherId);assert.equal((await store.filesFor(old)).find(f=>f.id===otherId).status,'pending');
+  await store.removeFile(otherId);assert.equal((await store.filesFor(old)).some(f=>f.id===otherId),false);
 
   // The same receipt flow on an entry this phone recorded: held offline, then stored exactly once.
   const {ids}=await store.saveGroup({ledger_id:plot,date:'2026-11-13',lines:[{description:'Phone receipt target',amount:457}]});

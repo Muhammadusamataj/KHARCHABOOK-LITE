@@ -46,14 +46,14 @@ function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(p
 function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
 const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; updateMoreOpen = false; render(); window.scrollTo(0, 0); };
-async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, assistant: Assistant, pages: MyPages, page: MyPage }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
+async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, assistant: Assistant, pages: MyPages, page: MyPage, attention: Attention }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
 async function syncNow(manual) {
   const st = await engine.state(); if (!st.paired) { if (manual) toast('Pair this phone with the computer first.', true); return; }
   lastAuto = Date.now(); const p = engine.sync(); refreshBar(); const r = await p;
   if (manual) toast(r.ok ? 'Up to date with the computer' : r.error, !r.ok);
-  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'pages', 'page'];
+  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'pages', 'page', 'attention'];
   const canRender = () => views.includes(route.name) && !$('#layer').firstChild;
   if (r.ok) refreshAllSnapshots(store, engine).then(() => { if (canRender()) render(); }).catch(() => {});
   if (r.ok) Pages.refreshPcPages(store, engine).then(() => { if (['pages', 'page'].includes(route.name) && !$('#layer').firstChild) render(); }).catch(() => {});
@@ -73,12 +73,13 @@ async function barHtml() {
     st.last_error ? (waiting ? 'Saved locally · waiting for connection' : 'Computer unavailable') :
     waiting ? 'Waiting to sync' : st.last_sync ? 'Synced to Windows' : 'Ready to sync';
   const sub = st.syncing ? '' : (st.last_error ? esc(st.last_error) + ' · ' : '') + 'Last sync ' + esc(ago(st.last_sync)) + (parts.length ? ' · ' + esc(parts.join(', ')) : '');
-  return `<div class="sync"><span class="dot ${cls}"></span><div class="t"><b>${esc(title)}</b><span>${sub}</span></div><button class="btn sm" id="syncBtn" ${st.syncing ? 'disabled' : ''}>Sync now</button></div>`
+  return `<div class="sync"><span class="dot ${cls}"></span><div class="t"><b>${esc(title)}</b><span>${sub}</span></div>${needsReview && !st.syncing ? '<button class="btn sm primary" id="attBtn">Review</button>' : ''}<button class="btn sm" id="syncBtn" ${st.syncing ? 'disabled' : ''}>Sync now</button></div>`
     + (st.epoch_notice ? `<div class="notice">${esc(st.epoch_notice)} <button class="btn sm" id="epochOk">OK</button></div>` : '');
 }
 async function refreshBar() { const el = $('#syncBar'); if (!el) return; el.innerHTML = await barHtml(); bindBar(); }
 function bindBar() {
   $('#syncBtn')?.addEventListener('click', () => syncNow(true));
+  $('#attBtn')?.addEventListener('click', () => go('attention'));
   $('#epochOk')?.addEventListener('click', async () => { await store.setMeta('epoch_notice', ''); refreshBar(); });
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 }
@@ -754,6 +755,8 @@ async function detail(id, r, led) {
     <section class="qp-detail-files"><h3>Receipts & documents</h3>
     ${r.confirmed ? '<button class="btn" id="dPcFiles">View Windows receipts</button>' : ''}
     ${fs.length ? `<div class="thumbs" style="margin-bottom:12px">${fs.map((f,i) => `<button type="button" class="thumb" data-local-receipt="${i}" aria-label="View ${esc(f.name)}">${f.mime.startsWith('image/') ? `<img src="${esc(files.src(f.path))}" alt="">` : 'PDF'}<span class="chip ${f.status === 'synced' ? 'ok' : f.status === 'pending' ? 'pending' : 'bad'}" style="position:absolute;bottom:2px;left:2px;margin:0">${f.status === 'synced' ? 'Sent' : f.status === 'pending' ? 'Waiting' : 'Failed'}</span></button>`).join('')}</div>` : ''}
+    ${fs.filter(f => ['failed', 'conflict'].includes(f.status)).map(f => `<div class="att-item att-inline"><span class="small"><b>${esc(f.name)}</b> was not taken by the computer:</span><p class="att-reason">${esc(f.error || 'Not accepted by the computer.')}</p>
+      <div class="row-btns"><button type="button" class="btn sm primary" data-file-retry="${esc(f.id)}">Send again</button><button type="button" class="btn sm danger" data-file-remove="${esc(f.id)}">Remove from phone</button></div></div>`).join('')}
     ${!r.confirmed && !can && mine && mine.status === 'pending' ? '<p class="small muted" style="margin-bottom:10px">This entry was sent and is waiting for the computer to confirm. It can be changed again after the next sync.</p>' : ''}
     <div id="dReceiptPreview"></div><p id="dReceiptStatus" class="small muted" role="status"></p>
     <div class="row-btns"><button type="button" class="btn" id="dAddPhoto">Take photo</button><button type="button" class="btn" id="dAddFile">Add receipt file</button>${fs.length ? '<button type="button" class="btn" id="dZip">Save receipts ZIP</button>' : ''}</div>
@@ -768,6 +771,11 @@ async function detail(id, r, led) {
     <button class="btn" data-close style="margin-left:auto">Close</button></div></div>`);
   $('#dPcFiles',s)?.addEventListener('click', () => openComputerFiles(led.id,id));
   $('#dAddShared',s)?.addEventListener('click', () => addToSharedBill(id, led));
+  $$('[data-file-retry]',s).forEach(b => b.onclick = async () => { await store.retryFile(b.dataset.fileRetry); closeSheet(); toast('It will be sent on the next sync'); render(); syncNow(false); });
+  $$('[data-file-remove]',s).forEach(b => b.onclick = async () => {
+    if (!await confirmSheet('Remove this receipt from the phone?', 'It will not be sent to the computer. The entry stays.', 'Remove', true)) return;
+    const p = await store.removeFile(b.dataset.fileRemove); if (p) await files.remove(p).catch(() => {}); closeSheet(); toast('Receipt removed from this phone'); render();
+  });
   $$('[data-local-receipt]',s).forEach(button => button.onclick=async()=>{
     const f=fs[Number(button.dataset.localReceipt)], status=$('#dReceiptStatus',s);
     try { status.textContent='Opening receipt…'; await showReceiptPreview(f,await files.read(f.path),$('#dReceiptPreview',s)); status.textContent='Verified receipt'; }
@@ -1358,6 +1366,50 @@ async function MyPage() {
   $('#pgRemove')?.addEventListener('click', async () => {
     if (!await confirmSheet('Remove this page?', `“${hit.spec.title}” leaves this phone. Your entries are not touched.`, 'Remove page', true)) return;
     await Pages.removePhonePage(store, hit.id); toast('Page removed'); go('pages');
+  });
+}
+
+// ---- Needs attention (1.0.25): every entry, proposed edit and receipt the computer did not take, with its reason and what to do.
+async function Attention() {
+  const myRoute = route, a = await store.attention();
+  if (route !== myRoute) return;
+  const where = x => [x.register || 'Register not on this phone', x.date ? Pages.fdate(x.date) : ''].filter(Boolean).join(' · ');
+  const reason = x => `<p class="att-reason">${esc(x.error || (x.status === 'missing' ? 'The computer does not have this entry any more.' : 'Not accepted by the computer.'))}</p>`;
+  const entry = x => `<div class="att-item"><div class="att-head"><b>${esc(x.description || 'Entry')}</b>${x.amount != null ? `<span class="num">${money(x.amount)}</span>` : ''}</div>
+    <span class="small muted">Entry · ${esc(where(x))}</span>${reason(x)}
+    <div class="row-btns">${x.register ? `<button class="btn sm" data-att-open="${esc(x.id)}" data-att-ledger="${esc(x.ledger_id)}">Open</button>` : ''}
+      ${x.status === 'missing' ? `<button class="btn sm primary" data-att-resend="${esc(x.id)}">Send again</button>` : ''}
+      ${['missing', 'conflict'].includes(x.status) ? `<button class="btn sm danger" data-att-discard="${esc(x.id)}">Remove from phone</button>` : ''}</div></div>`;
+  const edit = x => `<div class="att-item"><div class="att-head"><b>${esc(x.description || 'Entry')}</b>${x.amount != null ? `<span class="num">${money(x.amount)}</span>` : ''}</div>
+    <span class="small muted">Proposed edit · ${esc(where(x))}</span>${reason(x)}
+    <div class="row-btns"><button class="btn sm danger" data-att-edit="${esc(x.id)}">Discard proposed edit</button></div></div>`;
+  const file = x => `<div class="att-item"><div class="att-head"><b>${esc(x.name || 'Receipt')}</b></div>
+    <span class="small muted">Receipt for ${esc(x.description || 'an entry')}${x.register ? ' · ' + esc(x.register) : ''}</span>${reason(x)}
+    <div class="row-btns"><button class="btn sm primary" data-att-retry="${esc(x.id)}">Send again</button><button class="btn sm danger" data-att-remove="${esc(x.id)}">Remove from phone</button></div></div>`;
+  const total = a.entries.length + a.edits.length + a.files.length;
+  $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="atBack" aria-label="Back">${I.back}</button><h1>Needs attention</h1></div>
+    <div class="page att-page">
+      ${total ? `<p class="small muted">The computer did not take these. Each one says why. Nothing here changes the computer's books until it is sent again.</p>` : '<p class="muted">Nothing needs attention. Everything on this phone has reached the computer or is waiting to sync.</p>'}
+      ${a.files.length ? `<div class="label">Receipts</div><div class="card">${a.files.map(file).join('')}</div>` : ''}
+      ${a.entries.length ? `<div class="label">Entries</div><div class="card">${a.entries.map(entry).join('')}</div>` : ''}
+      ${a.edits.length ? `<div class="label">Proposed edits</div><div class="card">${a.edits.map(edit).join('')}</div>` : ''}
+    </div>`;
+  $('#atBack').onclick = () => go('home');
+  const act = fn => async ev => { const b = ev.currentTarget; b.disabled = true; try { await fn(b); } catch (e) { toast(e.message || String(e), true); } if (route === myRoute) await Attention(); };
+  $$('[data-att-retry]').forEach(b => b.onclick = act(async b => { await store.retryFile(b.dataset.attRetry); toast('It will be sent on the next sync'); syncNow(false); }));
+  $$('[data-att-remove]').forEach(b => b.onclick = act(async b => {
+    if (!await confirmSheet('Remove this receipt from the phone?', 'It will not be sent to the computer. The entry stays.', 'Remove', true)) return;
+    const p = await store.removeFile(b.dataset.attRemove); if (p) await files.remove(p).catch(() => {}); toast('Receipt removed from this phone');
+  }));
+  $$('[data-att-resend]').forEach(b => b.onclick = act(async b => { await store.resend(b.dataset.attResend); toast('It will be sent on the next sync'); syncNow(false); }));
+  $$('[data-att-discard]').forEach(b => b.onclick = act(async b => {
+    if (!await confirmSheet('Remove from this phone?', 'The entry will not be sent to the computer.', 'Remove', true)) return;
+    for (const p of await store.discard(b.dataset.attDiscard)) await files.remove(p).catch(() => {});
+  }));
+  $$('[data-att-edit]').forEach(b => b.onclick = act(async b => { await store.discardCommittedEdit(b.dataset.attEdit); toast('Proposed edit discarded'); }));
+  $$('[data-att-open]').forEach(b => b.onclick = async () => {
+    const lid = b.dataset.attLedger, item = (await store.view(lid)).items.find(x => x.id === b.dataset.attOpen);
+    if (item) await detail(item.id, item); else toast('This entry is not in the register on this phone.', true);
   });
 }
 
