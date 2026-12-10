@@ -424,6 +424,9 @@ export class SyncEngine {
       connected=true;
       await s.setMeta('register_edits', hello.register_edits === true);
       await s.setMeta('note_support', hello.note === true);
+      // 1.0.25: Windows 2.8.16 accepts phone receipts on entries made on the computer. Receipts an older Windows refused
+      // for that reason only ("recorded on this phone") go back into the queue once; every other refusal stays as it is.
+      if (hello.receipts_any_entry === true) await s.db.run(`UPDATE files SET status='pending', error='' WHERE status='conflict' AND error LIKE '%recorded on this phone%'`, []);
       const epoch = await s.meta('epoch');
       if (epoch != null && hello.epoch !== epoch) {
         await s.setMeta('epoch_notice', 'The computer’s data was restored from a backup. Entries from this phone that are missing there are listed for review.');

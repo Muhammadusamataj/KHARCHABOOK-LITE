@@ -186,6 +186,22 @@ export class Store {
     await this.db.batch([[`UPDATE local SET status='discarded' WHERE id=? AND status IN ${ATTENTION}`, [id]], ["DELETE FROM files WHERE expense_id=? AND status<>'synced'", [id]]]);
     return files.map(f => f.path);
   }
+  /** 1.0.25: everything the sync bar counts as failed or needing review, each with its reason, for the Needs attention screen. */
+  async attention() {
+    const names = Object.fromEntries((await this.db.query('SELECT id,name FROM ledgers', [])).map(l => [l.id, l.name]));
+    const entries = (await this.db.query(`SELECT id,ledger_id,date,description,amount,direction,status,error FROM local WHERE status='failed' OR status IN ${ATTENTION} ORDER BY created_at DESC`, []))
+      .map(r => ({ ...r, register: names[r.ledger_id] || '' }));
+    const edits = (await this.db.query("SELECT id,ledger_id,baseline,status,error FROM committed_edits WHERE status IN ('conflict','failed')", [])).map(e => {
+      let b = {}; try { b = JSON.parse(e.baseline); } catch {}
+      return { id: e.id, ledger_id: e.ledger_id, register: names[e.ledger_id] || '', description: b.description || '', date: b.date || '', amount: b.amount, status: e.status, error: e.error };
+    });
+    const files = (await this.db.query(`SELECT f.id,f.expense_id,f.name,f.status,f.error,coalesce(l.description,r.description,'') description,coalesce(l.ledger_id,r.ledger_id,'') ledger_id
+      FROM files f LEFT JOIN local l ON l.id=f.expense_id LEFT JOIN rows r ON r.id=f.expense_id WHERE f.status IN ('failed','conflict') ORDER BY f.created_at DESC`, []))
+      .map(f => ({ ...f, register: names[f.ledger_id] || '' }));
+    return { entries, edits, files };
+  }
+  /** "Send again" for one receipt the computer did not take. It goes back into the queue for the next sync. */
+  async retryFile(id) { await this.db.run("UPDATE files SET status='pending', error='' WHERE id=? AND status IN ('failed','conflict')", [id]); }
   async resend(id) { await this.db.run(`UPDATE local SET status='pending', sent=0, error='', op_id=? WHERE id=? AND status='missing'`, [newId(), id]); await this.db.run(`UPDATE files SET status='pending', error='' WHERE expense_id=?`, [id]); }
   /** Give a number to an entry saved without one. Before sync it is a plain edit; after sync it becomes a one-time operation. */
   assignVoucher(id, voucher) { return this.exclusive(() => this._assignVoucher(id, voucher)); }

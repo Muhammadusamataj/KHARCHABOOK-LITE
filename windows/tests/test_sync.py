@@ -453,38 +453,26 @@ class Sync(unittest.TestCase):
   op=self.p.create(self.plot,'With bill',1200);self.p.push([op])
   self.assertEqual(self.p.upload(op['expense']['id'],b'MZ'+bytes(500),'virus.jpg')[1]['reason'],'rejected')
   self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],0)
- def test_receipt_only_attaches_to_an_entry_this_phone_recorded(self):
-  # H3: a refused or replayed create naming a computer entry must not make that entry the phone's own
+ def test_receipt_attaches_to_a_computer_entry_without_changing_it(self):
+  # 2.8.16 (owner): a paired phone may add a receipt to an entry made on the computer. Only a file is added.
+  st,hello=self.p.call('hello');self.assertEqual(st,200);self.assertIs(hello.get('receipts_any_entry'),True,'the phone learns it may retry')
   pc=self.e.post('/api/expenses',{'ledger_id':self.plot,'date':'2026-11-05','description':'PC cement','amount':700})[1]['id']
-  self.assertEqual(self.p.upload(pc,jpeg())[1]['reason'],'not_owner')
-  clash={'op_id':uid(),'kind':'create','expense':{'id':pc,'ledger_id':self.plot,'date':'2026-11-05','description':'Other','amount':701}}
-  self.assertEqual(self.p.push([clash])[0]['status'],'conflict')
-  self.assertEqual(self.p.upload(pc,jpeg())[1]['reason'],'not_owner')
-  same={'op_id':uid(),'kind':'create','expense':{'id':pc,'ledger_id':self.plot,'date':'2026-11-05','description':'PC cement','amount':700}}
-  self.assertTrue(self.p.push([same])[0].get('already'))
-  self.assertEqual(self.p.upload(pc,jpeg())[1]['reason'],'not_owner')
+  before=self.e.get('/api/expense/'+pc)[1]
+  data=jpeg();aid,last=self.p.upload(pc,data);self.assertEqual(last['status'],'ok',last)
+  self.assertEqual(self.e.get('/api/attachment/'+aid)[1],data)
+  self.assertEqual(self.e.get('/api/expense/'+pc)[1],before,'the entry itself is not changed')
+  src=self.db("SELECT source FROM attachments WHERE id=?",(aid,))[0][0];self.assertTrue(src.startswith('phone:'),src)
+  self.assertEqual(self.p.upload(pc,data,aid=aid)[1].get('already'),True,'sending again does not add a second copy')
   other=Phone(self.e,'Other phone');self.assertEqual(other.pair()[0],200)
   op=other.create(self.plot,'Other phone sand',300);self.assertEqual(other.push([op])[0]['status'],'ok')
-  self.assertEqual(self.p.upload(op['expense']['id'],jpeg())[1]['reason'],'not_owner')
+  self.assertEqual(self.p.upload(op['expense']['id'],jpeg())[1]['status'],'ok','an entry from another phone also takes a receipt')
+  self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],2)
+ def test_unpaired_device_still_cannot_send_receipts(self):
+  pc=self.e.post('/api/expenses',{'ledger_id':self.plot,'date':'2026-11-05','description':'PC sand','amount':500})[1]['id']
+  stranger=Phone(self.e,'Not paired');data=jpeg()
+  st,r=stranger.call('blob',{'att_id':uid(),'expense_id':pc,'sha256':hashlib.sha256(data).hexdigest(),'size':len(data),'name':'bill.jpg','index':0,'total':1,'data':b64(data)})
+  self.assertNotEqual(st,200,r)
   self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],0)
-  self.assertEqual(other.upload(op['expense']['id'],jpeg())[1]['status'],'ok')
- def test_receipt_on_a_desk_entry_needs_an_accepted_register_edit_by_that_phone(self):
-  # H3: switching register editing on is not enough; the phone must have an accepted edit_register on the entry
-  b=Phone(self.e,'Phone B');self.assertEqual(b.pair()[0],200)
-  desk=add(self.e,self.plot,'Desktop entry',700)
-  staging=self.app.SYNC.work.parent/'Direct Receipt Staging'
-  for phone in (self.p,b):self.assertEqual(phone.upload(desk,jpeg())[1].get('reason'),'not_owner')
-  self.assertEqual(self.e.post('/api/lan/sync/register-edit',{'id':b.id,'allowed':True})[0],200)
-  self.assertEqual(b.upload(desk,jpeg())[1].get('reason'),'not_owner','register editing alone does not grant receipts')
-  self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],0)
-  for phone in (self.p,b):self.assertFalse(any((staging/phone.id).glob('*/*')),'refused chunks are not staged')
-  with self.e.app.connection() as c:
-   baseline=next(x for x in self.app.sync.ledger_rows(c,self.plot) if x['id']==desk)
-  edit={'op_id':uid(),'kind':'edit_register','id':desk,'revision':baseline['revision'],'epoch':self.app.SYNC.epoch(),'baseline':baseline,'patch':{'note':'bill attached'}}
-  self.assertEqual(b.push([edit])[0]['status'],'ok')
-  self.assertEqual(b.upload(desk,jpeg())[1]['status'],'ok','an accepted register edit lets that phone attach')
-  self.assertEqual(self.p.upload(desk,jpeg())[1].get('reason'),'not_owner','the other phone is still refused')
-  self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],1)
 
  # ---- restore
  def test_restore_to_older_backup_is_detected_and_resend_does_not_duplicate(self):
@@ -763,7 +751,7 @@ class RelayLedgerCommit(unittest.TestCase):
    sealed=e.app.sync.seal(device.key,{'op_id':oid,'kind':'receipt_chunk','blob':blob},b'kbrelay1|operation|'+ctx)
    result=relay_worker.consume_operation(e.app.SYNC,device.id,oid,json.dumps(sealed).encode())
    return e.app.sync.unseal(device.key,json.loads(result),b'kbrelay1|result|'+ctx)
-  self.assertEqual(send(other,0,original[:100])['status'],'conflict')
+  self.assertEqual(send(other,0,original[:100])['status'],'partial','2.8.16: another paired phone may also add a receipt; its chunks are staged apart')
   self.assertEqual(send(phone,0,original[:100])['status'],'partial')
   shutil.rmtree(e.app.WORK)
   e.app.WORK.mkdir()
