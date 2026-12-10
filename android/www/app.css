@@ -575,3 +575,7 @@ input[type=search]:focus-visible,.qp-insight-period input:focus-visible,.qp-insi
 .sg-rate > summary::-webkit-details-marker { display:none; }
 .sg-rate-body { padding:8px 0 2px; display:grid; gap:4px; }
 .sg-rate-body b { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--text-2); margin-top:6px; }
+.sg-alerts { display:grid; gap:6px; width:100%; text-align:left; padding:12px; margin-bottom:12px; border:0; font:inherit; color:var(--text); border-left:4px solid var(--warn); }
+.sg-alert { font-size:13.5px; overflow-wrap:anywhere; }
+.sg-alert i { font-style:normal; font-weight:700; color:var(--warn); margin-right:4px; }
+.sg-alert.over i { color:var(--danger); }

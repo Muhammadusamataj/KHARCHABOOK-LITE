@@ -245,7 +245,8 @@ def stages(conn):
                                  if i['budget'] is not None or i['committed']]},
         })
     plots.sort(key=lambda p: p['name'].casefold())
-    return {'plots': plots}
+    import budget_alerts
+    return {'plots': plots, 'alerts': budget_alerts.alerts(conn)}
 
 
 def build(conn, view, body, app_version, server_id, epoch, protocol):

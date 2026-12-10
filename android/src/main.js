@@ -126,6 +126,8 @@ async function Home() {
   const pending = ls.reduce((sum,l) => sum + Number(l.pending_count || 0),0);
   const recent = await store.recentEntries();
   const syncBar = await barHtml(), upd = await knownUpdate();
+  // Budget alerts (2.9.x): from the computer's Stage Hisaab copy saved at the last sync; nothing is worked out here.
+  const alerts = ((await readSnapshot(store, engine, 'stages')).data?.alerts) || [];
   if (route !== homeRoute) return;
   const hasEntries = ls.some(l => l.count || l.pending_count || l.attention);
   $('#app').innerHTML = `<div class="bar qp-mobile-topbar">
@@ -149,6 +151,7 @@ async function Home() {
       <p>${primary.count} ${primary.count === 1 ? 'entry' : 'entries'} on computer${primary.pending_count ? ` · ${primary.pending_count} pending sync` : ''}</p>
       <button class="qp-mobile-feature-action" id="hOpenPrimary">Open register <span aria-hidden="true">→</span></button>
     </section>` : ''}
+    ${alerts.length ? `<button type="button" class="card sg-alerts" id="hAlerts" data-go="stages"><b>Budget alert${alerts.length === 1 ? '' : 's'}</b>${alerts.slice(0, 3).map(a => `<span class="sg-alert ${a.level}"><i>${a.level === 'over' ? 'Over' : 'Near'} ${esc(String(Math.round(a.percent)))}%</i> ${esc(a.kind === 'project' ? 'Plot budget · ' + a.ledger : a.name + ' · ' + a.ledger)}</span>`).join('')}${alerts.length > 3 ? `<span class="small muted">${alerts.length - 3} more in Stage Hisaab</span>` : ''}</button>` : ''}
     ${pending ? `<div class="qp-mobile-pending"><strong>${pending} ${pending === 1 ? 'entry' : 'entries'} awaiting sync</strong><span>Saved locally; amounts will be confirmed after syncing with Windows.</span></div>` : ''}
     <div class="qp-mobile-section-title" id="qpHomeInsights"><div><span class="qp-mobile-kicker">WINDOWS HISAB</span><h3>Financial views</h3></div><span class="qp-mobile-count">READ ONLY</span></div>
     <div class="qp-insight-grid" id="qbInsightMenu">

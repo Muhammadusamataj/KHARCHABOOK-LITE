@@ -69,6 +69,20 @@ function parseQty(raw){
 }
 const qtyUnitFmt = (q, u) => qtyFmt(q).replace(/,/g, '') + (u ? ' ' + u : '');
 const qtyFmt = q => { q = Number(q || 1); return Number.isInteger(q) ? nf.format(q) : String(+q.toFixed(3)); };
+// Budget alerts (2.9.x): budgets at 80% or past 100%, from the budgets already set (Plot, phase, head). Read only.
+function budgetAlertsPanel(list) {
+  if (!list.length) return '';
+  const kind = {project: 'Plot budget', phase: 'Phase', head: 'Head'};
+  return `<section class="card qp-budget-alerts" aria-label="Budget alerts" id="budgetAlerts">
+      <div class="qp-section-head"><h2>Budget alerts</h2><span class="qp-section-context">80% or more used</span></div>
+      <div class="list">${list.slice(0, 8).map(a => `<div class="row link" data-ledger="${esc(a.ledger_id)}" role="link" tabindex="0">
+        <div class="main"><div class="t">${esc(a.kind === 'project' ? a.ledger : a.name)}</div>
+          <div class="s">${esc(a.kind === 'project' ? kind.project : kind[a.kind] + ' · ' + a.ledger)} · <span class="money">${money(a.spent)}</span> of <span class="money">${money(a.budget)}</span></div></div>
+        <div class="end"><span class="pill ${a.level === 'over' ? 'bad' : 'warn'}">${a.level === 'over' ? 'Over' : 'Near'} · ${esc(String(Math.round(a.percent)))}%</span>
+          <div class="s">${a.left < 0 ? `<span class="money">${money(-a.left)}</span> over` : `<span class="money">${money(a.left)}</span> left`}</div></div></div>`).join('')}</div>
+      ${list.length > 8 ? `<div class="qp-panel-footer"><span class="faint">${list.length - 8} more</span></div>` : ''}
+    </section>`;
+}
 const initials = s => (s || '?').replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w => w[0]).join('').toUpperCase() || '•';
 
 /* Amount field accepts plain numbers, commas and simple arithmetic: "3*15500", "1,200+800". */
@@ -331,6 +345,7 @@ async function viewDashboard(){
         ${Number.isFinite(t.today_expenses) ? `<div class="qp-hero-stat" title="Net expenses dated today"><span>Today</span><strong class="money">${money(t.today_expenses)}</strong><div class="qp-hero-stat-note">${fdateShort(today())}</div></div>` : ''}
       </div>
     </section>
+    ${budgetAlertsPanel(d.budget_alerts || [])}
     <div class="qp-workspace-grid">
       <section class="card qp-registers-panel" aria-label="Spending by register">
         <div class="qp-section-head"><h2>Registers</h2><button class="btn plain sm" data-go="registers">See all ${I.chevR}</button></div>
