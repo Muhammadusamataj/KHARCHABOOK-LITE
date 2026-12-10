@@ -55,6 +55,26 @@ export function offlineXlsx(rows, name, opts = {}) {
 }
 
 /** A plain PDF (standard Helvetica, no embedded font), PDF_LINES_PER_PAGE lines per page, footer on the last page. */
+/** 2.9.x: a plain PDF from ready lines of text (supplier hisaab, a My Page), the same simple format as the register PDF. */
+export function linesPdf(name, lines) {
+  const e = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)').replace(/[^\x20-\x7e]/g, '?');
+  const wrap = s => { const out = []; let rest = String(s); while (rest.length > 100) { out.push(rest.slice(0, 100)); rest = '    ' + rest.slice(100); } out.push(rest); return out; };
+  const all = lines.flatMap(wrap);
+  const pages = []; for (let i = 0; i < all.length; i += PDF_LINES_PER_PAGE) pages.push(all.slice(i, i + PDF_LINES_PER_PAGE));
+  if (!pages.length) pages.push(['']);
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + 2 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
+  pages.forEach((page, i) => {
+    const stream = `BT /F1 10 Tf 40 800 Td 12 TL ${page.map(l => `(${e(l)}) Tj T*`).join('\n')} ET\nBT /F1 8 Tf 40 30 Td (${e(`${name} - page ${i + 1} of ${pages.length}`)}) Tj ET`;
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
+  let pdf = '%PDF-1.4\n'; const offsets = [];
+  objs.forEach((o, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const start = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
+  const out = new Uint8Array(pdf.length); for (let i = 0; i < pdf.length; i++) out[i] = pdf.charCodeAt(i) & 255; return out;
+}
+
 export function offlinePdf(rows, name, opts = {}) {
   const e = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)').replace(/[^\x20-\x7e]/g, '?');
   const wrap = (s, width = 100) => { const out = []; let rest = String(s); while (rest.length > width) { out.push(rest.slice(0, width)); rest = '    ' + rest.slice(width); } out.push(rest); return out; };

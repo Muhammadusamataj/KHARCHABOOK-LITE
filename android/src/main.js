@@ -11,10 +11,10 @@ import { readSnapshot, refreshSnapshot, refreshAllSnapshots, hasSnapshot } from 
 import { verifyManifest, selectRelease, checkApk, checkApkFile, checkPackageFacts, githubReleaseFeed, updateFeed as feedOf, MANIFEST, SIGNATURE } from './core/update.js';
 import { TRUSTED_UPDATE_KEYS } from './update_key.js';
 import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
-import { openDb, http, files, takePhoto, scanQr, discoverPairing, discoverLan, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
+import { openDb, http, files, takePhoto, shareFile, scanQr, discoverPairing, discoverLan, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
 import { readZipEntries, zipName } from './core/zipread.js';
 import { zipSync } from 'fflate';
-import { offlineXlsx, offlinePdf, offlineExportName, exportStamp, receiptZipNames, needsReview } from './core/export.js';
+import { offlineXlsx, offlinePdf, linesPdf, offlineExportName, exportStamp, receiptZipNames, needsReview } from './core/export.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -500,6 +500,25 @@ async function Udhaar() {
   bindInsightShell(snap);
 }
 
+// 2.9.x: send a supplier's hisaab, a page or a register as a PDF through the Android share menu (WhatsApp and others).
+// Amounts in the PDF are the figures on the screen; nothing is worked out again.
+const shareName = (s, ext) => (String(s || 'Hisaab').replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Hisaab') + ' ' + today() + '.' + ext;
+const plainMoney = n => 'Rs ' + Math.round(Number(n) || 0).toLocaleString('en-US');
+async function sendPdf(title, lines, text) {
+  try { await shareFile(linesPdf(title, lines), shareName(title, 'pdf'), 'application/pdf', { text, title }); }
+  catch (err) { toast(err.message || String(err), true); }
+}
+function pageLines(page, origin) {
+  const v = (x, unit) => x === null || x === undefined ? '-' : page.measure === 'qty' ? `${x} ${unit || ''}`.trim()
+    : page.measure === 'count' ? String(x) : page.measure === 'rate' ? `${plainMoney(x)}${unit ? ' per ' + unit : ''}` : plainMoney(x);
+  const tot = page.total || {};
+  return [page.title, [page.period, page.registers.join(', '), origin].filter(Boolean).join(' - '), '',
+    `${page.measure === 'rate' ? 'Average rate' : 'Total'}: ${v(tot.value, tot.unit)} (${tot.count || 0} ${page.stage_report ? 'stage lines' : 'entries'})`, '',
+    ...page.groups.map(g => `${g.label} | ${v(g.value, g.unit)} | ${g.count}`),
+    ...(page.entries.length ? ['', 'Date | Register | Description | Amount', ...page.entries.map(e => `${Pages.fdate(e.date)} | ${e.register} | ${e.description} | ${plainMoney(e.amount)}`)] : []),
+    ...(page.notes.length ? ['', ...page.notes] : [])];
+}
+
 async function PartyLedger() {
   const here = route;
   const detail = Boolean(route.party_key);
@@ -523,11 +542,19 @@ async function PartyLedger() {
       <p>${esc(d.party || 'Party')} · ${rows.length} transaction${rows.length === 1 ? '' : 's'}</p>
       <span class="chip ${d.verified ? 'ok' : 'bad'}">${d.verified ? 'Windows verified' : 'Needs review'}</span>
     </section>
+    ${rows.length ? '<button class="btn block" id="pShare">Send this hisaab (PDF, WhatsApp)</button>' : ''}
     <div class="card" style="padding:12px"><div class="qp-insight-period"><input id="pQ" type="search" placeholder="Search date, voucher, detail" aria-label="Search transactions"><select id="pKind" aria-label="Filter type"><option value="">All types</option>${[...new Set(rows.map(r => r.kind).filter(Boolean))].map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select></div></div>
     ${rows.length ? `<div class="card" id="pRows"></div>` : emptyInsight('No transactions for this party', 'The Windows ledger has no rows for this supplier yet.')}`;
   }
   $('#app').innerHTML = insightShell({ title: 'Party Ledger', sub: detail ? d.party || 'Supplier history' : 'Supplier-wise transaction history', snap, content });
   bindInsightShell(snap);
+  $('#pShare')?.addEventListener('click', () => {
+    const rows = d.rows || [], title = `${d.party || 'Party'} hisaab`;
+    sendPdf(title, [title, `From the computer's ledger, ${snap.generated_at ? 'as of ' + dmy(snap.generated_at.slice(0, 10)) : ''}`, '',
+      'Date | Reference | Detail | Type | Amount | Balance',
+      ...rows.map(r => `${r.date ? dmy(r.date) : '-'} | ${r.reference || '-'} | ${r.description || ''} | ${r.kind || ''} | ${plainMoney(r.amount)} | ${plainMoney(r.running)}`),
+      '', `Balance: ${plainMoney(d.closing)}`], `${title}: balance ${plainMoney(d.closing)} (${rows.length} transactions).`);
+  });
   if (!detail) {
     $$('#pList [data-party]').forEach(b => b.onclick = () => go('party', { party_key: b.dataset.party }));
     $('#pSearch')?.addEventListener('input', event => {
@@ -626,12 +653,17 @@ async function Ledger() {
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
     </div>
     ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.filter(row => !needsReview(row)).reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
-    <div class="qp-ledger-actions">${v.ledger.type === 'plot' ? '<button class="btn" id="lAssistant">Books Assistant</button><button class="btn" id="lStages">Stage Hisaab</button>' : ''}<button class="btn" id="lDocs">Supporting Documents</button><button class="btn" id="lExport">Export offline</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
+    <div class="qp-ledger-actions">${v.ledger.type === 'plot' ? '<button class="btn" id="lAssistant">Books Assistant</button><button class="btn" id="lStages">Stage Hisaab</button>' : ''}<button class="btn" id="lDocs">Supporting Documents</button><button class="btn" id="lExport">Export offline</button><button class="btn" id="lShare">Send (WhatsApp)</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
     ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</section></div>
     <div class="fab qp-register-fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>${mobileTabs('registers',route.id)}`;
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
   $('#lDocs').onclick = () => openComputerFiles(v.ledger.id); $('#lAssistant')?.addEventListener('click', () => go('assistant', { id: v.ledger.id })); $('#lStages')?.addEventListener('click', () => go('stages', { plot: v.ledger.id }));
   const addedLabel = { today: 'Today added', yesterday: 'Yesterday added', week: 'Added in the last 7 days' }[added] || '';
+  $('#lShare').onclick = () => {
+    const label = [q.trim() ? `search "${q.trim()}"` : '', addedLabel].filter(Boolean).join(', ');
+    shareFile(offlinePdf(list, v.ledger.name, { generated: today(), filter: label }), shareName(v.ledger.name, 'pdf'), 'application/pdf',
+      { text: `${v.ledger.name}: ${list.length} entries`, title: v.ledger.name }).catch(err => toast(err.message || String(err), true));
+  };
   $('#lExport').onclick = () => openOfflineExport(list, v.ledger.name, [q.trim() ? `search "${q.trim()}"` : '', addedLabel].filter(Boolean).join(', '));
   $('#lReceipt').onclick = async event => {
     const button = event.currentTarget;
@@ -1462,8 +1494,13 @@ async function MyPage() {
   if (route !== myRoute) return;
   $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="pgBack" aria-label="Back">${I.back}</button><h1>${esc(hit.spec.title)}</h1></div>
     <div class="page">${pageHtml(page, origin)}
+      <button class="btn block" id="pgShare">Send this page (PDF, WhatsApp)</button>
       ${myRoute.from === 'phone' ? '<button class="btn block danger" id="pgRemove">Remove this page</button>' : '<p class="small muted">Change or remove this page in My Pages on the computer.</p>'}</div>`;
   $('#pgBack').onclick = () => go('pages');
+  $('#pgShare').onclick = () => {
+    const tot = page.total || {};
+    sendPdf(page.title, pageLines(page, origin), `${page.title} (${page.period}): ${tot.value === null || tot.value === undefined ? '' : page.measure === 'amount' ? plainMoney(tot.value) : tot.value}`);
+  };
   $('#pgRemove')?.addEventListener('click', async () => {
     if (!await confirmSheet('Remove this page?', `“${hit.spec.title}” leaves this phone. Your entries are not touched.`, 'Remove page', true)) return;
     await Pages.removePhonePage(store, hit.id); toast('Page removed'); go('pages');

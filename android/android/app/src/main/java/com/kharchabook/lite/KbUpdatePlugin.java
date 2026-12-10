@@ -301,6 +301,38 @@ public class KbUpdatePlugin extends Plugin {
         }
     }
 
+    /** 2.9.x: send a file the app just made (a PDF of a supplier's hisaab, a register or a page) through the Android
+     *  share menu, where WhatsApp is. Only files in the app's own cache folder "share-out" can be sent. */
+    @PluginMethod
+    public void share(PluginCall call) {
+        try {
+            File file = fileOf(call.getString("path"));
+            File out = new File(getContext().getCacheDir(), "share-out").getCanonicalFile();
+            String mime = call.getString("mime");
+            if (file == null || !file.isFile() || !out.equals(file.getCanonicalFile().getParentFile()) ||
+                mime == null || !(mime.equals("application/pdf") || mime.equals("text/plain") ||
+                                  mime.startsWith("application/vnd.openxmlformats-officedocument."))) {
+                call.reject("This file cannot be shared.");
+                return;
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType(mime);
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            String text = call.getString("text");
+            if (text != null && !text.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, text.length() > 2000 ? text.substring(0, 2000) : text);
+            String title = call.getString("title");
+            if (title != null && !title.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, title.length() > 120 ? title.substring(0, 120) : title);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(send, "Send");
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(chooser);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("No application could send this file.", e);
+        }
+    }
+
     @PluginMethod
     public void install(PluginCall call) {
         try {

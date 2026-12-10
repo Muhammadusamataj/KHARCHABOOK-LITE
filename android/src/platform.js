@@ -71,6 +71,18 @@ export const files = {
     return { path, name: base + type[1], mime: type[0], sha256, size: bytes.length };
   },
 };
+/** 2.9.x: send a file the app made (PDF) through the Android share menu (WhatsApp and others). The file is written
+ *  to the app's cache folder "share-out", which is cleared first so old files never pile up. */
+export async function shareFile(bytes, name, mime, { text = '', title = '' } = {}) {
+  const safe = String(name || 'file').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 100) || 'file';
+  try { await Filesystem.rmdir({ path: 'share-out', directory: Directory.Cache, recursive: true }); } catch {}
+  await Filesystem.mkdir({ path: 'share-out', directory: Directory.Cache, recursive: true });
+  const path = 'share-out/' + safe;
+  await Filesystem.writeFile({ path, directory: Directory.Cache, data: b64(bytes) });
+  const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache });
+  await KbUpdate.share({ path: uri, mime, text, title });
+}
+
 export async function takePhoto() {
   const r = await Camera.takePhoto({ quality: 100, correctOrientation: false, saveToGallery: false, editable: 'no' });
   if (!r.uri) throw new Error('No photo was taken.');
