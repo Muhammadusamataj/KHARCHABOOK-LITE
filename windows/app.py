@@ -1913,7 +1913,8 @@ class Handler(BaseHTTPRequestHandler):
    import missing_vouchers
    data=self.body()
    if not isinstance(data,dict):raise store.Invalid('Choose the entries again.')
-   with connection() as c:return self.send(200,missing_vouchers.assign(c,q.get('ledger',''),data.get('mode'),data.get('plan'),self.source()))
+   with connection() as c:result=missing_vouchers.assign(c,q.get('ledger',''),data.get('mode'),data.get('plan'),self.source())
+   return self.send(200,result)   # after the commit, like every other save
   if p in ('/api/construction-stock','/api/construction-stock/preview','/api/construction-stock/quote','/api/construction-stock/receipts'):
    if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
    data=self.body()
