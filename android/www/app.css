@@ -579,3 +579,5 @@ input[type=search]:focus-visible,.qp-insight-period input:focus-visible,.qp-insi
 .sg-alert { font-size:13.5px; overflow-wrap:anywhere; }
 .sg-alert i { font-style:normal; font-weight:700; color:var(--warn); margin-right:4px; }
 .sg-alert.over i { color:var(--danger); }
+.wk-nav-row { display:flex; gap:8px; justify-content:space-between; margin-bottom:12px; }
+.wk-card .m span { overflow-wrap:anywhere; }

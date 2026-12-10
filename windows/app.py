@@ -693,6 +693,11 @@ class Handler(BaseHTTPRequestHandler):
    return self.send(200,{'ledgers':ledgers,'entries':sum(l['count'] for l in ledgers)})
   if p=='/api/dashboard':
    with connection() as c:return self.send(200,dashboard(c))
+  if p=='/api/weekly-report':   # Hafte ki report (2.9.x): read only
+   import weekly_report
+   try:back=int(q.get('back') or 0)
+   except ValueError:raise store.Invalid('Choose a week.')
+   with connection() as c:return self.send(200,weekly_report.build(c,back=back))
   if p=='/api/meta':
    with connection() as c:return self.send(200,meta(c,q.get('ledger')))
   if p=='/api/ask':   # Ask KharchaBook: a plain question answered from the saved entries (read-only)

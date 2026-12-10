@@ -46,14 +46,14 @@ function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(p
 function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
 const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; updateMoreOpen = false; render(); window.scrollTo(0, 0); };
-async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, stages: StageHisaab, assistant: Assistant, pages: MyPages, page: MyPage, attention: Attention }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
+async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, stages: StageHisaab, weekly: WeeklyReport, assistant: Assistant, pages: MyPages, page: MyPage, attention: Attention }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
 async function syncNow(manual) {
   const st = await engine.state(); if (!st.paired) { if (manual) toast('Pair this phone with the computer first.', true); return; }
   lastAuto = Date.now(); const p = engine.sync(); refreshBar(); const r = await p;
   if (manual) toast(r.ok ? 'Up to date with the computer' : r.error, !r.ok);
-  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'stages', 'pages', 'page', 'attention'];
+  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'stages', 'weekly', 'pages', 'page', 'attention'];
   const canRender = () => views.includes(route.name) && !$('#layer').firstChild;
   if (r.ok) refreshAllSnapshots(store, engine).then(() => { if (canRender()) render(); }).catch(() => {});
   if (r.ok) Pages.refreshPcPages(store, engine).then(() => { if (['pages', 'page'].includes(route.name) && !$('#layer').firstChild) render(); }).catch(() => {});
@@ -160,6 +160,7 @@ async function Home() {
       <button class="qp-insight-tile" data-go="party"><span class="qp-insight-icon">◎</span><b>Party Ledger</b><span>Every supplier transaction</span></button>
       <button class="qp-insight-tile" data-go="projects"><span class="qp-insight-icon">▦</span><b>Project Summary</b><span>Project-wise spending</span></button>
       <button class="qp-insight-tile sg-tile" data-go="stages" id="hStages"><span class="qp-insight-icon">▤</span><b>Stage Hisaab</b><span>Stage cost, material on site, budget</span></button>
+      <button class="qp-insight-tile sg-tile" data-go="weekly" id="hWeekly"><span class="qp-insight-icon">7</span><b>${new Date().getDay() === 0 ? 'This week\'s report is ready' : 'Weekly report'}</b><span>Spent, stock used, entries not complete · Monday to Sunday</span></button>
     </div>
     <button type="button" class="card assistant-entry mp-entry" data-go="pages" id="hPages"><b>My Pages</b><span>Pages you make from words: kharcha by month, category, stage · computer and phone · read only</span></button>
     <div class="qp-mobile-section-title" id="qpHomeRegisters"><div><span class="qp-mobile-kicker">YOUR REGISTERS</span><h3>All registers</h3></div><span class="qp-mobile-count">${ls.length}</span></div>
@@ -398,6 +399,39 @@ async function StageHisaab() {
   $('#app').innerHTML = insightShell({ title: 'Stage Hisaab', sub: 'Stage-wise cost, material on site, budget', snap, content });
   bindInsightShell(snap);
   document.querySelectorAll('[data-sg-plot]').forEach(btn => { btn.onclick = () => go('stages', { plot: btn.dataset.sgPlot }); });
+}
+
+// Hafte ki report (2.9.x): the computer's weekly report (Monday to Sunday) saved at the last sync. Read only.
+async function WeeklyReport() {
+  const here = route;
+  const back = Math.max(0, Number(route.back) || 0);
+  const body = back ? { back } : {};
+  const snap = await insightSnapshot('weekly', body, Boolean(route.refresh) || (back > 0 && !(await hasSnapshot(store, 'weekly', body))));
+  if (route !== here) return;
+  if (/unknown insights view/i.test(snap.error || '')) snap.error = 'Update KharchaBook on the computer to see the weekly report on the phone.';
+  const w = snap.data;
+  const name = s => String(s || '').replace(/^\p{Ll}/u, c => c.toUpperCase());
+  const change = (now, before) => !before ? '' : `${Math.round((now - before) * 100 / Math.abs(before)) > 0 ? '+' : ''}${Math.round((now - before) * 100 / Math.abs(before))}% on the week before`;
+  let content;
+  if (!w) content = emptyInsight('No weekly report yet', 'Pair and sync once to load the week from the computer.');
+  else content = `<div class="wk-nav-row"><button class="btn sm" id="wkPrev">‹ Week before</button>${back ? '<button class="btn sm" id="wkNext">Next week ›</button>' : ''}</div>
+    <section class="qp-insight-hero">
+      <span class="qp-insight-kicker">${esc(Pages.fdate(w.from))} – ${esc(Pages.fdate(w.to))}${w.complete ? '' : ' · so far'}</span>
+      <div class="qp-insight-total num">${money(w.total)}</div>
+      <p>${w.entries} ${w.entries === 1 ? 'entry' : 'entries'}${w.previous ? ' · ' + esc(change(w.total, w.previous)) : ''}</p>
+      ${w.incomplete_count ? `<span class="chip bad">${w.incomplete_count} not complete yet</span>` : '<span class="chip ok">All entries complete</span>'}
+    </section>
+    ${w.registers.length ? w.registers.map(x => `<div class="label sg-label"><span>${esc(x.name)}</span><span class="num">${money(x.spent)}</span></div><div class="card wk-card" data-wk-register="${esc(x.id)}">
+      ${x.top.map(t => `<div class="item"><div class="m"><b>${esc(t.name)}</b></div><div class="e"><b class="num">${money(t.amount)}</b></div></div>`).join('')}
+      ${x.stock_used.length ? `<div class="item"><div class="m"><b>Stock used</b>${x.stock_used.map(s => `<span>${esc(s.substage)}: ${esc(name(s.item))} ${esc(s.quantity)} ${esc(s.unit)}</span>`).join('')}</div></div>` : ''}
+      ${x.no_labour.length ? `<div class="item"><div class="m"><span class="sg-warn">Stock used but no labour recorded: ${x.no_labour.map(esc).join(', ')}</span></div></div>` : ''}
+      ${x.owed.map(o => `<div class="item"><div class="m"><b>${esc(o.vendor)}</b><span>${esc(o.phase)} · still owed</span></div><div class="e"><b class="num">${money(o.outstanding)}</b></div></div>`).join('')}
+      ${x.incomplete.map(e => `<div class="item"><div class="m"><b>${esc(e.description || 'Entry')}</b><span class="sg-warn">${esc(Pages.fdate(e.date))} · no ${e.missing.map(m => m === 'voucher' ? 'voucher number' : m).join(', no ')}</span></div><div class="e"><b class="num">${money(e.amount)}</b></div></div>`).join('')}
+    </div>`).join('') : emptyInsight('Nothing this week', 'No entries, stock used or money owed for this week.')}`;
+  $('#app').innerHTML = insightShell({ title: 'Weekly report', sub: 'Monday to Sunday, from the computer', snap, content });
+  bindInsightShell(snap);
+  $('#wkPrev')?.addEventListener('click', () => go('weekly', { back: back + 1 }));
+  $('#wkNext')?.addEventListener('click', () => go('weekly', back - 1 ? { back: back - 1 } : {}));
 }
 
 async function Hisab() {

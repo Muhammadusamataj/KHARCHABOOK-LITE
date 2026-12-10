@@ -346,6 +346,7 @@ async function viewDashboard(){
       </div>
     </section>
     ${budgetAlertsPanel(d.budget_alerts || [])}
+    <button type="button" class="card qp-weekly-card ${new Date().getDay() === 0 ? 'ready' : ''}" data-go="weekly" id="weeklyCard"><b>${new Date().getDay() === 0 ? 'This week\'s report is ready' : 'Weekly report'}</b><span>Spending, stock used on stages and entries still missing a voucher or category · Monday to Sunday</span>${I.chevR}</button>
     <div class="qp-workspace-grid">
       <section class="card qp-registers-panel" aria-label="Spending by register">
         <div class="qp-section-head"><h2>Registers</h2><button class="btn plain sm" data-go="registers">See all ${I.chevR}</button></div>

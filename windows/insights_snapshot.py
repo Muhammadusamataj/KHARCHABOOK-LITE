@@ -12,7 +12,7 @@ every disposable database, so a snapshot must always use the current modules, no
 import datetime
 
 FORMAT = 1
-VIEWS = ('hisab', 'udhaar', 'parties', 'party_detail', 'projects', 'stages')
+VIEWS = ('hisab', 'udhaar', 'parties', 'party_detail', 'projects', 'stages', 'weekly')
 
 
 def plain(value):
@@ -264,6 +264,9 @@ def build(conn, view, body, app_version, server_id, epoch, protocol):
         data = party_detail(conn, body)
     elif view == 'stages':
         data = stages(conn)
+    elif view == 'weekly':
+        import weekly_report
+        data = weekly_report.build(conn, back=(body or {}).get('back') or 0)
     else:
         data = projects(conn, body)
     return plain({
