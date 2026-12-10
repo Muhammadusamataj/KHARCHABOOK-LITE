@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from test_backend import Env, add
 from test_sync import Phone
 
-VIEWS = ('hisab', 'udhaar', 'parties', 'party_detail', 'projects')
+VIEWS = ('hisab', 'udhaar', 'parties', 'party_detail', 'projects', 'stages')
 
 
 class Insights(unittest.TestCase):
@@ -119,6 +119,61 @@ class Insights(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('error', out)
 
+
+    def test_stage_hisaab_matches_construction_stock_and_budget(self):
+        route = '/api/construction-stock?ledger=' + self.plot
+        cement = {'item': 'Cement', 'unit': 'bags'}
+        def record(kind, date, **data):
+            code, out = self.e.post(route, {'operation': uuid.uuid4().hex, 'kind': kind, 'date': date, **data})[:2]
+            self.assertEqual(code, 200, out)
+            return out
+        record('order', '2026-11-01', **cement, quantity=100, received=100, cost=140000)
+        payload = {**cement, 'kind': 'issue', 'date': '2026-11-05', 'quantity': 60, 'stage': 'Foundation', 'substage': 'Raft'}
+        code, preview = self.e.post(route.replace('?', '/preview?'), payload)[:2]
+        self.assertEqual(code, 200, preview)
+        record('issue', '2026-11-05', **{k: v for k, v in payload.items() if k not in ('kind', 'date')},
+               confirmed_parts=preview['parts'])
+        with sqlite3.connect(self.e.home / 'kharchabook.sqlite3') as c:
+            history = c.execute('SELECT COUNT(*) FROM history').fetchone()[0]
+        desk = self.e.get(route)[1]
+        data = self.call('stages')
+        self.assertEqual([p['name'] for p in data['plots']], ['Insight Plot'], 'only Plot registers')
+        plot = data['plots'][0]
+        self.assertEqual([(r['stage'], r['substage']) for r in plot['stages']], [(r['stage'], r['substage']) for r in desk['report']])
+        raft = plot['stages'][0]
+        self.assertEqual(raft['cost'], desk['report'][0]['known_cost'])
+        self.assertEqual(raft['cost'], 84000)
+        self.assertEqual(raft['breakdown'], {'Stock issued': 84000})
+        self.assertEqual(raft['quantities'][0]['quantity'], '60')
+        self.assertEqual(raft['lines'], 1, 'a count, not the rows')
+        self.assertEqual(plot['stage_cost'], 84000)
+        self.assertEqual([(s['item'], s['available']) for s in plot['stock']], [('Cement', '40')])
+        self.assertIn('target', plot['budget'])
+        with sqlite3.connect(self.e.home / 'kharchabook.sqlite3') as c:
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM history').fetchone()[0], history, 'reading the snapshot writes nothing')
+
+    def test_rate_summary_gives_latest_change_month_and_supplier_averages(self):
+        route = '/api/construction-stock?ledger=' + self.plot
+        cement = {'item': 'Cement', 'unit': 'bags'}
+        def buy(date, qty, cost, supplier):
+            code, out = self.e.post(route, {'operation': uuid.uuid4().hex, 'kind': 'order', 'date': date, **cement,
+                                            'quantity': qty, 'received': qty, 'cost': cost, 'supplier': supplier})[:2]
+            self.assertEqual(code, 200, out)
+        buy('2026-10-05', 100, 140000, 'Lucky Traders')
+        buy('2026-10-20', 50, 71000, 'Bestway Depot')
+        buy('2026-11-03', 100, 150000, 'Lucky Traders')
+        rates = self.call('stages')['plots'][0]['rates']
+        self.assertEqual([r['item'].casefold() for r in rates], ['cement'])
+        r = rates[0]
+        self.assertEqual((r['latest_rate'], r['latest_date'], r['latest_supplier']), ('1500.00', '2026-11-03', 'Lucky Traders'))
+        self.assertEqual(r['previous_rate'], '1420.00')
+        self.assertEqual(r['change_percent'], '5.63')
+        self.assertEqual(r['average_rate'], '1444.00', '361000 / 250 bags, weighted by quantity')
+        self.assertEqual(r['buys'], 3)
+        self.assertEqual([(m['month'], m['rate'], m['quantity']) for m in r['months']],
+                         [('2026-10', '1406.67', '150'), ('2026-11', '1500.00', '100')])
+        self.assertEqual([(s['supplier'], s['rate'], s['buys']) for s in r['suppliers']],
+                         [('Bestway Depot', '1420.00', 1), ('Lucky Traders', '1450.00', 2)], 'lowest rate first')
 
 if __name__ == '__main__':
     unittest.main()

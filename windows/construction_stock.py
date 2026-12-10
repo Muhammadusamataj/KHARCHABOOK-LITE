@@ -794,6 +794,54 @@ def _rate(value, quantity):
     return str((Decimal(value) / _qty(quantity)).quantize(Decimal('.01'), rounding=ROUND_HALF_UP))
 
 
+def rate_summary(rates):
+    """Rate ka hisaab (2.9.x): for each material, the latest landed rate, the change since the purchase before it,
+    the average rate in each month and per supplier. Averages are weighted by quantity (total cost / total quantity),
+    from the same received purchases the Purchase rate history lists. Bricks are priced per 1,000 as elsewhere."""
+    groups = {}
+    for r in rates:
+        key = (r['item'].casefold(), r['unit'].casefold())
+        g = groups.setdefault(key, {'item': r['item'], 'unit': r['unit'], 'per': '1000 ' + r['unit'] if r['unit'] == 'brick' else r['unit'],
+                                    'buys': []})
+        qty = _qty(r['quantity'])
+        if r['kind'] != 'direct':
+            qty = min(qty, _qty(r.get('received') or r['quantity']))
+            cost = _round(Decimal(r['cost']) * qty / _qty(r['quantity']))
+        else:
+            cost = Decimal(r['cost'])
+        if qty <= 0:
+            continue
+        g['buys'].append({'date': r.get('last_received') or r['date'], 'supplier': r.get('supplier') or '',
+                          'quantity': qty, 'cost': cost, 'specification': r.get('specification') or ''})
+    scale = lambda g: Decimal(1000) if g['unit'] == 'brick' else Decimal(1)
+
+    def avg(rows, g):
+        q = sum((b['quantity'] for b in rows), Decimal(0))
+        return _rate(sum((b['cost'] for b in rows), Decimal(0)), q / scale(g)), str(q)
+
+    out = []
+    for g in groups.values():
+        buys = sorted(g['buys'], key=lambda b: b['date'])
+        if not buys:
+            continue
+        last = buys[-1]
+        latest = _rate(last['cost'], last['quantity'] / scale(g))
+        before = _rate(buys[-2]['cost'], buys[-2]['quantity'] / scale(g)) if len(buys) > 1 else None
+        months, suppliers = {}, {}
+        for b in buys:
+            months.setdefault(b['date'][:7], []).append(b)
+            suppliers.setdefault(b['supplier'] or '', []).append(b)
+        month_rows = [{'month': m, 'rate': avg(rows, g)[0], 'quantity': avg(rows, g)[1], 'buys': len(rows)} for m, rows in sorted(months.items())]
+        supplier_rows = sorted(({'supplier': s, 'rate': avg(rows, g)[0], 'quantity': avg(rows, g)[1], 'buys': len(rows),
+                                 'last_date': rows[-1]['date']} for s, rows in suppliers.items()), key=lambda s: Decimal(s['rate']))
+        out.append({'item': g['item'], 'unit': g['unit'], 'per': g['per'], 'latest_rate': latest, 'latest_date': last['date'],
+                    'latest_supplier': last['supplier'], 'previous_rate': before,
+                    'change_percent': _rate((Decimal(latest) - Decimal(before)) * 100, before) if before and Decimal(before) else None,
+                    'average_rate': avg(buys, g)[0], 'quantity': avg(buys, g)[1], 'buys': len(buys),
+                    'months': month_rows, 'suppliers': supplier_rows})
+    return sorted(out, key=lambda r: r['item'].casefold())
+
+
 def _rate_history(rates):
     previous = {}
     for row in sorted(rates, key=lambda r: r.get('last_received') or r['date']):
@@ -877,7 +925,7 @@ def state(c, lid):
     for sha, file in _receipt_index(c, lid).items():
         for eid in file['members']:
             receipt_refs[eid].append(sha)
-    return {**data, 'orders': orders, 'rates': _rate_history(rates), 'unlinked_expenses': expenses,
+    return {**data, 'orders': orders, 'rates': _rate_history(rates), 'rate_summary': rate_summary(rates), 'unlinked_expenses': expenses,
              'unlinked_bills': bills, 'linked_descriptions': linked_descriptions,
              'current_stage': current_stage, 'receipt_refs': dict(receipt_refs),
             'lots': [{**lot, 'left': str(lot['left'])} for lot in lots.values()],

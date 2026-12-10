@@ -15,7 +15,7 @@ const GROUP_LABEL = {none: 'No grouping', category: 'Category', subcategory: 'Su
   month: 'Month', week: 'Week', day: 'Day', person: 'Person (labour)', register: 'Register'};
 const PERIOD_LABEL = {all: 'All time', today: 'Today', yesterday: 'Yesterday', this_week: 'This week', last_week: 'Last week',
   this_month: 'This month', last_month: 'Last month', this_year: 'This year', last_year: 'Last year', custom: 'Dates…'};
-const MEASURE_LABEL = {amount: 'Amount (Rs)', qty: 'Quantity', count: 'Number of entries'};
+const MEASURE_LABEL = {amount: 'Amount (Rs)', qty: 'Quantity', count: 'Number of entries', rate: 'Rate (Rs per unit)'};
 const PARTS = ['Stock issued', 'Direct material', 'Labour', 'Transport', 'Services'];
 const chartIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V9M8.7 16V4.5M13.3 16v-5M18 16H2"/></svg>';
 
@@ -28,6 +28,7 @@ function fmt(page, v, unit){
   if (v === null || v === undefined) return '—';
   if (page.measure === 'qty') return nf(v) + (unit ? ' ' + unit : '');
   if (page.measure === 'count') return nf(v) + (v === 1 ? ' entry' : ' entries');
+  if (page.measure === 'rate') return money(v) + (unit ? ' per ' + unit : '');
   return money(v);
 }
 
@@ -55,10 +56,11 @@ function pageHtml(page, via){
   const sub = [page.period, page.registers.length > 2 ? page.registers.length + ' registers' : page.registers.join(', '), via ? 'made by ' + via : '']
     .filter(Boolean).map(esc).join(' · ');
   const tot = page.total || {};
-  const kpis = [`<div class="mp-kpi"><span>Total</span><b>${esc(fmt(page, tot.value, tot.unit))}</b><small>${nf(tot.count || 0)} ${page.stage_report ? 'stage lines' : (tot.count === 1 ? 'entry' : 'entries')}</small></div>`];
+  const kpis = [`<div class="mp-kpi"><span>${page.measure === 'rate' ? 'Average rate' : 'Total'}</span><b>${esc(fmt(page, tot.value, tot.unit))}</b><small>${nf(tot.count || 0)} ${page.stage_report ? 'stage lines' : (tot.count === 1 ? 'entry' : 'entries')}</small></div>`];
+  if (page.measure === 'rate' && tot.qty) kpis.push(`<div class="mp-kpi"><span>Bought</span><b>${esc(nf(tot.qty))} ${esc(tot.unit || '')}</b><small>for ${esc(money(tot.amount || 0))}</small></div>`);
   if (page.stage_report && page.measure === 'qty') kpis.push(`<div class="mp-kpi"><span>Cost of it</span><b>${esc(money(tot.amount || 0))}</b><small>from the stage report</small></div>`);
   const big = page.groups.length > 1 ? page.groups.reduce((m, g) => (g.value || 0) > (m.value || 0) ? g : m) : null;
-  if (big) kpis.push(`<div class="mp-kpi"><span>Biggest</span><b>${esc(big.label)}</b><small>${esc(fmt(page, big.value, big.unit))}</small></div>`);
+  if (big) kpis.push(`<div class="mp-kpi"><span>${page.measure === 'rate' ? 'Highest rate' : 'Biggest'}</span><b>${esc(big.label)}</b><small>${esc(fmt(page, big.value, big.unit))}</small></div>`);
   return `<article class="mp-page card" aria-label="${esc(page.title)}">
     <header class="mp-head"><h2>${esc(page.title)}</h2><div class="mp-sub">${sub}</div></header>
     <div class="mp-kpis">${kpis.join('')}</div>
@@ -86,12 +88,12 @@ function groupsHtml(page){
   const head = GROUP_LABEL[page.spec.group] || 'Group';
   return `<div class="tbl-wrap mp-table"><table class="tbl"><thead><tr><th>${esc(head)}</th>${page.stage_report ? '<th>Stage</th>' : ''}
     <th class="num">${esc(MEASURE_LABEL[page.measure])}</th>${qtyCost ? '<th class="num">Cost</th>' : ''}${parts ? PARTS.map(p => `<th class="num">${esc(p)}</th>`).join('') : ''}
-    <th class="num">${page.stage_report ? 'Lines' : 'Entries'}</th>${page.measure !== 'qty' ? '<th class="num">Share</th>' : ''}</tr></thead><tbody>
+    <th class="num">${page.stage_report ? 'Lines' : 'Entries'}</th>${!['qty', 'rate'].includes(page.measure) ? '<th class="num">Share</th>' : ''}</tr></thead><tbody>
     ${page.groups.map(g => `<tr><td data-label="${esc(head)}"><b>${esc(g.label)}</b></td>${page.stage_report ? `<td data-label="Stage">${esc(g.stage || '')}</td>` : ''}
       <td class="num" data-label="${esc(MEASURE_LABEL[page.measure])}">${esc(fmt(page, g.value, g.unit))}</td>
       ${qtyCost ? `<td class="num" data-label="Cost">${esc(money(g.amount || 0))}</td>` : ''}
       ${parts ? PARTS.map(p => `<td class="num" data-label="${esc(p)}">${esc(money((g.parts || {})[p] || 0))}</td>`).join('') : ''}
-      <td class="num" data-label="Entries">${nf(g.count)}</td>${page.measure !== 'qty' ? `<td class="num" data-label="Share">${((g.value || 0) / total * 100).toFixed(0)}%</td>` : ''}</tr>`).join('')}
+      <td class="num" data-label="Entries">${nf(g.count)}</td>${!['qty', 'rate'].includes(page.measure) ? `<td class="num" data-label="Share">${((g.value || 0) / total * 100).toFixed(0)}%</td>` : ''}</tr>`).join('')}
     </tbody></table></div>`;
 }
 function entriesHtml(page){

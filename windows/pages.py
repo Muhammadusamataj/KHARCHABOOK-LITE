@@ -30,7 +30,7 @@ SOURCES = ('register', 'stages')
 PERIODS = ('all', 'today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year',
            'custom')
 GROUPS = ('none', 'category', 'subcategory', 'item', 'stage', 'month', 'week', 'day', 'person', 'register')
-MEASURES = ('amount', 'qty', 'count')
+MEASURES = ('amount', 'qty', 'count', 'rate')
 STAGE_NOTE = re.compile(r'Stage:\s*([^\n]+)', re.I)
 MONTH_ABBR = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
 BREAKDOWN = ('Stock issued', 'Direct material', 'Labour', 'Transport', 'Services')
@@ -90,7 +90,7 @@ def normalize(spec):
     if out['source'] == 'stages':
         if out['group'] not in ('stage', 'none'):
             out['group'] = 'stage'
-        if out['measure'] == 'count':
+        if out['measure'] in ('count', 'rate'):
             out['measure'] = 'amount'
         if out['measure'] == 'qty' and not out['items']:
             out['measure'] = 'amount'
@@ -107,6 +107,8 @@ def title_for(spec):
     what = ', '.join(spec['items'] or spec['subcategories'] or spec['categories'] or [w.title() for w in spec['words']])
     if not what:
         what = t('Kharcha', 'Spending') if spec['measure'] == 'amount' else t('Entries', 'Entries')
+    if spec['measure'] == 'rate':
+        what = (what + ' ' if spec['items'] or spec['subcategories'] or spec['categories'] or spec['words'] else '') + t('rate', 'rate')
     parts = [what]
     group = {'category': t('category-wise', 'by category'), 'subcategory': t('sub-category-wise', 'by sub-category'),
              'item': t('item-wise', 'by item'), 'stage': t('stage-wise', 'by stage'), 'month': t('mahine-wise', 'by month'),
@@ -273,6 +275,7 @@ def _compute(spec, ledgers, rows_for, today, stages_for):
         return _stages_page(page, spec, chosen, stages_for)
     groups, entries, units = {}, [], set()
     count = total = 0
+    paid = 0   # rate pages: the rupees behind the quantity (rate = rupees / quantity)
     for led in chosen:
         for row in rows_for(led['id']):
             if not _matches(row, spec, lo, hi):
@@ -280,30 +283,40 @@ def _compute(spec, ledgers, rows_for, today, stages_for):
             amount = int(row.get('amount') or 0)
             qty = float(row.get('qty') or 0)
             unit = str(row.get('unit') or '')
-            value = amount if spec['measure'] == 'amount' else qty if spec['measure'] == 'qty' else 1
-            if spec['measure'] == 'qty':
+            if spec['measure'] == 'rate' and qty <= 0:
+                continue   # a rate needs a quantity
+            value = amount if spec['measure'] == 'amount' else qty if spec['measure'] in ('qty', 'rate') else 1
+            if spec['measure'] in ('qty', 'rate'):
                 units.add(unit.casefold())
             count += 1
             total += value
+            paid += amount
             if spec['group'] != 'none':
                 key, label = _key(row, spec['group'], led['name'])
-                if spec['measure'] == 'qty':
+                if spec['measure'] in ('qty', 'rate'):
                     key, label = (key, unit.casefold()), (label, unit)
                 g = groups.setdefault(key, {'label': label if isinstance(label, str) else label[0],
-                                            'unit': unit if spec['measure'] == 'qty' else '', 'value': 0, 'count': 0,
-                                            'sort': key})
+                                            'unit': unit if spec['measure'] in ('qty', 'rate') else '', 'value': 0, 'count': 0,
+                                            'sort': key, 'paid': 0})
                 g['value'] += value
                 g['count'] += 1
+                g['paid'] += amount
             entries.append({'date': row.get('date'), 'register': led['name'], 'description': row.get('description') or '',
                             'category': row.get('category') or '', 'subcategory': row.get('subcategory') or '',
                             'qty': num(qty), 'unit': unit, 'amount': amount, 'phone': bool(row.get('origin') == 'phone'
                                                                                          and not row.get('confirmed'))})
     page['total'] = {'value': num(total) if spec['measure'] == 'qty' else total, 'count': count,
                      'unit': next(iter(units)) if len(units) == 1 else ''}
-    if spec['measure'] == 'qty' and len(units) > 1:
+    if spec['measure'] == 'rate':
+        page['total'].update(value=rate_of(paid, total), qty=num(total), amount=paid)
+    if spec['measure'] in ('qty', 'rate') and len(units) > 1:
         page['total']['value'] = None
         page['notes'].append(t('In entries ki units alag alag hain, is liye kul miqdar nahi jori. Har unit alag dikhayi hai.',
                                'These entries use different units, so no single total is shown. Each unit is shown on its own.'))
+    for g in groups.values():
+        if spec['measure'] == 'rate':
+            g['qty'], g['amount'], g['value'] = num(g['value']), g['paid'], rate_of(g['paid'], g['value'])
+        g.pop('paid')
     out = sorted(groups.values(), key=_group_order(spec))
     for g in out:
         g['value'] = num(g['value']) if spec['measure'] == 'qty' else g['value']
@@ -327,9 +340,19 @@ def _compute(spec, ledgers, rows_for, today, stages_for):
     return page
 
 
+def rate_of(paid, qty):
+    """Rupees per unit to 2 decimals, half up, the same on this PC and the phone."""
+    if not qty:
+        return None
+    v = math.floor(float(paid) * 100 / float(qty) + 0.5)
+    return v / 100 if v % 100 else v // 100
+
+
 def _group_order(spec):
     if spec['group'] in ('month', 'week', 'day'):
         return lambda g: g['sort']
+    if spec['measure'] == 'rate':   # lowest rate first: the cheaper supplier on top
+        return lambda g: (g['value'], g['label'].casefold())
     return lambda g: (-g['value'], g['label'].casefold())
 
 
@@ -418,7 +441,7 @@ GROUP_WORDS = {
     'subcategory': {'subcategory', 'subcategories', 'sub'},
     'item': {'item', 'items', 'cheez', 'cheezein', 'cheezon', 'saman', 'samaan', 'material', 'materials'},
     'person': {'person', 'people', 'shakhs', 'log', 'logon', 'naam', 'contractor', 'contractors', 'theekedar',
-               'thekedar', 'who', 'kisko', 'kis'},
+               'thekedar', 'who', 'kisko', 'kis', 'supplier', 'suppliers', 'dukan', 'dukandar', 'vendor', 'vendors'},
     'register': {'register', 'registers', 'plots', 'khata', 'khatay'},
 }
 WISE = {'wise', 'by', 'per', 'har', 'hr', 'har', 'each', 'every', 'mutabiq', 'hisaab', 'hisab'}
@@ -428,12 +451,13 @@ YEAR = {'saal', 'sal', 'year', 'baras'}
 QTY_WORDS = {'quantity', 'qty', 'miqdar', 'kitni', 'kitne', 'bori', 'boriyan', 'bags', 'bag', 'kg', 'ton', 'tons',
              'dumper', 'trolley', 'laga', 'lagi', 'lage', 'used', 'istemal', 'consumed', 'lagaya'}
 COUNT_WORDS = {'entries', 'entry', 'count', 'dafa', 'martaba', 'times', 'ginti'}
+RATE_WORDS = {'rate', 'rates', 'bhao', 'bhaao', 'bhav', 'bhaav', 'ausat', 'average', 'avg'}
 CHART_WORDS = {'chart', 'graph', 'grafh', 'graf', 'bar', 'bars', 'diagram'}
 LIST_WORDS = {'list', 'entries', 'tafseel', 'detail', 'details', 'sab', 'saari', 'sari', 'all'}
 TOP = {'top', 'zyada', 'ziada', 'zyadah', 'biggest', 'largest'}
 MONEY_WORDS = {'kharcha', 'kharch', 'kharchay', 'kharche', 'cost', 'rupay', 'rupees', 'rs', 'paisa', 'paise', 'paisay',
                'raqam', 'amount', 'spent', 'spending', 'lagat', 'qeemat', 'price'}
-STOP = (MONEY_WORDS | WISE | THIS | LAST | YEAR | QTY_WORDS | COUNT_WORDS | CHART_WORDS | LIST_WORDS | TOP |
+STOP = (MONEY_WORDS | WISE | THIS | LAST | YEAR | QTY_WORDS | COUNT_WORDS | RATE_WORDS | CHART_WORDS | LIST_WORDS | TOP |
         {'ka', 'ki', 'ke', 'ko', 'se', 'pe', 'py', 'par', 'mein', 'mn', 'me', 'aur', 'or', 'and', 'the', 'of', 'for',
          'in', 'on', 'to', 'show', 'dikhao', 'dikhaao', 'batao', 'btao', 'bataen', 'page', 'banao', 'bnao', 'chahiye',
          'kya', 'kitna', 'kitni', 'kitne', 'hai', 'hain', 'tha', 'thi', 'hua', 'hue', 'hui', 'wala', 'wali', 'wale',
@@ -532,10 +556,12 @@ def from_words(text, today, known=None, context_ledger=None):
     # what to measure
     if ws & COUNT_WORDS and not ws & {'list', 'tafseel', 'detail', 'details'} and ({'kitni', 'kitne', 'how', 'count'} & ws):
         spec['measure'] = 'count'
+    elif spec['items'] and ws & RATE_WORDS:
+        spec['measure'] = 'rate'   # "cement ka rate mahine-wise": rupees per bag in each month
     elif spec['items'] and ws & QTY_WORDS and not ws & MONEY_WORDS:
         spec['measure'] = 'qty'
     # stage pages on the computer come from Construction Stock (stage cost, material used on each stage)
-    if (spec['group'] == 'stage' or spec['stages']) and plots and not spec['categories'] and \
+    if (spec['group'] == 'stage' or spec['stages']) and plots and not spec['categories'] and spec['measure'] != 'rate' and \
             not spec['subcategories'] and not spec['words'] and spec['group'] in ('stage', 'none'):
         spec['source'] = 'stages'
         spec['group'] = 'stage'

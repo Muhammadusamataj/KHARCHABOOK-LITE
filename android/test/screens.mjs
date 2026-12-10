@@ -585,6 +585,40 @@ await t('1.0.25 receipts on a computer entry are sent; Needs attention shows eac
   assert.equal(await att(), 2, 'sent again and taken');
   await page.click('#atBack'); await page.waitForSelector('#hSet');
 });
+await t('Stage Hisaab: each stage cost, material on site and budget from the computer, opened from Home and from the Plot register', async () => {
+  const route = '/api/construction-stock?ledger=' + plot;
+  const op = () => crypto.randomUUID().replace(/-/g, '');
+  const cement = { item: 'Cement', unit: 'bags' };
+  const ordered = await pc('POST', route, { operation: op(), kind: 'order', date: '2026-11-01', ...cement, quantity: 50, received: 50, cost: 70000 });
+  assert.ok(ordered.stock, JSON.stringify(ordered).slice(0, 200));
+  const issue = { ...cement, kind: 'issue', date: '2026-11-05', quantity: 20, stage: 'Foundation', substage: 'Raft' };
+  const preview = await pc('POST', route.replace('?', '/preview?'), issue);
+  assert.ok(preview.parts, JSON.stringify(preview).slice(0, 200));
+  await pc('POST', route, { ...issue, operation: op(), confirmed_parts: preview.parts });
+  const set = await pc('PUT', '/api/plot-budget?ledger=' + plot, { scope: 'project', target: 10000000 });
+  assert.ok(set.target === 10000000, JSON.stringify(set).slice(0, 200));
+  await pc('PUT', '/api/plot-budget?ledger=' + plot, { phase: 'Material', budget: 1000 });
+  await page.click('#syncBtn'); await upToDate();
+  await page.click('#hStages'); await page.waitForSelector('#iRefresh'); await page.click('#iRefresh');
+  await page.waitForFunction(() => /Raft/.test(document.querySelector('#app')?.innerText || ''), null, { timeout: 20000 }); await settle();
+  const body = await text();
+  assert.match(body, /Stage Hisaab[\s\S]*Sample Plot 883[\s\S]*FOUNDATION[\s\S]*Raft[\s\S]*Stock issued[\s\S]*Cement 20 bags/i);
+  assert.match(await text('#sgBudget'), /Plot budget[\s\S]*% used[\s\S]*left/);
+  assert.match(await text('#sgHeads'), /Material[\s\S]*Over/);
+  assert.match(await text('#sgStock'), /Cement[\s\S]*30 bags/);
+  await captureBoth('stage-hisaab');
+  await page.setViewportSize({ width: 320, height: 700 }); await settle();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'nothing runs off a 320 px screen');
+  await page.setViewportSize({ width: 392, height: 850 });
+  // Offline: the saved copy still shows, marked as possibly outdated.
+  await offline(true);
+  await page.click('#iRefresh'); await page.waitForSelector('#iStale'); assert.match(await text(), /Raft/);
+  await offline(false);
+  await page.click('#iBack'); await page.waitForSelector('#hSet');
+  await page.locator('[data-l]').filter({ hasText: 'Sample Plot 883' }).click(); await page.waitForSelector('#lStages');
+  await page.click('#lStages'); await page.waitForSelector('#iRefresh'); assert.match(await text(), /Raft/);
+  await page.click('#iBack'); await page.waitForSelector('#hSet');
+});
 await t('no horizontal overflow on any main screen at phone width', async () => {
   for (const go of [null, '[data-l] >> nth=0', '#lAdd']) { if (go) { await page.click(go); await settle(); } assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); }
 });
@@ -696,7 +730,7 @@ await t('issue #79: read-only Mera Hisaab, Udhaar, Party Ledger and Project Summ
 
   await page.click('#syncBtn'); await upToDate();
   await page.waitForSelector('#qbInsightMenu');
-  assert.deepEqual(await page.locator('#qbInsightMenu [data-go]').evaluateAll(els => els.map(e => e.dataset.go)), ['hisab', 'udhaar', 'party', 'projects']);
+  assert.deepEqual(await page.locator('#qbInsightMenu [data-go]').evaluateAll(els => els.map(e => e.dataset.go)), ['hisab', 'udhaar', 'party', 'projects', 'stages']);
   assert.match(await text('#qbInsightMenu'), /Mera Hisaab[\s\S]*Udhaar[\s\S]*Party Ledger[\s\S]*Project Summary/);
   await captureBoth('01-home-financial-views');
 

@@ -2,7 +2,7 @@
 // This module never computes money. It stores an authenticated snapshot beside the existing
 // sync meta and returns a clearly marked stale copy when Windows cannot be reached.
 const PREFIX = 'insights.v1.';
-const VIEWS = ['hisab', 'udhaar', 'parties', 'projects'];
+const VIEWS = ['hisab', 'udhaar', 'parties', 'projects', 'stages'];
 const DAY = 24 * 60 * 60 * 1000;
 
 const keyFor = (view, body = {}) => PREFIX + view + (Object.keys(body).length ? ':' + JSON.stringify(body) : '');

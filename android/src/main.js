@@ -46,14 +46,14 @@ function sheet(html) { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(p
 function closeSheet() { answerNo(); if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; } $('#layer').innerHTML = ''; }
 function confirmSheet(title, text, yes, danger) { return new Promise(res => { const s = sheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-bottom:14px">${esc(text)}</p><div class="row-btns"><button class="btn" data-close style="flex:1">Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cfYes" style="flex:1">${esc(yes)}</button></div>`); pendingAnswer = res; $('#cfYes', s).onclick = () => { pendingAnswer = null; closeSheet(); res(true); }; $('#layer').addEventListener('click', e => { if (e.target.id === 'layer' || e.target.closest('[data-close]')) res(false); }, { once: true }); }); }
 const go = (name, p = {}) => { route = { name, ...p }; forcedInsight = null; updateMoreOpen = false; render(); window.scrollTo(0, 0); };
-async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, assistant: Assistant, pages: MyPages, page: MyPage, attention: Attention }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
+async function render() { try { await ({ home: Home, ledger: Ledger, entry: Entry, settings: Settings, hisab: Hisab, udhaar: Udhaar, party: PartyLedger, projects: ProjectSummary, stages: StageHisaab, assistant: Assistant, pages: MyPages, page: MyPage, attention: Attention }[route.name] || Home)(); } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">${esc(e.message || e)}</div><button class="btn" id="rh">Back to registers</button></div>`; $('#rh').onclick = () => go('home'); } }
 
 // ---- sync
 async function syncNow(manual) {
   const st = await engine.state(); if (!st.paired) { if (manual) toast('Pair this phone with the computer first.', true); return; }
   lastAuto = Date.now(); const p = engine.sync(); refreshBar(); const r = await p;
   if (manual) toast(r.ok ? 'Up to date with the computer' : r.error, !r.ok);
-  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'pages', 'page', 'attention'];
+  const views = ['home', 'ledger', 'settings', 'hisab', 'udhaar', 'party', 'projects', 'stages', 'pages', 'page', 'attention'];
   const canRender = () => views.includes(route.name) && !$('#layer').firstChild;
   if (r.ok) refreshAllSnapshots(store, engine).then(() => { if (canRender()) render(); }).catch(() => {});
   if (r.ok) Pages.refreshPcPages(store, engine).then(() => { if (['pages', 'page'].includes(route.name) && !$('#layer').firstChild) render(); }).catch(() => {});
@@ -156,6 +156,7 @@ async function Home() {
       <button class="qp-insight-tile" data-go="udhaar"><span class="qp-insight-icon">₨</span><b>Udhaar</b><span>Supplier bills and remaining</span></button>
       <button class="qp-insight-tile" data-go="party"><span class="qp-insight-icon">◎</span><b>Party Ledger</b><span>Every supplier transaction</span></button>
       <button class="qp-insight-tile" data-go="projects"><span class="qp-insight-icon">▦</span><b>Project Summary</b><span>Project-wise spending</span></button>
+      <button class="qp-insight-tile sg-tile" data-go="stages" id="hStages"><span class="qp-insight-icon">▤</span><b>Stage Hisaab</b><span>Stage cost, material on site, budget</span></button>
     </div>
     <button type="button" class="card assistant-entry mp-entry" data-go="pages" id="hPages"><b>My Pages</b><span>Pages you make from words: kharcha by month, category, stage · computer and phone · read only</span></button>
     <div class="qp-mobile-section-title" id="qpHomeRegisters"><div><span class="qp-mobile-kicker">YOUR REGISTERS</span><h3>All registers</h3></div><span class="qp-mobile-count">${ls.length}</span></div>
@@ -333,6 +334,67 @@ async function bindInsightShell(snap) {
 
 function emptyInsight(title, detail) {
   return `<div class="empty"><b>${esc(title)}</b>${esc(detail)}</div>`;
+}
+
+// Stage Hisaab (2.9.x): each Plot's stages, what they cost, material on site and the budget, from the computer's
+// Construction Stock at the last sync. Read only; works offline from the saved copy.
+async function StageHisaab() {
+  const here = route;
+  const snap = await insightSnapshot('stages', {}, Boolean(route.refresh));
+  if (route !== here) return;
+  if (/unknown insights view/i.test(snap.error || '')) snap.error = 'Update KharchaBook on the computer to see Stage Hisaab on the phone.';
+  const plots = (snap.data && snap.data.plots) || [];
+  const plot = plots.find(p => p.id === route.plot) || plots[0];
+  // Construction Stock keeps names and units in a plain form (cement, bag); show them as the owner writes them.
+  const name = s => String(s || '').replace(/^\p{Ll}/u, c => c.toUpperCase());
+  const unit = (u, n) => { u = String(u || ''); return Number(n) !== 1 && /^(bag|ton|dumper|truck|length|brick|trolley|piece)$/i.test(u) ? u + 's' : u; };
+  const monthName = m => { const [y, mo] = String(m).split('-').map(Number); return mo ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][mo - 1] + ' ' + y : String(m); };
+  const qty = q => { const n = q.quantity ?? q.available; return `${esc(String(n))} ${esc(unit(q.unit, n))}`; };
+  let content;
+  if (!snap.data) content = emptyInsight('No Stage Hisaab yet', 'Pair and sync once to load the stages from the computer.');
+  else if (!plot) content = emptyInsight('No Plot registers', 'Stages show for Plot registers that use Construction Stock on the computer.');
+  else {
+    const b = plot.budget || {};
+    const used = b.target ? Math.round(b.used_percent || 0) : null;
+    const groups = [];
+    for (const r of plot.stages) { let g = groups.find(x => x.stage === r.stage); if (!g) groups.push(g = { stage: r.stage, rows: [], cost: 0 }); g.rows.push(r); g.cost += r.cost; }
+    content = `${plots.length > 1 ? `<div class="sg-plots" role="tablist">${plots.map(p => `<button class="chip ${p.id === plot.id ? 'ok' : ''}" data-sg-plot="${esc(p.id)}" role="tab" aria-selected="${p.id === plot.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
+    <section class="qp-insight-hero">
+      <span class="qp-insight-kicker">${esc(plot.name)} · cost on stages</span>
+      <div class="qp-insight-total num">${money(plot.stage_cost)}</div>
+      <p>${plot.stages.length} stage line${plot.stages.length === 1 ? '' : 's'}${plot.current_stage ? ` · now on ${esc(plot.current_stage.stage)} – ${esc(plot.current_stage.substage)}` : ''}</p>
+      ${plot.unpriced_lines ? `<span class="chip bad">${plot.unpriced_lines} line${plot.unpriced_lines === 1 ? '' : 's'} without a price</span>` : ''}
+    </section>
+    ${used !== null ? `<div class="card sg-budget" id="sgBudget"><div class="sg-row"><b>Plot budget</b><span class="num">${money(b.actual)} of ${money(b.target)}</span></div>
+      <div class="sg-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(used, 100)}" aria-label="Budget used"><i style="width:${Math.min(used, 100)}%" class="${used >= 100 ? 'over' : used >= 80 ? 'near' : ''}"></i></div>
+      <div class="sg-row small"><span>${used}% used</span><span class="num">${b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}</span></div></div>` : ''}
+    ${groups.length ? groups.map(g => `<div class="label sg-label"><span>${esc(g.stage)}</span><span class="num">${money(g.cost)}</span></div><div class="card">${g.rows.map(r => `<div class="item sg-item" data-sg-stage="${esc(r.stage + ' - ' + r.substage)}"><div class="m">
+        <b>${esc(r.substage)}${r.completed_on ? ` <span class="chip ok">Done ${dmy(r.completed_on)}</span>` : ''}</b>
+        <span>${Object.entries(r.breakdown).map(([k, v]) => `${esc(k)} ${money(v)}`).join(' · ') || 'No cost yet'}</span>
+        ${r.quantities.length ? `<span>${r.quantities.map(q => `${esc(name(q.item))} ${qty(q)}`).join(' · ')}</span>` : ''}
+        ${r.work_unit_costs.filter(w => w.cost_per_unit).map(w => `<span>${money(Number(w.cost_per_unit))} per ${esc(w.unit)} of ${esc(name(w.item))}</span>`).join('')}
+        ${r.unpriced_lines ? `<span class="sg-warn">${r.unpriced_lines} line${r.unpriced_lines === 1 ? '' : 's'} without a price: cost is at least this</span>` : ''}
+      </div><div class="e"><b class="num">${money(r.cost)}</b></div></div>`).join('')}</div>`).join('')
+      : emptyInsight('No stage costs yet', 'Issue material or record labour to a stage in Construction Stock on the computer.')}
+    ${(plot.rates || []).length ? `<div class="label">Rates</div><div class="card" id="sgRates">${plot.rates.map(r => {
+        const up = r.change_percent === null ? '' : Number(r.change_percent) > 0 ? 'bad' : Number(r.change_percent) < 0 ? 'ok' : '';
+        const cheapest = r.suppliers.length > 1 ? r.suppliers[0] : null;
+        return `<details class="item sg-rate" data-sg-rate="${esc(r.item)}"><summary><div class="m"><b>${esc(name(r.item))}</b>
+          <span>${money(Number(r.latest_rate))} per ${esc(r.per)} · ${dmy(r.latest_date)}${r.latest_supplier ? ` · ${esc(r.latest_supplier)}` : ''}</span>
+          <span>Average ${money(Number(r.average_rate))} over ${r.buys} purchase${r.buys === 1 ? '' : 's'}${cheapest ? ` · lowest: ${esc(cheapest.supplier || 'No supplier name')}` : ''}</span></div>
+          <div class="e">${r.change_percent !== null ? `<span class="chip ${up}">${Number(r.change_percent) > 0 ? '+' : ''}${esc(r.change_percent)}%</span>` : ''}</div></summary>
+          <div class="sg-rate-body"><b>By month</b>${r.months.map(m => `<div class="sg-row small"><span>${esc(monthName(m.month))} · ${esc(String(m.quantity))} ${esc(unit(r.unit, m.quantity))}</span><span class="num">${money(Number(m.rate))}</span></div>`).join('')}
+          <b>By supplier</b>${r.suppliers.map(s => `<div class="sg-row small"><span>${esc(s.supplier || 'No supplier name')} · ${s.buys} purchase${s.buys === 1 ? '' : 's'}</span><span class="num">${money(Number(s.rate))}</span></div>`).join('')}</div></details>`; }).join('')}</div>`
+      : ''}
+    <div class="label">Material on site</div>
+    ${plot.stock.length ? `<div class="card" id="sgStock">${plot.stock.map(s => `<div class="item"><div class="m"><b>${esc(name(s.item))}${s.specification ? ` · ${esc(s.specification)}` : ''}</b>${Number(s.reserved) ? `<span>${esc(String(s.reserved))} ${esc(unit(s.unit, s.reserved))} kept for a stage · ${esc(String(s.free))} ${esc(unit(s.unit, s.free))} free</span>` : ''}</div><div class="e"><b class="num">${qty(s)}</b></div></div>`).join('')}</div>`
+      : emptyInsight('No material on site', 'Stock bought but not yet used shows here.')}
+    ${(b.items || []).length ? `<div class="label">Budget by head</div><div class="card" id="sgHeads">${b.items.map(i => { const p = i.budget ? Math.round(i.actual * 100 / i.budget) : null;
+        return `<div class="item"><div class="m"><b>${esc(i.phase)}</b><span>${i.budget ? `${money(i.actual)} of ${money(i.budget)} · ${p}%` : `${money(i.actual)} spent`}${i.committed ? ` · ${money(i.committed)} still owed on agreements` : ''}</span></div><div class="e">${p !== null ? `<span class="chip ${p >= 100 ? 'bad' : p >= 80 ? 'pending' : 'ok'}">${p >= 100 ? 'Over' : p >= 80 ? 'Near' : 'Within'}</span>` : ''}</div></div>`; }).join('')}</div>` : ''}`;
+  }
+  $('#app').innerHTML = insightShell({ title: 'Stage Hisaab', sub: 'Stage-wise cost, material on site, budget', snap, content });
+  bindInsightShell(snap);
+  document.querySelectorAll('[data-sg-plot]').forEach(btn => { btn.onclick = () => go('stages', { plot: btn.dataset.sgPlot }); });
 }
 
 async function Hisab() {
@@ -527,11 +589,11 @@ async function Ledger() {
       <label class="register-control" for="lAdded"><span>Entry creation date</span><select class="input" id="lAdded">${[['','All entries'],['today','Today added'],['yesterday','Yesterday added'],['week','Last 7 days']].map(([value,label]) => `<option value="${value}" ${value===added?'selected':''}>${label}</option>`).join('')}</select></label>
     </div>
     ${filtered ? `<p class="small muted">${list.length} matching · net ${money(list.filter(row => !needsReview(row)).reduce((sum,row) => sum + signed(row),0))}${added && v.items.length>list.length ? ` · ${v.items.length-list.length} hidden by creation date` : ''} <button class="btn" id="lClear">Clear filters</button></p>` : ''}
-    <div class="qp-ledger-actions">${v.ledger.type === 'plot' ? '<button class="btn" id="lAssistant">Books Assistant</button>' : ''}<button class="btn" id="lDocs">Supporting Documents</button><button class="btn" id="lExport">Export offline</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
+    <div class="qp-ledger-actions">${v.ledger.type === 'plot' ? '<button class="btn" id="lAssistant">Books Assistant</button><button class="btn" id="lStages">Stage Hisaab</button>' : ''}<button class="btn" id="lDocs">Supporting Documents</button><button class="btn" id="lExport">Export offline</button></div><div class="card qp-ledger-list" id="lList">${list.length ? list.slice(0, route.limit || 300).map(row => rowHtml(row)).join('') : `<div class="empty"><b>${filtered ? 'Nothing matches' : 'No entries yet'}</b>${filtered ? 'Try another search or creation date.' : 'Tap Add to record the first one.'}</div>`}</div>
     ${list.length > (route.limit || 300) ? `<button class="btn block" id="lMore">Show older entries (${list.length - (route.limit || 300)} more)</button>` : ''}</section></div>
     <div class="fab qp-register-fab"><button class="btn" id="lReceipt">Photo first</button> <button class="btn primary" id="lAdd">+ Add</button></div>${mobileTabs('registers',route.id)}`;
   $('#lBack').onclick = () => go('home'); $('#lAdd').onclick = () => go('entry', { ledger: route.id });
-  $('#lDocs').onclick = () => openComputerFiles(v.ledger.id); $('#lAssistant')?.addEventListener('click', () => go('assistant', { id: v.ledger.id }));
+  $('#lDocs').onclick = () => openComputerFiles(v.ledger.id); $('#lAssistant')?.addEventListener('click', () => go('assistant', { id: v.ledger.id })); $('#lStages')?.addEventListener('click', () => go('stages', { plot: v.ledger.id }));
   const addedLabel = { today: 'Today added', yesterday: 'Yesterday added', week: 'Added in the last 7 days' }[added] || '';
   $('#lExport').onclick = () => openOfflineExport(list, v.ledger.name, [q.trim() ? `search "${q.trim()}"` : '', addedLabel].filter(Boolean).join(', '));
   $('#lReceipt').onclick = async event => {
@@ -1288,6 +1350,7 @@ function pageValue(page, v, unit) {
   if (v === null || v === undefined) return '—';
   if (page.measure === 'qty') return pageNum.format(v) + (unit ? ' ' + unit : '');
   if (page.measure === 'count') return pageNum.format(v) + (v === 1 ? ' entry' : ' entries');
+  if (page.measure === 'rate') return money(v) + (unit ? ' per ' + unit : '');
   return money(v);
 }
 function pageHtml(page, origin) {
@@ -1299,9 +1362,10 @@ function pageHtml(page, origin) {
   const entries = page.entries.length ? `<details class="mp-entries" ${page.spec.group === 'none' ? 'open' : ''}><summary>Entries (${page.entries.length + page.more_entries})</summary><div class="card">${page.entries.map(e => `<div class="item"><div class="m"><b>${esc(e.description)}</b><span>${esc(Pages.fdate(e.date))} · ${esc(e.register)}${e.category ? ' · ' + esc(e.category) : ''}${e.phone ? ' · on phone' : ''}</span></div><div class="e"><b class="num">${money(e.amount)}</b>${e.unit ? `<span class="num">${esc(pageNum.format(e.qty) + ' ' + e.unit)}</span>` : ''}</div></div>`).join('')}</div></details>` : '';
   return `<article class="mp-page">
     <h2>${esc(page.title)}</h2><p class="small muted">${esc([page.period, page.registers.length > 2 ? page.registers.length + ' registers' : page.registers.join(', '), origin].filter(Boolean).join(' · '))}</p>
-    <section class="fb-kpis" aria-label="Summary"><div class="fb-kpi wide"><span>Total</span><b class="num">${esc(pageValue(page, tot.value, tot.unit))}</b><small>${tot.count || 0} ${page.stage_report ? 'stage lines' : tot.count === 1 ? 'entry' : 'entries'}</small></div>
+    <section class="fb-kpis" aria-label="Summary"><div class="fb-kpi wide"><span>${page.measure === 'rate' ? 'Average rate' : 'Total'}</span><b class="num">${esc(pageValue(page, tot.value, tot.unit))}</b><small>${tot.count || 0} ${page.stage_report ? 'stage lines' : tot.count === 1 ? 'entry' : 'entries'}</small></div>
+      ${page.measure === 'rate' && tot.qty ? `<div class="fb-kpi"><span>Bought</span><b class="num">${esc(pageNum.format(tot.qty))} ${esc(tot.unit || '')}</b><small class="num">for ${money(tot.amount || 0)}</small></div>` : ''}
       ${page.stage_report && page.measure === 'qty' ? `<div class="fb-kpi"><span>Cost of it</span><b class="num">${money(tot.amount || 0)}</b></div>` : ''}
-      ${big ? `<div class="fb-kpi"><span>Biggest</span><b>${esc(big.label)}</b><small class="num">${esc(pageValue(page, big.value, big.unit))}</small></div>` : ''}</section>
+      ${big ? `<div class="fb-kpi"><span>${page.measure === 'rate' ? 'Highest rate' : 'Biggest'}</span><b>${esc(big.label)}</b><small class="num">${esc(pageValue(page, big.value, big.unit))}</small></div>` : ''}</section>
     ${bars}${groups}${entries}
     ${page.notes.length ? `<ul class="mp-notes">${page.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
   </article>`;
