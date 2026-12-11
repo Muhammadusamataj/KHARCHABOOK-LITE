@@ -1,6 +1,7 @@
 """Smart entry help (AI Phase A): receipt reading, unusual-amount check, settings switches.
 Disposable data only. Nothing here may save, change or post an entry by itself."""
 import datetime, os, sys, tempfile, unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -62,6 +63,21 @@ class Extraction(unittest.TestCase):
     def test_no_total_no_guess(self):
         self.assertEqual(rr.extract(['Ali Traders', 'Cement 2 bags'], TODAY)['amount'], None)
 
+    def test_bank_transfer_amount_tagged_pkr(self):
+        # Synthetic bank app screenshot: no "Total" label, the amount is the figure tagged PKR / Rs.
+        rows = ['Transaction successful', 'Ref#100000000001', 'PKR 483,000', 'From SYNTHETIC SENDER', '* 1234', 'To SYNTHETIC TRADERS', 'Transaction type Inter Bank']
+        s = rr.extract(rows, TODAY)
+        self.assertEqual((s['amount'], s['amount_sure']), (483000, False))
+        self.assertEqual(rr.extract(['Transaction Successful', 'Rs. 1,000,000.00', 'Via Raast'], TODAY)['amount'], 1000000)
+        self.assertEqual(rr.extract(['Amount Sent', 'PKR', '1,000,000.00', 'Paid By SYNTHETIC'], TODAY)['amount'], 1000000)
+
+    def test_currency_tag_never_guesses(self):
+        self.assertIsNone(rr.extract(['Water tanker', 'Rs: 2,750/- Rs: 1,750/-'], TODAY)['amount'], 'a price list is not one amount')
+        self.assertIsNone(rr.extract(['Water tanker', 'Rs: 2,7So/- Rs: RS:', 'Signature.'], TODAY)['amount'], 'a cut figure is not Rs 2')
+        self.assertIsNone(rr.extract(['Steel bill', 'Rs.', '8'], TODAY)['amount'], 'a stray digit under Rs is not an amount')
+        self.assertIsNone(rr.extract(['PKR', 'From SYNTHETIC 9516'], TODAY)['amount'], 'an account tail under PKR is not an amount')
+        self.assertEqual(rr.extract(['Shop', 'Rs 50 item', 'GRAND TOTAL 2,000'], TODAY)['amount'], 2000, 'a total label still wins')
+
     def test_rows_from_words_rebuilds_lines_left_to_right(self):
         words = [{'t': '66,500', 'x': 400, 'y': 100, 'w': 80, 'h': 20}, {'t': 'TOTAL', 'x': 10, 'y': 102, 'w': 60, 'h': 20},
                  {'t': 'GRAND', 'x': 0, 'y': 98, 'w': 8, 'h': 20}, {'t': 'Thanks', 'x': 10, 'y': 160, 'w': 60, 'h': 20}]
@@ -120,6 +136,56 @@ class Settings(unittest.TestCase):
 
 
 @unittest.skipUnless(os.name == 'nt', 'Windows OCR')
+def _words(*lines):
+    return {'ok': True, 'words': [{'t': w, 'x': 10 + 70 * j, 'y': 40 * i, 'w': 60, 'h': 20}
+                                  for i, line in enumerate(lines) for j, w in enumerate(line.split())]}
+
+
+class BankSlipRetry(unittest.TestCase):
+    """Windows OCR misses the very large amount on bank screenshots: it is read again at smaller sizes."""
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp()); self.addCleanup(lambda: __import__('shutil').rmtree(self.tmp, ignore_errors=True))
+        self.img = self.tmp / 'slip.png'
+        from PIL import Image
+        Image.new('RGB', (900, 1600), 'white').save(self.img)
+
+    def test_missed_amount_is_read_again_smaller(self):
+        first = _words('Transaction successful', 'Ref#100000000001', 'PKR', 'From SYNTHETIC SENDER')
+        with patch('receipt_reader.ocr_words', side_effect=[first, _words('Transaction successful', 'PKR'), _words('PKR 1,525,000')]) as ocr:
+            r = rr.read(self.img, self.tmp, today=TODAY)
+        self.assertEqual((r['suggestions']['amount'], r['suggestions']['amount_sure']), (1525000, False))
+        self.assertEqual([c.kwargs.get('short_side') for c in ocr.call_args_list], [None, 480, 320])
+        self.assertIn('PKR', r['rows'], 'the rows shown are the first reading')
+
+    def test_no_retry_when_found_or_nothing_to_look_for(self):
+        with patch('receipt_reader.ocr_words', return_value=_words('Shop', 'GRAND TOTAL 2,000')) as ocr:
+            self.assertEqual(rr.read(self.img, self.tmp, today=TODAY)['suggestions']['amount'], 2000)
+        self.assertEqual(ocr.call_count, 1)
+        with patch('receipt_reader.ocr_words', return_value=_words('Pipes', 'Since 1975')) as ocr:
+            self.assertIsNone(rr.read(self.img, self.tmp, today=TODAY)['suggestions']['amount'])
+        self.assertEqual(ocr.call_count, 1, 'no money words: no extra readings')
+        with patch('receipt_reader.ocr_words', return_value=_words('Total', 'xx')) as ocr:
+            self.assertIsNone(rr.read(self.img, self.tmp, today=TODAY)['suggestions']['amount'])
+        self.assertEqual(ocr.call_count, 1 + len(rr.RETRY_SHORT_SIDES), 'tries each smaller size once, then gives up')
+
+    def test_shrunk_copy_has_the_asked_short_side(self):
+        out = rr._prepare(self.img, self.tmp, None, 320)
+        from PIL import Image
+        with Image.open(out) as im:
+            self.assertEqual(min(im.size), 320)
+        out.unlink()
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows only')
+    def test_control_characters_in_ocr_text_do_not_fail_the_read(self):
+        import subprocess
+        out = '{"ok":true,"lang":"en-US","words":[{"t":"PKR\u0001","x":1,"y":1,"w":5,"h":5},{"t":"15,000","x":9,"y":1,"w":5,"h":5}]}'
+        done = subprocess.CompletedProcess([], 0, stdout=out, stderr='')
+        with patch('receipt_reader.subprocess.run', return_value=done):
+            r = rr.ocr_words(self.img, self.tmp)
+        self.assertTrue(r['ok'], r)
+        self.assertEqual(len(r['words']), 2)
+
+
 class ReceiptOCR(unittest.TestCase):
     def test_route_reads_photo_suggests_only_and_rejects_pdf(self):
         e = Env('assist-ocr'); self.addCleanup(e.close)

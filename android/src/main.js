@@ -3,6 +3,7 @@ import { parseDescription, itemKey, typical } from './core/assist.js';
 import { extract as receiptSuggestions, rowsFromWords } from './core/receipt.js';
 import * as Saathi from './core/saathi.js';
 import * as Pages from './core/pages.js';
+import { reportPdf } from './core/report_pdf.js';
 import * as W from './core/saathi_words.js';
 // KharchaBook Lite for Android — screens. All data comes from the phone's own database (src/core/store.js).
 import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
@@ -14,7 +15,7 @@ import { b64, unb64, sha256Hex, newId } from './core/crypto.js';
 import { openDb, http, files, takePhoto, shareFile, scanQr, discoverPairing, discoverLan, appInfo, App, KbUpdate, Filesystem, Directory, readReceiptText } from './platform.js';
 import { readZipEntries, zipName } from './core/zipread.js';
 import { zipSync } from 'fflate';
-import { offlineXlsx, offlinePdf, linesPdf, offlineExportName, exportStamp, receiptZipNames, needsReview } from './core/export.js';
+import { offlineXlsx, offlinePdf, offlineExportName, exportStamp, receiptZipNames, needsReview } from './core/export.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -521,19 +522,22 @@ async function Udhaar() {
 // Amounts in the PDF are the figures on the screen; nothing is worked out again.
 const shareName = (s, ext) => (String(s || 'Hisaab').replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Hisaab') + ' ' + today() + '.' + ext;
 const plainMoney = n => 'Rs ' + Math.round(Number(n) || 0).toLocaleString('en-US');
-async function sendPdf(title, lines, text) {
-  try { await shareFile(linesPdf(title, lines), shareName(title, 'pdf'), 'application/pdf', { text, title }); }
+async function sendPdf(doc, text) {
+  try { await shareFile(reportPdf(doc), shareName(doc.title, 'pdf'), 'application/pdf', { text, title: doc.title }); }
   catch (err) { toast(err.message || String(err), true); }
 }
-function pageLines(page, origin) {
+function pageDoc(page, origin) {
   const v = (x, unit) => x === null || x === undefined ? '-' : page.measure === 'qty' ? `${x} ${unit || ''}`.trim()
     : page.measure === 'count' ? String(x) : page.measure === 'rate' ? `${plainMoney(x)}${unit ? ' per ' + unit : ''}` : plainMoney(x);
-  const tot = page.total || {};
-  return [page.title, [page.period, page.registers.join(', '), origin].filter(Boolean).join(' - '), '',
-    `${page.measure === 'rate' ? 'Average rate' : 'Total'}: ${v(tot.value, tot.unit)} (${tot.count || 0} ${page.stage_report ? 'stage lines' : 'entries'})`, '',
-    ...page.groups.map(g => `${g.label} | ${v(g.value, g.unit)} | ${g.count}`),
-    ...(page.entries.length ? ['', 'Date | Register | Description | Amount', ...page.entries.map(e => `${Pages.fdate(e.date)} | ${e.register} | ${e.description} | ${plainMoney(e.amount)}`)] : []),
-    ...(page.notes.length ? ['', ...page.notes] : [])];
+  const tot = page.total || {}, what = page.stage_report ? 'Stage lines' : 'Entries';
+  const sections = [];
+  if (page.groups.length) sections.push({ heading: 'Summary', columns: [{ label: 'Group', w: 55 }, { label: page.measure === 'rate' ? 'Average rate' : 'Total', w: 28, align: 'right' }, { label: what, w: 17, align: 'right' }],
+    rows: page.groups.map(g => [g.label, v(g.value, g.unit), String(g.count)]) });
+  if (page.entries.length) sections.push({ heading: 'Entries', columns: [{ label: 'Date', w: 14 }, { label: 'Register', w: 22 }, { label: 'Description', w: 46 }, { label: 'Amount', w: 18, align: 'right' }],
+    rows: page.entries.map(e => [Pages.fdate(e.date), e.register, e.description, plainMoney(e.amount)]) });
+  return { title: page.title, subtitle: [[page.period, page.registers.join(', ')].filter(Boolean).join(' - ')],
+    summary: [[page.measure === 'rate' ? 'Average rate' : 'Total', v(tot.value, tot.unit)], [what, String(tot.count || 0)]],
+    notes: [origin, ...page.notes], sections, footer: `${page.title} - Diwan-e-Hisaab` };
 }
 
 async function PartyLedger() {
@@ -567,10 +571,12 @@ async function PartyLedger() {
   bindInsightShell(snap);
   $('#pShare')?.addEventListener('click', () => {
     const rows = d.rows || [], title = `${d.party || 'Party'} hisaab`;
-    sendPdf(title, [title, `From the computer's ledger, ${snap.generated_at ? 'as of ' + dmy(snap.generated_at.slice(0, 10)) : ''}`, '',
-      'Date | Reference | Detail | Type | Amount | Balance',
-      ...rows.map(r => `${r.date ? dmy(r.date) : '-'} | ${r.reference || '-'} | ${r.description || ''} | ${r.kind || ''} | ${plainMoney(r.amount)} | ${plainMoney(r.running)}`),
-      '', `Balance: ${plainMoney(d.closing)}`], `${title}: balance ${plainMoney(d.closing)} (${rows.length} transactions).`);
+    sendPdf({ title, subtitle: [`From the computer's ledger${snap.generated_at ? ', as of ' + dmy(snap.generated_at.slice(0, 10)) : ''}`],
+      summary: [['Balance', plainMoney(d.closing)], ['Transactions', String(rows.length)]],
+      sections: [{ columns: [{ label: 'Date', w: 13 }, { label: 'Reference', w: 13 }, { label: 'Detail', w: 34 }, { label: 'Type', w: 12 }, { label: 'Amount', w: 14, align: 'right' }, { label: 'Balance', w: 14, align: 'right' }],
+        rows: rows.map(r => [r.date ? dmy(r.date) : '-', r.reference || '-', r.description || '', r.kind || '', plainMoney(r.amount), plainMoney(r.running)]),
+        totals: [['Balance', plainMoney(d.closing)]] }],
+      footer: `${title} - Diwan-e-Hisaab` }, `${title}: balance ${plainMoney(d.closing)} (${rows.length} transactions).`);
   });
   if (!detail) {
     $$('#pList [data-party]').forEach(b => b.onclick = () => go('party', { party_key: b.dataset.party }));
@@ -1516,7 +1522,7 @@ async function MyPage() {
   $('#pgBack').onclick = () => go('pages');
   $('#pgShare').onclick = () => {
     const tot = page.total || {};
-    sendPdf(page.title, pageLines(page, origin), `${page.title} (${page.period}): ${tot.value === null || tot.value === undefined ? '' : page.measure === 'amount' ? plainMoney(tot.value) : page.measure === 'rate' ? `average ${plainMoney(tot.value)}${tot.unit ? ' per ' + tot.unit : ''}` : `${tot.value}${tot.unit ? ' ' + tot.unit : ''}`}`);
+    sendPdf(pageDoc(page, origin), `${page.title} (${page.period}): ${tot.value === null || tot.value === undefined ? '' : page.measure === 'amount' ? plainMoney(tot.value) : page.measure === 'rate' ? `average ${plainMoney(tot.value)}${tot.unit ? ' per ' + tot.unit : ''}` : `${tot.value}${tot.unit ? ' ' + tot.unit : ''}`}`);
   };
   $('#pgRemove')?.addEventListener('click', async () => {
     if (!await confirmSheet('Remove this page?', `“${hit.spec.title}” leaves this phone. Your entries are not touched.`, 'Remove page', true)) return;

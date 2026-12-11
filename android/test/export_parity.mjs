@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { unzipSync, strFromU8 } from 'fflate';
-import { offlinePdf, offlineXlsx, exportTotals, exportStatus, receiptZipNames, offlineExportName, exportStamp, PDF_LINES_PER_PAGE } from '../src/core/export.js';
+import { offlinePdf, offlineXlsx, exportTotals, exportStatus, receiptZipNames, offlineExportName, exportStamp } from '../src/core/export.js';
+import { reportPdf, wrapText, textWidth } from '../src/core/report_pdf.js';
 import { SyncEngine, SyncStop, SyncUnavailable } from '../src/core/sync.js';
 import { Store } from '../src/core/store.js';
 import { seal, unseal } from '../src/core/crypto.js';
@@ -36,25 +37,27 @@ const confirmed = (i, extra = {}) => ({ id: 'r' + i, date: '2026-11-' + String(1
   assert.ok(pageObjs.length >= 3, 'more than two pages for 150 rows');
   assert.equal(Number(kids[2]), pageObjs.length, '/Count matches the Page objects');
   assert.deepEqual(kids[1].split(' 0 R').map(s => s.trim()).filter(Boolean).map(Number), pageObjs.map(m => Number(m[1])));
-  // each Contents stream: /Length is exact, at most PDF_LINES_PER_PAGE lines
+  // each Contents stream: /Length is exact, nothing drawn outside the page
   const streams = pageObjs.map(m => {
     const at = pdf.indexOf(`\n${m[2]} 0 obj\n`) + 1, obj = pdf.slice(at, pdf.indexOf('endobj', at));
     const len = Number(/\/Length (\d+)/.exec(obj)[1]), body = obj.slice(obj.indexOf('stream\n') + 7);
     assert.equal(body.indexOf('\nendstream'), len, `stream ${m[2]} /Length`);
     const text = body.slice(0, len);
-    assert.ok((text.match(/\) Tj T\*/g) || []).length <= PDF_LINES_PER_PAGE);
+    for (const [, x, y] of text.matchAll(/ ([\d.]+) ([\d.]+) Td /g)) assert.ok(Number(x) >= 36 && Number(x) < 559 && Number(y) > 15 && Number(y) < 842, `text at ${x},${y} inside the page`);
     return text;
   });
   const all = streams.join('\n');
   for (let i = 1; i <= 150; i++) assert.ok(all.includes(`Synthetic item ${i} cement bags`), `row ${i} in the PDF`);
   const last = streams.at(-1);
-  assert.ok(last.includes('(Entries: 151) Tj'), 'footer on the last page');
-  const net = rows.slice(0, 150).reduce((a, r) => a + r.amount, 0);
-  assert.ok(last.includes(`(Net: ${net}) Tj`), 'Net leaves the conflict row out');
-  assert.ok(last.includes(String.raw`(Need review, not in Net \(1 conflict / not on computer\): 5000) Tj`), 'conflict row shown on its own labelled line');
+  const net = rows.slice(0, 150).reduce((a, r) => a + r.amount, 0), rs = n => `(Rs ${n.toLocaleString('en-US')}) Tj`;
+  assert.ok(last.includes('(Entries) Tj') && last.includes('(151) Tj'), 'totals under the table on the last page');
+  assert.ok(last.includes('(Net) Tj') && last.includes(rs(net)), 'Net leaves the conflict row out');
+  assert.ok(last.includes(String.raw`(Need review, not in Net \(1 conflict / not on computer\)) Tj`) && last.includes(rs(5000)), 'conflict row shown on its own labelled line');
+  assert.ok(streams[0].includes(`(NET) Tj`) && streams[0].includes(rs(net)), 'Net in the summary box on page 1');
   assert.ok(streams[0].includes('Filtered list: search "cement"'), 'active filter in the header');
-  assert.ok(streams[0].includes('Urdu text shows as ? in this PDF'), 'Urdu note in the header');
-  assert.ok(last.includes(`page ${streams.length} of ${streams.length}`));
+  assert.ok(streams[0].includes('Urdu text shows as ?'), 'Urdu note in the header');
+  assert.ok(streams.slice(1).every(s => s.includes('(DESCRIPTION) Tj')), 'column heads repeated on every page');
+  streams.forEach((s, i) => assert.ok(s.includes(`(Page ${i + 1} of ${streams.length}) Tj`), `page number on page ${i + 1}`));
   assert.ok(!/[^\x00-\x7f]/.test(pdf), 'standard-font PDF is plain ASCII');
   pass(`PDF export of 150 rows: ${streams.length} pages, every row, footer on the last page, exact xref and lengths`);
 }
@@ -197,4 +200,20 @@ const memStore = async () => {
   const again = await engine.pair(qr('bbbb2222', '10.0.0.6', 5), async () => { throw new Error('must not ask for the same computer'); });
   assert.equal(again.discarded, 0);
   pass('pairing rewrites manual_base and resets activeBase; unpair clears both; a different computer asks before discarding proposed edits');
+}
+
+// ---- 2.9.2 table PDF: long text wraps inside its column, amounts right-aligned, nothing runs past the page
+{
+  const w = 120, lines = wrapText('A very long description of cement and steel bought for the second floor slab of the house', w, 8.5);
+  assert.ok(lines.length > 1 && lines.length <= 3 && lines.every(l => textWidth(l, 8.5) <= w), 'wrapped lines fit the column');
+  assert.ok(wrapText('x'.repeat(400), 50, 8.5).at(-1).endsWith('...'), 'text past three lines ends with ...');
+  const pdf = Buffer.from(reportPdf({ title: 'Synthetic Steel Supplier hisaab', subtitle: ['From the computer'], summary: [['Balance', 'Rs 1,234,567']],
+    sections: [{ columns: [{ label: 'Date', w: 15 }, { label: 'Detail', w: 60 }, { label: 'Amount', w: 25, align: 'right' }],
+      rows: [['01/12/2026', 'Steel bars 12mm, 40 pieces, delivered to site by truck number 4412', 'Rs 250,000'], ['02/12/2026', 'Payment', 'Rs 1,000']],
+      totals: [['Balance', 'Rs 1,234,567']] }] })).toString('latin1');
+  assert.ok(pdf.includes('/BaseFont /Helvetica-Bold'), 'bold font for heads');
+  const right = [...pdf.matchAll(/ ([\d.]+) ([\d.]+) Td \(Rs 250,000\) Tj/g)][0];
+  assert.ok(Math.abs(Number(right[1]) + textWidth('Rs 250,000', 8.5) - (559 - 4)) < 0.2, 'amount ends at the right edge of its column');
+  assert.ok(!pdf.includes('|'), 'no | separators: real columns');
+  pass('table PDF: wrapping, right-aligned amounts, bold heads, no | separators');
 }

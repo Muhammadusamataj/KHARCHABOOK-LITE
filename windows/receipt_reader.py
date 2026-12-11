@@ -47,8 +47,11 @@ class ReceiptError(ValueError):
     pass
 
 
-def _prepare(src, work, area=None):
-    """Upright, grayscale, contrast-stretched copy at a size Windows OCR reads well."""
+def _prepare(src, work, area=None, short_side=None):
+    """Upright, grayscale, contrast-stretched copy at a size Windows OCR reads well.
+
+    short_side shrinks the picture so its short side is that many pixels: Windows OCR misses very large
+    digits (the big amount on a bank transfer screenshot) and reads them once they are smaller."""
     from PIL import Image, ImageOps
     Image.MAX_IMAGE_PIXELS = MAX_PIXELS
     # A huge image is refused, not decoded. Pillow itself only warns between 1x and 2x its limit,
@@ -75,7 +78,9 @@ def _prepare(src, work, area=None):
     im = ImageOps.autocontrast(im.convert('L'))
     w, h = im.size
     scale = 1.0
-    if min(w, h) < MIN_SIDE:
+    if short_side:
+        scale = short_side / max(1, min(w, h))
+    elif min(w, h) < MIN_SIDE:
         scale = min(3.0, MIN_SIDE / max(1, min(w, h)))
     if max(w, h) * scale > MAX_SIDE:
         scale = MAX_SIDE / max(w, h)
@@ -86,11 +91,11 @@ def _prepare(src, work, area=None):
     return out
 
 
-def ocr_words(path, work, timeout=40, *, area=None):
+def ocr_words(path, work, timeout=40, *, area=None, short_side=None):
     """Run Windows OCR on an image file. Returns {'ok', 'words': [{t,x,y,w,h}], 'reason'?}."""
     if os.name != 'nt':
         return {'ok': False, 'reason': 'no_ocr'}
-    prepared = _prepare(path, work, area)
+    prepared = _prepare(path, work, area, short_side)
     try:
         with _LOCK:
             env = {**os.environ, 'KB_OCR_PATH': str(prepared.resolve())}
@@ -100,7 +105,7 @@ def ocr_words(path, work, timeout=40, *, area=None):
         out = (r.stdout or '').strip().splitlines()
         if not out:
             return {'ok': False, 'reason': 'error', 'message': (r.stderr or '').strip()[:300]}
-        data = json.loads(out[-1])
+        data = json.loads(out[-1], strict=False)   # OCR text can hold control characters
         if data.get('ok') and isinstance(data.get('words'), dict):   # PowerShell collapses a one-item array
             data['words'] = [data['words']]
         return data
@@ -152,6 +157,13 @@ _MONTHS = {m: i + 1 for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'j
 _DATE_NUM = re.compile(r'(?<!\d)(\d{1,4})[/.\-](\d{1,2})[/.\-](\d{2,4})(?!\d)')
 _DATE_TXT = re.compile(r'(?<!\d)(\d{1,2})(?:st|nd|rd|th)?[\s\-.,]*([A-Za-z]{3,9})[\s\-.,]*(\d{2,4})(?!\d)')
 _DATE_TXT2 = re.compile(r'\b([A-Za-z]{3,9})[\s\-.]*(\d{1,2})(?:st|nd|rd|th)?,?[\s\-.]*(\d{2,4})(?!\d)')
+# A figure tagged with the currency: "PKR 483,000", "Rs. 1,000,000.00", "Rs: 2,750/-". Bank transfer
+# screenshots carry the amount this way, with no "Total" label.
+_CURRENCY = re.compile(r'\b(?:pkr|rs|rupees)\b\.?\s*:?\s*', re.I)
+_RETRY_MARK = re.compile(r'\b(?:pkr|rs|rupees|amount|total|transaction|transfer(?:red)?|raast|ibft|sent)\b', re.I)
+_WHOLE_FIGURE = re.compile(r'\d{1,3}(?:,\s?\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?')
+_TAGGED_FIGURE = re.compile(r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?=$|\s|/|[^\w,.])')
+RETRY_SHORT_SIDES = (480, 320, 240)   # re-read sizes, tried in turn when no amount was found
 _SHOP_SKIP = re.compile(r'\b(bill|invoice|receipt|memo|date|time|ntn|strn|gst|address|cash|customer|order|table|counter|cashier|tel|ph|mob|phone|www|http|email|thank)\b|@', re.I)
 
 
@@ -203,7 +215,26 @@ def _amount(rows):
         # A total far below the other figures on the same receipt is a misread, not a total.
         if best and best >= largest * 0.5:
             return {'value': round(best), 'sure': sure}
-    return None
+    return _currency_amount(rows)
+
+
+def _currency_amount(rows):
+    """No total label: one figure tagged PKR / Rs is the amount (a bank transfer). Several different
+    tagged figures (a price list) give nothing: no amount is better than a wrong one."""
+    found = set()
+    for i, row in enumerate(rows):
+        for m in _CURRENCY.finditer(row):
+            rest = row[m.end():]
+            # only a whole figure right after the tag: "Rs: 2,7So/-" is a misread, not Rs 2
+            whole = _TAGGED_FIGURE.match(rest)
+            vals = _money_values(whole.group(0)) if whole else []
+            if not vals and not rest.strip() and i + 1 < len(rows):   # "PKR" alone, figure below
+                nxt = rows[i + 1].strip()
+                vals = _money_values(nxt) if _WHOLE_FIGURE.fullmatch(nxt) else []
+            vals = [v for v in vals if v >= 10]
+            if vals:
+                found.add(round(vals[0]))
+    return {'value': found.pop(), 'sure': False} if len(found) == 1 else None
 
 
 def _valid_date(y, m, d, today):
@@ -278,5 +309,18 @@ def read(path, work, today=None, *, area=None):
     if not data.get('ok'):
         return {'ok': False, 'reason': data.get('reason') or 'error'}
     rows = rows_from_words(data.get('words'))
+    suggestions = extract(rows, today)
+    if suggestions['amount'] is None and any(_RETRY_MARK.search(_label(r)) for r in rows):
+        # The amount is there but was not read: very large digits (bank screenshots) are read at a smaller size.
+        for side in RETRY_SHORT_SIDES:
+            again = ocr_words(path, work, area=area, short_side=side)
+            if not again.get('ok'):
+                continue
+            more = extract(rows_from_words(again.get('words')), today)
+            if more['amount'] is not None:
+                suggestions['amount'], suggestions['amount_sure'] = more['amount'], more['amount_sure']
+                for key in ('date', 'shop', 'bill_no'):
+                    suggestions[key] = suggestions[key] or more[key]
+                break
     ms = int((datetime.datetime.now() - started).total_seconds() * 1000)
-    return {'ok': True, 'rows': rows[:80], 'suggestions': extract(rows, today), 'ms': ms}
+    return {'ok': True, 'rows': rows[:80], 'suggestions': suggestions, 'ms': ms}
