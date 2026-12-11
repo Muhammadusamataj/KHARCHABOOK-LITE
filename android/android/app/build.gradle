@@ -7,7 +7,7 @@ android {
         applicationId "com.kharchabook.lite"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // Defaults track the shipped 1.1.0 build 125. A new release must still pass explicit -P values.
+        // Defaults track the shipped 1.1.1 build 126. A new release must still pass explicit -P values.
         // gradlew assembleRelease -PkbVersionCode=101 -PkbVersionName=1.0.1
         versionCode((project.findProperty('kbVersionCode') ?: '126') as Integer)
         versionName(project.findProperty('kbVersionName') ?: '1.1.1')
