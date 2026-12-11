@@ -498,6 +498,8 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
   bill_owners={payables.OWNER+r['id']:r['ledger_id'] for r in cur.execute('SELECT id,ledger_id FROM payable_bills')}
  import construction_stock
  construction_added=construction_stock.merge(cur,inc,lmap,batch,source,taken=taken)
+ import site_stock
+ site_stock.merge(cur,inc,lmap,plan.get('_expense_map'),batch,source)   # 2.9.2 simple stock records
  receivables_result={}
  accounting_result={}
  if include_accounting:

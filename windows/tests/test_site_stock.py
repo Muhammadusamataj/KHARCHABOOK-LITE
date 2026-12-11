@@ -68,6 +68,18 @@ class SiteStock(unittest.TestCase):
         self.post('use', {'work': '', 'date': '2026-12-10', 'lines': [{'item': 'Cement', 'qty': 1}]}, status=400)
         self.post('use', {'work': 'X', 'date': '2026-12-10', 'lines': [{'item': 'Cement', 'qty': 0}]}, status=400)
 
+    def test_backup_merge_and_replace_carry_the_stock_records(self):
+        self.post('use', {'work': 'Raft', 'date': '2026-12-01', 'lines': [{'item': 'Cement', 'qty': 26, 'unit': 'bag'}], 'labour': 100})
+        st, saved, _ = self.e.post('/api/backup/save', {'folder': str(self.e.home / 'bk')}); self.assertEqual(st, 200, saved)
+        for mode in ('merge', 'replace'):
+            other = Env('site-stock-' + mode); self.addCleanup(other.close)
+            st, ins, _ = other.upload('/api/restore/inspect', saved['path']); self.assertEqual(st, 200, ins)
+            st, done, _ = other.post('/api/restore/apply', {'token': ins['token'], 'mode': mode}); self.assertEqual(st, 200, done)
+            with other.app.connection() as c:
+                lid = c.execute("SELECT id FROM ledgers WHERE name='Zq Plot 5'").fetchone()[0]
+            s = other.get('/api/site-stock?ledger=' + lid)[1]
+            self.assertEqual([w['work'] for w in s['works']], ['Raft'], mode)
+
     def test_general_register_is_refused(self):
         hid = self.e.post('/api/ledgers', {'name': 'Zq Home', 'type': 'general', 'opening': 0})[1]['id']
         self.assertEqual(self.e.get('/api/site-stock?ledger=' + hid)[0], 400)

@@ -351,3 +351,33 @@ def confirm_entry(c, lid, data, source='desktop'):
     store.set_meta(c, KEY, raw)
     store.hist(c, 'edit', 'site_stock', eid, lid, 'Stock: entry confirmed', before=before, after=confirm[eid], source=source)
     return state(c, lid)
+
+
+def merge(cur, inc, lmap, expense_map=None, batch=None, source='restore'):
+    """Backup merge: bring in 'used on work' records and site counts this computer does not have (by id), for the
+    registers that came across; a confirmation follows its entry when the entry is here. Never removes anything."""
+    try:
+        incoming = store.get_meta(inc, KEY, {}) or {}
+    except Exception:
+        return 0
+    if not isinstance(incoming, dict) or not incoming:
+        return 0
+    mine, added = _book(cur), 0
+    for lid_in, book in incoming.items():
+        lid = (lmap or {}).get(lid_in, lid_in)
+        if not isinstance(book, dict) or not store.get_ledger(cur, lid):
+            continue
+        target = mine.setdefault(lid, {})
+        for key in ('uses', 'counts'):
+            have = {r.get('id') for r in target.get(key, [])}
+            for r in book.get(key, []) or []:
+                if isinstance(r, dict) and r.get('id') and r['id'] not in have:
+                    target.setdefault(key, []).append(r); added += 1
+        for eid, v in (book.get('confirm') or {}).items():
+            here = (expense_map or {}).get(eid, eid)
+            if store.get_expense(cur, here) and here not in target.get('confirm', {}):
+                target.setdefault('confirm', {})[here] = v
+    if added:
+        store.set_meta(cur, KEY, mine)
+        store.hist(cur, 'import', 'site_stock', batch, None, f'Stock records brought in from backup: {added}', batch=batch, source=source)
+    return added
