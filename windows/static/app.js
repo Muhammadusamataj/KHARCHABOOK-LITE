@@ -42,6 +42,7 @@ const I = {
   info:'<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v4.5M10 6.4v.1"/></svg>',
   upload:'<svg viewBox="0 0 20 20"><path d="M10 13V4M6 7.5l4-4 4 4M4 16.5h12"/></svg>',
   cloud:'<svg viewBox="0 0 20 20"><path d="M6 15.5h8.2a3.3 3.3 0 0 0 .4-6.6A4.8 4.8 0 0 0 5.4 8.4 3.6 3.6 0 0 0 6 15.5Z"/></svg>',
+  tools:'<svg viewBox="0 0 20 20"><rect x="3" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2"/><path d="M14.25 11.5v5.5M11.5 14.25h5.5"/></svg>',
   layers:'<svg viewBox="0 0 20 20"><path d="m10 3 7 3.8-7 3.8-7-3.8L10 3Z"/><path d="m3 10.2 7 3.8 7-3.8M3 13.6l7 3.8 7-3.8"/></svg>',
   offline:'<svg viewBox="0 0 20 20"><path d="M3 3l14 14M7.2 7.6A6.8 6.8 0 0 0 4 9.6M16 9.6a6.8 6.8 0 0 0-5.6-1.9M6.5 12.6a4.4 4.4 0 0 1 4.6-1.1M10 15.6h.01"/></svg>'
 };
@@ -71,7 +72,7 @@ const qtyUnitFmt = (q, u) => qtyFmt(q).replace(/,/g, '') + (u ? ' ' + u : '');
 const qtyFmt = q => { q = Number(q || 1); return Number.isInteger(q) ? nf.format(q) : String(+q.toFixed(3)); };
 // Stuck on a phone (2.9.x): what each paired phone reported at its last sync as not reaching this computer.
 function phoneAttentionPanel(phones) {
-  if (!phones.length) return '';
+  if (!phones.length) return `<p class="qp-quiet-line" id="phoneAttentionQuiet"><b>Phone</b> Nothing is stuck on a paired phone. <button type="button" class="btn plain sm" data-tool-open="phone">Phone access</button></p>`;
   const kind = {receipt: 'Receipt', entry: 'Entry', edit: 'Proposed edit', voucher: 'No voucher number'};
   return `<section class="card qp-budget-alerts" aria-label="Stuck on a phone" id="phoneAttention">
       <div class="qp-section-head"><h2>Stuck on a phone</h2><span class="qp-section-context">Reported at the phone's last sync</span></div>
@@ -85,7 +86,8 @@ function phoneAttentionPanel(phones) {
 
 // Budget alerts (2.9.x): budgets at 80% or past 100%, from the budgets already set (Plot, phase, head). Read only.
 function budgetAlertsPanel(list) {
-  if (!list.length) return '';
+  // nothing to warn about: one quiet line, so the owner still knows budget alerts exist
+  if (!list.length) return `<p class="qp-quiet-line" id="budgetAlertsQuiet"><b>Budget alerts</b> Every budget is under 80%. <button type="button" class="btn plain sm" data-tool-open="headbudget">Set head budgets</button></p>`;
   const kind = {project: 'Plot budget', phase: 'Phase', head: 'Head'};
   return `<section class="card qp-budget-alerts" aria-label="Budget alerts" id="budgetAlerts">
       <div class="qp-section-head"><h2>Budget alerts</h2><span class="qp-section-context">80% or more used</span></div>
@@ -194,12 +196,12 @@ const invalidate = id => { delete S.meta[id]; delete S.metaAt[id]; };
 
 /* ---------- routing ---------- */
 function route(){ const p = new URLSearchParams(location.search); return {view: p.get('view') || 'dashboard', id: p.get('id')}; }
-function go(view, id, replace){
+function go(view, id, replace, section){
   flushDeletes(); closeSheet(true);
-  const url = view === 'dashboard' ? location.pathname : `${location.pathname}?view=${view}${id ? '&id=' + encodeURIComponent(id) : ''}`;
+  const url = view === 'dashboard' ? location.pathname : `${location.pathname}?view=${view}${id ? '&id=' + encodeURIComponent(id) : ''}${section ? '&section=' + encodeURIComponent(section) : ''}`;
   history[replace ? 'replaceState' : 'pushState']({}, '', url);
   currentUrl = location.href;
-  render();
+  return render();   // a promise: All Tools waits for the register to open before opening a tool on it
 }
 // Browser Back/Forward while an entry form is open: never silently leave an
 // unsaved form over another screen (it could later save from stale context).
@@ -225,7 +227,7 @@ window.addEventListener('popstate', () => {
   flushDeletes(); render();
 });
 
-const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['accounting','Accounts',I.layers,''],['attention','Needs Attention',I.alert,''],['report','Reports',I.doc,'3']];
+const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['tools','All Tools',I.tools,'4'],['accounting','Accounts',I.layers,''],['attention','Needs Attention',I.alert,''],['report','Reports',I.doc,'3']];
 function paintNav(){
   const r = route(); const cur = r.view === 'ledger' ? 'registers' : r.view;
   $('#sideNav').innerHTML = NAV.map(([k,t,ic,key]) => `<button class="side-item ${cur === k ? 'active' : ''}" data-go="${k}" ${cur === k ? 'aria-current="page"' : ''}>${ic}<span>${t}</span>${key ? `<span class="kbd">${key}</span>` : ''} </button>`).join('');
@@ -359,6 +361,7 @@ async function viewDashboard(){
         ${Number.isFinite(t.today_expenses) ? `<div class="qp-hero-stat" title="Net expenses dated today"><span>Today</span><strong class="money">${money(t.today_expenses)}</strong><div class="qp-hero-stat-note">${fdateShort(today())}</div></div>` : ''}
       </div>
     </section>
+    ${K.whatsNewCard ? K.whatsNewCard() : ''}
     ${budgetAlertsPanel(d.budget_alerts || [])}
     ${phoneAttentionPanel(d.phone_attention || [])}
     <button type="button" class="card qp-weekly-card ${new Date().getDay() === 0 ? 'ready' : ''}" data-go="weekly" id="weeklyCard"><b>${new Date().getDay() === 0 ? 'This week\'s report is ready' : 'Weekly report'}</b><span>Spending, stock used on stages and entries still missing a voucher or category · Monday to Sunday</span>${I.chevR}</button>
@@ -409,7 +412,7 @@ async function viewDashboard(){
   </div>
   </div>`;
 }
-viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); homeAttention(); };
+viewDashboard.after = () => { K.bindWhatsNew && K.bindWhatsNew(); $$('[data-tool-open]').forEach(b => b.onclick = () => K.runTool(b.dataset.toolOpen)); bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); homeAttention(); };
 // Needs Attention row on Overview: say how many things wait, per register, without slowing the page.
 async function homeAttention(){
   const el = $('#homeAttnText'); if (!el || K.info.remote) return;
@@ -2065,6 +2068,7 @@ async function viewReport(r){
   S.rep.data = d;
   return `
   <div class="page-head qp-report-heading"><div><div class="qp-report-overline">FINANCIAL DOCUMENTS / EXPORTS</div><h1 class="title">Reports<span class="qp-title-accent">.</span></h1><div class="subtitle">Build a clear statement while preserving your original Excel and PDF formats.</div></div><div class="qp-report-heading-actions"><button class="btn primary lg" id="rpPdf">${I.pdf} Download PDF</button></div></div>
+  ${K.reportLibrary ? K.reportLibrary(findLedger(id)) : ''}
   <div class="qp-report-workspace"><div class="report-layout qp-report-layout">
     <section class="card report-side qp-report-side"><div class="qp-report-panel-heading"><div class="qp-section-kicker">REPORT BUILDER</div><h2>Prepare a statement</h2><p>Choose what to include, then preview or download.</p></div>
       <div class="qp-report-control-group"><div class="qp-report-control-heading"><span>01</span> SOURCE & PERIOD</div>
@@ -2097,6 +2101,7 @@ async function viewReport(r){
   </div></div>`;
 }
 viewReport.after = () => {
+  K.bindReportLibrary && K.bindReportLibrary();
   if (!S.rep?.data) return;
   const sync = () => {
     const [from, to] = periodRange(S.rep.period, S.rep.from, S.rep.to);
@@ -2807,6 +2812,7 @@ document.addEventListener('click', async e => {
     else if (act === 'settings') go('settings');
     else if (act === 'construction-schedule' && S.led?.type === 'plot') K.openConstructionSchedule(S.led.id);
     else if (act === 'construction-stock' && S.led?.type === 'plot') K.openConstructionStock(S.led.id);
+    else if (act === 'construction-rates' && S.led?.type === 'plot') K.openConstructionStock(S.led.id, {focus: 'rates'});
     else if (act === 'saathi' && S.led?.type === 'plot') K.openSaathi(S.led.id);
     else if (act === 'voucher') K.openVoucher();
     else if (act === 'import-excel') K.openImport({ledgerId: route().view === 'ledger' ? route().id : null});
@@ -2841,7 +2847,7 @@ document.addEventListener('click', async e => {
       const html = act === 'register-export-menu'
         ? `<div class="menu-head">Export</div>${it(`data-xlsx="${esc(L.id)}"`, I.table, 'Excel', 'E')}${it(`data-pdf="${esc(L.id)}"`, I.pdf, 'PDF', 'P')}`
         : `<div class="menu-head">${plot ? 'Construction' : 'Project'}</div>`
-          + (plot && !K.info.remote ? it('data-action="construction-stock"', '', 'Construction Stock') : '')
+          + (plot && !K.info.remote ? it('data-action="construction-stock"', '', 'Construction Stock') + it('data-action="construction-rates"', '', 'Rate summary') : '')
           + (plot ? it('data-action="construction-schedule"', '', 'Construction Schedule') : '')
           + (K.info.remote ? '' : it('data-action="project-picture"', '', plot ? 'Project picture' : 'Money in &amp; left'))
           + it('data-action="supporting-documents"', I.clip, 'Supporting Documents');
@@ -2899,7 +2905,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'v'){ e.preventDefault(); K.openVoucher(); }
   else if (k === 'q' && $('#qkDesc')){ e.preventDefault(); $('#qkDesc').focus(); }
   else if (k === '/' && $('#q')){ e.preventDefault(); $('#q').focus(); $('#q').select(); }
-  else if (k === '1') go('dashboard'); else if (k === '2') go('registers'); else if (k === '3') go('report', r.view === 'ledger' ? r.id : null);
+  else if (k === '1') go('dashboard'); else if (k === '2') go('registers'); else if (k === '4') go('tools'); else if (k === '3') go('report', r.view === 'ledger' ? r.id : null);
   else if (k === 'e' && r.view === 'ledger') exportXlsx(r.id);
   else if (k === 'p' && r.view === 'ledger') exportPdf(r.id);
   else if (k === ',' || k === '?') go('settings');
@@ -2992,7 +2998,7 @@ async function boot(){
 K.refreshAtt = () => { const r = route(); if (r.view === 'ledger' && S.led){ invalidate(S.led.id); refreshView({}); } };
 Object.assign(K, {saveWithDuplicateReview, parseQty, qtyUnitFmt, searchMatcher, visibleRows, paintTable, itemById, signed, exportFiltered, setLastDate, defaultDate, $, $$, esc, I, money, nf, fdate, fdateShort, api, upload, toast, openSheet, closeSheet, openMenu, closeMenu, go, route, S, loadLedgers, findLedger,
   emptyState, render, download, store, setTheme, themePref, getMeta, invalidate, attachAC, suggestionsFor, parseAmount, parseRate, today, qtyFmt, defaultLedgerId,
-  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
+  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, tool: {openExpense, openRegister, openSupplierHistory, openNeedsAttention, openPlotBudget, openHeadBudgets, openContractorAgreements, exportXlsx, exportPdf}, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
 applyTheme(themePref());
 document.addEventListener('DOMContentLoaded', boot);
 })();
