@@ -16,13 +16,13 @@ import saathi,saathi_ai
 import pages
 import privacy,demo
 from contextlib import closing
-import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
+import i18n,site_stock,ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='Diwan-e-Hisaab'
-VERSION='2.9.1'
+VERSION='2.9.2'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -45,6 +45,7 @@ UPDATE_PENDING=ROOT/'.update_pending.json'
 PORT=int(os.environ.get('KHARCHABOOK_PORT','8765'))
 ASSET=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))
 STATIC=ASSET/'static'
+i18n.use_dictionary(STATIC/'i18n_ur.json');i18n.install_pdf_hooks()   # Roman Urdu PDFs (2.9.2)
 FROZEN=getattr(sys,'frozen',False)
 INSTALL_DIR=Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
 DEFAULT_CATEGORIES=store.DEFAULT_CATEGORIES
@@ -433,6 +434,22 @@ def meta(c,lid=None):
 def prefs(c):
  try:return store.get_prefs(c)
  except Exception:return dict(store.DEFAULT_PREFS)
+# 2.9.2: the owner's language for the PDFs this computer makes (screens translate themselves in the browser).
+# Read once, then kept in step by /api/prefs/set; each request thread carries it into i18n for ReportLab.
+APP_LANG={'v':None}
+def printable_lang(page):
+ # printable pages (one entry, an Ask answer) follow the language too: the same translator as the window
+ if i18n.language()!='ur' or not isinstance(page,str):return page
+ page=re.sub(r'<html\b','<html data-lang="ur"',page,count=1)
+ return page.replace('</head>','<script src="/static/i18n.js"></script></head>',1) if '</head>' in page else '<script src="/static/i18n.js"></script>'+page
+def app_language():
+ if APP_LANG['v'] is None:
+  try:
+   c=connection()
+   try:APP_LANG['v']=prefs(c).get('language') or 'en'
+   finally:c.close()
+  except Exception:return 'en'
+ return APP_LANG['v']
 
 # ---------------------------------------------------------------------------
 # pending uploads (restore / import), kept in memory for one hour
@@ -633,15 +650,18 @@ class Handler(BaseHTTPRequestHandler):
   if not self.remote and not SAFE_MODE:
    try:
     c=connection()
-    try:t=prefs(c).get('theme','system')
+    try:pf=prefs(c);t=pf.get('theme','system')
     finally:c.close()
     if t in('light','dark','system'):attrs+=f' data-theme-pref="{t}"'+(f' data-theme="{t}"' if t!='system' else '')
+    if pf.get('language')=='ur':attrs+=' data-lang="ur"'
    except Exception:pass
   return self.send(200,html.replace('<html lang="en">','<html lang="en"'+attrs+'>',1),'text/html')
  def route(self,method):
   u=urlparse(self.path);p=u.path;q={k:v[0] for k,v in parse_qs(u.query).items()}
   if not self.gate(p):return
   if self.safe_mode_block(p):return
+  construction_stock.forget_known()   # each request learns its own plot's old stock mismatches
+  i18n.set_language('en' if self.remote or SAFE_MODE or p=='/' or p.startswith('/static/') else app_language())   # PDFs: /export.pdf, /api/...
   try:
    fn=getattr(self,f'{method}_routes')
    if method in ('POST','PUT','DELETE'):
@@ -705,12 +725,14 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:return self.send(200,meta(c,q.get('ledger')))
   if p=='/api/ask':   # Ask KharchaBook: a plain question answered from the saved entries (read-only)
    with connection() as c:return self.send(200,ask.answer(c,q.get('q','')))
+  if p=='/api/site-stock':   # 2.9.2 simple stock (site_stock.py): came from entries, used on work, left
+   with connection() as c:return self.send(200,site_stock.state(c,q.get('ledger','')))
   if p=='/entry/print':   # one entry as a printable voucher with its receipt images
    with connection() as c:brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME;page=entry_insight.printable(c,q.get('id',''),brand)
-   return self.send(200,page,'text/html')
+   return self.send(200,printable_lang(page),'text/html')
   if p=='/ask/print':   # printable answer: the window's Print / Save as PDF
    with connection() as c:a=ask.answer(c,q.get('q',''));brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME
-   return self.send(200,ask.printable(a,brand),'text/html')
+   return self.send(200,printable_lang(ask.printable(a,brand)),'text/html')
   if p=='/api/ai/status':return self.send(200,{**AI.status(),'feedback':AI_FEEDBACK.counts(),'knowledge':AI_KNOWLEDGE.counts()})
   if p=='/api/ai/answer':return self.send(200,CHAT.get(q.get('id','')))
   if p=='/api/people/names':
@@ -1755,6 +1777,11 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body()
    with connection() as c:store.reorder_categories(c,d.get('scope'),d.get('ids') or [])
    return self.send(200,{'ok':True})
+  if p=='/api/payables/convert-paid':   # 2.9.2: a saved Paid entry becomes Unpaid (udhaar) or Part payment (payables.convert_paid)
+   data=self.body(40_000)
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE');result=payables.convert_paid(c,q.get('ledger',''),data,self.source())
+   return self.send(200,result)
   if p in ('/api/payables','/api/payables/settle','/api/payables/edit','/api/payables/archive','/api/payables/unlink'):
    data=self.body(40_000)
    with connection() as c:
@@ -2051,8 +2078,17 @@ class Handler(BaseHTTPRequestHandler):
     out={'items':st['items'],'revision':st['revision'],'due':ch.get('items',[]),'due_count':ch.get('count',0),'skipped':result}
    return self.send(200,out)
   # --- preferences that travel with the data
+  if p.startswith('/api/site-stock/'):   # 2.9.2 simple stock: used on a piece of work, site counts, unclear entries (site_stock.py)
+   act=p[len('/api/site-stock/'):];d=self.body()
+   fn={'use':site_stock.save_use,'count':site_stock.save_count,'confirm':site_stock.confirm_entry}.get(act)
+   with connection() as c:
+    if act=='use/delete':r=site_stock.delete_use(c,q.get('ledger',''),str(d.get('id') or ''),self.source())
+    elif fn:r=fn(c,q.get('ledger',''),d,self.source())
+    else:raise store.Invalid('Unknown request.')
+   return self.send(200,r)
   if p=='/api/prefs/set':
    with connection() as c:r=store.set_prefs(c,self.body())
+   APP_LANG['v']=r.get('language') or 'en'
    return self.send(200,r)   # respond only after the commit
   # --- this computer's state
   if p=='/api/local-state':

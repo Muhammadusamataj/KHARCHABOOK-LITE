@@ -67,7 +67,7 @@ export function offlinePdf(rows, name, opts = {}) {
     notes: [opts.filter ? `Filtered list: ${opts.filter}. Only the matching entries are included.` : 'All entries in this register.',
       'From the last synced copy; the computer\'s books are unchanged. Urdu text shows as ? in this PDF: use the Excel file to read it.'],
     sections: [{
-      columns: [{ label: 'Date', w: 13 }, { label: 'Voucher', w: 10 }, { label: 'Description', w: 41 }, { label: 'Amount', w: 15, align: 'right' }, { label: 'Status', w: 21 }],
+      columns: [{ label: 'Date', w: 13 }, { label: 'Voucher', w: 10 }, { label: 'Description', w: 41 }, { label: 'Amount', w: 15, align: 'right' }, { label: 'Status', w: 21, tr: true }],
       rows: rows.map(r => [dmy(r.date), r.voucher || '-', [r.description, r.category && `(${r.category}${r.subcategory ? ' > ' + r.subcategory : ''})`].filter(Boolean).join(' '), amount(r), status(r)]),
       totals: [['Entries', String(t.entries)], ['Net', rupees(t.net)], ...(t.review ? [[`Need review, not in Net (${t.review} conflict / not on computer)`, rupees(t.review_net)]] : [])],
     }],

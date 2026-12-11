@@ -556,13 +556,18 @@
          <button type="button" class="btn" data-skip-stage-guide>Skip for now</button>
        </div>
        ${guide?`<p class="hint">${esc(guidanceStage.substage)} · ${esc(guide)}</p>`:''}
+      ${(data.problems||[]).length?`<section class="cs-problems" role="alert"><h3>Stock needs a correction</h3>
+        <p class="hint">The page still works. Only the line below does not add up; nothing was changed.</p>
+        <ul>${data.problems.map(p=>`<li><b>${esc(p.substage||p.kind)} · ${esc(p.date)}</b> “${esc(p.item||'Material')}” used is ${esc(p.missing)} “${esc(p.unit)}” more than the purchase recorded.
+          ${p.kind==='short_batch'&&data.movements.some(m=>m.id===p.movement_id&&m.kind==='issue')?`<button type="button" class="btn sm" data-fix-issue="${esc(p.movement_id)}">Correct the used quantity</button>`:''}
+          <span class="hint">Or record the missing purchase.</span></li>`).join('')}</ul></section>`:''}
       <h3>Available stock</h3><ul>${data.stock.map(r=>`<li>${esc(r.item)} (${esc(r.unit)} ${esc(r.specification)}): ${esc(r.available)} on site · ${esc(r.reserved)} reserved · ${esc(r.free)} free</li>`).join('') || '<li>No recorded deliveries yet.</li>'}</ul>
        <h3>Bookings</h3><ul>${[...data.orders].reverse().map(r=>`<li>${esc(r.date)} · ${esc(r.item)} · ${esc(r.delivery_status)} (${esc(r.received)} / ${esc(r.quantity)} ${esc(r.unit)}) · ${esc(r.payment)} ${esc(r.supplier)} ${esc(r.voucher)}
        ${Number(r.pending)>0?` <button type="button" class="btn" data-receive-booking="${esc(r.id)}">Receive ${esc(r.pending)} ${esc(r.unit)}</button>`:''}
          <button type="button" class="btn" data-correct-booking="${esc(r.id)}">Review correction</button>
          ${originalSource(r)}
         ${!r.expense_id && !r.bill_id?` <button type="button" class="btn" data-link-booking="${esc(r.id)}">Link full bill or paid purchase</button>`:''}</li>`).join('') || '<li>No bookings yet.</li>'}</ul>
-       <h3>Rate summary</h3>${(data.rate_summary||[]).length?`<table class="cs-rates" data-rate-summary><thead><tr><th>Item</th><th>Latest</th><th>Change</th><th>Average</th><th>By month</th><th>By supplier (lowest first)</th></tr></thead><tbody>${data.rate_summary.map(r=>`<tr><td>${esc(r.item)}<br><small>per ${esc(r.per)}</small></td><td>${money(r.latest_rate)}<br><small>${esc(r.latest_date)} ${esc(r.latest_supplier)}</small></td><td>${r.change_percent===null?'—':`${Number(r.change_percent)>0?'+':''}${esc(r.change_percent)}%`}</td><td>${money(r.average_rate)}<br><small>${r.buys} purchase(s)</small></td><td>${r.months.map(m=>`${esc(m.month)}: ${money(m.rate)}`).join('<br>')}</td><td>${r.suppliers.map(s=>`${esc(s.supplier||'No supplier name')}: ${money(s.rate)}`).join('<br>')}</td></tr>`).join('')}</tbody></table>`:'<p class="hint">Rates appear after a purchase is received.</p>'}
+       <h3 id="csRates" tabindex="-1">Rate summary</h3>${(data.rate_summary||[]).length?`<table class="cs-rates" data-rate-summary><thead><tr><th>Item</th><th>Latest</th><th>Change</th><th>Average</th><th>By month</th><th>By supplier (lowest first)</th></tr></thead><tbody>${data.rate_summary.map(r=>`<tr><td>${esc(r.item)}<br><small>per ${esc(r.per)}</small></td><td>${money(r.latest_rate)}<br><small>${esc(r.latest_date)} ${esc(r.latest_supplier)}</small></td><td>${r.change_percent===null?'—':`${Number(r.change_percent)>0?'+':''}${esc(r.change_percent)}%`}</td><td>${money(r.average_rate)}<br><small>${r.buys} purchase(s)</small></td><td>${r.months.map(m=>`${esc(m.month)}: ${money(m.rate)}`).join('<br>')}</td><td>${r.suppliers.map(s=>`${esc(s.supplier||'No supplier name')}: ${money(s.rate)}`).join('<br>')}</td></tr>`).join('')}</tbody></table>`:'<p class="hint">Rates appear after a purchase is received.</p>'}
        <h3>Purchase rate history</h3><ul>${[...data.rates].sort((a,b)=>(b.last_received||b.date).localeCompare(a.last_received||a.date)).map(r=>`<li>${esc(r.last_received||r.date)} · ${esc(r.item)} · ${money(r.display_base_rate)} base / ${money(r.display_unit_rate)} landed per ${r.unit==='brick'?'1,000 ':''}${esc(r.unit)} · ${esc(r.specification)} ${esc(r.supplier)} ${esc(r.voucher)}
        ${r.previous_rate?`<p class="hint">Last comparable: ${money(r.previous_rate.landed_rate)} on ${esc(r.previous_rate.date)} ${esc(r.previous_rate.supplier)} ${esc(r.previous_rate.voucher)} · Difference ${money(r.previous_rate.difference)}${r.previous_rate.percent===null?'':` (${esc(r.previous_rate.percent)}%)`}</p>`:''}</li>`).join('') || '<li>No received purchases yet.</li>'}</ul>
          <h3>Actual stage costs</h3>${data.report.map((r,index)=>`<details data-paged-list="stage-${index}"><summary>${esc(r.stage)} → ${esc(r.substage)}: ${r.lines.length?money(r.known_cost):'No linked costs yet'}${r.completed_on?' · Completed '+esc(r.completed_on):''}${r.unpriced_lines?' · '+r.unpriced_lines+' cost(s) need review':''}</summary>
@@ -1168,6 +1173,8 @@
     });
      if (initial.kind==='correct_order') focusAction('correct_order','correction_order',initial.id);
      if (initial.kind==='correct_work') focusAction('correct_work','work_id',initial.id);
+     form.closest('.sheet, .scrim, body')?.querySelectorAll('[data-fix-issue]').forEach(b=>b.addEventListener('click',()=>focusAction('correct_issue','issue_id',b.dataset.fixIssue)));
+     if (initial.focus==='rates') { const h = document.getElementById('csRates'); if (h) { h.scrollIntoView({block:'start'}); h.focus({preventScroll:true}); } }   // 2.9.2: Rate summary opens straight at the rates
      form.addEventListener('input', event => {
        if (event.target.hasAttribute('data-select-stage-cost')) return;
        confirmed = null; previewBox.textContent = ''; btn.textContent = 'Save stock action';

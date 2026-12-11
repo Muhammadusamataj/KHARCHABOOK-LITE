@@ -9,6 +9,10 @@ const W_REG = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,5
 const W_BOLD = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
 const C = { band: '0.106 0.149 0.231', ink: '0.11 0.13 0.16', muted: '0.42 0.45 0.50', line: '0.85 0.87 0.90', head: '0.925 0.937 0.953', zebra: '0.973 0.976 0.980', box: '0.957 0.965 0.976', white: '1 1 1' };
 
+/** 2.9.2: the phone's language for PDF labels (titles, column heads, totals); the owner's data is not passed through it. */
+let T = s => s;
+export function setPdfTranslator(fn) { T = typeof fn === 'function' ? fn : (s => s); }
+
 const ascii = s => String(s ?? '').replace(/[\r\n\t]+/g, ' ').replace(/[^\x20-\x7e]/g, '?');
 const esc = s => ascii(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 export function textWidth(s, size, bold = false) {
@@ -44,6 +48,7 @@ export function wrapText(s, width, size, bold = false, max = 3) {
  *                      totals?: [[label, value]] }], footer: 'short text for every page' }
  */
 export function reportPdf(doc) {
+  doc = translateDoc(doc);
   const pages = []; let ops = [], y = TOP;
   const full = A4.w - 2 * M;
   const text = (s, x, yy, size, bold = false, color = C.ink) => ops.push(`BT ${color} rg /F${bold ? 2 : 1} ${size} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${esc(s)}) Tj ET`);
@@ -94,10 +99,10 @@ export function reportPdf(doc) {
         : text(l.toUpperCase(), xs[i] + lpad[i], y - 11 - k * 9, 7.5, true, C.muted)));
       y -= h;
     };
-    const room = h => { if (y - h < BOTTOM) { newPage(); text(`${ascii(doc.title)} (continued)`, M, y - 10, 9, true, C.muted); y -= 20; head(); } };
+    const room = h => { if (y - h < BOTTOM) { newPage(); text(`${ascii(doc.title)} (${T('continued')})`, M, y - 10, 9, true, C.muted); y -= 20; head(); } };
     if (sec.heading) { room(60); text(sec.heading, M, y - 12, 11, true); y -= 20; }
     room(40); head();
-    if (!sec.rows.length) { text('Nothing to show.', M + PAD, y - 13, SIZE, false, C.muted); y -= 20; }
+    if (!sec.rows.length) { text(T('Nothing to show.'), M + PAD, y - 13, SIZE, false, C.muted); y -= 20; }
     sec.rows.forEach((row, r) => {
       const cells = cols.map((c, i) => wrapText(row[i] ?? '', widths[i] - PAD - lpad[i], SIZE, false, c.align === 'right' ? 1 : 3));
       const h = Math.max(...cells.map(l => l.length)) * LH + 7;
@@ -126,7 +131,7 @@ export function reportPdf(doc) {
     p.push(`${C.line} RG 0.6 w ${M} 34 m ${A4.w - M} 34 l S`);
     const left = ascii(doc.footer || doc.title).slice(0, 90);
     p.push(`BT ${C.muted} rg /F1 7.5 Tf ${M} 22 Td (${esc(left)}) Tj ET`);
-    const right = `Page ${i + 1} of ${n}`;
+    const right = T(`Page ${i + 1} of ${n}`);
     p.push(`BT ${C.muted} rg /F1 7.5 Tf ${(A4.w - M - textWidth(right, 7.5)).toFixed(1)} 22 Td (${esc(right)}) Tj ET`);
   });
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + 2 * i} 0 R`).join(' ')}] /Count ${n} >>`,
@@ -142,6 +147,14 @@ export function reportPdf(doc) {
   const start = pdf.length;
   pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`;
   const out = new Uint8Array(pdf.length); for (let i = 0; i < pdf.length; i++) out[i] = pdf.charCodeAt(i) & 255; return out;
+}
+
+function translateDoc(doc) {
+  const tt = s => typeof s === 'string' ? T(s) : s;
+  return { ...doc, title: tt(doc.title), subtitle: (doc.subtitle || []).map(tt), notes: (doc.notes || []).map(tt), footer: tt(doc.footer),
+    summary: (doc.summary || []).map(([l, v]) => [tt(l), v]),
+    sections: (doc.sections || []).map(s => ({ ...s, heading: tt(s.heading), columns: s.columns.map(c => ({ ...c, label: tt(c.label) })),
+      rows: s.rows.map(r => r.map((cell, i) => s.columns[i]?.tr ? tt(cell) : cell)), totals: (s.totals || []).map(([l, v]) => [tt(l), v]) })) };
 }
 
 export const rupees = n => { const v = Math.round(Number(n) || 0); return (v < 0 ? '-Rs ' : 'Rs ') + Math.abs(v).toLocaleString('en-US'); };

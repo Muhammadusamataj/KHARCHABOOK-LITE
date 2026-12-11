@@ -42,6 +42,7 @@ const I = {
   info:'<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v4.5M10 6.4v.1"/></svg>',
   upload:'<svg viewBox="0 0 20 20"><path d="M10 13V4M6 7.5l4-4 4 4M4 16.5h12"/></svg>',
   cloud:'<svg viewBox="0 0 20 20"><path d="M6 15.5h8.2a3.3 3.3 0 0 0 .4-6.6A4.8 4.8 0 0 0 5.4 8.4 3.6 3.6 0 0 0 6 15.5Z"/></svg>',
+  tools:'<svg viewBox="0 0 20 20"><rect x="3" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2"/><path d="M14.25 11.5v5.5M11.5 14.25h5.5"/></svg>',
   layers:'<svg viewBox="0 0 20 20"><path d="m10 3 7 3.8-7 3.8-7-3.8L10 3Z"/><path d="m3 10.2 7 3.8 7-3.8M3 13.6l7 3.8 7-3.8"/></svg>',
   offline:'<svg viewBox="0 0 20 20"><path d="M3 3l14 14M7.2 7.6A6.8 6.8 0 0 0 4 9.6M16 9.6a6.8 6.8 0 0 0-5.6-1.9M6.5 12.6a4.4 4.4 0 0 1 4.6-1.1M10 15.6h.01"/></svg>'
 };
@@ -71,7 +72,7 @@ const qtyUnitFmt = (q, u) => qtyFmt(q).replace(/,/g, '') + (u ? ' ' + u : '');
 const qtyFmt = q => { q = Number(q || 1); return Number.isInteger(q) ? nf.format(q) : String(+q.toFixed(3)); };
 // Stuck on a phone (2.9.x): what each paired phone reported at its last sync as not reaching this computer.
 function phoneAttentionPanel(phones) {
-  if (!phones.length) return '';
+  if (!phones.length) return `<p class="qp-quiet-line" id="phoneAttentionQuiet"><b>Phone</b> Nothing is stuck on a paired phone. <button type="button" class="btn plain sm" data-tool-open="phone">Phone access</button></p>`;
   const kind = {receipt: 'Receipt', entry: 'Entry', edit: 'Proposed edit', voucher: 'No voucher number'};
   return `<section class="card qp-budget-alerts" aria-label="Stuck on a phone" id="phoneAttention">
       <div class="qp-section-head"><h2>Stuck on a phone</h2><span class="qp-section-context">Reported at the phone's last sync</span></div>
@@ -85,7 +86,8 @@ function phoneAttentionPanel(phones) {
 
 // Budget alerts (2.9.x): budgets at 80% or past 100%, from the budgets already set (Plot, phase, head). Read only.
 function budgetAlertsPanel(list) {
-  if (!list.length) return '';
+  // nothing to warn about: one quiet line, so the owner still knows budget alerts exist
+  if (!list.length) return `<p class="qp-quiet-line" id="budgetAlertsQuiet"><b>Budget alerts</b> Every budget is under 80%. <button type="button" class="btn plain sm" data-tool-open="headbudget">Set head budgets</button></p>`;
   const kind = {project: 'Plot budget', phase: 'Phase', head: 'Head'};
   return `<section class="card qp-budget-alerts" aria-label="Budget alerts" id="budgetAlerts">
       <div class="qp-section-head"><h2>Budget alerts</h2><span class="qp-section-context">80% or more used</span></div>
@@ -194,12 +196,19 @@ const invalidate = id => { delete S.meta[id]; delete S.metaAt[id]; };
 
 /* ---------- routing ---------- */
 function route(){ const p = new URLSearchParams(location.search); return {view: p.get('view') || 'dashboard', id: p.get('id')}; }
-function go(view, id, replace){
+/** 2.9.2: switch English / Roman Urdu. Saved with the data (PDFs follow it), then the window reloads in that language. */
+async function setLanguage(v){
+  if (K.info.remote || (v !== 'en' && v !== 'ur')) return;
+  if ((K.prefs?.language || 'en') === v) return;
+  try { K.prefs = await api('prefs/set', {method: 'POST', body: JSON.stringify({language: v})}); location.reload(); }
+  catch (e) { toast({text: e.message, err: true}); }
+}
+function go(view, id, replace, section){
   flushDeletes(); closeSheet(true);
-  const url = view === 'dashboard' ? location.pathname : `${location.pathname}?view=${view}${id ? '&id=' + encodeURIComponent(id) : ''}`;
+  const url = view === 'dashboard' ? location.pathname : `${location.pathname}?view=${view}${id ? '&id=' + encodeURIComponent(id) : ''}${section ? '&section=' + encodeURIComponent(section) : ''}`;
   history[replace ? 'replaceState' : 'pushState']({}, '', url);
   currentUrl = location.href;
-  render();
+  return render();   // a promise: All Tools waits for the register to open before opening a tool on it
 }
 // Browser Back/Forward while an entry form is open: never silently leave an
 // unsaved form over another screen (it could later save from stale context).
@@ -225,7 +234,7 @@ window.addEventListener('popstate', () => {
   flushDeletes(); render();
 });
 
-const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['accounting','Accounts',I.layers,''],['attention','Needs Attention',I.alert,''],['report','Reports',I.doc,'3']];
+const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['tools','All Tools',I.tools,'4'],['accounting','Accounts',I.layers,''],['attention','Needs Attention',I.alert,''],['report','Reports',I.doc,'3']];
 function paintNav(){
   const r = route(); const cur = r.view === 'ledger' ? 'registers' : r.view;
   $('#sideNav').innerHTML = NAV.map(([k,t,ic,key]) => `<button class="side-item ${cur === k ? 'active' : ''}" data-go="${k}" ${cur === k ? 'aria-current="page"' : ''}>${ic}<span>${t}</span>${key ? `<span class="kbd">${key}</span>` : ''} </button>`).join('');
@@ -240,7 +249,7 @@ function paintNav(){
     let st = '';
     if (b && !K.info.remote){ const late = !b.last_ok || (Date.now() - new Date(b.last_ok)) > 8 * 864e5;
       st = `<button class="side-status ${b.last_error || (b.enabled && late && (K.info.counts?.ledgers || 0)) ? 'warn' : ''}" data-go="settings" data-sec-link="backup" title="Backup & Transfer">${b.last_error ? I.alert : I.shield}<span>${b.last_error ? 'Backup needs attention' : b.last_ok ? 'Backed up ' + ago(b.last_ok) : (b.enabled ? 'Not backed up yet' : 'Automatic backup is off')}</span></button>`; }
-    foot.innerHTML = st + (K.privacy ? K.privacy.navButtons(cur) : '') + `<button class="side-item ${cur==='deleted'?'active':''}" data-go="deleted">${I.trash}<span>Recently Deleted</span>${del ? `<span class="count">${del}</span>` : ''}</button><button class="side-item ${cur==='settings'?'active':''}" data-go="settings">${I.gear}<span>Settings</span><span class="kbd">,</span></button>`; }
+    foot.innerHTML = st + (K.privacy ? K.privacy.navButtons(cur) : '') + `<button class="side-item ${cur==='deleted'?'active':''}" data-go="deleted">${I.trash}<span>Recently Deleted</span>${del ? `<span class="count">${del}</span>` : ''}</button><button class="side-item ${cur==='settings'?'active':''}" data-go="settings">${I.gear}<span>Settings</span><span class="kbd">,</span></button>${K.info.remote ? '' : `<button class="side-item side-lang" data-lang-switch="${(K.prefs?.language || 'en') === 'ur' ? 'en' : 'ur'}" translate="no" title="${(K.prefs?.language || 'en') === 'ur' ? 'Switch to English' : 'Roman Urdu mein dekhein'}">${I.doc}<span>${(K.prefs?.language || 'en') === 'ur' ? 'English' : 'Roman Urdu'}</span></button>`}`; }
 }
 async function refreshStatus(){ try { Object.assign(K.info, await api('info')); paintNav(); } catch(e){} }
 let updateNoticeShown = null;
@@ -290,7 +299,7 @@ function accountingNote(checks){
   const items = [];
   if (checks.categories) items.push(checks.categories + (checks.categories === 1 ? ' new category needs' : ' categories need') + ' a quick check');
   const paymentRegisters = checks.unset_registers || [];
-  if (paymentRegisters.length) items.push(`choose cash or bank for ${paymentRegisters.join(', ')} (${paymentRegisters.length} ${paymentRegisters.length === 1 ? 'register' : 'registers'})`);
+  if (paymentRegisters.length) items.push(`choose cash or bank for ${paymentRegisters.length} ${paymentRegisters.length === 1 ? 'register' : 'registers'}: ${paymentRegisters.map(n => '“' + n + '”').join(', ')}`);
   if ((checks.budget_messages || []).length) items.push(...checks.budget_messages);
   if ((checks.recurring_messages || []).length) items.push(...checks.recurring_messages);
   if (!items.length) return '';
@@ -359,8 +368,10 @@ async function viewDashboard(){
         ${Number.isFinite(t.today_expenses) ? `<div class="qp-hero-stat" title="Net expenses dated today"><span>Today</span><strong class="money">${money(t.today_expenses)}</strong><div class="qp-hero-stat-note">${fdateShort(today())}</div></div>` : ''}
       </div>
     </section>
+    ${K.whatsNewCard ? K.whatsNewCard() : ''}
     ${budgetAlertsPanel(d.budget_alerts || [])}
     ${phoneAttentionPanel(d.phone_attention || [])}
+    <div id="stockOverview"></div>
     <button type="button" class="card qp-weekly-card ${new Date().getDay() === 0 ? 'ready' : ''}" data-go="weekly" id="weeklyCard"><b>${new Date().getDay() === 0 ? 'This week\'s report is ready' : 'Weekly report'}</b><span>Spending, stock used on stages and entries still missing a voucher or category · Monday to Sunday</span>${I.chevR}</button>
     <div class="qp-workspace-grid">
       <section class="card qp-registers-panel" aria-label="Spending by register">
@@ -369,7 +380,7 @@ async function viewDashboard(){
           <div class="row link qp-reg-row" data-ledger="${esc(l.id)}" role="link" tabindex="0">
             <div class="avatar ${l.type}">${l.type === 'plot' ? I.plot : I.house}</div>
             <div class="main"><div class="t">${esc(l.name)}</div>
-              <div class="s">${(l.top || []).length ? 'Most on ' + l.top.map(x => esc(x.name)).join(' · ') : `${l.count} ${l.count === 1 ? 'entry' : 'entries'}`}</div>
+              <div class="s">${(l.top || []).length ? 'Most on: ' + l.top.map(x => `<span translate="no">${esc(x.name)}</span>`).join(' · ') : `${l.count} ${l.count === 1 ? 'entry' : 'entries'}`}</div>
               <div class="share ${l.type==='plot'?'':'gray'}"><i style="width:${Math.max(1.5, Math.max(0,l.expenses) / maxL * 100)}%"></i></div></div>
             <div class="end"><div class="t money">${money(l.expenses)}</div>
               <div class="s">${l.this_month ? `This month <span class="money">${money(l.this_month)}</span>` : `${l.count} ${l.count === 1 ? 'entry' : 'entries'}`}</div>
@@ -409,7 +420,7 @@ async function viewDashboard(){
   </div>
   </div>`;
 }
-viewDashboard.after = () => { bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); homeAttention(); };
+viewDashboard.after = () => { K.bindWhatsNew && K.bindWhatsNew(); K.stockOverview && K.stockOverview('stockOverview'); $$('[data-tool-open]').forEach(b => b.onclick = () => K.runTool(b.dataset.toolOpen)); bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); homeAttention(); };
 // Needs Attention row on Overview: say how many things wait, per register, without slowing the page.
 async function homeAttention(){
   const el = $('#homeAttnText'); if (!el || K.info.remote) return;
@@ -537,7 +548,7 @@ async function viewRegisters(){
       <div><span class="tag ${l.type}">${l.type === 'plot' ? 'Project' : 'General'}</span><div class="nm">${esc(l.name)}</div><div class="muted" style="font-size:13px;margin-top:2px">${esc(l.address || ' ')}</div></div>
       <div><div class="metric-label">${l.type === 'plot' ? 'Total project cost' : 'Total expenses'}</div><div class="total money">${money(l.total)}</div></div>
       <div class="foot"><span class="muted" style="font-size:12.5px">${l.count} ${l.count === 1 ? 'entry' : 'entries'}${l.last_date ? ' · last ' + fdateShort(l.last_date) : ''}</span>
-        <span class="actions"><button class="icon-btn sm" title="Add expense" aria-label="Add expense to ${esc(l.name)}" data-add="${esc(l.id)}">${I.plus}</button><button class="icon-btn sm" title="Export Excel" data-xlsx="${esc(l.id)}">${I.table}</button><button class="icon-btn sm" title="Export PDF" data-pdf="${esc(l.id)}">${I.pdf}</button></span></div>
+        <span class="actions"><button class="icon-btn sm" title="Add expense" aria-label="Add expense to “${esc(l.name)}”" data-add="${esc(l.id)}">${I.plus}</button><button class="icon-btn sm" title="Export Excel" data-xlsx="${esc(l.id)}">${I.table}</button><button class="icon-btn sm" title="Export PDF" data-pdf="${esc(l.id)}">${I.pdf}</button></span></div>
     </article>`).join('');
   return `<div class="page-head"><div><div class="eyebrow">${S.ledgers.length} ${S.ledgers.length === 1 ? 'register' : 'registers'}</div><h1 class="title">Registers</h1><div class="subtitle">A separate book for each plot, project and household.</div></div>
     <div class="actions"><button class="btn primary" data-action="new-register">${I.plus} New Register</button></div></div>
@@ -557,7 +568,7 @@ async function viewLedger(r){
   <div class="page-head qp-register-heading">
     <div class="qp-register-identity"><button class="crumb" data-go="registers">${I.chevL} All registers</button><h1 class="title">${esc(l.name)}</h1>${l.address ? `<div class="subtitle">${esc(l.address)}</div>` : ''}</div>
     <div class="actions qp-register-actions">
-      ${plot && !K.info.remote ? '<button class="btn" data-action="saathi" title="Hisaab Saathi">Books Assistant</button>' : ''}
+      ${plot && !K.info.remote ? `<button class="btn" data-go-stock="${esc(S.led.id)}" title="Stock left and each work">Stock</button><button class="btn" data-action="saathi" title="Hisaab Saathi">Books Assistant</button>` : ''}
       <button class="btn" data-action="register-work-menu" aria-haspopup="menu">${plot ? 'Construction' : 'Project'} ${I.chevD}</button>
       <button class="btn hide-m" data-action="register-export-menu" aria-haspopup="menu">${I.down} Export ${I.chevD}</button>
       <button class="btn" data-action="ledger-menu" aria-label="Project tools and more actions">${I.more} Project Tools</button>
@@ -1228,6 +1239,9 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
   let lid = item?.ledger_id || ledgerId || (r.view === 'ledger' ? r.id : null) || defaultLedgerId();
   if (!findLedger(lid)) lid = S.ledgers[0].id;
   const edit = !!item;
+  // 2.9.2: a saved plain Paid expense can become Unpaid (udhaar) or Part payment; a part payment can pay the rest
+  const canPay = !K.info.remote && (!edit || (item.direction !== 'adjustment' && !item.pay && !item.plot_acquisition));
+  const partOfBill = edit && !K.info.remote && item.pay === 'partial';
   // An entry that was being typed when the sheet was dismissed (or the app closed) comes back once.
   let draft = !edit && !prefill ? store.get('draft', null) : null;
   if (draft && (!draft.at || Date.now() - draft.at > 7 * 86400e3 || !findLedger(draft.ledger_id))){ store.set('draft', null); draft = null; }
@@ -1247,7 +1261,8 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
       <div class="field c6 m-full" id="exPaidToF"><label for="exPaidTo">Paid to <span class="faint">(optional — person, shop or contractor)</span></label><input class="input" id="exPaidTo" list="exPaidToList" maxlength="150" autocomplete="off" placeholder="e.g. Ali Traders, Mistri Aslam" value="${esc(v.supplier?.name || '')}"><datalist id="exPaidToList"></datalist><div class="hint" id="exPaidToPartyHint" role="status"></div></div>
       <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
         <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
-      ${!edit && !K.info.remote ? `<div class="c6" id="exPaymentField"><span class="lbl">Payment</span><div class="seg full" role="group" aria-label="Payment" id="exPayMode">
+      ${partOfBill ? `<div class="c6 ex-paid-part" id="exPartOfBill"><span class="lbl">Payment</span><div class="hint">Part of a supplier bill: the rest is still owed.</div><button type="button" class="btn sm" id="exPayRest">Pay the rest now</button></div>` : ''}
+      ${canPay ? `<div class="c6" id="exPaymentField"><span class="lbl">Payment</span><div class="seg full" role="group" aria-label="Payment" id="exPayMode">
         <button type="button" data-v="paid" aria-pressed="true">Paid now</button><button type="button" data-v="unpaid" aria-pressed="false">Unpaid (udhaar)</button><button type="button" data-v="partial" aria-pressed="false">Part payment</button></div>
         <div class="hint" id="exPayHint">Paid at the time of purchase. Supplier name is optional.</div>
         <div class="field" id="exPayNowF" hidden><label for="exPayNow">Paying now (Rs)</label><input class="input money" id="exPayNow" inputmode="decimal" placeholder="0"><div class="hint">The rest stays as unpaid balance for this supplier.</div></div>
@@ -1794,6 +1809,22 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
     if (mode === 'paid'){
       ok = await saveExpense(body, edit ? item.id : null, {again});
       uploadId = edit ? item.id : ok;
+    } else if (edit){
+      const party = (body.supplier?.name || '').trim();
+      if (!party){ toast({text: 'Write the supplier name: the unpaid amount is owed to them.', err: true}); btn.disabled = false; busy = false; return; }
+      ok = await saveExpense(body, item.id, {again: false});
+      if (ok){
+        try {
+          await api('payables/convert-paid?ledger=' + encodeURIComponent(body.ledger_id), {method: 'POST', body: JSON.stringify({
+            op_id: crypto.randomUUID().replaceAll('-', ''), expense_id: item.id, mode, party, paid_now: payNow,
+            payment_account_id: body.paid_from || paidFrom?.defaults?.[body.ledger_id] || null})});
+          invalidate(body.ledger_id);
+          toast({text: mode === 'unpaid' ? 'Now unpaid: a supplier bill holds the full amount' : 'Now part paid: the rest is owed to the supplier',
+            sub: 'Payables shows what is still owed. Undo from Change history.'});
+          await refreshView({});
+        } catch (e){ toast({text: e.message, err: true}); ok = false; }
+      }
+      uploadId = mode === 'partial' ? item.id : null;
     } else {
       const result = await saveSupplierPurchase(body, mode, payNow, paidFrom, {again, ops: purchaseOps()});
       ok = result.ok; uploadId = result.expenseId; uploadBill = result.billId || null;
@@ -1816,6 +1847,20 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
       construction?.reset();
     } else closeSheet();
   };
+  F('exPayRest')?.addEventListener('click', async () => {
+    try {
+      const enc = encodeURIComponent(item.ledger_id);
+      const bills = (await api('payables?ledger=' + enc)).items || [];
+      const bill = bills.find(b => (b.settlements || []).some(s => s.expense_id === item.id && !s.unlinked_at));
+      if (!bill || !(bill.outstanding > 0)) throw Error('Nothing is left to pay on this bill.');
+      if (!confirm(`Pay the rest now? ${money(bill.outstanding)} to “${bill.party}”, dated today. A payment entry is added to this register.`)) return;
+      await api('payables/settle?ledger=' + enc, {method: 'POST', body: JSON.stringify({op_id: crypto.randomUUID().replaceAll('-', ''), bill_id: bill.id,
+        payment_account_id: paidFrom?.defaults?.[item.ledger_id] || null, review_duplicates: false,
+        expense: {date: today(), voucher: item.voucher ? 'P-' + item.voucher : 'PAY', description: item.description + ' — payment', amount: bill.outstanding,
+                  category: item.category, subcategory: item.subcategory || '', supplier: item.supplier || {name: bill.party}}})});
+      invalidate(item.ledger_id); closeSheet(); toast({text: 'Paid in full', sub: `${money(bill.outstanding)} · ${bill.party}`}); await refreshView({});
+    } catch (e){ toast({text: e.message, err: true}); }
+  });
   if (F('exPayMode')) F('exPayMode').addEventListener('click', e => {
     const b = e.target.closest('button[data-v]'); if (!b) return;
     setPayMode(b.dataset.v);
@@ -2065,6 +2110,7 @@ async function viewReport(r){
   S.rep.data = d;
   return `
   <div class="page-head qp-report-heading"><div><div class="qp-report-overline">FINANCIAL DOCUMENTS / EXPORTS</div><h1 class="title">Reports<span class="qp-title-accent">.</span></h1><div class="subtitle">Build a clear statement while preserving your original Excel and PDF formats.</div></div><div class="qp-report-heading-actions"><button class="btn primary lg" id="rpPdf">${I.pdf} Download PDF</button></div></div>
+  ${K.reportLibrary ? K.reportLibrary(findLedger(id)) : ''}
   <div class="qp-report-workspace"><div class="report-layout qp-report-layout">
     <section class="card report-side qp-report-side"><div class="qp-report-panel-heading"><div class="qp-section-kicker">REPORT BUILDER</div><h2>Prepare a statement</h2><p>Choose what to include, then preview or download.</p></div>
       <div class="qp-report-control-group"><div class="qp-report-control-heading"><span>01</span> SOURCE & PERIOD</div>
@@ -2097,6 +2143,7 @@ async function viewReport(r){
   </div></div>`;
 }
 viewReport.after = () => {
+  K.bindReportLibrary && K.bindReportLibrary();
   if (!S.rep?.data) return;
   const sync = () => {
     const [from, to] = periodRange(S.rep.period, S.rep.from, S.rep.to);
@@ -2807,6 +2854,7 @@ document.addEventListener('click', async e => {
     else if (act === 'settings') go('settings');
     else if (act === 'construction-schedule' && S.led?.type === 'plot') K.openConstructionSchedule(S.led.id);
     else if (act === 'construction-stock' && S.led?.type === 'plot') K.openConstructionStock(S.led.id);
+    else if (act === 'construction-rates' && S.led?.type === 'plot') K.openConstructionStock(S.led.id, {focus: 'rates'});
     else if (act === 'saathi' && S.led?.type === 'plot') K.openSaathi(S.led.id);
     else if (act === 'voucher') K.openVoucher();
     else if (act === 'import-excel') K.openImport({ledgerId: route().view === 'ledger' ? route().id : null});
@@ -2841,7 +2889,7 @@ document.addEventListener('click', async e => {
       const html = act === 'register-export-menu'
         ? `<div class="menu-head">Export</div>${it(`data-xlsx="${esc(L.id)}"`, I.table, 'Excel', 'E')}${it(`data-pdf="${esc(L.id)}"`, I.pdf, 'PDF', 'P')}`
         : `<div class="menu-head">${plot ? 'Construction' : 'Project'}</div>`
-          + (plot && !K.info.remote ? it('data-action="construction-stock"', '', 'Construction Stock') : '')
+          + (plot && !K.info.remote ? it('data-action="construction-stock"', '', 'Construction Stock') + it('data-action="construction-rates"', '', 'Rate summary') + it(`data-go-stock="${esc(L.id)}"`, '', 'Stock (simple)') : '')
           + (plot ? it('data-action="construction-schedule"', '', 'Construction Schedule') : '')
           + (K.info.remote ? '' : it('data-action="project-picture"', '', plot ? 'Project picture' : 'Money in &amp; left'))
           + it('data-action="supporting-documents"', I.clip, 'Supporting Documents');
@@ -2889,6 +2937,7 @@ function confirmDeleteRegister(L){
     toast({text:'Register deleted', sub: L.name, action: 'Undo', duration: 8000, onAction: async () => { const d = (await api('deleted')).items.find(x => x.entity_id === L.id); if (d){ await api(`history/${d.id}/restore`, {method:'POST'}); await loadLedgers(); refreshStatus(); go('ledger', L.id); } }});
     go('registers', null, true); } catch(e){ toast({text: e.message, err: true}); } };
 }
+document.addEventListener('click', e => { const b = e.target.closest('[data-lang-switch]'); if (b) setLanguage(b.dataset.langSwitch); const s = e.target.closest('[data-go-stock]'); if (s && !s.closest('#stockOverview')) go('stock', s.dataset.goStock); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches('[role=link][data-ledger]')){ e.preventDefault(); e.target.click(); return; }
   const typing = e.target.closest('input,select,textarea,[contenteditable]');
@@ -2899,7 +2948,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'v'){ e.preventDefault(); K.openVoucher(); }
   else if (k === 'q' && $('#qkDesc')){ e.preventDefault(); $('#qkDesc').focus(); }
   else if (k === '/' && $('#q')){ e.preventDefault(); $('#q').focus(); $('#q').select(); }
-  else if (k === '1') go('dashboard'); else if (k === '2') go('registers'); else if (k === '3') go('report', r.view === 'ledger' ? r.id : null);
+  else if (k === '1') go('dashboard'); else if (k === '2') go('registers'); else if (k === '4') go('tools'); else if (k === '3') go('report', r.view === 'ledger' ? r.id : null);
   else if (k === 'e' && r.view === 'ledger') exportXlsx(r.id);
   else if (k === 'p' && r.view === 'ledger') exportPdf(r.id);
   else if (k === ',' || k === '?') go('settings');
@@ -2992,7 +3041,7 @@ async function boot(){
 K.refreshAtt = () => { const r = route(); if (r.view === 'ledger' && S.led){ invalidate(S.led.id); refreshView({}); } };
 Object.assign(K, {saveWithDuplicateReview, parseQty, qtyUnitFmt, searchMatcher, visibleRows, paintTable, itemById, signed, exportFiltered, setLastDate, defaultDate, $, $$, esc, I, money, nf, fdate, fdateShort, api, upload, toast, openSheet, closeSheet, openMenu, closeMenu, go, route, S, loadLedgers, findLedger,
   emptyState, render, download, store, setTheme, themePref, getMeta, invalidate, attachAC, suggestionsFor, parseAmount, parseRate, today, qtyFmt, defaultLedgerId,
-  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
+  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, setLanguage, tool: {openExpense, openRegister, openSupplierHistory, openNeedsAttention, openPlotBudget, openHeadBudgets, openContractorAgreements, exportXlsx, exportPdf}, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
 applyTheme(themePref());
 document.addEventListener('DOMContentLoaded', boot);
 })();

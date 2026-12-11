@@ -1,3 +1,14 @@
+## 2.9.2 (sequence 78) - Stock the simple way, All Tools, Roman Urdu, payment status
+
+- **Stock** (plot register top bar › Stock, or All Tools): what came is read straight from your entries ("Cement 150 bags", "Crush 02 Dumper"); press **Used on work** to say what a piece of work took (several materials at once, and its labour); **Site count** corrects what is left. Each material shows what is left on site, came, used and its average rate; each work shows its materials at your purchase rate, labour and total. Entries the app cannot read for sure ("GERA 06 DUMPER" with quantity 1, "delivery pending") are listed to confirm once. Older Construction Stock records count once, never twice. The Overview shows what is left on site.
+- **Construction Stock and the Books Assistant open again** when an older stage use is larger than its delivery (for example "Raft on 2026-12-08: 0.5 kg short in the recorded batch"): the page lists it with **Correct the used quantity**, and new stock can be recorded as usual. A new shortfall is still refused.
+- **Payment status after saving**: open a saved Paid entry and make it **Unpaid (udhaar)** (the amount moves to a supplier bill, with its receipt) or **Part payment** (what was paid stays, the rest is owed). A part payment has **Pay the rest now**. Nothing is counted twice and every step can be undone from Change history.
+- **All Tools** (sidebar, key 4): everything the app can do in one searchable page, grouped by the job; opening a register tool first opens that register. **Reports** has a library of every report at the top. **Rate summary** has its own item in the plot's Construction menu. The Overview shows **New in this update** (close it once) and keeps a short line for budget alerts and the phone when nothing is wrong.
+- **Roman Urdu** (Settings › General › Language, or the button at the foot of the sidebar): every screen, message and the PDF statements in Roman Urdu. Your own entries, names and categories are never changed. English stays as it was.
+- **Receipt photos**: bank transfer screenshots now give their amount ("PKR 483,000"); a photo that failed with an error opens.
+- **Android 1.1.2** in the same release: Roman Urdu (Settings › Appearance › Language) for every screen and the PDFs you send; the PDFs sent to WhatsApp are clean tables (title, summary boxes, columns, page numbers).
+- No change to entries, accounts or the data format (14). Stock records are kept with your data and in every backup.
+
 ## 2.9.1 (sequence 77) - Site tools: Stage Hisaab on the phone, rates, budget alerts, weekly report
 
 - **Rate summary** (Construction Stock): for each material the latest rate and how it changed, the average rate (weighted by quantity), month by month, and each supplier's average, cheapest first. My Pages understands rate pages too, for example "cement ka rate mahine-wise".

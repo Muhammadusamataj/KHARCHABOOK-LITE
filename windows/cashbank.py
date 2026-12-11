@@ -23,23 +23,23 @@ ACCOUNT_TYPES = ('cash', 'bank')
 
 def identifier(value, label):
     if not isinstance(value, str) or not re.fullmatch('[0-9a-f]{32}', value):
-        raise store.Invalid(f'Choose a valid {label}.')
+        raise store.Invalid(f'Choose a valid “{label}”.')
     return value
 
 
 def text(value, limit, label, required=False):
     if not isinstance(value, str) or len(value.strip()) > limit or (required and not value.strip()):
-        raise store.Invalid(f'Enter a valid {label}.')
+        raise store.Invalid(f'Enter a valid “{label}”.')
     return value.strip()
 
 
 def document_date(value, label):
     if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
-        raise store.Invalid(f'Enter a valid {label}.')
+        raise store.Invalid(f'Enter a valid “{label}”.')
     try:
         return date.fromisoformat(value).isoformat()
     except ValueError:
-        raise store.Invalid(f'Enter a valid {label}.') from None
+        raise store.Invalid(f'Enter a valid “{label}”.') from None
 
 
 def replay(conn, payload, action, ledger_id):

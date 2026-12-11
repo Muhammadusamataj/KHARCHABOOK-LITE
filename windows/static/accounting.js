@@ -552,7 +552,7 @@ async function projectReportHtml(params){
       hbRows || '<tr><td colspan="5">' + emptyState('No head budgets set for this period.') + '</td></tr>', 'Budget vs actual by head') +
     hbPeriod + '</div>' : '';
   return '<div class="ac-intro"><div><span class="ac-eyebrow">PROJECT REPORT</span>' +
-    '<h2>' + esc(data.project.name) + ' — income, expenses and advances.</h2>' +
+    '<h2><span translate="no">' + esc(data.project.name) + '</span> — income, expenses and advances.</h2>' +
     '<p>Scoped to this register from the same reviewed account-ledger rows the P&L and balance sheet use, so every figure reconciles with ' +
     'the project account ledger. No cash, capital or balancing figure is inferred from register totals, and nothing here posts or changes a journal.</p></div></div>' +
     summaryCards([['Income', moneyText(t.income), 'invoices less credits'],

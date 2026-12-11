@@ -31,6 +31,29 @@ class ConstructionStock(unittest.TestCase):
         self.assertEqual(status, 200, result)
         return result['id']
 
+    def test_old_short_batch_never_locks_the_page_and_only_new_mismatches_are_refused(self):
+        # 2.9.2: a saved stage use 0.5 kg larger than its batch (as found in a real book) used to make the whole
+        # stock page and the Books Assistant refuse to open. Now the page opens and lists it with a fix.
+        wire = {'item': 'Binding wire', 'unit': 'kg'}
+        self.record('order', '2026-12-01', **wire, quantity=10, received=10, cost=3000)
+        payload = {**wire, 'kind': 'issue', 'date': '2026-12-08', 'quantity': 10, 'stage': 'Foundation', 'substage': 'Raft'}
+        code, preview, _ = self.pc.post(self.route.replace('?', '/preview?'), payload); self.assertEqual(code, 200, preview)
+        code, saved, _ = self.pc.post(self.route, {**payload, 'operation': uuid4().hex, 'confirmed_parts': preview['parts']}); self.assertEqual(code, 200, saved)
+        with self.pc.app.connection() as c:   # what an older version left behind: the use part is 0.5 kg larger
+            c.execute("UPDATE construction_parts SET quantity='10.5' WHERE movement_id IN (SELECT id FROM construction_movements WHERE ledger_id=? AND json_extract(details,'$.kind')='issue')", (self.lid,))
+        code, state, _ = self.pc.get(self.route)
+        self.assertEqual(code, 200, state)
+        self.assertEqual([(p['kind'], p['substage'], p['missing'], p['unit']) for p in state['problems']], [('short_batch', 'Raft', '0.5', 'kg')])
+        self.assertIn('Raft on 2026-12-08: 0.5 kg short in the recorded batch.', state['problems'][0]['message'])
+        # unrelated new stock is recorded as usual
+        self.record('order', '2026-12-10', **self.cement, quantity=5, received=5, cost=7000)
+        # a new use larger than what is on site is still refused
+        bad = {**self.cement, 'kind': 'issue', 'date': '2026-12-11', 'quantity': 9, 'stage': 'Foundation', 'substage': 'Raft'}
+        self.assertEqual(self.pc.post(self.route.replace('?', '/preview?'), bad)[0], 400)
+        # the Books Assistant reads the same stock and opens too
+        code, gaps, _ = self.pc.get('/api/saathi/gaps?ledger=' + self.lid)
+        self.assertNotEqual(code, 400, gaps)
+
     def test_saved_shared_receipt_reads_once_and_matches_original_lines(self):
         first = self.add_expense('Steel 3-sutar', 49248)
         second = self.add_expense('Steel 6-sutar', 35143)

@@ -172,3 +172,60 @@
 .mv-table th, .mv-table td { padding:6px 8px; border-bottom:1px solid var(--sep, rgba(0,0,0,.08)); text-align:left; vertical-align:top; }
 .mv-table .num { text-align:right; }
 .seg { display:flex; gap:16px; flex-wrap:wrap; margin:8px 0; }
+
+/* 2.9.2 All Tools, Reports library, "New in this update" */
+.tool-bar { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; padding:12px 14px; margin-bottom:16px; }
+.tool-bar #toolQ { flex:1 1 280px; }
+.tool-reg { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--text-2); min-width:220px; }
+.tool-group { margin:0 0 22px; }
+.tool-group[hidden] { display:none; }
+.tool-group h2 { font-size:16px; margin:0; }
+.tool-group > p { margin:2px 0 10px; font-size:13px; }
+.tool-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; }
+.tool-card { display:flex; flex-direction:column; gap:4px; text-align:left; font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--line-2); border-radius:10px; padding:12px 14px; cursor:pointer; min-height:78px; }
+.tool-card:hover, .tool-card:focus-visible { border-color:var(--accent); box-shadow:0 1px 6px rgba(0,0,0,.08); }
+.tool-card[hidden] { display:none; }
+.tool-card.off { opacity:.55; cursor:default; }
+.tool-title { font-weight:600; font-size:14px; }
+.tool-desc { font-size:12.5px; color:var(--text-2); line-height:1.35; }
+.tool-scope { font-size:11.5px; color:var(--text-3, var(--text-2)); }
+.tool-new { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:600; background:var(--accent); color:var(--on-accent); vertical-align:1px; }
+.report-library { padding:16px 18px; margin-bottom:16px; }
+.report-library .tool-reg { margin:8px 0 12px; max-width:320px; }
+.whats-new { padding:14px 16px; margin-bottom:16px; }
+.whats-new .wn-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.qp-quiet-line { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 10px; padding:8px 14px; font-size:13px; color:var(--text-2); background:var(--surface-2, rgba(127,127,127,.06)); border-radius:8px; }
+.qp-quiet-line b { color:var(--text); }
+.report-library .lib-group { font-size:13px; margin:14px 0 8px; color:var(--text-2); font-weight:600; }
+.cs-problems { border:1px solid var(--warn, #c77700); background:rgba(199,119,0,.07); border-radius:10px; padding:10px 14px; margin:10px 0; }
+.cs-problems h3 { margin:0 0 4px; }
+.cs-problems li { margin:6px 0; }
+
+/* 2.9.2 simple Stock page */
+.ss-plot { margin:0 0 12px; max-width:320px; }
+.ss-mats { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; margin-bottom:16px; }
+.ss-mat { padding:12px 14px; }
+.ss-mat-name { font-weight:600; font-size:14px; }
+.ss-left { font-size:26px; margin-top:4px; } .ss-left b { font-weight:700; } .ss-left span { font-size:14px; color:var(--text-2); }
+.ss-left-label { font-size:12px; color:var(--text-2); margin-bottom:8px; }
+.ss-mat-line { display:flex; justify-content:space-between; font-size:13px; padding:2px 0; color:var(--text-2); } .ss-mat-line b { color:var(--text); font-weight:600; }
+.ss-card { padding:14px 16px; margin-bottom:16px; } .ss-card h2 { font-size:16px; margin:0 0 10px; }
+.ss-table { width:100%; border-collapse:collapse; font-size:13.5px; } .ss-table th { text-align:left; font-size:12px; color:var(--text-2); font-weight:600; padding:6px 8px; border-bottom:1px solid var(--line-2); }
+.ss-table td { padding:8px; border-bottom:1px solid var(--line); vertical-align:top; } .ss-table .num { text-align:right; white-space:nowrap; }
+.ss-row { cursor:pointer; } .ss-row:hover { background:var(--surface-2); } .ss-detail[hidden] { display:none; }
+.ss-uses { margin:0; padding-left:18px; } .ss-uses li { margin:4px 0; }
+.ss-line { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:6px; margin-bottom:6px; }
+.ss-check { padding:12px 16px; margin-bottom:16px; border:1px solid rgba(199,119,0,.45); }
+.ss-check-row { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:6px 0; border-top:1px solid var(--line); }
+.ss-overview { padding:14px 16px; margin-bottom:16px; } .ss-ov-plot { padding:6px 0; }
+.ss-ov-mats { display:flex; flex-wrap:wrap; gap:6px 14px; margin:6px 0; font-size:13.5px; } .ss-ov-mat b { font-weight:700; }
+.ss-foot { margin:6px 2px 20px; }
+/* 2.9.2: with All Tools and the language button the sidebar is taller; on a short window the registers list keeps
+   room for a few registers and the sidebar scrolls instead of hiding them under the footer */
+.sidebar { overflow-y:auto; }
+.sidebar > * { flex-shrink:0; }
+.sidebar > .side-section:not(.side-pages) { flex:1 1 auto; min-height:130px; overflow:hidden; }
+.sidebar .side-section > .side-registers { flex:1 1 auto; min-height:84px; }
+/* My Pages keeps room for its label and two pages; its list scrolls inside, so it never runs under the registers. */
+.sidebar .side-pages:not([hidden]) { min-height:96px; overflow:hidden; }
+.sidebar .side-pages > .side-registers { flex:1 1 auto; min-height:0; }

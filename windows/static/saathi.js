@@ -64,7 +64,7 @@
       // the last save can be undone: a link under "Saved: ...", and the confirm button under the undo question
       const undo = m.undo && view?.undo ? `<div class="saathi-opts"><button type="button" class="btn sm danger" data-undo>${L('undoIt')}</button></div>`
         : m.saved && m === lastSaved() ? `<div class="saathi-opts"><button type="button" class="btn sm plain" data-undo-ask>${L('undoLast')}</button></div>` : '';
-      return `<div class="saathi-msg ${mine ? 'mine' : 'theirs'}${m.answer ? ' answer' : ''}"><p>${esc(m.text)}</p>${warn}${undo}${via}</div>`;
+      return `<div class="saathi-msg ${mine ? 'mine' : 'theirs'}${m.answer ? ' answer' : ''}"><p translate="no">${esc(m.text)}</p>${warn}${undo}${via}</div>`;
     }
     function lastSaved() {
       const msgs = view?.messages || [];
@@ -80,7 +80,7 @@
         : q.kind === 'date' ? `<input class="input" type="date" aria-label="${L('date')}">`
         : q.kind === 'text' ? `<input class="input" type="text" maxlength="60" aria-label="${L('answer')}">` : '';
       const typed = input ? `<form class="saathi-typed" data-typed="${row.i}">${input}<button class="btn sm primary">OK</button></form>` : '';
-      return `<div class="saathi-q"><p>${esc(q.text)}</p><div class="saathi-opts">${buttons}</div>${typed}</div>`;
+      return `<div class="saathi-q"><p translate="no">${esc(q.text)}</p><div class="saathi-opts">${buttons}</div>${typed}</div>`;
     }
     function rowHtml(row) {
       const lines = (row.lines || []).map(l => `<li>${esc(l)}</li>`).join('');
@@ -96,9 +96,9 @@
     }
     function gapsHtml(g) {
       if (!g) return `<p class="muted">${L('checking')}</p>`;
-      const stock = g.stock?.length ? `<p class="saathi-stock">${L('stockNow')}: ${g.stock.map(s => esc(s.text)).join(' · ')}</p>` : '';
+      const stock = g.stock?.length ? `<p class="saathi-stock">${L('stockNow')}: <span translate="no">${g.stock.map(s => esc(s.text)).join(' · ')}</span></p>` : '';
       if (!g.gaps.length) return stock + `<p class="muted">${L('nothing')}</p>`;
-      return stock + `<ul class="saathi-gaps">${g.gaps.map((x, n) => `<li class="${esc(x.kind)}"><span>${esc(x.text)}</span>
+      return stock + `<ul class="saathi-gaps">${g.gaps.map((x, n) => `<li class="${esc(x.kind)}"><span translate="no">${esc(x.text)}</span>
         ${x.fix ? `<button type="button" class="btn sm" data-fix="${n}">${L('fix')}</button>` : ''}
         ${x.ask ? `<button type="button" class="btn sm" data-tell="${n}">${L('tell')}</button>` : ''}</li>`).join('')}</ul>`;
     }

@@ -17,23 +17,23 @@ AGING_BUCKETS = (('0_30', '0-30 days'), ('31_60', '31-60 days'), ('61_90', '61-9
 
 def identifier(value, label):
     if not isinstance(value, str) or not re.fullmatch('[0-9a-f]{32}', value):
-        raise store.Invalid(f'Choose a valid {label}.')
+        raise store.Invalid(f'Choose a valid “{label}”.')
     return value
 
 
 def text(value, limit, label, required=False):
     if not isinstance(value, str) or len(value.strip()) > limit or (required and not value.strip()):
-        raise store.Invalid(f'Enter a valid {label}.')
+        raise store.Invalid(f'Enter a valid “{label}”.')
     return value.strip()
 
 
 def bill_date(value, label):
     if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
-        raise store.Invalid(f'Enter a valid {label}.')
+        raise store.Invalid(f'Enter a valid “{label}”.')
     try:
         return date.fromisoformat(value).isoformat()
     except ValueError:
-        raise store.Invalid(f'Enter a valid {label}.') from None
+        raise store.Invalid(f'Enter a valid “{label}”.') from None
 
 
 def replay(conn, payload, action, ledger_id):
@@ -621,3 +621,65 @@ def merge(current, incoming, ledger_map, expense_map, batch, source):
         result['payables_added'] += 1
         result['payable_links_added'] += len(active)
     return result
+
+
+def convert_paid(conn, ledger_id, data, source='desktop'):
+    """2.9.2: an entry saved as Paid was not (fully) paid. One step, nothing counted twice:
+    unpaid  -> a supplier bill for the full amount; the entry leaves the register (Recently Deleted keeps it)
+               and its receipts move to the bill, as for a bill saved unpaid.
+    partial -> a supplier bill for the full amount; the entry stays as the part actually paid and is linked to
+               the bill as its first payment.
+    History records every step; Undo in Change history brings the entry back."""
+    operation_id, digest, prior = replay(conn, data, 'convert paid entry', ledger_id)
+    if prior is not None:
+        return prior
+    eid = identifier(data.get('expense_id'), 'entry')
+    expense = store.get_expense(conn, eid)
+    if not expense or expense['ledger_id'] != ledger_id:
+        raise store.Invalid('Choose an entry from this register.')
+    if expense['direction'] != 'expense' or expense.get('plot_acquisition'):
+        raise store.Invalid('Only a normal expense can become unpaid or part paid.')
+    if conn.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL', (eid,)).fetchone():
+        raise store.Invalid('This entry already pays a supplier bill. Change it in Payables.')
+    if conn.execute('SELECT 1 FROM advances WHERE expense_id=? AND reverses_id IS NULL', (eid,)).fetchone():
+        raise store.Invalid('This entry is a contractor advance. Change it from that screen.')
+    import construction_stock
+    if construction_stock.protects_expense(conn, ledger_id, eid):
+        raise store.Invalid('This expense is linked to construction stock. Change it in Construction stock first.')
+    mode = data.get('mode')
+    if mode not in ('unpaid', 'partial'):
+        raise store.Invalid('Choose Unpaid or Part payment.')
+    party = str(data.get('party') or (expense.get('supplier') or {}).get('name') or '').strip()
+    if not party:
+        raise store.Invalid('Write the supplier name: the unpaid amount is owed to them.')
+    amount = int(expense['amount'])
+    paid = None
+    if mode == 'partial':
+        try:
+            paid = int(round(float(data.get('paid_now'))))
+        except (TypeError, ValueError):
+            raise store.Invalid('Enter how much was paid now.') from None
+        if not 0 < paid < amount:
+            raise store.Invalid('The amount paid now must be more than zero and less than the bill.')
+        if expense.get('discount') or expense.get('rate_basis'):
+            raise store.Invalid('This entry has a discount or rate basis. Make the part payment from the full expense form.')
+    batch = 'convert-' + operation_id
+    bill = create(conn, ledger_id, {'op_id': hashlib.sha256((operation_id + ':bill').encode()).hexdigest()[:32], 'party': party, 'reference': expense.get('voucher') or '',
+                                    'description': expense['description'], 'invoice_date': expense['date'], 'amount': amount,
+                                    'due_date': data.get('due_date') or None}, source)
+    bill_id = bill['bill_id']
+    if mode == 'unpaid':
+        for r in [dict(x) for x in conn.execute('SELECT id FROM attachments WHERE expense_id=? AND deleted_at IS NULL', (eid,))]:
+            conn.execute('UPDATE attachments SET expense_id=? WHERE id=?', (OWNER + bill_id, r['id']))
+            store.hist(conn, 'update', 'attachment', r['id'], ledger_id, 'Receipt moved to the unpaid supplier bill',
+                       before={'expense_id': eid}, after={'expense_id': OWNER + bill_id}, batch=batch, source=source)
+        store.delete_expense(conn, eid, source=source, batch=batch)
+        result = {'bill_id': bill_id, 'expense_id': None}
+    else:
+        keep = {k: expense.get(k) for k in ('ledger_id', 'date', 'voucher', 'description', 'category', 'subcategory', 'qty', 'unit', 'note', 'direction')}
+        store.update_expense(conn, eid, {**keep, 'amount': paid, 'rate': None if expense.get('qty') not in (None, 0, 1) else expense.get('rate')},
+                             source=source, batch=batch)
+        settle(conn, ledger_id, {'op_id': hashlib.sha256((operation_id + ':pay').encode()).hexdigest()[:32], 'bill_id': bill_id, 'expense_id': eid,
+                                 'payment_account_id': data.get('payment_account_id')}, lambda d: None, source)
+        result = {'bill_id': bill_id, 'expense_id': eid}
+    return record_operation(conn, operation_id, digest, result)
