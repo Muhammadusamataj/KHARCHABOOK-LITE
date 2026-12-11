@@ -1,3 +1,13 @@
+## 2.9.1 (sequence 77) - Site tools: Stage Hisaab on the phone, rates, budget alerts, weekly report
+
+- **Rate summary** (Construction Stock): for each material the latest rate and how it changed, the average rate (weighted by quantity), month by month, and each supplier's average, cheapest first. My Pages understands rate pages too, for example "cement ka rate mahine-wise".
+- **Budget alerts** on the Overview: any Plot budget, phase budget or head budget at 80% or more, with what is left or how much it is over. Only reads the budgets you set.
+- **Weekly report** (Overview > Weekly report): Monday to Sunday, the spend of each register against the week before, the biggest heads, stock used on each stage, stages with no labour, and entries still missing a voucher number or category. Go back week by week.
+- **Entries without a voucher number** (register Project Tools > Check): see them with the numbers they would get, one number for each date or one for each entry, then give them all at once. The next free numbers are used, never one already taken or kept for a phone.
+- **Stuck on a phone**: the Overview lists what a paired phone could not send at its last sync (receipts, entries, proposed edits, entries with no voucher number). It is a list only; the books are not changed.
+- **Android 1.1.1** in the same release: **Stage Hisaab** for each Plot (each stage's cost, material and labour, finished stages, material on site, budget meter, head budgets and rates), budget alerts on Home, the weekly report, **Send** a register, a supplier's hisaab or a My Page as a PDF through WhatsApp or any app, and voucher numbers for phone entries from the numbers the computer keeps for the phone.
+- No change to entries, accounts or the data format (14).
+
 ## 2.9.0 (sequence 76) - KharchaBook is now Diwan-e-Hisaab
 
 - **New name**: the app is now called **Diwan-e-Hisaab** (دیوانِ حساب). The window, the sidebar, the sign-in page, the tray menu, messages, PDF reports, the installer and the Start menu and desktop shortcuts use the new name. Excel, PDF and receipt files you export now start with Diwan_.
