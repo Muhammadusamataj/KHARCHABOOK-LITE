@@ -16,7 +16,7 @@ import saathi,saathi_ai
 import pages
 import privacy,demo
 from contextlib import closing
-import ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
+import i18n,ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
@@ -45,6 +45,7 @@ UPDATE_PENDING=ROOT/'.update_pending.json'
 PORT=int(os.environ.get('KHARCHABOOK_PORT','8765'))
 ASSET=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))
 STATIC=ASSET/'static'
+i18n.use_dictionary(STATIC/'i18n_ur.json');i18n.install_pdf_hooks()   # Roman Urdu PDFs (2.9.2)
 FROZEN=getattr(sys,'frozen',False)
 INSTALL_DIR=Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
 DEFAULT_CATEGORIES=store.DEFAULT_CATEGORIES
@@ -433,6 +434,22 @@ def meta(c,lid=None):
 def prefs(c):
  try:return store.get_prefs(c)
  except Exception:return dict(store.DEFAULT_PREFS)
+# 2.9.2: the owner's language for the PDFs this computer makes (screens translate themselves in the browser).
+# Read once, then kept in step by /api/prefs/set; each request thread carries it into i18n for ReportLab.
+APP_LANG={'v':None}
+def printable_lang(page):
+ # printable pages (one entry, an Ask answer) follow the language too: the same translator as the window
+ if i18n.language()!='ur' or not isinstance(page,str):return page
+ page=re.sub(r'<html\b','<html data-lang="ur"',page,count=1)
+ return page.replace('</head>','<script src="/static/i18n.js"></script></head>',1) if '</head>' in page else '<script src="/static/i18n.js"></script>'+page
+def app_language():
+ if APP_LANG['v'] is None:
+  try:
+   c=connection()
+   try:APP_LANG['v']=prefs(c).get('language') or 'en'
+   finally:c.close()
+  except Exception:return 'en'
+ return APP_LANG['v']
 
 # ---------------------------------------------------------------------------
 # pending uploads (restore / import), kept in memory for one hour
@@ -643,6 +660,7 @@ class Handler(BaseHTTPRequestHandler):
   u=urlparse(self.path);p=u.path;q={k:v[0] for k,v in parse_qs(u.query).items()}
   if not self.gate(p):return
   if self.safe_mode_block(p):return
+  i18n.set_language('en' if self.remote or SAFE_MODE or p=='/' or p.startswith('/static/') else app_language())   # PDFs: /export.pdf, /api/...
   try:
    fn=getattr(self,f'{method}_routes')
    if method in ('POST','PUT','DELETE'):
@@ -708,10 +726,10 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:return self.send(200,ask.answer(c,q.get('q','')))
   if p=='/entry/print':   # one entry as a printable voucher with its receipt images
    with connection() as c:brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME;page=entry_insight.printable(c,q.get('id',''),brand)
-   return self.send(200,page,'text/html')
+   return self.send(200,printable_lang(page),'text/html')
   if p=='/ask/print':   # printable answer: the window's Print / Save as PDF
    with connection() as c:a=ask.answer(c,q.get('q',''));brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME
-   return self.send(200,ask.printable(a,brand),'text/html')
+   return self.send(200,printable_lang(ask.printable(a,brand)),'text/html')
   if p=='/api/ai/status':return self.send(200,{**AI.status(),'feedback':AI_FEEDBACK.counts(),'knowledge':AI_KNOWLEDGE.counts()})
   if p=='/api/ai/answer':return self.send(200,CHAT.get(q.get('id','')))
   if p=='/api/people/names':
@@ -2054,6 +2072,7 @@ class Handler(BaseHTTPRequestHandler):
   # --- preferences that travel with the data
   if p=='/api/prefs/set':
    with connection() as c:r=store.set_prefs(c,self.body())
+   APP_LANG['v']=r.get('language') or 'en'
    return self.send(200,r)   # respond only after the commit
   # --- this computer's state
   if p=='/api/local-state':
