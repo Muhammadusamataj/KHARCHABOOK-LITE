@@ -18,7 +18,7 @@ function change(now, before){
 
 async function viewWeekly(r){
   const back = Math.max(0, Number(r.id) || 0);
-  const w = await api('/api/weekly-report?back=' + back);
+  const w = await api('weekly-report?back=' + back);
   const regs = w.registers.map(x => `<section class="card wk-reg" data-wk-register="${esc(x.id)}">
       <div class="qp-section-head"><h2>${esc(x.name)}</h2><span class="qp-section-context">${x.entries} ${x.entries === 1 ? 'entry' : 'entries'}</span></div>
       <div class="wk-kpis"><div><span>Spent</span><strong class="money">${money(x.spent)}</strong><small>${change(x.spent, x.previous)}</small></div></div>

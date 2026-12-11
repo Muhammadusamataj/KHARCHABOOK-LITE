@@ -10,12 +10,12 @@ const day = iso => { const [y, m, d] = String(iso).split('-').map(Number); retur
 
 async function openMissingVouchers(lid, mode = 'by_date'){
   let p;
-  try { p = await api(`/api/missing-vouchers?ledger=${encodeURIComponent(lid)}&mode=${mode}`); }
+  try { p = await api(`missing-vouchers?ledger=${encodeURIComponent(lid)}&mode=${mode}`); }
   catch (e) { toast({text: e.message, err: true}); return; }
   const sh = openSheet(`<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="mvTitle">
     <div class="sheet-head"><h2 id="mvTitle">Entries without a voucher number</h2><button class="icon-btn" data-close aria-label="Close">${K.I.x || '×'}</button></div>
     <div class="sheet-body">
-      ${p.items.length ? `<p class="faint">${esc(p.ledger)} · ${p.items.length} ${p.items.length === 1 ? 'entry' : 'entries'} would get ${p.vouchers} new number${p.vouchers === 1 ? '' : 's'}. Nothing is saved until you confirm.</p>
+      ${p.items.length ? `<p class="faint"><b translate="no">${esc(p.ledger)}</b> · <span>${p.items.length} ${p.items.length === 1 ? 'entry' : 'entries'} would get ${p.vouchers} new number${p.vouchers === 1 ? '' : 's'}. Nothing is saved until you confirm.</span></p>
       <div class="seg" role="radiogroup" aria-label="How to number">
         <label><input type="radio" name="mvMode" value="by_date" ${p.mode === 'by_date' ? 'checked' : ''}> One number for each date</label>
         <label><input type="radio" name="mvMode" value="each" ${p.mode === 'each' ? 'checked' : ''}> One number for each entry</label>
@@ -31,7 +31,7 @@ async function openMissingVouchers(lid, mode = 'by_date'){
   if (ok) ok.onclick = async () => {
     ok.disabled = true;
     try {
-      const out = await api(`/api/missing-vouchers/assign?ledger=${encodeURIComponent(lid)}`, {method: 'POST',
+      const out = await api(`missing-vouchers/assign?ledger=${encodeURIComponent(lid)}`, {method: 'POST',
         body: JSON.stringify({mode: p.mode, plan: p.items.map(r => [r.id, r.voucher])})});
       closeSheet(); toast({text: `${out.saved} ${out.saved === 1 ? 'entry' : 'entries'} numbered (${out.vouchers} voucher${out.vouchers === 1 ? '' : 's'})`});
       K.invalidate(lid); K.refreshView({});

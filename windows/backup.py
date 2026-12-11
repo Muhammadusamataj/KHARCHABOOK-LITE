@@ -99,7 +99,7 @@ def summarize(c):
  led=[dict(r) for r in c.execute(f"SELECT l.id,l.name,l.type,l.opening,count(e.id) n,coalesce(sum({direction}),0) total,min(e.date) first_date,max(e.date) last_date FROM ledgers l LEFT JOIN expenses e ON l.id=e.ledger_id GROUP BY l.id ORDER BY {order}")]
  return {'ledgers':len(led),'expenses':sum(x['n'] for x in led),'registers':led}
 
-def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_root=None):
+def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_root=None,skip_missing=False):
  """Write a verified .kbackup file: database snapshot + every receipt file it refers to.
  The snapshot is taken first; attachment files are immutable and never removed while
  referenced, so the copied files always match the snapshot. Each file is SHA-256 checked
@@ -132,7 +132,8 @@ def make_backup(db,out_path,app_version,reason='manual',att_root=None,object_roo
    nrows=c.execute('SELECT count(*) FROM attachments WHERE deleted_at IS NULL').fetchone()[0] if refs else 0
   finally:c.close()
   missing=[r for r in refs if not attachments.file_path(r['sha256'],r['ext'],att_root).exists()]
-  if missing:raise BackupError(f'{len(missing)} receipt file(s) are missing from the Attachments folder, so the backup was not written. Open Settings › Data & History › Check Receipts.')
+  if missing and skip_missing:refs=[r for r in refs if r not in missing]   # 2.9.3 update backups: files already gone are left out
+  elif missing:raise BackupError(f'{len(missing)} receipt file(s) are missing from the Attachments folder, so the backup was not written. Open Settings › Data & History › Check Receipts.')
   if object_root is not None:
    for r in refs:
     src=attachments.file_path(r['sha256'],r['ext'],att_root)
@@ -211,7 +212,7 @@ def extract_attachments(z,manifest,workdir,object_root=None):
   if h.hexdigest()!=sha:raise BackupError('A receipt file inside this backup is damaged (it doesn’t match its fingerprint).')
  return root,len(lst)
 
-def inspect(path,workdir,app_version='',password=None,object_root=None):
+def inspect(path,workdir,app_version='',password=None,object_root=None,allow_missing=False):
  """Validate a backup (.kbackup or a raw .sqlite3 database) and return (db_path, manifest).
  Raises BackupError with a plain-language message."""
  path=Path(path);workdir=Path(workdir);workdir.mkdir(parents=True,exist_ok=True)
@@ -287,7 +288,7 @@ def inspect(path,workdir,app_version='',password=None,object_root=None):
   refs=attachments.referenced(c);aroot=staged_attachments(workdir)
   miss=[r for r in refs if not attachments.file_path(r['sha256'],r['ext'],aroot).exists()]
   older=(not manifest) or int(manifest.get('format_version',1))<2
-  if miss and not older:raise BackupError(f'This backup is incomplete: {len(miss)} receipt file(s) it refers to are missing. Make a new transfer file with Settings › Backup & Transfer on the other computer.')
+  if miss and not older and not allow_missing:raise BackupError(f'This backup is incomplete: {len(miss)} receipt file(s) it refers to are missing. Make a new transfer file with Settings › Backup & Transfer on the other computer.')
   # A backup made by an older KharchaBook (e.g. 2.2 after going back from 2.3) has attachment
   # records but no files. Allowed: receipts whose files are already on this computer are kept,
   # the rest are reported and dropped from the list when restoring.

@@ -12,6 +12,7 @@
 "+ Add": "+ Shaamil karein",
 "+ Add a bank or cash account": "+ Bank ya cash account shaamil karein",
 "+ Add another line to this voucher": "+ Is voucher mein ek aur line shaamil karein",
+"15 seconds after the app opens, then every minute while it is on screen; only a tiny signed file is read. Android asks you to tap Install.": "App khulne ke 15 second baad, phir screen par rahe to har minute; sirf ek chhoti signed file parhi jati hai. Install ke liye Android aap se tap karwata hai.",
 "= revenue {0} − expenses {1}": "= aamdani {0} − kharche {1}",
 "A PDF or Excel statement for any period, with category summary.": "Kisi bhi muddat ki PDF ya Excel statement, category ke khulase ke saath.",
 "A bill is an invoice liability. A payment is a separate booked event; opening a ledger never counts either twice.": "Bill ek wajib-ul-ada raqam hai. Adaigi alag darj hoti hai; ledger kholne se koi cheez do baar nahi ginti.",

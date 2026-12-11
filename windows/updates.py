@@ -49,6 +49,9 @@ class FolderProvider:
  def __init__(self,folder):
   self.folder=Path(folder) if folder else None
  def describe(self):return str(self.folder or '')
+ def signature(self):
+  sg=self.folder/SIGNATURE if self.folder else None
+  return sg.read_bytes()[:10_000] if sg and sg.is_file() else None
  def manifest(self):
   if not self.folder or not self.folder.is_dir():raise UpdateError('The update folder can’t be reached. If it’s on Google Drive, make sure Google Drive for Desktop is running.')
   m=self.folder/MANIFEST;sg=self.folder/SIGNATURE
@@ -94,6 +97,7 @@ class HttpsProvider:
   if len(data)>limit:raise UpdateError('Update information is too large.')
   return data
  def manifest(self):return self._get(MANIFEST,MAX_MANIFEST),self._get(SIGNATURE,10_000)
+ def signature(self):return self._get(SIGNATURE,10_000)
  def fetch(self,name,dest,progress=None):
   try:
    with self.opener.open(self.url+'/'+name,timeout=60) as r,open(dest,'wb') as fo:
@@ -165,7 +169,7 @@ def stage(provider,release,folder,progress=None):
    except Exception:pass
  return dest
 
-def write_update_script(installer,inst_dir,result_file,version):
+def write_update_script(installer,inst_dir,result_file,version,tray=False):
  """A tiny helper that runs after KharchaBook exits: runs the verified installer silently,
  records the result and re-opens KharchaBook (the new version, or the old one if it failed).
  Returns (script, env). cmd.exe reads a batch file in the console code page, so a path with a
@@ -179,10 +183,10 @@ ping -n 3 127.0.0.1 >nul
 "%KB_INSTALLER%" /S
 set RC=%ERRORLEVEL%
 >"%KB_RESULT%" echo %RC%
-start "" "%KB_INST%\\KharchaBook.exe"
+start "" "%KB_INST%\\KharchaBook.exe" %KB_ARGS%
 endlocal
 ''',encoding='ascii',newline='\r\n')
- return script,helper_env(KB_INSTALLER=installer,KB_RESULT=result_file,KB_INST=inst_dir)
+ return script,helper_env(KB_INSTALLER=installer,KB_RESULT=result_file,KB_INST=inst_dir,**({'KB_ARGS':'--tray'} if tray else {}))
 
 def helper_env(**values):
  """The environment for a helper script: this process's environment plus the given values (paths

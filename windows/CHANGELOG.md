@@ -1,3 +1,14 @@
+## 2.9.3 (sequence 79) - Updates arrive by themselves
+
+- **Checked as soon as the app starts, then every minute**: 15 seconds after Diwan-e-Hisaab starts, and every minute while it runs, also when it lives in the tray. Each minute reads only the small signature file (under 100 bytes); the update list is read again only when it changed, and at least every 6 hours.
+- **Installed by itself**: a found update is downloaded and verified, your data is backed up and checked, and the update is installed. With the window closed it installs in the tray and comes back in the tray; with the window open it waits until no entry form is open, then the app opens again by itself. Software Updates keeps the choices: Every minute (recommended), Every hour or Every day, and Auto install, Ask me or Off. Copies that were set to ask once a day move to the new choices once; Off stays off.
+- Fixed: the old "Every 30 minutes" choice only ever checked hourly.
+- Fixed: an update no longer stops when a receipt file is already missing from the books (the update never touches receipts; the backup before it keeps everything that exists). Anything that stops an update is now written to the log.
+- Fixed: **Weekly report** and **Entries without a voucher number** opened with "Not found".
+- **Sidebar**: Overview, Registers, All Tools and Reports at the top; the buttons at the foot always stay in view; My Pages and Registers scroll together in one place. Accounts and Needs Attention moved to All Tools (Accounts overview, Needs attention), as asked.
+- **Android 1.1.3** in the same release: checks 15 seconds after the app opens and every minute while it is on screen (only the tiny signature file each minute). Android itself still asks you to tap Install.
+- No change to entries, accounts or the data format (14).
+
 ## 2.9.2 (sequence 78) - Stock the simple way, All Tools, Roman Urdu, payment status
 
 - **Stock** (plot register top bar › Stock, or All Tools): what came is read straight from your entries ("Cement 150 bags", "Crush 02 Dumper"); press **Used on work** to say what a piece of work took (several materials at once, and its labour); **Site count** corrects what is left. Each material shows what is left on site, came, used and its average rate; each work shows its materials at your purchase rate, labour and total. Entries the app cannot read for sure ("GERA 06 DUMPER" with quantity 1, "delivery pending") are listed to confirm once. Older Construction Stock records count once, never twice. The Overview shows what is left on site.

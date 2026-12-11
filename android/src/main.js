@@ -1282,7 +1282,7 @@ async function Settings() {
     <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Software updates</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>Diwan-e-Hisaab ${esc(info.version)}</b><span id="uState">Updates are checked for a valid Diwan-e-Hisaab signature before Android is asked to install them.</span></div></div>
       <div class="item"><div class="row-btns"><button class="btn primary" id="uOnline">Check for updates</button></div></div>
       <details class="item kb-more" id="uMore" ${updateMoreOpen ? 'open' : ''}><summary>More update options</summary>
-      <label class="kb-assist-toggle kb-more-row" for="uAuto"><div class="m"><b>Check automatically</b><span>Once a day, only the small signed list is checked. Nothing downloads or installs without you.</span></div><input type="checkbox" id="uAuto" ${updateAuto ? 'checked' : ''}></label>
+      <label class="kb-assist-toggle kb-more-row" for="uAuto"><div class="m"><b>Check automatically</b><span>15 seconds after the app opens, then every minute while it is on screen; only a tiny signed file is read. Android asks you to tap Install.</span></div><input type="checkbox" id="uAuto" ${updateAuto ? 'checked' : ''}></label>
       <div class="row-btns kb-more-row"><button class="btn" id="uFile">Choose update file</button><button class="btn" id="uPc" ${st.paired ? '' : 'disabled'}>Check the computer</button><button class="btn" id="uFeed">Update address</button></div></details></div></section>
     <p class="small muted qp-settings-disclosure" style="margin:14px 4px">The computer keeps the main books. This phone keeps a copy for offline use and sends new entries and receipts when both are on the same Wi‑Fi. Everything sent is encrypted for your computer only.</p></div>${mobileTabs('settings', registers.length === 1 ? registers[0].id : '', registers.length > 1)}`;
   $('#sBack').onclick = () => go('home'); bindBar(); bindMobileTabs(registers);
@@ -1593,21 +1593,32 @@ async function knownUpdate() {
   const u = await store.meta('update_available', null);
   return u && Number(u.version_code) > Number(info.build || 0) ? u : null;   // already installed -> nothing to show
 }
-let updateTry = 0;
+let updateTry = 0, updateBusy = false;
+// 2.9.3 (owner decision): checked 15 s after the app opens, then every minute while it is on screen. Each
+// minute reads only the small signature file (about 100 bytes); the signed list is read again when that
+// changed, when the app opens, and at least every 6 hours. Installing still needs Android's own Install tap.
 async function autoUpdateCheck(now = false) {
+  if (updateBusy) return;
+  updateBusy = true;
   try {
     const feed = feedOf(await store.meta('github_update_feed', ''));
     if ((await store.meta('update_auto_off', false)) === true) return;
-    if (!now && (Date.now() - (Date.parse(await store.meta('update_last_check', '')) || 0) < 20 * 3600e3 || Date.now() - updateTry < 30 * 60e3)) return;
+    const raw = async (name, maxBytes) => (await KbUpdate.getHttpsAsset({ url: feed + '/' + name, maxBytes })).data;
+    if (!now) {
+      if (Date.now() - updateTry < 55e3) return;
+      updateTry = Date.now();
+      const fresh = Date.now() - (Date.parse(await store.meta('update_last_check', '')) || 0) < 6 * 3600e3;
+      if (fresh && (await raw(SIGNATURE, 10000)) === (await store.meta('update_last_sig', ''))) return;
+    }
     updateTry = Date.now();
-    const get = async (name, maxBytes) => unb64((await KbUpdate.getHttpsAsset({ url: feed + '/' + name, maxBytes })).data);
-    const [manifest, signature] = await Promise.all([get(MANIFEST, 1000000), get(SIGNATURE, 10000)]);
-    const m = await verifyManifest(manifest, signature, TRUSTED_UPDATE_KEYS), self = await KbUpdate.selfInfo();
+    const [manifestB64, signatureB64] = await Promise.all([raw(MANIFEST, 1000000), raw(SIGNATURE, 10000)]);
+    const m = await verifyManifest(unb64(manifestB64), unb64(signatureB64), TRUSTED_UPDATE_KEYS), self = await KbUpdate.selfInfo();
     const rel = selectRelease(m, { packageName: self.packageName, versionCode: Number(self.versionCode), lastSequence: await store.meta('update_sequence', 0) });
     await store.setMeta('update_sequence', Math.max(m.sequence, await store.meta('update_sequence', 0)));
-    await rememberUpdate(rel); await store.setMeta('update_last_check', new Date().toISOString());
+    await rememberUpdate(rel); await store.setMeta('update_last_check', new Date().toISOString()); await store.setMeta('update_last_sig', signatureB64);
     if (route.name === 'home' && !$('#layer').firstChild) render();
   } catch (e) { /* offline, GitHub unreachable or a list that fails the checks: nothing is shown, try again later */ }
+  finally { updateBusy = false; }
 }
 
 // ---- start
@@ -1623,6 +1634,7 @@ async function autoUpdateCheck(now = false) {
     window.addEventListener('error', e => toast(e.message || 'Something went wrong', true));
     App.addListener('resume', () => { autoSync(); autoUpdateCheck(); }); App.addListener('backButton', androidBack);
     setInterval(() => { if (!document.hidden) autoSync(); }, 60000);
-    await render(); autoSync(); autoUpdateCheck();
+    await render(); autoSync(); setTimeout(() => autoUpdateCheck(true), 15000);
+    setInterval(() => { if (document.visibilityState === 'visible') autoUpdateCheck(); }, 60e3);
   } catch (e) { $('#app').innerHTML = `<div class="page"><div class="notice bad">Diwan-e-Hisaab could not open its data on this phone: ${esc(e.message || e)}</div></div>`; }
 })();
