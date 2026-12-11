@@ -224,5 +224,8 @@
    room for a few registers and the sidebar scrolls instead of hiding them under the footer */
 .sidebar { overflow-y:auto; }
 .sidebar > * { flex-shrink:0; }
-.sidebar > .side-section:not(.side-pages) { flex:1 1 auto; min-height:130px; }
-.sidebar .side-section > .side-registers { min-height:84px; }
+.sidebar > .side-section:not(.side-pages) { flex:1 1 auto; min-height:130px; overflow:hidden; }
+.sidebar .side-section > .side-registers { flex:1 1 auto; min-height:84px; }
+/* My Pages keeps room for its label and two pages; its list scrolls inside, so it never runs under the registers. */
+.sidebar .side-pages:not([hidden]) { min-height:96px; overflow:hidden; }
+.sidebar .side-pages > .side-registers { flex:1 1 auto; min-height:0; }
