@@ -2,10 +2,10 @@
 // Pure functions (no Capacitor) so test/export_parity.mjs can check them on Windows; main.js only writes the bytes.
 import { zipSync, strToU8 } from 'fflate';
 import { signed } from './store.js';
+import { reportPdf, rupees } from './report_pdf.js';
 
 const dmy = d => { const [y, m, dd] = String(d || '').split('-'); return y ? `${dd}/${m}/${y}` : ''; };
 const pad = n => String(n).padStart(2, '0');
-export const PDF_LINES_PER_PAGE = 60;
 
 /** Conflict and Not-on-computer entries are left out of every total, as on the register screen (AGENTS.md rule 3). */
 export const needsReview = r => !r.confirmed && (r.status === 'conflict' || r.status === 'missing');
@@ -54,47 +54,25 @@ export function offlineXlsx(rows, name, opts = {}) {
   return zipSync({ '[Content_Types].xml': strToU8(types), '_rels/.rels': strToU8(rels), 'xl/workbook.xml': strToU8(wb), 'xl/_rels/workbook.xml.rels': strToU8(wbr), 'xl/worksheets/sheet1.xml': strToU8(sheet) }, { level: 6 });
 }
 
-/** A plain PDF (standard Helvetica, no embedded font), PDF_LINES_PER_PAGE lines per page, footer on the last page. */
-/** 2.9.x: a plain PDF from ready lines of text (supplier hisaab, a My Page), the same simple format as the register PDF. */
-export function linesPdf(name, lines) {
-  const e = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)').replace(/[^\x20-\x7e]/g, '?');
-  const wrap = s => { const out = []; let rest = String(s); while (rest.length > 100) { out.push(rest.slice(0, 100)); rest = '    ' + rest.slice(100); } out.push(rest); return out; };
-  const all = lines.flatMap(wrap);
-  const pages = []; for (let i = 0; i < all.length; i += PDF_LINES_PER_PAGE) pages.push(all.slice(i, i + PDF_LINES_PER_PAGE));
-  if (!pages.length) pages.push(['']);
-  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + 2 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
-  pages.forEach((page, i) => {
-    const stream = `BT /F1 10 Tf 40 800 Td 12 TL ${page.map(l => `(${e(l)}) Tj T*`).join('\n')} ET\nBT /F1 8 Tf 40 30 Td (${e(`${name} - page ${i + 1} of ${pages.length}`)}) Tj ET`;
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
-  });
-  let pdf = '%PDF-1.4\n'; const offsets = [];
-  objs.forEach((o, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
-  const start = pdf.length;
-  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
-  const out = new Uint8Array(pdf.length); for (let i = 0; i < pdf.length; i++) out[i] = pdf.charCodeAt(i) & 255; return out;
-}
-
+/** The register as a clean table PDF (report_pdf.js): the same rows, Net and need-review lines as the Excel file. */
 export function offlinePdf(rows, name, opts = {}) {
-  const e = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)').replace(/[^\x20-\x7e]/g, '?');
-  const wrap = (s, width = 100) => { const out = []; let rest = String(s); while (rest.length > width) { out.push(rest.slice(0, width)); rest = '    ' + rest.slice(width); } out.push(rest); return out; };
-  const lines = [...header(name, opts), 'Urdu text shows as ? in this PDF (standard font). Use the Excel file to read it.', '',
-    'Date | Voucher | Description | Amount | Status',
-    ...rows.flatMap(r => wrap(`${dmy(r.date)} | ${r.voucher || '-'} | ${r.description || ''} | ${r.direction === 'adjustment' ? '-' : ''}${r.amount} | ${exportStatus(r)}`)), '',
-    ...footer(rows).map(([label, value]) => `${label}: ${value}`)];
-  const pages = []; for (let i = 0; i < lines.length; i += PDF_LINES_PER_PAGE) pages.push(lines.slice(i, i + PDF_LINES_PER_PAGE));
-  // objects: 1 catalog, 2 pages, 3 font, then a Page and its Contents for every page
-  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + 2 * i} 0 R`).join(' ')}] /Count ${pages.length} >>`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
-  pages.forEach((page, i) => {
-    const stream = `BT /F1 10 Tf 40 800 Td 12 TL ${page.map(l => `(${e(l)}) Tj T*`).join('\n')} ET\nBT /F1 8 Tf 40 30 Td (${e(`${name} - page ${i + 1} of ${pages.length}`)}) Tj ET`;
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  const t = exportTotals(rows);
+  const amount = r => rupees(r.direction === 'adjustment' ? -r.amount : r.amount);
+  const status = r => r.confirmed ? 'Confirmed' : r.status === 'conflict' ? 'Conflict - not in Net' : r.status === 'missing' ? 'Not on computer - not in Net'
+    : r.status === 'pending' ? (r.sent ? 'Waiting for computer' : 'Saved on phone') : r.status === 'failed' ? 'Failed' : 'Synced';
+  return reportPdf({
+    title: name || 'Register',
+    subtitle: [`Statement from the phone - ${opts.generated ? dmy(opts.generated) : ''}`],
+    summary: [['Entries', String(t.entries)], ['Net', rupees(t.net)], ...(t.review ? [[`Need review (${t.review})`, rupees(t.review_net)]] : [])],
+    notes: [opts.filter ? `Filtered list: ${opts.filter}. Only the matching entries are included.` : 'All entries in this register.',
+      'From the last synced copy; the computer\'s books are unchanged. Urdu text shows as ? in this PDF: use the Excel file to read it.'],
+    sections: [{
+      columns: [{ label: 'Date', w: 13 }, { label: 'Voucher', w: 10 }, { label: 'Description', w: 41 }, { label: 'Amount', w: 15, align: 'right' }, { label: 'Status', w: 21 }],
+      rows: rows.map(r => [dmy(r.date), r.voucher || '-', [r.description, r.category && `(${r.category}${r.subcategory ? ' > ' + r.subcategory : ''})`].filter(Boolean).join(' '), amount(r), status(r)]),
+      totals: [['Entries', String(t.entries)], ['Net', rupees(t.net)], ...(t.review ? [[`Need review, not in Net (${t.review} conflict / not on computer)`, rupees(t.review_net)]] : [])],
+    }],
+    footer: `${name || 'Register'} - Diwan-e-Hisaab`,
   });
-  let pdf = '%PDF-1.4\n'; const offsets = [];
-  objs.forEach((o, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
-  const start = pdf.length;
-  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`;
-  const out = new Uint8Array(pdf.length); for (let i = 0; i < pdf.length; i++) out[i] = pdf.charCodeAt(i) & 255; return out;
 }
 
 /** Names for the receipts ZIP: never two the same (case-insensitive), never empty or made only of dots. */
