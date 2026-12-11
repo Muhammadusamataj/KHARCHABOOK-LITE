@@ -10,7 +10,7 @@ ManifestDPIAware true
 !define OLDAPPNAME  "KharchaBook Lite"   ; shortcut name before 2.9.0, removed on update
 !define EXENAME     "KharchaBook.exe"
 !ifndef VERSION
-  !define VERSION   "2.9.0"
+  !define VERSION   "2.9.1"
 !endif
 !define PUBLISHER   "Diwan-e-Hisaab"
 !define UNINSTKEY   "Software\Microsoft\Windows\CurrentVersion\Uninstall\KharchaBookLite"
