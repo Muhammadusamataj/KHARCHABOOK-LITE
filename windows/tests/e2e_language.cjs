@@ -46,6 +46,14 @@ async function run() {
       if (await b.count()) { await b.click(); await settle(); await page.keyboard.press('Escape'); }
     }
     await visit('/'); await page.locator('#sideNew').click(); await settle(); await page.keyboard.press('Escape');
+    // forms: new expense, voucher, register, an entry's preview, the quick-add row
+    for (const key of ['n', 'v']) { await visit(`/?view=ledger&id=${plot}`); await page.keyboard.press(key); await page.waitForTimeout(700); await settle(); await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
+    await visit('/'); await page.locator('[data-action="new-register"]').first().click(); await settle(); await page.keyboard.press('Escape');
+    await visit(`/?view=ledger&id=${plot}`);
+    const row = page.locator('#view tbody tr, #view .row.link').first();
+    if (await row.count()) { await row.dblclick().catch(() => {}); await page.waitForTimeout(500); await settle(); await page.keyboard.press('Escape'); }
+    // empty-state and error words: a register with nothing in it, a bad search
+    await visit(`/?view=ledger&id=${home}`); await page.fill('#q', 'zzzz no such entry').catch(() => {}); await page.waitForTimeout(300); await settle();
 
     // every tool, opened on the plot
     const ids = await (async () => { await visit('/?view=tools'); return page.locator('#toolGroups [data-tool]').evaluateAll(xs => xs.map(x => x.dataset.tool)); })();
@@ -62,7 +70,11 @@ async function run() {
   } finally { await browser.close(); }
 
   // the owner's data is not screen text: drop what is only synthetic data
-  const left = [...seen].filter(s => s.replace(/Zq[\w ]*/g, '').replace(/[^A-Za-z]+/g, '').length > 1).sort();
+  // seeded category names are the owner's own data too (editable, stored in the books), like "Material › Cement"
+  const SEEDED = /\b(Water bill|Other|Material|Labour|Excavation|Registry|Government Fees|Professional Fees|Utilities|Water|Security|Office|Commission|Home|Salary|Education|Transport|Food|Machinery|Miscellaneous|Household|Groceries|Hostel|Medical|Maintenance|Personal|Cement|Steel|Sand|Crush|Bricks|Electricity|Gas|Internet)\b/g;
+  // dates, money and sizes are values; "1110 · Cash in Hand" is an account of the chart of accounts (its name is data)
+  const VALUES = /\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*( \d{4})?\b|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{4}\b|-?Rs [\d,]+|\b\d+(\.\d+)? ?(KB|MB|GB)\b|^\d{4} · .*$/g;
+  const left = [...seen].filter(s => s.replace(/Zq[\w ]*/g, '').replace(VALUES, '').replace(SEEDED, '').replace(/[^A-Za-z]+/g, '').length > 1).sort();
   if (harvest) { fs.writeFileSync(harvest, JSON.stringify(left, null, 1)); console.log(`HARVEST ${left.length} strings -> ${harvest}`); return; }
   assert.deepEqual(left, [], `English left on Roman Urdu screens:\n${left.join('\n')}`);
   console.log('PASS every screen, menu and tool in Roman Urdu, no English left, owner data untouched');

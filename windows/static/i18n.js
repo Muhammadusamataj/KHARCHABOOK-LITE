@@ -31,36 +31,44 @@ const VALUE = new RegExp([
 ].join('|'), 'g');
 
 const VALUE_ONLY = new RegExp('^(?:' + VALUE.source + '|\\s)+$');
+const templ = core => { let i = 0; return core.replace(VALUE, () => `{${i++}}`); };
 function lookup(core){
   if (Object.prototype.hasOwnProperty.call(D, core)) return D[core];
   const vals = [];
   const key = core.replace(VALUE, v => { vals.push(v); return `{${vals.length - 1}}`; })
                   .replace(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/g, w => { vals.push(WEEKDAY[w]); return `{${vals.length - 1}}`; });
-  if (vals.length && Object.prototype.hasOwnProperty.call(D, key)) return D[key].replace(/\{(\d+)\}/g, (_, i) => vals[+i] ?? '');
+  // a quoted word that is itself screen text (a field name such as “amount”) is translated too; a quoted name is not
+  const inner = v => { const m = /^([“"])(.*)([”"])$/.exec(v); return m && Object.prototype.hasOwnProperty.call(D, m[2]) ? m[1] + D[m[2]] + m[3] : v; };
+  if (vals.length && Object.prototype.hasOwnProperty.call(D, key)) return D[key].replace(/\{(\d+)\}/g, (_, i) => vals[+i] === undefined ? '' : inner(vals[+i]));
   return null;
+}
+/** One piece of text: exact or with values out, then "Label:" marks, then sentence by sentence. */
+function piece(core){
+  let out = lookup(core);
+  if (out === null) {
+    // "Label:" / "Import…" / "Open ›": the words without the mark, then the mark back
+    const m = core.match(/^(.*?[A-Za-z].*?)\s*([:…›»]|\.\.\.|\s\*)$/);
+    if (m) { const t = lookup(m[1]); if (t !== null) out = t + m[2]; }
+  }
+  if (out === null) {
+    // several sentences in one piece of text: each must be known; a part that is only quoted names is kept
+    const parts = core.split(/(?<=[.!?:])\s+/);
+    if (parts.length > 1) { const t = parts.map(p => /^([“"][^”"]*[”"][,.\s]*)+$/.test(p) ? p : lookup(p)); if (t.every(x => x !== null)) out = t.join(' '); }
+  }
+  return out;
 }
 function tr(s){
   if (lang !== 'ur' || !s || !/[A-Za-z]/.test(s)) return s;
   const lead = s.match(/^\s*/)[0], trail = s.match(/\s*$/)[0], core = s.trim().replace(/\s+/g, ' ');
   if (!core || !/[A-Za-z]{2}/.test(core) || DONE.has(core) || /^[A-Za-z]:\\/.test(core)) return s;   // done, or a folder path
-  let out = lookup(core);
-  if (out === null) {
-    // "Label:" / "Import…" / "Open ›": the words without the mark, then the mark back
-    const m = core.match(/^(.*?[A-Za-z].*?)\s*([:…›»]|\.\.\.|\s\*)$/);
-    if (m) { const t = lookup(m[1]); if (t !== null) out = t + (m[2] === ':' ? ':' : m[2]); }
-  }
+  let out = piece(core);
   if (out === null && core.includes(' · ')) {
     // "1 Nov 2026 · 12 · Material": each part on its own; a part that is not screen text (a name) stays
     const parts = core.split(' · ');
-    const t = parts.map(p => /[A-Za-z]{2}/.test(p) && !VALUE_ONLY.test(p) ? lookup(p) : p);
-    if (t.some((x, i) => x !== null && x !== parts[i])) { t.forEach((x, i) => { if (x === null) missing.add(parts[i]); }); out = t.map((x, i) => x === null ? parts[i] : x).join(' · '); }
+    const t = parts.map(p => /[A-Za-z]{2}/.test(p) && !VALUE_ONLY.test(p) ? piece(p) : p);
+    if (t.some((x, i) => x !== null && /[A-Za-z]{2}/.test(parts[i]))) { t.forEach((x, i) => { if (x === null) missing.add(parts[i]); }); out = t.map((x, i) => x === null ? parts[i] : x).join(' · '); }
   }
-  if (out === null) {
-    // several sentences in one piece of text: each must be known
-    const parts = core.split(/(?<=[.!?:·])\s+/);
-    if (parts.length > 1) { const t = parts.map(p => lookup(p)); if (t.every(x => x !== null)) out = t.join(' '); }
-  }
-  if (out === null) { missing.add(core); return s; }
+  if (out === null) { const bare = core.replace(/\s*([:…›»]|\.\.\.)$/, ''); if (!DONE.has(templ(core)) && !DONE.has(bare) && !DONE.has(templ(bare))) missing.add(core); return s; }   // a Roman Urdu sentence with new numbers is done too
   return lead + out + trail;
 }
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];

@@ -299,7 +299,7 @@ function accountingNote(checks){
   const items = [];
   if (checks.categories) items.push(checks.categories + (checks.categories === 1 ? ' new category needs' : ' categories need') + ' a quick check');
   const paymentRegisters = checks.unset_registers || [];
-  if (paymentRegisters.length) items.push(`choose cash or bank for ${paymentRegisters.join(', ')} (${paymentRegisters.length} ${paymentRegisters.length === 1 ? 'register' : 'registers'})`);
+  if (paymentRegisters.length) items.push(`choose cash or bank for ${paymentRegisters.length} ${paymentRegisters.length === 1 ? 'register' : 'registers'}: ${paymentRegisters.map(n => '“' + n + '”').join(', ')}`);
   if ((checks.budget_messages || []).length) items.push(...checks.budget_messages);
   if ((checks.recurring_messages || []).length) items.push(...checks.recurring_messages);
   if (!items.length) return '';
@@ -547,7 +547,7 @@ async function viewRegisters(){
       <div><span class="tag ${l.type}">${l.type === 'plot' ? 'Project' : 'General'}</span><div class="nm">${esc(l.name)}</div><div class="muted" style="font-size:13px;margin-top:2px">${esc(l.address || ' ')}</div></div>
       <div><div class="metric-label">${l.type === 'plot' ? 'Total project cost' : 'Total expenses'}</div><div class="total money">${money(l.total)}</div></div>
       <div class="foot"><span class="muted" style="font-size:12.5px">${l.count} ${l.count === 1 ? 'entry' : 'entries'}${l.last_date ? ' · last ' + fdateShort(l.last_date) : ''}</span>
-        <span class="actions"><button class="icon-btn sm" title="Add expense" aria-label="Add expense to ${esc(l.name)}" data-add="${esc(l.id)}">${I.plus}</button><button class="icon-btn sm" title="Export Excel" data-xlsx="${esc(l.id)}">${I.table}</button><button class="icon-btn sm" title="Export PDF" data-pdf="${esc(l.id)}">${I.pdf}</button></span></div>
+        <span class="actions"><button class="icon-btn sm" title="Add expense" aria-label="Add expense to “${esc(l.name)}”" data-add="${esc(l.id)}">${I.plus}</button><button class="icon-btn sm" title="Export Excel" data-xlsx="${esc(l.id)}">${I.table}</button><button class="icon-btn sm" title="Export PDF" data-pdf="${esc(l.id)}">${I.pdf}</button></span></div>
     </article>`).join('');
   return `<div class="page-head"><div><div class="eyebrow">${S.ledgers.length} ${S.ledgers.length === 1 ? 'register' : 'registers'}</div><h1 class="title">Registers</h1><div class="subtitle">A separate book for each plot, project and household.</div></div>
     <div class="actions"><button class="btn primary" data-action="new-register">${I.plus} New Register</button></div></div>

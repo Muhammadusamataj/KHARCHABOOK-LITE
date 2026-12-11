@@ -24,11 +24,11 @@ import store
 
 def document_date(value, label):
     if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
-        raise store.Invalid(f'Enter a valid {label}.')
+        raise store.Invalid(f'Enter a valid “{label}”.')
     try:
         return date.fromisoformat(value).isoformat()
     except ValueError:
-        raise store.Invalid(f'Enter a valid {label}.') from None
+        raise store.Invalid(f'Enter a valid “{label}”.') from None
 
 
 def report(conn, as_of=None):

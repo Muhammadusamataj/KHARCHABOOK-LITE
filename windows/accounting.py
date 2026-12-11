@@ -155,28 +155,28 @@ def normalize(value):
 
 def identifier(value, label, pattern=r'[0-9a-f]{32}'):
     if not isinstance(value, str) or not re.fullmatch(pattern, value):
-        raise store.Invalid(f'Choose a valid {label}.')
+        raise store.Invalid(f'Choose a valid “{label}”.')
     return value
 
 
 def text(value, limit, label, required=False):
     if not isinstance(value, str) or len(value.strip()) > limit or (required and not value.strip()):
-        raise store.Invalid(f'Enter a valid {label}.')
+        raise store.Invalid(f'Enter a valid “{label}”.')
     return ' '.join(value.split())
 
 
 def day(value, label):
     if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
-        raise store.Invalid(f'Enter a valid {label}.')
+        raise store.Invalid(f'Enter a valid “{label}”.')
     try:
         return date.fromisoformat(value).isoformat()
     except ValueError:
-        raise store.Invalid(f'Enter a valid {label}.') from None
+        raise store.Invalid(f'Enter a valid “{label}”.') from None
 
 
 def amount(value, label, positive=True):
     if type(value) is not int or (positive and value <= 0) or abs(value) > store.MAX_AMOUNT:
-        raise store.Invalid(f'Enter a valid {label}.')
+        raise store.Invalid(f'Enter a valid “{label}”.')
     return value
 
 

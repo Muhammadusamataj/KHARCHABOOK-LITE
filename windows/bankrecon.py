@@ -26,28 +26,28 @@ DIRECTIONS = ('money_in', 'money_out')
 
 def identifier(value, label):
     if not isinstance(value, str) or not re.fullmatch('[0-9a-f]{32}', value):
-        raise store.Invalid(f'Choose a valid {label}.')
+        raise store.Invalid(f'Choose a valid “{label}”.')
     return value
 
 
 def text(value, limit, label, required=False):
     if not isinstance(value, str) or len(value.strip()) > limit or (required and not value.strip()):
-        raise store.Invalid(f'Enter a valid {label}.')
+        raise store.Invalid(f'Enter a valid “{label}”.')
     return value.strip()
 
 
 def document_date(value, label):
     if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
-        raise store.Invalid(f'Enter a valid {label}.')
+        raise store.Invalid(f'Enter a valid “{label}”.')
     try:
         return date.fromisoformat(value).isoformat()
     except ValueError:
-        raise store.Invalid(f'Enter a valid {label}.') from None
+        raise store.Invalid(f'Enter a valid “{label}”.') from None
 
 
 def statement_amount(value, label):
     if type(value) is not int or not 0 < value <= store.MAX_AMOUNT:
-        raise store.Invalid(f'Enter a positive {label} in whole rupees.')
+        raise store.Invalid(f'Enter a positive “{label}” in whole rupees.')
     return value
 
 
