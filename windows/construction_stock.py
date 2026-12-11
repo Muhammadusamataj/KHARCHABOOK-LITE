@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import threading
 import uuid
 from collections import defaultdict
 from datetime import date as calendar_date
@@ -531,7 +532,32 @@ def _project(c, lid):
                            WHERE m.ledger_id=? ORDER BY p.movement_id,p.ordinal""", (lid,)):
         movements[row['movement_id']].setdefault('parts', []).append(
             {key: row[key] for key in ('receipt_id', 'quantity', 'cost')})
+    # mismatches already in the saved stock are known: a new action is refused only for a new mismatch (2.9.2)
+    found = []
+    try:
+        _availability(data, problems=found); _lots(data, found)
+    except store.Invalid:
+        pass
+    _KNOWN.messages = getattr(_KNOWN, 'messages', set()) | {p['message'] for p in found}
     return data
+
+
+_KNOWN = threading.local()
+
+
+def forget_known():
+    """Each request starts with no tolerated mismatches; loading a plot learns its own."""
+    _KNOWN.messages = set()
+
+
+def _refuse(message, problems, record):
+    """Reading lists the mismatch; saving refuses it unless it was already in the saved stock."""
+    if problems is None:
+        if message in getattr(_KNOWN, 'messages', set()):
+            return False
+        raise store.Invalid(message)
+    problems.append(record)
+    return True
 
 
 def _stage(data):
@@ -690,7 +716,10 @@ def _has_link(c, lid, column, value):
                          (value, lid)).fetchone() for name in ('orders', 'work'))
 
 
-def _lots(data):
+def _lots(data, problems=None):
+    """Receipt batches and what is left of each. When saving, a use larger than its batch is refused. When only
+    reading (problems is a list), it is listed there and the page still opens: one old mismatch must never lock the
+    owner out of the stock page and the Books Assistant (2.9.2)."""
     lots = {}
     for movement in sorted(data['movements'], key=lambda row: row['date']):
         if movement['kind'] == 'receive':
@@ -701,14 +730,21 @@ def _lots(data):
             if lot is None or take > lot['left']:
                 missing = take - (lot['left'] if lot is not None else 0)
                 label = movement.get('substage') or movement['kind']
-                raise store.Invalid(f'{label} on {movement["date"]}: {missing} {movement["unit"]} short in the recorded batch.')
+                message = f'{label} on {movement["date"]}: {missing} {movement["unit"]} short in the recorded batch.'
+                _refuse(message, problems, {'kind': 'short_batch', 'date': movement['date'], 'stage': movement.get('stage') or '',
+                                            'substage': movement.get('substage') or '', 'item': movement.get('item') or '',
+                                            'unit': movement['unit'], 'missing': str(missing), 'movement_id': movement['id'], 'message': message})
+                if lot is None:
+                    continue
+                take = lot['left']
             lot['left'] -= take
             lot['allocated'] += part['cost'] or 0
     return lots
 
 
-def _availability(data, corrected_receipt=None):
-    """Validate the timeline, including reservations and fixed receipt allocations."""
+def _availability(data, corrected_receipt=None, problems=None):
+    """Validate the timeline, including reservations and fixed receipt allocations. Reading (problems is a list)
+    lists a shortfall there instead of refusing."""
     balances, reservations = {}, {}
     adjusted = {row['count_id'] for row in data['movements'] if row.get('count_id')} if corrected_receipt else set()
     corrected_material = None
@@ -728,7 +764,10 @@ def _availability(data, corrected_receipt=None):
         elif kind == 'release':
             held = book.get(stage, Decimal(0))
             if qty > held:
-                raise store.Invalid(f'{row["substage"]} has only {held} {row["unit"]} reserved on {row["date"]}.')
+                message = f'{row["substage"]} has only {held} {row["unit"]} reserved on {row["date"]}.'
+                _refuse(message, problems, {'kind': 'release', 'date': row['date'], 'substage': row.get('substage') or '', 'item': row.get('item') or '',
+                                            'unit': row['unit'], 'missing': str(qty - held), 'movement_id': row['id'], 'message': message})
+                qty = held
             book[stage] = held - qty
         elif kind in ('issue', 'return', 'waste', 'transfer', 'count_loss'):
             on_site -= qty
@@ -740,7 +779,10 @@ def _availability(data, corrected_receipt=None):
             row.update(expected=str(on_site), difference=str(qty - on_site))
         reserved = sum(book.values(), Decimal(0))
         if reserved > on_site:
-            raise store.Invalid(f'{row.get("substage") or kind} on {row["date"]}: {reserved - on_site} {row["unit"]} short after existing reservations.')
+            message = f'{row.get("substage") or kind} on {row["date"]}: {reserved - on_site} {row["unit"]} short after existing reservations.'
+            if problems is None or not any(p['message'] == message for p in problems):
+                _refuse(message, problems, {'kind': 'reserved', 'date': row['date'], 'substage': row.get('substage') or '', 'item': row.get('item') or '',
+                                 'unit': row['unit'], 'missing': str(reserved - on_site), 'movement_id': row['id'], 'message': message})
         balances[key] = on_site
     return balances, reservations
 
@@ -867,8 +909,9 @@ def state(c, lid):
     data = _project(c, lid)
     orders = []
     balances = {}
-    lots = _lots(data)
-    _, reservations = _availability(data)
+    problems = []   # old mismatches in the saved stock: shown on the page with a way to fix them, never a locked page
+    lots = _lots(data, problems)
+    _, reservations = _availability(data, problems=problems)
     for lot in lots.values():
         key = _stock_key(lot)
         row = balances.setdefault(key, {**_material_fields(lot), 'available': Decimal(0)})
@@ -930,7 +973,7 @@ def state(c, lid):
              'current_stage': current_stage, 'receipt_refs': dict(receipt_refs),
             'lots': [{**lot, 'left': str(lot['left'])} for lot in lots.values()],
             'stock': [{**r, **{k: str(r[k]) for k in ('available', 'reserved', 'free')}} for r in balances.values()],
-             'report': _report(data), 'default_stages': STAGES, 'default_items': ITEMS, 'default_labour': LABOUR}
+             'report': _report(data), 'problems': problems, 'default_stages': STAGES, 'default_items': ITEMS, 'default_labour': LABOUR}
 
 
 def _receive(data, event, order, quantity):

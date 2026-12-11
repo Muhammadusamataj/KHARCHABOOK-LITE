@@ -660,6 +660,7 @@ class Handler(BaseHTTPRequestHandler):
   u=urlparse(self.path);p=u.path;q={k:v[0] for k,v in parse_qs(u.query).items()}
   if not self.gate(p):return
   if self.safe_mode_block(p):return
+  construction_stock.forget_known()   # each request learns its own plot's old stock mismatches
   i18n.set_language('en' if self.remote or SAFE_MODE or p=='/' or p.startswith('/static/') else app_language())   # PDFs: /export.pdf, /api/...
   try:
    fn=getattr(self,f'{method}_routes')
