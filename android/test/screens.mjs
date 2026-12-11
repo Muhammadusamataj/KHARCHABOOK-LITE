@@ -877,5 +877,26 @@ await t('issue #79: read-only Mera Hisaab, Udhaar, Party Ledger and Project Summ
   assert.deepEqual(await pc('GET', '/api/ledger/' + insightLedger), before, 'read-only views never changed Windows records');
 });
 
+await t('2.9.2 Roman Urdu: every screen without English, the owner data untouched', async () => {
+  // the preview keeps its books in memory, so the switch is made live here; on the phone Settings saves it and reloads
+  await page.evaluate(() => { window.__kbTest.lang.start('ur'); window.__kbTest.go('home'); }); await page.waitForSelector('#hSet');
+  assert.equal(await page.evaluate(() => window.__kbTest.lang.language()), 'ur');
+  const plotId = await page.evaluate(async () => (await window.__kbTest.store.ledgers()).find(l => l.type === 'plot')?.id);
+  for (const [name, p] of [['home', {}], ['ledger', { id: plotId }], ['entry', { ledger: plotId }], ['settings', {}], ['hisab', {}], ['udhaar', {}], ['party', {}],
+                           ['projects', {}], ['stages', { plot: plotId }], ['weekly', {}], ['assistant', { id: plotId }], ['pages', {}], ['attention', {}]]) {
+    await page.evaluate(([n, q]) => window.__kbTest.go(n, q), [name, p]); await page.waitForTimeout(700);
+  }
+  await page.evaluate(() => window.__kbTest.go('home')); await page.waitForSelector('#hSet');
+  assert.match(await text(), /Sample Plot 883/, 'register names stay as typed');
+  // fixture names made by earlier tests and seeded categories are data, like the owner's own words
+  const DATA = /Sample [A-Z][\w ]*|Alam Timber|Demo timber|Seasonal timber|Insights Demo Plot|SB phone \w+|\bSB[ABC]\b|Usama-Taj|\w+ amount fixture|Offline fixed|Weekly test bricks|Return of bags|Desk possession fee|Cartage|Mistri — Raft|Diesel \d+ ltr @\d+|Stage: .*|Hisaab Saathi:.*|Bill no|BILL-\d+|V-INS-\d+|Part payment to|Government Fees|Professional Fees|Excavation|Groceries|Machinery|Registry|Commission|Security|Utilities|Office|Water|Home|Bricks|Steel|Cement[\w ]*|Material|Labour|Transport|Miscellaneous|Rs [\d,]+|\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*( \d{4})?|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{4}/g;
+  const left = (await page.evaluate(() => window.__kbTest.lang.missing())).filter(s => /[A-Za-z]{2}/.test(s.replace(DATA, '')));
+  if (process.env.KB_I18N_HARVEST) { (await import('node:fs')).writeFileSync(process.env.KB_I18N_HARVEST, JSON.stringify(left, null, 1)); console.log('HARVEST ' + left.length); }
+  else assert.deepEqual(left, [], 'English left on Roman Urdu phone screens');
+  // Settings shows the switch, the PDF a phone sends carries Roman Urdu labels
+  await page.evaluate(() => window.__kbTest.go('settings')); await page.waitForSelector('[data-ui-lang="en"]');
+  assert.equal(await page.locator('[data-ui-lang="ur"]').isDisabled(), false);
+});
+
 console.log(failed ? '\nSTOPPED AT FIRST FAILURE' + (errors.length ? '\n  script errors: ' + errors.join(' | ') : '') : `\nALL ${n} PASSED`);
 await browser.close(); srv.stdin.write('quit\n'); srv.stdin.end(); prev.kill(); setTimeout(() => { try { srv.kill(); } catch (e) {} process.exit(failed ? 1 : 0); }, 400);

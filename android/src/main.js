@@ -3,7 +3,9 @@ import { parseDescription, itemKey, typical } from './core/assist.js';
 import { extract as receiptSuggestions, rowsFromWords } from './core/receipt.js';
 import * as Saathi from './core/saathi.js';
 import * as Pages from './core/pages.js';
-import { reportPdf } from './core/report_pdf.js';
+import { reportPdf, setPdfTranslator } from './core/report_pdf.js';
+import { startLanguage, t as trUi, missing as langMissing, language } from './core/i18n.js';
+import UR from './i18n_ur.json';
 import * as W from './core/saathi_words.js';
 // KharchaBook Lite for Android — screens. All data comes from the phone's own database (src/core/store.js).
 import { Store, today, signed, defaultCategory, cleanLine } from './core/store.js';
@@ -1259,7 +1261,7 @@ async function Assistant() {
 async function Settings() {
   const settingsRoute = route;
   const st = await engine.state(), c = await store.counts(), updateFeed = await store.meta('github_update_feed', ''), feed = feedOf(updateFeed), relay = await store.meta('relay_config');
-  const uiTheme = await store.meta('ui_theme') || 'system', uiDensity = await store.meta('ui_density') || 'comfortable';
+  const uiTheme = await store.meta('ui_theme') || 'system', uiDensity = await store.meta('ui_density') || 'comfortable', uiLang = await store.meta('ui_language') || 'en';
   const registers = await store.ledgers(), assistOn = (await store.meta('assist_off', false)) !== true, updateAuto = (await store.meta('update_auto_off', false)) !== true;
   const syncBar = await barHtml();
   if (route !== settingsRoute) return;
@@ -1273,6 +1275,8 @@ async function Settings() {
         <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Appearance</h2></div><div class="card qp-settings-card">
       <div class="item"><div class="m"><b>Theme</b><span>System follows the phone setting.</span></div></div>
       <div class="item"><div class="row-btns">${[['system','System'],['light','Light'],['dark','Dark']].map(([v,l]) => `<button class="btn sm" data-ui-theme="${v}" ${uiTheme === v ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
+      <div class="item"><div class="m"><b>Language</b><span>Every screen and the PDFs you send. Your entries and names stay as you typed them.</span></div></div>
+      <div class="item"><div class="row-btns" translate="no">${[['en','English'],['ur','Roman Urdu']].map(([v,l]) => `<button class="btn sm" data-ui-lang="${v}" ${uiLang === v ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
       <div class="item"><div class="m"><b>Row density</b><span>Compact fits more entries.</span></div></div>
       <div class="item"><div class="row-btns">${[['comfortable','Comfortable'],['compact','Compact']].map(([v,l]) => `<button class="btn sm" data-ui-density="${v}" ${uiDensity === v ? 'disabled' : ''}>${l}</button>`).join('')}</div></div></div></section>
     <section class="qp-settings-section"><div class="qp-settings-section-head"><h2>Software updates</h2></div><div class="card qp-settings-card"><div class="item"><div class="m"><b>Diwan-e-Hisaab ${esc(info.version)}</b><span id="uState">Updates are checked for a valid Diwan-e-Hisaab signature before Android is asked to install them.</span></div></div>
@@ -1284,6 +1288,7 @@ async function Settings() {
   $('#sBack').onclick = () => go('home'); bindBar(); bindMobileTabs(registers);
   $$('[data-ui-theme]').forEach(b => b.onclick = async () => { await store.setMeta('ui_theme', b.dataset.uiTheme); await applyAppearance(); render(); });
   $$('[data-ui-density]').forEach(b => b.onclick = async () => { await store.setMeta('ui_density', b.dataset.uiDensity); await applyAppearance(); render(); });
+  $$('[data-ui-lang]').forEach(b => b.onclick = async () => { await store.setMeta('ui_language', b.dataset.uiLang); location.reload(); });
   $('#uMore').ontoggle = e => { updateMoreOpen = e.target.open; };
   $('#uAuto').onchange = async e => { await store.setMeta('update_auto_off', !e.target.checked); if (e.target.checked) autoUpdateCheck(true); };
   $('#sAssist').onchange = async e => { await store.setMeta('assist_off', !e.target.checked); toast(e.target.checked ? 'Smart entry help is on' : 'Smart entry help is off'); };
@@ -1550,7 +1555,7 @@ async function Attention() {
   const total = a.entries.length + a.edits.length + a.files.length;
     const nv = await store.missingVouchers();
   const vouchers = nv.items.length ? `<div class="label">No voucher number yet</div><div class="card" id="nvList">${nv.items.map(x => `<div class="item"><div class="m"><b>${esc(x.description || 'Entry')}</b><span>${esc(Pages.fdate(x.date))} · ${esc(x.register)} · ${money(x.amount)}</span></div><div class="e"><b>${x.voucher ? esc(x.voucher) : '<span class="small muted">none free</span>'}</b></div></div>`).join('')}
-      <div style="padding:10px 12px">${nv.short.length ? `<p class="small muted">Not enough numbers reserved for ${nv.short.map(esc).join(', ')}. Sync with the computer to get more.</p>` : ''}
+      <div style="padding:10px 12px">${nv.short.length ? `<p class="small muted">Not enough numbers reserved for ${nv.short.map(n => '“' + esc(n) + '”').join(', ')}. Sync with the computer to get more.</p>` : ''}
       ${nv.items.some(x => x.voucher) ? '<button class="btn primary block" id="nvOk">Give these numbers</button>' : ''}<p class="small muted">One number for each date, from the numbers the computer keeps for this phone. Entries made on the computer are numbered there (register menu › Entries without a voucher number).</p></div></div>` : '';
   $('#app').innerHTML = `<div class="bar"><button class="icon-btn" id="atBack" aria-label="Back">${I.back}</button><h1>Needs attention</h1></div>
     <div class="page att-page">
@@ -1609,10 +1614,12 @@ async function autoUpdateCheck(now = false) {
 (async () => {
   try {
     store = new Store(await openDb()); await store.init(); info = await appInfo(); await applyAppearance();
+    // 2.9.2: English or Roman Urdu for every screen and the PDFs this phone sends (Settings > Appearance)
+    startLanguage(await store.meta('ui_language') || 'en', UR); if (language() === 'ur') setPdfTranslator(trUi);
     engine = new SyncEngine({ discover: discoverLan, store, http, files, appVersion: info.version, deviceName: 'Android phone', onChange: refreshBar });
     // USB acceptance harness only. Enabled by the debug test package after an explicit
     // session flag; normal launches (including release builds) never create this object.
-    if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, barHtml, back: androidBack, readReceiptText, receiptSuggestions, rowsFromWords, saathi: Saathi, cleanLine, pages: Pages };
+    if (localStorage.getItem('kbtest') === '1') window.__kbTest = { store, engine, files, appVersion: info.version, deviceName: 'Android phone', syncNow, go, render, lang: { missing: langMissing, language, start: l => { startLanguage(l, UR); if (l === 'ur') setPdfTranslator(trUi); render(); } }, barHtml, back: androidBack, readReceiptText, receiptSuggestions, rowsFromWords, saathi: Saathi, cleanLine, pages: Pages };
     window.addEventListener('error', e => toast(e.message || 'Something went wrong', true));
     App.addListener('resume', () => { autoSync(); autoUpdateCheck(); }); App.addListener('backButton', androidBack);
     setInterval(() => { if (!document.hidden) autoSync(); }, 60000);
