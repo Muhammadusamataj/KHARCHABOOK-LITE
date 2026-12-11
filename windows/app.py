@@ -633,9 +633,10 @@ class Handler(BaseHTTPRequestHandler):
   if not self.remote and not SAFE_MODE:
    try:
     c=connection()
-    try:t=prefs(c).get('theme','system')
+    try:pf=prefs(c);t=pf.get('theme','system')
     finally:c.close()
     if t in('light','dark','system'):attrs+=f' data-theme-pref="{t}"'+(f' data-theme="{t}"' if t!='system' else '')
+    if pf.get('language')=='ur':attrs+=' data-lang="ur"'
    except Exception:pass
   return self.send(200,html.replace('<html lang="en">','<html lang="en"'+attrs+'>',1),'text/html')
  def route(self,method):

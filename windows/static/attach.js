@@ -105,7 +105,7 @@ K.attachSection = function(host, {expenseId, groupId, billId, single = false, la
       <button type="button" class="att-thumb" data-view="${key}" aria-label="View ${esc(name)}">${img ? `<img alt="" loading="lazy" src="${pend ? a.url : thumbUrl(a)}">` : `<span class="att-pdf">${ico.pdf}</span>`}${pend ? '<span class="att-new">New</span>' : ''}</button>
       <div class="att-meta"><div class="att-name" title="${esc(name)}">${esc(name)}${!pend && a.shared_group ? '<span class="att-shared">Shared</span>' : ''}</div><div class="att-size">${size(sz)}${pend && a.err ? ` · <span class="att-err">${esc(a.err)}</span>` : ''}</div></div>
       <div class="att-acts">${pend ? `<button type="button" class="icon-btn sm" data-drop="${i}" aria-label="Don’t attach ${esc(name)}" title="Don’t attach">${ico.x}</button>`
-        : `<button type="button" class="icon-btn sm" data-dl="${i}" aria-label="Download ${esc(name)}" title="Download">${ico.dl}</button><button type="button" class="icon-btn sm" data-rm="${i}" aria-label="Remove ${esc(name)}" title="Remove">${ico.trash}</button>`}</div></div>`;
+        : `<button type="button" class="icon-btn sm" data-dl="${i}" aria-label="Download “${esc(name)}”" title="Download">${ico.dl}</button><button type="button" class="icon-btn sm" data-rm="${i}" aria-label="Remove ${esc(name)}" title="Remove">${ico.trash}</button>`}</div></div>`;
   };
   const add = files => {
     const accepted = [];

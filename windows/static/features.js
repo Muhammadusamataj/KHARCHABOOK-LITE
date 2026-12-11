@@ -72,7 +72,10 @@ SECTION.general = {
     const pr = K.prefs || {}, en = pr.entry || {}, tb = pr.table || {};
     const mode = REMOTE() ? null : await api('window-mode').catch(() => null);
     const seg = (id, label, opts, cur) => `<div class="seg" id="${id}" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
-    return group('Appearance', srow('Theme', REMOTE() ? 'Applies to this device' : 'Saved with your data, so it follows you to another computer',
+    const lang = pr.language === 'ur' ? 'ur' : 'en';
+    return (REMOTE() ? '' : group('Language', srow('Language', 'Every screen and the PDFs you make. Your own entries and names are never changed.',
+      `<div class="seg" id="stLang" role="group" aria-label="Language" translate="no"><button type="button" data-v="en" aria-pressed="${lang === 'en'}">English</button><button type="button" data-v="ur" aria-pressed="${lang === 'ur'}">Roman Urdu</button></div>`)))
+    + group('Appearance', srow('Theme', REMOTE() ? 'Applies to this device' : 'Saved with your data, so it follows you to another computer',
       `<div class="seg" id="stTheme" role="group" aria-label="Theme">${['system','light','dark'].map(x => `<button type="button" data-v="${x}" aria-pressed="${t===x}">${x[0].toUpperCase()+x.slice(1)}</button>`).join('')}</div>`)
       + (REMOTE() ? '' : srow('Table rows', 'Compact fits more entries on screen', seg('stDensity', 'Table rows', [['comfortable','Comfortable'],['compact','Compact']], tb.density || 'comfortable'))))
     + (REMOTE() ? '' : group('Entering expenses',
@@ -105,6 +108,7 @@ SECTION.general = {
         toast({text:'Windows preference saved'});
       } catch (err) { toast({text:err.message, err:true}); }
     });
+    $('#stLang')?.addEventListener('click', e => { const b = e.target.closest('button'); if (b) K.setLanguage(b.dataset.v); });
     windowPref('stCloseMode', v => ({close_to_tray:v === 'tray'}));
     windowPref('stStartup', v => ({startup:v === 'on'}));
     pref('stDensity', v => ({table: {density: v}})); pref('stEnter', v => ({entry: {enter: v}})); pref('stDate', v => ({entry: {date_default: v}}));
@@ -754,12 +758,12 @@ SECTION.categories = {
   async html(){
     const sc = SECTION.categories.scope; const d = await api('categories?scope=' + sc); SECTION.categories.data = d;
     const row = (c, i, n, sub) => `<div class="cat-row ${c.active ? '' : 'off'} ${sub ? 'sub' : ''}" data-cid="${esc(c.id)}">
-      ${sub ? '<span class="cat-sub-mark" aria-hidden="true">↳</span>' : `<span class="cat-move"><button class="icon-btn sm" data-up ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(c.name)} up" title="Move up">${I.chevD.replace('M6 8l4 4 4-4','M6 12l4-4 4 4')}</button><button class="icon-btn sm" data-down ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${esc(c.name)} down" title="Move down">${I.chevD}</button></span>`}
+      ${sub ? '<span class="cat-sub-mark" aria-hidden="true">↳</span>' : `<span class="cat-move"><button class="icon-btn sm" data-up ${i === 0 ? 'disabled' : ''} aria-label="Move “${esc(c.name)}” up" title="Move up">${I.chevD.replace('M6 8l4 4 4-4','M6 12l4-4 4 4')}</button><button class="icon-btn sm" data-down ${i === n - 1 ? 'disabled' : ''} aria-label="Move “${esc(c.name)}” down" title="Move down">${I.chevD}</button></span>`}
       <button class="cat-name" data-rename title="Rename">${esc(c.name)}${c.active ? '' : ' <span class="tag xs">Off</span>'}</button>
       <span class="faint cat-count">${c.count ? plural(c.count, 'entry', 'entries') : 'Not used yet'}</span>
       ${!sub ? `<button class="btn plain sm" data-addsub>${I.plus} Sub</button>` : ''}
-      <button class="switch sm" role="switch" data-active aria-checked="${!!c.active}" aria-label="${esc(c.name)} available for new entries"></button>
-      ${!c.count && !(c.subs || []).length ? `<button class="icon-btn sm" data-del aria-label="Remove ${esc(c.name)}" title="Remove">${I.trash}</button>` : '<span class="icon-sp"></span>'}
+      <button class="switch sm" role="switch" data-active aria-checked="${!!c.active}" aria-label="“${esc(c.name)}” available for new entries"></button>
+      ${!c.count && !(c.subs || []).length ? `<button class="icon-btn sm" data-del aria-label="Remove “${esc(c.name)}”" title="Remove">${I.trash}</button>` : '<span class="icon-sp"></span>'}
     </div>`;
     return `<div class="seg" id="ctScope" role="group" aria-label="Register type"><button type="button" data-v="plot" aria-pressed="${sc === 'plot'}">Plot / Project registers</button><button type="button" data-v="general" aria-pressed="${sc === 'general'}">General / Home registers</button></div>
     ${group('Categories', `<div class="cat-list">${d.categories.map((c, i) => row(c, i, d.categories.length) + (c.subs || []).map(sb => row(sb, 0, 1, true)).join('')).join('')}</div>

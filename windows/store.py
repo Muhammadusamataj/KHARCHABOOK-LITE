@@ -22,7 +22,7 @@ GENERAL_CATEGORIES=['Salary','Household','Groceries','Education','Hostel','Utili
 DEFAULT_CATEGORIES=PLOT_CATEGORIES   # kept for older callers
 SUBCATEGORY_SEED={'Material':['Cement','Steel','Sand','Crush','Bricks'],'Utilities':['Electricity','Gas','Water bill','Internet']}
 FALLBACK_CATEGORY='Miscellaneous'
-DEFAULT_PREFS={'theme':'system',
+DEFAULT_PREFS={'theme':'system','language':'en',   # 2.9.2: 'en' or 'ur' (Roman Urdu), screens and PDFs
  'entry':{'enter':'save','date_default':'last','fixed_categories':False},
  'table':{'density':'comfortable'},
  'export':{'pdf_summary':True,'pdf_vouchers':False,'pdf_signatures':None,'pdf_receipts':False},
@@ -978,6 +978,7 @@ def set_prefs(c,patch):
    p[k]={**(p.get(k) or {}),**{kk:vv for kk,vv in v.items() if kk in DEFAULT_PREFS[k]}}
   else:p[k]=v
  if p.get('theme') not in(None,'system','light','dark'):raise Invalid('Unknown theme.')
+ if p.get('language') not in(None,'en','ur'):raise Invalid('Unknown language.')
  if any(not isinstance(v,bool) for v in (p.get('assist') or {}).values()):raise Invalid('Smart help switches must be on or off.')
  set_meta(c,'prefs',p);return get_prefs(c)
 

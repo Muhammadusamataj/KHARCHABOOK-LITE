@@ -196,6 +196,13 @@ const invalidate = id => { delete S.meta[id]; delete S.metaAt[id]; };
 
 /* ---------- routing ---------- */
 function route(){ const p = new URLSearchParams(location.search); return {view: p.get('view') || 'dashboard', id: p.get('id')}; }
+/** 2.9.2: switch English / Roman Urdu. Saved with the data (PDFs follow it), then the window reloads in that language. */
+async function setLanguage(v){
+  if (K.info.remote || (v !== 'en' && v !== 'ur')) return;
+  if ((K.prefs?.language || 'en') === v) return;
+  try { K.prefs = await api('prefs/set', {method: 'POST', body: JSON.stringify({language: v})}); location.reload(); }
+  catch (e) { toast({text: e.message, err: true}); }
+}
 function go(view, id, replace, section){
   flushDeletes(); closeSheet(true);
   const url = view === 'dashboard' ? location.pathname : `${location.pathname}?view=${view}${id ? '&id=' + encodeURIComponent(id) : ''}${section ? '&section=' + encodeURIComponent(section) : ''}`;
@@ -242,7 +249,7 @@ function paintNav(){
     let st = '';
     if (b && !K.info.remote){ const late = !b.last_ok || (Date.now() - new Date(b.last_ok)) > 8 * 864e5;
       st = `<button class="side-status ${b.last_error || (b.enabled && late && (K.info.counts?.ledgers || 0)) ? 'warn' : ''}" data-go="settings" data-sec-link="backup" title="Backup & Transfer">${b.last_error ? I.alert : I.shield}<span>${b.last_error ? 'Backup needs attention' : b.last_ok ? 'Backed up ' + ago(b.last_ok) : (b.enabled ? 'Not backed up yet' : 'Automatic backup is off')}</span></button>`; }
-    foot.innerHTML = st + (K.privacy ? K.privacy.navButtons(cur) : '') + `<button class="side-item ${cur==='deleted'?'active':''}" data-go="deleted">${I.trash}<span>Recently Deleted</span>${del ? `<span class="count">${del}</span>` : ''}</button><button class="side-item ${cur==='settings'?'active':''}" data-go="settings">${I.gear}<span>Settings</span><span class="kbd">,</span></button>`; }
+    foot.innerHTML = st + (K.privacy ? K.privacy.navButtons(cur) : '') + `<button class="side-item ${cur==='deleted'?'active':''}" data-go="deleted">${I.trash}<span>Recently Deleted</span>${del ? `<span class="count">${del}</span>` : ''}</button><button class="side-item ${cur==='settings'?'active':''}" data-go="settings">${I.gear}<span>Settings</span><span class="kbd">,</span></button>${K.info.remote ? '' : `<button class="side-item side-lang" data-lang-switch="${(K.prefs?.language || 'en') === 'ur' ? 'en' : 'ur'}" translate="no" title="${(K.prefs?.language || 'en') === 'ur' ? 'Switch to English' : 'Roman Urdu mein dekhein'}">${I.doc}<span>${(K.prefs?.language || 'en') === 'ur' ? 'English' : 'Roman Urdu'}</span></button>`}`; }
 }
 async function refreshStatus(){ try { Object.assign(K.info, await api('info')); paintNav(); } catch(e){} }
 let updateNoticeShown = null;
@@ -372,7 +379,7 @@ async function viewDashboard(){
           <div class="row link qp-reg-row" data-ledger="${esc(l.id)}" role="link" tabindex="0">
             <div class="avatar ${l.type}">${l.type === 'plot' ? I.plot : I.house}</div>
             <div class="main"><div class="t">${esc(l.name)}</div>
-              <div class="s">${(l.top || []).length ? 'Most on ' + l.top.map(x => esc(x.name)).join(' · ') : `${l.count} ${l.count === 1 ? 'entry' : 'entries'}`}</div>
+              <div class="s">${(l.top || []).length ? 'Most on: ' + l.top.map(x => `<span translate="no">${esc(x.name)}</span>`).join(' · ') : `${l.count} ${l.count === 1 ? 'entry' : 'entries'}`}</div>
               <div class="share ${l.type==='plot'?'':'gray'}"><i style="width:${Math.max(1.5, Math.max(0,l.expenses) / maxL * 100)}%"></i></div></div>
             <div class="end"><div class="t money">${money(l.expenses)}</div>
               <div class="s">${l.this_month ? `This month <span class="money">${money(l.this_month)}</span>` : `${l.count} ${l.count === 1 ? 'entry' : 'entries'}`}</div>
@@ -2895,6 +2902,7 @@ function confirmDeleteRegister(L){
     toast({text:'Register deleted', sub: L.name, action: 'Undo', duration: 8000, onAction: async () => { const d = (await api('deleted')).items.find(x => x.entity_id === L.id); if (d){ await api(`history/${d.id}/restore`, {method:'POST'}); await loadLedgers(); refreshStatus(); go('ledger', L.id); } }});
     go('registers', null, true); } catch(e){ toast({text: e.message, err: true}); } };
 }
+document.addEventListener('click', e => { const b = e.target.closest('[data-lang-switch]'); if (b) setLanguage(b.dataset.langSwitch); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches('[role=link][data-ledger]')){ e.preventDefault(); e.target.click(); return; }
   const typing = e.target.closest('input,select,textarea,[contenteditable]');
@@ -2998,7 +3006,7 @@ async function boot(){
 K.refreshAtt = () => { const r = route(); if (r.view === 'ledger' && S.led){ invalidate(S.led.id); refreshView({}); } };
 Object.assign(K, {saveWithDuplicateReview, parseQty, qtyUnitFmt, searchMatcher, visibleRows, paintTable, itemById, signed, exportFiltered, setLastDate, defaultDate, $, $$, esc, I, money, nf, fdate, fdateShort, api, upload, toast, openSheet, closeSheet, openMenu, closeMenu, go, route, S, loadLedgers, findLedger,
   emptyState, render, download, store, setTheme, themePref, getMeta, invalidate, attachAC, suggestionsFor, parseAmount, parseRate, today, qtyFmt, defaultLedgerId,
-  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, tool: {openExpense, openRegister, openSupplierHistory, openNeedsAttention, openPlotBudget, openHeadBudgets, openContractorAgreements, exportXlsx, exportPdf}, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
+  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, setLanguage, tool: {openExpense, openRegister, openSupplierHistory, openNeedsAttention, openPlotBudget, openHeadBudgets, openContractorAgreements, exportXlsx, exportPdf}, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
 applyTheme(themePref());
 document.addEventListener('DOMContentLoaded', boot);
 })();
