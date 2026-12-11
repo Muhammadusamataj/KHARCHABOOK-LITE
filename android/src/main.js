@@ -1190,7 +1190,7 @@ async function Assistant() {
     return { today: today(), entries: (await store.view(lid)).items, others };
   };
   const dropPhotos = async () => { for (const f of s.photos.splice(0)) await files.remove(f.path).catch(() => {}); };
-  const message = m => `<div class="assistant-msg ${m.role === 'owner' ? 'mine' : ''}"><p>${esc(m.text)}</p>${m.via ? `<span class="small faint">${esc(m.via)}</span>` : ''}</div>`;
+  const message = m => `<div class="assistant-msg ${m.role === 'owner' ? 'mine' : ''}"><p translate="no">${esc(m.text)}</p>${m.via ? `<span class="small faint">${esc(m.via)}</span>` : ''}</div>`;
   const rowCard = r => {
     const chip = r.status === 'ready' ? `<span class="chip ok">${L('ok')}</span>` : r.status === 'ask' ? `<span class="chip pending">${L('ask')}</span>` : `<span class="chip">${L('pc')}</span>`;
     const q = r.question;
