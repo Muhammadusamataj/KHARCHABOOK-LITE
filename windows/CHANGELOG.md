@@ -5,6 +5,7 @@
 - Fixed: the old "Every 30 minutes" choice only ever checked hourly.
 - Fixed: an update no longer stops when a receipt file is already missing from the books (the update never touches receipts; the backup before it keeps everything that exists). Anything that stops an update is now written to the log.
 - Fixed: **Weekly report** and **Entries without a voucher number** opened with "Not found".
+- Fixed: right after **Save to My Pages**, changing the period or grouping could show "Cannot read properties of null".
 - **Sidebar**: Overview, Registers, All Tools and Reports at the top; the buttons at the foot always stay in view; My Pages and Registers scroll together in one place. Accounts and Needs Attention moved to All Tools (Accounts overview, Needs attention), as asked.
 - **Android 1.1.3** in the same release: checks 15 seconds after the app opens and every minute while it is on screen (only the tiny signature file each minute). Android itself still asks you to tap Install.
 - No change to entries, accounts or the data format (14).
