@@ -1777,6 +1777,11 @@ class Handler(BaseHTTPRequestHandler):
    d=self.body()
    with connection() as c:store.reorder_categories(c,d.get('scope'),d.get('ids') or [])
    return self.send(200,{'ok':True})
+  if p=='/api/payables/convert-paid':   # 2.9.2: a saved Paid entry becomes Unpaid (udhaar) or Part payment (payables.convert_paid)
+   data=self.body(40_000)
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE');result=payables.convert_paid(c,q.get('ledger',''),data,self.source())
+   return self.send(200,result)
   if p in ('/api/payables','/api/payables/settle','/api/payables/edit','/api/payables/archive','/api/payables/unlink'):
    data=self.body(40_000)
    with connection() as c:

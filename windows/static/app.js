@@ -1239,6 +1239,9 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
   let lid = item?.ledger_id || ledgerId || (r.view === 'ledger' ? r.id : null) || defaultLedgerId();
   if (!findLedger(lid)) lid = S.ledgers[0].id;
   const edit = !!item;
+  // 2.9.2: a saved plain Paid expense can become Unpaid (udhaar) or Part payment; a part payment can pay the rest
+  const canPay = !K.info.remote && (!edit || (item.direction !== 'adjustment' && !item.pay && !item.plot_acquisition));
+  const partOfBill = edit && !K.info.remote && item.pay === 'partial';
   // An entry that was being typed when the sheet was dismissed (or the app closed) comes back once.
   let draft = !edit && !prefill ? store.get('draft', null) : null;
   if (draft && (!draft.at || Date.now() - draft.at > 7 * 86400e3 || !findLedger(draft.ledger_id))){ store.set('draft', null); draft = null; }
@@ -1258,7 +1261,8 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
       <div class="field c6 m-full" id="exPaidToF"><label for="exPaidTo">Paid to <span class="faint">(optional — person, shop or contractor)</span></label><input class="input" id="exPaidTo" list="exPaidToList" maxlength="150" autocomplete="off" placeholder="e.g. Ali Traders, Mistri Aslam" value="${esc(v.supplier?.name || '')}"><datalist id="exPaidToList"></datalist><div class="hint" id="exPaidToPartyHint" role="status"></div></div>
       <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
         <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
-      ${!edit && !K.info.remote ? `<div class="c6" id="exPaymentField"><span class="lbl">Payment</span><div class="seg full" role="group" aria-label="Payment" id="exPayMode">
+      ${partOfBill ? `<div class="c6 ex-paid-part" id="exPartOfBill"><span class="lbl">Payment</span><div class="hint">Part of a supplier bill: the rest is still owed.</div><button type="button" class="btn sm" id="exPayRest">Pay the rest now</button></div>` : ''}
+      ${canPay ? `<div class="c6" id="exPaymentField"><span class="lbl">Payment</span><div class="seg full" role="group" aria-label="Payment" id="exPayMode">
         <button type="button" data-v="paid" aria-pressed="true">Paid now</button><button type="button" data-v="unpaid" aria-pressed="false">Unpaid (udhaar)</button><button type="button" data-v="partial" aria-pressed="false">Part payment</button></div>
         <div class="hint" id="exPayHint">Paid at the time of purchase. Supplier name is optional.</div>
         <div class="field" id="exPayNowF" hidden><label for="exPayNow">Paying now (Rs)</label><input class="input money" id="exPayNow" inputmode="decimal" placeholder="0"><div class="hint">The rest stays as unpaid balance for this supplier.</div></div>
@@ -1805,6 +1809,22 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
     if (mode === 'paid'){
       ok = await saveExpense(body, edit ? item.id : null, {again});
       uploadId = edit ? item.id : ok;
+    } else if (edit){
+      const party = (body.supplier?.name || '').trim();
+      if (!party){ toast({text: 'Write the supplier name: the unpaid amount is owed to them.', err: true}); btn.disabled = false; busy = false; return; }
+      ok = await saveExpense(body, item.id, {again: false});
+      if (ok){
+        try {
+          await api('payables/convert-paid?ledger=' + encodeURIComponent(body.ledger_id), {method: 'POST', body: JSON.stringify({
+            op_id: crypto.randomUUID().replaceAll('-', ''), expense_id: item.id, mode, party, paid_now: payNow,
+            payment_account_id: body.paid_from || paidFrom?.defaults?.[body.ledger_id] || null})});
+          invalidate(body.ledger_id);
+          toast({text: mode === 'unpaid' ? 'Now unpaid: a supplier bill holds the full amount' : 'Now part paid: the rest is owed to the supplier',
+            sub: 'Payables shows what is still owed. Undo from Change history.'});
+          await refreshView({});
+        } catch (e){ toast({text: e.message, err: true}); ok = false; }
+      }
+      uploadId = mode === 'partial' ? item.id : null;
     } else {
       const result = await saveSupplierPurchase(body, mode, payNow, paidFrom, {again, ops: purchaseOps()});
       ok = result.ok; uploadId = result.expenseId; uploadBill = result.billId || null;
@@ -1827,6 +1847,20 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
       construction?.reset();
     } else closeSheet();
   };
+  F('exPayRest')?.addEventListener('click', async () => {
+    try {
+      const enc = encodeURIComponent(item.ledger_id);
+      const bills = (await api('payables?ledger=' + enc)).items || [];
+      const bill = bills.find(b => (b.settlements || []).some(s => s.expense_id === item.id && !s.unlinked_at));
+      if (!bill || !(bill.outstanding > 0)) throw Error('Nothing is left to pay on this bill.');
+      if (!confirm(`Pay the rest now? ${money(bill.outstanding)} to “${bill.party}”, dated today. A payment entry is added to this register.`)) return;
+      await api('payables/settle?ledger=' + enc, {method: 'POST', body: JSON.stringify({op_id: crypto.randomUUID().replaceAll('-', ''), bill_id: bill.id,
+        payment_account_id: paidFrom?.defaults?.[item.ledger_id] || null, review_duplicates: false,
+        expense: {date: today(), voucher: item.voucher ? 'P-' + item.voucher : 'PAY', description: item.description + ' — payment', amount: bill.outstanding,
+                  category: item.category, subcategory: item.subcategory || '', supplier: item.supplier || {name: bill.party}}})});
+      invalidate(item.ledger_id); closeSheet(); toast({text: 'Paid in full', sub: `${money(bill.outstanding)} · ${bill.party}`}); await refreshView({});
+    } catch (e){ toast({text: e.message, err: true}); }
+  });
   if (F('exPayMode')) F('exPayMode').addEventListener('click', e => {
     const b = e.target.closest('button[data-v]'); if (!b) return;
     setPayMode(b.dataset.v);

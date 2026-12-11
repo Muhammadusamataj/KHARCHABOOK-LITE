@@ -43,7 +43,7 @@ async function run() {
     const note = page.locator('.qp-accounting-note');
     await note.waitFor();
     assert.match(await note.innerText(), /4 categories need a quick check/);
-    assert.match(await note.innerText(), /choose cash or bank for Synthetic Plot 7, Synthetic Home/);
+    assert.match(await note.innerText(), /choose cash or bank for 2 registers: “Synthetic Plot 7”, “Synthetic Home”/);
     await page.screenshot({path: path.join(root, 'overview-reminder-light.png'), animations: 'disabled'});
     await note.getByRole('button', {name: 'Open'}).click();
     await page.getByRole('heading', {name: 'Your money in simple words.'}).waitFor();

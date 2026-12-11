@@ -220,3 +220,9 @@
 .ss-overview { padding:14px 16px; margin-bottom:16px; } .ss-ov-plot { padding:6px 0; }
 .ss-ov-mats { display:flex; flex-wrap:wrap; gap:6px 14px; margin:6px 0; font-size:13.5px; } .ss-ov-mat b { font-weight:700; }
 .ss-foot { margin:6px 2px 20px; }
+/* 2.9.2: with All Tools and the language button the sidebar is taller; on a short window the registers list keeps
+   room for a few registers and the sidebar scrolls instead of hiding them under the footer */
+.sidebar { overflow-y:auto; }
+.sidebar > * { flex-shrink:0; }
+.sidebar > .side-section:not(.side-pages) { flex:1 1 auto; min-height:130px; }
+.sidebar .side-section > .side-registers { min-height:84px; }
