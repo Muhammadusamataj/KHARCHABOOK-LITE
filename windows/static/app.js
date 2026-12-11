@@ -371,6 +371,7 @@ async function viewDashboard(){
     ${K.whatsNewCard ? K.whatsNewCard() : ''}
     ${budgetAlertsPanel(d.budget_alerts || [])}
     ${phoneAttentionPanel(d.phone_attention || [])}
+    <div id="stockOverview"></div>
     <button type="button" class="card qp-weekly-card ${new Date().getDay() === 0 ? 'ready' : ''}" data-go="weekly" id="weeklyCard"><b>${new Date().getDay() === 0 ? 'This week\'s report is ready' : 'Weekly report'}</b><span>Spending, stock used on stages and entries still missing a voucher or category · Monday to Sunday</span>${I.chevR}</button>
     <div class="qp-workspace-grid">
       <section class="card qp-registers-panel" aria-label="Spending by register">
@@ -419,7 +420,7 @@ async function viewDashboard(){
   </div>
   </div>`;
 }
-viewDashboard.after = () => { K.bindWhatsNew && K.bindWhatsNew(); $$('[data-tool-open]').forEach(b => b.onclick = () => K.runTool(b.dataset.toolOpen)); bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); homeAttention(); };
+viewDashboard.after = () => { K.bindWhatsNew && K.bindWhatsNew(); K.stockOverview && K.stockOverview('stockOverview'); $$('[data-tool-open]').forEach(b => b.onclick = () => K.runTool(b.dataset.toolOpen)); bindChart(); bindQuickAdd(); K.bindOnboarding && K.bindOnboarding(); K.mountAskHome && K.mountAskHome(); K.mountTidyLine && K.mountTidyLine('tidyLine'); homeAttention(); };
 // Needs Attention row on Overview: say how many things wait, per register, without slowing the page.
 async function homeAttention(){
   const el = $('#homeAttnText'); if (!el || K.info.remote) return;
@@ -567,7 +568,7 @@ async function viewLedger(r){
   <div class="page-head qp-register-heading">
     <div class="qp-register-identity"><button class="crumb" data-go="registers">${I.chevL} All registers</button><h1 class="title">${esc(l.name)}</h1>${l.address ? `<div class="subtitle">${esc(l.address)}</div>` : ''}</div>
     <div class="actions qp-register-actions">
-      ${plot && !K.info.remote ? '<button class="btn" data-action="saathi" title="Hisaab Saathi">Books Assistant</button>' : ''}
+      ${plot && !K.info.remote ? `<button class="btn" data-go-stock="${esc(S.led.id)}" title="Stock left and each work">Stock</button><button class="btn" data-action="saathi" title="Hisaab Saathi">Books Assistant</button>` : ''}
       <button class="btn" data-action="register-work-menu" aria-haspopup="menu">${plot ? 'Construction' : 'Project'} ${I.chevD}</button>
       <button class="btn hide-m" data-action="register-export-menu" aria-haspopup="menu">${I.down} Export ${I.chevD}</button>
       <button class="btn" data-action="ledger-menu" aria-label="Project tools and more actions">${I.more} Project Tools</button>
@@ -2854,7 +2855,7 @@ document.addEventListener('click', async e => {
       const html = act === 'register-export-menu'
         ? `<div class="menu-head">Export</div>${it(`data-xlsx="${esc(L.id)}"`, I.table, 'Excel', 'E')}${it(`data-pdf="${esc(L.id)}"`, I.pdf, 'PDF', 'P')}`
         : `<div class="menu-head">${plot ? 'Construction' : 'Project'}</div>`
-          + (plot && !K.info.remote ? it('data-action="construction-stock"', '', 'Construction Stock') + it('data-action="construction-rates"', '', 'Rate summary') : '')
+          + (plot && !K.info.remote ? it('data-action="construction-stock"', '', 'Construction Stock') + it('data-action="construction-rates"', '', 'Rate summary') + it(`data-go-stock="${esc(L.id)}"`, '', 'Stock (simple)') : '')
           + (plot ? it('data-action="construction-schedule"', '', 'Construction Schedule') : '')
           + (K.info.remote ? '' : it('data-action="project-picture"', '', plot ? 'Project picture' : 'Money in &amp; left'))
           + it('data-action="supporting-documents"', I.clip, 'Supporting Documents');
@@ -2902,7 +2903,7 @@ function confirmDeleteRegister(L){
     toast({text:'Register deleted', sub: L.name, action: 'Undo', duration: 8000, onAction: async () => { const d = (await api('deleted')).items.find(x => x.entity_id === L.id); if (d){ await api(`history/${d.id}/restore`, {method:'POST'}); await loadLedgers(); refreshStatus(); go('ledger', L.id); } }});
     go('registers', null, true); } catch(e){ toast({text: e.message, err: true}); } };
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-lang-switch]'); if (b) setLanguage(b.dataset.langSwitch); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-lang-switch]'); if (b) setLanguage(b.dataset.langSwitch); const s = e.target.closest('[data-go-stock]'); if (s && !s.closest('#stockOverview')) go('stock', s.dataset.goStock); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches('[role=link][data-ledger]')){ e.preventDefault(); e.target.click(); return; }
   const typing = e.target.closest('input,select,textarea,[contenteditable]');

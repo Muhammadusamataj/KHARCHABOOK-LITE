@@ -27,6 +27,7 @@ K.TOOLS = [
   T('assistant', 'entry', 'Books Assistant', 'Type in Roman Urdu or English, or give a bill photo: it prepares entries and answers questions from your books.', 'plot', L => K.openSaathi(L.id), {local: true}),
   T('ask', 'entry', 'Ask your books', 'Ask a question such as "cement kitna laga" and get the answer from your entries.', 'any', () => K.openAsk && K.openAsk(), {local: true}),
 
+  T('stock-simple', 'plot', 'Stock', 'What came (read from your entries), what each work took, cost, labour and what is left. One page.', 'plot', L => go('stock', L.id), {local: true, isNew: '2.9', report: true, inPage: true}),
   T('stock', 'plot', 'Construction stock', 'Material bought, used on each stage and left on site.', 'plot', L => K.openConstructionStock(L.id), {local: true}),
   T('rates', 'plot', 'Rate summary', 'Cement, steel and other rates: latest, monthly average and supplier comparison.', 'plot', L => K.openConstructionStock(L.id, {focus: 'rates'}), {local: true, isNew: '2.9', report: true}),
   T('schedule', 'plot', 'Construction schedule', 'Stages with start and finish dates.', 'plot', L => K.openConstructionSchedule(L.id)),

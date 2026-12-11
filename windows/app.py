@@ -16,7 +16,7 @@ import saathi,saathi_ai
 import pages
 import privacy,demo
 from contextlib import closing
-import i18n,ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
+import i18n,site_stock,ai_chat,ai_models,store,backup,importer,lan,updates,attachments,assist,receipt_reader,ask,tidy,entry_insight,money,project_file,sync,recovery,kb_schedule,expense_templates,payables,accounting,receivables,credits,cashbank,bankrecon,trialbalance,profitloss,balancesheet,projectreport,journalcorrection,easyaccounting,recurring,estimates,auditlog,inventory,payroll,purchase_groups,integrity
 from ledger_excel import rows,sheet_bytes,filtered_sheet_bytes
 import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
@@ -725,6 +725,8 @@ class Handler(BaseHTTPRequestHandler):
    with connection() as c:return self.send(200,meta(c,q.get('ledger')))
   if p=='/api/ask':   # Ask KharchaBook: a plain question answered from the saved entries (read-only)
    with connection() as c:return self.send(200,ask.answer(c,q.get('q','')))
+  if p=='/api/site-stock':   # 2.9.2 simple stock (site_stock.py): came from entries, used on work, left
+   with connection() as c:return self.send(200,site_stock.state(c,q.get('ledger','')))
   if p=='/entry/print':   # one entry as a printable voucher with its receipt images
    with connection() as c:brand=(store.get_meta(c,'branding',{}) or {}).get('name') or APP_NAME;page=entry_insight.printable(c,q.get('id',''),brand)
    return self.send(200,printable_lang(page),'text/html')
@@ -2071,6 +2073,14 @@ class Handler(BaseHTTPRequestHandler):
     out={'items':st['items'],'revision':st['revision'],'due':ch.get('items',[]),'due_count':ch.get('count',0),'skipped':result}
    return self.send(200,out)
   # --- preferences that travel with the data
+  if p.startswith('/api/site-stock/'):   # 2.9.2 simple stock: used on a piece of work, site counts, unclear entries (site_stock.py)
+   act=p[len('/api/site-stock/'):];d=self.body()
+   fn={'use':site_stock.save_use,'count':site_stock.save_count,'confirm':site_stock.confirm_entry}.get(act)
+   with connection() as c:
+    if act=='use/delete':r=site_stock.delete_use(c,q.get('ledger',''),str(d.get('id') or ''),self.source())
+    elif fn:r=fn(c,q.get('ledger',''),d,self.source())
+    else:raise store.Invalid('Unknown request.')
+   return self.send(200,r)
   if p=='/api/prefs/set':
    with connection() as c:r=store.set_prefs(c,self.body())
    APP_LANG['v']=r.get('language') or 'en'
