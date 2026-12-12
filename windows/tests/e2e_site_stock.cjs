@@ -44,6 +44,23 @@ async function run() {
     assert.match(row, /Cement 126 bag · Crush 1\.5 dumper/);
     assert.match(row, /25,000/);
     await page.screenshot({path: path.join(root, 'stock-page.png'), fullPage: true});
+    // 2.9.4: a delivery saved earlier in Construction Stock is listed, not counted again; the owner can count it
+    const crypto = require('node:crypto');
+    await api('construction-stock?ledger=' + plot, {operation: crypto.randomBytes(16).toString('hex'), kind: 'order', date: '2026-11-20', item: 'Cement', unit: 'bags', quantity: 100, received: 100, cost: 137000});
+    await page.reload(); await page.locator('#ssNotCounted').waitFor();
+    assert.match(await page.locator('.ss-mat').filter({hasText: 'Cement'}).innerText(), /154[\s\S]*left on site/, 'not counted twice');
+    await page.locator('#ssNotCounted summary').click();
+    await page.locator('#ssNotCounted [data-ss-counted]').click();
+    await page.waitForFunction(() => /254/.test(document.querySelector('.ss-mat')?.innerText || ''));
+    await page.locator('details.ss-card summary').filter({hasText: 'Came, from your entries'}).click();
+    await page.locator('[data-ss-counted][data-count="0"]').first().click();
+    await page.locator('#ssNotCounted').waitFor();
+    assert.match(await page.locator('.ss-mat').filter({hasText: 'Cement'}).innerText(), /154[\s\S]*left on site/, "Don't count takes it out again");
+    // a site count of 0 is saved
+    await page.click('#ssCount'); await page.locator('[data-l-item]').last().fill('Crush');
+    await page.locator('[data-l-qty]').last().fill('0'); await page.locator('[data-l-unit]').last().fill('dumper');
+    await page.locator('.sheet .btn.primary').last().click();
+    await page.waitForFunction(() => [...document.querySelectorAll('.ss-mat')].some(m => /Crush[\s\S]*\b0\b[\s\S]*left on site/.test(m.innerText)));
     // Overview: left on site at a glance
     await page.goto(base + '/'); await page.locator('.ss-overview').waitFor();
     assert.match(await page.locator('.ss-overview').innerText(), /Cement 154 bag/);

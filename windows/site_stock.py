@@ -145,7 +145,7 @@ def _formal(c, lid):
         if kind == 'receive' and not m.get('mix_id'):
             order = next((o for o in st.get('orders', []) if o['id'] == m.get('order_id')), None)
             if not (order and order.get('expense_id')) and not m.get('expense_id'):
-                came.append({'date': m['date'], 'item': name, 'unit': base, 'qty': q, 'source': 'stock record', 'cost': m.get('cost')})
+                came.append({'id': 'cs:' + m['id'], 'date': m['date'], 'item': name, 'unit': base, 'qty': q, 'source': 'stock record', 'cost': m.get('cost')})
         elif kind == 'issue' and q > 0:
             used.append({'id': 'cs:' + m['id'], 'date': m['date'], 'work': m.get('substage') or m.get('stage') or 'Stage',
                          'stage': m.get('stage') or '', 'lines': [{'item': name, 'unit': base, 'qty': q}], 'labour': 0, 'source': 'stock record'})
@@ -187,8 +187,20 @@ def state(c, lid):
         if not got['sure'] and fixed is None:
             check.append({**row, 'qty': _fmt(row['qty'])})
         came.append(row)
+    # 2.9.4 (owner): what came is read from the entries only. An older Construction Stock delivery is listed but not
+    # counted, unless the owner counts it (keep), so nothing counts twice. Older stage uses and counts still count and
+    # can be turned off or edited on the Stock page.
+    ignore, keep = set(book.get('ignore', [])), set(book.get('keep', []))
+    not_counted = []
     for r in f_came:
-        came.append({**r, 'expense_id': None, 'description': 'Earlier stock record', 'amount': int(r.get('cost') or 0), 'why': ['stock_record']})
+        row = {**r, 'expense_id': None, 'description': 'Earlier stock record', 'amount': int(r.get('cost') or 0), 'why': ['stock_record']}
+        if r['id'] in keep and r['id'] not in ignore:
+            came.append(row)
+        else:
+            not_counted.append({**row, 'qty': _fmt(row['qty'])})
+    off = [u for u in f_used if u['id'] in ignore]
+    f_used = [u for u in f_used if u['id'] not in ignore]
+    f_counts = [k for k in f_counts if k['id'] not in ignore]
     uses = sorted([*book.get('uses', []), *f_used], key=lambda u: (u['date'], u.get('created_at', '')))
     counts = sorted([*book.get('counts', []), *f_counts], key=lambda x: x['date'])
     # materials
@@ -253,7 +265,8 @@ def state(c, lid):
     known_works = sorted({w['work'] for w in work_rows} | {s for subs in _stages().values() for s in subs}, key=str.casefold)
     return {'ledger': {'id': L['id'], 'name': L['name']}, 'materials': materials, 'works': work_rows,
             'uses': [{**u, 'lines': [{**l, 'qty': _fmt(l['qty'])} for l in u['lines']]} for u in uses],
-            'counts': [{**k, 'qty': _fmt(k['qty'])} for k in counts], 'check': check,
+            'counts': [{**k, 'qty': _fmt(k['qty'])} for k in counts], 'check': check, 'not_counted': not_counted,
+            'uses_off': [{**u, 'lines': [{**l, 'qty': _fmt(l['qty'])} for l in u['lines']]} for u in off],
             'came': [{**r, 'qty': _fmt(r['qty'])} for r in came], 'known_works': known_works,
             'items': sorted({m['item'] for m in materials} | {m[0] for m in MATERIALS}, key=str.casefold),
             'units': {name: [base, *[u for u in units if u != base]] for name, _, base, units in MATERIALS}}
@@ -267,15 +280,23 @@ def _stages():
         return {}
 
 
-def _lines(raw):
+def _lines(raw, allow_zero=False):
     if not isinstance(raw, list) or not raw or len(raw) > MAX_LINES:
         raise store.Invalid('Add at least one line.')
     out = []
     for line in raw:
         item = str((line or {}).get('item') or '').strip()[:60]
         unit = str((line or {}).get('unit') or '').strip()[:20]
-        q = _d((line or {}).get('qty'))
-        if not item or q <= 0 or q > Decimal('100000000'):
+        given = str((line or {}).get('qty') if (line or {}).get('qty') is not None else '').strip()
+        try:
+            q = Decimal(given.replace(',', '')) if given else Decimal(-1)
+        except Exception:
+            q = Decimal(-1)
+        if not q.is_finite():
+            q = Decimal(-1)
+        if not item or q < 0 or (q == 0 and not allow_zero) or q > Decimal('100000000'):
+            if allow_zero:
+                raise store.Invalid('Enter the material and what is there now (0 if nothing is left).')
             raise store.Invalid('Enter the material and a quantity above zero on every line.')
         out.append({'item': item, 'unit': unit, 'qty': _fmt(q)})
     return out
@@ -307,6 +328,9 @@ def save_use(c, lid, data, source='desktop'):
         if len(uses) >= MAX_USES:
             raise store.Invalid('Too many stock records in this register.')
         uses.append(row)
+    old = str(data.get('replaces') or '')
+    if old.startswith('cs:') and old not in book.setdefault('ignore', []):
+        book['ignore'].append(old)                       # an edited older record: the new one counts instead
     store.set_meta(c, KEY, raw)
     summary = f"Used on {work}: " + ', '.join(f"{l['item']} {l['qty']} {l['unit']}".strip() for l in row['lines'])
     store.hist(c, 'edit' if before else 'add', 'site_stock', row['id'], lid, summary, before=before, after=row, source=source)
@@ -324,11 +348,33 @@ def delete_use(c, lid, use_id, source='desktop'):
     return state(c, lid)
 
 
+def set_counted(c, lid, data, source='desktop'):
+    """2.9.4: count or stop counting one older Construction Stock record (delivery 'cs:...', stage use or count) on
+    the Stock page. The older record itself is never changed; undo from Change history."""
+    _plot(c, lid)
+    rid = str(data.get('id') or '')
+    if not rid.startswith('cs:') or len(rid) > 80:
+        raise store.Invalid('Only an earlier stock record can be turned off here.')
+    raw = _book(c); book = raw.setdefault(lid, {})
+    before = {'ignore': list(book.get('ignore', [])), 'keep': list(book.get('keep', []))}
+    ign, keep = book.setdefault('ignore', []), book.setdefault('keep', [])
+    if data.get('count'):
+        if rid in ign: ign.remove(rid)
+        if rid not in keep: keep.append(rid)
+    else:
+        if rid not in ign: ign.append(rid)
+        if rid in keep: keep.remove(rid)
+    store.set_meta(c, KEY, raw)
+    store.hist(c, 'edit', 'site_stock', rid, lid, ('Stock: earlier record counted' if data.get('count') else 'Stock: earlier record not counted'),
+               before=before, after={'ignore': list(ign), 'keep': list(keep)}, source=source)
+    return state(c, lid)
+
+
 def save_count(c, lid, data, source='desktop'):
     """A site count: what is really there on that date. Left follows the count from then on."""
     _plot(c, lid)
     raw = _book(c); book = raw.setdefault(lid, {}); counts = book.setdefault('counts', [])
-    line = _lines([data])[0]
+    line = _lines([data], allow_zero=True)[0]   # 2.9.4: a count of 0 (nothing left) is a real count
     row = {'id': uuid.uuid4().hex, 'date': _date(data.get('date')), **line, 'note': str(data.get('note') or '')[:300]}
     counts.append(row); store.set_meta(c, KEY, raw)
     store.hist(c, 'add', 'site_stock', row['id'], lid, f"Site count: {line['item']} {line['qty']} {line['unit']}".strip(), after=row, source=source)
@@ -373,6 +419,10 @@ def merge(cur, inc, lmap, expense_map=None, batch=None, source='restore'):
             for r in book.get(key, []) or []:
                 if isinstance(r, dict) and r.get('id') and r['id'] not in have:
                     target.setdefault(key, []).append(r); added += 1
+        for key in ('ignore', 'keep'):
+            for rid in book.get(key, []) or []:
+                if isinstance(rid, str) and rid not in target.get(key, []):
+                    target.setdefault(key, []).append(rid); added += 1
         for eid, v in (book.get('confirm') or {}).items():
             here = (expense_map or {}).get(eid, eid)
             if store.get_expense(cur, here) and here not in target.get('confirm', {}):
