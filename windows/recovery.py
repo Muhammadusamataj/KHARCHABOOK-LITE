@@ -58,15 +58,17 @@ def check_identity(db,identity):
    actual=c.execute(f'SELECT {",".join(cols)} FROM {table} ORDER BY id').fetchall()
    if actual!=expected:raise backup.BackupError(f'Upgrade verification found changes to {table}. The pre-upgrade backup was preserved.')
 
-def preflight(db,folder,version,reason,attachment_root):
- """A complete, read-back verified recovery file before Setup, migration, or restore."""
+def preflight(db,folder,version,reason,attachment_root,allow_missing_attachments=False):
+ """A complete, read-back verified recovery file before Setup, migration, or restore.
+ allow_missing_attachments (2.9.3, updates only): receipt files that are already missing from the books do
+ not stop an update, which never touches receipts; the backup holds everything that exists."""
  if not db.is_file():raise backup.BackupError(f'The existing database could not be located: {db}')
  folder.mkdir(parents=True,exist_ok=True)
  path=backup.unique(folder/f'Before {reason} {store.stamp()}.kbackup')
- backup.make_backup(db,path,version,'before '+reason,attachment_root)
+ backup.make_backup(db,path,version,'before '+reason,attachment_root,skip_missing=allow_missing_attachments)
  with tempfile.TemporaryDirectory(prefix='kb-verify-',dir=folder) as scratch:
-  _,info=backup.inspect(path,scratch,version)
-  if info.get('attachments_without_files'):
+  _,info=backup.inspect(path,scratch,version,allow_missing=allow_missing_attachments)
+  if info.get('attachments_without_files') and not allow_missing_attachments:
    raise backup.BackupError('The recovery point could not be verified: attachment files are missing.')
  return str(path)
 

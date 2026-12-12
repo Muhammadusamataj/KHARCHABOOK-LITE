@@ -216,7 +216,7 @@ class BackgroundUpdater(unittest.TestCase):
         self.feed = self.e.home / 'feed'; self.feed.mkdir()
         self.exe = b'MZ' + os.urandom(4000)
         (self.feed / 'KharchaBook-Lite-Setup-99.0.0.exe').write_bytes(self.exe)
-        app.update_settings(lambda s: s.update(updates={'source': 'folder', 'folder': str(self.feed), 'last_sequence': 0}))
+        app.update_settings(lambda s: s.update(updates={'source': 'folder', 'folder': str(self.feed), 'last_sequence': 0, 'check_interval': 86400}))   # H8 is about the daily choice
         self.calls = {'check': 0, 'download': 0}
         real_check, real_dl = app.check_updates, app.download_update
         self.clock = None

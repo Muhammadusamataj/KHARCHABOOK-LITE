@@ -168,6 +168,7 @@ viewPages.after = r => {
   }
   const ed = $('.mp-editor');
   if (ed) ed.onchange = async e => {
+    if (!draft) return;
     if (e.target.id === 'mpPeriod') $('.mp-dates').hidden = e.target.value !== 'custom';
     if (e.target.id === 'mpPeriod' && e.target.value === 'custom' && !$('#mpFrom').value && !$('#mpTo').value) return;
     await recompute(readEditor(draft.spec));
@@ -197,7 +198,7 @@ async function action(what){
   try {
     if (what === 'save'){
       const r = await api('pages/save', POST({spec: draft.spec}));
-      saved = r.pages; draft = null;
+      saved = r.pages; draft = {...draft, id: r.id, dirty: false};   // 2.9.3: the open editor keeps working while the saved page opens
       toast({text: 'Saved to My Pages', sub: 'It opens from the sidebar and works itself out from the books each time.'});
       K.go('pages', r.id);
     } else if (what === 'update'){

@@ -234,7 +234,7 @@ window.addEventListener('popstate', () => {
   flushDeletes(); render();
 });
 
-const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['tools','All Tools',I.tools,'4'],['accounting','Accounts',I.layers,''],['attention','Needs Attention',I.alert,''],['report','Reports',I.doc,'3']];
+const NAV = [['dashboard','Overview',I.overview,'1'],['registers','Registers',I.book,'2'],['tools','All Tools',I.tools,'4'],['report','Reports',I.doc,'3']];   // 2.9.3 (owner): Accounts and Needs Attention live in All Tools
 function paintNav(){
   const r = route(); const cur = r.view === 'ledger' ? 'registers' : r.view;
   $('#sideNav').innerHTML = NAV.map(([k,t,ic,key]) => `<button class="side-item ${cur === k ? 'active' : ''}" data-go="${k}" ${cur === k ? 'aria-current="page"' : ''}>${ic}<span>${t}</span>${key ? `<span class="kbd">${key}</span>` : ''} </button>`).join('');
@@ -3026,7 +3026,7 @@ async function boot(){
     api('updates/ack', {method:'POST'}).catch(() => {}); }
   if (K.info.update && K.info.update.state === 'available') toast({text: `Update available: ${K.info.update.version}`, action: 'View', onAction: () => { history.pushState({}, '', '?view=settings&section=updates'); render(); }, duration: 8000});
   updateReadyNotice();
-  setInterval(async () => { if (!K.info.remote){ await refreshStatus(); updateReadyNotice(); } }, 10 * 60 * 1000);
+  setInterval(async () => { if (!K.info.remote){ await refreshStatus(); updateReadyNotice(); } }, 60 * 1000);   // 2.9.3: updates are checked every minute
   let autoInstallTried = null;
   setInterval(async () => {   // opt-in auto install: only while no entry/form sheet is open
     const u = K.info.update;

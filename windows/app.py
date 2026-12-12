@@ -22,7 +22,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='Diwan-e-Hisaab'
-VERSION='2.9.2'
+VERSION='2.9.3'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -243,8 +243,21 @@ import atexit;atexit.register(CHAT.engine.stop)
 OFFICIAL_UPDATES='https://github.com/Muhammadusamataj/KHARCHABOOK-LITE-UPDATES'
 def update_cfg():
  start={'source':'folder','url':''} if os.environ.get('KHARCHABOOK_HOME') else {'source':'https','url':OFFICIAL_UPDATES}
- u={**start,'folder':None,'channel':'stable','auto_check':True,'auto_download':True,'check_interval':86400,'install_mode':'prompt','last_sequence':0,**(load_settings().get('updates') or {})}
+ u={**start,'folder':None,'channel':'stable','auto_check':True,'auto_download':True,'check_interval':60,'install_mode':'auto','last_sequence':0,**(load_settings().get('updates') or {})}
  return u
+
+def migrate_update_defaults():
+ """2.9.3, once: updates are checked every minute and installed by themselves (owner decision). A copy that
+ saved the older choices (ask before installing, check once a day) moves to the new ones once; after
+ that the owner's own choice in Software Updates is kept."""
+ def fn(s):
+  if s.get('update_defaults')==2:return
+  u=s.setdefault('updates',{})
+  if u.get('install_mode','prompt')=='prompt':u['install_mode']='auto'
+  if int(u.get('check_interval') or 86400) in(1800,3600,86400):u['check_interval']=60
+  s['update_defaults']=2
+ try:update_settings(fn)
+ except Exception as e:log(f'update defaults: {e!r}')
 
 def setup():
  """Open/upgrade the database. Never inserts demo data; on failure enter recovery mode."""
@@ -467,9 +480,9 @@ def pending(tok,kind):
  if not p or p['kind']!=kind or time.time()-p['t']>3600:raise store.Invalid('This file is no longer loaded. Please choose it again.')
  return p
 
-def safety_backup(reason):
+def safety_backup(reason,allow_missing_attachments=False):
  flush_change_recovery()
- return recovery.preflight(DB,SAFETY,VERSION,reason,ATTACH)
+ return recovery.preflight(DB,SAFETY,VERSION,reason,ATTACH,allow_missing_attachments)
 
 def inspect_backup_file(path,name,password=None):
  d=Path(tempfile.mkdtemp(dir=WORK))
@@ -661,6 +674,7 @@ class Handler(BaseHTTPRequestHandler):
   if not self.gate(p):return
   if self.safe_mode_block(p):return
   construction_stock.forget_known()   # each request learns its own plot's old stock mismatches
+  if not self.remote and p.startswith('/api/'):UI_SEEN[0]=time.time()
   i18n.set_language('en' if self.remote or SAFE_MODE or p=='/' or p.startswith('/static/') else app_language())   # PDFs: /export.pdf, /api/...
   try:
    fn=getattr(self,f'{method}_routes')
@@ -2309,14 +2323,7 @@ class Handler(BaseHTTPRequestHandler):
   if not (FROZEN and os.name=='nt'):raise store.Invalid('Updates can only be installed in the installed Windows app.')
   try:script,env=updates.write_update_script(staged,INSTALL_DIR,UPDATE_RESULT,rel['version'])
   except updates.UpdateError as e:raise store.Invalid(str(e))
-  safety=safety_backup(f"update to {rel['version']}")      # verified pre-update backup
-  UPDATE_PENDING.write_text(json.dumps({'from':VERSION,'to':rel['version'],'at':store.now(),'safety':safety}))
-  UPDATE_RESULT.unlink(missing_ok=True)
-  log(f"installing update {rel['version']} (safety copy {safety})")
-  self.send(200,{'ok':True,'version':rel['version']})
-  stop_lan()
-  subprocess.Popen(updates.helper_command(script),env=env,creationflags=0x08000000|0x00000008,close_fds=True)
-  threading.Timer(0.6,lambda:(shutdown_quick(),os._exit(0))).start()
+  self.send(200,start_install(script=script,env=env))
 
  def rollback(self):
   flush_change_recovery()
@@ -2431,7 +2438,7 @@ class Handler(BaseHTTPRequestHandler):
    if 'check_interval' in d:
     try:iv=int(d['check_interval'])
     except Exception:raise store.Invalid('Unknown check interval.')
-    if iv not in(1800,3600,86400):raise store.Invalid('Unknown check interval.')
+    if iv not in(60,3600,86400):raise store.Invalid('Unknown check interval.')
     cfg['check_interval']=iv
    if 'install_mode' in d:
     mode=d['install_mode']
@@ -2770,6 +2777,7 @@ def check_updates(manual=False):
   prov=updates.make_provider(cfg)
   data,sig=prov.manifest()
   man=updates.verify_manifest(data,sig)
+  UPD['last_sig']=sig
   rel=updates.select_release(man,cfg['channel'],VERSION,store.SCHEMA_VERSION,cfg.get('last_sequence',0))
   update_settings(lambda s:s.setdefault('updates',{}).update(last_sequence=max(int(cfg.get('last_sequence') or 0),man['sequence']),last_check=store.now()))
   UPD.update(state='available' if rel else 'uptodate',release=rel,checked_at=store.now(),progress=0,staged=None,download_tries=0)
@@ -2790,31 +2798,76 @@ def download_update():
   def prog(done,total):UPD['progress']=int(done*100/(total or rel['size'] or 1))
   path=updates.stage(prov,rel,UPDATES_DIR,prog)
   UPD.update(state='ready',staged=str(path),progress=100,failed_release=None,download_tries=0)
- except updates.UpdateError as e:UPD.update(state='error',error=str(e),download_failed=True,failed_release=release_key(rel),download_tries=tries)
- except Exception as e:UPD.update(state='error',error='Download failed: '+str(e)[:120],download_failed=True,failed_release=release_key(rel),download_tries=tries);log(f'update download: {e!r}')
+ except updates.UpdateError as e:UPD.update(state='error',error=str(e),download_failed=True,failed_release=release_key(rel),download_tries=tries,failed_at=time.time())
+ except Exception as e:UPD.update(state='error',error='Download failed: '+str(e)[:120],download_failed=True,failed_release=release_key(rel),download_tries=tries,failed_at=time.time());log(f'update download: {e!r}')
 
-def auto_update_step(now=None):
- """One pass of the background updater: check once a day, then (2.7.20) download a found update so it is
- ready to install. Never installs. H8: a failed download never stops the daily check (a fixed release is
- found there), and the same release is retried at most DOWNLOAD_TRIES times (hourly) until the next check."""
+INSTALL_LOCK=threading.Lock()
+def start_install(script=None,env=None,background=False):
+ """Back up, then hand over to the update helper and close. background: started by the updater with no
+ window open; the new version opens again in the tray, as it was."""
+ if not INSTALL_LOCK.acquire(blocking=False):return {'ok':False}
+ rel=UPD['release']
+ if background:
+  staged=Path(UPD['staged'] or '')
+  if not staged.exists() or updates.sha256_file(staged)!=rel['sha256']:
+   UPD.update(state='error',error='The downloaded installer changed, so it was discarded.');staged.unlink(missing_ok=True);INSTALL_LOCK.release();return {'ok':False}
+  try:script,env=updates.write_update_script(staged,INSTALL_DIR,UPDATE_RESULT,rel['version'],tray=True)
+  except updates.UpdateError as e:
+   UPD.update(state='error',error=str(e));INSTALL_LOCK.release();return {'ok':False}
+ try:safety=safety_backup(f"update to {rel['version']}",allow_missing_attachments=True)      # verified pre-update backup
+ except Exception as e:
+  log(f"update {rel['version']} not installed: the backup before it failed ({str(e)[:200]})");INSTALL_LOCK.release()
+  if background:
+   UPD.update(state='error',error='The backup before the update failed: '+str(e)[:160]);return {'ok':False}
+  raise store.Invalid('The backup before the update failed, so nothing was installed: '+str(e)[:200])
+ UPDATE_PENDING.write_text(json.dumps({'from':VERSION,'to':rel['version'],'at':store.now(),'safety':safety}))
+ UPDATE_RESULT.unlink(missing_ok=True)
+ log(f"installing update {rel['version']}{' in the background' if background else ''} (safety copy {safety})")
+ def go():
+  stop_lan()
+  subprocess.Popen(updates.helper_command(script),env=env,creationflags=0x08000000|0x00000008,close_fds=True)
+  shutdown_quick();os._exit(0)
+ threading.Timer(0.6,go).start()
+ return {'ok':True,'version':rel['version']}
+
+UI_SEEN=[0.0]   # when this PC's own window last asked for anything (the tray app may run with no window open)
+FULL_CHECK=6*3600
+
+def auto_update_step(now=None,first=False):
+ """One pass of the background updater (2.9.3: every minute, and 15 s after the app starts).
+ Every minute only the small signature file (under 100 bytes) is read; the update list is fetched again
+ when it changed, at start, and at least every 6 hours. A found update is downloaded and verified; with
+ 'install automatically' it is installed here when no window of this PC is open (the app lives in the
+ tray), otherwise the open window installs it once no entry form is open. Data is backed up first."""
  cfg=update_cfg();now=now or datetime.datetime.now()
  if not cfg.get('auto_check',True):return
  try:
   last=datetime.datetime.fromisoformat(cfg.get('last_check')) if cfg.get('last_check') else None
  except Exception:last=None
- if UPD['state'] in('idle','uptodate','error') and (not last or (now-last).total_seconds()>int(cfg.get('check_interval') or 86400)):
-  check_updates()
+ if UPD['state'] in('idle','uptodate','error'):
+  interval=int(cfg.get('check_interval') or 60)
+  age=(now-last).total_seconds() if last else None
+  if first or age is None or age>(FULL_CHECK if interval<=60 else interval):
+   check_updates()
+  elif interval<=60:
+   try:sig=updates.make_provider(cfg).signature()
+   except Exception:sig=None
+   if sig and sig!=UPD.get('last_sig'):check_updates()
  rel=UPD.get('release')
- retry=UPD['state']=='error' and UPD.get('download_failed') and (UPD.get('failed_release')!=release_key(rel) or int(UPD.get('download_tries') or 0)<DOWNLOAD_TRIES)
+ retry=UPD['state']=='error' and UPD.get('download_failed') and now.timestamp()-float(UPD.get('failed_at') or 0)>600 and (UPD.get('failed_release')!=release_key(rel) or int(UPD.get('download_tries') or 0)<DOWNLOAD_TRIES)
  if cfg.get('auto_download',True) and rel and (UPD['state']=='available' or retry):
   download_update()
+ if cfg.get('install_mode')=='auto' and UPD['state']=='ready' and FROZEN and os.name=='nt' and time.time()-UI_SEEN[0]>180:
+  start_install(background=True)
 
 def update_loop(stop):
- stop.wait(60)
+ stop.wait(15)
+ first=True
  while not stop.is_set():
-  try:auto_update_step()
+  try:auto_update_step(first=first)
   except Exception as e:log(f'auto update: {e!r}')
-  stop.wait(3600)
+  first=False
+  stop.wait(60)
 
 def relay_loop(stop):
  from relay_transport import RelayTransport
@@ -2978,6 +3031,7 @@ def main(argv):
  log(f'start v{VERSION} port={port} frozen={FROZEN} safe_mode={bool(SAFE_MODE)}')
  if not SAFE_MODE and not DEMO:BACKUP.start()
  if not DEMO:
+  migrate_update_defaults()
   threading.Thread(target=update_loop,args=(STOP,),daemon=True,name='updates').start()
   threading.Thread(target=network_watch,args=(STOP,),daemon=True,name='netwatch').start()
  # Relay development is suspended for this release.

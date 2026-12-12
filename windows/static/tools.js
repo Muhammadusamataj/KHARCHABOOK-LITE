@@ -46,6 +46,7 @@ K.TOOLS = [
   T('bills', 'reports', 'Print bills (PDF)', 'All bill photos of a period in voucher order, ready to print.', 'register', L => { S.rep = {...(S.rep || {}), book: 'bills'}; go('report', L.id); }, {local: true, report: true}),
   T('receipts-zip', 'reports', 'Export receipts (ZIP)', 'Every receipt file of the register in one ZIP.', 'register', L => K.exportReceipts(L.id), {report: true}),
 
+  T('accounting', 'accounts', 'Accounts overview', 'Cash, bank, payables and receivables of all registers on one page.', 'any', () => go('accounting')),
   T('payables', 'accounts', 'Payables', 'What you owe to suppliers and contractors.', 'register', L => K.openPayables(L.id), {local: true, report: true}),
   T('receivables', 'accounts', 'Receivables', 'What others owe you.', 'register', L => K.openReceivables(L.id), {local: true, report: true}),
   T('credits', 'accounts', 'Credit notes', 'Returns and credits from suppliers.', 'register', L => K.openCredits(L.id), {local: true}),

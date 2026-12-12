@@ -21,6 +21,8 @@ async function run() {
     const page = await (await browser.newContext({viewport: {width: 1366, height: 800}, reducedMotion: 'reduce'})).newPage();
     page.setDefaultTimeout(20000);
     const errors = []; page.on('pageerror', x => errors.push(String(x)));
+    // 2.9.3: a screen that asks the server for a wrong address ("Not found") fails here too
+    page.on('response', r => { if (r.status() === 404 && r.url().includes('/api/')) errors.push('404 ' + r.url()); });
     page.on('dialog', d => d.dismiss());
 
     // Overview: "New in this update" card and quiet lines

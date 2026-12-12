@@ -20,9 +20,9 @@ async function run() {
     const dl = page.getByRole('switch', {name: 'Download automatically'}), check = page.getByRole('switch', {name: 'Check automatically'});
     await dl.waitFor();
     assert.equal(await dl.getAttribute('aria-checked'), 'true', 'on by default');
-    assert.equal(await page.locator('#upInterval').inputValue(), '86400', 'daily default');
-    assert.equal(await page.locator('#upMode button[data-v="prompt"]').getAttribute('aria-pressed'), 'true', 'ask by default');
-    assert.match(await page.locator('#app, body').first().innerText(), /Installing still waits for you/);
+    assert.equal(await page.locator('#upInterval').inputValue(), '60', 'every minute by default (owner decision 2026-12-11)');
+    assert.equal(await page.locator('#upMode button[data-v="auto"]').getAttribute('aria-pressed'), 'true', 'auto install by default');
+    assert.match(await page.locator('#app, body').first().innerText(), /then installed by itself/);
     await page.screenshot({path: path.join(root, 'updates-auto-download-light-1280.png'), animations: 'disabled'});
     await dl.click();
     await page.waitForFunction(() => document.querySelector('#upAutoDl')?.getAttribute('aria-checked') === 'false');
@@ -35,18 +35,19 @@ async function run() {
     assert.equal((await api('updates')).config.auto_check, false);
     await page.getByRole('switch', {name: 'Check automatically'}).click();
     await page.waitForFunction(() => document.querySelector('#upAutoDl')?.disabled === false);
-    await page.locator('#upInterval').selectOption('1800');
-    await page.waitForFunction(() => document.querySelector('#upInterval')?.value === '1800');
-    assert.equal((await api('updates')).config.check_interval, 1800);
-    await page.locator('#upMode button[data-v="auto"]').click();
-    await page.waitForFunction(() => document.querySelector('#upMode button[data-v="auto"]')?.getAttribute('aria-pressed') === 'true');
-    assert.equal((await api('updates')).config.install_mode, 'auto');
+    await page.locator('#upInterval').selectOption('3600');
+    await page.waitForFunction(() => document.querySelector('#upInterval')?.value === '3600');
+    assert.equal((await api('updates')).config.check_interval, 3600);
+    await page.locator('#upMode button[data-v="prompt"]').click();
+    await page.waitForFunction(() => document.querySelector('#upMode button[data-v="prompt"]')?.getAttribute('aria-pressed') === 'true');
+    assert.equal((await api('updates')).config.install_mode, 'prompt');
+    assert.match(await page.locator('body').innerText(), /Installing still waits for you/);
     await page.locator('#upMode button[data-v="off"]').click();
     await page.waitForFunction(() => document.querySelector('#upMode button[data-v="off"]')?.getAttribute('aria-pressed') === 'true');
     assert.equal((await api('updates')).config.install_mode, 'off');
     await page.screenshot({path: path.join(root, 'updates-interval-mode-light-1280.png'), animations: 'disabled'});
     assert.deepEqual(errors, []);
-    console.log('PASS Download automatically, check interval (daily default, 30 min) and install mode (ask/auto/off)');
+    console.log('PASS Download automatically, check interval (every minute default, hourly) and install mode (auto default, ask, off)');
   } finally { await browser.close(); }
 }
 run().then(() => console.log('PASS auto update settings'), x => { console.error(x); process.exit(1); });
