@@ -80,6 +80,34 @@ class SiteStock(unittest.TestCase):
             s = other.get('/api/site-stock?ledger=' + lid)[1]
             self.assertEqual([w['work'] for w in s['works']], ['Raft'], mode)
 
+    def test_earlier_stock_records_never_count_twice_and_can_be_changed(self):
+        import uuid
+        route = '/api/construction-stock?ledger=' + self.lid
+        st, r, _ = self.e.post(route, {'operation': uuid.uuid4().hex, 'kind': 'order', 'date': '2026-12-09', 'item': 'Cement', 'unit': 'bags',
+                                       'quantity': 150, 'received': 150, 'cost': 205500}); self.assertEqual(st, 200, r)
+        issue = {'item': 'Cement', 'unit': 'bags', 'kind': 'issue', 'date': '2026-12-10', 'quantity': 20, 'stage': 'Foundation', 'substage': 'Raft'}
+        prev = self.e.post(route.replace('?', '/preview?'), issue)[1]
+        st, r, _ = self.e.post(route, {**issue, 'operation': uuid.uuid4().hex, 'confirmed_parts': prev['parts']}); self.assertEqual(st, 200, r)
+        s = self.e.get(self.q)[1]
+        self.assertEqual(self.cement(s)['came'], '630', 'the delivery saved in Construction Stock is not added to the entries again')
+        self.assertEqual(len(s['not_counted']), 1); old = s['not_counted'][0]
+        self.assertEqual(self.cement(s)['used'], '20', 'the earlier stage use still counts')
+        s = self.post('counted', {'id': old['id'], 'count': True}); self.assertEqual(self.cement(s)['came'], '780', 'counted only when the owner says so')
+        s = self.post('counted', {'id': old['id'], 'count': False}); self.assertEqual(self.cement(s)['came'], '630')
+        use = next(u for u in s['uses'] if u.get('source'))
+        s = self.post('use', {'replaces': use['id'], 'work': 'Raft', 'date': '2026-12-10', 'lines': [{'item': 'Cement', 'qty': 26, 'unit': 'bags'}]})
+        self.assertEqual(self.cement(s)['used'], '26', 'the edited record counts instead of the earlier one')
+        self.assertEqual([u['id'] for u in s['uses_off']], [use['id']])
+        s = self.post('counted', {'id': use['id'], 'count': True}); self.assertEqual(self.cement(s)['used'], '46', 'and the earlier one can be counted again')
+        self.post('counted', {'id': 'not-an-earlier-record', 'count': False}, status=400)
+
+    def test_a_site_count_of_zero_is_saved(self):
+        s = self.post('count', {'item': 'Cement', 'qty': '0', 'unit': 'bags', 'date': '2026-12-11'})
+        self.assertEqual(self.cement(s)['left'], '0', 'nothing left on site')
+        self.post('count', {'item': 'Cement', 'qty': '', 'unit': 'bags', 'date': '2026-12-11'}, status=400)
+        self.post('count', {'item': 'Cement', 'qty': 'abc', 'unit': 'bags', 'date': '2026-12-11'}, status=400)
+        self.post('use', {'work': 'X', 'date': '2026-12-11', 'lines': [{'item': 'Cement', 'qty': 0}]}, status=400)
+
     def test_general_register_is_refused(self):
         hid = self.e.post('/api/ledgers', {'name': 'Zq Home', 'type': 'general', 'opening': 0})[1]['id']
         self.assertEqual(self.e.get('/api/site-stock?ledger=' + hid)[0], 400)

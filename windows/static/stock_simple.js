@@ -41,15 +41,22 @@ async function viewStock(r){
         : '<p class="empty">Nothing recorded yet. Press Used on work when material goes into a piece of work.</p>'}
     </section>
     <details class="card ss-card"><summary><b>Came, from your entries</b> <span class="faint">(${d.came.length})</span></summary>
-      <table class="ss-table"><thead><tr><th>Date</th><th>Entry</th><th>Read as</th><th class="num">Amount</th></tr></thead><tbody>
-      ${d.came.map(c => `<tr><td>${esc(fdate(c.date))}</td><td translate="no">${esc(c.description)}</td><td translate="no">${esc(c.item)} ${n(c.qty)} ${esc(c.unit)}</td><td class="num">${c.amount ? money(c.amount) : '—'}</td></tr>`).join('')}
+      <table class="ss-table"><thead><tr><th>Date</th><th>Entry</th><th>Read as</th><th class="num">Amount</th><th></th></tr></thead><tbody>
+      ${d.came.map((c, i) => `<tr><td>${esc(fdate(c.date))}</td><td translate="no">${esc(c.description)}</td><td translate="no">${esc(c.item)} ${n(c.qty)} ${esc(c.unit)}</td><td class="num">${c.amount ? money(c.amount) : '—'}</td>
+        <td class="num">${c.expense_id ? `<button class="btn plain sm" data-ss-change="${i}">Change</button>` : `<button class="btn plain sm" data-ss-counted="${esc(c.id)}" data-count="0">Don't count</button>`}</td></tr>`).join('')}
       </tbody></table></details>
+    ${(d.not_counted || []).length ? `<details class="card ss-card" id="ssNotCounted"><summary><b>Earlier stock records, not counted</b> <span class="faint">(${d.not_counted.length})</span></summary>
+      <p class="hint">What came is read from your entries, so deliveries saved earlier in Construction Stock are not counted again. Count one only if it has no entry.</p>
+      <table class="ss-table"><tbody>${d.not_counted.map(c => `<tr><td>${esc(fdate(c.date))}</td><td translate="no">${esc(c.item)} ${n(c.qty)} ${esc(c.unit)}</td><td class="num">${c.amount ? money(c.amount) : '—'}</td>
+        <td class="num"><button class="btn plain sm" data-ss-counted="${esc(c.id)}" data-count="1">Count it too</button></td></tr>`).join('')}</tbody></table></details>` : ''}
+    ${(d.uses_off || []).length ? `<details class="card ss-card" id="ssUsesOff"><summary><b>Earlier uses you removed</b> <span class="faint">(${d.uses_off.length})</span></summary>
+      <ul class="ss-uses">${d.uses_off.map(u => `<li><b>${esc(fdate(u.date))}</b> <span translate="no">${esc(u.work)}: ${u.lines.map(l => `${esc(l.item)} ${n(l.qty)} ${esc(l.unit)}`).join(' · ')}</span> <button class="btn plain sm" data-ss-counted="${esc(u.id)}" data-count="1">Count again</button></li>`).join('')}</ul></details>` : ''}
     <p class="hint ss-foot">Full Construction Stock (bookings, receipts, corrections) is still in the plot's Construction menu. <button class="btn plain sm" id="ssFull">Open it</button></p>`;
 }
 function useList(d, work){
   const rows = d.uses.filter(u => u.work.trim().toLowerCase() === work.trim().toLowerCase());
   return `<ul class="ss-uses">${rows.map(u => `<li><b>${esc(fdate(u.date))}</b> <span translate="no">${u.lines.map(l => `${esc(l.item)} ${n(l.qty)} ${esc(l.unit)}`).join(' · ')}</span>${u.labour ? ` · labour ${money(u.labour)}` : ''}${u.note ? ` · <span translate="no">${esc(u.note)}</span>` : ''}
-    ${u.source ? ' <span class="faint">(earlier stock record)</span>' : ` <button class="btn plain sm" data-ss-edit="${esc(u.id)}">Edit</button> <button class="btn plain sm" data-ss-del="${esc(u.id)}">Remove</button>`}</li>`).join('')}</ul>`;
+    ${u.source ? ' <span class="faint">(earlier stock record)</span>' : ''} <button class="btn plain sm" data-ss-edit="${esc(u.id)}">Edit</button> <button class="btn plain sm" ${u.source ? `data-ss-counted="${esc(u.id)}" data-count="0"` : `data-ss-del="${esc(u.id)}"`}>Remove</button></li>`).join('')}</ul>`;
 }
 viewStock.after = () => {
   const st = S.siteStock; if (!st) return;
@@ -61,6 +68,8 @@ viewStock.after = () => {
   $$('[data-ss-edit]').forEach(b => b.onclick = () => useSheet(st, st.d.uses.find(u => u.id === b.dataset.ssEdit)));
   $$('[data-ss-del]').forEach(b => b.onclick = async () => { try { await post(st.L.id, 'use/delete', {id: b.dataset.ssDel}); toast({text: 'Removed. Undo from Change history.'}); go('stock', st.L.id, true); } catch (e) { toast({text: e.message, err: true}); } });
   $$('[data-ss-confirm]').forEach(b => b.onclick = () => confirmSheet(st, st.d.check[+b.dataset.ssConfirm]));
+  $$('[data-ss-change]').forEach(b => b.onclick = () => confirmSheet(st, st.d.came[+b.dataset.ssChange]));
+  $$('[data-ss-counted]').forEach(b => b.onclick = async () => { try { await post(st.L.id, 'counted', {id: b.dataset.ssCounted, count: b.dataset.count === '1'}); toast({text: b.dataset.count === '1' ? 'Counted.' : 'Not counted. Undo from Change history.'}); go('stock', st.L.id, true); } catch (e) { toast({text: e.message, err: true}); } });
 };
 K.views.stock = viewStock;
 
@@ -94,7 +103,7 @@ function useSheet(st, edit){
     if (!$('#ssUF', sh).reportValidity()) return;
     const lines = $$('.ss-line', sh).map(r => ({item: $('[data-l-item]', r).value.trim(), qty: $('[data-l-qty]', r).value.trim(), unit: $('[data-l-unit]', r).value.trim()})).filter(l => l.item || l.qty);
     try {
-      await post(st.L.id, 'use', {id: edit?.id, work: $('#ssWork', sh).value, date: $('#ssDate', sh).value, lines, labour: K.parseAmount($('#ssLabour', sh).value) || 0, note: $('#ssNote', sh).value});
+      await post(st.L.id, 'use', {id: edit?.source ? undefined : edit?.id, replaces: edit?.source ? edit.id : undefined, work: $('#ssWork', sh).value, date: $('#ssDate', sh).value, lines, labour: K.parseAmount($('#ssLabour', sh).value) || 0, note: $('#ssNote', sh).value});
       closeSheet(); toast({text: 'Stock updated.'}); go('stock', st.L.id, true);
     } catch (e) { toast({text: e.message, err: true}); }
   };

@@ -1,3 +1,11 @@
+## 2.9.4 (sequence 80) - Stock counts each delivery once
+
+- **Stock**: what came is read from your entries only. Deliveries saved earlier in Construction Stock are listed under "Earlier stock records, not counted", so nothing counts twice; press **Count it too** only for one that has no entry.
+- Every line of "Came, from your entries" has **Change** (or **Don't count** for an earlier record you counted).
+- Earlier stage uses from Construction Stock now have **Edit** and **Remove** on the Stock page (the edited one counts instead; a removed one can be counted again). The earlier records themselves are never changed.
+- A **site count of 0** (nothing left) is saved.
+- Android stays 1.1.3. No change to entries, accounts or the data format (14).
+
 ## 2.9.3 (sequence 79) - Updates arrive by themselves
 
 - **Checked as soon as the app starts, then every minute**: 15 seconds after Diwan-e-Hisaab starts, and every minute while it runs, also when it lives in the tray. Each minute reads only the small signature file (under 100 bytes); the update list is read again only when it changed, and at least every 6 hours.

@@ -22,7 +22,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='Diwan-e-Hisaab'
-VERSION='2.9.3'
+VERSION='2.9.4'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -2094,7 +2094,7 @@ class Handler(BaseHTTPRequestHandler):
   # --- preferences that travel with the data
   if p.startswith('/api/site-stock/'):   # 2.9.2 simple stock: used on a piece of work, site counts, unclear entries (site_stock.py)
    act=p[len('/api/site-stock/'):];d=self.body()
-   fn={'use':site_stock.save_use,'count':site_stock.save_count,'confirm':site_stock.confirm_entry}.get(act)
+   fn={'use':site_stock.save_use,'count':site_stock.save_count,'confirm':site_stock.confirm_entry,'counted':site_stock.set_counted}.get(act)
    with connection() as c:
     if act=='use/delete':r=site_stock.delete_use(c,q.get('ledger',''),str(d.get('id') or ''),self.source())
     elif fn:r=fn(c,q.get('ledger',''),d,self.source())
