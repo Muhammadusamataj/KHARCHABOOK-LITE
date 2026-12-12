@@ -75,6 +75,18 @@ async function run() {
       await page.keyboard.press('Escape');
     }
 
+    // 2.9.5 regression: an account sheet must open from All Tools even when its register is already open
+    // (the sheet used to return silently because the All Tools page has no register id in the address).
+    await page.goto(base + '/?view=ledger&id=' + plot);
+    await page.locator('#view tbody tr').first().waitFor();
+    await page.locator('.side-item[data-go="tools"]').click();
+    await page.locator('#toolGroups').waitFor();
+    await page.selectOption('#toolReg', plot);
+    await page.locator('[data-tool="payables"]').click();
+    await page.getByRole('dialog', {name: 'Payables', exact: true}).waitFor();
+    await page.keyboard.press('Escape');
+    assert.deepEqual(errors, [], 'no page error after opening Payables from All Tools on its own register');
+
     // Rate summary: the Construction menu opens the stock sheet at the rates
     await page.goto(base + '/?view=ledger&id=' + plot);
     await page.locator('[data-action="register-work-menu"]').click();

@@ -85,7 +85,7 @@ K.runTool = async (id, lid) => {
   const L = findLedger(lid) || (S.led && findLedger(S.led.id)) || findLedger(defaultLedgerId());
   if (!L) return toast({text: 'Create a register first.', err: true});
   if (!plotOk(t, L)) return toast({text: `${t.title} is for plot registers. Choose a plot register.`, err: true});
-  if (!t.inPage && S.led?.id !== L.id) await go('ledger', L.id);
+  if (!t.inPage && K.route().id !== L.id) await go('ledger', L.id);
   return t.run(S.led?.id === L.id ? S.led : L);
 };
 
