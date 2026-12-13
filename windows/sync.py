@@ -121,26 +121,29 @@ def ledger_rows(c,lid,attachment_counts=None):
   attachment_counts=attachments.counts(c) if attachments.has_table(c) else {}
  out=[]
  rows=c.execute("""SELECT e.*, note.value AS saved_note, basis.value AS saved_basis, supplier.value AS saved_supplier,
+                  unpaid_meta.value AS saved_unpaid,
                   (SELECT coalesce(max(h.id),0) FROM history h WHERE h.entity_id=e.id AND h.entity='expense') AS revision
                   FROM expenses e
                   LEFT JOIN app_meta note ON note.key=?||e.id
                   LEFT JOIN app_meta basis ON basis.key=?||e.id
                   LEFT JOIN app_meta supplier ON supplier.key=?||e.id
+                  LEFT JOIN app_meta unpaid_meta ON unpaid_meta.key=?||e.id
                   WHERE e.ledger_id=? ORDER BY e.date,e.created_at,e.rowid""",
-                (store.NOTE_PREFIX,store.RATE_BASIS_PREFIX,store.SUPPLIER_PREFIX,lid))
+                (store.NOTE_PREFIX,store.RATE_BASIS_PREFIX,store.SUPPLIER_PREFIX,store.UNPAID_PREFIX,lid))
  for row in rows:
   r=dict(row)
   x={k:r.get(k) for k in ROW_FIELDS}
   x.update(subcategory=x['subcategory'] or '',unit=x['unit'] or '',
            note=store.decode_meta(r['saved_note']) or '',att=attachment_counts.get(r['id'],0),revision=r['revision'],
            rate_basis=store.decode_meta(r['saved_basis']),
-           paid_to=(store.decode_meta(r['saved_supplier']) or {}).get('name') or '')
+           paid_to=(store.decode_meta(r['saved_supplier']) or {}).get('name') or '',
+           unpaid=bool(store.decode_meta(r['saved_unpaid'])))
   out.append(x)
  return out
 def ledger_hash(led,rows):
  h=hashlib.sha256()
  h.update(json.dumps([led['id'],led['name'],led['type'],led.get('address') or '',led['opening']],ensure_ascii=False).encode())
- for i,x in enumerate(rows):h.update(json.dumps([i]+[x.get(k) for k in ROW_FIELDS]+[x['att'],x.get('revision',0)]+([x['paid_to']] if x.get('paid_to') else []),ensure_ascii=False).encode())   # unchanged hash when there is no Paid to
+ for i,x in enumerate(rows):h.update(json.dumps([i]+[x.get(k) for k in ROW_FIELDS]+[x['att'],x.get('revision',0)]+([x['paid_to']] if x.get('paid_to') else [])+([True] if x.get('unpaid') else []),ensure_ascii=False).encode())
  return h.hexdigest()
 def category_tree(c,scope):
  return [{'name':x['name'],'subs':[s['name'] for s in x['subs'] if s['active']]} for x in store.list_categories(c,scope,include_inactive=False)]

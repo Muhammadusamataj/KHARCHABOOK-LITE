@@ -418,6 +418,7 @@ def change_marker(c):
 class Invalid(ValueError):pass
 
 NOTE_PREFIX='expense_note:'
+UNPAID_PREFIX='expense_unpaid:'   # present = the owner marked this entry "Unpaid" (a marker; amounts never change)
 NOTE_MAX=1000
 
 def clean_note(value):
@@ -539,9 +540,26 @@ def clean_supplier(value):
 def get_expense(c,eid):
  r=c.execute('SELECT * FROM expenses WHERE id=?',(eid,)).fetchone()
  if not r:return None
- return {**dict(r),'plot_acquisition':bool(get_meta(c,PLOT_COST_PREFIX+eid,False)),'discount':get_meta(c,DISCOUNT_PREFIX+eid),'supplier':get_meta(c,SUPPLIER_PREFIX+eid),'rate_basis':expense_rate_basis(c,eid),'note':get_meta(c,NOTE_PREFIX+eid) or ''}
+ return {**dict(r),'plot_acquisition':bool(get_meta(c,PLOT_COST_PREFIX+eid,False)),'discount':get_meta(c,DISCOUNT_PREFIX+eid),'supplier':get_meta(c,SUPPLIER_PREFIX+eid),'rate_basis':expense_rate_basis(c,eid),'note':get_meta(c,NOTE_PREFIX+eid) or '','unpaid':bool(get_meta(c,UNPAID_PREFIX+eid,False))}
 def get_ledger(c,lid):
  r=c.execute('SELECT * FROM ledgers WHERE id=?',(lid,)).fetchone();return dict(r) if r else None
+
+def toggle_unpaid(c,eid,source='desktop'):
+ """Flip the simple paid/unpaid marker on a register entry.
+ Paid (default/absent) ↔ Unpaid. The entry and its amount stay in the register either way,
+ so the register total never changes. An adjustment is not a payment and has no marker.
+ Returns {'expense_id': eid, 'unpaid': <new bool>}."""
+ expense=get_expense(c,eid)
+ if not expense:raise Invalid('Entry not found.')
+ if expense['direction']=='adjustment':raise Invalid('An adjustment is not a payment, so it has no paid/unpaid marker.')
+ new_unpaid=not expense.get('unpaid',False)
+ if new_unpaid:set_meta(c,UNPAID_PREFIX+eid,True)
+ else:c.execute('DELETE FROM app_meta WHERE key=?',(UNPAID_PREFIX+eid,))
+ label='Marked unpaid' if new_unpaid else 'Marked paid'
+ hist(c,'update','expense',eid,expense['ledger_id'],
+      exp_summary(expense)+' — '+label,
+      before=expense,after=get_expense(c,eid),source=source)   # full rows: Undo in Change history restores the marker
+ return {'expense_id':eid,'unpaid':new_unpaid}
 
 _DEFAULT_CREATED_AT = object()
 
@@ -563,6 +581,7 @@ def add_expense(c,data,source='desktop',batch=None,eid=None,created_at=_DEFAULT_
  if supplier is not None:set_meta(c,SUPPLIER_PREFIX+eid,supplier)
  if basis is not None:set_meta(c,RATE_BASIS_PREFIX+eid,basis)
  save_note(c,eid,x['note'])
+ if data.get('unpaid') is True:set_meta(c,UNPAID_PREFIX+eid,True)
  if record:hist(c,'create','expense',eid,x['ledger_id'],exp_summary(x),after=get_expense(c,eid),batch=batch,source=source)
  return eid
 
@@ -664,6 +683,10 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if supplier!=before.get('supplier'):set_meta(c,SUPPLIER_PREFIX+eid,supplier)
  if basis!=before.get('rate_basis'):set_meta(c,RATE_BASIS_PREFIX+eid,basis)
  save_note(c,eid,x['note'])
+ if 'unpaid' in data:
+  new_unpaid=bool(data['unpaid']) and x['direction']!='adjustment'
+  if new_unpaid:set_meta(c,UNPAID_PREFIX+eid,True)
+  else:c.execute('DELETE FROM app_meta WHERE key=?',(UNPAID_PREFIX+eid,))
  after=get_expense(c,eid)
  if stage_linked:construction_stock.follow_expense_edit(c,before['ledger_id'],eid,before,after,source=source)
  norm_=lambda x,k:x.get(k) if k in('qty','rate','amount') else (x.get(k) or '')
@@ -759,6 +782,9 @@ def _insert_raw_expense(c,x):
   if x['rate_basis'] is None:c.execute('DELETE FROM app_meta WHERE key=?',(RATE_BASIS_PREFIX+x['id'],))
   else:set_meta(c,RATE_BASIS_PREFIX+x['id'],x['rate_basis'])
  if 'plot_acquisition' in x:classify_plot_cost(c,x['id'],bool(x['plot_acquisition']))
+ if 'unpaid' in x:
+  if x['unpaid']:set_meta(c,UNPAID_PREFIX+x['id'],True)
+  else:c.execute('DELETE FROM app_meta WHERE key=?',(UNPAID_PREFIX+x['id'],))
 
 def _relink_payment(c,eid,source):
  """Deleting a bill-payment entry compensated its posting but kept the link; bringing it back re-posts it."""
@@ -890,7 +916,7 @@ def deleted_items(c,limit=300):
   if len(out)>=limit:break
  return out
 
-EXPENSE_HISTORY_FIELDS = ('ledger_id','date','voucher','description','category','subcategory','qty','unit','rate','amount','direction','plot_acquisition','discount','supplier','rate_basis','note','created_at','updated_at')
+EXPENSE_HISTORY_FIELDS = ('ledger_id','date','voucher','description','category','subcategory','qty','unit','rate','amount','direction','plot_acquisition','discount','supplier','rate_basis','note','unpaid','created_at','updated_at')
 
 def expense_history(c,eid):
  if not get_expense(c,eid):raise KeyError('This entry no longer exists.')

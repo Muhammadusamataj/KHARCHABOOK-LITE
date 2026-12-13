@@ -45,6 +45,8 @@ Open the register and add an expense. The form has these fields:
 
 You can attach a photo or PDF of the bill. Smart help suggests the head and other fields while you type; nothing is saved until you press Save.
 
+Payment status (Paid / Unpaid) is only a marker: the entry stays in the register and the total does not change. Change it from the entry form or the row menu. It does not create a supplier bill or touch Construction stock.
+
 ## Heads (categories)
 Keywords: head, category, konsa head, kaunsa head, kis head, which head, material, labour, misc, categories
 A head is the category of an expense, such as Material, Labour, Transport, Registry/Fees or Utilities. Pick the head by WHAT you paid for, not who you paid:
