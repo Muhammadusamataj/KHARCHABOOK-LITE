@@ -102,7 +102,7 @@ function bindBar() {
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 }
 const statusChip = r => r.status === 'pending' ? `<span class="chip pending">${r.sent ? 'Waiting for Windows confirmation' : 'Saved locally'}</span>` : r.status === 'failed' ? '<span class="chip bad">Failed</span>' : r.status === 'conflict' ? '<span class="chip bad">Conflict</span>'
-  : r.status === 'missing' ? '<span class="chip bad">Not on computer</span>' : r.confirmed ? '' : '<span class="chip ok">Synced</span>';
+  : r.status === 'missing' ? '<span class="chip bad">Not on computer</span>' : r.unpaid ? '<span class="chip warn">Unpaid</span>' : r.confirmed ? '' : '<span class="chip ok">Synced</span>';
 
 // ---- registers
 /* Quiet Precision: persistent mobile navigation using existing routes only. */
@@ -647,6 +647,7 @@ async function Ledger() {
   if (v.ledger.type === 'plot' && !act.includes(registerRoute.id)) { await store.setMeta('active_ledgers', [...act.filter(x => x !== registerRoute.id).slice(-7), registerRoute.id]); setTimeout(() => syncNow(false), 0); }   // voucher numbers are reserved (on the next sync, started now) only for registers you actually use
   const t = v.totals, added = registerRoute.added || '';
   const midnight = new Date(); midnight.setHours(0,0,0,0);
+  const unpaidTotal = v.items.filter(r => r.unpaid && r.direction === 'expense' && r.confirmed).reduce((s, r) => s + r.amount, 0);
   const start = new Date(midnight), end = new Date(midnight);
   start.setDate(start.getDate() - ({today:0,yesterday:1,week:6}[added] ?? 0));
   end.setDate(end.getDate() + (added === 'yesterday' ? 0 : 1));
@@ -670,6 +671,7 @@ async function Ledger() {
     <div class="card qp-ledger-balance"><div class="totals"><div><div class="k">On the computer (confirmed)</div><div class="v num">${money(t.computer)}</div></div>
       <div><div class="k">Not yet on the computer</div><div class="v num">${t.unsynced_count ? (t.unsynced_net < 0 ? '−' : '+') + ' ' + money(Math.abs(t.unsynced_net)) : '—'}</div></div>
       ${t.unsynced_count ? `<div class="wide"><div class="k">Expected total after sync (${t.unsynced_count} phone ${t.unsynced_count === 1 ? 'entry' : 'entries'})</div><div class="v num">${money(t.computer + t.unsynced_net)}</div></div>` : ''}
+      ${unpaidTotal ? `<div class="wide"><div class="k">Unpaid (not yet paid to supplier)</div><div class="v num bad">${money(unpaidTotal)}</div></div>` : ''}
       ${t.attention ? `<div class="wide"><span class="chip bad">${t.attention} need review</span> <span class="small muted">not included in any total</span></div>` : ''}</div></div>
     <section class="qp-ledger-transactions"><div class="qp-ledger-heading"><div><div class="qp-ledger-eyebrow">REGISTER ACTIVITY</div><h2>Entries</h2></div><span class="qp-ledger-count">${v.items.length} total</span></div>
     <input class="search" id="lQ" type="search" placeholder="Search note, date, voucher, amount" value="${esc(q)}" aria-label="Search this register by description, note, date, voucher or amount">

@@ -775,6 +775,7 @@ class Handler(BaseHTTPRequestHandler):
      x['att']=ac.get(x['id'],0)+(1 if x['id'] in shared else 0)
      if x['id'] in pay:x['pay']=pay[x['id']]
      x['plot_acquisition']=x['id'] in acquisition
+     x['unpaid']=bool(store.get_meta(c,store.UNPAID_PREFIX+x['id']))
      x['discount']=store.get_meta(c,store.DISCOUNT_PREFIX+x['id'])
      if x['id'] in shared:x['shared_group']=shared[x['id']]
    return self.send(200,{'ledger':l,'items':items,'expenses':total,'total':l['opening']+total})
@@ -1795,6 +1796,11 @@ class Handler(BaseHTTPRequestHandler):
    data=self.body(40_000)
    with connection() as c:
     c.execute('BEGIN IMMEDIATE');result=payables.convert_paid(c,q.get('ledger',''),data,self.source())
+   return self.send(200,result)
+  if p=='/api/expense/toggle-unpaid':   # simple paid/unpaid marker: entry stays in register, only the chip changes
+   data=self.body(1000)
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE');result=store.toggle_unpaid(c,str(data.get('expense_id') or ''),self.source())
    return self.send(200,result)
   if p in ('/api/payables','/api/payables/settle','/api/payables/edit','/api/payables/archive','/api/payables/unlink'):
    data=self.body(40_000)

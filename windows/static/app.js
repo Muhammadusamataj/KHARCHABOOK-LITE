@@ -817,6 +817,8 @@ function bindQuick(){
 function paintStrip(){
   const l = S.led, plot = l.type === 'plot';
   const exp = S.items.reduce((a, x) => a + signed(x), 0);
+  const unpaidTotal = S.items.filter(x => x.unpaid && x.direction === 'expense').reduce((a, x) => a + x.amount, 0);
+  const unpaidStrip = unpaidTotal ? `<div><div class="metric-label">Unpaid</div><div class="metric warn money">${money(unpaidTotal)}</div></div>` : '';
   if (plot){
     // QP3: one summary row for a plot (it used to repeat the same story in two rows of 7 tiles).
     const fees = S.items.filter(x => x.plot_acquisition).reduce((a, x) => a + signed(x), 0);
@@ -824,6 +826,7 @@ function paintStrip(){
       <div><div class="metric-label">Total project cost</div><div class="metric accent money">${money(+l.opening + exp)}</div></div>
       <div><div class="metric-label">Plot acquisition</div><div class="metric money">${money(+l.opening + fees)}</div><div class="metric-sub">Price ${money(l.opening)} + fees ${money(fees)}</div></div>
       <div><div class="metric-label">Construction &amp; other</div><div class="metric money">${money(exp - fees)}</div></div>
+      ${unpaidStrip}
       <div><div class="metric-label">Entries</div><div class="metric">${nf.format(S.items.length)}</div></div>`;
     return;
   }
@@ -831,6 +834,7 @@ function paintStrip(){
     <div><div class="metric-label">Opening balance</div><div class="metric money">${money(l.opening)}</div></div>
     <div><div class="metric-label">Expenses</div><div class="metric money">${money(exp)}</div></div>
     <div><div class="metric-label">Total</div><div class="metric accent money">${money(+l.opening + exp)}</div></div>
+    ${unpaidStrip}
     <div><div class="metric-label">Entries</div><div class="metric">${nf.format(S.items.length)}</div></div>`;
   const cost = $('#plotCost');
   if (cost){
@@ -915,6 +919,7 @@ function statusPill(x){
   if (x.direction === 'adjustment') return '<span class="pill neutral" title="Subtracts from the register total">Adjustment</span>';
   if (x.pay === 'partial') return '<span class="pill warn" title="Part of a supplier bill; the rest is still owed (see Payables)">Part paid</span>';
   if (x.pay === 'needs_review') return '<span class="pill bad" title="The supplier bill for this payment needs a check (see Payables)">Check bill</span>';
+  if (x.unpaid && !x.pay) return '<span class="pill warn" title="Amount not yet paid to supplier">Unpaid</span>';
   return '<span class="pill ok">Paid</span>';
 }
 function paintTable(){
@@ -1261,6 +1266,9 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
       <div class="field c6 m-full" id="exPaidToF"><label for="exPaidTo">Paid to <span class="faint">(optional — person, shop or contractor)</span></label><input class="input" id="exPaidTo" list="exPaidToList" maxlength="150" autocomplete="off" placeholder="e.g. Ali Traders, Mistri Aslam" value="${esc(v.supplier?.name || '')}"><datalist id="exPaidToList"></datalist><div class="hint" id="exPaidToPartyHint" role="status"></div></div>
       <div class="field c6"><span class="lbl">Type</span><div class="seg full" role="group" aria-label="Type" id="exDir">
         <button type="button" data-v="expense" aria-pressed="${v.direction !== 'adjustment'}">Expense</button><button type="button" data-v="adjustment" aria-pressed="${v.direction === 'adjustment'}">Adjustment (subtract)</button></div></div>
+      ${v.direction !== 'adjustment' && !item?.pay ? `<div class="field c6" id="exPaidStatusF"><span class="lbl">Payment status</span><div class="seg full" role="group" aria-label="Payment status" id="exPaidStatus">
+        <button type="button" data-ps="false" aria-pressed="${!v.unpaid}">Paid ✓</button><button type="button" data-ps="true" aria-pressed="${!!v.unpaid}">Unpaid</button></div>
+        ${v.unpaid ? '<div class="hint warn">Amount not yet paid to supplier — counted in register total.</div>' : ''}</div>` : ''}
       ${partOfBill ? `<div class="c6 ex-paid-part" id="exPartOfBill"><span class="lbl">Payment</span><div class="hint">Part of a supplier bill: the rest is still owed.</div><button type="button" class="btn sm" id="exPayRest">Pay the rest now</button></div>` : ''}
       ${canPay ? `<div class="c6" id="exPaymentField"><span class="lbl">Payment</span><div class="seg full" role="group" aria-label="Payment" id="exPayMode">
         <button type="button" data-v="paid" aria-pressed="true">Paid now</button><button type="button" data-v="unpaid" aria-pressed="false">Unpaid (udhaar)</button><button type="button" data-v="partial" aria-pressed="false">Part payment</button></div>
@@ -1452,6 +1460,8 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
     const wasAdjustment = dir === 'adjustment';
     dir = value;
     $$('button[data-v]', F('exDir')).forEach(button => button.setAttribute('aria-pressed', button.dataset.v === dir));
+    const flag = F('exPaidStatusF');
+    if (flag) flag.style.display = value === 'adjustment' ? 'none' : '';   // an adjustment has no paid/unpaid marker
     if (!F('exPayMode')) return;
     const isAdjustment = value === 'adjustment';
     $$('button[data-v]', F('exPayMode')).forEach(b => { b.disabled = isAdjustment; });
@@ -1772,6 +1782,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
     let rate_basis;
     try { rate_basis=plotL?KBRateBasis.readBasis(F('exBasis').value):null; if(rate_basis!==null && rate===null)throw Error('Enter the quoted rate.'); if(rate_basis!==null && (!edit || qty!==v.qty || rate!==v.rate || rate_basis!==v.rate_basis || gross!==(v.discount?.gross??v.amount)) && gross!==KBRateBasis.purchaseGross(qty,rate,rate_basis))throw Error('Gross must match quantity × quoted rate ÷ rate basis. Clear the basis to record a manual amount.'); if((!edit || qty!==v.qty || rate!==v.rate || rate_basis!==(v.rate_basis??null) || amount!==v.amount) && !KBRateBasis.reviewAmount(qty,rate,rate_basis,amount,acceptedAmounts,money))return null; } catch(err){toast({text:err.message,err:true});return null;}
     return {rate_basis, ledger_id: lid, date: F('exDate').value, voucher: F('exVch').value.trim(), description, note, category: pc.category, subcategory: pc.subcategory, qty: plotL ? qty : 1, unit: plotL ? pq.unit : '', rate, amount, discount:calculated.details, supplier:Object.fromEntries(supplierKeys.map(key=>[key,F('supplier_'+key).value.trim()])), direction: dir, plot_acquisition: plotL && F('exPlotCost').checked, party_id:!edit ? (F('exPartyPick')?.value || '') : '', account_id:!edit ? (F('exAccountPick')?.value || '') : '',
+       unpaid: dir !== 'adjustment' && payMode() === 'paid' && F('exPaidStatus')?.querySelector('button[aria-pressed="true"]')?.dataset.ps === 'true',
        ...(payMode() === 'paid' && acceptedHead?.context === JSON.stringify(categoryContext()) ? {suggested_account_id: acceptedHead.id} : {}),
        ...(F('exPaidFrom') && F('exPaidFrom').value !== '__new' && (edit || F('exPaidFrom').value) ? {paid_from: F('exPaidFrom').value} : {})};
   };
@@ -1780,6 +1791,7 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
     if (!F('exPayMode')) return;
     $$('#exPayMode button', sheet).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === mode)));
     F('exPayNowF').hidden = mode !== 'partial';
+    const flag = F('exPaidStatusF'); if (flag) flag.style.display = mode === 'paid' ? '' : 'none';   // a bill (udhaar/part) already tracks what is owed
     F('exPayHint').textContent = mode === 'paid' ? 'Paid at the time of purchase. Supplier name is optional.'
       : mode === 'unpaid' ? 'Supplier bill is saved as unpaid. Add the supplier name below; the full amount stays outstanding.'
       : 'Supplier bill is saved for the full amount. Only the amount entered here is paid now.';
@@ -1867,6 +1879,10 @@ async function openExpense({ledgerId, item, prefill, focusAtt, quickAdd} = {}){
     acceptedHead = null;
     showCategorySuggestion();
     if (b.dataset.v === 'partial') F('exPayNow').focus();
+  });
+  if (F('exPaidStatus')) F('exPaidStatus').addEventListener('click', e => {
+    const b = e.target.closest('button[data-ps]'); if (!b) return;
+    $$('button[data-ps]', F('exPaidStatus')).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   });
   if (F('exPaidFrom')){
     const pick = F('exPaidFrom');
@@ -2620,6 +2636,17 @@ function openMenu(anchor, html){
 function closeMenu(){ $$('.menu').forEach(m => m.remove()); }
 document.addEventListener('mousedown', e => { if (!e.target.closest('.menu') && !e.target.closest('[data-action$="menu"],[data-rowmenu]')) closeMenu(); });
 
+async function toggleEntryUnpaid(id){
+  const item = itemById(id); if (!item || item.direction === 'adjustment' || item.pay) return;
+  try {
+    const result = await api('expense/toggle-unpaid', {method: 'POST', body: JSON.stringify({expense_id: id})});
+    item.unpaid = result.unpaid;
+    invalidate(S.led.id);
+    paintTable(); paintStrip();
+    toast({text: result.unpaid ? 'Marked as Unpaid' : 'Marked as Paid'});
+  } catch(e){ toast({text: e.message || String(e), err: true}); }
+}
+
 /* ---------- Toasts ---------- */
 function toast(o){
   const box = $('#toasts');
@@ -2843,8 +2870,10 @@ document.addEventListener('click', async e => {
   const preview = t.closest('[data-preview]'); if (preview){ e.stopPropagation(); const it=itemById(preview.dataset.preview);if(it)openEntryPreview(it);return; }
   const ed = t.closest('[data-edit]'); if (ed){ e.stopPropagation(); const it = itemById(ed.dataset.edit); if (it) openExpense({item: it}); return; }
   const rm = t.closest('[data-rowmenu]'); if (rm){ e.stopPropagation(); const id = rm.dataset.rowmenu;
-    const m = openMenu(rm, `<button class="mi" data-m="edit">${I.pencil}Edit<span class="end"><span class="kbd">↵</span></span></button><button class="mi" data-m="dup">${I.copy}Duplicate<span class="end"><span class="kbd">D</span></span></button><button class="mi" data-m="att">${I.clip}Bills &amp; Receipts…</button><div class="sep"></div><button class="mi danger" data-m="del">${I.trash}Delete<span class="end"><span class="kbd">⌫</span></span></button>`);
-    m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; closeMenu(); if (b.dataset.m === 'edit') openExpense({item: itemById(id)}); if (b.dataset.m === 'dup') duplicateItem(id); if (b.dataset.m === 'del') deleteItem(id); if (b.dataset.m === 'att') openExpense({item: itemById(id), focusAtt: true}); };
+    const item = itemById(id);
+    const toggleLabel = item && item.unpaid ? `${I.check || '✓'} Mark as Paid` : `Mark as Unpaid`;
+    const m = openMenu(rm, `<button class="mi" data-m="edit">${I.pencil}Edit<span class="end"><span class="kbd">↵</span></span></button><button class="mi" data-m="dup">${I.copy}Duplicate<span class="end"><span class="kbd">D</span></span></button><button class="mi" data-m="att">${I.clip}Bills &amp; Receipts…</button>${item && item.direction !== 'adjustment' && !item.pay ? `<button class="mi" data-m="toggle-unpaid">${toggleLabel}</button>` : ''}<div class="sep"></div><button class="mi danger" data-m="del">${I.trash}Delete<span class="end"><span class="kbd">⌫</span></span></button>`);
+    m.onclick = ev => { const b = ev.target.closest('[data-m]'); if (!b) return; closeMenu(); if (b.dataset.m === 'edit') openExpense({item: itemById(id)}); if (b.dataset.m === 'dup') duplicateItem(id); if (b.dataset.m === 'del') deleteItem(id); if (b.dataset.m === 'att') openExpense({item: itemById(id), focusAtt: true}); if (b.dataset.m === 'toggle-unpaid') toggleEntryUnpaid(id); };
     return; }
   const a = t.closest('[data-action]');
   if (a){

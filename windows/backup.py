@@ -346,7 +346,7 @@ def plan_merge(cur,inc):
  cur_ids={r[0]:None for r in cur.execute('SELECT id FROM expenses')};acquisition=store.acquisition_ids(inc)
  out={'new':[],'same':[],'conflict':[],'duplicate':[],'deleted_here':[]}
  for x in inc.execute('SELECT * FROM expenses ORDER BY date,created_at,rowid'):
-  x=dict(x);x['rate_basis']=store.expense_rate_basis(inc,x['id']);x['plot_acquisition']=x['id'] in acquisition;x['note']=store.get_meta(inc,store.NOTE_PREFIX+x['id']) or '';target=lmap.get(x['ledger_id']) or x['ledger_id']
+  x=dict(x);x['rate_basis']=store.expense_rate_basis(inc,x['id']);x['plot_acquisition']=x['id'] in acquisition;x['note']=store.get_meta(inc,store.NOTE_PREFIX+x['id']) or '';x['unpaid']=bool(store.get_meta(inc,store.UNPAID_PREFIX+x['id']));target=lmap.get(x['ledger_id']) or x['ledger_id']
   if x['id'] in cur_ids:
    mine=store.get_expense(cur,x['id'])
    if same(mine,x) and mine['ledger_id']==target:out['same'].append(x['id'])

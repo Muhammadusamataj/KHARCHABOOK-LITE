@@ -20,7 +20,7 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sugg(description TEXT PRIMARY KEY, category TEXT, subcategory TEXT, rate REAL, unit TEXT)`,
 ];
 export const RETAIN_DAYS = 90;                    // keep synced phone entries + receipt files this long (restore recovery)
-const ROWS_SCHEMA = 2;                            // raise when a rows column is added: forces one full re-pull
+const ROWS_SCHEMA = 3;                            // raise when a rows column is added: forces one full re-pull
 const OPEN = "('pending','failed')";              // not yet confirmed by the computer
 const ATTENTION = "('conflict','missing')";
 
@@ -36,6 +36,7 @@ export class Store {
       const fields=await this.db.query('PRAGMA table_info('+table+')',[]);
       if(!fields.some(field=>field.name==='rate_basis'))await this.db.run('ALTER TABLE '+table+' ADD COLUMN rate_basis INTEGER',[]);
       if(!fields.some(field=>field.name==='note'))await this.db.run("ALTER TABLE "+table+" ADD COLUMN note TEXT NOT NULL DEFAULT ''",[]);
+      if(!fields.some(field=>field.name==='unpaid'))await this.db.run('ALTER TABLE '+table+' ADD COLUMN unpaid INTEGER DEFAULT 0',[]);   // simple paid/unpaid marker
     }
     const localFields=await this.db.query('PRAGMA table_info(local)',[]);
     if(!localFields.some(field=>field.name==='supplier'))await this.db.run("ALTER TABLE local ADD COLUMN supplier TEXT NOT NULL DEFAULT ''",[]);   // 1.0.14 "Paid to"
