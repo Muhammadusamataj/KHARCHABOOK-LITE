@@ -89,7 +89,7 @@ async function main() {
   console.log('CHECK ledger-items-preserved');
   // Every field the old version returned must be identical. Fields added by the new version
   // (2.7.16: the optional entry note) must be empty for entries saved before the upgrade.
-  const ADDED_FIELDS = {note: ''};
+  const ADDED_FIELDS = {note: '', unpaid: false};
   assert.equal(after.items.length, before.items.length, 'ledger item count preserved');
   after.items.forEach((row, i) => {
     for (const [k, empty] of Object.entries(ADDED_FIELDS)) if (!(k in before.items[i])) assert.equal(row[k], empty, 'new field ' + k + ' is empty for an old entry');

@@ -1,3 +1,12 @@
+## 2.9.5 (sequence 81) - Mark an entry Unpaid and keep it in the register
+
+- **Paid/Unpaid marker**: open an entry and choose **Unpaid** under Payment status (or use the row menu: **Mark as Unpaid / Mark as Paid**). The entry, its amount and the register total stay exactly the same - only the marker changes. Unlike Unpaid (udhaar), which moves the amount to a supplier bill in Payables, this is a simple reminder that the supplier has not been paid yet.
+- It works on entries linked to **Construction stock** too (those cannot be turned into a bill until the stock use is corrected), which is the case where the marker is the only option.
+- The register shows an **Unpaid** pill on those entries and an **Unpaid** figure in the summary row. On the phone each such entry has an Unpaid chip and the ledger shows an unpaid total.
+- **Fixed**: opening Payables, Receivables, Credit notes, Cash & bank or Bank reconciliation from **All Tools** did nothing when that register was already the open one.
+- **Fixed**: on Sundays the weekly card showed "This week's report is ready" in English even in Roman Urdu.
+- Undo works from Change history; backups, merge and restore keep the marker. Android stays 1.1.3. No change to entries, accounts or the data format (14).
+
 ## 2.9.4 (sequence 80) - Stock counts each delivery once
 
 - **Stock**: what came is read from your entries only. Deliveries saved earlier in Construction Stock are listed under "Earlier stock records, not counted", so nothing counts twice; press **Count it too** only for one that has no entry.
