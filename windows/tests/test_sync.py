@@ -133,6 +133,13 @@ class Sync(unittest.TestCase):
   k=self.app.SYNC.pair_start()['key']
   for _ in range(5):self.assertEqual(Phone(self.e).pair(b64(os.urandom(32)))[0],401)
   self.assertEqual(Phone(self.e).pair(k)[0],403)
+ def test_a_twenty_first_phone_is_refused_instead_of_silently_dropping_the_oldest(self):
+  first=self.p.id
+  while len(self.app.SYNC.devices())<20:self.assertEqual(Phone(self.e).pair()[0],200)
+  st,reply=Phone(self.e).pair()
+  self.assertEqual((st,reply.get('error')),(429,'device_limit'))
+  self.assertEqual(len(self.app.SYNC.devices()),20)
+  self.assertIn(first,{d['id'] for d in self.app.SYNC.devices()},'the oldest pairing is kept, not dropped')
  def test_pin_discovery_is_scoped_to_an_open_session_and_offers_are_limited(self):
   s=self.app.SYNC
   session=s.pair_start()['id']
@@ -335,6 +342,12 @@ class Sync(unittest.TestCase):
   op=self.p.create(self.plot,'Reinstalled phone resend',750);self.p.push([op])
   r=self.p.push([{**op,'op_id':uid()}])[0];self.assertEqual((r['status'],r.get('already')),('ok',True))
   self.assertEqual(len(self.ledger(self.plot)['items']),1)
+ def test_retried_create_with_changed_details_is_a_conflict_not_already(self):
+  op=self.p.create(self.plot,'Changed on retry',750,category='Material',unit='bag')
+  self.p.push([op])
+  r=self.p.push([{**op,'op_id':uid(),'expense':{**op['expense'],'category':'Labour','unit':'ton','note':'changed'}}])[0]
+  self.assertEqual((r['status'],r.get('reason')),('conflict','exists_different'))
+  self.assertEqual(self.ledger(self.plot)['items'][0]['category'],'Material','the computer copy is not overwritten')
  def test_conflicting_identity_or_deleted_entry_is_reported_not_overwritten(self):
   op=self.p.create(self.plot,'Original',900);self.p.push([op])
   other={'op_id':uid(),'kind':'create','expense':{**op['expense'],'amount':901}}
@@ -467,6 +480,17 @@ class Sync(unittest.TestCase):
   op=other.create(self.plot,'Other phone sand',300);self.assertEqual(other.push([op])[0]['status'],'ok')
   self.assertEqual(self.p.upload(op['expense']['id'],jpeg())[1]['status'],'ok','an entry from another phone also takes a receipt')
   self.assertEqual(self.db("SELECT count(*) FROM attachments")[0][0],2)
+ def test_receipt_over_the_entry_limit_is_one_file_conflict_not_a_sync_abort(self):
+  op=self.p.create(self.plot,'Full of bills',900);eid=op['expense']['id'];self.assertEqual(self.p.push([op])[0]['status'],'ok')
+  with sqlite3.connect(self.e.home/'kharchabook.sqlite3') as c:
+   for i in range(30):
+    c.execute("INSERT INTO attachments(id,expense_id,sha256,ext,name,mime,size,created_at) VALUES(?,?,?,?,?,?,?,?)",
+              (uid(),eid,'0'*64,'.jpg',f'old{i}.jpg','image/jpeg',1,'2026-01-01T00:00:00'))
+  aid,last=self.p.upload(eid,jpeg())
+  self.assertEqual(last['status'],'conflict',last)
+  self.assertIn('30',last['error'])
+  nxt=self.p.create(self.plot,'After the refused receipt',150)
+  self.assertEqual(self.p.push([nxt])[0]['status'],'ok','the sync session keeps working')
  def test_unpaired_device_still_cannot_send_receipts(self):
   pc=self.e.post('/api/expenses',{'ledger_id':self.plot,'date':'2026-11-05','description':'PC sand','amount':500})[1]['id']
   stranger=Phone(self.e,'Not paired');data=jpeg()
@@ -611,7 +635,7 @@ class SyncReadFiles(unittest.TestCase):
   self.assertEqual(phone.call('files_list',{'ledger_id':plot})[0],403)
 
 class SyncCommittedEdit(unittest.TestCase):
- def test_edit_cannot_change_construction_purchase_facts(self):
+ def test_phone_edit_changes_purchase_and_detaches_stock(self):
   e=Env('sync-construction-edit')
   self.addCleanup(e.close)
   e.app.update_settings(lambda s:s.setdefault('lan',{}).update(enabled=True))
@@ -630,10 +654,12 @@ class SyncCommittedEdit(unittest.TestCase):
   edit={'op_id':uid(),'kind':'edit','id':eid,'revision':baseline['revision'],'epoch':e.app.SYNC.epoch(),
         'baseline':baseline,'patch':{'amount':13000}}
   result=phone.push([edit])[0]
-  self.assertEqual(result['status'],'failed',result)
-  self.assertIn('construction',str(result))
-  self.assertEqual(e.get('/api/ledger/'+lid)[1]['items'][0]['amount'],13800)
-  self.assertEqual(e.get('/api/construction-stock?ledger='+lid)[1],stock)
+  self.assertEqual(result['status'],'ok',result)
+  self.assertEqual(e.get('/api/ledger/'+lid)[1]['items'][0]['amount'],13000)
+  after=e.get('/api/construction-stock?ledger='+lid)[1]
+  self.assertEqual(after['stock'], [], 'the unused booking was removed instead of blocking the phone edit')
+  with e.app.connection() as c:
+   self.assertTrue(c.execute("SELECT 1 FROM history WHERE action='construction.unlink_purchase'").fetchone())
 
  def test_original_device_edit_conflict_retry_and_voucher_safety(self):
   e=Env('sync-committed-edit')

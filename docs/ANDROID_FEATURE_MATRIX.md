@@ -11,6 +11,8 @@ the released APK and production pairing remain untouched.
 
 ## Legend
 
+> **Historical snapshot (2026-11-22, Windows 2.7.10 / Android 1.0.9).** Current releases are Windows 2.9.5 and Android 1.1.3. Read `android/AGENTS.md`, `windows/sync.py` and `docs/TAILSCALE_SYNC_DESIGN.md` for current behavior; rows below describe 2.7.10/1.0.9 only.
+
 - **BOTH** — implemented on both sides and exercised by the shared protocol/logic tests.
 - **PC ONLY (by design)** — the phone is a read-only copy plus entry/receipt capture; adding it on the phone would break the Windows-authority rule in `android/AGENTS.md`.
 - **GAP FIXED** — real incompatibility found and repaired in this branch.

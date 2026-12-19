@@ -96,7 +96,7 @@ class DeepAuditFixes(unittest.TestCase):
             'op_id': self.op(), 'expense_id': pay2, 'payment_account_id': cash})
         self.assertEqual(self.balances().get(cash, 0), -1400)
 
-    def test_03_linked_payment_cannot_be_deleted_or_amount_edited(self):
+    def test_03_linked_payment_amount_edit_unlinks_and_delete_is_allowed(self):
         lid = self.ledger('Linked payment plot')
         cash, ap = self.key('cash_in_hand'), self.key('trade_payables')
         self.ok('POST', '/api/accounting/paid-from/default', {'ledger_id': lid, 'account_id': cash})
@@ -107,21 +107,23 @@ class DeepAuditFixes(unittest.TestCase):
             'op_id': self.op(), 'bill_id': bill, 'payment_account_id': cash,
             'expense': {'date': '2026-11-05', 'description': 'Paid A Traders', 'amount': 600}})
         eid = paid['expense_id']
-        self.bad('PUT', '/api/expense/' + eid, {'ledger_id': lid, 'date': '2026-11-05',
-                                               'description': 'Paid A Traders', 'amount': 800})
+        code, result, _ = self.req('PUT', '/api/expense/' + eid, {'ledger_id': lid, 'date': '2026-11-05',
+                                                                 'description': 'Paid A Traders', 'amount': 800})
+        self.assertEqual(code, 200, result)
+        row = next(r for r in self.ok('GET', f'/api/payables?ledger={lid}')['items'] if r['id'] == bill)
+        self.assertEqual((row['status'], row['paid'], row['outstanding']), ('unpaid', 0, 1000),
+                         'the link was detached instead of blocking the entry')
         self.assertEqual(self.req('DELETE', '/api/expense/' + eid)[0], 200)
         bal = self.balances()
-        self.assertEqual(bal.get(cash, 0), 0, 'deleting the payment reverses its cash posting')
+        self.assertEqual(bal.get(cash, 0), 0, 'the payment and its detached journal cancel; the entry is gone')
         self.assertEqual(bal.get(ap, 0), 1000, 'the bill liability is fully restored')
         row = next(r for r in self.ok('GET', f'/api/payables?ledger={lid}')['items'] if r['id'] == bill)
-        self.assertEqual(row['status'], 'needs_review')
+        self.assertEqual(row['status'], 'unpaid')
         aging = self.ok('GET', f'/api/payables/aging?ledger={lid}')
-        # C5: a needs-review bill is not hidden from aging; its restored amount stays visible.
-        self.assertEqual(aging['grand_total'], 1000)
-        self.assertEqual(aging['review_outstanding'], 1000)
+        self.assertEqual((aging['grand_total'], aging['review_outstanding']), (1000, 0))
         self.assertEqual(self.ok('GET', '/api/accounting/summary')['owed_to_suppliers'], 1000)
 
-    def test_04_advance_counts_once_and_cannot_be_deleted_directly(self):
+    def test_04_advance_counts_once_and_detaches_on_edit_or_delete(self):
         lid = self.ledger('Advance plot')
         cash, adv = self.key('cash_in_hand'), self.key('contractor_advances')
         self.ok('POST', '/api/accounting/paid-from/default', {'ledger_id': lid, 'account_id': cash})
@@ -133,10 +135,15 @@ class DeepAuditFixes(unittest.TestCase):
         self.assertTrue(before['reconciles'])
         self.assertTrue(after['reconciles'], after)
         self.assertEqual(after['difference'], 0)
-        self.bad('DELETE', '/api/expense/' + eid)
+        code, result, _ = self.req('PUT', '/api/expense/' + eid, {'ledger_id': lid, 'date': '2026-11-06',
+                                                                 'description': 'Advance to mason', 'amount': 2600})
+        self.assertEqual(code, 200, result)
         bal = self.balances()
-        self.assertEqual(bal.get(adv, 0), 2500)
-        self.assertEqual(bal.get(cash, 0), -2500)
+        self.assertEqual(bal.get(adv, 0), 0, 'the advance journal was cancelled')
+        self.assertEqual(bal.get(cash, 0), -2600, 'the entry is an ordinary payment once')
+        self.assertEqual(self.ok('GET', '/api/accounting/summary')['difference'], 0)
+        self.assertEqual(self.req('DELETE', '/api/expense/' + eid)[0], 200)
+        self.assertEqual(self.balances().get(cash, 0), 0)
 
     def test_05_archived_documents_leave_party_ledger(self):
         lid = self.ledger('Archive plot')

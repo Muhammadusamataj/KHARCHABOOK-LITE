@@ -188,6 +188,8 @@ def clean_transfer(conn, ledger_id, data):
     to_account = reviewed_account(conn, ledger_id, data.get('to_account_id'))
     if from_account['id'] == to_account['id']:
         raise store.Invalid('Choose two different cash/bank accounts.')
+    if from_account['account_id'] == to_account['account_id']:
+        raise store.Invalid('Choose accounts that post to different accounts; a transfer between one account moves nothing.')
     return {'from_account_id': from_account['id'], 'to_account_id': to_account['id'],
             'amount': amount, 'transfer_date': transfer_date,
             'reference': text(data.get('reference', ''), 120, 'transfer reference'),

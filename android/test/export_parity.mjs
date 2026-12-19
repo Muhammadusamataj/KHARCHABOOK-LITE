@@ -98,7 +98,7 @@ const confirmed = (i, extra = {}) => ({ id: 'r' + i, date: '2026-11-' + String(1
   assert.ok(odd.every(n => !/^\.+$/.test(n) && !n.includes('/') && n));
   const stamp = exportStamp(new Date(2026, 11, 3, 9, 5, 7));
   assert.equal(stamp, '2026-12-03_090507');
-  assert.equal(offlineExportName('Plot: 12/A', 'pdf', stamp), 'KharchaBook/Plot_ 12_A_2026-12-03_090507.pdf');
+  assert.equal(offlineExportName('Plot: 12/A', 'pdf', stamp), 'Diwan-e-Hisaab/Plot_ 12_A_2026-12-03_090507.pdf');
   pass('receipt ZIP names never repeat (3-a.jpg, a.jpg, a.jpg -> 3 entries); dot-only names replaced; dated export names');
 }
 

@@ -1174,6 +1174,35 @@ def create_advance(c, data, source='desktop'):
     return {'advance_id': aid, 'expense_id': exp_id, 'amount': value}
 
 
+def detach_advance(c, aid, source='desktop'):
+    """The register entry stays the owner's: cancel this advance's posting and drop its link.
+
+    The advance journal is reversed (debit and credit swapped) and the `advances` row is
+    removed, so the entry is counted once as an ordinary expense. A recorded return or an
+    already-reviewed journal reversal is not guessed: that needs the advance screen.
+    """
+    aid = identifier(aid, 'advance')
+    row = c.execute('SELECT * FROM advances WHERE id=?', (aid,)).fetchone()
+    if not row:
+        return None
+    row = dict(row)
+    if c.execute('SELECT 1 FROM advances WHERE reverses_id=? LIMIT 1', (aid,)).fetchone():
+        raise store.Invalid('This advance already has a return recorded. Correct it on the advance screen first.')
+    journal = c.execute("SELECT * FROM journals WHERE source_kind='advance' AND source_id=?"
+                        ' ORDER BY rowid DESC LIMIT 1', (aid,)).fetchone()
+    if journal and not has_reviewed_reversal(c, journal['id']):
+        lines = [dict(l) for l in c.execute('SELECT * FROM journal_lines WHERE journal_id=? ORDER BY rowid', (journal['id'],))]
+        swapped = [{'account_id': l['account_id'], 'debit': l['credit'], 'credit': l['debit'],
+                    'narration': 'Advance detached · ' + (l['narration'] or 'advance')} for l in lines]
+        post_journal(c, 'advance_detach', aid + ':' + uuid4().hex[:8], journal['source_date'],
+                     'Contractor advance detached from its register entry', journal['ledger_id'],
+                     journal['party_id'], swapped, source=source)
+    c.execute('DELETE FROM advances WHERE id=?', (aid,))
+    store.hist(c, 'delete', 'advance', aid, row['ledger_id'],
+               'Contractor advance detached from its register entry', before=row, source=source)
+    return row
+
+
 def opening_balances(c):
     """Latest reviewed opening balance for every account that has one."""
     rows = c.execute(
@@ -1833,7 +1862,14 @@ def merge(current, incoming, batch=None, source='restore'):
     def journal_ok(entity):
         local = current.execute('SELECT * FROM journals WHERE source_kind=? AND source_id=?',
                                 (entity['source_kind'], entity['source_id'])).fetchone()
-        return not local or local['digest'] == entity['digest']
+        if local:
+            return local['digest'] == entity['digest']
+        # Every account of this journal must be here. Otherwise a line would point at an
+        # account that could not be merged (journal_lines has no account foreign key),
+        # leaving a journal that looks posted but is silently unbalanced in the ledger.
+        return all(current.execute('SELECT 1 FROM accounts WHERE id=?', (row[0],)).fetchone()
+                   for row in incoming.execute('SELECT DISTINCT account_id FROM journal_lines WHERE journal_id=?',
+                                               (entity['id'],)))
     copy('journals', journal_fields, 'journals_added', 'journals_conflicted', 'journals_already_here', journal_ok)
     for row in incoming.execute('SELECT * FROM journal_lines'):
         entity = dict(row)

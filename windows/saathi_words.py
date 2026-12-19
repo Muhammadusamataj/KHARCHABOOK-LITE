@@ -301,15 +301,26 @@ def _date_from(words, today):
         month = MONTHS.get(value)
         if month:
             day = None
+            used = set()
             if i > 0 and words[i - 1][0] == 'num':
                 day, used = words[i - 1][1], {i - 1, i}
             elif i + 1 < len(words) and words[i + 1][0] == 'num':
                 day, used = words[i + 1][1], {i, i + 1}
             if day is not None and day == day.to_integral_value() and 1 <= day <= 31:
-                year = today.year
+                # An explicit year beside the month wins (ISO dates arrive as "30 nov 2026").
+                explicit = None
+                for j in range(max(0, i - 1), min(len(words), i + 3)):
+                    if j in used or words[j][0] != 'num':
+                        continue
+                    y = words[j][1]
+                    if y == y.to_integral_value() and 1900 <= y <= 2100:
+                        explicit = int(y)
+                        used.add(j)
+                        break
+                year = explicit or today.year
                 try:
                     d = datetime.date(year, month, int(day))
-                    if d > today:
+                    if explicit is None and d > today:
                         d = datetime.date(year - 1, month, int(day))
                     return d.isoformat(), used
                 except ValueError:
@@ -319,8 +330,9 @@ def _date_from(words, today):
 
 def _clauses(text):
     """Split at each action word (aya / laga / bacha / diye / kharida), keeping the words before it."""
-    raw = re.sub(r'(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?', lambda m: f' {m.group(1)} {_month_name(m.group(2))} ', str(text or ''))
-    raw = re.sub(r'(\d{4})-(\d{2})-(\d{2})', lambda m: f' {int(m.group(3))} {_month_name(m.group(2))} ', raw)
+    # ISO dates first: the day/month rule below would read "2026-11-30" as 26 Nov.
+    raw = re.sub(r'(\d{4})-(\d{2})-(\d{2})', lambda m: f' {int(m.group(3))} {_month_name(m.group(2))} {m.group(1)} ', str(text or ''))
+    raw = re.sub(r'(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?', lambda m: f' {m.group(1)} {_month_name(m.group(2))}' + (f' {m.group(3)}' if m.group(3) else '') + ' ', raw)
     # two-word action words: "aa gaya" -> agaya, "lag gai" -> laga
     raw = re.sub(r'\b(?:aa|a)\s+(?:gaya|gya|gai|gayi|gyi|gye|gaye|gy|gae)\b', ' agaya ', raw, flags=re.I)
     raw = re.sub(r'\b(?:lag|lg)\s+(?:gaya|gya|gai|gayi|gyi|gye|gaye|gy|gae)\b', ' laga ', raw, flags=re.I)

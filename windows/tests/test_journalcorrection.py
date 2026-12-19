@@ -197,6 +197,9 @@ class JournalCorrection(unittest.TestCase):
         code, _, _ = self.pc.post(self.reverse_route, {
             'op_id': uuid4().hex, 'journal_id': long_journal['id'], 'reason': 'x' * 300})
         self.assertEqual(code, 400)
+        code, _, _ = self.pc.post(self.reverse_route, {
+            'op_id': uuid4().hex, 'journal_id': long_journal['id'], 'reason': '   '})
+        self.assertEqual(code, 400, 'a reversal without a review reason is refused')
 
     def test_no_figure_is_invented_and_reversal_amount_matches_original(self):
         invoice = self.invoice(7777)

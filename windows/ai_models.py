@@ -81,9 +81,10 @@ def bind_to_app(proc):
 
 
 def catalog():
-    """The pinned list. Tests may point KHARCHABOOK_AI_CATALOG at a JSON file with the same shape."""
+    """The pinned list. Tests may point KHARCHABOOK_AI_CATALOG at a JSON file with the same shape;
+    like the other test hooks, that only works in a test copy (KHARCHABOOK_HOME is set)."""
     p = os.environ.get('KHARCHABOOK_AI_CATALOG')
-    if p and Path(p).is_file():
+    if p and os.environ.get('KHARCHABOOK_HOME') and Path(p).is_file():
         return json.loads(Path(p).read_text(encoding='utf-8'))
     return CATALOG
 
@@ -521,22 +522,27 @@ class Manager:
     def delete(self, item_id):
         x = item(item_id)
         folder = self._need_folder()
-        if self.lock.locked():
+        # Take the same lock a download/check/move holds: looking at locked() and then
+        # deleting would race with a job that starts in between (H7 for delete).
+        if not self.lock.acquire(blocking=False):
             raise AIError('Please wait for the current task to finish, or stop it first.')
-        man = read_manifest(folder)
-        e = man['files'].pop(x['id'], None)
-        removed = []
-        for name in {x['file'], (e or {}).get('path')} - {None}:
-            safe = Path(str(name)).name
-            for f in (folder / safe, folder / (safe + '.part')):
-                if f.is_file():
-                    f.unlink(); removed.append(f.name)
-        if x['kind'] == 'engine' and (folder / 'engine' / x['id']).is_dir():
-            shutil.rmtree(folder / 'engine' / x['id'], ignore_errors=True)
-        write_manifest(folder, man)
-        if (self._get() or {}).get('active') == item_id:
-            self._set(active=None)
-        return removed
+        try:
+            man = read_manifest(folder)
+            e = man['files'].pop(x['id'], None)
+            removed = []
+            for name in {x['file'], (e or {}).get('path')} - {None}:
+                safe = Path(str(name)).name
+                for f in (folder / safe, folder / (safe + '.part')):
+                    if f.is_file():
+                        f.unlink(); removed.append(f.name)
+            if x['kind'] == 'engine' and (folder / 'engine' / x['id']).is_dir():
+                shutil.rmtree(folder / 'engine' / x['id'], ignore_errors=True)
+            write_manifest(folder, man)
+            if (self._get() or {}).get('active') == item_id:
+                self._set(active=None)
+            return removed
+        finally:
+            self.lock.release()
 
     # -- engine + speed test
     def engine_path(self):

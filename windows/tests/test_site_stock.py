@@ -108,6 +108,27 @@ class SiteStock(unittest.TestCase):
         self.post('count', {'item': 'Cement', 'qty': 'abc', 'unit': 'bags', 'date': '2026-12-11'}, status=400)
         self.post('use', {'work': 'X', 'date': '2026-12-11', 'lines': [{'item': 'Cement', 'qty': 0}]}, status=400)
 
+    def test_multi_item_bill_counts_every_material_and_keeps_its_own_cost(self):
+        import uuid
+        st, e, _ = self.e.post('/api/expenses', {'ledger_id': self.lid, 'date': '2026-12-12',
+                                                'description': 'Cement and steel bill', 'category': 'Material',
+                                                'amount': 13000})
+        self.assertEqual(st, 200, e)
+        payload = {'operation': uuid.uuid4().hex, 'kind': 'order', 'date': '2026-12-12', 'expense_id': e['id'],
+                   'lines': [{'item': 'Cement', 'quantity': 10, 'unit': 'bags', 'gross_value': 5000, 'received': 10},
+                             {'item': 'Steel', 'quantity': 1, 'unit': 'ton', 'gross_value': 8000, 'received': 1}]}
+        st, r, _ = self.e.post('/api/construction-stock?ledger=' + self.lid, payload)
+        self.assertEqual(st, 200, r)
+        s = self.e.get(self.q)[1]
+        rows = {x['item']: x for x in s['came'] if x['expense_id'] == e['id']}
+        self.assertEqual(set(rows), {'Cement', 'Steel'}, 'every material of one bill is counted')
+        self.assertEqual((rows['Cement']['qty'], rows['Cement']['amount']), ('10', 5000))
+        self.assertEqual((rows['Steel']['qty'], rows['Steel']['amount']), ('1000', 8000), '1 ton is 1000 kg')
+        self.assertEqual(sum(x['amount'] for x in rows.values()), 13000, 'the amount is split, never counted twice')
+        self.assertEqual(self.cement(s)['came'], '640')
+        steel = next(m for m in s['materials'] if m['item'] == 'Steel')
+        self.assertEqual((steel['came'], steel['average_rate']), ('1000', '8'), '8000 for 1000 kg')
+
     def test_general_register_is_refused(self):
         hid = self.e.post('/api/ledgers', {'name': 'Zq Home', 'type': 'general', 'opening': 0})[1]['id']
         self.assertEqual(self.e.get('/api/site-stock?ledger=' + hid)[0], 400)

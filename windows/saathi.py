@@ -706,7 +706,10 @@ def row_purchase(run, intent, state, pairs):
                                   + (f", {last['supplier']}" if last['supplier'] else '') + ').'),
                       [(t(f'Wahi rate: {rs(total)}', f'Same rate: {rs(total)}'), str(total))], kind='number')
         raise Ask('amount', t(f'{qty(q, unit)} {item} ki kul raqam kitni thi?', f'What was the total amount for {qty(q, unit)} {item}?'), kind='number')
-    if amount is not None and worked is not None and amount != worked:
+    if amount is not None and worked is not None and amount != worked and intent.get('amount_conflict') != (amount, worked):
+        # Ask once for this pair of figures: answering with either total must end the question,
+        # otherwise choosing the written amount asks again forever (it does not change either figure).
+        intent['amount_conflict'] = (amount, worked)
         raise Ask('amount', t(f'{qty(q, unit)} × {rate.normalize()} = {rs(worked)}, magar aap ne {rs(amount)} likha. '
                               'Sahi kul raqam?',
                               f'{qty(q, unit)} × {rate.normalize()} = {rs(worked)}, but you wrote {rs(amount)}. '
@@ -1157,7 +1160,7 @@ def row_contract(run, intent, state, pairs):
                  and x['phase'].casefold() == phase.casefold()), None)
     taken = {eid for x in current['items'] if x is not mine for eid in x['payments']}
     name = who.casefold()
-    paid = {eid: 'payment' for eid in (mine or {}).get('payments', {})}
+    paid = dict((mine or {}).get('payments', {}))   # keep each link's saved kind (advance stays an advance)
     for e in current['expenses']:
         if e['id'] in taken or e['direction'] != 'expense':
             continue
@@ -1820,9 +1823,7 @@ class Saathi:
                     else:
                         wanted = str(r.get('to_substage') or '')
                         pair = W.stage_for(wanted, self._stages(lid)) if wanted else (None, None)
-                        if not pair:
-                            raise store.Invalid('Invalid line.')
-                        clean['to_stage'], clean['to_substage'] = pair   # none yet: the row asks which stage
+                        clean['to_stage'], clean['to_substage'] = pair if pair else (None, wanted[:60])   # none yet: the row asks which stage
                     s['intents'].append(clean)
                     continue
                 if r['type'] == 'import':

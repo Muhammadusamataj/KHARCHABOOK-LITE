@@ -38,7 +38,25 @@ def until(fn, timeout=10):
     raise AssertionError('timed out')
 
 
+class EngineStart(unittest.TestCase):
+    def test_a_replaced_engine_is_not_reported_as_ready(self):
+        e = ai_chat.Engine.__new__(ai_chat.Engine)     # no idle thread for a unit test
+        e.proc, e.base, e.model = object(), 'http://new', 'new-model'
+        with self.assertRaisesRegex(RuntimeError, 'changed'):
+            e._wait(object(), 'http://old')
+
+
 class Routing(unittest.TestCase):
+    def test_previous_period_is_the_same_length_unless_it_is_a_month(self):
+        import datetime as dt
+        span = lambda p: (p['from'], p['to'])
+        self.assertEqual(span(ai_chat._previous({'from': '2026-11-01', 'to': '2026-11-10'}, today=dt.date(2026, 12, 1))),
+                         ('2026-10-22', '2026-10-31'), 'a custom 10-day range compares with 10 days')
+        self.assertEqual(span(ai_chat._previous({'from': '2026-11-01', 'to': '2026-11-30'}, today=dt.date(2026, 12, 1))),
+                         ('2026-10-01', '2026-10-31'), 'a whole month compares with the month before')
+        self.assertEqual(span(ai_chat._previous({'from': '2026-11-01', 'to': '2026-11-25'}, today=dt.date(2026, 11, 25))),
+                         ('2026-10-01', '2026-10-31'), 'this month so far compares with the whole month before')
+
     def test_data_questions_stay_with_ask(self):
         for q in ['steel', 'cement november', 'head wise', 'is mahine total', 'kis ko kitna diya', 'pichle mahine labour', 'Plot 883 steel 1 nov se 20 nov']:
             self.assertEqual(ai_chat.route(q), 'data', q)

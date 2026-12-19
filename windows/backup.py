@@ -55,15 +55,28 @@ def encrypt_backup(plain_path,out_path,password,meta=None):
 def decrypt_backup(path,password,out_path):
  from cryptography.hazmat.primitives.ciphers.aead import AESGCM
  from cryptography.exceptions import InvalidTag
- with zipfile.ZipFile(path) as z:
-  man=json.loads(z.read('manifest.json'));k=man.get('kdf') or {}
-  aes=AESGCM(_key(password or '',bytes.fromhex(k['salt']),int(k['n']),int(k['r']),int(k['p'])))
+ try:z=zipfile.ZipFile(path)
+ except zipfile.BadZipFile:raise BackupError('This backup file is damaged or incomplete.')
+ with z:
+  try:
+   man=json.loads(z.read('manifest.json'))
+   if not isinstance(man,dict):raise ValueError()
+  except Exception:raise BackupError('The backup’s description file is unreadable.')
+  k=man.get('kdf') or {}
+  try:
+   aes=AESGCM(_key(password or '',bytes.fromhex(k['salt']),int(k['n']),int(k['r']),int(k['p'])))
+  except (KeyError,TypeError,ValueError):
+   raise BackupError('This backup file is damaged or incomplete (its password details are unreadable).')
   if not man.get('chunked'):                     # 2.2 format: one block
    blob=z.read('payload.bin')
+   if len(blob)<12+16:raise BackupError('This backup file is damaged or incomplete.')
    try:plain=aes.decrypt(blob[:12],blob[12:],ENC_AAD)
    except InvalidTag:raise PasswordRequired('That password isn’t right (or the file was changed).')
    Path(out_path).write_bytes(plain);return out_path
-  prefix=bytes.fromhex(man['chunked']['nonce_prefix']);i=0;final=False
+  try:prefix=bytes.fromhex(man['chunked']['nonce_prefix'])
+  except (KeyError,TypeError,ValueError):raise BackupError('This backup file is damaged or incomplete.')
+  if len(prefix)!=8:raise BackupError('This backup file is damaged or incomplete.')
+  i=0;final=False
   try:
    with z.open('payload.bin') as fi,open(out_path,'wb') as fo:
     while True:
@@ -303,7 +316,7 @@ def inspect(path,workdir,app_version='',password=None,object_root=None,allow_mis
 # ---------------------------------------------------------------------------
 # merge planning
 # ---------------------------------------------------------------------------
-FIELDS=('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','plot_acquisition','rate_basis','note')
+FIELDS=('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','plot_acquisition','rate_basis','note','unpaid')
 def norm(s):return re.sub(r'\s+',' ',str(s or '').strip()).casefold()
 def fingerprint(x,ledger_id):
  return (ledger_id,x['date'],norm(x['description']),int(x['amount']),x.get('direction') or 'expense',norm(x.get('voucher')),round(float(x.get('qty') or 1),4))
@@ -318,7 +331,14 @@ def same(a,b):return not changed_fields(a,b)
 def plan_merge(cur,inc):
  """Compare the incoming database with this one. Nothing is written."""
  cur_led={r['id']:dict(r) for r in cur.execute('SELECT * FROM ledgers')}
- by_name={(norm(l['name']),l['type']):l['id'] for l in cur_led.values()}
+ # Match an incoming register by name only when that name is unambiguous here:
+ # two registers with the same name and type must never send entries into each other.
+ by_name={};ambiguous=set()
+ for l in cur_led.values():
+  key=(norm(l['name']),l['type'])
+  if key in by_name:ambiguous.add(key)
+  else:by_name[key]=l['id']
+ for key in ambiguous:by_name.pop(key,None)
  deleted_here={r[0] for r in cur.execute("SELECT entity_id FROM history WHERE action='delete'")}
  lmap={};registers=[]
  for l in inc.execute('SELECT * FROM ledgers ORDER BY created_at,id'):

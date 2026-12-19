@@ -152,6 +152,17 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.snapshot(), self.books)
 
 
+class AiSpec(unittest.TestCase):
+    def test_list_fields_from_the_ai_must_really_be_lists_of_strings(self):
+        import pages_ai
+        known = {'categories': ['Material'], 'subcategories': [], 'stages': [['Foundation', 'Raft']], 'ledgers': []}
+        out = pages_ai.check({'title': 'x', 'words': 'cement', 'categories': 'Material', 'stages': 'Raft'},
+                             'cement 50 bags raft', known, {'ledgers': []})
+        self.assertEqual(out['words'], [], 'a string is not a list of words (no single letters)')
+        self.assertEqual(out['categories'], [])
+        self.assertEqual(out['stages'], [])
+
+
 class Spec(unittest.TestCase):
     def test_normalize_keeps_only_known_values(self):
         s = P.normalize({'source': 'sql', 'group': 'drop table', 'measure': 'x', 'period': 'custom', 'from': '2026-12-31',

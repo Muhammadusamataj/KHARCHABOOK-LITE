@@ -97,6 +97,8 @@ def state(conn, ledger_id):
     if not ledger:
         raise store.Invalid('Register not found.')
     items = [item for item in _items(conn) if item.get('ledger_id') == ledger_id]
+    # The per-estimate revision is what an edit must echo back; old saved items start at 1.
+    items = [{**item, 'revision': int(item.get('revision') or 1)} for item in items]
     items.sort(key=lambda x: (x.get('estimate_date') or '', x.get('created_at') or '', x.get('id') or ''), reverse=True)
     encoded = json.dumps(items, ensure_ascii=True, sort_keys=True, separators=(',', ':')).encode()
     return {'items': items, 'revision': hashlib.sha256(encoded).hexdigest(), 'ledger': {'id': ledger['id'], 'name': ledger['name']}}
@@ -127,6 +129,7 @@ def create(conn, ledger_id, data, source='desktop'):
         'updated_at': now,
         **clean_data,
         'converted_invoice_id': None,
+        'revision': 1,
     }
     items.append(estimate)
     _save_all(conn, items)
@@ -147,12 +150,12 @@ def update(conn, ledger_id, data, source='desktop'):
         raise store.Invalid('A converted estimate cannot be edited. Open the linked invoice instead.')
     if existing.get('status') == 'archived':
         raise store.Invalid('This estimate is archived.')
-    if type(data.get('revision')) is not int and not isinstance(data.get('revision'), str):
-        # allow missing revision? prefer explicit; but keep simple
-        pass
+    revision = data.get('revision')
+    if type(revision) is not int or revision != int(existing.get('revision') or 1):
+        raise store.Invalid('This estimate changed. Reload it before saving.')
     clean_data = clean(conn, ledger_id, data, existing=existing)
     before = {k: existing.get(k) for k in ('party', 'reference', 'description', 'estimate_date', 'valid_until', 'amount', 'income_account_id', 'status')}
-    existing.update({**clean_data, 'updated_at': store.now()})
+    existing.update({**clean_data, 'updated_at': store.now(), 'revision': revision + 1})
     items[idx] = existing
     _save_all(conn, items)
     after = {k: existing.get(k) for k in before}
@@ -176,6 +179,7 @@ def archive(conn, ledger_id, data, source='desktop'):
     existing['status'] = 'archived'
     existing['archived_at'] = store.now()
     existing['updated_at'] = store.now()
+    existing['revision'] = int(existing.get('revision') or 1) + 1
     items[idx] = existing
     _save_all(conn, items)
     store.hist(conn, 'archive', 'receivable_estimate', estimate_id, ledger_id,
@@ -219,6 +223,7 @@ def convert(conn, ledger_id, data, source='desktop'):
     existing['converted_invoice_id'] = invoice_id
     existing['converted_at'] = store.now()
     existing['updated_at'] = store.now()
+    existing['revision'] = int(existing.get('revision') or 1) + 1
     items[idx] = existing
     _save_all(conn, items)
     store.hist(conn, 'convert', 'receivable_estimate', estimate_id, ledger_id,

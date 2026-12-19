@@ -82,9 +82,9 @@ def describe(conn, bill):
     if bill['archived_at']:
         status, outstanding, booked = 'archived', None, None
     else:
-        # what the supplier account still says is owed for this bill; aging and the summary use it
-        # for bills in review, so they always agree with the books
-        booked = (0 if posting_reversed else bill['amount']) - booked_paid
+        # What the supplier account still says is owed; unknown when the bill's own
+        # posting was cancelled (subtracting kept payments once made it negative).
+        booked = None if posting_reversed else bill['amount'] - booked_paid
         if requires_review:
             status, paid, outstanding = 'needs_review', None, None
         elif posting_reversed:
@@ -142,7 +142,9 @@ def aging(conn, ledger_id, as_of=None):
             review['count'] += 1
             # A bill in review still counts what the supplier account says is owed for it
             # (its posting less the payments still posted), so aging agrees with the books.
-            review['amount'] += bill['booked_outstanding']
+            # Unknown (None) is never guessed and never subtracted.
+            if bill['booked_outstanding'] is not None:
+                review['amount'] += bill['booked_outstanding']
             entry['bucket'] = 'needs_review'
         elif not bill['due_date']:
             no_due['count'] += 1
@@ -369,12 +371,14 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
     if reverses:
         identifier(reverses, 'payment to reverse')
     direction = 'adjustment' if reverses else 'expense'
+    linked_existing = False
     if existing is not None:
         if not isinstance(existing, str):
             raise store.Invalid('Choose an existing ledger entry.')
         expense = store.get_expense(conn, existing)
         if not expense or expense['ledger_id'] != ledger_id or expense['direction'] != direction:
             raise store.Invalid('Choose an entry of the correct type from this register.')
+        linked_existing = True
         import construction_stock
         if construction_stock.protects_expense(conn, ledger_id, existing):
             raise store.Invalid('This expense already supplies the cost for a construction record. Choose the actual bill payment.')
@@ -415,6 +419,10 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
         attach_bill_receipts(conn, bill_id, existing, ledger_id, source=source,
                              batch='payable-' + operation_id)
     applied = -amount if reverses else amount
+    if linked_existing and store.get_meta(conn, store.UNPAID_PREFIX + existing):
+        # The bill now tracks what is owed. Keeping the simple "Unpaid" marker
+        # would count this entry in full in the register strip as well.
+        conn.execute('DELETE FROM app_meta WHERE key=?', (store.UNPAID_PREFIX + existing,))
     settlement = {
         'id': uuid4().hex, 'bill_id': bill_id, 'expense_id': existing, 'amount': applied,
         'expense_created_at': expense['created_at'], 'reverses_id': reverses, 'created_at': store.now(),
@@ -676,7 +684,11 @@ def convert_paid(conn, ledger_id, data, source='desktop'):
         store.delete_expense(conn, eid, source=source, batch=batch)
         result = {'bill_id': bill_id, 'expense_id': None}
     else:
+        # The entry now pays a supplier bill: the bill tracks the rest, so the simple
+        # "Unpaid" marker is cleared here (otherwise the register strip would count
+        # the whole entry as unpaid while Payables counts the remainder too).
         keep = {k: expense.get(k) for k in ('ledger_id', 'date', 'voucher', 'description', 'category', 'subcategory', 'qty', 'unit', 'note', 'direction')}
+        keep['unpaid'] = False
         store.update_expense(conn, eid, {**keep, 'amount': paid, 'rate': None if expense.get('qty') not in (None, 0, 1) else expense.get('rate')},
                              source=source, batch=batch)
         settle(conn, ledger_id, {'op_id': hashlib.sha256((operation_id + ':pay').encode()).hexdigest()[:32], 'bill_id': bill_id, 'expense_id': eid,

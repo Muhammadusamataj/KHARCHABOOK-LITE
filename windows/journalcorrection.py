@@ -111,7 +111,7 @@ DOCUMENT_CORRECTION_KINDS = {
 def reverse(c, data, source='desktop'):
     """Post one balanced compensating reversal; the original stays in history."""
     journal_id = identifier(data.get('journal_id'), 'journal')
-    reason = text(data.get('reason') or '', 200, 'reason')
+    reason = text(data.get('reason') or '', 200, 'reason', required=True)
     journal = c.execute('SELECT * FROM journals WHERE id=?', (journal_id,)).fetchone()
     if not journal:
         raise store.Invalid('Journal not found.')

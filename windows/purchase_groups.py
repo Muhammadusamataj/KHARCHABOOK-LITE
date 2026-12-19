@@ -330,11 +330,19 @@ def ungroup(c,gid,source='desktop'):
      if store.get_expense(c,eid):
       c.execute('UPDATE attachments SET expense_id=? WHERE id=?',(eid,a['id']))
       kept=eid;break
-    store.hist(c,'update','attachment',a['id'],g['ledger_id'],
-               'Shared bill kept on item '+str(kept),before={'expense_id':OWNER+gid},
-               after={'expense_id':kept},source=source)
+    if kept is None:
+     # No item is left to hold the original bill. Retire the group-owned
+     # reference (kept in History/Recently Deleted) instead of leaving an
+     # active attachment pointing at an ungrouped purchase forever.
+     c.execute('UPDATE attachments SET deleted_at=? WHERE id=?',(store.now(),a['id']))
+     store.hist(c,'delete','attachment',a['id'],g['ledger_id'],
+                'Shared bill reference retired; no items remain',before={'expense_id':OWNER+gid},source=source)
+    else:
+     store.hist(c,'update','attachment',a['id'],g['ledger_id'],
+                'Shared bill kept on item '+str(kept),before={'expense_id':OWNER+gid},
+                after={'expense_id':kept},source=source)
   groups[gid]={**g,'status':'ungrouped','ungrouped_at':store.now(),'updated_at':store.now(),
-               'attachment_id':None if kept else g.get('attachment_id')}
+               'attachment_id':None if a and kept is None else (None if kept else g.get('attachment_id'))}
   _write(c,groups)
   store.hist(c,'update','purchase_group',gid,g['ledger_id'],'Purchase ungrouped; items kept as they were',
              before={'status':'active'},after={'status':'ungrouped','expense_ids':g['expense_ids']},source=source)

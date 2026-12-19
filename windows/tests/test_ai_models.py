@@ -64,6 +64,11 @@ class AIModels(unittest.TestCase):
                           {'id': 'medium', 'name': 'Medium', 'file': 'm.gguf', 'url': self.srv.base + 'm.gguf', 'size': len(self.medium), 'sha256': sha(self.medium), 'min_ram_gb': 12}]}
         (self.tmp / 'cat.json').write_text(json.dumps(cat)); os.environ['KHARCHABOOK_AI_CATALOG'] = str(self.tmp / 'cat.json')
         self.addCleanup(os.environ.pop, 'KHARCHABOOK_AI_CATALOG', None)
+        # The catalogue override is a test hook: like the others it is only honoured in a test copy.
+        self._home = os.environ.get('KHARCHABOOK_HOME')
+        os.environ['KHARCHABOOK_HOME'] = str(self.tmp)
+        self.addCleanup(lambda: os.environ.__setitem__('KHARCHABOOK_HOME', self._home) if self._home is not None
+                        else os.environ.pop('KHARCHABOOK_HOME', None))
         self.settings = {}
 
     def mgr(self):
@@ -78,6 +83,15 @@ class AIModels(unittest.TestCase):
             self.assertTrue(x['url'].startswith('https://'), x['id'])
             self.assertRegex(x['sha256'], r'^[0-9a-f]{64}$'); self.assertGreater(x['size'], 1_000_000)
             self.assertNotIn('/main/', x['url'], 'pinned to a fixed commit, not a moving branch')
+
+    def test_catalogue_override_is_ignored_outside_a_test_copy(self):
+        self.assertEqual(ai_models.catalog()['engine']['id'], 'eng-1', 'the test copy may use its own list')
+        home = os.environ.pop('KHARCHABOOK_HOME')
+        try:
+            self.assertIs(ai_models.catalog(), ai_models.CATALOG,
+                          'a real install cannot be pointed at another model list by the environment')
+        finally:
+            os.environ['KHARCHABOOK_HOME'] = home
 
     def test_recommendation_and_suggested_folder(self):
         hw = {'ram_total': 16 * GB, 'threads': 8, 'drives': [{'drive': 'C:', 'free': 30 * GB}, {'drive': 'J:', 'free': 90 * GB}]}
@@ -179,6 +193,17 @@ class AIModels(unittest.TestCase):
         wait(m)
         self.assertTrue((folder / 's.gguf').is_file())
         self.assertEqual(m.delete('small'), ['s.gguf']); self.assertEqual(self.state(m, 'small')['state'], 'missing')
+
+    def test_delete_holds_the_job_lock_not_just_a_peek(self):
+        folder = self.tmp / 'dl'; m = self.mgr(); m.choose_folder(str(folder)); m.download('small'); wait(m)
+        class LooksFree:
+            def locked(self): return False
+            def acquire(self, blocking=False): return False
+            def release(self): raise AssertionError('released a lock it never took')
+        m.lock = LooksFree()
+        with self.assertRaisesRegex(ai_models.AIError, 'Please wait'):
+            m.delete('small')
+        self.assertTrue((folder / 's.gguf').is_file(), 'nothing is removed without the lock')
 
     def test_h5_manifest_path_outside_the_folder_is_never_used_moved_or_deleted(self):
         # Deep audit H5: the folder's own list (kharchabook-models.json) can be edited or copied from anywhere.

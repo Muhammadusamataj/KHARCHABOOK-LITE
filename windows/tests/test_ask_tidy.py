@@ -125,6 +125,18 @@ class Answers(unittest.TestCase):
         self.assertEqual(len(dup['entries']), 2)
 
 
+class TidyDuplicates(unittest.TestCase):
+    def test_duplicate_check_compares_every_entry_in_a_group(self):
+        e = Env('tidy-dups'); self.addCleanup(e.close)
+        lid = e.post('/api/ledgers', {'name': 'Dup', 'type': 'general', 'opening': 0})[1]['id']
+        for desc in ('Cement purchase', 'Steel purchase', 'Cement purchase'):
+            add(e, lid, desc, 5000, date='2026-11-10')
+        checks = e.get('/api/tidy')[1]['checks']
+        dup = [x for x in checks if x['kind'] == 'duplicate']
+        self.assertEqual(len(dup), 1)
+        self.assertEqual(len(dup[0]['entries']), 2, 'the two Cement entries are found even with Steel between them')
+
+
 class TidyApply(unittest.TestCase):
     def test_apply_changes_only_heads_and_undo_restores(self):
         e = Env('tidy-apply'); self.addCleanup(e.close)
@@ -167,6 +179,25 @@ class Suggest(unittest.TestCase):
         self.assertEqual(tidy.suggest('Cows Minerals', 'general', {})[0], 'Farm')
         self.assertEqual(tidy.suggest('Cement 10 bags', 'plot', {})[0], 'Material')
         self.assertNotEqual(tidy.suggest('khali plot', 'general', {})[0], 'Farm', 'short farm words never match inside other words')
+
+
+class PeopleScope(unittest.TestCase):
+    def test_agreement_columns_follow_the_register_asked(self):
+        e = Env('ask-people'); self.addCleanup(e.close)
+        a = e.post('/api/ledgers', {'name': 'Alpha Plot', 'type': 'plot', 'opening': 0})[1]['id']
+        b = e.post('/api/ledgers', {'name': 'Beta Plot', 'type': 'plot', 'opening': 0})[1]['id']
+        for lid, amt in ((a, 1000), (b, 2000)):
+            st, r, _ = e.put('/api/plot-commitments?ledger=' + lid,
+                             {'vendor': 'Ali', 'phase': 'Labour', 'agreed': amt, 'adjustment': 0,
+                              'certified': None, 'payments': {}})
+            self.assertEqual(st, 200, r)
+        add(e, a, 'Mason work', 500, supplier={'name': 'Ali'})
+        add(e, b, 'Mason work', 700, supplier={'name': 'Ali'})
+        ask = lambda q: e.get('/api/ask?q=' + urllib.parse.quote(q))[1]
+        row = next(x for x in ask('alpha kis ko kitna diya')['people'] if x['name'] == 'Ali')
+        self.assertEqual(row['agreed'], 1000, 'only the register that was asked')
+        row = next(x for x in ask('kis ko kitna diya')['people'] if x['name'] == 'Ali')
+        self.assertEqual(row['agreed'], 3000, 'every register when none is named')
 
 
 if __name__ == '__main__':

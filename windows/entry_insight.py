@@ -112,8 +112,12 @@ def printable(c, eid, brand='Diwan-e-Hisaab'):
         rows.append(('Paid from', 'not chosen yet' if acc.get('paid_unresolved') else f"{acc['paid_from']['code']} {acc['paid_from']['name']}" if acc.get('paid_from') else '—'))
     for l in info['links']:
         rows.append(('Linked', l['label']))
-    imgs = [a for a in attachments.list_for(c, eid) if str(a.get('mime') or '').startswith('image/')][:4]
-    others = [a for a in attachments.list_for(c, eid) if not str(a.get('mime') or '').startswith('image/')]
+    all_atts = attachments.list_for(c, eid)
+    images = [a for a in all_atts if str(a.get('mime') or '').startswith('image/')]
+    imgs = images[:4]
+    # More than four photos: the rest are still named under "Attached files",
+    # so nothing that is saved is silently left out of the printed voucher.
+    others = [a for a in all_atts if not str(a.get('mime') or '').startswith('image/')] + images[4:]
     style = ('body{font:13px/1.5 Segoe UI,Arial,sans-serif;color:#111;margin:28px}h1{font-size:19px;margin:0}.sub{color:#555;margin:2px 0 14px}'
              '.amt{font-size:26px;font-weight:700;margin:6px 0 12px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ddd;padding:6px}'
              'td:first-child{color:#555;width:28%}.note{white-space:pre-line;border:1px solid #ddd;border-radius:6px;padding:8px 10px;margin:12px 0}'

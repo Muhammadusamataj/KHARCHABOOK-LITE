@@ -12,10 +12,12 @@ Start here. Then read `README.md` and, in the Windows source, `AGENTS.md`, `sync
 
 1. **The PC is the authority.** The phone may create entries, fill a blank voucher number once on an entry it
    created, and edit (`edit`) entries it created itself. It may edit entries made elsewhere (`edit_register`) only
-   while Windows Phone Access has "register edits" allowed for that phone (`edit_register_entries`). Receipts only
-   on entries this phone created, or entries it has an accepted edit/edit_register on; allowing register edits
-   does not by itself allow receipts. The PC checks ownership on every `push` and `blob` (`sync.py` `_edit`,
-   `_assign`, `_receive_blob`): a refused edit or voucher fails, a refused receipt answers `not_owner`. Edits carry
+   while Windows Phone Access has "register edits" allowed for that phone (`edit_register_entries`). Receipts may be
+   added to any entry that exists on the computer since Windows 2.8.16 (owner decision): a receipt only adds a file
+   and never changes the entry; allowing register edits does not by itself allow anything else. The PC checks
+   ownership on every `push` (`sync.py` `_edit`, `_assign`): a refused edit or voucher fails. A receipt is checked
+   per file in `_receive_blob` (the entry must exist and the bytes must match their SHA-256); a refused receipt is
+   that file's conflict, not a failed sync. Edits carry
    the row `revision` and conflict if the PC copy changed. The phone never deletes anything the PC has.
    Do not widen these permissions without approval.
 2. **`rows` and `local` stay separate.** A refresh replaces `rows` only. Nothing may delete or rewrite `local`

@@ -48,9 +48,6 @@ class UnlinkPurchase(unittest.TestCase):
         self.bricks(wrong, 9000)
         self.bricks(kept, 21000)
         self.assertEqual(self.stock(), {'Bricks': '30000'})
-        status, refused, _ = self.pc.delete('/api/expense/' + wrong)
-        self.assertEqual(status, 400)
-        self.assertIn('Remove it from stock first', refused['error'])
 
         body = {'kind': 'unlink_purchase', 'expense_id': wrong, 'date': '2026-12-08', 'note': 'Entered twice'}
         preview = self.pc.post(self.preview_route, body)[1]
@@ -65,7 +62,7 @@ class UnlinkPurchase(unittest.TestCase):
         orders = self.pc.get(self.route)[1]['orders']
         self.assertEqual([o['expense_id'] for o in orders], [kept])
         self.assertEqual(self.pc.delete('/api/expense/' + wrong)[0], 200)
-        self.assertEqual(self.pc.delete('/api/expense/' + kept)[0], 400, 'the other purchase stays protected')
+        self.assertEqual(self.pc.delete('/api/expense/' + kept)[0], 200, 'an entry is never blocked by its stock link')
         with self.pc.app.connection() as c:
             row = c.execute("SELECT after FROM history WHERE action='construction.unlink_purchase'").fetchone()
         self.assertIn('Entered twice', row[0])
@@ -100,6 +97,48 @@ class UnlinkPurchase(unittest.TestCase):
         self.bricks(eid, 9000)
         self.assertIn('reason', self.remove(eid, status=400, note='')['error'])
         self.assertEqual(self.stock(), {'Bricks': '9000'})
+
+    def test_purchase_from_the_expense_form_is_removed_and_deleted(self):
+        body = {'ledger_id': self.lid, 'date': '2026-11-02', 'description': 'Binding wire', 'amount': 1000,
+                'category': 'Material', 'qty': 10, 'unit': 'kg',
+                'construction': {'operation': uuid4().hex, 'kind': 'direct', 'stage': 'Foundation',
+                                 'substage': 'Raft', 'item': 'Binding Wire', 'unit': 'kg', 'quantity': 10}}
+        status, result, _ = self.pc.post('/api/expenses', body)
+        self.assertEqual(status, 200, result)
+        eid = result['id']
+        self.remove(eid)
+        self.assertEqual(self.pc.delete('/api/expense/' + eid)[0], 200,
+                         'the save replay record must not keep the entry alive')
+        self.assertEqual(self.pc.get('/api/ledger/' + self.lid)[1]['items'], [])
+        status, again, _ = self.pc.post('/api/expenses', body)
+        self.assertEqual(status, 400, 'the same operation is refused, never saved twice')
+
+    def test_editing_a_stock_linked_entry_is_allowed_and_unused_stock_detaches(self):
+        eid = self.expense('BRICKS', 200700)
+        self.bricks(eid, 9000)
+        row = next(x for x in self.pc.get('/api/ledger/' + self.lid)[1]['items'] if x['id'] == eid)
+        body = {k: row.get(k) for k in ('ledger_id', 'date', 'voucher', 'description', 'category',
+                                       'subcategory', 'qty', 'unit', 'rate', 'amount', 'direction')}
+        body['amount'] = 201000
+        status, result, _ = self.pc.put('/api/expense/' + eid, body)
+        self.assertEqual(status, 200, result)
+        self.assertEqual(self.stock(), {}, 'the unused booking was removed instead of blocking the entry')
+        self.assertEqual(next(x for x in self.pc.get('/api/ledger/' + self.lid)[1]['items']
+                              if x['id'] == eid)['amount'], 201000)
+
+    def test_deleting_a_used_stock_linked_entry_keeps_the_stock_history(self):
+        eid = self.expense('BRICKS', 200700)
+        self.bricks(eid, 9000)
+        issue = {'date': '2026-12-01', 'item': 'Bricks', 'unit': 'brick', 'quantity': 500,
+                 'stage': 'Foundation', 'substage': 'Plinth Brick Work'}
+        parts = self.pc.post(self.preview_route, {'kind': 'issue', **issue})[1]['parts']
+        self.record('issue', **{**issue, 'confirmed_parts': parts})
+        status, result, _ = self.pc.delete('/api/expense/' + eid)
+        self.assertEqual(status, 200, result)
+        with self.pc.app.connection() as c:
+            self.assertEqual([r[0] for r in c.execute('SELECT expense_id FROM construction_orders')], [None],
+                             'stock keeps its record; only the entry link goes')
+        self.assertEqual(self.stock(), {'Bricks': '8500'})
 
 
 if __name__ == '__main__':

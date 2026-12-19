@@ -91,9 +91,17 @@ def describe(conn, invoice):
     posting_reversed = not invoice['archived_at'] and accounting.already_reversed(conn, 'invoice', invoice['id'], 'invoice_repost')
     if invoice['archived_at']:
         status, outstanding = 'archived', None
-    elif posting_reversed or any(row['posting_reversed'] for row in receipts):
+    elif posting_reversed:
+        # The invoice's own posting was cancelled in the journal register. Its
+        # economic balance cannot be shown as a verified figure (and subtracting
+        # receipts from a cancelled posting once produced a negative amount), so
+        # it stays unknown until the invoice is fixed. Aging reports it under review.
         needs_review = True
-        status, outstanding = 'needs_review', (0 if posting_reversed else invoice['amount']) - received - credited
+        status, outstanding = 'needs_review', None
+    elif any(row['posting_reversed'] for row in receipts):
+        needs_review = True
+        outstanding = invoice['amount'] - received - credited
+        status = 'needs_review'
     else:
         outstanding = invoice['amount'] - received - credited
         status = ('unpaid' if not received and not credited
@@ -298,6 +306,8 @@ def settle(conn, ledger_id, data, source='desktop'):
             raise store.Invalid('This receipt already has a refund. Record any further refund against another receipt.')
         if not original or abs(amount) > original['amount'] - refunded:
             raise store.Invalid('The refund exceeds the remaining amount of that receipt.')
+    elif invoice['outstanding'] is None:
+        raise store.Invalid('Review this invoice before recording a receipt.')
     elif applied > invoice['outstanding']:
         raise store.Invalid('The receipt exceeds the outstanding invoice amount.')
     receipt = {

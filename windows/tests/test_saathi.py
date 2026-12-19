@@ -40,6 +40,12 @@ class Words(unittest.TestCase):
                          [{'type': 'receive', 'item': 'Steel', 'quantity': '7', 'unit': 'ton'}])
         self.assertEqual(plain(W.parse('kal 2 dumper rait aaya', TODAY)),
                          [{'type': 'receive', 'item': 'Rait', 'quantity': '2', 'unit': 'dumper', 'date': '2026-12-06'}])
+        self.assertEqual(plain(W.parse('2026-11-30 cement aya', TODAY)),
+                         [{'type': 'receive', 'item': 'Cement', 'date': '2026-11-30'}],
+                         'an ISO date is one date, never 26 Nov plus a quantity')
+        self.assertEqual(plain(W.parse('2026-11-30 cement aya', datetime.date(2025, 6, 1)))[0]['date'], '2026-11-30',
+                         'an explicit year is kept even when it is in the future')
+        self.assertEqual(plain(W.parse('cement aya 30/11/2026', TODAY))[0]['date'], '2026-11-30')
         self.assertEqual(plain(W.parse('44 bori cement bachi hai', TODAY)),
                          [{'type': 'count', 'item': 'Cement', 'quantity': '44', 'unit': 'bag'}])
         self.assertEqual(plain(W.parse('chai pani ho gaya', TODAY)), [])
@@ -77,6 +83,34 @@ class Saathi(unittest.TestCase):
 
     def entries(self):
         return self.pc.get('/api/ledger/' + self.lid)[1]['items']
+
+    def test_contract_keeps_the_advance_kind_of_linked_payments(self):
+        eid = add(self.pc, self.lid, 'Ali payment one', 1000, '2026-12-01', category='Labour')
+        st, saved, _ = self.pc.put('/api/plot-commitments?ledger=' + self.lid, {
+            'vendor': 'Ali', 'phase': 'Construction', 'agreed': 5000, 'adjustment': 0,
+            'certified': None, 'payments': {eid: 'advance'}})
+        self.assertEqual(st, 200, saved)
+        view = self.call('say', text='Ali ka theka 5000')
+        row = next(r for r in view['rows'] if r['type'] == 'contract')
+        self.assertEqual(row['status'], 'ok', row)
+        self.call('save', token=view['token'])
+        items = self.pc.get('/api/plot-commitments?ledger=' + self.lid)[1]['items']
+        mine = next(x for x in items if x['vendor'] == 'Ali')
+        self.assertEqual(mine['payments'].get(eid), 'advance',
+                         'a re-stated contract does not turn an advance into a payment')
+
+    def test_amount_rate_disagreement_is_asked_once(self):
+        view = self.call('say', text='10 bori cement 100 rate se kharidi Rs 1200')
+        row = view['rows'][0]
+        self.assertEqual(row['question']['field'], 'amount')
+        self.assertEqual([o['value'] for o in row['question']['options']], ['1000', '1200'])
+        before = {e['id'] for e in self.entries()}
+        view = self.call('answer', row=0, field='amount', value='1200')
+        self.assertEqual(view['rows'][0]['status'], 'ok', view['rows'][0])
+        self.assertNotIn('question', view['rows'][0], 'the owner\'s answer ends the question')
+        self.call('save', token=view['token'])
+        added = [e for e in self.entries() if e['id'] not in before]
+        self.assertEqual([(e['description'], e['amount']) for e in added], [('Cement 10 bag @100', 1200)])
 
     def test_owner_example_previews_asks_then_saves_exactly(self):
         before = len(self.entries())
@@ -128,6 +162,14 @@ class Saathi(unittest.TestCase):
         self.assertEqual([r['question']['field'] for r in rows], ['amount', 'quantity'])
         rows = self.call('say', text='5 ton aaya')['rows']
         self.assertEqual(rows[-1]['question']['field'], 'item')
+
+    def test_move_fix_to_an_unknown_stage_asks_instead_of_refusing(self):
+        view = self.call('add', rows=[{'type': 'move', 'target': 'expense:' + 'a' * 32,
+                                      'to_substage': 'Brand New Stage'}])
+        self.assertEqual(len(view['rows']), 1)
+        self.assertEqual(view['rows'][0]['status'], 'ask')
+        self.assertEqual(view['rows'][0]['question']['field'], 'to_substage',
+                         'the planner asks which stage it is instead of rejecting the fix')
 
     def test_gaps_and_their_fixes(self):
         gaps = self.pc.get(f'/api/saathi/gaps?ledger={self.lid}')[1]['gaps']

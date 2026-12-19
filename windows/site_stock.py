@@ -137,7 +137,12 @@ def _formal(c, lid):
     for o in st.get('orders', []):
         if o.get('expense_id'):
             name, base, q = _base(o['item'], o['unit'], received_by_order[o['id']])
-            by_entry[o['expense_id']] = {'item': name, 'unit': base, 'qty': q, 'booked': _base(o['item'], o['unit'], o['quantity'])[2]}
+            by_entry.setdefault(o['expense_id'], []).append({
+                'item': name, 'unit': base, 'qty': q,
+                'cost': _d(o.get('cost') or 0),
+                'ordered': _d(o.get('quantity') or 0),
+                'received': _d(received_by_order[o['id']]),
+            })
     came, used, outs, counts = [], [], [], []
     for m in st.get('movements', []):
         kind = m.get('kind')
@@ -160,6 +165,34 @@ def _formal(c, lid):
     return by_entry, came, used, outs, counts, labour
 
 
+def _delivery_rows(rows):
+    """One came row per material for all Construction Stock orders of one expense.
+
+    Each order keeps its own cost share (received / ordered), so one material's rate is
+    never mixed with another's, and cumulative rounding cannot invent rupees. Before this,
+    only the last order of a multi-item bill was counted.
+    """
+    rows = [r for r in rows if r['qty'] > 0]
+    if not rows:
+        return []
+    if all(r['ordered'] and r['received'] == r['ordered'] for r in rows):
+        shares = [r['cost'] for r in rows]
+    else:
+        shares, through, given = [], Decimal(0), 0
+        for r in rows:
+            through += r['cost'] * r['received'] / r['ordered'] if r['ordered'] else Decimal(0)
+            now = int(through.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+            shares.append(Decimal(now - given))
+            given = now
+    combined = {}
+    for r, share in zip(rows, shares):
+        g = combined.setdefault((r['item'], r['unit']),
+                                {'item': r['item'], 'unit': r['unit'], 'qty': Decimal(0), 'amount': Decimal(0)})
+        g['qty'] += r['qty']
+        g['amount'] += share
+    return list(combined.values())
+
+
 def state(c, lid):
     L = _plot(c, lid)
     book = _book(c).get(lid, {})
@@ -176,8 +209,11 @@ def state(c, lid):
             name, base, q = _base(fixed['item'], fixed['unit'], fixed['qty'])
             got = {'item': name, 'unit': base, 'qty': q, 'sure': True, 'why': ['confirmed']}
         elif e['id'] in by_entry:                                  # received quantity from the delivery records
-            f = by_entry[e['id']]
-            got = {'item': f['item'], 'unit': f['unit'], 'qty': f['qty'], 'sure': True, 'why': ['delivery_record'], 'booked': f['booked']}
+            for f in _delivery_rows(by_entry[e['id']]):
+                came.append({'expense_id': e['id'], 'date': e['date'], 'voucher': e.get('voucher') or '',
+                             'description': e['description'], 'amount': int(f['amount']),
+                             'item': f['item'], 'unit': f['unit'], 'qty': f['qty'], 'why': ['delivery_record']})
+            continue
         if not got:
             continue
         row = {'expense_id': e['id'], 'date': e['date'], 'voucher': e.get('voucher') or '', 'description': e['description'],

@@ -110,12 +110,30 @@ def plan(cur, inc, lmap, expense_map=None, apply=False, batch=None, source='rest
             if not t:
                 out['funds']['skipped'] += len(f_in)
             else:
-                f_cur = list(_meta(cur, money.FUNDS + t, []) or [])
-                have = {x.get('id') for x in f_cur}
-                try:
-                    add = [money.clean_fund(x) for x in f_in if not isinstance(x, dict) or x.get('id') not in have]
-                except store.Invalid:   # one damaged row: report it, do not stop the whole restore preview
-                    out['funds']['unreadable'] = True; add = []
+                f_cur_raw = _meta(cur, money.FUNDS + t, [])
+                if f_cur_raw is None:
+                    f_cur_raw = []
+                if not isinstance(f_cur_raw, list):
+                    # Never overwrite a value that cannot be read; say so in the plan.
+                    out['funds']['unreadable'] = True
+                    continue
+                if any(not isinstance(x, dict) for x in f_cur_raw):
+                    out['funds']['unreadable'] = True      # kept as it is, valid rows may still be added after it
+                f_cur = list(f_cur_raw)
+                have = {x.get('id') for x in f_cur if isinstance(x, dict)}
+                add = []
+                for x in f_in:
+                    if isinstance(x, dict) and x.get('id') in have:
+                        continue
+                    try:
+                        new = money.clean_fund(x)
+                    except store.Invalid:   # one damaged row: report it, keep the others
+                        out['funds']['unreadable'] = True
+                        continue
+                    if new['id'] in have:
+                        continue
+                    have.add(new['id'])
+                    add.append(new)
                 out['funds']['new'] += len(add)
                 if apply and add:
                     store.set_meta(cur, money.FUNDS + t, f_cur + add)
@@ -150,11 +168,12 @@ def plan(cur, inc, lmap, expense_map=None, apply=False, batch=None, source='rest
             if not t or per >= estimates.LIMIT:
                 out['estimates']['skipped'] += 1; continue
             x = dict(x, ledger_id=t)
-            if apply:
-                if x.get('converted_invoice_id') and not cur.execute('SELECT 1 FROM receivable_invoices WHERE id=?', (x['converted_invoice_id'],)).fetchone():
-                    out['estimates']['skipped'] += 1; continue        # its invoice is not on this computer
-                if x.get('income_account_id') and not cur.execute('SELECT 1 FROM accounts WHERE id=?', (x['income_account_id'],)).fetchone():
-                    x['income_account_id'] = None
+            # These checks are reads, so they run in the preview too: the counts
+            # shown before a merge must be exactly what the merge then does.
+            if x.get('converted_invoice_id') and not cur.execute('SELECT 1 FROM receivable_invoices WHERE id=?', (x['converted_invoice_id'],)).fetchone():
+                out['estimates']['skipped'] += 1; continue        # its invoice is not on this computer
+            if x.get('income_account_id') and not cur.execute('SELECT 1 FROM accounts WHERE id=?', (x['income_account_id'],)).fetchone():
+                x['income_account_id'] = None
             add.append(x)
         out['estimates']['new'] = len(add)
         if apply and add:

@@ -64,6 +64,48 @@ class SharedBill(unittest.TestCase):
         return r
 
     # ------------------------------------------------------------------ core flow
+    def test_bulk_delete_preview_names_shared_bill_members(self):
+        e = self.env(); lid = self.book(e); gid = uuid.uuid4().hex
+        st, saved, _ = self.voucher(e, lid, gid)
+        self.assertEqual(st, 200, saved)
+        st, preview, _ = e.post('/api/expenses/delete-preview', {'ledger_id': lid, 'ids': saved['ids'][:2]})
+        self.assertEqual(st, 200, preview)
+        self.assertEqual(preview['shared_bill_members'], 2,
+                         'the owner is warned that the shared bill total will change')
+        self.assertTrue(all(x['shared_bill'] == gid for x in preview['items']))
+
+    def test_ungroup_with_no_items_left_retires_the_bill_reference(self):
+        e = self.env(); lid = self.book(e); gid = uuid.uuid4().hex
+        st, saved, _ = self.voucher(e, lid, gid)
+        self.assertEqual(st, 200, saved)
+        raw = jpeg(); st, a, _ = self.up(e, gid, raw, 'one original bill.jpg', uuid.uuid4().hex)
+        self.assertEqual(st, 201, a)
+        for eid in saved['ids']:
+            self.assertEqual(e.delete('/api/expense/' + eid)[0], 200)
+        self.assertIsNotNone(self.group(e, gid)['bill'], 'the group still owns the original bill')
+        st, r, _ = e.post('/api/purchase-group/' + gid + '/ungroup', {})
+        self.assertEqual(st, 200, r)
+        self.assertIsNone(r['receipt_kept_on'])
+        g = self.group(e, gid)
+        self.assertEqual(g['status'], 'ungrouped')
+        self.assertIsNone(g['attachment_id'])
+        self.assertIsNone(g['bill'], 'the retired reference is no longer active')
+        with e.app.connection() as c:
+            row = c.execute('SELECT deleted_at FROM attachments WHERE id=?', (a['id'],)).fetchone()
+        self.assertTrue(row['deleted_at'], 'it waits in Recently Deleted instead of being unreachable')
+
+    def test_register_with_an_active_shared_bill_is_not_deleted(self):
+        e = self.env(); lid = self.book(e); gid = uuid.uuid4().hex
+        st, saved, _ = self.voucher(e, lid, gid)
+        self.assertEqual(st, 200, saved)
+        st, r, _ = e.delete('/api/ledger/' + lid)
+        self.assertEqual(st, 400, r)
+        self.assertIn('Shared Bills', r['error'])
+        st, r, _ = e.post('/api/purchase-group/' + gid + '/ungroup', {})
+        self.assertEqual(st, 200, r)
+        st, r, _ = e.delete('/api/ledger/' + lid)
+        self.assertEqual(st, 200, r)
+
     def test_three_items_one_bill_one_posting_and_all_views(self):
         e = self.env(); lid = self.book(e); gid = uuid.uuid4().hex
         st, saved, _ = self.voucher(e, lid, gid)

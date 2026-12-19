@@ -192,6 +192,11 @@ class T(unittest.TestCase):
   change=next(h for h in hist if h['entity_id']==first and h['action']=='update')
   self.assertEqual(e.post(f"/api/history/{change['id']}/restore")[0],200)
   self.assertFalse(next(r for r in ledger()['items'] if r['id']==first)['plot_acquisition'])
+ def test_demo_blocks_window_geometry_changes(self):
+  e=self.env('demo-window');e.app.DEMO=True
+  self.addCleanup(setattr,e.app,'DEMO',False)
+  st,r,_=e.post('/api/window',{'x':10,'y':10,'w':900,'h':700})
+  self.assertEqual(st,403,r)
  def test_new_install_has_no_demo_data(self):
   e=self.env();st,d,_=e.get('/api/dashboard')
   self.assertEqual(d['ledgers'],[]);self.assertEqual(d['totals']['entries'],0)

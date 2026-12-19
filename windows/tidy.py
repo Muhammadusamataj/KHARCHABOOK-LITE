@@ -143,12 +143,23 @@ def review(c, today=None):
         if len(group) < 2:
             continue
         norm = lambda s: re.sub(r'[^a-z0-9]+', ' ', str(s or '').lower()).strip()
-        a, b = group[0], group[1]
-        if norm(a['description']) == norm(b['description']) or norm(a['description']) in norm(b['description']) or norm(b['description']) in norm(a['description']):
-            key = 'duplicate:' + ':'.join(sorted(x['id'] for x in group))
+        def alike(a, b):
+            x, y = norm(a['description']), norm(b['description'])
+            return x == y or x in y or y in x
+        # Compare every entry, not only the first two: A, B, A must still find the two A's.
+        left = list(group)
+        while left:
+            a = left.pop(0)
+            found = [b for b in left if alike(a, b)]
+            if not found:
+                continue
+            for b in found:
+                left.remove(b)
+            cluster = [a, *found]
+            key = 'duplicate:' + ':'.join(sorted(x['id'] for x in cluster))
             if key not in dismissed:
                 checks.append({'kind': 'duplicate', 'key': key, 'text': 'Two entries in the same register have the same date, amount and description. If one was entered twice, delete it (you can undo).',
-                               'entries': [_pub(x) for x in group]})
+                               'entries': [_pub(x) for x in cluster]})
     order = {'zero': 0, 'transfer': 1, 'duplicate': 2, 'future': 3, 'receipt': 4}
     checks.sort(key=lambda x: (order[x['kind']], -max(e['amount'] for e in x['entries'])))
     receipts = [x for x in checks if x['kind'] == 'receipt']

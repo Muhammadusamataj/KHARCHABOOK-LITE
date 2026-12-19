@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from test_backend import Env, add   # noqa: E402
+from test_v23 import jpeg            # noqa: E402
 
 
 class EntryInsight(unittest.TestCase):
@@ -14,6 +15,15 @@ class EntryInsight(unittest.TestCase):
             add(e, lid, 'Cement 10 bags', r * 10, date='2026-11-02', qty=10, unit='bags', rate=r, category='Material')
         eid = add(e, lid, 'Cement 50 bags', 62500, date='2026-11-22', qty=50, unit='bags', rate=1250, category='Material', voucher='V41',
                   note='Delivered to site\nBalance in store', supplier={'name': 'Ittefaq Steel', 'mobile': '0300-0000000'})
+        bills = e.home / 'bills'
+        bills.mkdir()
+        names = []
+        for n in range(6):
+            p = bills / f'bill{n}.jpg'
+            p.write_bytes(jpeg(seed=40 + n))
+            names.append(p.name)
+            st, a, _ = e.upload(f'/api/expense/{eid}/attachments', p)
+            self.assertEqual(st, 201, a)
         before = e.get('/api/ledger/' + lid)[1]
         st, i, _ = e.get(f'/api/expense/{eid}/insight')
         self.assertEqual(st, 200, i)
@@ -28,6 +38,8 @@ class EntryInsight(unittest.TestCase):
         self.assertEqual(st, 200); self.assertIn('text/html', h.get('Content-Type'))
         for text in (b'Cement 50 bags', b'Rs 62,500', b'V41', b'22 Nov 2026', b'Ittefaq Steel', b'Delivered to site'):
             self.assertIn(text, page)
+        for name in names:
+            self.assertIn(name.encode(), page, 'every saved receipt is on the printed voucher')
         self.assertEqual(e.get('/api/ledger/' + lid)[1], before, 'preview and print change nothing')
         self.assertEqual(e.get('/api/expense/nope/insight')[0], 404)
 

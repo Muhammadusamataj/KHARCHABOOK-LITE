@@ -604,7 +604,7 @@ async function viewLedger(r){
     </form>
     <div id="stageCard"></div>
     <div class="tbl-wrap"><table class="tbl" id="tbl">
-      <thead><tr><th>Date</th>${plot ? '<th>Voucher</th>' : ''}<th>Description</th><th>Category</th>${plot ? '<th class="r">Qty</th>' : ''}<th class="st">Status</th><th class="r">Amount</th><th class="r">Balance</th><th class="acts"><span class="sr">Actions</span></th></tr></thead>
+      <thead><tr><th>Date</th>${plot ? '<th>Voucher</th>' : ''}<th>Description</th><th>Category</th>${plot ? '<th class="r">Qty</th>' : ''}<th class="st">Status</th><th class="r">Amount</th><th class="r" id="balHead">Balance</th><th class="acts"><span class="sr">Actions</span></th></tr></thead>
       <tbody id="tbody"></tbody><tfoot id="tfoot"></tfoot></table></div>
     <div class="cards-list" id="mlist"></div>
   </section>
@@ -817,7 +817,9 @@ function bindQuick(){
 function paintStrip(){
   const l = S.led, plot = l.type === 'plot';
   const exp = S.items.reduce((a, x) => a + signed(x), 0);
-  const unpaidTotal = S.items.filter(x => x.unpaid && x.direction === 'expense').reduce((a, x) => a + x.amount, 0);
+  // An entry linked to a supplier bill is tracked by the bill's own paid/remaining
+  // figures; a marker left on it (older data or an API edit) must not count here too.
+  const unpaidTotal = S.items.filter(x => x.unpaid && x.direction === 'expense' && !x.pay).reduce((a, x) => a + x.amount, 0);
   const unpaidStrip = unpaidTotal ? `<div><div class="metric-label">Unpaid</div><div class="metric warn money">${money(unpaidTotal)}</div></div>` : '';
   if (plot){
     // QP3: one summary row for a plot (it used to repeat the same story in two rows of 7 tiles).
@@ -836,14 +838,7 @@ function paintStrip(){
     <div><div class="metric-label">Total</div><div class="metric accent money">${money(+l.opening + exp)}</div></div>
     ${unpaidStrip}
     <div><div class="metric-label">Entries</div><div class="metric">${nf.format(S.items.length)}</div></div>`;
-  const cost = $('#plotCost');
-  if (cost){
-    const fees = S.items.filter(x => x.plot_acquisition).reduce((a, x) => a + signed(x), 0);
-    cost.innerHTML = [[ 'Plot purchase price', +l.opening ], [ 'Selected acquisition fees', fees ],
-      [ 'Total plot acquisition cost', +l.opening + fees ], [ 'Construction and other expenses', exp - fees ]]
-      .map(([label, total]) => `<div><div class="metric-label">${label}</div><div class="metric money">${money(total)}</div></div>`).join('');
   }
-}
 /* Keep register filters in step with store.search_matcher for exports. */
 const AMOUNT_QUERY = String.raw`(?:rs\.?\s*)?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?`;
 function amountKey(raw){
@@ -926,6 +921,8 @@ function paintTable(){
   const l = S.led, plot = l.type === 'plot', all = visibleRows(), f = S.filters;
   const filtered = !!(f.q || f.from || f.to || f.added || f.direction);
   const sorted = f.sort && f.sort !== 'date';
+  const balHead = $('#balHead');
+  if (balHead){ balHead.textContent = sorted ? 'Balance (by date)' : 'Balance'; balHead.title = sorted ? 'Running balance in date order, not in this sort order' : ''; }
   const cols = plot ? 9 : 7;
   // Very long books: render the most recent 1,000 rows first (fast), earlier rows on request.
   const hidden = !S.showAll && all.length > 1500 ? all.length - 1000 : 0;
@@ -941,7 +938,7 @@ function paintTable(){
       ${plot ? `<td class="r num edit sel-c ${K.selHas && K.selHas(x.id, 'qty') ? 'sel' : ''}" data-f="qty" data-sel="qty">${qtyFmt(x.qty)}${x.unit ? `<span class="unit"> ${esc(x.unit)}</span>` : ''}</td>` : ''}
       <td class="st">${statusPill(x)}</td>
       <td class="r amt edit sel-c ${x.direction==='adjustment'?'adj':''} ${K.selHas && K.selHas(x.id, 'amt') ? 'sel' : ''}" data-f="amount" data-sel="amt">${x.direction==='adjustment'?'−':''}${nf.format(x.amount)}</td>
-      <td class="r bal">${nf.format(x.running)}</td>
+      <td class="r bal" title="${sorted ? 'Running balance in date order, not in this sort order' : ''}">${nf.format(x.running)}</td>
       <td class="acts"><span class="wrap"><button class="btn plain sm" data-preview="${esc(x.id)}">Preview</button><button class="icon-btn sm" data-edit="${esc(x.id)}" aria-label="Edit" title="Edit (Enter)">${I.pencil}</button><button class="icon-btn sm" data-rowmenu="${esc(x.id)}" aria-label="More actions">${I.more}</button></span></td>
     </tr>`).join('')
     : `<tr><td colspan="${cols}">${filtered ? emptyState(I.search, 'No matching entries', 'Check the expense date and entry creation filters, or try another search.') : emptyState(I.wallet, 'No expenses yet', 'Add the first expense to this register.', `<button class="btn primary" data-action="add">${I.plus} Add Expense</button>`)}</td></tr>`;
@@ -1036,6 +1033,7 @@ function linkedErrorToast(error, item, after){
 function deleteItem(id, item = itemById(id)){
   const ledgerId = item?.ledger_id;
   if (!item || !ledgerId || S.pending.has(id)) return;
+  if (item.shared_group && item.shared_group.id && !confirm('This entry is part of a Shared Bill. Deleting it lowers that bill’s total; its other items and the original receipt stay. Continue?')) return;
   const origin = location.href;
   const registerIsVisible = () => {
     const current = route();
