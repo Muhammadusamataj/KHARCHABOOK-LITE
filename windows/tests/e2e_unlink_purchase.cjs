@@ -44,42 +44,27 @@ async function run() {
     await page.keyboard.press('Escape');
     await form.waitFor({state: 'detached'});
 
-    // Editing the amount of a purchase in stock is refused, and the same offer appears.
+    // Editing the amount of a stock-linked entry is allowed: the unused booking lets go.
     const keptAmount = page.locator(`tr[data-id="${kept}"] td[data-f="amount"]`);
     await keptAmount.dblclick();
     await page.keyboard.press('Control+A');
     await page.keyboard.type('480000');
     await page.keyboard.press('Enter');
-    await page.locator('.toast.err', {hasText: 'remove it from stock'}).getByRole('button', {name: 'Remove from stock'}).waitFor();
-    assert.equal((await api('ledger/' + id)).items.find(x => x.id === kept).amount, 483000, 'the refused edit changed nothing');
+    await page.waitForTimeout(600);
+    assert.equal((await api('ledger/' + id)).items.find(x => x.id === kept).amount, 480000, 'the edit was saved');
+    let stock = await api('construction-stock?ledger=' + id);
+    assert.deepEqual(stock.stock.map(r => [r.item, r.available]), [['Bricks', '9000']], 'the unused booking was removed');
     await page.locator('.toast.err').evaluateAll(list => list.forEach(t => t.remove()));
     const remove = async () => {
       await row.locator('[data-rowmenu]').click();
       await page.locator('.menu [data-m="del"], [data-m="del"]').first().click();
     };
     await remove();
-    const offer = page.locator('.toast.err').getByRole('button', {name: 'Remove from stock'});
-    await offer.waitFor({timeout: 12000});
-    await row.waitFor();                                   // the refused entry is back in the list
-    await offer.click();
-    const sheet = page.getByRole('dialog', {name: 'Remove from stock'});
-    await sheet.getByText('Delivery 9,000 brick Bricks').waitFor();
-    await sheet.getByText('Stock after: Bricks 21,000 brick').waitFor();
-    const save = sheet.getByRole('button', {name: 'Remove from stock'});
-    assert.equal(await save.isDisabled(), true, 'a reason is needed');
-    await sheet.locator('[name=note]').fill('Entered twice; only 30,000 bricks came');
-    await page.waitForTimeout(500);                        // the sheet's fade-in has finished
-    await page.screenshot({path: path.join(process.env.QP_EVIDENCE_DIR, 'unlink-purchase-sheet.png')});
-    await save.click();
-    await page.locator('.toast').getByText('Removed from stock').waitFor();
-    const stock = await api('construction-stock?ledger=' + id);
-    assert.deepEqual(stock.stock.map(r => [r.item, r.available]), [['Bricks', '21000']]);
-
-    await row.waitFor();
-    await remove();
     await page.waitForTimeout(6500);                       // past the Undo window
     const items = (await api('ledger/' + id)).items.map(x => x.id);
     assert.deepEqual(items, [kept], 'the wrong entry is deleted, the real purchase stays');
+    stock = await api('construction-stock?ledger=' + id);
+    assert.deepEqual(stock.stock, [], 'its unused stock went too');
     assert.equal(await page.locator('.toast.err').count(), 0);
     assert.deepEqual(errors, []);
   } finally {
