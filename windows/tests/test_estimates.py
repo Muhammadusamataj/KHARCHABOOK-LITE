@@ -101,11 +101,26 @@ class EstimateConversion(unittest.TestCase):
         self.assertIsNone(est2_after.get('converted_invoice_id'))
         self.assertEqual(len(self.pc.get(self.inv_route)[1]['items']), 1)
 
+    def test_stale_estimate_edit_is_refused(self):
+        self.create(description='First')
+        est = self.state()['items'][0]
+        body = {'estimate_id': est['id'], 'party': 'Synthetic customer', 'reference': 'EST-001',
+                'description': 'First edit', 'estimate_date': '2026-11-02', 'amount': 12000}
+        status, _, _ = self.pc.post('/api/receivables/estimates/edit?ledger=' + self.lid,
+                                    {**body, 'revision': est['revision']})
+        self.assertEqual(status, 200)
+        status, result, _ = self.pc.post('/api/receivables/estimates/edit?ledger=' + self.lid,
+                                         {**body, 'revision': est['revision']})
+        self.assertEqual(status, 400, result)
+        self.assertIn('changed', result['error'])
+        self.assertEqual(self.state()['items'][0]['description'], 'First edit', 'the newer edit is not overwritten')
+
     def test_edit_archive_and_converted_immutable(self):
         self.create(description='Draft quote')
         est = self.state()['items'][0]
         status, _, _ = self.pc.post('/api/receivables/estimates/edit?ledger=' + self.lid,
-                                    {'estimate_id': est['id'], 'party': 'Synthetic customer',
+                                    {'estimate_id': est['id'], 'revision': est['revision'],
+                                     'party': 'Synthetic customer',
                                      'reference': 'EST-001', 'description': 'Updated quote',
                                      'estimate_date': '2026-11-02', 'amount': 12000})
         self.assertEqual(status, 200)

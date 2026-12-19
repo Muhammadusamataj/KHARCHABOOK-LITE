@@ -366,7 +366,7 @@ async function StageHisaab() {
   const here = route;
   const snap = await insightSnapshot('stages', {}, Boolean(route.refresh));
   if (route !== here) return;
-  if (/unknown insights view/i.test(snap.error || '')) snap.error = 'Update KharchaBook on the computer to see Stage Hisaab on the phone.';
+  if (/unknown insights view/i.test(snap.error || '')) snap.error = 'Update Diwan-e-Hisaab on the computer to see Stage Hisaab on the phone.';
   const plots = (snap.data && snap.data.plots) || [];
   const plot = plots.find(p => p.id === route.plot) || plots[0];
   // Construction Stock keeps names and units in a plain form (cement, bag); show them as the owner writes them.
@@ -428,7 +428,7 @@ async function WeeklyReport() {
   const body = back ? { back } : {};
   const snap = await insightSnapshot('weekly', body, Boolean(route.refresh) || (back > 0 && !(await hasSnapshot(store, 'weekly', body))));
   if (route !== here) return;
-  if (/unknown insights view/i.test(snap.error || '')) snap.error = 'Update KharchaBook on the computer to see the weekly report on the phone.';
+  if (/unknown insights view/i.test(snap.error || '')) snap.error = 'Update Diwan-e-Hisaab on the computer to see the weekly report on the phone.';
   const w = snap.data;
   const name = s => String(s || '').replace(/^\p{Ll}/u, c => c.toUpperCase());
   const change = (now, before) => !before ? '' : `${Math.round((now - before) * 100 / Math.abs(before)) > 0 ? '+' : ''}${Math.round((now - before) * 100 / Math.abs(before))}% on the week before`;
@@ -957,7 +957,7 @@ async function detail(id, r, led) {
       const names = receiptZipNames(fs.map(f => f.name));   // every receipt gets its own name: none can overwrite another
       for (const [i, f] of fs.entries()) entries[names[i]] = await files.read(f.path);
       const bytes = zipSync(entries, { level: 6 });
-      const path = `KharchaBook/receipts-${id.slice(0,8)}_${exportStamp()}.zip`;
+      const path = `Diwan-e-Hisaab/receipts-${id.slice(0,8)}_${exportStamp()}.zip`;
       await saveToDocuments(path, bytes);
       toast(`${fs.length} receipt${fs.length === 1 ? '' : 's'} saved: Documents/${path}`);
     } catch (err) { toast(err.message || String(err), true); }

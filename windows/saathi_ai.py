@@ -179,7 +179,7 @@ def check(result, texts, today, draft_len, stages):
         if not isinstance(ch, dict) or ch.get('field') not in FIELDS:
             continue
         row = ch.get('row')
-        if not isinstance(row, int) or not 1 <= row <= draft_len:
+        if type(row) is not int or not 1 <= row <= draft_len:
             continue
         value = str(ch.get('value') or '')[:120]
         if ch['field'] in NUMERIC and _num(value) not in allowed:
@@ -187,7 +187,7 @@ def check(result, texts, today, draft_len, stages):
                                 f'The AI wanted to change a figure in row {row} that you did not write. Not changed.'))
             continue
         changes.append({'row': row - 1, 'field': ch['field'], 'value': value})
-    removes = [r - 1 for r in result.get('remove') or [] if isinstance(r, int) and 1 <= r <= draft_len]
+    removes = [r - 1 for r in result.get('remove') or [] if type(r) is int and 1 <= r <= draft_len]
     reply = ' '.join(str(result.get('reply') or '').split())[:400]
     if any(0x0370 <= ord(ch) < 0x2000 or ord(ch) > 0x2BFF for ch in reply):
         reply = ''   # other scripts: the built-in summary is shown instead

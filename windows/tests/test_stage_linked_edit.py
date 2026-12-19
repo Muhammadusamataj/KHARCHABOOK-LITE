@@ -6,9 +6,12 @@ Owner report 2026-12-02: editing an entry that had been linked to Foundation ›
 import unittest
 from contextlib import closing
 from decimal import Decimal
+from unittest.mock import patch
 from uuid import uuid4
 
 from test_backend import Env
+import construction_stock
+import store
 
 STAGE = {'stage': 'Foundation', 'substage': 'Raft'}
 
@@ -68,6 +71,31 @@ class StageLinkedEdit(unittest.TestCase):
         line, = self.raft()['lines']
         self.assertEqual((line['cost'], line['quantity']), (4180, '10'))
 
+    def test_a_replaced_stage_line_counts_as_a_change_so_history_is_kept(self):
+        eid, _ = self.expense('Raft labour', 27000)
+        self.record('labour', '2026-11-25', **STAGE, expense_id=eid)
+        incoming = self.pc.home / 'incoming.sqlite3'
+        store.snapshot(self.pc.app.DB, incoming)
+        with self.pc.app.connection() as c:
+            data = construction_stock._project(c, self.lid)
+            data['work'][0]['date'] = '2026-11-01'
+            construction_stock._save(c, self.lid, data)
+        cur, inc = store.connect(self.pc.app.DB), store.connect(incoming)
+        try:
+            cur.execute('BEGIN IMMEDIATE')
+            theirs = construction_stock._project(inc, self.lid)['work'][0]
+            with patch.object(construction_stock, '_followed_line', return_value=theirs):
+                n = construction_stock.merge(cur, inc, {self.lid: self.lid}, 'merge-count', 'restore', taken={eid})
+            cur.commit()
+        finally:
+            cur.close(); inc.close()
+        self.assertEqual(n, 1, 'a replaced line is a change, not zero')
+        with self.pc.app.connection() as c:
+            self.assertEqual(construction_stock._project(c, self.lid)['work'][0]['date'], '2026-11-25',
+                             'the backup version was applied')
+            self.assertTrue(c.execute("SELECT 1 FROM history WHERE entity='construction' AND action='import'"
+                                      " AND entity_id='merge-count'").fetchone(), 'the merge is recorded')
+
     def test_description_and_note_edits_leave_the_stage_untouched(self):
         eid, body = self.expense('Raft labour', 27000)
         self.record('labour', '2026-11-25', **STAGE, expense_id=eid)
@@ -75,13 +103,17 @@ class StageLinkedEdit(unittest.TestCase):
         self.assertEqual(self.pc.put('/api/expense/' + eid, {**body, 'description': 'Raft labour Baber', 'note': 'x'})[0], 200)
         self.assertEqual(self.pc.get(self.route)[1]['report'], before)
 
-    def test_moving_or_completed_stage_still_refuses_with_a_clear_reason(self):
+    def test_moving_a_linked_entry_detaches_and_keeps_the_stage_history(self):
         eid, body = self.expense('Raft labour', 27000)
         self.record('labour', '2026-11-25', **STAGE, expense_id=eid)
         other = self.pc.post('/api/ledgers', {'name': 'Other Plot', 'type': 'plot'})[1]['id']
-        code, result, _ = self.pc.put('/api/expense/' + eid, {**body, 'ledger_id': other})
-        self.assertEqual(code, 400)
-        self.assertIn('another register', result['error'])
+        self.assertEqual(self.pc.put('/api/expense/' + eid, {**body, 'ledger_id': other})[0], 200,
+                         'the entry is the owner’s; the stage link lets go')
+        self.assertEqual(self.raft()['known_cost'], 27000, 'the saved stage cost stays in its own history')
+
+    def test_completed_stage_still_refuses_with_a_clear_reason(self):
+        eid, body = self.expense('Raft labour', 27000)
+        self.record('labour', '2026-11-25', **STAGE, expense_id=eid)
         self.record('stage_complete', '2026-11-26', **STAGE, confirmed=True, item='Concrete', unit='m3', quantity=3)
         code, result, _ = self.pc.put('/api/expense/' + eid, {**body, 'amount': 30000})
         self.assertEqual(code, 400)
@@ -113,7 +145,7 @@ class StageLinkedEdit(unittest.TestCase):
         self.assertEqual(code, 200, result)
         self.assertEqual(self.raft()['known_cost'], 3350)
 
-    def test_stock_booking_still_refuses_register_edits(self):
+    def test_stock_booking_detaches_instead_of_refusing_register_edits(self):
         body = {'ledger_id': self.lid, 'date': '2026-11-25', 'voucher': 'V2', 'description': 'Cement 100 bags',
                 'amount': 140000, 'construction': {'item': 'Cement', 'unit': 'bags', 'kind': 'order', 'quantity': 100,
                                                    'received': 100, 'operation': uuid4().hex}}
@@ -121,9 +153,9 @@ class StageLinkedEdit(unittest.TestCase):
         self.assertEqual(code, 200, purchase)
         plain = {k: v for k, v in body.items() if k != 'construction'}
         code, result, _ = self.pc.put('/api/expense/' + purchase['id'], {**plain, 'amount': 150000})
-        self.assertEqual(code, 400)
-        self.assertIn('Construction stock', result['error'])
-        self.assertEqual(self.amount(purchase['id']), 140000)
+        self.assertEqual(code, 200, result)
+        self.assertEqual(self.amount(purchase['id']), 150000)
+        self.assertEqual(self.pc.get(self.route)[1]['stock'], [], 'the unused booking was removed, not kept as a block')
 
     # R2: direct material saved in another unit than the register entry (steel tons -> kg)
     def test_direct_steel_in_tons_follows_in_kg(self):

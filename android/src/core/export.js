@@ -32,7 +32,7 @@ function header(name, { generated, filter } = {}) {
 export const exportStamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 export function offlineExportName(name, ext, stamp = exportStamp()) {
   const base = String(name || 'Register').replace(/[\\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 60) || 'Register';
-  return `KharchaBook/${base}_${stamp}.${ext}`;
+  return `Diwan-e-Hisaab/${base}_${stamp}.${ext}`;
 }
 
 const COLUMNS = ['Date', 'Voucher', 'Description', 'Category', 'Qty', 'Unit', 'Amount', 'Direction', 'Status'];

@@ -56,6 +56,11 @@ class Extraction(unittest.TestCase):
         s = rr.extract(['Shop', 'Total qty 12', 'Total 1,800'], TODAY)
         self.assertEqual((s['amount'], s['amount_sure']), (1800, False))
 
+    def test_a_misread_total_does_not_erase_a_good_one(self):
+        s = rr.extract(['GRAND TOTAL 66,500', 'Total Payable 100'], TODAY)
+        self.assertEqual((s['amount'], s['amount_sure']), (66500, True),
+                         'the implausible trailing total is skipped, not preferred')
+
     def test_bill_number_is_not_the_largest_amount(self):
         rows = ['MADINA HARDWARE', 'Bill No: 7781', 'Date: 25/11/2026', 'Paint 2 Itr 1,760', 'Brush 250', 'Sub Total 2,010', 'NET TOTAL Rs 2,010', 'Thank you']
         self.assertEqual(rr.extract(rows, TODAY)['amount'], 2010)
@@ -92,6 +97,8 @@ class Typical(unittest.TestCase):
         self.assertEqual(assist.unit_price(13000, 1, 1300, 100), 13)
         self.assertEqual(assist.unit_price(6000, 4, None, None), 1500)
         self.assertIsNone(assist.unit_price(6000, 1, None, None))
+        # The quoted rate and its basis win over amount/qty when they are known.
+        self.assertEqual(assist._per_unit(10000, 1000, 'pcs', 1250, 100), 12.5)
 
     def test_unusual_rate_flagged_across_registers_and_normal_rate_quiet(self):
         e = Env('assist-typical'); self.addCleanup(e.close)

@@ -303,7 +303,9 @@ class Engine:
    name=re.sub(r'\s+',' ',str(d.get('name') or 'Android phone')).strip()[:60] or 'Android phone'
    rec={'id':did,'name':name,'key':self.protect(b64e(key)),'created':store.now(),'last_seen':store.now(),'revoked_at':None,'counter':0,'app_version':str(d.get('app_version') or '')[:20]}
    def f(s):
-    y=s.setdefault('sync',{});y['devices']=[x for x in y.get('devices') or [] if x['id']!=did][-19:]+[rec]
+    y=s.setdefault('sync',{});devices=[x for x in y.get('devices') or [] if x['id']!=did]
+    if len(devices)>=20:raise SyncError('device_limit',429,'Remove an old phone in Phone Access first.')
+    y['devices']=devices+[rec]
    self.update(f)
    reply=seal(pairing_key,{'server_id':self.server_id(),'epoch':self.epoch(),'protocol':PROTOCOL,'app_version':self.version,'device_name':name,'pc_name':socket.gethostname()[:60]},b'kbsync1|pairres|'+str(env.get('n')).encode())
    self.last_pair=p['id'];self.pairing=None;self.log(f'sync: paired {name} ({did[:8]})')
@@ -605,8 +607,17 @@ class Engine:
   if not led:return {'status':'conflict','id':eid,'error':'This register no longer exists on the computer.','reason':'register_missing'}
   cur=store.get_expense(c,eid)
   if cur:
-   same=cur['ledger_id']==clean['ledger_id'] and all(str(cur.get(k) or '')==str(clean.get(k) or '') for k in('date','voucher','description','amount','direction')) and abs(float(cur.get('qty') or 1)-clean['qty'])<1e-9
-   if same and cur.get('rate_basis')==store.clean_rate_basis(x.get('rate_basis')):return {'status':'ok','id':eid,'already':True}
+   def near(a,b):return (a is None and b is None) or (a is not None and b is not None and abs(float(a)-float(b))<1e-9)
+   # Every field the phone sent is compared: a retry with changed category, unit,
+   # rate or note is a conflict, never a silent "already saved".
+   same=(cur['ledger_id']==clean['ledger_id']
+         and all(str(cur.get(k) or '')==str(clean.get(k) or '') for k in ('date','voucher','description','amount','direction','unit','note'))
+         and str(cur.get('category') or '').strip().casefold()==str(clean.get('category') or '').strip().casefold()
+         and str(cur.get('subcategory') or '').strip().casefold()==str(clean.get('subcategory') or '').strip().casefold()
+         and abs(float(cur.get('qty') or 1)-clean['qty'])<1e-9
+         and near(cur.get('rate'),clean.get('rate'))
+         and cur.get('rate_basis')==store.clean_rate_basis(x.get('rate_basis')))
+   if same:return {'status':'ok','id':eid,'already':True}
    return {'status':'conflict','id':eid,'error':'An entry with this identity already exists on the computer with different details.','reason':'exists_different'}
   if c.execute("SELECT 1 FROM history WHERE entity='expense' AND entity_id=? AND action='delete'",(eid,)).fetchone():
    return {'status':'conflict','id':eid,'error':'This entry was deleted on the computer.','reason':'deleted_on_pc'}
@@ -734,7 +745,12 @@ class Engine:
    with self.connect() as c:
     c.execute('BEGIN IMMEDIATE')
     if c.execute('SELECT 1 FROM attachments WHERE id=?',(aid,)).fetchone():return {'status':'ok','att_id':aid,'sha256':sha,'already':True}
-    a=attachments.add(c,eid,whole,str(b.get('name') or 'receipt'),self._source(dev),info=info,aid=aid)
+    try:a=attachments.add(c,eid,whole,str(b.get('name') or 'receipt'),self._source(dev),info=info,aid=aid)
+    except store.Invalid as e:
+     # A per-file refusal (for example the entry already has 30 attachments) is
+     # this receipt's result, not a reason to abort the whole sync.
+     self._clear_blob_staging(dev,aid)
+     return {'status':'conflict','att_id':aid,'error':str(e),'reason':'rejected'}
    stored=attachments.sha256_file(attachments.file_path(a['sha256'],info['ext']))
    if stored!=sha:raise SyncError('bad_request')
    self._clear_blob_staging(dev,aid)

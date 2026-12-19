@@ -203,6 +203,16 @@ def report(conn, ledger_id, account_id, from_date=None, to_date=None):
     statement_in, statement_out = net(statement)
     matched_book_in, matched_book_out = net([row for row in book if row['cleared']])
     matched_statement_in, matched_statement_out = net([row for row in statement if row['cleared']])
+    # A clearing whose book posting changed or disappeared (for example the linked
+    # expense was edited after matching) no longer appears in book_lines. Keep it
+    # visible so the owner can reverse it instead of trusting a stale "Cleared".
+    matches = [dict(row) for row in conn.execute(
+        'SELECT m.* FROM bank_recon_matches m JOIN bank_statement_lines s ON s.id=m.statement_line_id'
+        ' WHERE s.cash_account_id=? AND m.reversed_at IS NULL ORDER BY m.created_at', (account['id'],))]
+    orphans = []
+    if matches:
+        current_ids = {row['journal_line_id'] for row in book_lines(conn, gl_id)}
+        orphans = [row for row in matches if row['journal_line_id'] not in current_ids]
     summary = {
         'book_money_in': book_in, 'book_money_out': book_out,
         'statement_money_in': statement_in, 'statement_money_out': statement_out,
@@ -213,10 +223,11 @@ def report(conn, ledger_id, account_id, from_date=None, to_date=None):
         'book_net_movement': book_in - book_out,
         'statement_net_movement': statement_in - statement_out,
         'unexplained_difference': (statement_in - statement_out) - (book_in - book_out),
+        'orphan_matches': len(orphans),
     }
     return {'account': cashbank.describe_account(conn, account), 'needs_review': needs_review,
             'from': from_date, 'to': to_date, 'book_lines': book, 'statement_lines': statement,
-            'summary': summary}
+            'orphan_matches': orphans, 'summary': summary}
 
 
 def create(conn, ledger_id, data, source='desktop'):
@@ -279,10 +290,11 @@ def _book_line(conn, gl_id, journal_line_id):
     if not row:
         raise store.Invalid('Choose a posting from this cash/bank account.')
     row = dict(row)
-    if row['debit'] > 0:
-        row['direction'], row['amount'] = 'money_in', row['debit']
-    else:
-        row['direction'], row['amount'] = 'money_out', row['credit']
+    if 'debit' in row:   # journal lines carry debit/credit; derived register rows already carry direction/amount
+        if row['debit'] > 0:
+            row['direction'], row['amount'] = 'money_in', row['debit']
+        else:
+            row['direction'], row['amount'] = 'money_out', row['credit']
     return row
 
 

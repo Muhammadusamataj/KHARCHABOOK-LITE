@@ -93,6 +93,14 @@ class CashBankTransfers(unittest.TestCase):
             'from_account_id': source['id'], 'to_account_id': target['id'],
             'amount': 100, 'transfer_date': '2026-15-99', 'description': 'Bad date'})[0], 400)
 
+        shared_gl = self.gl_account('Shared cash GL', '1195')
+        same_a = self.cb_account('SH-A', 'Shop A', 'cash', shared_gl)
+        same_b = self.cb_account('SH-B', 'Shop B', 'cash', shared_gl)
+        self.assertEqual(self.pc.post(self.route, {'op_id': uuid4().hex,
+            'from_account_id': same_a['id'], 'to_account_id': same_b['id'],
+            'amount': 100, 'transfer_date': '2026-11-15', 'description': 'Same GL'})[0], 400,
+            'two accounts posting to one account cannot make a real transfer')
+
         with self.pc.app.store.connect(self.pc.app.DB) as conn:
             conn.execute("DELETE FROM account_mappings WHERE source_kind='cash_account' AND source_value=?",
                          (source['id'],))

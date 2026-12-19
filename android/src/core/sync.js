@@ -150,7 +150,9 @@ export class SyncEngine {
       try { r = await this.http(base + '/api/sync', body, 8000); break; } catch (e) { /* try the other address */ }
     }
     if (!r) throw new Error('The computer was not reached. Make sure both are on the same Wi‑Fi and try again.');
-    if (r.status !== 200) throw new Error(r.status === 403 ? 'This pairing code has expired or was already used. Show a new one on the computer.' : 'Pairing was refused by the computer.');
+    if (r.status !== 200) throw new Error(r.data?.error === 'device_limit'
+      ? 'The computer already has 20 paired phones. Remove an old one in Phone Access on Windows, then pair again.'
+      : r.status === 403 ? 'This pairing code has expired or was already used. Show a new one on the computer.' : 'Pairing was refused by the computer.');
     if (p.id && r.data?.waiting) return null;
     let reply; try { reply = await unseal(p.key, r.data, 'kbsync1|pairres|' + env.n); } catch (e) { throw new Error(MESSAGES.bad_reply); }
     if (reply.server_id !== p.server_id) throw new Error(MESSAGES.wrong_computer);

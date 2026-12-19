@@ -76,7 +76,8 @@ def describe(conn, credit):
     posting_reversed = status == 'active' and accounting.already_reversed(conn, 'credit', credit['id'])
     return {**credit, 'status': status, 'needs_review': needs_review or posting_reversed,
             'posting_reversed': posting_reversed, 'allocations': allocations,
-            'applied': sum(row['amount'] for row in allocations if not row['reversed_at'])}
+            # a cancelled posting no longer reduces any invoice, so it is not "applied" either
+            'applied': 0 if posting_reversed else sum(row['amount'] for row in allocations if not row['reversed_at'])}
 
 
 def credits(conn, ledger_id):
@@ -125,6 +126,8 @@ def clean_credit(conn, ledger_id, data, known=None):
             if not credit_party or credit_party != invoice_party:
                 raise store.Invalid('A credit note must use the same customer as every invoice it pays.')
         available = invoice['outstanding']
+        if available is None:
+            raise store.Invalid('Review this customer invoice before applying a credit.')
         if known and invoice_id in known:
             available -= known[invoice_id]
         if value > available:

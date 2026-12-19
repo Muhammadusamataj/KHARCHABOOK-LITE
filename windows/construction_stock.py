@@ -295,6 +295,41 @@ def migrate(c):
     c.executemany('DELETE FROM app_meta WHERE key=?', [(row['key'],) for row in rows])
 
 
+def detach_entry(c, lid, eid, source='desktop', reason=''):
+    """The register entry stays the owner's: its construction links never block an edit or delete.
+
+    Nothing from it was used: remove the booking and deliveries (the same checked removal as
+    "Remove from stock"). Something was used: keep that stock history and drop only the
+    ownership links, so the entry can change while stock keeps its own record.
+    """
+    if not _has_link(c, lid, 'expense_id', eid):
+        return None
+    data = _project(c, lid)
+    day = calendar_date.today().isoformat()
+    note = ('Hisaab: register entry changed; ' + (reason or 'detached from construction'))[:300]
+    removal = None
+    if any(r.get('expense_id') == eid for r in data['orders']):
+        try:
+            removal = _unlink_purchase(data, {'expense_id': eid, 'note': note, 'date': day})
+        except store.Invalid:
+            removal = None          # stock was used: keep its history, only the links go
+    if removal is not None:
+        record(c, lid, {'operation': uuid.uuid4().hex, 'kind': 'unlink_purchase', 'expense_id': eid,
+                        'note': note, 'date': day, 'confirmed_removal': removal['confirmation']}, source)
+        return 'removed'
+    orders = [r['id'] for r in data['orders'] if r.get('expense_id') == eid]
+    work = [r['id'] for r in data['work'] if r.get('expense_id') == eid]
+    for table, ids in (('orders', orders), ('work', work)):
+        if ids:
+            c.execute(f'UPDATE construction_{table} SET expense_id=NULL WHERE ledger_id=? AND id IN (SELECT value FROM json_each(?))',
+                      (lid, json.dumps(ids)))
+    c.execute('UPDATE construction_operations SET expense_id=NULL WHERE expense_id=?', (eid,))
+    store.hist(c, 'construction.detach', 'construction', eid, lid,
+               'Register entry detached from construction; the stock history was kept',
+               before={'orders': orders, 'work': work}, source=source)
+    return 'detached'
+
+
 def _save(c, lid, data):
     for name, links in TABLES.items():
         rows = data.get(name)
@@ -340,6 +375,9 @@ def expense_replay(c, operation):
     row = c.execute('SELECT expense_id,expense_request FROM construction_operations WHERE id=?',
                     (operation,)).fetchone()
     if row and row['expense_request'] is not None:
+        if row['expense_id'] is None:
+            # The entry was detached/deleted on purpose. Re-running would add it twice.
+            raise store.Invalid('This construction expense was removed from the register, so the same operation cannot be saved again.')
         return {'id': row['expense_id'], 'request': json.loads(row['expense_request'])}
 
 
@@ -401,6 +439,7 @@ def merge(c, incoming, ledger_map, batch, source, taken=()):
     if not store.cols(incoming, 'construction_operations'):
         return 0
     additions = 0
+    changes = 0
     kept = set()
     plots = _plot_ids(incoming)
     for lid in plots:
@@ -418,6 +457,8 @@ def merge(c, incoming, ledger_map, batch, source, taken=()):
                 rows[index] = chosen
                 if chosen is mine:
                     kept.add(mine['id'])
+                else:
+                    changes += 1
         for name in ('orders', 'work'):
             for row in remote[name]:
                 if row['id'] not in kept:   # a kept line was matched to this computer's entry above
@@ -435,7 +476,8 @@ def merge(c, incoming, ledger_map, batch, source, taken=()):
             c.execute('INSERT INTO construction_operations VALUES (?,?,?,?,?)', tuple(row))
             additions += 1
 
-    if additions:
+    total = additions + changes
+    if total:
         verify(c)
         for row in incoming.execute("""SELECT entity_id, ledger_id, action, summary, before, after, at, source
                                        FROM history WHERE entity='construction' ORDER BY id"""):
@@ -448,8 +490,8 @@ def merge(c, incoming, ledger_map, batch, source, taken=()):
                 c.execute("""INSERT INTO history(entity,entity_id,ledger_id,action,summary,before,after,at,source)
                              VALUES ('construction',?,?,?,?,?,?,?,?)""", tuple(row))
         store.hist(c, 'import', 'construction', batch, None, 'Linked construction stock merged',
-                   after={'linked_rows_and_operations_added': additions}, batch=batch, source=source)
-    return additions
+                   after={'linked_rows_and_operations_added': additions, 'linked_rows_corrected': changes}, batch=batch, source=source)
+    return total
 
 
 FOLLOWED = ('cost', 'base_cost', 'date', 'quantity', 'unit')
@@ -1600,6 +1642,8 @@ def record(c, lid, payload, source='desktop'):
             if ids[name]:
                 c.execute(f'DELETE FROM construction_{name} WHERE ledger_id=? AND id IN (SELECT value FROM json_each(?))',
                           (lid, json.dumps(ids[name])))
+        # The save's replay record must not keep the entry alive (foreign key); a retry is refused above.
+        c.execute('UPDATE construction_operations SET expense_id=NULL WHERE expense_id=?', (removal['expense_id'],))
         data = _project(c, lid)
         event.update(removal)
     elif kind == 'link_order_purchase':

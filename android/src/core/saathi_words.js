@@ -218,11 +218,18 @@ function dateFrom(ws, today) {
       if (i > 0 && ws[i - 1][0] === 'num') { d = ws[i - 1][1]; used = new Set([i - 1, i]); }
       else if (i + 1 < ws.length && ws[i + 1][0] === 'num') { d = ws[i + 1][1]; used = new Set([i, i + 1]); }
       if (d !== null && Number.isInteger(d) && d >= 1 && d <= 31) {
-        let year = Number(today.slice(0, 4));
+        // An explicit year beside the month wins (ISO dates arrive as "30 nov 2026").
+        let explicit = null;
+        for (let j = Math.max(0, i - 1); j < Math.min(ws.length, i + 3); j++) {
+          if (used.has(j) || ws[j][0] !== 'num') continue;
+          const y = ws[j][1];
+          if (Number.isInteger(y) && y >= 1900 && y <= 2100) { explicit = y; used.add(j); break; }
+        }
+        let year = explicit ?? Number(today.slice(0, 4));
         const make = y => { const x = new Date(Date.UTC(y, month - 1, d)); return x.getUTCMonth() === month - 1 ? x : null; };
         let x = make(year);
         if (x) {
-          if (iso(x) > today) x = make(year - 1);
+          if (explicit === null && iso(x) > today) x = make(year - 1);
           if (x) return [iso(x), used];
         }
       }
@@ -235,8 +242,9 @@ const monthName = m => { const n = parseInt(m, 10); if (String(n) !== String(m).
 const isVerb = w => RECEIVE.has(w) || USE.has(w) || LEFT.has(w) || PAY.has(w) || BUY.has(w);
 
 function clauses(text) {
-  let raw = String(text || '').replace(/(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?/g, (_, a, b) => ` ${a} ${monthName(b)} `);
-  raw = raw.replace(/(\d{4})-(\d{2})-(\d{2})/g, (_, y, mo, d) => ` ${parseInt(d, 10)} ${monthName(mo)} `);
+  // ISO dates first: the day/month rule below would read "2026-11-30" as 26 Nov.
+  let raw = String(text || '').replace(/(\d{4})-(\d{2})-(\d{2})/g, (_, y, mo, d) => ` ${parseInt(d, 10)} ${monthName(mo)} ${y} `);
+  raw = raw.replace(/(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?/g, (_, a, b, y) => ` ${a} ${monthName(b)}${y ? ' ' + y : ''} `);
   raw = raw.replace(/\b(?:aa|a)\s+(?:gaya|gya|gai|gayi|gyi|gye|gaye|gy|gae)\b/gi, ' agaya ');
   raw = raw.replace(/\b(?:lag|lg)\s+(?:gaya|gya|gai|gayi|gyi|gye|gaye|gy|gae)\b/gi, ' laga ');
   raw = raw.replace(/\b(?:ke|ki|k|kay)\s+(?:liye|liay|lie|liya)\b/gi, ' pe ');   // "raft ke liye" = for raft

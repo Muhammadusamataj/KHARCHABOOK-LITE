@@ -135,6 +135,17 @@ class GenericReversalFollowUps(unittest.TestCase):
         self.assertEqual((row['status'], row['outstanding']), ('unpaid', 1000))
 
     # C3: invoices, receipts, credits
+    def test_reversed_bill_with_a_payment_never_shows_a_negative_booked_amount(self):
+        bill = self.new_bill(1000)
+        self.pay(bill, 400)
+        self.reverse(self.journal('bill', bill))
+        row = self.bill(bill)
+        self.assertEqual(row['status'], 'needs_review')
+        self.assertIsNone(row['booked_outstanding'], 'a cancelled bill posting has no verified amount to show')
+        aging = self.ok('GET', f'/api/payables/aging?ledger={self.lid}')
+        review = next(b for b in aging['buckets'] if b['key'] == 'needs_review')
+        self.assertEqual(review['amount'], 0, 'the review bucket is never reduced by a negative amount')
+
     def test_reversed_invoice_agrees_with_books_and_can_be_edited_twice_then_archived(self):
         invoice = self.new_invoice(1000)
         self.reverse(self.journal('invoice', invoice))
@@ -152,6 +163,32 @@ class GenericReversalFollowUps(unittest.TestCase):
             self.assertEqual(self.receivables_total(), amount)
         self.ok('POST', f'/api/receivables/archive?ledger={self.lid}', {'op_id': self.op(), 'invoice_id': invoice, 'confirmed': True})
         self.assertEqual(self.gl('receivables'), 0)
+
+    def test_reversed_invoice_with_a_receipt_never_shows_a_negative_outstanding(self):
+        invoice = self.new_invoice(1000, 'Customer F')
+        self.ok('POST', f'/api/receivables/settle?ledger={self.lid}', {
+            'op_id': self.op(), 'invoice_id': invoice, 'amount': 400, 'receipt_date': '2026-11-03',
+            'payment_account_id': self.cash})
+        self.reverse(self.journal('invoice', invoice))
+        row = self.invoice(invoice)
+        self.assertEqual(row['status'], 'needs_review')
+        self.assertIsNone(row['outstanding'], 'a cancelled invoice posting has no verified balance to show')
+        aging = self.ok('GET', f'/api/receivables/aging?ledger={self.lid}')
+        review = next(b for b in aging['buckets'] if b['key'] == 'needs_review')
+        self.assertEqual(review['amount'], 0, 'the review bucket is never reduced by a negative amount')
+        self.assertEqual(aging['grand_total'], 0)
+        self.bad('POST', f'/api/receivables/settle?ledger={self.lid}', {
+            'op_id': self.op(), 'invoice_id': invoice, 'amount': 100, 'receipt_date': '2026-11-04',
+            'payment_account_id': self.cash})
+
+    def test_credit_cannot_be_applied_to_an_invoice_with_a_cancelled_posting(self):
+        invoice = self.new_invoice(1000, 'Customer G')
+        self.reverse(self.journal('invoice', invoice))
+        result = self.bad('POST', f'/api/credits?ledger={self.lid}', {
+            'op_id': self.op(), 'party': 'Customer G', 'description': 'discount',
+            'credit_date': '2026-11-05', 'amount': 200,
+            'allocations': [{'invoice_id': invoice, 'amount': 200}]})
+        self.assertIn('Review this customer invoice', result['error'])
 
     def test_reversed_receipt_needs_review_no_refund_and_unlink_posts_nothing_more(self):
         invoice = self.new_invoice(1000, 'Customer C')
@@ -190,6 +227,8 @@ class GenericReversalFollowUps(unittest.TestCase):
         self.assertEqual(self.gl('receivables'), 1000)
         self.assertEqual(self.invoice(invoice)['outstanding'], 1000)
         self.assertEqual(self.receivables_total(), 1000)
+        row = next(x for x in self.ok('GET', f'/api/credits?ledger={self.lid}')['items'] if x['id'] == credit)
+        self.assertEqual(row['applied'], 0, 'a cancelled posting is not shown as applied')
         self.ok('POST', f'/api/credits/reverse?ledger={self.lid}', {'op_id': self.op(), 'credit_id': credit})
         self.assertEqual(self.gl('receivables'), 1000)
         self.assertEqual(self.gl('income'), 1000, 'income back to the full invoice, reduced once and restored once')

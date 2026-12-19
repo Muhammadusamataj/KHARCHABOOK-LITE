@@ -98,6 +98,41 @@ class SimpleUnpaidPartial(unittest.TestCase):
         code, result, _ = self.pc.post(self.settle_route, over)
         self.assertNotEqual(code, 200, 'a payment above the outstanding amount is rejected')
 
+    def test_linking_a_marked_unpaid_entry_as_a_payment_clears_the_marker(self):
+        bill, _ = self.bill(1000)
+        eid = add(self.pc, self.lid, 'Marked unpaid cement', 400, unpaid=True)
+        self.post(self.settle_route, {'op_id': uuid4().hex, 'bill_id': bill, 'expense_id': eid})
+        row = next(x for x in self.get('/api/ledger/' + self.lid)['items'] if x['id'] == eid)
+        self.assertFalse(row.get('unpaid'), 'the bill tracks the rest, not the register marker')
+        bill_row = next(b for b in self.bills() if b['id'] == bill)
+        self.assertEqual((bill_row['status'], bill_row['paid'], bill_row['outstanding']), ('partial', 400, 600))
+
+    def test_part_payment_conversion_clears_the_unpaid_marker(self):
+        eid = add(self.pc, self.lid, 'Marked unpaid cement', 30000, unpaid=True)
+        row = next(x for x in self.get('/api/ledger/' + self.lid)['items'] if x['id'] == eid)
+        self.assertTrue(row['unpaid'])
+        result = self.post('/api/payables/convert-paid?ledger=' + self.lid, {
+            'op_id': uuid4().hex, 'expense_id': eid, 'mode': 'partial',
+            'paid_now': 10000, 'party': 'Synthetic Supplier'})
+        row = next(x for x in self.get('/api/ledger/' + self.lid)['items'] if x['id'] == eid)
+        self.assertFalse(row.get('unpaid'), 'the bill now tracks the remainder, not the register marker')
+        bill = next(b for b in self.bills() if b['id'] == result['bill_id'])
+        self.assertEqual((bill['status'], bill['paid'], bill['outstanding']), ('partial', 10000, 20000))
+
+    def test_editing_a_bill_payment_unlinks_it_instead_of_refusing(self):
+        bill, _ = self.bill(1000)
+        eid = add(self.pc, self.lid, 'Steel payment', 400)
+        self.post(self.settle_route, {'op_id': uuid4().hex, 'bill_id': bill, 'expense_id': eid})
+        row = next(x for x in self.get('/api/ledger/' + self.lid)['items'] if x['id'] == eid)
+        body = {k: row.get(k) for k in ('ledger_id', 'date', 'voucher', 'description', 'category',
+                                       'subcategory', 'qty', 'unit', 'rate', 'amount', 'direction')}
+        body['amount'] = 500
+        code, result, _ = self.pc.put('/api/expense/' + eid, body)
+        self.assertEqual(code, 200, result)
+        bill_row = next(b for b in self.bills() if b['id'] == bill)
+        self.assertEqual((bill_row['status'], bill_row['paid'], bill_row['outstanding']), ('unpaid', 0, 1000),
+                         'the link was detached with its journal; the bill is owed again')
+
     def test_unknown_payment_source_is_marked_for_review_not_guessed(self):
         bill, _ = self.bill(10000)
         self.payment(bill, 4000)  # no account chosen: real-world fact is still unknown

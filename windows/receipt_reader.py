@@ -203,8 +203,14 @@ def _amount(rows):
             if not vals and i + 1 < len(rows):              # label on one line, figure on the next
                 src, vals = rows[i + 1], _money_values(rows[i + 1])
             if vals:
-                best, sure = max(vals), pattern is _TOTAL_STRONG   # the last strong total wins (grand total below subtotal)
+                candidate = max(vals)
                 joined = _money_values(src, _JOINED)
+                # A total far below the other figures on the receipt is a misread,
+                # unless its joined reading ("18 500" -> 18,500) is plausible: skip only then,
+                # so a bad total cannot erase an earlier good one.
+                if largest and candidate < largest * 0.5 and not any(v >= largest * 0.5 for v in joined):
+                    continue
+                best, sure = candidate, pattern is _TOTAL_STRONG   # the last strong total wins (grand total below subtotal)
                 if joined:
                     # "3 750" is a quantity and an amount, or "3,750" with the comma lost: the reading is never sure.
                     # It is one figure when other rows also write figures that way, or when the split reading is a

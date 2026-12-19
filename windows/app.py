@@ -160,11 +160,11 @@ LOCK_OPEN=('/','/index.html','/favicon.svg','/favicon.ico','/icon.png','/manifes
 def lock_screen_path(path):return path in LOCK_OPEN or path.startswith(('/static/','/api/privacy/'))
 # While the amounts are hidden (Hide amounts), nothing that would carry the figures out of the window: files, prints, backup downloads.
 AMOUNT_FILES=('/export.xlsx','/export.pdf','/export.receipts.zip','/entry/print','/ask/print','/api/export/save','/api/accounting/export',
-              '/api/payables/statement','/api/receivables/statement')
+              '/api/payables/statement','/api/receivables/statement','/api/backup/save')
 def amount_file_path(method,path):return path in AMOUNT_FILES or (method=='GET' and path=='/api/backup')
 # In the demo copy nothing may reach other files on this PC or change the installed program.
 DEMO_BLOCKED=('/api/restore','/api/backup','/api/backups','/api/reveal','/api/pick-folder','/api/cloud-folders','/api/update','/api/rollback',
-              '/api/lan','/api/window-mode','/api/settings','/api/ai/folder','/api/ai/delete','/api/ai/download','/api/ai/notes-open',
+              '/api/lan','/api/window-mode','/api/window','/api/settings','/api/ai/folder','/api/ai/delete','/api/ai/download','/api/ai/notes-open',
               '/api/ai/feedback-show','/api/ai/server')
 
 def books_guard_check(c):

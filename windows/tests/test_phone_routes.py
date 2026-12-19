@@ -60,7 +60,10 @@ class RouteTable(unittest.TestCase):
         for meth, path in [('POST', '/api/some-new-feature'), ('GET', '/api/some-new-report'), ('DELETE', '/api/ledger/abc'),
                            ('POST', '/api/backup/now'), ('POST', '/api/restore/apply'), ('POST', '/api/settings'),
                            ('POST', '/api/ai/models/delete'), ('POST', '/api/update/install'), ('POST', '/__quit'),
-                           ('PUT', '/api/categories/manage/x'), ('POST', '/api/import/apply'), ('GET', '/api/payables')]:
+                           ('PUT', '/api/categories/manage/x'), ('POST', '/api/import/apply'), ('GET', '/api/payables'),
+                           ('GET', '/api/construction-stock'), ('POST', '/api/construction-stock'),
+                           ('POST', '/api/construction-stock/preview'), ('POST', '/api/construction-stock/quote'),
+                           ('POST', '/api/construction-stock/receipts')]:
             self.assertFalse(allowed(meth, path), f'{meth} {path} must stay computer-only')
         for meth, path in [('GET', '/'), ('GET', '/api/ledger/abc'), ('POST', '/api/expenses'), ('PUT', '/api/expense/abc'),
                            ('DELETE', '/api/expense/abc'), ('POST', '/api/sync'), ('HEAD', '/health')]:

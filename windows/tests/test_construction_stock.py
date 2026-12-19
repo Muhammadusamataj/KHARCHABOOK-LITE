@@ -264,13 +264,11 @@ class ConstructionStock(unittest.TestCase):
         eid = result['id']
         self.assertEqual(self.pc.post('/api/expenses', body)[1]['id'], eid)
         self.assertEqual(self.pc.get(self.route)[1]['stock'][0]['available'], '350')
-        self.assertEqual(self.pc.put('/api/expense/' + eid, {**body, 'amount': 400000})[0], 400)
-        self.assertEqual(self.pc.delete('/api/expense/' + eid)[0], 400)
-        self.assertEqual(self.pc.post('/api/expenses/delete-preview', {'ledger_id': self.lid, 'ids': [eid]})[0], 400)
-        with self.pc.app.connection() as c:
-            history = c.execute("SELECT id FROM history WHERE entity_id=? AND action='create'", (eid,)).fetchone()[0]
-        self.assertEqual(self.pc.post(f'/api/history/{history}/restore')[0], 400)
-        self.assertEqual(self.pc.delete('/api/ledger/' + self.lid)[0], 400)
+        plain = {k: v for k, v in body.items() if k != 'construction'}
+        self.assertEqual(self.pc.put('/api/expense/' + eid, {**plain, 'amount': 400000})[0], 200,
+                         'the entry is never blocked by its stock link')
+        self.assertEqual(self.pc.get(self.route)[1]['stock'], [], 'the unused booking was removed')
+        self.assertEqual(self.pc.delete('/api/expense/' + eid)[0], 200)
 
     def test_transfer_carries_cost_and_quote_does_not_post(self):
         self.record('order', '2026-11-01', **self.cement, quantity=130, received=130, cost=175500)

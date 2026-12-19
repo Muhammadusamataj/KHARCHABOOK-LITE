@@ -6,6 +6,7 @@ linked to construction stock (or to a supplier bill) can still be marked "Unpaid
 without turning it into a bill or touching the stock. Disposable data only.
 """
 import unittest
+from uuid import uuid4
 from test_backend import Env, add
 
 
@@ -78,6 +79,20 @@ class PaidFlagTest(unittest.TestCase):
         st, r, _ = self.e.post('/api/history/' + str(change['id']) + '/restore')
         self.assertEqual(st, 200, r)
         self.assertFalse(self.row(eid).get('unpaid'), 'Undo in Change history clears the marker')
+
+    def test_bill_payment_cannot_be_marked_unpaid(self):
+        st, bill, _ = self.e.post('/api/payables?ledger=' + self.lid, {
+            'op_id': uuid4().hex, 'party': 'Supplier', 'description': 'Steel bill',
+            'invoice_date': '2026-11-20', 'amount': 10000})
+        self.assertEqual(st, 200, bill)
+        eid = add(self.e, self.lid, 'Steel payment', 4000)
+        st, r, _ = self.e.post('/api/payables/settle?ledger=' + self.lid, {
+            'op_id': uuid4().hex, 'bill_id': bill['bill_id'], 'expense_id': eid})
+        self.assertEqual(st, 200, r)
+        st, r, _ = self.e.post('/api/expense/toggle-unpaid', {'expense_id': eid})
+        self.assertEqual(st, 400, r)
+        self.assertIn('supplier bill', r['error'])
+        self.assertFalse(self.row(eid).get('unpaid'))
 
     def test_save_new_entry_as_unpaid(self):
         st, r, _ = self.e.post('/api/expenses', {

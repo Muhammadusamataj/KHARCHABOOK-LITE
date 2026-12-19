@@ -552,6 +552,9 @@ def toggle_unpaid(c,eid,source='desktop'):
  expense=get_expense(c,eid)
  if not expense:raise Invalid('Entry not found.')
  if expense['direction']=='adjustment':raise Invalid('An adjustment is not a payment, so it has no paid/unpaid marker.')
+ if c.execute("SELECT 1 FROM sqlite_master WHERE name='payable_settlements'").fetchone() \
+    and c.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL',(eid,)).fetchone():
+  raise Invalid('This entry pays a supplier bill. Change it in Payables.')
  new_unpaid=not expense.get('unpaid',False)
  if new_unpaid:set_meta(c,UNPAID_PREFIX+eid,True)
  else:c.execute('DELETE FROM app_meta WHERE key=?',(UNPAID_PREFIX+eid,))
@@ -654,6 +657,19 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if 'note' not in data:data={**data,'note':before.get('note') or ''}   # older clients / phones keep the note
  x=clean_expense(data)
  reason=_expense_link_reason(c,eid)
+ if reason=='bill payment' and any(x[k]!=before[k] for k in ('date','ledger_id','amount','direction')):
+  # The entry is the owner's: unlink the payment (with its compensating journal) and let the edit go on.
+  import payables
+  s=c.execute('SELECT * FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL ORDER BY rowid LIMIT 1',(eid,)).fetchone()
+  b=c.execute('SELECT ledger_id FROM payable_bills WHERE id=?',(s['bill_id'],)).fetchone()
+  payables.correct(c,b['ledger_id'],'unlink',{'op_id':uuid.uuid4().hex,'bill_id':s['bill_id'],'settlement_id':s['id'],
+                                              'reason':'Register entry changed'},source)
+  reason=_expense_link_reason(c,eid)
+ if reason=='contractor advance' and any(x[k]!=before[k] for k in ('date','ledger_id','amount','direction')):
+  import accounting
+  aid=c.execute('SELECT id FROM advances WHERE expense_id=? AND reverses_id IS NULL ORDER BY rowid LIMIT 1',(eid,)).fetchone()[0]
+  accounting.detach_advance(c,aid,source)
+  reason=_expense_link_reason(c,eid)
  if reason in ('bill payment','contractor advance') and any(x[k]!=before[k] for k in ('date','ledger_id','amount','direction')):
   raise Invalid('This entry is a '+reason+'. Change or delete it from that screen so its posting stays in step.')
  discount=clean_discount(data['discount'],x['amount']) if 'discount' in data else before.get('discount')
@@ -671,10 +687,10 @@ def update_expense(c,eid,data,source='desktop',batch=None):
  if stage_linked and construction_stock.booked_expense(c,before['ledger_id'],eid) and (
      discount!=before.get('discount') or basis!=before.get('rate_basis')
      or any(x[k]!=before[k] for k in ('date','qty','unit','rate','amount'))):
-  raise Invalid('This purchase is booked into construction stock. Correct the booking in Construction stock; its amount, date and quantity cannot be changed from the register. Or remove it from stock first (allowed while none of it is used), edit it, and add it to stock again.')
+  construction_stock.detach_entry(c,before['ledger_id'],eid,source,'Register entry changed');stage_linked=False
  if stage_linked and (x['ledger_id']!=before['ledger_id'] or x['direction']!=before['direction']
      or bool(data.get('plot_acquisition',before['plot_acquisition']))!=before['plot_acquisition']):
-  raise Invalid('This expense supplies a construction stage cost, so it cannot be moved to another register, changed to income or marked as plot purchase. Its amount, date and quantity can be edited.')
+  construction_stock.detach_entry(c,before['ledger_id'],eid,source,'Register entry changed');stage_linked=False
  x['category'],x['subcategory']=resolve_category(c,led['type'],x['category'],x['subcategory'],source,keep=keep)
  c.execute('UPDATE expenses SET ledger_id=?,date=?,voucher=?,description=?,category=?,subcategory=?,qty=?,rate=?,unit=?,amount=?,direction=?,updated_at=? WHERE id=?',(x['ledger_id'],x['date'],x['voucher'],x['description'],x['category'],x['subcategory'],x['qty'],x['rate'],x['unit'],x['amount'],x['direction'],now(),eid))
  selected=led['type']=='plot' and (data.get('plot_acquisition',before['plot_acquisition']) is True)
@@ -700,7 +716,7 @@ def delete_expense(c,eid,source='desktop',batch=None):
  if not before:return False
  import construction_stock
  if construction_stock.protects_expense(c,before['ledger_id'],eid):
-  raise Invalid('This expense is linked to construction stock or stage costing and cannot be deleted directly. Remove it from stock first (allowed while none of it is used), then delete it.')
+  construction_stock.detach_entry(c,before['ledger_id'],eid,source,'Register entry deleted')
  reason=_expense_link_reason(c,eid)
  if reason=='bill payment':
   # Keep the books in step: compensate the original settlement journal and
@@ -713,7 +729,9 @@ def delete_expense(c,eid,source='desktop',batch=None):
    # compensated, because the evidence entry no longer exists.
    accounting.unlink_settlement(c,{**s,'ledger_id':before['ledger_id']},source=source)
  elif reason=='contractor advance':
-  raise Invalid('This entry is a contractor advance. Reverse it from that screen before deleting it.')
+  import accounting
+  aid=c.execute('SELECT id FROM advances WHERE expense_id=? AND reverses_id IS NULL ORDER BY rowid LIMIT 1',(eid,)).fetchone()[0]
+  accounting.detach_advance(c,aid,source)
  c.execute('DELETE FROM expenses WHERE id=?',(eid,))
  hist(c,'delete','expense',eid,before['ledger_id'],exp_summary(before),before=before,batch=batch,source=source)
  return True
@@ -761,6 +779,10 @@ def delete_ledger(c,lid,source='desktop',batch=None):
      and c.execute('SELECT 1 FROM '+table+' WHERE ledger_id=? LIMIT 1',(lid,)).fetchone():
    raise Invalid('This register still has bills, invoices, advances or bank records. '
                  'Finish or reverse them before deleting the register.')
+ import purchase_groups
+ groups=get_meta(c,purchase_groups.KEY,{}) or {}
+ if any(isinstance(g,dict) and g.get('status')=='active' and g.get('ledger_id')==lid for g in groups.values()):
+  raise Invalid('This register still has Shared Bills. Ungroup them before deleting the register.')
  items=[get_expense(c,r['id']) for r in c.execute('SELECT id FROM expenses WHERE ledger_id=? ORDER BY date,created_at,rowid',(lid,))]
  c.execute('DELETE FROM expenses WHERE ledger_id=?',(lid,))
  c.execute('DELETE FROM ledgers WHERE id=?',(lid,))
@@ -1146,8 +1168,15 @@ def delete_selection(c,lid,ids):
  import attachments
  counts=attachments.counts(c)
  for x in items:x['receipt_count']=counts.get(x['id'],0)
+ # A member of a Shared Bill can be deleted, but that silently lowers the bill's total.
+ # The confirmation sheet shows it, and the single-entry delete asks first.
+ groups=get_meta(c,'purchase_groups_v1',{}) or {}
+ member={eid:gid for gid,g in groups.items() if isinstance(g,dict) and g.get('status')=='active'
+         for eid in (g.get('expense_ids') or []) if eid in wanted}
+ for x in items:x['shared_bill']=member.get(x['id'])
  digest=hashlib.sha256(json.dumps({'ledger':ledger,'items':items},sort_keys=True).encode()).hexdigest()
- return {'ledger':ledger,'items':items,'digest':digest,'count':len(items),'net':sum(x['amount'] if x['direction']=='expense' else -x['amount'] for x in items)}
+ return {'ledger':ledger,'items':items,'digest':digest,'count':len(items),'net':sum(x['amount'] if x['direction']=='expense' else -x['amount'] for x in items),
+         'shared_bill_members':len(member)}
 
 def apply_delete_selection(c,preview,source='desktop'):
  current=delete_selection(c,preview['ledger']['id'],[x['id'] for x in preview['items']])

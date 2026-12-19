@@ -174,6 +174,8 @@ async function endDemo(){
   ok(!/\d{1,3}(,\d{3})+/.test(text.replace(/\d{1,2} [A-Z][a-z]{2} \d{4}/g, '')) && !text.includes('777'), 'the dashboard after a reload is hidden too');
   const ex = await call('export/save', {kind: 'pdf', ledger: lid});
   ok(ex.status === 423 && ex.d.amounts_hidden === true, 'saving a PDF waits while amounts are hidden');
+  const bk = await call('backup/save', {folder: path.join(HOME, 'hidden-backup')});
+  ok(bk.status === 423 && bk.d.amounts_hidden === true, 'saving a backup file waits while amounts are hidden');
   const pr = await p.evaluate(async lid => (await fetch('/export.xlsx?ledger=' + lid)).status, lid);
   ok(pr === 423, 'the Excel file is refused while amounts are hidden');
   const off = await call('privacy/hide-on-open', {on: false});

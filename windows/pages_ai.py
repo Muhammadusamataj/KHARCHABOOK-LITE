@@ -79,9 +79,12 @@ def check(result, text, known, rules):
     stages = {sub.casefold(): sub for _, sub in known.get('stages', [])}
     spec = dict(result)
     for k in ('categories', 'subcategories'):
-        spec[k] = [allow[k][str(n).casefold()] for n in result.get(k) or [] if str(n).casefold() in allow[k]]
-    spec['stages'] = [stages[str(n).casefold()] for n in result.get('stages') or [] if str(n).casefold() in stages]
-    spec['words'] = [w for w in result.get('words') or [] if str(w).strip() and str(w).casefold().strip() in lower]
+        values = result.get(k) if isinstance(result.get(k), list) else []
+        spec[k] = [allow[k][n.casefold()] for n in values if isinstance(n, str) and n.casefold() in allow[k]]
+    values = result.get('stages') if isinstance(result.get('stages'), list) else []
+    spec['stages'] = [stages[n.casefold()] for n in values if isinstance(n, str) and n.casefold() in stages]
+    values = result.get('words') if isinstance(result.get('words'), list) else []
+    spec['words'] = [w for w in values if isinstance(w, str) and w.strip() and w.casefold().strip() in lower]
     spec['ledgers'] = rules['ledgers']
     if spec.get('source') == 'stages' and not any(l.get('type') == 'plot' and (not rules['ledgers'] or l['id'] in rules['ledgers'])
                                                  for l in known.get('ledgers', [])):

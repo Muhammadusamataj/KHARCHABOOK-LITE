@@ -324,6 +324,7 @@ K.openBankRecon = async function(id, selectedAccount) {
       +'<select class="input" id="brAccount">'+accountOptions+'</select>'
       +(report.needs_review ? '<div class="hint">This account needs review in the accounting workspace before lines can be cleared.</div>' : '')+'</div>'
       +summaryHtml
+      +((report.orphan_matches || []).length ? '<div class="hint" role="status"><b>'+report.orphan_matches.length+' cleared line'+(report.orphan_matches.length === 1 ? '' : 's')+' no longer match a book posting.</b> The entry behind '+(report.orphan_matches.length === 1 ? 'it was' : 'them was')+' changed or deleted after clearing. Use Reverse clearing on '+(report.orphan_matches.length === 1 ? 'that line' : 'those lines')+'.</div>' : '')
       +'<h3>Bank statement lines</h3>'
       +(statementRows ? '<ul class="qp-payable-entries">'+statementRows+'</ul>' : '<p>No statement lines recorded for this account.</p>')
       +errorBox();

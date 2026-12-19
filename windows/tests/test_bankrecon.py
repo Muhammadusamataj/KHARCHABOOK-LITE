@@ -9,7 +9,7 @@ match before the line can be archived. Nothing is inferred from expense totals.
 import unittest
 from uuid import uuid4
 
-from test_backend import Env
+from test_backend import Env, add
 
 
 class BankReconciliation(unittest.TestCase):
@@ -139,6 +139,28 @@ class BankReconciliation(unittest.TestCase):
             'op_id': uuid4().hex, 'account_id': source['id'],
             'statement_line_id': out_line['id'], 'journal_line_id': posting['journal_line_id']})[0], 400,
             'an unreviewed cash/bank account cannot clear statement lines')
+
+    def test_changed_entry_leaves_a_cleared_line_for_review(self):
+        source, target = self.pair()
+        eid = add(self.pc, self.lid, 'Paid from bank', 1200)
+        self.post('/api/accounting/paid-from', {'expense_ids': [eid], 'account_id': source['account_id']})
+        self.import_lines(source, [self.line(1200, 'money_out')])
+        rep = self.report(source)
+        posting = next(row for row in rep['book_lines'] if row['source_id'] == eid)
+        out_line = next(row for row in rep['statement_lines'] if row['direction'] == 'money_out')
+        self.match(source, posting, out_line)
+        self.assertFalse(self.report(source)['orphan_matches'])
+
+        row = next(x for x in self.ledger()['items'] if x['id'] == eid)
+        body = {k: row.get(k) for k in ('ledger_id', 'date', 'voucher', 'description', 'category',
+                                       'subcategory', 'qty', 'unit', 'rate', 'amount', 'direction')}
+        body['amount'] = 1300
+        code, result, _ = self.pc.put('/api/expense/' + eid, body)
+        self.assertEqual(code, 200, result)
+        after = self.report(source)
+        self.assertEqual(len(after['orphan_matches']), 1,
+                         'a clearing whose posting changed is shown, not trusted as cleared')
+        self.assertEqual(after['summary']['orphan_matches'], 1)
 
     def test_report_separates_book_statement_and_unexplained_difference(self):
         source, target = self.pair()

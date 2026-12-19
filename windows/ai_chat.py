@@ -216,12 +216,15 @@ def rs(n):
     return 'Rs ' + format(int(round(n)), ',')
 
 
-def _previous(period):
-    """The period of the same length just before this one."""
+def _previous(period, today=None):
+    """The period of the same length just before this one (a whole month, or this month so far, compares with
+    the whole month before it)."""
     import datetime as dt
     f, t = dt.date.fromisoformat(period['from']), dt.date.fromisoformat(period['to'])
     n = (t - f).days + 1
-    if f.day == 1:                                   # a month (also "this month" so far): the whole month before
+    today = today or dt.date.today()
+    month_end = (f.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1)
+    if f.day == 1 and (t == month_end or t == today):   # a month (also "this month" so far)
         pt = f - dt.timedelta(days=1); pf = pt.replace(day=1)
     else:
         pt = f - dt.timedelta(days=1); pf = pt - dt.timedelta(days=n - 1)
@@ -468,13 +471,21 @@ class Engine:
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
             ai_models.bind_to_app(self.proc)                 # closes with the app, even after os._exit or a crash
             self.base, self.model = f'http://127.0.0.1:{port}', str(model)
+            proc, base = self.proc, self.base
+        return self._wait(proc, base)
+
+    def _wait(self, proc, base):
+        """Wait for this engine to be healthy. If another answer started or stopped the engine meanwhile,
+        its address is not this caller's answer: say so instead of reporting the wrong model as ready."""
         for _ in range(240):
-            if self.proc is None or self.proc.poll() is not None:
+            if self.proc is not proc:
+                raise RuntimeError('The AI engine changed while starting. Try again.')
+            if proc.poll() is not None:
                 raise RuntimeError('The AI engine could not start on this PC.')
             try:
-                with urllib.request.urlopen(self.base + '/health', timeout=2) as r:
+                with urllib.request.urlopen(base + '/health', timeout=2) as r:
                     if r.status == 200:
-                        return self.base
+                        return base
             except Exception:
                 time.sleep(0.5)
         raise RuntimeError('The AI engine took too long to start.')

@@ -54,6 +54,67 @@ class MergeExtras(unittest.TestCase):
         finally:
             cur.close(); inc.close()
 
+    def test_an_ambiguous_register_name_is_not_merged_into_the_wrong_register(self):
+        with store.connect(self.B) as b:
+            store.add_ledger(b, {'name': 'Plot 14', 'type': 'plot', 'opening': 0})
+        inc, cur = store.connect(self.A), store.connect(self.B)
+        try:
+            plan = backup.plan_merge(cur, inc)
+            row = next(r for r in plan['registers'] if r['id'] == self.pa)
+            self.assertEqual(row['match'], 'new', 'an ambiguous name is not a safe match')
+            self.assertIsNone(row['target'])
+        finally:
+            inc.close(); cur.close()
+
+    def test_estimate_preview_matches_apply_when_its_invoice_is_absent(self):
+        with store.connect(self.A) as a:
+            items = store.get_meta(a, estimates.KEY, [])
+            items.append({**items[0], 'id': 'est2', 'converted_invoice_id': 'f' * 32})
+            store.set_meta(a, estimates.KEY, items)
+        preview, r = self.merge()
+        self.assertEqual((preview['estimates']['new'], preview['estimates']['skipped']), (1, 1),
+                         'the preview says exactly what the merge will do')
+        self.assertEqual(r['extras']['estimates']['new'], 1)
+
+    def test_unreadable_local_funds_are_reported_and_never_overwritten(self):
+        with store.connect(self.B) as b:
+            store.set_meta(b, money.FUNDS + self.pb, 'not a list')
+        preview, r = self.merge()
+        self.assertTrue(preview['funds']['unreadable'])
+        with store.connect(self.B) as b:
+            self.assertEqual(store.get_meta(b, money.FUNDS + self.pb), 'not a list')
+
+    def test_damaged_fund_row_is_kept_while_a_valid_one_is_added(self):
+        with store.connect(self.B) as b:
+            store.set_meta(b, money.FUNDS + self.pb, ['junk'])
+        preview, r = self.merge()
+        self.assertTrue(preview['funds']['unreadable'])
+        with store.connect(self.B) as b:
+            rows = store.get_meta(b, money.FUNDS + self.pb)
+        self.assertEqual(rows[0], 'junk', 'nothing unreadable is removed')
+        self.assertEqual(len(rows), 2, 'the valid incoming row is added after it')
+
+    def test_a_different_unpaid_marker_is_a_reviewable_conflict(self):
+        entry = {'date': '2026-11-04', 'description': 'Marker merge', 'amount': 700, 'direction': 'expense'}
+        with store.connect(self.A) as a:
+            eid = store.add_expense(a, {**entry, 'ledger_id': self.pa}, 'test')
+            store.toggle_unpaid(a, eid)
+        with store.connect(self.B) as b:
+            store.add_expense(b, {**entry, 'ledger_id': self.pb}, 'test', eid=eid)
+        cur, inc = store.connect(self.B), store.connect(self.A)
+        try:
+            cur.execute('BEGIN IMMEDIATE')
+            plan = backup.plan_merge(cur, inc)
+            conflict = next(cf for cf in plan['_full']['conflict'] if cf['id'] == eid)
+            self.assertIn('unpaid', conflict['fields'], 'a saved status difference is shown, not silently dropped')
+            backup.apply_merge(cur, inc, plan, conflicts='theirs')
+            cur.commit()
+        finally:
+            cur.close()
+            inc.close()
+        with store.connect(self.B) as b:
+            self.assertTrue(store.get_expense(b, eid)['unpaid'], 'the owner can choose the backup version')
+
     def test_all_five_kinds_are_added_without_changing_this_computer(self):
         preview, r = self.merge()
         self.assertEqual({k: preview[k]['new'] for k in merge_extras.KINDS},

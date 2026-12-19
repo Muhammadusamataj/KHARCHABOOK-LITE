@@ -87,7 +87,10 @@ def list_documents(c,lid):
   d=dict(row);a=attachment(c,d);expense=store.get_expense(c,d.get('expense_id')) if d.get('expense_id') else None
   if expense and expense['ledger_id']!=lid:expense=None
   d.update(attachment=a,kind_label=KINDS.get(d['kind'],d['kind']),linked_expense=expense)
-  path=attachments.file_path(a['sha256'],attachments.TYPES.get(a['mime'],'.pdf'))
+  # The stored extension is authoritative: a .jpeg is stored as .jpeg, not as the
+  # mime type's preferred .jpg, so a mime-based guess reported a healthy file missing.
+  raw_ext=c.execute('SELECT ext FROM attachments WHERE id=?',(d['attachment_id'],)).fetchone()
+  path=attachments.file_path(a['sha256'],(raw_ext[0] if raw_ext else '') or attachments.TYPES.get(a['mime'],'.pdf'))
   d['file_state']='available' if path.is_file() and path.stat().st_size==a['size'] else 'missing or damaged'
   result.append(d)
  return result

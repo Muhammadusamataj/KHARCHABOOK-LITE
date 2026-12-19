@@ -110,6 +110,17 @@ class V23(unittest.TestCase):
   items=e2.get(f'/api/expense/{a}/attachments')[1]['items'];self.assertEqual(len(items),2)
   self.assertEqual(e2.get('/api/attachment/'+items[0]['id'])[1],jpeg())
 
+ def test_recent_removal_survives_maintenance_and_stays_restorable(self):
+  e=self.env();lid,a,b=self.setup_book(e)
+  r1=self.up(e,a,jpeg(seed=6),'recent.jpg')[1];e.delete('/api/attachment/'+r1['id'])
+  f=next((e.home/'Attachments').glob('??/*'))
+  with e.app.connection() as c:r=e.app.attachments.maintenance(c)
+  self.assertEqual(r['purged'],0,'the 30-day restore promise is not cut short')
+  self.assertTrue(f.exists())
+  deleted=e.get('/api/deleted')[1]['items']
+  self.assertTrue(any(x.get('entity_id')==r1['id'] for x in deleted),'it is still listed for restore')
+  self.assertEqual(e.post(f"/api/history/{next(x['id'] for x in deleted if x['entity_id']==r1['id'])}/restore")[0],200)
+
  def test_purge_after_30_days_and_unreferenced_files_cleaned(self):
   e=self.env();lid,a,b=self.setup_book(e)
   r1=self.up(e,a,jpeg(seed=5),'old.jpg')[1];e.delete('/api/attachment/'+r1['id'])
@@ -184,6 +195,16 @@ class V23(unittest.TestCase):
   first=4+int.from_bytes(pl[:4],'big')
   with self.assertRaises(bk.BackupError):bk.decrypt_backup(rewrite(pl[:first],'trunc.kbackup'),'pw-123456',back)
   with self.assertRaises(bk.BackupError):bk.decrypt_backup(rewrite(pl[:first+10]+bytes([pl[first+10]^1])+pl[first+11:],'flip.kbackup'),'pw-123456',back)
+  # a malformed encrypted manifest is a plain BackupError, never a crash (KeyError/ValueError)
+  def rewrite_manifest(change,name):
+   p=a.home/name;m=json.loads(man);change(m)
+   with zipfile.ZipFile(p,'w') as w:w.writestr('manifest.json',json.dumps(m));w.writestr('payload.bin',pl)
+   return p
+  bad=rewrite_manifest(lambda m:m['kdf'].pop('salt'),'nosalt.kbackup')
+  with self.assertRaises(bk.BackupError) as caught:bk.decrypt_backup(bad,'pw-123456',back)
+  self.assertNotIsInstance(caught.exception,bk.PasswordRequired,'damage is not a wrong password')
+  bad=rewrite_manifest(lambda m:m['chunked'].update(nonce_prefix='00'),'badnonce.kbackup')
+  with self.assertRaises(bk.BackupError):bk.decrypt_backup(bad,'pw-123456',back)
 
  def test_old_22_backups_still_restore(self):
   a=self.env('A');lid,x,y=self.setup_book(a)

@@ -60,6 +60,12 @@ class Words(unittest.TestCase):
         self.assertEqual(intents[0]['to_substage'], 'Compaction')
         self.assertEqual(len(warnings), 1)
 
+    def test_ai_row_numbers_must_be_real_integers(self):
+        raw = {'reply': '', 'new_intents': [],
+               'changes': [{'row': True, 'field': 'quantity', 'value': '5'}], 'remove': [True]}
+        intents, changes, removes, _, _ = A.check(raw, ['5 bags'], TODAY, 1, STAGES)
+        self.assertEqual((changes, removes), ([], []), 'JSON true is not row 1')
+
 
 class Fixes(unittest.TestCase):
     def setUp(self):

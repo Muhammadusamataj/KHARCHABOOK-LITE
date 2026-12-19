@@ -347,7 +347,7 @@ def answer(c, question, today=None):
     if u['kind'] == 'owed':
         return {**out, **_owed(c, u)}
     if u['kind'] == 'people':
-        return {**out, **people(c, rows)}
+        return {**out, **people(c, rows, u['ledger']['id'] if u['ledger'] else None)}
     if u['kind'] == 'item':
         match = _ask_matcher(u['search'])
         rows = [r for r in rows if match(r)]
@@ -365,9 +365,9 @@ def answer(c, question, today=None):
     return out
 
 
-def people(c, rows):
+def people(c, rows, ledger_id=None):
     """Who was paid how much ("Paid to" / supplier name), with agreed / paid / remaining where a
-    contractor agreement exists for that name."""
+    contractor agreement exists for that name (only the register asked, when one is named)."""
     by = {}
     unnamed = 0
     for r in rows:
@@ -381,7 +381,8 @@ def people(c, rows):
     agreements = {}
     try:
         import project_file
-        for l in c.execute("SELECT id FROM ledgers WHERE type='plot'"):
+        for l in c.execute("SELECT id FROM ledgers WHERE type='plot'" + (' AND id=?' if ledger_id else ''),
+                           ((ledger_id,) if ledger_id else ())):
             for a in project_file.commitments(c, l['id'])['items']:
                 v = (a.get('vendor') or '').strip().casefold()
                 if v:
