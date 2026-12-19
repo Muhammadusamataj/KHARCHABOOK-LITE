@@ -1,3 +1,12 @@
+## 2.9.6 (sequence 82) - Your entries stay yours
+
+- **A linked entry is never locked**: if an entry is linked to construction stock, a stage, a supplier bill payment or a contractor advance, you can still change or delete it. The linked record follows when it can do so safely; otherwise it lets go: stock keeps its own history, a bill goes back to unpaid, an advance is cancelled with its posting. Nothing is silently counted twice.
+- **Fixed**: after **Remove from stock**, deleting the entry still failed with a database foreign-key error.
+- **Merge and backup**: a register name shared by two registers is no longer matched by name; a journal whose account cannot be merged is skipped whole, never half; a damaged password-protected backup gives a plain message; an **Unpaid** marker difference is shown as a conflict you can choose; unreadable money-received data is reported and never overwritten.
+- **Phone sync**: a retried entry is compared on every field it sent; the 21st phone is refused with a clear message instead of silently removing the oldest pairing; a receipt over the per-entry limit is that file's conflict, not a failed sync.
+- **Smaller fixes** from this audit in Ask, Books Assistant, My Pages, Excel import, receipt reading and the simple Stock page, each with a regression test.
+- Android stays 1.1.3 (no Android release this time). No change to the data format (14).
+
 ## 2.9.5 (sequence 81) - Mark an entry Unpaid and keep it in the register
 
 - **Paid/Unpaid marker**: open an entry and choose **Unpaid** under Payment status (or use the row menu: **Mark as Unpaid / Mark as Paid**). The entry, its amount and the register total stay exactly the same - only the marker changes. Unlike Unpaid (udhaar), which moves the amount to a supplier bill in Payables, this is a simple reminder that the supplier has not been paid yet.
