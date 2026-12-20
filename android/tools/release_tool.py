@@ -34,7 +34,8 @@ def apk_facts(apk):
  c=re.search(r'certificate SHA-256 digest: ([0-9a-f]{64})',certs)   # "Signer #1 ..." or "V2 Signer: ..." depending on the build-tools version
  if not c:sys.exit('The APK is not signed with a release certificate')
  return {'package':m.group(1),'version_code':int(m.group(2)),'version':m.group(3),'cert_sha256':c.group(1)}
-def verify(dest,pubkeys):
+def check_signature(dest,pubkeys):
+ """The signed list itself; old APK files may live in past releases, not in this folder."""
  dest=Path(dest);data=(dest/MANIFEST).read_bytes();sig=base64.b64decode((dest/SIGNATURE).read_text().strip())
  for k in pubkeys:
   try:Ed25519PublicKey.from_public_bytes(base64.b64decode(k)).verify(sig,data);break
@@ -42,6 +43,9 @@ def verify(dest,pubkeys):
  else:sys.exit('SIGNATURE INVALID')
  m=json.loads(data)
  assert m['format']==FORMAT and isinstance(m['sequence'],int)
+ return m
+def verify(dest,pubkeys):
+ m=check_signature(dest,pubkeys)
  for r in m['releases']:
   f=dest/r['apk']
   if not f.is_file() or f.stat().st_size!=r['size'] or sha256(f)!=r['sha256']:sys.exit(f"APK does not match the signed list: {r['apk']}")
@@ -57,7 +61,7 @@ def main():
  pub=base64.b64encode(key.public_key().public_bytes(serialization.Encoding.Raw,serialization.PublicFormat.Raw)).decode()
  dest=Path(a.dest);dest.mkdir(parents=True,exist_ok=True)
  old={'format':FORMAT,'product':'KharchaBook Lite for Android','sequence':0,'releases':[]}
- if (dest/MANIFEST).is_file():old=verify(dest,[pub])              # never extend a list this key did not sign
+ if (dest/MANIFEST).is_file():old=check_signature(dest,[pub])              # never extend a list this key did not sign
  facts=apk_facts(a.apk)
  if any(r['version_code']>=facts['version_code'] for r in old['releases']):sys.exit('This version code is not newer than the releases already listed')
  if any(r['cert_sha256']!=facts['cert_sha256'] or r['package']!=facts['package'] for r in old['releases']):sys.exit('This APK has a different package or signing certificate than the listed releases')
@@ -68,5 +72,5 @@ def main():
  m={**old,'sequence':old['sequence']+1,'issued_at':datetime.datetime.now().isoformat(timespec='seconds'),'releases':[rel]+old['releases']}
  data=json.dumps(m,indent=1,ensure_ascii=False).encode()
  (dest/MANIFEST).write_bytes(data);(dest/SIGNATURE).write_text(base64.b64encode(key.sign(data)).decode()+'\n')
- verify(dest,[pub]);print(f"Published {facts['version']} (code {facts['version_code']}) at sequence {m['sequence']}  sha256 {rel['sha256']}")
+ check_signature(dest,[pub]);print(f"Published {facts['version']} (code {facts['version_code']}) at sequence {m['sequence']}  sha256 {rel['sha256']}")
 if __name__=='__main__':main()
