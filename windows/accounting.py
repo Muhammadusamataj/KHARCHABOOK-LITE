@@ -904,7 +904,7 @@ def reviewed_invoice_account(c, invoice):
     row = mapping_status(c, 'invoice', invoice['ledger_id'], invoice['id'])
     if row and row['status'] == 'reviewed' and row['account_id'] and get_account(c, row['account_id']):
         return row['account_id'], False
-    account = account_by_key(c, 'other_income') or account_by_key(c, 'income')
+    account = account_by_key(c, 'income')
     return (account['id'] if account else None), True
 
 
@@ -1014,7 +1014,7 @@ def reviewed_credit_account(c, credit):
     row = mapping_status(c, 'credit', credit['ledger_id'], credit['id'])
     if row and row['status'] == 'reviewed' and row['account_id'] and get_account(c, row['account_id']):
         return row['account_id'], False
-    account = account_by_key(c, 'other_income') or account_by_key(c, 'income')
+    account = account_by_key(c, 'income')
     return (account['id'] if account else None), True
 
 

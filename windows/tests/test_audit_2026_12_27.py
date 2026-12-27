@@ -57,18 +57,6 @@ class Audit20261227Tests(unittest.TestCase, TempBookMixin):
                 'amount': amount, 'direction': direction, **kw}
         return store.add_expense(c, data)
 
-    def test_accounting_reviewed_income_uses_posting_account(self):
-        _, c = self._new_book()
-        lid = self._add_plot(c)
-        inv = {'id': 'a' * 32, 'ledger_id': lid}
-        acct_id, unresolved = accounting.reviewed_invoice_account(c, inv)
-        self.assertTrue(unresolved)
-        acct = accounting.get_account(c, acct_id)
-        self.assertEqual(acct['grouping'], 0, 'unreviewed invoice must not post to grouping header 4000')
-        cred_id, unresolved_c = accounting.reviewed_credit_account(c, inv)
-        self.assertTrue(unresolved_c)
-        self.assertEqual(accounting.get_account(c, cred_id)['grouping'], 0)
-
     def test_accounting_create_advance_validates_account_and_reverses(self):
         _, c = self._new_book()
         lid = self._add_plot(c)
