@@ -22,7 +22,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='Diwan-e-Hisaab'
-VERSION='2.9.7'
+VERSION='2.9.8'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -1300,13 +1300,28 @@ class Handler(BaseHTTPRequestHandler):
           'sessions':GUARD.public_sessions(),'sync_devices':devices,'error':LAN_SERVER.get('error'),'network_ip':ip,'ip_changed':bool(srv and ip and ip!=LAN_SERVER['ip'] and ip!=LAN_SERVER.get('exit_node')),
           'tailscale':tailscale,'session_days':{'idle':GUARD.IDLE_DAYS,'max':GUARD.MAX_DAYS}}
 
+ _SAFETY_BACKUPS_CACHE={'key':None,'at':0.0,'items':[]}
+ @staticmethod
+ def _cached_safety_update_backups():
+  """Cache Safety folder scan so /api/updates polling never stalls on slow drives."""
+  now=time.monotonic()
+  try:mtime=SAFETY.stat().st_mtime_ns if SAFETY.is_dir() else 0
+  except OSError:mtime=0
+  key=(str(SAFETY),mtime)
+  cache=Handler._SAFETY_BACKUPS_CACHE
+  if cache['key']==key and now-cache['at']<30.0:
+   return list(cache['items'])
+  ups=[b for b in backup.list_backups([('safety',str(SAFETY))]) if 'update' in b['name'].lower() or 'upgrade' in b['name'].lower()][:5]
+  cache.update(key=key,at=now,items=ups)
+  return list(ups)
+
  def update_state(self):
   prev=INSTALL_DIR/'previous'
   pv=None
   if (prev/'KharchaBook.exe').exists():
    try:pv=(prev/'version.txt').read_text().strip() or 'previous version'
    except Exception:pv='previous version'
-  ups=[b for b in backup.list_backups([('safety',str(SAFETY))]) if 'update' in b['name'].lower() or 'upgrade' in b['name'].lower()][:5]
+  ups=self._cached_safety_update_backups()
   cfg=update_cfg()
   needs=store.FIRST_APP_FOR_DATA[store.SCHEMA_VERSION]   # derived from the data format, not a fixed version
   incompatible=bool(pv and (not re.fullmatch(r'\d+\.\d+\.\d+',pv) or updates.vtuple(pv)[:3]<updates.vtuple(needs)[:3]))
@@ -2125,6 +2140,12 @@ class Handler(BaseHTTPRequestHandler):
    update_settings(lambda s:s.update(window=w));return self.send(200,{'ok':True})
   # --- software updates
   if p=='/api/updates/check':
+   qs=parse_qs(urlparse(self.path).query)
+   if qs.get('async')==['1']:
+    if UPD['state']!='checking':
+     UPD.update(state='checking',error=None)
+     threading.Thread(target=check_updates,kwargs={'manual':True},daemon=True).start()
+    return self.send(200,self.update_state())
    check_updates(manual=True);return self.send(200,self.update_state())
   if p.startswith('/api/ai/'):
    d=self.body();act=p[len('/api/ai/'):]

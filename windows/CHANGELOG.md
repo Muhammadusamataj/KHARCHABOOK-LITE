@@ -1,3 +1,10 @@
+## 2.9.8 (sequence 84) - Faster updates, Ctrl+K Quick Jump & UI/UX polish
+
+- **Settings → Software Updates never hangs on loading**: `checking` and `staging` both auto-poll cleanly on a single cleared timer (800 ms); clicking Check for Updates runs in the background (`?async=1`) with instant button feedback; Safety backup folder scans are cached for 30 seconds (mtime-keyed) so `/api/updates` polling does zero repeated disk scans.
+- **Smart Quick Jump inside `Ctrl+K`**: typing a register, tool, or action name (*New Expense*, *Overview*, *Software Updates*, *Backup & Recovery*, *Toggle Table Density*, *Roman Urdu / English*) shows instant clickable Jump chips right above the answer.
+- **UI/UX polish**: wider desktop workspace sheets (`.sheet.xwide` up to `1180px`) so Payables, Construction Stock and Accounting tables breathe without cramped scrolling; `K.toggleDensity()` instant Compact/Comfortable row toggle; clearer **Stock** vs **Construction stock** subtitles; subtle shimmer, busy-button and row-hover transitions.
+- Android stays 1.1.4 (carried byte-for-byte). No change to the data format (14).
+
 ## 2.9.7 (sequence 83) - Full audit fixes and cross-module independence
 
 - **Everything stays independent**: bulk delete in the register, editing entries linked to a completed stage or with freight/unit changes, converting a stock-linked entry to Unpaid/Part Paid, linking a stock-linked entry as a bill payment, editing/archiving a supplier bill linked to construction, editing/removing register-linked Payroll entries, and editing/archiving converted Estimates all work without cross-module locks. Modules keep their own history and let go of ownership links (`detach_entry` / `detach_bill`).

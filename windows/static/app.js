@@ -3069,9 +3069,19 @@ async function boot(){
   setTimeout(reportWindow, 2000);
 }
 K.refreshAtt = () => { const r = route(); if (r.view === 'ledger' && S.led){ invalidate(S.led.id); refreshView({}); } };
+async function toggleDensity(){
+  const cur = K.prefs?.table?.density === 'compact' ? 'compact' : 'comfortable';
+  const next = cur === 'compact' ? 'comfortable' : 'compact';
+  document.documentElement.classList.toggle('compact', next === 'compact');
+  K.prefs = {...(K.prefs || {}), table: {...(K.prefs?.table || {}), density: next}};
+  toast({text: next === 'compact' ? 'Compact rows enabled' : 'Comfortable rows enabled'});
+  if (!K.info.remote && !MOCK){
+    try { K.prefs = await api('prefs/set', {method: 'POST', body: JSON.stringify({table: {density: next}})}); } catch(e){}
+  }
+}
 Object.assign(K, {saveWithDuplicateReview, parseQty, qtyUnitFmt, searchMatcher, visibleRows, paintTable, itemById, signed, exportFiltered, setLastDate, defaultDate, $, $$, esc, I, money, nf, fdate, fdateShort, api, upload, toast, openSheet, closeSheet, openMenu, closeMenu, go, route, S, loadLedgers, findLedger,
   emptyState, render, download, store, setTheme, themePref, getMeta, invalidate, attachAC, suggestionsFor, parseAmount, parseRate, today, qtyFmt, defaultLedgerId,
-  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, setLanguage, tool: {openExpense, openRegister, openSupplierHistory, openNeedsAttention, openPlotBudget, openHeadBudgets, openContractorAgreements, exportXlsx, exportPdf}, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
+  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, setLanguage, toggleDensity, tool: {openExpense, openRegister, openSupplierHistory, openNeedsAttention, openPlotBudget, openHeadBudgets, openContractorAgreements, exportXlsx, exportPdf}, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
 applyTheme(themePref());
 document.addEventListener('DOMContentLoaded', boot);
 })();
