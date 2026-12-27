@@ -383,8 +383,8 @@ export class SyncEngine {
       return picked;
     });
     for (const r of rows) {
-      const {id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,note}=r;
-      await client.enqueue({op_id:r.op_id,kind:'create',expense:{id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,note:note||'',group:r.grp,...paidTo(r)}});
+      const {id,ledger_id,date,voucher,description,category,subcategory,qty,rate,unit,amount,direction,created_at,note,rate_basis}=r;
+      await client.enqueue({op_id:r.op_id,kind:'create',expense:{id,ledger_id,date,voucher,description,category,subcategory,qty,rate,rate_basis,unit,amount,direction,created_at,note:note||'',group:r.grp,...paidTo(r)}});
     }
     const edits=await db.query("SELECT e.* FROM committed_edits e LEFT JOIN relay_outbox o ON o.id=e.op_id WHERE e.status='pending' AND (o.status IS NULL OR o.status='pending') ORDER BY e.rowid LIMIT 40",[]);
     for (const e of edits) {
@@ -395,7 +395,7 @@ export class SyncEngine {
     const vouchers=await db.query("SELECT l.id,l.voucher_op,l.voucher_new FROM local l LEFT JOIN relay_outbox o ON o.id=l.voucher_op WHERE l.voucher_op IS NOT NULL AND l.status='synced' AND (o.status IS NULL OR o.status='pending') ORDER BY l.rowid LIMIT 40",[]);
     for (const row of vouchers)
       await client.enqueue({op_id:row.voucher_op,kind:'assign_voucher',id:row.id,voucher:row.voucher_new});
-    const receipts=await db.query("SELECT f.* FROM files f JOIN local l ON l.id=f.expense_id WHERE f.status='pending' AND l.status='synced' LIMIT 4",[]);
+    const receipts=await db.query("SELECT f.* FROM files f LEFT JOIN local l ON l.id=f.expense_id WHERE f.status='pending' AND (l.status='synced' OR (l.id IS NULL AND EXISTS(SELECT 1 FROM rows r WHERE r.id=f.expense_id))) LIMIT 4",[]);
     for (const file of receipts) {
       let bytes;
       try { bytes=await this.files.read(file.path); } catch { bytes=null; }

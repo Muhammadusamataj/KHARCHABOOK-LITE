@@ -422,11 +422,15 @@ class Manager:
                     if not chunk:
                         break
                     b.write(chunk); done += len(chunk); self.job['done'] = done
-            digest = _sha256(str(dst) + '.copy', lambda d, b0=done: self.job.update(done=b0 + d), self._stop)
-            if digest != e['sha256']:
-                os.remove(str(dst) + '.copy')
-                raise AIError(f'The copy of {e["path"]} did not match. The original was kept.')
-            os.replace(str(dst) + '.copy', dst)
+            copy_path = Path(str(dst) + '.copy')
+            try:
+                digest = _sha256(str(copy_path), lambda d, b0=done: self.job.update(done=b0 + d), self._stop)
+                if digest != e['sha256']:
+                    raise AIError(f'The copy of {e["path"]} did not match. The original was kept.')
+            except Exception:
+                copy_path.unlink(missing_ok=True)
+                raise
+            os.replace(str(copy_path), dst)
             done += e['size']
             moved[k] = {**e, 'mtime': int(dst.stat().st_mtime)}
         if (old / 'engine').is_dir():
@@ -482,15 +486,20 @@ class Manager:
         if have < x['size']:   # a part that is already complete (stopped just before the check) is only verified
             req = urllib.request.Request(x['url'], headers={'User-Agent': 'KharchaBook-Lite', **({'Range': f'bytes={have}-'} if have else {})})
             with urllib.request.urlopen(req, timeout=60) as r:
+                mode = 'ab'
                 if have and r.status != 206:
-                    raise AIError('The server did not continue the download. Try again later.')
-                with open(part, 'ab') as f:
+                    # The server ignored the resume and is sending the whole file from the start:
+                    # replace the part instead of staying stuck on one it will never continue.
+                    have = 0; h = hashlib.sha256(); mode = 'wb'
+                with open(part, mode) as f:
                     while True:
                         if self._stop.is_set():
                             raise AIError('Stopped.')
                         b = r.read(CHUNK)
                         if not b:
                             break
+                        if have + len(b) > x['size']:
+                            raise AIError('The download was larger than expected and was stopped.')
                         f.write(b); h.update(b); have += len(b); self.job['done'] = have
         if have != x['size']:
             raise AIError('The download stopped early. Click Resume to continue from where it stopped.')
@@ -607,8 +616,25 @@ def run_engine(exe, model, stop, prompt='Write one short sentence about keeping 
             raise AIError('The AI engine took too long to start.')
         body = json.dumps({'prompt': prompt, 'n_predict': tokens, 'temperature': 0.2}).encode()
         req = urllib.request.Request(base + '/completion', data=body, headers={'Content-Type': 'application/json'})
-        with urllib.request.urlopen(req, timeout=300) as r:
-            d = json.loads(r.read())
+        done_req = threading.Event()
+        def _watch_stop():
+            while not done_req.wait(0.2):
+                if stop.is_set():
+                    try:
+                        p.terminate()
+                    except Exception:
+                        pass
+                    return
+        watcher = threading.Thread(target=_watch_stop, daemon=True); watcher.start()
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                d = json.loads(r.read())
+        except Exception:
+            if stop.is_set():
+                raise AIError('Stopped.')
+            raise
+        finally:
+            done_req.set()
         t = d.get('timings') or {}
         return float(t.get('predicted_per_second') or 0), str(d.get('content') or '')
     finally:

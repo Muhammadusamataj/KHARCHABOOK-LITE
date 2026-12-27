@@ -1369,8 +1369,7 @@ async function payrollHtml(){
     const where = r.register_entry_missing ? '<span class="pill warn">Register entry deleted</span>'
       : r.expense_id ? '<span class="pill good">In '+esc(ledgerName(r.ledger_id))+'</span>'
       : (r.kind === 'salary' ? '<span class="muted">Salary due only</span>' : '<span class="muted">Payroll only</span>');
-    const act = r.expense_id ? '<small>Change it in the register</small>'
-      : `<div class="pay-acts"><button type="button" class="btn sm" data-pay-remove-entry="${esc(r.id)}">Remove</button></div>`;
+    const act = `<div class="pay-acts"><button type="button" class="btn sm" data-pay-remove-entry="${esc(r.id)}">Remove</button></div>`;
     return `<tr><td data-label="Date">${esc(K.fdate(r.date||''))}</td><td data-label="Employee">${esc(emp?.name||r.employee_id)}</td><td data-label="Type">${esc(KIND[r.kind]||r.kind)}</td><td data-label="Month">${fmonth(r.month)}</td><td class="r" data-label="Amount">${fmt(r.amount)}</td><td data-label="Note">${esc(r.note||'')}</td><td data-label="Register">${where}${act}</td></tr>`;
   }).join('');
   return `<div class="qp-payroll"><div class="card pay-card"><h3 id="payFormTitle">Add employee</h3><div class="pay-form">

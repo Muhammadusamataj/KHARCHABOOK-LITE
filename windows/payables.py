@@ -2,6 +2,7 @@
 from datetime import date
 import hashlib
 import json
+import math
 import re
 from uuid import uuid4
 
@@ -381,7 +382,7 @@ def settle(conn, ledger_id, data, duplicate_review, source='desktop'):
         linked_existing = True
         import construction_stock
         if construction_stock.protects_expense(conn, ledger_id, existing):
-            raise store.Invalid('This expense already supplies the cost for a construction record. Choose the actual bill payment.')
+            construction_stock.detach_entry(conn, ledger_id, existing, source, 'Linked as supplier bill payment')
         if conn.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL', (existing,)).fetchone():
             raise store.Invalid('This ledger entry is already linked to a payable.')
         if conn.execute('SELECT 1 FROM advances WHERE expense_id=? AND reverses_id IS NULL', (existing,)).fetchone():
@@ -453,7 +454,7 @@ def correct(conn, ledger_id, action, data, source='desktop'):
     if action in ('edit', 'archive'):
         import construction_stock
         if construction_stock.protects_bill(conn, ledger_id, bill_id):
-            raise store.Invalid('This supplier bill is linked to construction costing and cannot be edited or archived directly.')
+            construction_stock.detach_bill(conn, ledger_id, bill_id, source, f'Supplier bill {action}d')
 
     if action == 'edit':
         if type(data.get('revision')) is not int or data['revision'] != bill['revision']:
@@ -653,7 +654,7 @@ def convert_paid(conn, ledger_id, data, source='desktop'):
         raise store.Invalid('This entry is a contractor advance. Change it from that screen.')
     import construction_stock
     if construction_stock.protects_expense(conn, ledger_id, eid):
-        raise store.Invalid('This expense is linked to construction stock. Change it in Construction stock first.')
+        construction_stock.detach_entry(conn, ledger_id, eid, source, 'Converted to unpaid or part paid')
     mode = data.get('mode')
     if mode not in ('unpaid', 'partial'):
         raise store.Invalid('Choose Unpaid or Part payment.')
@@ -664,8 +665,11 @@ def convert_paid(conn, ledger_id, data, source='desktop'):
     paid = None
     if mode == 'partial':
         try:
-            paid = int(round(float(data.get('paid_now'))))
-        except (TypeError, ValueError):
+            paid_raw = float(data.get('paid_now'))
+            if not math.isfinite(paid_raw):
+                raise ValueError
+            paid = int(round(paid_raw))
+        except (TypeError, ValueError, OverflowError):
             raise store.Invalid('Enter how much was paid now.') from None
         if not 0 < paid < amount:
             raise store.Invalid('The amount paid now must be more than zero and less than the bill.')
@@ -676,6 +680,9 @@ def convert_paid(conn, ledger_id, data, source='desktop'):
                                     'description': expense['description'], 'invoice_date': expense['date'], 'amount': amount,
                                     'due_date': data.get('due_date') or None}, source)
     bill_id = bill['bill_id']
+    store.hist(conn, 'create', 'payable_convert', bill_id, ledger_id,
+               'Converted register entry to supplier bill',
+               after={'bill_id': bill_id, 'mode': mode, 'expense_id': eid}, batch=batch, source=source)
     if mode == 'unpaid':
         for r in [dict(x) for x in conn.execute('SELECT id FROM attachments WHERE expense_id=? AND deleted_at IS NULL', (eid,))]:
             conn.execute('UPDATE attachments SET expense_id=? WHERE id=?', (OWNER + bill_id, r['id']))

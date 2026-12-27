@@ -248,7 +248,8 @@ public class KbUpdatePlugin extends Plugin {
     public void apkInfo(PluginCall call) {
         try {
             File f = fileOf(call.getString("path"));
-            if (f == null || !f.isFile()) { call.reject("Update file not found."); return; }
+            File updateDir = new File(getContext().getCacheDir(), "update").getCanonicalFile();
+            if (f == null || !f.isFile() || !updateDir.equals(f.getCanonicalFile().getParentFile())) { call.reject("Update file not found."); return; }
             PackageManager pm = getContext().getPackageManager();
             PackageInfo info = null;
             if (Build.VERSION.SDK_INT >= 28) info = pm.getPackageArchiveInfo(f.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
@@ -337,7 +338,8 @@ public class KbUpdatePlugin extends Plugin {
     public void install(PluginCall call) {
         try {
             File f = fileOf(call.getString("path"));
-            if (f == null || !f.isFile()) { call.reject("Update file not found."); return; }
+            File updateDir = new File(getContext().getCacheDir(), "update").getCanonicalFile();
+            if (f == null || !f.isFile() || !updateDir.equals(f.getCanonicalFile().getParentFile())) { call.reject("Update file not found."); return; }
             Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
             Intent i = new Intent(Intent.ACTION_VIEW);
             i.setDataAndType(uri, "application/vnd.android.package-archive");

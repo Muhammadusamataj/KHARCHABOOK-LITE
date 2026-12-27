@@ -39,7 +39,7 @@ K.TOOLS = [
   T('documents', 'plot', 'Supporting documents', 'Agreements, maps and other papers kept with the register.', 'register', L => K.openProjectFile(L.id, {supporting: true})),
 
   T('statement', 'reports', 'Register statement', 'A PDF or Excel statement for any period, with category summary.', 'register', L => go('report', L.id), {report: true, inPage: true}),
-  T('weekly', 'reports', 'Weekly report', 'Monday to Sunday: spending, stock used on stages and entries still missing a voucher.', 'any', () => go('weekly'), {isNew: '2.9', report: true}),
+  T('weekly', 'reports', 'Weekly report', 'Monday to Sunday: spending, stock used on stages and entries still missing a voucher.', 'any', () => go('weekly'), {local: true, isNew: '2.9', report: true}),
   T('project-report', 'reports', 'Project report', 'The full project report as a PDF.', 'register', L => K.openAccounting('project-report', '', {ledger: L.id}), {local: true, report: true}),
   T('summary', 'reports', 'Summary by category', 'Totals for each category and subcategory of this register.', 'register', () => K.openSummary(false), {report: true}),
   T('pages', 'reports', 'My Pages', 'Your own pages from your words, for example "cement ka rate mahine-wise".', 'any', () => go('pages'), {local: true, report: true}),
@@ -60,7 +60,7 @@ K.TOOLS = [
   T('journal', 'accounts', 'Journal corrections', 'Correct an accounting posting with a clear record.', 'register', L => K.openAccounting('journal-correction', '', {ledger: L.id}), {local: true}),
 
   T('attention', 'check', 'Needs attention', 'Entries with something missing or unusual.', 'any', () => go('attention')),
-  T('novoucher', 'check', 'Entries without a voucher number', 'List them and give numbers to all of them at once, after a preview.', 'register', L => K.openMissingVouchers(L.id), {isNew: '2.9'}),
+  T('novoucher', 'check', 'Entries without a voucher number', 'List them and give numbers to all of them at once, after a preview.', 'register', L => K.openMissingVouchers(L.id), {local: true, isNew: '2.9'}),
   T('phone-stuck', 'check', 'Stuck on the phone', 'Entries the phone could not send to this computer.', 'any', () => go('dashboard'), {isNew: '2.9'}),
   T('tidy', 'check', 'Tidy up', 'Finds duplicates and spelling differences and suggests fixes for you to approve.', 'any', () => K.openTidy && K.openTidy(), {local: true}),
   T('supplier-history', 'check', 'Supplier history', 'All purchases from one supplier with their rates.', 'register', L => K.tool.openSupplierHistory(L, S.items)),

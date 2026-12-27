@@ -33,9 +33,7 @@ def lines(rows):
     for row in rows or []:
         row = str(row or '')
         words = re.findall(r'[a-z]+', row.casefold())
-        item = next((W.norm_item(w) for w in words if W.norm_item(w)), None)
-        if not item and any(w in ('wire', 'taar') for w in words):
-            item = 'Binding Wire'
+        item = 'Binding Wire' if any(w in ('wire', 'taar') for w in words) else next((W.norm_item(w) for w in words if W.norm_item(w)), None)
         nums = [n for n in (_num(m) for m in NUM.findall(row)) if n is not None and n > 0]
         if not item or not nums:
             continue

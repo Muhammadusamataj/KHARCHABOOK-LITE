@@ -372,7 +372,7 @@ async function viewDashboard(){
     ${budgetAlertsPanel(d.budget_alerts || [])}
     ${phoneAttentionPanel(d.phone_attention || [])}
     <div id="stockOverview"></div>
-    <button type="button" class="card qp-weekly-card ${new Date().getDay() === 0 ? 'ready' : ''}" data-go="weekly" id="weeklyCard"><b>${new Date().getDay() === 0 ? 'This week\'s report is ready' : 'Weekly report'}</b><span>Spending, stock used on stages and entries still missing a voucher or category · Monday to Sunday</span>${I.chevR}</button>
+    ${!K.info.remote ? `<button type="button" class="card qp-weekly-card ${new Date().getDay() === 0 ? 'ready' : ''}" data-go="weekly" id="weeklyCard"><b>${new Date().getDay() === 0 ? 'This week\'s report is ready' : 'Weekly report'}</b><span>Spending, stock used on stages and entries still missing a voucher or category · Monday to Sunday</span>${I.chevR}</button>` : ''}
     <div class="qp-workspace-grid">
       <section class="card qp-registers-panel" aria-label="Spending by register">
         <div class="qp-section-head"><h2>Registers</h2><button class="btn plain sm" data-go="registers">See all ${I.chevR}</button></div>
@@ -2934,7 +2934,7 @@ document.addEventListener('click', async e => {
         ${grp('Project', [mi('project-file', I.book, 'Project File'), plot && mi('budget', I.table, 'Project Budget'), plot && mi('contractors', I.layers, 'Contractor Agreements'),
           mi('headbudget', I.layers, 'Head Budgets'), local && mi('project-report', I.doc, 'Project Report')])}
       </div><div class="tools-col">
-        ${grp('Check', [mi('attention', I.alert, 'Needs Attention'), mi('novoucher', I.layers, 'Entries without a voucher number'), mi('supplier-history', I.clock, 'Supplier History'), mi('hist', I.clock, 'Change History')])}
+        ${grp('Check', [mi('attention', I.alert, 'Needs Attention'), local && mi('novoucher', I.layers, 'Entries without a voucher number'), mi('supplier-history', I.clock, 'Supplier History'), mi('hist', I.clock, 'Change History')])}
         ${local ? grp('Money owed &amp; bank', [mi('payables', I.table, 'Payables'), mi('receivables', I.table, 'Receivables'), mi('credits', I.table, 'Credit Notes'),
           mi('cashbank', I.table, 'Cash &amp; Bank'), mi('bankrecon', I.table, 'Bank Reconciliation')]) : ''}
         ${local ? grp('Accounting reports', [mi('account-ledger', I.book, 'Account Ledger'), mi('party-ledger', I.book, 'Party Ledger'), mi('trial-balance', I.book, 'Trial Balance'),
@@ -2966,6 +2966,7 @@ function confirmDeleteRegister(L){
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-lang-switch]'); if (b) setLanguage(b.dataset.langSwitch); const s = e.target.closest('[data-go-stock]'); if (s && !s.closest('#stockOverview')) go('stock', s.dataset.goStock); });
 document.addEventListener('keydown', e => {
+  if (document.body.classList.contains('kb-locked')) return;
   if (e.key === 'Enter' && e.target.matches('[role=link][data-ledger]')){ e.preventDefault(); e.target.click(); return; }
   const typing = e.target.closest('input,select,textarea,[contenteditable]');
   if (e.key === 'Escape' && $('.menu')){ closeMenu(); return; }
@@ -2993,6 +2994,7 @@ window.addEventListener('online', () => K.info.remote && render());
 document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea,[contenteditable]') && !String(window.getSelection())) e.preventDefault(); });
 ['dragover','drop'].forEach(ev => window.addEventListener(ev, e => { if (!e.target.closest('.drop')) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; } }));
 document.addEventListener('keydown', e => {
+  if (document.body.classList.contains('kb-locked')) return;
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'f' && $('#q')){ e.preventDefault(); $('#q').focus(); $('#q').select(); }
@@ -3004,6 +3006,7 @@ document.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefaul
 // F5 / Ctrl+R refresh the current screen's data in place instead of reloading the whole page
 // (no white flash, no lost scroll). With a form open nothing happens, so unsaved typing is safe.
 document.addEventListener('keydown', e => {
+  if (document.body.classList.contains('kb-locked')) return;
   const reload = e.key === 'F5' || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'r');
   if (!reload || K.info.remote) return;
   e.preventDefault();

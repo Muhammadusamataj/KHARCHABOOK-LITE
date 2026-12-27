@@ -120,8 +120,9 @@ def build(ledger,items,dfrom=None,dto=None,fontdir='fonts',brand=None,options=No
   p0=dfrom or period[0]['date'];p1=dto or period[-1]['date']
  else:
   p0=dfrom or today.isoformat();p1=dto or today.isoformat()
- period_txt=f'{dlong(p0)} – {dlong(p1)}'+(f' · entries matching “{esc(match[:40])}”' if match else '')+(' · filtered by entry creation date' if creation_filter else '')+(' · '+direction_filter+' entries' if direction_filter else '')
- meta_info={'name':ledger['name'],'issued':dlong(today.isoformat()),'period':period_txt,'sample':sample,'brand':brand.get('name') or 'Diwan-e-Hisaab'}
+ period_plain=f'{dlong(p0)} – {dlong(p1)}'+(f' · entries matching “{match[:40]}”' if match else '')+(' · filtered by entry creation date' if creation_filter else '')+(' · '+direction_filter+' entries' if direction_filter else '')
+ period_txt=f'{dlong(p0)} – {dlong(p1)}'+(f' · entries matching “{esc(match[:40])}”' if match else '')+(' · filtered by entry creation date' if creation_filter else '')+(' · '+esc(direction_filter)+' entries' if direction_filter else '')
+ meta_info={'name':ledger['name'],'issued':dlong(today.isoformat()),'period':period_plain,'sample':sample,'brand':brand.get('name') or 'Diwan-e-Hisaab'}
 
  st=lambda name,**k:ParagraphStyle(name,**{'fontName':F['r'],'fontSize':8.6,'leading':11.4,'textColor':INK,**k})
  S={'eyebrow':st('eb',fontName=F['s'],fontSize=7.4,leading=9,textColor=ACCENT),
@@ -177,12 +178,13 @@ def build(ledger,items,dfrom=None,dto=None,fontdir='fonts',brand=None,options=No
  # -- summary figures
  lab_open=('Search' if match else 'Filter' if (creation_filter or direction_filter) else 'Brought forward' if filtered and dfrom else ('Plot purchase price' if isplot else 'Opening balance'))
  lab_close=('Total of matching entries' if matching else 'Closing balance' if filtered else ('Total project cost' if isplot else 'Total expenses'))
- cells=[(lab_open,('“'+esc(match[:28])+'”' if match else 'Entry creation date' if creation_filter else money(bf))),('Expenses',money(spent))]
- if adjust:cells.append(('Adjustments','−'+money(adjust)))
- cells.append((lab_close,money(closing)))
+ first_val=('“'+esc(match[:28])+'”',False) if match else ('Entry creation date',False) if creation_filter else (esc(direction_filter.title()+' only'),False) if direction_filter else (money(bf),True)
+ cells=[(lab_open,first_val[0],first_val[1]),('Expenses',money(spent),True)]
+ if adjust:cells.append(('Adjustments','−'+money(adjust),True))
+ cells.append((lab_close,money(closing),True))
  n=len(cells);cw=CW/n
- fig=Table([[P(a.upper(),S['label']) for a,_ in cells],
-            [P(('Rs ' if True else '')+b,S['figA'] if i==n-1 else S['fig']) for i,(_,b) in enumerate(cells)]],colWidths=[cw]*n)
+ fig=Table([[P(a.upper(),S['label']) for a,_,_ in cells],
+            [P(('Rs ' if is_m else '')+b,S['figA'] if i==n-1 else S['fig']) for i,(_,b,is_m) in enumerate(cells)]],colWidths=[cw]*n)
  fs=[('LEFTPADDING',(0,0),(-1,-1),9),('RIGHTPADDING',(0,0),(-1,-1),9),('TOPPADDING',(0,0),(-1,0),9),('BOTTOMPADDING',(0,1),(-1,1),10),('TOPPADDING',(0,1),(-1,1),3),
      ('BACKGROUND',(0,0),(-1,-1),TINT),('BACKGROUND',(n-1,0),(n-1,-1),ACCENT_SOFT),('LINEAFTER',(0,0),(n-2,-1),0.75,white)]
  fig.setStyle(TableStyle(fs));fig.hAlign='LEFT'

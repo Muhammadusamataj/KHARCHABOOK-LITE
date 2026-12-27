@@ -86,7 +86,7 @@ def validate_document(path,name):
  try:
   with zipfile.ZipFile(path) as z:
    names=z.namelist()
-   if '[Content_Types].xml' not in names or part not in names or any(n.casefold().endswith('/vbaproject.bin') for n in names):
+   if '[Content_Types].xml' not in names or part not in names or any(n.replace('\\','/').casefold()=='vbaproject.bin' or n.replace('\\','/').casefold().endswith('/vbaproject.bin') for n in names):
     raise AttachmentError('Choose a valid Office document without macros.')
  except zipfile.BadZipFile as e:raise AttachmentError('This Office document is damaged or not the stated file type.') from e
  return {'mime':mime,'ext':ext,'width':None,'height':None,'size':size}
@@ -198,7 +198,11 @@ def thumbnail(a):
    if im.mode in('RGBA','LA','P'):
     im=im.convert('RGBA');bg.paste(im,mask=im.split()[-1])
    im=bg
-  part=t.with_name(t.name+'.part');im.save(part,'JPEG',quality=82,optimize=True);os.replace(part,t)
+  part=t.with_name(f'{t.name}.{uuid.uuid4().hex[:6]}.part')
+  try:
+   im.save(part,'JPEG',quality=82,optimize=True);os.replace(part,t)
+  finally:
+   part.unlink(missing_ok=True)
  return t
 
 def referenced(c):
@@ -235,6 +239,7 @@ def maintenance(c,root=None):
  root=Path(root or STORE)
  cutoff=(datetime.datetime.now()-datetime.timedelta(days=PURGE_DAYS)).isoformat(timespec='seconds')
  purged=c.execute('DELETE FROM attachments WHERE deleted_at IS NOT NULL AND deleted_at<?',(cutoff,)).rowcount
+ c.commit()   # commit row removals before unlinking physical files so a rollback can never orphan DB rows
  keep={(r['sha256']+r['ext']) for r in referenced(c)}
  removed=0;old=datetime.datetime.now().timestamp()-2*86400
  with LOCK:

@@ -40,8 +40,10 @@ export class RelayClient {
           await this.finishAck(saved.id, pending.ack, pending.value);
           return true;
         } catch (err) {
-          // If the lease expired before the first ack, a fresh claim supplies a new lease.
+          // If the lease expired before the first ack, clear the stale ack so the row never loops forever.
           if (err.status !== 400) throw err;
+          await this.store.db.run("UPDATE relay_outbox SET wire='',result=? WHERE id=?",
+            [pending.value && pending.value.data ? JSON.stringify(pending.value) : null, saved.id]);
         }
       }
     }
@@ -55,7 +57,11 @@ export class RelayClient {
         return true;
       }
     }
-    throw new Error('Unknown relay result.');
+    // Unrecognized result envelope: acknowledge/discard it so it cannot stall the relay queue forever.
+    try {
+      await this.transport('/ack', { sender: envelope.sender, operation: envelope.operation, lease: envelope.lease });
+    } catch {}
+    return true;
   }
 
   async accept(envelope, operationId, apply = async () => {}) {

@@ -28,6 +28,11 @@ def rows(c,ledger_id,query=None):
   x['note']=store.get_meta(c,store.NOTE_PREFIX+x['id']) or ''
  return result
 
+def _safe_text(v):
+ """Neutralize Excel formula injection on untrusted text cells."""
+ if isinstance(v,str) and v and v[0] in('=','+','-','@','\t','\r'):return "'"+v
+ return v
+
 def sheet_bytes(ledger,items):
  """Export the user's original no-frills Excel register layout.
 
@@ -42,7 +47,7 @@ def sheet_bytes(ledger,items):
           else ['DATE','DISCRIPTION','AMOUNT','TOTAL'])
  if isplot:
   heading=(ledger['name'] + (', '+ledger['address'] if ledger.get('address') else '')).strip()
-  ws.cell(1,1,heading)
+  ws.cell(1,1,_safe_text(heading))
   ws.cell(1,1).font=Font(name='Calibri',size=11,bold=True)
   header_row=2
  else:
@@ -72,15 +77,15 @@ def sheet_bytes(ledger,items):
   direction=item.get('direction','expense')
   amount=int(item['amount'])
   if isplot:
-   ws.cell(row,2,item.get('voucher') or None)
-   ws.cell(row,3,item['description'])
+   ws.cell(row,2,_safe_text(item.get('voucher')) or None)
+   ws.cell(row,3,_safe_text(item['description']))
    ws.cell(row,4,item.get('qty') or 1)
    if direction=='adjustment':ws.cell(row,5,amount)
    else:ws.cell(row,6,amount)
    # Formula includes the current row, unlike the user's lagging totals.
    ws.cell(row,7,f'=SUM(F${header_row+1}:F{row})-SUM(E${header_row+1}:E{row})')
   else:
-   ws.cell(row,2,item['description'])
+   ws.cell(row,2,_safe_text(item['description']))
    ws.cell(row,3,amount if direction=='expense' else -amount)
    ws.cell(row,4,f'=SUM(C${header_row+1}:C{row})')
   row+=1
@@ -125,7 +130,7 @@ def filtered_sheet_bytes(ledger,items,carry=None,carry_date=None,note='',carry_l
           else ['DATE','DISCRIPTION','AMOUNT','TOTAL'])
  if isplot:
   heading=(ledger['name'] + (', '+ledger['address'] if ledger.get('address') else '')).strip()
-  ws.cell(1,1,heading);ws.cell(1,1).font=Font(name='Calibri',size=11,bold=True)
+  ws.cell(1,1,_safe_text(heading));ws.cell(1,1).font=Font(name='Calibri',size=11,bold=True)
   header_row=2
  else:
   header_row=1
@@ -137,26 +142,26 @@ def filtered_sheet_bytes(ledger,items,carry=None,carry_date=None,note='',carry_l
  if note:
   # Leave the two optional rate-basis columns (written by write_rate_basis) free.
   gap=4 if any(x.get('rate_basis') is not None for x in items) else 2
-  nc=ws.cell(header_row,len(headers)+gap,note);nc.font=Font(name='Calibri',size=10,italic=True,color='666666')
+  nc=ws.cell(header_row,len(headers)+gap,_safe_text(note));nc.font=Font(name='Calibri',size=10,italic=True,color='666666')
  row=header_row+1;first=row;base=None
  if carry is not None:
   ws.cell(row,1,datetime.date.fromisoformat(carry_date))
-  ws.cell(row,3 if isplot else 2,carry_label)
+  ws.cell(row,3 if isplot else 2,_safe_text(carry_label))
   ws.cell(row,len(headers),int(carry))
   base=f'{get_column_letter(len(headers))}${row}';row+=1;first=row
  for item in items:
   ws.cell(row,1,datetime.date.fromisoformat(item['date']))
   direction=item.get('direction','expense');amount=int(item['amount'])
   if isplot:
-   ws.cell(row,2,item.get('voucher') or None)
-   ws.cell(row,3,item['description'])
+   ws.cell(row,2,_safe_text(item.get('voucher')) or None)
+   ws.cell(row,3,_safe_text(item['description']))
    ws.cell(row,4,item.get('qty') or 1)
    if direction=='adjustment':ws.cell(row,5,amount)
    else:ws.cell(row,6,amount)
    f=f'SUM(F${first}:F{row})-SUM(E${first}:E{row})'
    ws.cell(row,7,f'={base}+{f}' if base else f'={f}')
   else:
-   ws.cell(row,2,item['description'])
+   ws.cell(row,2,_safe_text(item['description']))
    ws.cell(row,3,amount if direction=='expense' else -amount)
    f=f'SUM(C${first}:C{row})'
    ws.cell(row,4,f'={base}+{f}' if base else f'={f}')

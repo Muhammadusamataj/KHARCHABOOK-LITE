@@ -63,11 +63,16 @@ def read_table(path,filename,sheet=None):
   try:
    if sheet is not None and sheet not in wb.sheetnames:raise store.Invalid('Choose an existing worksheet.')
    ws=wb[sheet] if sheet is not None else wb.worksheets[0]
-   if ws.max_row*ws.max_column>2_000_000 or ws.max_row>100_000 or ws.max_column>256:
+   max_r=ws.max_row or 0;max_c=ws.max_column or 0
+   if max_r*max_c>2_000_000 or max_r>100_000 or max_c>256:
     raise store.Invalid('This worksheet is too large. Export a smaller used range (100,000 rows / 2 million cells maximum).')
    rows=TableRows()
    rows.date_formats={}
+   total_cells=0
    for i,row in enumerate(ws.iter_rows()):
+    total_cells+=len(row)
+    if i>=100_000 or total_cells>2_000_000 or len(row)>256:
+     raise store.Invalid('This worksheet is too large. Export a smaller used range (100,000 rows / 2 million cells maximum).')
     rows.append([cell.value for cell in row])
     for j,cell in enumerate(row):
      if cell.data_type=='d' and isinstance(cell.value,datetime.date):
