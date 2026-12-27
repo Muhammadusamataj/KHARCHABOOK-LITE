@@ -191,9 +191,12 @@ export class Store {
   /** 2.9.x: this phone's entries still without a voucher number, with the numbers they would get from the numbers the
    *  computer reserved for this phone: one number for each date in a register (the owner's habit), oldest first. */
   async missingVouchers() {
-    const names = Object.fromEntries((await this.db.query('SELECT id,name FROM ledgers', [])).map(l => [l.id, l.name]));
-    const rows = await this.db.query(`SELECT id,ledger_id,date,description,amount FROM local WHERE trim(coalesce(voucher,''))='' AND voucher_new IS NULL
-      AND status NOT IN ('discarded','deleted_pc','conflict','missing') ORDER BY ledger_id,date,created_at`, []);
+    const ledgers = await this.db.query('SELECT id,name,type FROM ledgers', []);
+    const names = Object.fromEntries(ledgers.map(l => [l.id, l.name]));
+    const plotIds = new Set(ledgers.filter(l => l.type === 'plot').map(l => l.id));
+    const rows = (await this.db.query(`SELECT id,ledger_id,date,description,amount FROM local WHERE trim(coalesce(voucher,''))='' AND voucher_new IS NULL
+      AND status NOT IN ('discarded','deleted_pc','conflict','missing') ORDER BY ledger_id,date,created_at`, []))
+      .filter(r => plotIds.has(r.ledger_id));
     const out = [], short = [];
     for (const lid of [...new Set(rows.map(r => r.ledger_id))]) {
       const free = await this.freeVouchers(lid), byDate = new Map();

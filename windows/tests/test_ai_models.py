@@ -22,6 +22,7 @@ class Server:
     """Serves fixed blobs with HTTP Range support; can cut a response short to simulate a dropped connection."""
     def __init__(self, blobs):
         self.blobs, self.hits, self.cut_after = blobs, [], None
+        self.no_range = False
         outer = self
         class H(http.server.BaseHTTPRequestHandler):
             def log_message(self, *a): pass
@@ -30,7 +31,7 @@ class Server:
                 outer.hits.append((name, self.headers.get('Range')))
                 if data is None:
                     self.send_response(404); self.end_headers(); return
-                start = 0; rng = self.headers.get('Range')
+                start = 0; rng = None if outer.no_range else self.headers.get('Range')
                 if rng:
                     start = int(rng.split('=')[1].split('-')[0])
                     self.send_response(206); self.send_header('Content-Range', f'bytes {start}-{len(data)-1}/{len(data)}')
@@ -142,6 +143,15 @@ class AIModels(unittest.TestCase):
         self.assertEqual((folder / 's.gguf').read_bytes(), self.small)
         self.assertFalse((folder / 's.gguf.part').exists())
         self.assertEqual(self.state(m, 'small')['state'], 'ready')
+
+    def test_a_server_that_ignores_resume_starts_over_instead_of_failing(self):
+        folder = self.tmp / 'no-range'; m = self.mgr(); m.choose_folder(str(folder))
+        m.download('eng-1'); wait(m)
+        (folder / 's.gguf.part').write_bytes(self.small[:100000])
+        self.srv.no_range = True
+        self.addCleanup(setattr, self.srv, 'no_range', False)
+        m.download('small'); self.assertEqual(wait(m)['state'], 'done')
+        self.assertEqual((folder / 's.gguf').read_bytes(), self.small, 'the part was replaced, not appended')
 
     def test_a_complete_partial_file_is_checked_not_downloaded_again(self):
         # 2026-11-28 audit: a .part file that was already complete asked the server for 'bytes=<size>-' (an error).

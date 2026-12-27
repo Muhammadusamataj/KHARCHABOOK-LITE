@@ -208,6 +208,7 @@ K.mountAskHome = function () {
 };
 
 document.addEventListener('keydown', e => {
+  if (document.body.classList.contains('kb-locked')) return;
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); K.openAsk(); }
 }, true);
 document.addEventListener('click', e => { if (e.target.closest('#askOpen')) K.openAsk(); });

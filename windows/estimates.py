@@ -146,8 +146,6 @@ def update(conn, ledger_id, data, source='desktop'):
     idx, existing = _find(items, ledger_id, estimate_id)
     if existing is None:
         raise store.Invalid('Estimate not found in this register.')
-    if existing.get('converted_invoice_id'):
-        raise store.Invalid('A converted estimate cannot be edited. Open the linked invoice instead.')
     if existing.get('status') == 'archived':
         raise store.Invalid('This estimate is archived.')
     revision = data.get('revision')
@@ -172,8 +170,6 @@ def archive(conn, ledger_id, data, source='desktop'):
     idx, existing = _find(items, ledger_id, estimate_id)
     if existing is None:
         raise store.Invalid('Estimate not found in this register.')
-    if existing.get('converted_invoice_id'):
-        raise store.Invalid('A converted estimate cannot be archived separately.')
     if existing.get('status') == 'archived':
         return {'estimate_id': estimate_id, 'archived': True}
     existing['status'] = 'archived'

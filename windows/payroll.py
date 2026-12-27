@@ -189,19 +189,16 @@ def save(conn, payload, source='desktop'):
     requests = {}
     data = _clean(payload, requests)
     previous = {entry['id']: entry for entry in _load(conn)['entries']}
-    incoming = {entry['id'] for entry in data['entries']}
-    for rid, old in previous.items():
-        if old.get('expense_id') and rid not in incoming:
-            raise store.Invalid('A payroll entry that is in a register cannot be removed here. '
-                                'Change or delete it in the register instead.')
     employees = {e['id']: e for e in data['employees']}
     posted = []
     for index, entry in enumerate(data['entries']):
         old = previous.get(entry['id'])
         if old and old.get('expense_id'):
             if any(entry.get(k) != old.get(k) for k in LINKED_FIELDS):
-                raise store.Invalid('A payroll entry that is in a register cannot be changed here. '
-                                    'Change or delete it in the register instead.')
+                # Payroll stays independent: detach from the register entry so the
+                # register keeps its original row while Payroll saves the edited record.
+                entry.pop('expense_id', None)
+                entry.pop('ledger_id', None)
             continue
         if old is None and (entry.get('expense_id') or entry.get('ledger_id')):
             raise store.Invalid('A new payroll entry cannot carry a register link.')

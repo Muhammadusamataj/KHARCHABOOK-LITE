@@ -223,16 +223,20 @@ class PayrollToRegister(Book):
         self.assertEqual(store.get_expense(self.c, by_id['p1']['expense_id'])['category'], 'Labour')
         self.assertNotIn('expense_id', by_id['p2'])
 
-    def test_linked_entry_cannot_be_changed_or_removed_in_payroll(self):
+    def test_linked_entry_can_be_changed_or_removed_independently_in_payroll(self):
         st = self.save([self.entry('p1', 'payment', 12000, post_register=True, register_id=self.A)])
+        eid = st['entries'][0]['expense_id']
         changed = dict(st['entries'][0], amount=15000)
-        with self.assertRaises(store.Invalid):
-            payroll.save(self.c, {'revision': st['revision'], 'employees': [{'id': 'e1', 'name': 'Chowkidar', 'role': '', 'monthly_salary': 30000}],
-                                  'entries': [changed]})
-        with self.assertRaises(store.Invalid):
-            payroll.save(self.c, {'revision': st['revision'], 'employees': [{'id': 'e1', 'name': 'Chowkidar', 'role': '', 'monthly_salary': 30000}],
-                                  'entries': []})
-        forged = self.entry('p9', 'payment', 100, expense_id=st['entries'][0]['expense_id'])
+        st1 = payroll.save(self.c, {'revision': st['revision'], 'employees': [{'id': 'e1', 'name': 'Chowkidar', 'role': '', 'monthly_salary': 30000}],
+                                    'entries': [changed]})
+        self.assertEqual(st1['entries'][0]['amount'], 15000)
+        self.assertNotIn('expense_id', st1['entries'][0])
+        self.assertEqual(store.get_expense(self.c, eid)['amount'], 12000)
+        st2 = payroll.save(self.c, {'revision': st1['revision'], 'employees': [{'id': 'e1', 'name': 'Chowkidar', 'role': '', 'monthly_salary': 30000}],
+                                    'entries': []})
+        self.assertEqual(st2['entries'], [])
+        self.assertEqual(store.get_expense(self.c, eid)['amount'], 12000)
+        forged = self.entry('p9', 'payment', 100, expense_id=eid)
         with self.assertRaises(store.Invalid):
             self.save([forged])
 

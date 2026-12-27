@@ -311,9 +311,14 @@ class Engine:
    self.last_pair=p['id'];self.pairing=None;self.log(f'sync: paired {name} ({did[:8]})')
    return reply
  # ---- request entry point: returns (http_status, json_object)
+ def _as_int(self,v,default=0):
+  if v is None or v=='':return default
+  if isinstance(v,bool):raise SyncError('bad_request')
+  try:return int(v)
+  except (TypeError,ValueError):raise SyncError('bad_request')
  def handle(self,env,ip='?'):
   try:
-   if not isinstance(env,dict) or int(env.get('v') or 0)!=1:raise SyncError('bad_request')
+   if not isinstance(env,dict) or self._as_int(env.get('v'))!=1:raise SyncError('bad_request')
    wait=self._locked(ip)
    if wait:raise SyncError('slow_down',429)
    if env.get('pin'):return 200,self._pin(env)
@@ -325,12 +330,14 @@ class Engine:
    try:req=unseal(key,env,b'kbsync1|req|'+did.encode())
    except SyncError:self._fail(ip);raise
    with self.lock:
+    self.fails.pop(ip,None)
     ctr=req.get('ctr')
     if type(ctr) is not int:raise SyncError('bad_request')
     last=int((self.device(did) or {}).get('counter') or 0)
     if ctr<=last:raise SyncError('replay',409)
     self._patch(did,counter=ctr,last_seen=store.now(),ip=ip)
-   if int(req.get('protocol') or 0)<MIN_PROTOCOL or int(req.get('protocol') or 0)>PROTOCOL:
+   proto=self._as_int(req.get('protocol'))
+   if proto<MIN_PROTOCOL or proto>PROTOCOL:
     body={'error':'protocol','protocol':PROTOCOL,'min_protocol':MIN_PROTOCOL}
    else:
     try:body=self._route(dev,str(req.get('route') or ''),req.get('body') or {})
@@ -344,8 +351,14 @@ class Engine:
    n,until=self.fails.get(ip,(0,0));return max(0,until-time.time())
  def _fail(self,ip):
   with self.lock:
+   now=time.time()
+   if len(self.fails)>1000:
+    expired=[k for k,(_,u) in self.fails.items() if u and u<now]
+    for k in expired:self.fails.pop(k,None)
+    if len(self.fails)>1000:
+     for k in list(self.fails.keys())[:len(self.fails)-1000]:self.fails.pop(k,None)
    n,_=self.fails.get(ip,(0,0));n+=1
-   self.fails[ip]=(n,time.time()+min(600,15*2**(n-10)) if n>=10 else 0)
+   self.fails[ip]=(n,now+min(600,15*2**(n-10)) if n>=10 else 0)
  # ---- routes
  def _route(self,dev,route,b):
   if route=='hello':return {**self._hello(),'register_edits':bool(dev.get('edit_register_entries'))}
@@ -690,7 +703,7 @@ class Engine:
  def _receive_blob(self,dev,b,spool):
   aid=str(b.get('att_id') or '');sha=str(b.get('sha256') or '');eid=str(b.get('expense_id') or '')
   if not re.fullmatch(r'[0-9a-f]{32}',aid) or not attachments.SHA_RE.match(sha):raise SyncError('bad_request')
-  size=int(b.get('size') or 0);idx=int(b.get('index') or 0);total=int(b.get('total') or 0)
+  size=self._as_int(b.get('size'));idx=self._as_int(b.get('index'));total=self._as_int(b.get('total'))
   if size<=0 or size>attachments.MAX_BYTES:return {'status':'failed','att_id':aid,'error':f'This file is too large. The limit is {attachments.MAX_BYTES//1048576} MB.'}
   if total<1 or total>200 or idx<0 or idx>=total:raise SyncError('bad_request')
   with self.connect() as c:
@@ -739,6 +752,7 @@ class Engine:
    for i in range(total):f.write((d/f'{i:04d}').read_bytes())
   try:
    if whole.stat().st_size!=size or attachments.sha256_file(whole)!=sha:
+    shutil.rmtree(d,ignore_errors=True)
     return {'status':'failed','att_id':aid,'error':'The receipt did not arrive intact. It will be sent again.','reason':'hash_mismatch','retry':True}
    try:info=attachments.validate(whole,str(b.get('name') or ''))
    except Exception as e:return {'status':'conflict','att_id':aid,'error':str(e),'reason':'rejected'}

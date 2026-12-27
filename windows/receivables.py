@@ -323,7 +323,8 @@ def settle(conn, ledger_id, data, source='desktop'):
     store.hist(conn, 'create', 'receivable_receipt', receipt['id'], ledger_id,
                'Customer refund recorded' if reverses else 'Customer receipt recorded',
                before={'received': invoice['received'], 'outstanding': invoice['outstanding']},
-               after={**receipt, 'received': invoice['received'] + applied, 'outstanding': invoice['outstanding'] - applied},
+               after={**receipt, 'received': invoice['received'] + applied,
+                      'outstanding': None if invoice['outstanding'] is None else invoice['outstanding'] - applied},
                source=source)
     return record_operation(conn, operation_id, digest, {
         'receipt_id': receipt['id'], 'invoice_id': invoice_id,

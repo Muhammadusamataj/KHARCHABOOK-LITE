@@ -52,7 +52,7 @@ Fields:
 - items: only names from stock_items.
 - words: words to look for in the entries' descriptions, only words the owner wrote (for example a person's name).
 - group: none, category, subcategory, item, stage, month, week, day, person (the payee of labour lines), register.
-- measure: amount (rupees), qty (quantity, only with items), count (number of entries).
+- measure: amount (rupees), qty (quantity, only with items), rate (average rate per unit, only with items), count (number of entries).
 - chart: true for a bar chart of the groups. entries: true to list the entries. top: 0 for all, else how many groups.
 - title: a short title in the owner's language (Roman Urdu if they wrote Roman Urdu), at most 60 characters.
 If the request is not about seeing the books, return source "register", group "none", entries true and a title that

@@ -103,20 +103,37 @@ def deliver_one(engine, transport, windows_id, result_outbox, mutation_lock=None
     if envelope is None:
         return False
     sender, operation = envelope['sender'], envelope['operation']
-    ciphertext = sync.b64d(envelope['ciphertext'])
-    digest = hashlib.sha256(ciphertext).hexdigest()
-    if digest != envelope['digest']:
-        raise sync.SyncError('bad_request')
+    try:
+        ciphertext = sync.b64d(envelope['ciphertext'])
+        digest = hashlib.sha256(ciphertext).hexdigest()
+        if digest != envelope['digest']:
+            raise sync.SyncError('bad_request')
+    except (sync.SyncError, ValueError, TypeError, KeyError):
+        # Permanent poison-pill envelope: acknowledge so it cannot block the relay queue forever.
+        engine.log(f'relay: dropped malformed envelope {operation[:8]}')
+        transport.ack(sender, operation, envelope['lease'])
+        return True
     result_id = hashlib.sha256(('result|' + windows_id + '|' + sender + '|' + operation).encode()).hexdigest()[:32]
+    poison = False
     with mutation_lock or nullcontext():
         device=engine.device(sender)
         active=bool(device and not device.get('revoked_at') and device.get('key'))
         if active:
-            result = result_outbox.get_or_create(result_id, lambda: consume_operation(engine, sender, operation, ciphertext))
-    if active:
+            try:
+                result = result_outbox.get_or_create(result_id, lambda: consume_operation(engine, sender, operation, ciphertext))
+            except sync.SyncError as exc:
+                if exc.code in ('bad_request', 'bad_seal', 'revoked'):
+                    poison = True
+                    engine.log(f'relay: dropped invalid operation {operation[:8]} ({exc.code})')
+                else:
+                    raise
+            except (ValueError, TypeError, AttributeError, json.JSONDecodeError):
+                poison = True
+                engine.log(f'relay: dropped unreadable operation {operation[:8]}')
+    if active and not poison:
         transport.enqueue(sender, result_id, result)
         result_outbox.remember_ack(result_id, sender, operation, envelope['lease'])
     transport.ack(sender, operation, envelope['lease'])
-    if active:
+    if active and not poison:
         result_outbox.forget_acknowledged(result_id)
     return True

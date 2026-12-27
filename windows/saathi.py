@@ -1531,6 +1531,13 @@ def apply_answer(intent, field, value):
         intent[field] = n
         if field == 'quantity':
             intent['left_after'] = None
+    elif field == 'rate':
+        n = W.dec(value)
+        if n is None or n <= 0:
+            raise store.Invalid(t('Rate likhein.', 'Write a rate.'))
+        intent['rate'] = n
+        if intent.get('quantity') is not None:
+            intent['amount'] = int((intent['quantity'] * n).quantize(Decimal(1), rounding=ROUND_HALF_UP))
     elif field == 'amount':
         n = W.dec(value)
         if n is None or n <= 0:

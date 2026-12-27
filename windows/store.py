@@ -584,7 +584,7 @@ def add_expense(c,data,source='desktop',batch=None,eid=None,created_at=_DEFAULT_
  if supplier is not None:set_meta(c,SUPPLIER_PREFIX+eid,supplier)
  if basis is not None:set_meta(c,RATE_BASIS_PREFIX+eid,basis)
  save_note(c,eid,x['note'])
- if data.get('unpaid') is True:set_meta(c,UNPAID_PREFIX+eid,True)
+ if data.get('unpaid') is True and x['direction']!='adjustment':set_meta(c,UNPAID_PREFIX+eid,True)
  if record:hist(c,'create','expense',eid,x['ledger_id'],exp_summary(x),after=get_expense(c,eid),batch=batch,source=source)
  return eid
 
@@ -705,8 +705,8 @@ def update_expense(c,eid,data,source='desktop',batch=None):
   else:c.execute('DELETE FROM app_meta WHERE key=?',(UNPAID_PREFIX+eid,))
  after=get_expense(c,eid)
  if stage_linked:construction_stock.follow_expense_edit(c,before['ledger_id'],eid,before,after,source=source)
- norm_=lambda x,k:x.get(k) if k in('qty','rate','amount') else (x.get(k) or '')
- changed=[k for k in('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','ledger_id','plot_acquisition','discount','supplier','rate_basis','note') if norm_(before,k)!=norm_(after,k)]
+ norm_=lambda x,k:x.get(k) if k in('qty','rate','amount') else (bool(x.get(k)) if k=='unpaid' else (x.get(k) or ''))
+ changed=[k for k in('date','voucher','description','category','subcategory','qty','rate','unit','amount','direction','ledger_id','plot_acquisition','discount','supplier','rate_basis','note','unpaid') if norm_(before,k)!=norm_(after,k)]
  if changed:hist(c,'update','expense',eid,x['ledger_id'],exp_summary(after)+' — changed '+', '.join(changed),before=before,after=after,batch=batch,source=source)
  return eid
 
@@ -867,6 +867,12 @@ def undo_batch(c,batch,source='desktop'):
   raise Invalid('This merge included linked construction records. Use the verified before-merge backup to replace the whole timeline if needed.')
  created_ids={h['entity_id'] for h in changes if h['entity']=='expense' and h['action']=='create'}
  for h in changes:
+  if h['entity']=='payable_convert' and h['action']=='create':
+   after=json.loads(h['after'])
+   active=[dict(r) for r in c.execute('SELECT id,expense_id FROM payable_settlements WHERE bill_id=? AND unlinked_at IS NULL',(after['bill_id'],))]
+   allowed={after['expense_id']} if after.get('mode')=='partial' else set()
+   if any(r['expense_id'] not in allowed for r in active):
+    raise Invalid('This supplier bill has already been paid or changed in Payables. Reverse it in Payables first.')
   if h['entity']=='expense' and h['action']=='delete':
    before=json.loads(h['before']);current=get_expense(c,h['entity_id'])
    if not get_ledger(c,before['ledger_id']):raise Invalid('Restore the register before undoing its deleted entries.')
@@ -883,9 +889,20 @@ def undo_batch(c,batch,source='desktop'):
  # entry restored to the old name can recreate that category and collide with
  # the still-renamed category row (ux_categories_name).
  ordered=[h for h in changes if h['entity']=='category' and h['action']=='update'] + \
-         [h for h in changes if not (h['entity']=='category' and h['action']=='update')]
+         [h for h in changes if h['entity']=='payable_convert' and h['action']=='create'] + \
+         [h for h in changes if not ((h['entity']=='category' and h['action']=='update') or (h['entity']=='payable_convert' and h['action']=='create'))]
  for h in ordered:
-  if h['entity']=='expense' and h['action']=='delete':
+  if h['entity']=='payable_convert' and h['action']=='create':
+   import payables
+   after=json.loads(h['after']);bill_id=after['bill_id'];lid=h['ledger_id']
+   if after.get('mode')=='partial':
+    for s in c.execute('SELECT id FROM payable_settlements WHERE bill_id=? AND expense_id=? AND unlinked_at IS NULL',(bill_id,after['expense_id'])).fetchall():
+     payables.correct(c,lid,'unlink',{'op_id':uuid.uuid4().hex,'bill_id':bill_id,'settlement_id':s[0],'reason':'Convert undone'},source)
+   brow=c.execute('SELECT archived_at FROM payable_bills WHERE id=?',(bill_id,)).fetchone()
+   if brow and not brow[0]:
+    payables.correct(c,lid,'archive',{'op_id':uuid.uuid4().hex,'bill_id':bill_id,'confirmed':True,'reason':'Convert undone'},source)
+    n+=1
+  elif h['entity']=='expense' and h['action']=='delete':
    before=json.loads(h['before'])
    if not get_expense(c,h['entity_id']):
     _insert_raw_expense(c,before)
@@ -907,6 +924,10 @@ def undo_batch(c,batch,source='desktop'):
    import project_file
    doc=project_file.get(c,h['entity_id'])
    if doc:project_file.remove(c,h['entity_id'],source)
+  elif h['entity']=='attachment' and h['action']=='update':
+   b=json.loads(h['before']) if h.get('before') else {}
+   if 'expense_id' in b:
+    c.execute('UPDATE attachments SET expense_id=? WHERE id=?',(b['expense_id'],h['entity_id']));n+=1
   elif h['entity']=='attachment' and h['action']=='create':
    r=c.execute('SELECT deleted_at FROM attachments WHERE id=?',(h['entity_id'],)).fetchone()
    if r and not r[0]:c.execute('UPDATE attachments SET deleted_at=? WHERE id=?',(now(),h['entity_id']));n+=1
@@ -1162,9 +1183,6 @@ def delete_selection(c,lid,ids):
  wanted=set(ids)
  items=[dict(x) for x in c.execute('SELECT * FROM expenses WHERE ledger_id=? ORDER BY date,created_at,rowid',(lid,)) if x['id'] in wanted]
  if len(items)!=len(wanted):raise Invalid('Some entries no longer belong to this register. Refresh the selection.')
- import construction_stock
- if any(construction_stock.protects_expense(c,lid,eid) for eid in wanted):
-  raise Invalid('Deselect expenses linked to construction before deleting the selection. Delete a linked entry on its own to remove it from stock first.')
  import attachments
  counts=attachments.counts(c)
  for x in items:x['receipt_count']=counts.get(x['id'],0)

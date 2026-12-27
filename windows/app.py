@@ -22,7 +22,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='Diwan-e-Hisaab'
-VERSION='2.9.6'
+VERSION='2.9.7'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -160,12 +160,12 @@ LOCK_OPEN=('/','/index.html','/favicon.svg','/favicon.ico','/icon.png','/manifes
 def lock_screen_path(path):return path in LOCK_OPEN or path.startswith(('/static/','/api/privacy/'))
 # While the amounts are hidden (Hide amounts), nothing that would carry the figures out of the window: files, prints, backup downloads.
 AMOUNT_FILES=('/export.xlsx','/export.pdf','/export.receipts.zip','/entry/print','/ask/print','/api/export/save','/api/accounting/export',
-              '/api/payables/statement','/api/receivables/statement','/api/backup/save')
-def amount_file_path(method,path):return path in AMOUNT_FILES or (method=='GET' and path=='/api/backup')
+              '/api/payables/statement','/api/receivables/statement','/api/backup/save','/api/receipts/save','/api/backup/now')
+def amount_file_path(method,path):return path in AMOUNT_FILES or (method=='GET' and path=='/api/backup') or path.startswith('/api/attachment/')
 # In the demo copy nothing may reach other files on this PC or change the installed program.
 DEMO_BLOCKED=('/api/restore','/api/backup','/api/backups','/api/reveal','/api/pick-folder','/api/cloud-folders','/api/update','/api/rollback',
               '/api/lan','/api/window-mode','/api/window','/api/settings','/api/ai/folder','/api/ai/delete','/api/ai/download','/api/ai/notes-open',
-              '/api/ai/feedback-show','/api/ai/server')
+              '/api/ai/feedback-show','/api/ai/server','/api/export/save','/api/receipts/save')
 
 def books_guard_check(c):
  # Runs inside the open transaction, just before it commits. Cheap unless money records changed.
@@ -618,7 +618,10 @@ class Handler(BaseHTTPRequestHandler):
   if self.command not in('GET','HEAD'):
    if self.headers.get('X-KB')!='1':return self.reject_request('Blocked request.')
    origin=self.headers.get('Origin')
-   if origin and urlparse(origin).hostname not in allowed:return self.reject_request('Blocked cross-site request.')
+   if origin:
+    try:origin_host=urlparse(origin).hostname
+    except ValueError:return self.reject_request('Blocked cross-site request.')
+    if origin_host not in allowed:return self.reject_request('Blocked cross-site request.')
   # The Tailscale listener is sync-only: no phone-browser pages, no passcode login, nothing but the sealed sync endpoint.
   if getattr(self.server,'sync_only',False) and not (self.command=='POST' and path=='/api/sync'):
    return self.reject_request('Not found',404)
@@ -632,14 +635,14 @@ class Handler(BaseHTTPRequestHandler):
     self.error('This can only be done on the main computer.',403);return False
    if path.startswith('/api/privacy/'):self.error('This can only be done on the main computer.',403);return False
    return True
-  if DEMO and path.startswith(DEMO_BLOCKED):
+  if DEMO and (path.startswith(DEMO_BLOCKED) or (path.startswith('/api/attachment/') and path.endswith('/save'))):
    return self.reject_request('Not available in the demo. It uses a sample book only.')
   if not DEMO and PRIVACY.locked() and not lock_screen_path(path):
    self.close_connection=True;self.error('Diwan-e-Hisaab is locked.',423,locked=True);return False
   if not DEMO and PRIVACY.amounts_hidden() and amount_file_path(self.command,path):
    msg='The amounts are hidden. Show them with your PIN first, then save or print.'
    if path.startswith('/api/'):self.error(msg,423,amounts_hidden=True)
-   else:self.send(423,'<!doctype html><meta charset="utf-8"><title>Diwan-e-Hisaab</title><body style="font:15px system-ui;padding:40px;color:#333">'+msg+'</body>','text/html; charset=utf-8')
+   else:self.send(423,'<!doctype html><meta charset="utf-8"><title>Diwan-e-Hisaab</title><body style="font:15px system-ui;padding:40px;color:#333">'+msg+'</body>','text/html')
    return False
   return True
  def safe_mode_block(self,p):

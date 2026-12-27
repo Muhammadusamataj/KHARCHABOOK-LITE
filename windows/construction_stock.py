@@ -330,6 +330,26 @@ def detach_entry(c, lid, eid, source='desktop', reason=''):
     return 'detached'
 
 
+def detach_bill(c, lid, bill_id, source='desktop', reason=''):
+    """A supplier bill stays the owner's: its construction links never block editing or archiving.
+
+    Keep all stock/stage records and history intact, and clear only the bill_id ownership links.
+    """
+    if not _has_link(c, lid, 'bill_id', bill_id):
+        return None
+    data = _project(c, lid)
+    orders = [r['id'] for r in data['orders'] if r.get('bill_id') == bill_id]
+    work = [r['id'] for r in data['work'] if r.get('bill_id') == bill_id]
+    for table, ids in (('orders', orders), ('work', work)):
+        if ids:
+            c.execute(f'UPDATE construction_{table} SET bill_id=NULL WHERE ledger_id=? AND id IN (SELECT value FROM json_each(?))',
+                      (lid, json.dumps(ids)))
+    store.hist(c, 'construction.detach_bill', 'construction', bill_id, lid,
+               'Supplier bill detached from construction; the stock history was kept',
+               before={'orders': orders, 'work': work}, source=source)
+    return 'detached'
+
+
 def _save(c, lid, data):
     for name, links in TABLES.items():
         rows = data.get(name)
@@ -690,16 +710,20 @@ def follow_expense_edit(c, lid, eid, before, after, source='desktop'):
     changed = []
     for row in rows:
         if closed.get(_stage_key(row), {}).get('kind') == 'stage_complete':
-            raise store.Invalid(f'{row["stage"]} › {row["substage"]} is marked complete. Reopen it in Construction '
-                                'stock before changing the amount, date or quantity of its expenses.')
+            detach_entry(c, lid, eid, source, 'Register entry changed (stage marked complete)')
+            return
         freight = row.get('freight') or 0
         if after['amount'] < freight:
-            raise store.Invalid(f'This expense includes Rs {freight:,} freight in its stage cost, '
-                                'so its amount cannot be less than that.')
+            detach_entry(c, lid, eid, source, 'Register entry amount below recorded freight')
+            return
         new = {**row, 'cost': after['amount'], 'base_cost': after['amount'] - freight}
         if row.get('date') == before['date'] and after['date'] != before['date']:
             new['date'] = after['date']
-        new.update(_followed_quantity(row, before, after))
+        try:
+            new.update(_followed_quantity(row, before, after))
+        except store.Invalid:
+            detach_entry(c, lid, eid, source, 'Register entry unit changed')
+            return
         if new != row:
             changed.append((row, new))
     if not changed:

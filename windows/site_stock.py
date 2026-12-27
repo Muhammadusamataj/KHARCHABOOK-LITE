@@ -352,7 +352,10 @@ def save_use(c, lid, data, source='desktop'):
     work = str(data.get('work') or '').strip()[:80]
     if not work:
         raise store.Invalid('Write the work, for example Retaining wall.')
-    labour = int(_d(data.get('labour') or 0))
+    labour_d = _d(data.get('labour') or 0)
+    if not labour_d.is_finite():
+        raise store.Invalid('Enter a valid labour amount.')
+    labour = int(labour_d)
     if labour < 0 or labour > 10**12:
         raise store.Invalid('Enter a valid labour amount.')
     row = {'id': data.get('id') or uuid.uuid4().hex, 'date': _date(data.get('date')), 'work': work, 'stage': str(data.get('stage') or '')[:60],
@@ -462,7 +465,7 @@ def merge(cur, inc, lmap, expense_map=None, batch=None, source='restore'):
         for eid, v in (book.get('confirm') or {}).items():
             here = (expense_map or {}).get(eid, eid)
             if store.get_expense(cur, here) and here not in target.get('confirm', {}):
-                target.setdefault('confirm', {})[here] = v
+                target.setdefault('confirm', {})[here] = v; added += 1
     if added:
         store.set_meta(cur, KEY, mine)
         store.hist(cur, 'import', 'site_stock', batch, None, f'Stock records brought in from backup: {added}', batch=batch, source=source)

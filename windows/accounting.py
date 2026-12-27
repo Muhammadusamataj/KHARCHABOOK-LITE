@@ -1142,6 +1142,9 @@ def create_advance(c, data, source='desktop'):
     reverses = data.get('reverses') or None
     if reverses:
         identifier(reverses, 'advance')
+        orig = c.execute('SELECT * FROM advances WHERE id=?', (reverses,)).fetchone()
+        if not orig or orig['ledger_id'] != ledger_id or orig['reverses_id'] is not None or orig['amount'] != expense['amount']:
+            raise store.Invalid('Choose a valid advance from this register to reverse.')
         if already_reversed(c, 'advance', reverses):
             raise store.Invalid('This advance was already cancelled by a reviewed journal reversal. '
                                 'Reversing it again would count the money back twice.')
@@ -1156,6 +1159,10 @@ def create_advance(c, data, source='desktop'):
     if party_id and not get_party(c, party_id):
         raise store.Invalid('Choose a valid party.')
     payment_account_id = identifier(data['payment_account_id'], 'payment account') if data.get('payment_account_id') else None
+    if payment_account_id:
+        acct = get_account(c, payment_account_id)
+        if not acct or acct['grouping'] or not acct['active']:
+            raise store.Invalid('Choose an active payment posting account.')
     aid = uuid4().hex
     value = expense['amount']
     reversal = bool(reverses)
@@ -1787,8 +1794,10 @@ def merge_preview(current, incoming):
             'opening_balances': count(incoming, 'opening_balances')}
 
 
-def merge(current, incoming, batch=None, source='restore'):
+def merge(current, incoming, batch=None, source='restore', ledger_map=None, expense_map=None):
     """Copy unseen stable accounting records. Repeated restores add no duplicates."""
+    lmap = ledger_map or {}
+    emap = expense_map or {}
     result = {'accounts_added': 0, 'accounts_already_here': 0, 'accounts_conflicted': 0,
               'parties_added': 0, 'parties_already_here': 0, 'parties_conflicted': 0,
               'mappings_added': 0, 'mappings_already_here': 0, 'mappings_conflicted': 0,
@@ -1800,9 +1809,12 @@ def merge(current, incoming, batch=None, source='restore'):
     ensure_defaults(current)
     install(incoming)
 
-    def copy(table, fields, counter, conflict, already, check=None):
+    def copy(table, fields, counter, conflict, already, check=None, remap=None):
+        added_ids = set()
         for row in incoming.execute(f'SELECT * FROM {table} ORDER BY rowid'):
             entity = dict(row)
+            if remap:
+                remap(entity)
             values = {field: entity.get(field) for field in fields}
             local = current.execute(f'SELECT * FROM {table} WHERE id=?', (entity['id'],)).fetchone()
             if local:
@@ -1825,8 +1837,10 @@ def merge(current, incoming, batch=None, source='restore'):
                 current.execute(f'INSERT INTO {table}({",".join(fields)}) VALUES ({",".join("?" for _ in fields)})',
                                 tuple(values[field] for field in fields))
                 result[counter] += 1
+                added_ids.add(entity['id'])
             except sqlite3.IntegrityError:
                 result[conflict] += 1
+        return added_ids
 
     account_fields = ('id', 'code', 'name', 'parent_id', 'account_type', 'normal_balance', 'grouping',
                       'active', 'builtin', 'system_key', 'created_at', 'updated_at', 'sort_order')
@@ -1846,6 +1860,10 @@ def merge(current, incoming, batch=None, source='restore'):
                                        ('source_kind', 'source_value'))):
         for row in incoming.execute(f'SELECT * FROM {table}'):
             entity = dict(row)
+            if table == 'account_mappings' and entity.get('source_kind') in ('bill', 'invoice', 'credit', 'cash_account') and entity.get('scope') in lmap:
+                target_scope = lmap[entity['scope']]
+                if target_scope:
+                    entity['scope'] = target_scope
             local = current.execute('SELECT * FROM ' + table + ' WHERE ' + ' AND '.join(
                 f'{key}=?' for key in match_keys), tuple(entity[key] for key in match_keys)).fetchone()
             if local:
@@ -1859,6 +1877,9 @@ def merge(current, incoming, batch=None, source='restore'):
                 result['mappings_conflicted'] += 1
     journal_fields = ('id', 'source_kind', 'source_id', 'source_date', 'description', 'ledger_id', 'party_id',
                       'op_id', 'digest', 'needs_review', 'backfilled', 'reversal_of', 'created_at')
+    def journal_remap(entity):
+        if entity.get('ledger_id') in lmap and lmap[entity['ledger_id']]:
+            entity['ledger_id'] = lmap[entity['ledger_id']]
     def journal_ok(entity):
         local = current.execute('SELECT * FROM journals WHERE source_kind=? AND source_id=?',
                                 (entity['source_kind'], entity['source_id'])).fetchone()
@@ -1870,9 +1891,11 @@ def merge(current, incoming, batch=None, source='restore'):
         return all(current.execute('SELECT 1 FROM accounts WHERE id=?', (row[0],)).fetchone()
                    for row in incoming.execute('SELECT DISTINCT account_id FROM journal_lines WHERE journal_id=?',
                                                (entity['id'],)))
-    copy('journals', journal_fields, 'journals_added', 'journals_conflicted', 'journals_already_here', journal_ok)
+    added_journal_ids = copy('journals', journal_fields, 'journals_added', 'journals_conflicted', 'journals_already_here', journal_ok, journal_remap)
     for row in incoming.execute('SELECT * FROM journal_lines'):
         entity = dict(row)
+        if entity['journal_id'] not in added_journal_ids:
+            continue
         try:
             current.execute('INSERT INTO journal_lines(id,journal_id,account_id,debit,credit,narration)'
                             ' VALUES (?,?,?,?,?,?)',
@@ -1894,7 +1917,21 @@ def merge(current, incoming, batch=None, source='restore'):
             result['operations_conflicted'] += 1
     advance_fields = ('id', 'expense_id', 'party_id', 'ledger_id', 'date', 'description', 'amount',
                       'payment_account_id', 'reverses_id', 'created_at')
-    copy('advances', advance_fields, 'advances_added', 'advances_conflicted', 'advances_already_here')
+    def advance_remap(entity):
+        if entity.get('ledger_id') in lmap and lmap[entity['ledger_id']]:
+            entity['ledger_id'] = lmap[entity['ledger_id']]
+        if entity.get('expense_id') in emap:
+            entity['expense_id'] = emap[entity['expense_id']]
+    def advance_ok(entity):
+        exp = store.get_expense(current, entity['expense_id'])
+        if not exp or exp['ledger_id'] != entity['ledger_id']:
+            return False
+        if current.execute('SELECT 1 FROM payable_settlements WHERE expense_id=? AND unlinked_at IS NULL', (entity['expense_id'],)).fetchone():
+            return False
+        if entity.get('reverses_id') is None and current.execute('SELECT 1 FROM advances WHERE expense_id=? AND reverses_id IS NULL', (entity['expense_id'],)).fetchone():
+            return False
+        return True
+    copy('advances', advance_fields, 'advances_added', 'advances_conflicted', 'advances_already_here', advance_ok, advance_remap)
     opening_fields = ('id', 'account_id', 'effective_date', 'side', 'amount', 'note', 'journal_id',
                       'revision', 'reviewed_at', 'reviewed_by', 'created_at')
     def opening_ok(entity):

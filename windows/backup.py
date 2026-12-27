@@ -225,7 +225,7 @@ def extract_attachments(z,manifest,workdir,object_root=None):
   if h.hexdigest()!=sha:raise BackupError('A receipt file inside this backup is damaged (it doesn’t match its fingerprint).')
  return root,len(lst)
 
-def inspect(path,workdir,app_version='',password=None,object_root=None,allow_missing=False):
+def inspect(path,workdir,app_version='',password=None,object_root=None,allow_missing=False,_depth=0):
  """Validate a backup (.kbackup or a raw .sqlite3 database) and return (db_path, manifest).
  Raises BackupError with a plain-language message."""
  path=Path(path);workdir=Path(workdir);workdir.mkdir(parents=True,exist_ok=True)
@@ -241,10 +241,11 @@ def inspect(path,workdir,app_version='',password=None,object_root=None,allow_mis
    except Exception:raise BackupError('The backup’s description file is unreadable.')
    if manifest.get('format')!=FORMAT:raise BackupError('This file isn’t a Diwan-e-Hisaab backup.')
    if manifest.get('encrypted'):
+    if _depth>=2:raise BackupError('This backup is nested too deeply to open.')
     if 'payload.bin' not in names:raise BackupError('This backup file is damaged or incomplete.')
     if not password:raise PasswordRequired('This backup is protected with a password.')
     z.close();plain=workdir/'decrypted.kbackup';decrypt_backup(path,password,plain)
-    try:return inspect(plain,workdir,app_version)
+    try:return inspect(plain,workdir,app_version,object_root=object_root,allow_missing=allow_missing,_depth=_depth+1)
     finally:plain.unlink(missing_ok=True)
    local_objects=manifest.get('attachment_storage')=='recovery-objects-v1' and manifest.get('format_version')==FORMAT_VERSION+1
    if local_objects:
@@ -520,12 +521,12 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
  import construction_stock
  construction_added=construction_stock.merge(cur,inc,lmap,batch,source,taken=taken)
  import site_stock
- site_stock.merge(cur,inc,lmap,plan.get('_expense_map'),batch,source)   # 2.9.2 simple stock records
+ site_stock.merge(cur,inc,lmap,expense_map,batch,source)   # 2.9.2 simple stock records
  receivables_result={}
  accounting_result={}
  if include_accounting:
   import accounting
-  accounting_result=accounting.merge(cur,inc,batch,source)
+  accounting_result=accounting.merge(cur,inc,batch,source,ledger_map=lmap,expense_map=expense_map)
  if include_receivables:
   import receivables
   receivables_result=receivables.merge(cur,inc,lmap,batch,source)
@@ -604,7 +605,7 @@ def apply_merge(cur,inc,plan,conflicts='keep',include_duplicates=False,include_d
  extras_result={}
  if include_extras:   # stock, payroll, money received, project estimates, customer estimates (2026-11-26 audit)
   import merge_extras
-  extras_result={'extras':merge_extras.plan(cur,inc,lmap,plan.get('_expense_map'),apply=True,batch=batch,source=source)}
+  extras_result={'extras':merge_extras.plan(cur,inc,lmap,expense_map,apply=True,batch=batch,source=source)}
  c=plan['counts']
  store.hist(cur,'import','backup',batch,None,f'Merged backup: {new_regs} registers and {added} entries added, {updated} updated'+(f', {att} receipts' if att else ''),batch=batch,source=source)
  return {**payable_result,**accounting_result,**receivables_result,**credits_result,**cashbank_result,**bankrecon_result,**recurring_result,**group_result,**extras_result,'batch':batch,'added':added,'updated':updated,'new_registers':new_regs,'categories_added':cats,
