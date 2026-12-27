@@ -840,8 +840,14 @@ SECTION.updates = {
   },
   bind(){
     const U = SECTION.updates, u = U.data;
+    clearTimeout(U._timer); U._timer = 0;
     const cfg = async patch => { try { await api('updates/config', {method:'PUT', body: JSON.stringify(patch)}); render(); } catch(e){ toast({text: e.message, err: true}); } };
-    const check = async () => { await api('updates/check', {method:'POST'}); render(); };
+    const check = async e => {
+      const btn = e && e.currentTarget;
+      if (btn){ btn.disabled = true; btn.classList.add('busy'); }
+      try { await api('updates/check?async=1', {method:'POST'}); render(); }
+      catch(err){ if (btn){ btn.disabled = false; btn.classList.remove('busy'); } toast({text: err.message, err: true}); }
+    };
     $('#upCheck')?.addEventListener('click', check); $('#upCheck2')?.addEventListener('click', check);
     $('#upCh').addEventListener('click', e => { const b = e.target.closest('button'); if (b) cfg({channel: b.dataset.v}); });
     $('#upAuto').onclick = e => cfg({auto_check: e.currentTarget.getAttribute('aria-checked') !== 'true'});
@@ -852,8 +858,24 @@ SECTION.updates = {
       if (p === null && K.info.platform !== 'nt') p = prompt('Update folder (full path):', u.config.folder || ''); if (p) cfg({source: 'folder', folder: p}); };
     if ($('#upOfficial')) $('#upOfficial').onclick = async () => { await api('updates/config', {method:'PUT', body: JSON.stringify({official: true})}); render(); };
     $('#upUrl').onclick = () => nameSheet('Update web address (HTTPS)', u.config.url || 'https://', async v => { await api('updates/config', {method:'PUT', body: JSON.stringify({source: 'https', url: v})}); render(); });
-    $('#upDl')?.addEventListener('click', async () => { await api('updates/download', {method:'POST'}); render();
-      for (let i = 0; i < 600; i++){ await new Promise(r => setTimeout(r, 500)); const x = await api('updates'); if (x.status.state !== 'staging'){ render(); break; } const bar = $('.progress i'); if (bar) bar.style.width = x.status.progress + '%'; } });
+    const pollUpdates = (delay = 800) => {
+      clearTimeout(U._timer);
+      U._timer = setTimeout(async () => {
+        if (route().view !== 'settings' || $('#secBody')?.dataset.current !== 'updates') return;
+        try {
+          const x = await api('updates');
+          if (x.status.state !== u.status.state){ render(); return; }
+          if (x.status.state === 'staging'){
+            const bar = $('.progress i'); if (bar) bar.style.width = x.status.progress + '%';
+          }
+          if (x.status.state === 'checking' || x.status.state === 'staging') pollUpdates(800);
+        } catch(e){ pollUpdates(1500); }
+      }, delay);
+    };
+    $('#upDl')?.addEventListener('click', async () => {
+      try { await api('updates/download', {method:'POST'}); render(); }
+      catch(err){ toast({text: err.message, err: true}); }
+    });
     $('#upInstall')?.addEventListener('click', () => {
       const v = u.status.release.version;
       const sh = openSheet(`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="inT"><div class="sheet-head"><h2 id="inT">Install Diwan-e-Hisaab ${esc(v)}?</h2><button class="icon-btn" data-close aria-label="Close">${I.x}</button></div>
@@ -870,7 +892,7 @@ SECTION.updates = {
         <div class="sheet-foot"><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="rbGo">Go Back</button></div></div>`);
       $('#rbGo', sh).onclick = async () => { try { await api('rollback', {method:'POST'}); document.body.innerHTML = '<div class="empty" style="height:100vh;justify-content:center"><h3>Switching versions…</h3><p>Diwan-e-Hisaab will open again in a moment.</p></div>'; } catch(e){ toast({text: e.message, err: true}); } };
     });
-    if (u.status.state === 'staging') setTimeout(() => { if (route().view === 'settings' && $('#secBody')?.dataset.current === 'updates') render(); }, 1000);
+    if (u.status.state === 'checking' || u.status.state === 'staging') pollUpdates(800);
   }
 };
 

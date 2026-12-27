@@ -172,17 +172,67 @@ async function askNow(input, out, actions, viaEnter) {
   actions.querySelector('[data-ask-print]').onclick = () => window.open('/ask/print?q=' + encodeURIComponent(q), '_blank');
 }
 
+function quickJumpItems(q) {
+  const s = (q || '').trim().toLowerCase();
+  if (!s) return [];
+  const out = [];
+  const add = (label, kind, run) => { if (out.length < 5) out.push({label, kind, run}); };
+  for (const l of (K.S && K.S.ledgers) || []) {
+    if (String(l.name || '').toLowerCase().includes(s)) add(l.name, 'Register', () => K.go('ledger', l.id));
+  }
+  const acts = [
+    {k: 'new expense add entry kharcha', label: 'New Expense', kind: 'Action', run: () => K.openExpense()},
+    {k: 'overview home dashboard', label: 'Overview', kind: 'Go', run: () => K.go('dashboard')},
+    {k: 'updates software update check', label: 'Software Updates', kind: 'Settings', run: () => K.go('settings', null, false, 'updates')},
+    {k: 'backup recovery restore', label: 'Backup & Recovery', kind: 'Settings', run: () => K.go('settings', null, false, 'backup')},
+    {k: 'compact comfortable density rows', label: 'Toggle Table Density', kind: 'View', run: () => K.toggleDensity && K.toggleDensity()},
+    {k: 'roman urdu english language zaban', label: (K.prefs?.language || 'en') === 'ur' ? 'Switch to English' : 'Switch to Roman Urdu', kind: 'Language', run: () => K.setLanguage((K.prefs?.language || 'en') === 'ur' ? 'en' : 'ur')},
+  ];
+  for (const a of acts) {
+    if (a.k.includes(s) || a.label.toLowerCase().includes(s)) {
+      if (a.kind === 'Language' && K.info.remote) continue;
+      if (a.kind === 'Settings' && K.info.remote) continue;
+      add(a.label, a.kind, a.run);
+    }
+  }
+  for (const t of (K.TOOLS || [])) {
+    if (t.local && K.info.remote) continue;
+    if (String(t.title || '').toLowerCase().includes(s)) add(t.title, 'Tool', () => K.runTool(t.id));
+  }
+  return out;
+}
+
+function paintQuickJump(host, q) {
+  const box = host.querySelector('.ask-jump');
+  if (!box) return;
+  const items = quickJumpItems(q);
+  if (!items.length) { box.hidden = true; box.innerHTML = ''; box._items = []; return; }
+  box._items = items;
+  box.hidden = false;
+  box.innerHTML = `<span class="ask-jump-label">Jump</span>` + items.map((it, i) =>
+    `<button type="button" class="chip ask-jump-btn" data-jump-idx="${i}"><b>${esc(it.label)}</b> <span class="faint">${esc(it.kind)}</span></button>`).join('');
+}
+
 function bindAsk(host, input) {
   const out = host.querySelector('.ask-answer'), actions = host.querySelector('.ask-actions');
+  const jump = host.querySelector('.ask-jump');
+  if (jump) jump.addEventListener('click', e => {
+    const b = e.target.closest('[data-jump-idx]'); if (!b) return;
+    const it = (jump._items || [])[Number(b.dataset.jumpIdx)]; if (!it) return;
+    if (sheetEl && sheetEl.isConnected) { K.closeSheet(); sheetEl = null; }
+    it.run();
+  });
   let t = 0;
-  input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => askNow(input, out, actions), 320); });
+  input.addEventListener('input', () => { paintQuickJump(host, input.value); clearTimeout(t); t = setTimeout(() => askNow(input, out, actions), 320); });
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(t); askNow(input, out, actions, true); } });
   out.addEventListener('click', e => { if (e.target.closest('[data-ask-ai]')) { const my = (askNow.seq = (askNow.seq || 0) + 1); actions.hidden = true; aiAnswer(input.value.trim(), out, my, {force: true, model: true}); } });
-  host.addEventListener('click', e => { const ex = e.target.closest('[data-ask]'); if (ex) { input.value = ex.dataset.ask; askNow(input, out, actions); input.focus(); } });
+  host.addEventListener('click', e => { const ex = e.target.closest('[data-ask]'); if (ex) { input.value = ex.dataset.ask; paintQuickJump(host, input.value); askNow(input, out, actions); input.focus(); } });
+  paintQuickJump(host, input.value);
   askNow(input, out, actions);
 }
 
-const panel = (id) => `<div class="ask-box"><span class="ask-icon">${K.I.search}</span><input class="input ask-input" id="${id}" type="search" autocomplete="off" placeholder="Ask: steel, cement november, head wise, is mahine total…" aria-label="Ask Diwan-e-Hisaab"></div>
+const panel = (id) => `<div class="ask-box"><span class="ask-icon">${K.I.search}</span><input class="input ask-input" id="${id}" type="search" autocomplete="off" placeholder="Ask or jump: steel, cement november, updates, backup…" aria-label="Ask Diwan-e-Hisaab"></div>
+  <div class="ask-jump" hidden></div>
   <div class="ask-actions" hidden><button type="button" class="btn sm" data-ask-register hidden>Show in register</button><button type="button" class="btn sm" data-ask-print>Print / Save PDF</button></div>
   <div class="ask-answer" aria-live="polite"></div>
   <div class="ask-loading faint" role="status" hidden>Answering…</div>`;
