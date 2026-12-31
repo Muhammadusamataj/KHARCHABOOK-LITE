@@ -1739,6 +1739,36 @@ class Saathi:
                                   'at': datetime.datetime.now().isoformat(timespec='seconds')})
             return self._view(s)
 
+    def bill_photo(self, lid, sid, image_bytes, mime, fallback_read=None):
+        """Read a printed or handwritten bill/parchi photo with Cloud Vision AI when on, else Windows OCR."""
+        s = self.sessions.get(sid, lid)
+        with W.speaking(s['lang']), s['lock']:
+            stages = self._stages(lid)
+            today = self.today()
+            warnings, via, new, reply = [], '', [], ''
+            if self.cloud and self.cloud.ready():
+                try:
+                    new, reply, provider = saathi_ai.read_bill_image(
+                        self.cloud, image_bytes, mime, stages, today, caller=self.ai_call)
+                    via = t(f'{provider} (photo se)', f'{provider} (from photo)')
+                except saathi_ai.AIError as e:
+                    warnings.append(t(f'Cloud AI photo nahi parh saka ({e}). PC ke OCR se try kiya.',
+                                      f'Cloud AI could not read the photo ({e}). Tried this PC’s OCR instead.'))
+            if not via:
+                new, reply = saathi_bill.intents(fallback_read or {'ok': False, 'reason': 'error'}, today)
+                via = t('bill ki photo se (is PC par)', 'from the bill photo (on this PC)')
+            room = MAX_INTENTS - len(s['intents'])
+            if len(new) > room:
+                warnings.append(t(f'Ek dafa mein {MAX_INTENTS} lines tak. Pehle ye save kar dein.',
+                                  f'Up to {MAX_INTENTS} lines at a time. Save these first.'))
+                new = new[:max(room, 0)]
+            s['intents'].extend(new)
+            s['messages'].append({'role': 'owner', 'text': t('📷 Bill / parchi photo', '📷 Bill / note photo'),
+                                  'at': datetime.datetime.now().isoformat(timespec='seconds')})
+            s['messages'].append({'role': 'saathi', 'text': reply, 'via': via, 'warnings': warnings,
+                                  'at': datetime.datetime.now().isoformat(timespec='seconds')})
+            return self._view(s)
+
     def attach(self, lid, sid, eid, path, name, info, source='desktop'):
         """Attach the bill photo to an entry the last Assistant save made from it. It counts as part of that save,
         so 'undo the last save' still works (the photo stays with the entry in Recently Deleted)."""

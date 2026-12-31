@@ -48,6 +48,34 @@ MATERIAL_SEARCH = {
 }
 
 
+def _rate_display(item, unit, qty, rate):
+    """Pakistan-standard display metadata for material average rates (additive; leaves average_rate untouched)."""
+    if rate is None:
+        return {}
+    iname, u = (item or '').strip().casefold(), (unit or '').strip().casefold()
+    q = _d(qty)
+    if iname == 'bricks' and u == 'brick':
+        return {
+            'display_rate': _fmt((rate * Decimal(1000)).quantize(Decimal('1'), rounding=ROUND_HALF_UP)),
+            'rate_unit': '1,000',
+            'alt_rate': _fmt(rate.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)),
+            'alt_unit': 'brick',
+        }
+    if iname == 'steel' and u == 'kg' and q >= Decimal(1000):
+        return {
+            'display_qty': _fmt((q / Decimal(1000)).quantize(Decimal('0.001'), rounding=ROUND_HALF_UP)),
+            'display_unit': 'ton',
+            'display_rate': _fmt((rate * Decimal(1000)).quantize(Decimal('1'), rounding=ROUND_HALF_UP)),
+            'rate_unit': 'ton',
+            'alt_rate': _fmt(rate.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)),
+            'alt_unit': 'kg',
+        }
+    return {
+        'display_rate': _fmt(rate.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)),
+        'rate_unit': unit,
+    }
+
+
 def _d(x):
     try:
         return Decimal(str(x))
@@ -277,7 +305,8 @@ def state(c, lid):
         rate = (g['cost'] / g['priced_qty']) if g['priced_qty'] else None
         materials.append({'item': g['item'], 'unit': g['unit'], 'came': _fmt(g['came']), 'used': _fmt(g['used']), 'out': _fmt(g['out']),
                           'count_difference': _fmt(g['count_diff']), 'left': _fmt(left), 'total_amount': int(g['cost']),
-                          'average_rate': None if rate is None else _fmt(rate.quantize(Decimal('0.01')))})
+                          'average_rate': None if rate is None else _fmt(rate.quantize(Decimal('0.01'))),
+                          **_rate_display(g['item'], g['unit'], g['came'], rate)})
     materials.sort(key=lambda m: m['item'].casefold())
     rates = {(m['item'].casefold(), m['unit'].casefold()): _d(m['average_rate']) for m in materials if m['average_rate']}
     # pieces of work
@@ -391,6 +420,7 @@ def _totals_from_entries(entries, came):
         out.append({'item': g['item'], 'unit': g['unit'], 'qty': _fmt(g['qty']),
                     'entries': len(g['entries']), 'amount': int(g['amount']),
                     'average_rate': None if rate is None else _fmt(rate.quantize(Decimal('0.01'))),
+                    **_rate_display(g['item'], g['unit'], g['qty'], rate),
                     'search': MATERIAL_SEARCH.get(g['item'], g['item'].casefold())})
     out.sort(key=lambda r: (-r['amount'], r['item'].casefold()))
     return out

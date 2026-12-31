@@ -913,3 +913,8 @@ details.up-advanced{margin-top:14px}details.up-advanced>summary{font-size:13px;c
 .ss-reg-toggle{margin-left:auto;font-size:12px;color:var(--accent-text);white-space:nowrap}
 .ss-reg-totals[open]>summary{margin-bottom:10px}
 .ss-ov-bought{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--text-2)}
+.mv-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.mv-controls{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:10px 0 14px;padding:10px 12px;background:var(--fill-2);border:1px solid var(--line);border-radius:10px}
+.mv-controls .field{margin:0;gap:4px;font-size:12px}
+.mv-edit{width:118px;font-variant-numeric:tabular-nums;padding:4px 8px}
+.mv-changed td{background:var(--accent-soft)}

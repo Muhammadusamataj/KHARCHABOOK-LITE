@@ -22,7 +22,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='Diwan-e-Hisaab'
-VERSION='2.9.9'
+VERSION='2.9.10'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -987,6 +987,10 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/missing-vouchers':   # entries without a voucher number, with the numbers they would get (2.9.x)
    import missing_vouchers
    with connection() as c:return self.send(200,missing_vouchers.preview(c,q.get('ledger',''),q.get('mode','by_date')))
+  if p=='/api/vouchers/resequence':   # preview chronological voucher re-numbering with optional date lock (2.9.10)
+   if self.remote:return self.send(403,{'error':'Fix voucher sequence on the computer.'})
+   import missing_vouchers
+   with connection() as c:return self.send(200,missing_vouchers.resequence_preview(c,q.get('ledger',''),q.get('mode','by_date'),q.get('keep_before',''),q.get('prefix','V'),q.get('start','1')))
   if p=='/api/construction-stock':
    if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
    with connection() as c:result=construction_stock.state(c,q.get('ledger',''))
@@ -1980,6 +1984,15 @@ class Handler(BaseHTTPRequestHandler):
    if not isinstance(data,dict):raise store.Invalid('Choose the entries again.')
    with connection() as c:result=missing_vouchers.assign(c,q.get('ledger',''),data.get('mode'),data.get('plan'),self.source())
    return self.send(200,result)   # after the commit, like every other save
+  if p=='/api/vouchers/resequence':
+   if self.remote:return self.send(403,{'error':'Fix voucher sequence on the computer.'})
+   import missing_vouchers
+   data=self.body(256_000)
+   if not isinstance(data,dict):raise store.Invalid('Choose the entries again.')
+   with connection() as c:
+    c.execute('BEGIN IMMEDIATE')
+    result=missing_vouchers.resequence_apply(c,q.get('ledger',''),data.get('plan'),self.source())
+   return self.send(200,result)
   if p in ('/api/construction-stock','/api/construction-stock/preview','/api/construction-stock/quote','/api/construction-stock/receipts'):
    if self.remote:return self.send(403,{'error':'Open construction stock on the computer.'})
    data=self.body()
@@ -2028,6 +2041,23 @@ class Handler(BaseHTTPRequestHandler):
    except LookupError as e:return self.send(404,{'error':str(e)})
    except ValueError as e:raise store.Invalid(str(e))
    return False
+  if p=='/api/saathi/bill-photo':   # printed or handwritten bill/parchi photo (Cloud Vision AI when on, else local OCR)
+   if self.remote:return self.send(403,{'error':'Open Books Assistant on the computer.'})
+   path,name=self.upload(attachments.MAX_BYTES)
+   try:
+    import mimetypes
+    raw=path.read_bytes()
+    mime=(mimetypes.guess_type(name or '')[0] or '').lower()
+    if not mime.startswith('image/'):
+     ext=path.suffix.lower()
+     mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.bmp':'image/bmp'}.get(ext,'image/jpeg')
+    fallback=None
+    if not SAATHI_CLOUD.ready():
+     try:fallback=receipt_reader.read(path,WORK)
+     except receipt_reader.ReceiptError as e:fallback={'ok':False,'reason':'error','message':str(e)}
+    out=SAATHI.bill_photo(q.get('ledger',''),q.get('session',''),raw,mime,fallback_read=fallback)
+    return self.send(200,out)
+   finally:shutil.rmtree(path.parent,ignore_errors=True)
   if p=='/api/saathi/attach':   # the bill photo, onto the entry the Assistant just saved from it (saathi.py)
    if self.remote:return self.send(403,{'error':'Open Books Assistant on the computer.'})
    path,name,info=self.receive_attachment()
@@ -2046,6 +2076,7 @@ class Handler(BaseHTTPRequestHandler):
       if act=='cloud/use':return self.send(200,SAATHI_CLOUD.use(d.get('model')))
       if act=='cloud/off':return self.send(200,SAATHI_CLOUD.off())
       if act=='cloud/forget':return self.send(200,SAATHI_CLOUD.forget())
+      if act=='cloud/rules':return self.send(200,SAATHI_CLOUD.set_rules(d.get('rules')))
     except saathi_ai.AIError as e:raise store.Invalid(str(e))
     return False
    lid,sid=q.get('ledger',''),d.get('session','')

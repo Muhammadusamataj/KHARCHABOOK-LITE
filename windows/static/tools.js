@@ -61,6 +61,7 @@ K.TOOLS = [
 
   T('attention', 'check', 'Needs attention', 'Entries with something missing or unusual.', 'any', () => go('attention')),
   T('novoucher', 'check', 'Entries without a voucher number', 'List them and give numbers to all of them at once, after a preview.', 'register', L => K.openMissingVouchers(L.id), {local: true, isNew: '2.9'}),
+  T('voucher-seq', 'check', 'Fix voucher sequence', 'Re-number entries in date order, protect older physical files, or edit voucher numbers inline.', 'register', L => K.openVoucherSequence(L.id), {local: true, isNew: '2.9.10'}),
   T('phone-stuck', 'check', 'Stuck on the phone', 'Entries the phone could not send to this computer.', 'any', () => go('dashboard'), {isNew: '2.9'}),
   T('tidy', 'check', 'Tidy up', 'Finds duplicates and spelling differences and suggests fixes for you to approve.', 'any', () => K.openTidy && K.openTidy(), {local: true}),
   T('supplier-history', 'check', 'Supplier history', 'All purchases from one supplier with their rates.', 'register', L => K.tool.openSupplierHistory(L, S.items)),

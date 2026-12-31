@@ -180,6 +180,17 @@
       view = {...(view || {}), messages: [...(view?.messages || []), {role: 'saathi', text: L('billReading')}]};
       paint();
       act(async () => {
+        if (cloud?.on) {
+          try {
+            const res = await fetch(`/api/saathi/bill-photo?ledger=${encodeURIComponent(lid)}&session=${sid}`, {
+              method: 'POST', body: f,
+              headers: {'X-KB': '1', 'X-Filename': encodeURIComponent(f.name), 'Content-Type': 'application/octet-stream'}});
+            const out = await res.json();
+            if (!res.ok) throw new Error(out.error || 'Could not read photo.');
+            billFile = f;
+            return out;
+          } catch (err) { toast({text: err.message, err: true}); }
+        }
         let read;
         try {
           const res = await fetch('/api/receipts/read', {method: 'POST', body: f,
@@ -287,9 +298,13 @@
           <label class="field c3">API key<input class="input" name="key" type="password" autocomplete="off" placeholder="${cloud.has_key ? S('Saved (nayi likhein to badal jayegi)', 'Saved (write a new one to replace it)') : S('Paste karein', 'Paste it here')}"></label>
           <button class="btn c3">${S('Key save karo', 'Save key')}</button></form>
         ${cloud.has_key ? `<div class="saathi-model"><button type="button" class="btn" data-models>Find models</button>
-          ${models ? `<select class="input" data-model>${models.map(m => `<option ${m === (cloud.model || cloud.default_model[cloud.provider]) ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
-          <button type="button" class="btn primary" data-use>${S('Test karke chalao', 'Test and use')}</button>` : ''}</div>
-          <div class="saathi-model">${cloud.on ? `<button type="button" class="btn" data-off>${S('Band karo', 'Turn off')}</button>` : ''}<button type="button" class="btn plain" data-forget>${S('Key mita do', 'Delete key')}</button></div>` : ''}`;
+          ${models ? `<select class="input" data-model>${models.map(m => `<option ${m === (cloud.model || cloud.default_model[cloud.provider]) ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`
+            : `<input class="input" data-model value="${esc(cloud.model || cloud.default_model[cloud.provider] || '')}" placeholder="model name">`}
+          <button type="button" class="btn primary" data-use>${S('Test karke chalao', 'Test and use')}</button></div>
+          <div class="saathi-model">${cloud.on ? `<button type="button" class="btn" data-off>${S('Band karo', 'Turn off')}</button>` : ''}<button type="button" class="btn plain" data-forget>${S('Key mita do', 'Delete key')}</button></div>` : ''}
+        <div class="form-grid" style="margin-top:10px"><label class="field c6">${S('Mera Tareeqa / AI Rules (sirf is PC par)', 'My Rules for AI (this PC only)')}
+          <textarea class="input" data-rules rows="3" maxlength="4000" placeholder="${S('Jaise: Non-accountant sada entries; ek date = ek voucher; bowser standing 3500, refill 2000.', 'Example: Simple Excel-style entries; one voucher per date; bowser standing 3500, refill 2000.')}">${esc(cloud.rules || '')}</textarea></label>
+          <button type="button" class="btn sm c3" data-save-rules>${S('Rules save karo', 'Save rules')}</button></div>`;
       box.querySelector('[data-key]').addEventListener('submit', async e => {
         e.preventDefault();
         const f = new FormData(e.target);
@@ -311,9 +326,11 @@
       });
       box.querySelector('[data-off]')?.addEventListener('click', () => call('saathi/cloud/off', {}, r => { cloud = r; paintSettings(); }));
       box.querySelector('[data-forget]')?.addEventListener('click', () => call('saathi/cloud/forget', {}, r => { cloud = r; paintSettings(); }));
+      box.querySelector('[data-save-rules]')?.addEventListener('click', () => call('saathi/cloud/rules', {rules: box.querySelector('[data-rules]').value}, r => { cloud = r; toast({text: S('Rules save ho gaye.', 'Rules saved.')}); }));
     }
 
     paint();
+    api('saathi/cloud').then(c => { cloud = c; }).catch(() => {});
     try { view = await api(`saathi?ledger=${encodeURIComponent(lid)}&session=${sid}`); } catch (err) { toast({text: err.message, err: true}); }
     paint();
     loadGaps();

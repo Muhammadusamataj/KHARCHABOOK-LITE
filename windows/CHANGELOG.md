@@ -1,3 +1,10 @@
+## 2.9.10 (sequence 86) - Accurate material rates, Fix Voucher Sequence & multi-provider Cloud AI
+
+- **Accurate average rates & units in Materials bought / Stock**: Bricks display per 1,000 (with per-brick rate underneath), Steel at 1 ton or more displays in tons and per ton (with kg total and per-kg rate underneath), and every material rate shows its exact unit without rounding fractional rates to integers. Existing `average_rate` API values stay unchanged.
+- **One-click Fix Voucher Sequence tool** (Register Tools → Check & All Tools): preview and re-number entries chronologically (`by_date` or `each`), optionally protect older physical voucher files before a chosen date, edit any voucher inline before saving, and apply in one Change History batch (reserving paired phone voucher numbers).
+- **Cloud AI API Keys in Settings → AI assistant**: added **ChatGPT (OpenAI)**, **OpenRouter**, and **Groq** alongside **Gemini (Google)** and **Claude (Anthropic)**, surfaced directly at the top of Settings → AI assistant (protected with Windows DPAPI). Added **My Rules (Mera Tareeqa)** personal instructions and **Cloud Vision bill/parchi photo reading** in Books Assistant (falls back gracefully to local Windows OCR when Cloud AI is off).
+- Android stays 1.1.4 (carried byte-for-byte). No change to the data format (14).
+
 ## 2.9.9 (sequence 85) - One-page material totals, register search qty & Ask qty fixes
 
 - **Right inside your Plot Register & Overview**: every Plot register now shows a compact **"Materials bought"** bar at the top (Bricks, Cement, Steel, Rait, Crush, Gera, Water Bowsers with exact total qty; click to expand the full table with entries, avg rate and total rupees, and click any row to filter entries right below). **Overview** also shows a **Total bought** row beside **Stock left on site** — no need to remember Stock, My Pages or Books Assistant.

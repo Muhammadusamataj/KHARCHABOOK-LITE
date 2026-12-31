@@ -10,8 +10,10 @@ Never the register, amounts from the books, names of people or suppliers from th
 The AI only proposes draft rows. Every figure in its answer must be a figure the owner typed; anything else is
 dropped with a note. The planner (saathi.py) does all arithmetic, checks and saving.
 """
+import base64
 import datetime
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -20,10 +22,29 @@ from decimal import Decimal
 import ai_server
 import saathi_words as W
 
-PROVIDERS = {'anthropic': 'Claude (Anthropic)', 'gemini': 'Gemini (Google)'}
-DEFAULT_MODEL = {'anthropic': 'claude-opus-5-5'}
+PROVIDERS = {
+    'gemini': 'Gemini (Google)',
+    'anthropic': 'Claude (Anthropic)',
+    'openai': 'ChatGPT (OpenAI)',
+    'openrouter': 'OpenRouter (Gemini, Claude, GPT, DeepSeek…)',
+    'groq': 'Groq (Fast Llama / Qwen)',
+}
+DEFAULT_MODEL = {
+    'gemini': 'gemini-2.5-flash',
+    'anthropic': 'claude-opus-5-5',
+    'openai': 'gpt-4.1-mini',
+    'openrouter': 'google/gemini-2.5-flash',
+    'groq': 'llama-3.3-70b-versatile',
+}
+OPENAI_COMPAT = {
+    'openai': ('https://api.openai.com/v1', 'ChatGPT (OpenAI)', {}),
+    'openrouter': ('https://openrouter.ai/api/v1', 'OpenRouter', {'HTTP-Referer': 'https://diwan-e-hisaab.local', 'X-Title': 'Diwan-e-Hisaab'}),
+    'groq': ('https://api.groq.com/openai/v1', 'Groq', {}),
+}
 TIMEOUT = 45
 GEMINI = 'https://generativelanguage.googleapis.com/v1beta'
+MAX_RULES_CHARS = 4000
+MAX_BILL_ROWS = 20
 FIELDS = ('item', 'quantity', 'unit', 'left_after', 'amount', 'rate', 'substage', 'who', 'date',
           'new_item', 'to_substage', 'old_quantity', 'phase')
 NUMERIC = ('quantity', 'left_after', 'amount', 'rate', 'old_quantity')
@@ -237,13 +258,32 @@ def _keys_note(schema):
     return '\nAnswer with one JSON object with the keys ' + ', '.join(schema['required']) + ' exactly as described.'
 
 
-def _anthropic(key, model, text, test=False, system=None, schema=None):
+def _strip_json(body):
+    s = str(body or '').strip()
+    if s.startswith('```'):
+        s = re.sub(r'^```(?:json)?\s*', '', s, flags=re.I)
+        s = re.sub(r'\s*```$', '', s)
+    return json.loads(s)
+
+
+def _with_rules(system, rules=''):
+    base = system or SYSTEM
+    r = str(rules or '').strip()[:MAX_RULES_CHARS]
+    if not r:
+        return base
+    return base + "\n\nOwner's personal rules & accounting style (follow closely):\n" + r
+
+
+def _anthropic(key, model, text, test=False, system=None, schema=None, image_b64=None, image_mime=None):
     anthropic = _sdk()
     client = anthropic.Anthropic(api_key=key, timeout=TIMEOUT, max_retries=1)
+    content = [{'type': 'text', 'text': text}]
+    if image_b64 and image_mime:
+        content.insert(0, {'type': 'image', 'source': {'type': 'base64', 'media_type': image_mime, 'data': image_b64}})
     try:
         resp = client.beta.messages.create(
             model=model, max_tokens=4000, system=system or SYSTEM,
-            messages=[{'role': 'user', 'content': text}],
+            messages=[{'role': 'user', 'content': content if (image_b64 and image_mime) else text}],
             output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': schema or SCHEMA}},
             betas=['server-side-fallback-2026-07-01'], fallbacks='default')
     except anthropic.AuthenticationError:
@@ -264,7 +304,7 @@ def _anthropic(key, model, text, test=False, system=None, schema=None):
         raise AIError(W.t('Message bohat lamba tha. Chhote hisson mein likhein.', 'The message was too long. Write it in smaller parts.'))
     body = next((b.text for b in resp.content if getattr(b, 'type', '') == 'text'), '')
     try:
-        return json.loads(body)
+        return _strip_json(body)
     except ValueError:
         raise AIError(W.t('Claude ka jawab parha nahi ja saka.', 'Could not read Claude’s answer.')) from None
 
@@ -300,15 +340,18 @@ def _gemini_call(path, key, body=None, timeout=TIMEOUT):
         raise AIError(W.t('Internet se Gemini tak nahi pohanch saka.', 'Could not reach Gemini over the internet.')) from None
 
 
-def _gemini(key, model, text, test=False, system=None, schema=None):
+def _gemini(key, model, text, test=False, system=None, schema=None, image_b64=None, image_mime=None):
     name = model if model.startswith('models/') else 'models/' + model
+    parts = [{'text': text}]
+    if image_b64 and image_mime:
+        parts.insert(0, {'inlineData': {'mimeType': image_mime, 'data': image_b64}})
     d = _gemini_call(f'/{name}:generateContent', key, {
         'systemInstruction': {'parts': [{'text': (system or SYSTEM) + _keys_note(schema or SCHEMA)}]},
-        'contents': [{'role': 'user', 'parts': [{'text': text}]}],
+        'contents': [{'role': 'user', 'parts': parts}],
         'generationConfig': {'responseMimeType': 'application/json', 'temperature': 0.1, 'maxOutputTokens': 4000}})
     try:
         body = ''.join(p.get('text', '') for p in d['candidates'][0]['content']['parts'])
-        return json.loads(body)
+        return _strip_json(body)
     except (KeyError, IndexError, TypeError, ValueError):
         raise AIError(W.t('Gemini ka jawab parha nahi ja saka.', 'Could not read Gemini’s answer.')) from None
 
@@ -317,6 +360,60 @@ def _gemini_models(key):
     d = _gemini_call('/models?pageSize=200', key, timeout=20)
     return sorted(m['name'][7:] for m in d.get('models') or []
                   if 'generateContent' in (m.get('supportedGenerationMethods') or []) and str(m.get('name', '')).startswith('models/'))
+
+
+def _openai_compat_call(base_url, label, path, key, body=None, extra_headers=None, timeout=TIMEOUT):
+    hdrs = {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', **(extra_headers or {})}
+    req = urllib.request.Request(base_url.rstrip('/') + path,
+                                 data=json.dumps(body).encode() if body is not None else None, headers=hdrs)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read(4 << 20))
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise AIError(W.t(f'{label} ne API key qubool nahi ki. Key check karein.', f'{label} did not accept the API key. Check the key.')) from None
+        if e.code == 404:
+            raise AIError(W.t(f'{label} model nahi mila. “Find models” se chunein.', f'The {label} model was not found. Choose one with “Find models”.')) from None
+        if e.code == 429:
+            raise AIError(W.t(f'{label} abhi masroof hai (limit). Thori der baad koshish karein.', f'{label} is busy right now (limit). Try again in a little while.')) from None
+        raise AIError(W.t(f'{label} ne error diya ({e.code}).', f'{label} gave an error ({e.code}).')) from None
+    except (urllib.error.URLError, OSError, ValueError):
+        raise AIError(W.t(f'Internet se {label} tak nahi pohanch saka.', f'Could not reach {label} over the internet.')) from None
+
+
+def _make_openai_caller(provider):
+    base_url, label, extra = OPENAI_COMPAT[provider]
+    def _call(key, model, text, test=False, system=None, schema=None, image_b64=None, image_mime=None):
+        user_content = text
+        if image_b64 and image_mime:
+            user_content = [
+                {'type': 'text', 'text': text},
+                {'type': 'image_url', 'image_url': {'url': f'data:{image_mime};base64,{image_b64}'}},
+            ]
+        d = _openai_compat_call(base_url, label, '/chat/completions', key, {
+            'model': model,
+            'messages': [
+                {'role': 'system', 'content': (system or SYSTEM) + _keys_note(schema or SCHEMA)},
+                {'role': 'user', 'content': user_content},
+            ],
+            'temperature': 0.1,
+            'max_tokens': 4000,
+            'response_format': {'type': 'json_object'},
+        }, extra_headers=extra)
+        try:
+            body = d['choices'][0]['message']['content']
+            return _strip_json(body)
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise AIError(W.t(f'{label} ka jawab parha nahi ja saka.', f'Could not read {label}’s answer.')) from None
+    return _call
+
+
+def _make_openai_models(provider):
+    base_url, label, extra = OPENAI_COMPAT[provider]
+    def _models(key):
+        d = _openai_compat_call(base_url, label, '/models', key, extra_headers=extra, timeout=20)
+        return sorted({str(m['id']) for m in (d.get('data') or []) if isinstance(m, dict) and m.get('id')})
+    return _models
 
 
 def _server(base_url, model, text, system=None, schema=None):
@@ -330,8 +427,130 @@ def _server(base_url, model, text, system=None, schema=None):
     return d
 
 
-CALL = {'anthropic': _anthropic, 'gemini': _gemini}
-MODELS = {'anthropic': _anthropic_models, 'gemini': _gemini_models}
+CALL = {
+    'anthropic': _anthropic,
+    'gemini': _gemini,
+    'openai': _make_openai_caller('openai'),
+    'openrouter': _make_openai_caller('openrouter'),
+    'groq': _make_openai_caller('groq'),
+}
+MODELS = {
+    'anthropic': _anthropic_models,
+    'gemini': _gemini_models,
+    'openai': _make_openai_models('openai'),
+    'openrouter': _make_openai_models('openrouter'),
+    'groq': _make_openai_models('groq'),
+}
+
+
+BILL_SCHEMA = {
+    'type': 'object',
+    'properties': {
+        'reply': {'type': 'string'},
+        'date': _nullable('string'),
+        'supplier': _nullable('string'),
+        'voucher': _nullable('string'),
+        'items': {
+            'type': 'array',
+            'items': {
+                'type': 'object',
+                'properties': {
+                    'type': {'type': 'string', 'enum': ['purchase', 'labour']},
+                    'item': _nullable('string'),
+                    'quantity': _nullable('number'),
+                    'unit': _nullable('string'),
+                    'rate': _nullable('number'),
+                    'amount': _nullable('number'),
+                    'substage': _nullable('string'),
+                    'who': _nullable('string'),
+                    'date': _nullable('string'),
+                    'words': {'type': 'string'},
+                },
+                'required': ['type', 'item', 'quantity', 'unit', 'rate', 'amount', 'substage', 'who', 'date', 'words'],
+                'additionalProperties': False,
+            },
+        },
+    },
+    'required': ['reply', 'date', 'supplier', 'voucher', 'items'],
+    'additionalProperties': False,
+}
+
+BILL_VISION_SYSTEM = """You read a photo of a printed bill OR a handwritten construction parchi/note for a house owner in Pakistan.
+Extract each separate purchase, water bowser delivery, or labour/pouring line that is clearly readable in the photo.
+Rules:
+- Read only what is visibly written on the photo; never invent prices or items.
+- For Water Bowsers / tankers (bouzer, bozer, bowser, tanker), set item "Water Bowser" and unit "bowser", with quantity as written (standing + refill combined or separate lines as clearest).
+- For material lines (Cement, Steel/Sariya, Bricks/Eent, Rait/Sand, Crush/Bajri, Gera, Binding Wire, Polythene), set type "purchase" and use the matching stock item name when clear.
+- For pouring/labour/machine/diesel/lum-sum work lines, set type "labour", keep the stage in substage when clear, put the brief breakdown inside words.
+- Use YYYY-MM-DD for dates when year/month/day are readable; otherwise null.
+- In reply (1-3 short plain sentences in Roman Urdu or English), summarize the grand total, any partial payment and remaining balance written on the photo, and flag any arithmetic mismatch or unclear date/digit so the owner checks before saving.
+"""
+
+
+def _pos_num(v):
+    if v is None or isinstance(v, bool):
+        return None
+    d = W.dec(v)
+    if d is None or not d.is_finite() or d <= 0 or d > Decimal('1000000000000'):
+        return None
+    return d.normalize()
+
+
+def read_bill_image(cloud, image_bytes, mime, stages, today, caller=None):
+    """Read a printed or handwritten bill/parchi photo with the configured Cloud AI vision model.
+    Returns (intents, reply, provider_label). Raises AIError if Cloud AI is not ready or fails."""
+    use = cloud.ready() if cloud else None
+    if not use:
+        raise AIError(W.t('Cloud AI band hai.', 'Cloud AI is off.'))
+    provider, model = use
+    if not image_bytes or not str(mime or '').startswith('image/'):
+        raise AIError(W.t('Saaf image file chunein.', 'Choose a clear image file.'))
+    b64 = base64.b64encode(image_bytes).decode('ascii')
+    meta = json.dumps({
+        'today': today.isoformat(),
+        'stock_items': [*W.STOCK_ITEMS, 'Water Bowser'],
+        'stages': [sub for _, sub in stages],
+    }, ensure_ascii=False)
+    fn = caller or CALL[provider]
+    rules = cloud.rules() if cloud and hasattr(cloud, 'rules') else ''
+    result = fn(cloud.key(), model, meta, system=_with_rules(BILL_VISION_SYSTEM, rules),
+                schema=BILL_SCHEMA, image_b64=b64, image_mime=mime)
+    if not isinstance(result, dict):
+        raise AIError(W.t('AI ka jawab parha nahi ja saka.', 'Could not read the AI answer.'))
+    bill_date = _date(result.get('date'), today) or today.isoformat()
+    supplier = str(result.get('supplier') or '').strip()[:120] or None
+    voucher = str(result.get('voucher') or '').strip()[:40] or None
+    intents = []
+    for raw in (result.get('items') or [])[:MAX_BILL_ROWS]:
+        if not isinstance(raw, dict):
+            continue
+        kind = 'labour' if raw.get('type') == 'labour' else 'purchase'
+        item_raw = raw.get('item')
+        item = W.norm_item(item_raw) or (str(item_raw).strip()[:60] if item_raw else None)
+        qty = _pos_num(raw.get('quantity'))
+        unit = W.norm_unit(raw.get('unit')) or (str(raw.get('unit')).strip()[:20] if raw.get('unit') else None)
+        rate = _pos_num(raw.get('rate'))
+        amt_d = _pos_num(raw.get('amount'))
+        amount = int(amt_d) if amt_d is not None else None
+        if amount is None and qty is None:
+            continue
+        stage, substage = None, None
+        if raw.get('substage'):
+            pair = W.stage_for(raw['substage'], stages)
+            stage, substage = pair if pair else (None, str(raw['substage']).strip()[:60])
+        intents.append({
+            'type': kind, 'item': item, 'quantity': qty, 'unit': unit, 'left_after': None,
+            'rate': rate, 'amount': amount, 'stage': stage, 'substage': substage,
+            'who': (str(raw.get('who')).strip()[:60] if raw.get('who') else None),
+            'date': _date(raw.get('date'), today) or bill_date,
+            'supplier': supplier, 'voucher': voucher, 'bill': True,
+            'words': str(raw.get('words') or '')[:200],
+        })
+    reply = ' '.join(str(result.get('reply') or '').split())[:500]
+    if not reply:
+        reply = W.t(f'Photo parhi: {len(intents)} lines draft mein — save se pehle check karein.',
+                    f'Photo read: {len(intents)} lines in the draft — check before saving.')
+    return intents, reply, PROVIDERS[provider]
 
 
 class Cloud:
@@ -350,11 +569,19 @@ class Cloud:
             a['cloud'] = cfg
         self._put(fn)
 
+    def rules(self):
+        return str((self._get() or {}).get('rules') or '').strip()[:MAX_RULES_CHARS]
+
+    def set_rules(self, text):
+        cleaned = str(text or '').strip()[:MAX_RULES_CHARS]
+        self._put(lambda a: a.__setitem__('rules', cleaned))
+        return self.status()
+
     def status(self):
         cfg = self._cfg()
         return {'provider': cfg.get('provider'), 'model': cfg.get('model'), 'on': bool(cfg.get('on')),
                 'has_key': bool(cfg.get('key')), 'tested_at': cfg.get('tested_at'), 'providers': PROVIDERS,
-                'default_model': DEFAULT_MODEL}
+                'default_model': DEFAULT_MODEL, 'rules': self.rules()}
 
     def key(self):
         cfg = self._cfg()
@@ -416,16 +643,21 @@ def understand(cloud, server, messages, draft, stages, today, caller=None):
     """(result JSON, via) from the first AI that answers: cloud, then the owner's server. None when neither is set
     up. Raises AIError only when every set-up AI failed (the message says which)."""
     text = request_text(messages, draft, stages, today)
+    rules = cloud.rules() if cloud and hasattr(cloud, 'rules') else ''
+    sys_prompt = _with_rules(SYSTEM, rules) if rules else None
     errors = []
     use = cloud.ready() if cloud else None
     if use:
         try:
-            return (caller or CALL[use[0]])(cloud.key(), use[1], text), PROVIDERS[use[0]]
+            fn = caller or CALL[use[0]]
+            res = fn(cloud.key(), use[1], text, system=sys_prompt) if sys_prompt else fn(cloud.key(), use[1], text)
+            return res, PROVIDERS[use[0]]
         except AIError as e:
             errors.append(str(e))
     if server:
         try:
-            return _server(server[0], server[1], text), W.t('aapka AI server', 'your AI server')
+            res = _server(server[0], server[1], text, system=sys_prompt) if sys_prompt else _server(server[0], server[1], text)
+            return res, W.t('aapka AI server', 'your AI server')
         except AIError as e:
             errors.append(str(e))
     if errors:
