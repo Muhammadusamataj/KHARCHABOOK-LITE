@@ -297,11 +297,12 @@
         <form data-key class="form-grid"><label class="field c3">Provider<select class="input" name="provider">${providers.map(([v, n]) => `<option value="${esc(v)}" ${cloud.provider === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
           <label class="field c3">API key<input class="input" name="key" type="password" autocomplete="off" placeholder="${cloud.has_key ? S('Saved (nayi likhein to badal jayegi)', 'Saved (write a new one to replace it)') : S('Paste karein', 'Paste it here')}"></label>
           <button class="btn c3">${S('Key save karo', 'Save key')}</button></form>
-        ${cloud.has_key ? `<div class="saathi-model"><button type="button" class="btn" data-models>Find models</button>
+        ${cloud.has_key ? `<div class="saathi-model"><button type="button" class="btn${cloud.on ? '' : ' primary'}" data-auto>${S('Latest model auto-connect karo', 'Auto-connect latest model')}</button>${cloud.on ? `<button type="button" class="btn" data-off>${S('Band karo', 'Turn off')}</button>` : ''}<button type="button" class="btn plain" data-forget>${S('Key mita do', 'Delete key')}</button></div>
+          <details style="margin-top:8px"><summary class="faint" style="cursor:pointer;font-size:12.5px">${S('Model khud chunein (optional)', 'Choose model manually (optional)')}</summary>
+          <div class="saathi-model" style="margin-top:6px"><button type="button" class="btn" data-models>Find models</button>
           ${models ? `<select class="input" data-model>${models.map(m => `<option ${m === (cloud.model || cloud.default_model[cloud.provider]) ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`
             : `<input class="input" data-model value="${esc(cloud.model || cloud.default_model[cloud.provider] || '')}" placeholder="model name">`}
-          <button type="button" class="btn primary" data-use>${S('Test karke chalao', 'Test and use')}</button></div>
-          <div class="saathi-model">${cloud.on ? `<button type="button" class="btn" data-off>${S('Band karo', 'Turn off')}</button>` : ''}<button type="button" class="btn plain" data-forget>${S('Key mita do', 'Delete key')}</button></div>` : ''}
+          <button type="button" class="btn primary" data-use>${S('Test karke chalao', 'Test and use')}</button></div></details>` : ''}
         <div class="form-grid" style="margin-top:10px"><label class="field c6">${S('Mera Tareeqa / AI Rules (sirf is PC par)', 'My Rules for AI (this PC only)')}
           <textarea class="input" data-rules rows="3" maxlength="4000" placeholder="${S('Jaise: Non-accountant sada entries; ek date = ek voucher; bowser standing 3500, refill 2000.', 'Example: Simple Excel-style entries; one voucher per date; bowser standing 3500, refill 2000.')}">${esc(cloud.rules || '')}</textarea></label>
           <button type="button" class="btn sm c3" data-save-rules>${S('Rules save karo', 'Save rules')}</button></div>`;
@@ -310,9 +311,11 @@
         const f = new FormData(e.target);
         try {
           cloud = await api('saathi/cloud/key', {method: 'POST', body: JSON.stringify({provider: f.get('provider'), key: f.get('key'), lang: view?.lang})});
-          toast({text: S('Key mehfooz kar li — models load ho rahe hain…', 'Key saved — loading available models…')});
+          toast({text: S('Key mehfooz kar li — latest model connect ho raha hai…', 'Key saved — connecting latest model…')});
           try {
-            const r = await api('saathi/cloud/models', {method: 'POST', body: JSON.stringify({lang: view?.lang})});
+            const r = await api('saathi/cloud/auto', {method: 'POST', body: JSON.stringify({lang: view?.lang})});
+            cloud = r;
+            toast({text: S(`Cloud AI chal gaya: ${r.model}`, `Cloud AI connected: ${r.model}`)});
             paintSettings(r.models);
           } catch (mErr) {
             toast({text: mErr.message, err: true});
@@ -325,6 +328,11 @@
         try { const r = await api(path, {method: 'POST', body: JSON.stringify({...(body || {}), lang: view?.lang})}); done(r); }
         catch (err) { toast({text: err.message, err: true}); }
       };
+      box.querySelector('[data-auto]')?.addEventListener('click', e => {
+        e.target.disabled = true; e.target.textContent = S('Connect ho raha hai…', 'Connecting…');
+        call('saathi/cloud/auto', {}, r => { cloud = r; toast({text: S(`Cloud AI chal gaya: ${r.model}`, `Cloud AI connected: ${r.model}`)}); paintSettings(r.models); })
+          .finally(() => { e.target.disabled = false; });
+      });
       box.querySelector('[data-models]')?.addEventListener('click', () => call('saathi/cloud/models', {}, r => paintSettings(r.models)));
       box.querySelector('[data-use]')?.addEventListener('click', e => {
         e.target.disabled = true; e.target.textContent = S('Test ho raha hai…', 'Testing…');

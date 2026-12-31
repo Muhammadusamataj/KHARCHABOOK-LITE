@@ -22,7 +22,7 @@ import winshell
 from winshell import protect,unprotect,reveal,pick_folder,monitors,window_args,open_text
 
 APP_NAME='Diwan-e-Hisaab'
-VERSION='2.9.11'
+VERSION='2.9.12'
 ROOT=Path(os.environ.get('KHARCHABOOK_HOME',Path.home()/'KharchaBookLite'))
 ROOT.mkdir(parents=True,exist_ok=True)
 DB=ROOT/'kharchabook.sqlite3'
@@ -2074,6 +2074,7 @@ class Handler(BaseHTTPRequestHandler):
       if act=='cloud/key':return self.send(200,SAATHI_CLOUD.set_key(d.get('provider'),d.get('key')))
       if act=='cloud/models':return self.send(200,{'models':SAATHI_CLOUD.models()})
       if act=='cloud/use':return self.send(200,SAATHI_CLOUD.use(d.get('model')))
+      if act=='cloud/auto':return self.send(200,SAATHI_CLOUD.auto_use())
       if act=='cloud/off':return self.send(200,SAATHI_CLOUD.off())
       if act=='cloud/forget':return self.send(200,SAATHI_CLOUD.forget())
       if act=='cloud/rules':return self.send(200,SAATHI_CLOUD.set_rules(d.get('rules')))
