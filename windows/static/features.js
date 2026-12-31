@@ -609,7 +609,8 @@ const size = n => n >= 1073741824 ? gb(n) + ' GB' : Math.max(1, Math.round(n / 1
 SECTION.ai = {
   timer: 0,
   async html(){
-    const d = await api('ai/status'); SECTION.ai.data = d;
+    const [d, cloud] = await Promise.all([api('ai/status'), api('saathi/cloud').catch(() => null)]);
+    SECTION.ai.data = d; SECTION.ai.cloud = cloud;
     const hw = d.hardware, rec = d.recommended, models = d.items.filter(x => x.kind === 'model'), engine = d.items.find(x => x.kind === 'engine');
     const recName = rec === 'basic' ? 'Basic — no download (smart help only)' : (models.find(m => m.id === rec) || {}).name + ' model';
     const busy = d.job.state === 'running';
@@ -627,7 +628,7 @@ SECTION.ai = {
       `${x.model ? esc(x.model) + ' · ' : ''}${size(x.size)} · ${esc(x.license)} · <span data-ai-state="${esc(x.id)}">${esc(stateText(x))}</span>${x.min_ram_gb && hw.ram_total / 1073741824 + 0.5 < x.min_ram_gb ? ` · <span class="ai-warn">needs ${x.min_ram_gb} GB memory</span>` : ''}${x.about ? `<br><span class="faint">${esc(x.about)}</span>` : ''}`,
       `<span class="actions">${action(x)}</span>`);
     const sp = d.speed || {};
-    return SECTION.ai.serverHtml(d, busy) + group('This PC',
+    return SECTION.ai.cloudHtml(cloud, busy) + SECTION.ai.serverHtml(d, busy) + group('This PC',
         srow('Memory', `${gb(hw.ram_total)} GB (${gb(hw.ram_free)} GB free right now)`) +
         srow('Processor', `${hw.threads} threads`) +
         srow('Recommended for this PC', esc(recName))) +
@@ -642,6 +643,46 @@ SECTION.ai = {
       `<div class="ai-status" id="aiStatus" role="status" aria-live="polite">${SECTION.ai.statusHtml(d)}</div>` +
       (sp.model ? group('Speed test', srow(`${esc((models.find(m => m.id === sp.model) || {}).name || sp.model)}: ${esc(String(sp.tps))} words/sec`,
         sp.ok ? 'Fast enough on this PC. This model will be used for AI answers.' : `Too slow on this PC. ${sp.suggest === 'basic' ? 'Keep AI answers off; smart help still works.' : 'Try the ' + esc((models.find(m => m.id === sp.suggest) || {}).name || sp.suggest) + ' model.'}`)) : '');
+  },
+  cloudHtml(cloud, busy){
+    if (!cloud) return '';
+    const A = SECTION.ai;
+    const providers = Object.entries(cloud.providers || {});
+    const selProv = A.cloudDraftProv || cloud.provider || 'gemini';
+    const defModel = (cloud.default_model || {})[selProv] || '';
+    const found = (A.cloudModels && A.cloudModels.length) ? A.cloudModels : [];
+    const curModel = cloud.model || defModel;
+    const status = cloud.on
+      ? `Running: <strong>${esc((cloud.providers || {})[cloud.provider] || cloud.provider)}</strong> · ${esc(cloud.model || '')}`
+      : cloud.has_key
+        ? 'API key saved (protected on this PC). Test a model to turn it on.'
+        : 'Off. Add a Gemini, Claude, ChatGPT, OpenRouter, or Groq key to understand plain words and handwritten parchi photos.';
+    const modelOpts = found.length
+      ? `<select class="input" id="aiCloudModel">${found.map(m => `<option value="${esc(m)}" ${m === curModel ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`
+      : `<input class="input" id="aiCloudModel" value="${esc(curModel)}" placeholder="${esc(defModel || 'model name')}" autocomplete="off">`;
+    return group('Cloud AI (API Key — Gemini, Claude, ChatGPT &amp; more)',
+      `<div class="settings-row col"><p class="hint" style="margin:0 0 8px">${status}</p>
+        <form id="aiCloudKeyForm" class="form-grid" style="width:100%">
+          <label class="field c3">Provider<select class="input" id="aiCloudProv" name="provider">${providers.map(([v, n]) => `<option value="${esc(v)}" ${selProv === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+          <label class="field c3">API key<input class="input" id="aiCloudKey" name="key" type="password" autocomplete="off" placeholder="${cloud.has_key ? 'Saved (paste a new key to replace)' : 'Paste your API key here'}"></label>
+          <div class="field c6" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button type="submit" class="btn sm primary" ${busy ? 'disabled' : ''}>Save key</button>
+            ${cloud.has_key ? `<button type="button" class="btn sm" id="aiCloudFind" ${busy ? 'disabled' : ''}>Find models</button>` : ''}
+            ${cloud.on ? `<button type="button" class="btn sm" id="aiCloudOff" ${busy ? 'disabled' : ''}>Turn off</button>` : ''}
+            ${cloud.has_key ? `<button type="button" class="btn sm plain" id="aiCloudForget" ${busy ? 'disabled' : ''}>Delete key</button>` : ''}
+          </div>
+        </form>
+        ${cloud.has_key ? `<div class="pass-row" style="width:100%;margin-top:8px">${modelOpts}<button type="button" class="btn sm primary" id="aiCloudUse" ${busy ? 'disabled' : ''}>Test and use</button></div>` : ''}
+      </div>`,
+      'Stored securely on this PC with Windows DPAPI (never shared or printed). Sent to the cloud: only the message or bill/parchi photo you choose to send, stage/item names, today’s date, draft lines, and your personal rules below. Never your database or full register.') +
+    group('My Rules for AI (Mera Tareeqa)',
+      `<div class="settings-row col">
+        <div class="field" style="width:100%"><label for="aiOwnerRules">Write how you keep your hisaab (your own words, Roman Urdu or English)</label>
+          <textarea class="input" id="aiOwnerRules" rows="4" maxlength="4000" placeholder="Example: Non-accountant simple Excel-style entries. One voucher number per date. Bowser standing Rs 3,500, refill Rs 2,000. Pouring includes labour + machine + diesel + haleem.">${esc(cloud.rules || '')}</textarea>
+        </div>
+        <div class="actions"><button type="button" class="btn sm primary" id="aiRulesSave">Save rules</button></div>
+      </div>`,
+      'Saved only on this PC. Books Assistant follows these rules whenever it reads your words or a handwritten bill/parchi photo.');
   },
   // The owner's own AI server (Ollama over Tailscale, 2026-12-04). Its address is checked as private on the PC side.
   serverHtml(d, busy){
@@ -704,6 +745,43 @@ SECTION.ai = {
     const A = SECTION.ai, d = A.data;
     const post = async (act, body) => { try { await api('ai/' + act, {method: 'POST', body: JSON.stringify(body || {})}); await render(); A.poll(); } catch(e){ toast({text: e.message, err: true}); } };
     const pick = async title => { try { return (await api('pick-folder', {method:'POST', body: JSON.stringify({title})})).path; } catch(e){ return null; } };
+    const cProv = $('#aiCloudProv'), cForm = $('#aiCloudKeyForm');
+    if (cProv) cProv.onchange = () => { A.cloudDraftProv = cProv.value; A.cloudModels = null; const mi = $('#aiCloudModel'); if (mi && mi.tagName === 'INPUT') mi.value = (A.cloud?.default_model || {})[cProv.value] || ''; };
+    if (cForm) cForm.onsubmit = async e => {
+      e.preventDefault();
+      try {
+        A.cloud = await api('saathi/cloud/key', {method: 'POST', body: JSON.stringify({provider: cProv.value, key: $('#aiCloudKey').value})});
+        A.cloudDraftProv = A.cloud.provider; A.cloudModels = null;
+        toast({text: 'API key saved securely on this PC.'}); await render();
+      } catch(err){ toast({text: err.message, err: true}); }
+    };
+    const cFind = $('#aiCloudFind');
+    if (cFind) cFind.onclick = async () => {
+      cFind.disabled = true; cFind.textContent = 'Finding…';
+      try { const r = await api('saathi/cloud/models', {method: 'POST', body: '{}'}); A.cloudModels = r.models || []; await render(); }
+      catch(err){ toast({text: err.message, err: true}); cFind.disabled = false; cFind.textContent = 'Find models'; }
+    };
+    const cUse = $('#aiCloudUse');
+    if (cUse) cUse.onclick = async () => {
+      cUse.disabled = true; cUse.textContent = 'Testing…';
+      try {
+        A.cloud = await api('saathi/cloud/use', {method: 'POST', body: JSON.stringify({model: $('#aiCloudModel').value.trim()})});
+        toast({text: 'Cloud AI is tested and ready.'}); await render();
+      } catch(err){ toast({text: err.message, err: true}); cUse.disabled = false; cUse.textContent = 'Test and use'; }
+    };
+    const cOff = $('#aiCloudOff');
+    if (cOff) cOff.onclick = async () => { try { A.cloud = await api('saathi/cloud/off', {method: 'POST', body: '{}'}); await render(); } catch(err){ toast({text: err.message, err: true}); } };
+    const cForget = $('#aiCloudForget');
+    if (cForget) cForget.onclick = async () => {
+      if (!confirm('Delete the saved Cloud AI API key from this PC?')) return;
+      try { A.cloud = await api('saathi/cloud/forget', {method: 'POST', body: '{}'}); A.cloudModels = null; A.cloudDraftProv = null; await render(); }
+      catch(err){ toast({text: err.message, err: true}); }
+    };
+    const rSave = $('#aiRulesSave');
+    if (rSave) rSave.onclick = async () => {
+      try { A.cloud = await api('saathi/cloud/rules', {method: 'POST', body: JSON.stringify({rules: $('#aiOwnerRules').value})}); toast({text: 'Rules saved on this PC.'}); }
+      catch(err){ toast({text: err.message, err: true}); }
+    };
     $$('[data-ai-folder]').forEach(b => b.onclick = async () => {
       const mode = b.dataset.aiFolder;
       if (mode === 'suggested') return post('folder', {path: d.suggested_folder, mode: 'new'});

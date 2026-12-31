@@ -6,6 +6,24 @@
 const K = window.KB;
 const {$, $$, esc, I, api, toast, openSheet, closeSheet, go, S, loadLedgers, findLedger, money, nf, fdate, today} = K;
 const n = s => (Math.round(Number(s || 0) * 1000) / 1000).toLocaleString('en-US', {maximumFractionDigits: 3});   // 1.5 dumper stays 1.5
+const fmtRateNum = v => {
+  const num = Number(v);
+  if (!Number.isFinite(num)) return '';
+  return num.toLocaleString('en-US', {maximumFractionDigits: Math.abs(num) >= 10000 ? 0 : 2});
+};
+const fmtRate = r => {
+  const val = r.display_rate || r.average_rate;
+  if (!val) return '—';
+  const unit = r.rate_unit || r.unit || '';
+  const main = `Rs ${fmtRateNum(val)}${unit ? ` / ${esc(unit)}` : ''}`;
+  return r.alt_rate ? `${main}<div class="faint" style="font-size:11px">Rs ${fmtRateNum(r.alt_rate)} / ${esc(r.alt_unit || '')}</div>` : main;
+};
+const fmtQtyCell = r => r.display_qty
+  ? `<b>${n(r.display_qty)}</b> ${esc(r.display_unit)}<div class="faint" style="font-size:11px">${n(r.qty)} ${esc(r.unit)}</div>`
+  : `<b>${n(r.qty)}</b> ${esc(r.unit)}`;
+const fmtQtyChip = r => r.display_qty
+  ? `<b>${n(r.display_qty)}</b> <span translate="no">${esc(r.display_unit)}</span>`
+  : `<b>${n(r.qty)}</b> <span translate="no">${esc(r.unit)}</span>`;
 const q = lid => 'site-stock?ledger=' + encodeURIComponent(lid);
 const post = (lid, act, body) => api('site-stock/' + act + '?ledger=' + encodeURIComponent(lid), {method: 'POST', body: JSON.stringify(body)});
 
@@ -25,8 +43,8 @@ async function viewStock(r){
       <table class="ss-table"><thead><tr><th>Material</th><th class="num">Entries</th><th class="num">Total quantity</th><th class="num">Avg rate</th><th class="num">Total amount</th></tr></thead>
       <tbody>${totals.map((r, i) => `<tr class="ss-row ss-summary-row" data-ss-search="${esc(r.search || r.item)}" tabindex="0">
         <td><b translate="no">${esc(r.item)}</b></td><td class="num">${nf.format(r.entries)}</td>
-        <td class="num" translate="no"><b>${n(r.qty)}</b> ${esc(r.unit)}</td>
-        <td class="num">${r.average_rate ? money(r.average_rate) : '—'}</td>
+        <td class="num" translate="no">${fmtQtyCell(r)}</td>
+        <td class="num" translate="no">${fmtRate(r)}</td>
         <td class="num"><b>${money(r.amount)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td><b>Total</b></td><td class="num"><b>${nf.format(totalEnt)}</b></td><td></td><td></td><td class="num"><b>${money(totalAmt)}</b></td></tr></tfoot></table></section>` : '';
   return `<div class="page-head"><div><h1 class="title">Stock</h1><div class="subtitle">Total bought from your entries, what each work took, and what is left on site.</div></div>
@@ -42,7 +60,7 @@ async function viewStock(r){
         <div class="ss-mat-line"><span>Came</span><b>${n(m.came)}</b></div><div class="ss-mat-line"><span>Used</span><b>${n(m.used)}</b></div>
         ${Number(m.out) ? `<div class="ss-mat-line"><span>Returned / wasted</span><b>${n(m.out)}</b></div>` : ''}
         ${Number(m.count_difference) ? `<div class="ss-mat-line"><span>Site count difference</span><b>${n(m.count_difference)}</b></div>` : ''}
-        ${m.average_rate ? `<div class="ss-mat-line"><span>Average rate</span><b>${money(m.average_rate)}</b></div>` : ''}
+        ${m.average_rate ? `<div class="ss-mat-line"><span>Average rate</span><b translate="no" style="text-align:right">${fmtRate(m)}</b></div>` : ''}
         ${m.total_amount ? `<div class="ss-mat-line"><span>Total spent</span><b>${money(m.total_amount)}</b></div>` : ''}</div>`).join('')
       : '<div class="card"><p class="empty">No material entries yet in this register.</p></div>'}</section>
     <section class="card ss-card"><h2>Each work</h2>
@@ -164,14 +182,14 @@ K.mountRegisterMaterialTotals = async lid => {
   const totalEnt = totals.reduce((a, r) => a + Number(r.entries || 0), 0);
   el.innerHTML = `<details class="card ss-reg-totals"><summary><b>Materials bought</b>
       <span class="ss-reg-chips">${totals.slice(0, 7).map(r =>
-        `<span class="ss-reg-chip"><span translate="no">${esc(r.item)}</span> <b>${n(r.qty)}</b> <span translate="no">${esc(r.unit)}</span></span>`).join('')}</span>
+        `<span class="ss-reg-chip"><span translate="no">${esc(r.item)}</span> ${fmtQtyChip(r)}</span>`).join('')}</span>
       <span class="ss-reg-toggle">Full table ▾</span></summary>
     <p class="hint" style="margin:0 0 8px">Read directly from this register’s entries, regardless of what was used on site. Click any row to filter the entries below.</p>
     <div class="tbl-wrap"><table class="ss-table"><thead><tr><th>Material</th><th class="num">Entries</th><th class="num">Total quantity</th><th class="num">Avg rate</th><th class="num">Total amount</th></tr></thead>
     <tbody>${totals.map(r => `<tr class="ss-row ss-summary-row" data-ss-filter="${esc(r.search || r.item)}" tabindex="0">
       <td><b translate="no">${esc(r.item)}</b></td><td class="num">${nf.format(r.entries)}</td>
-      <td class="num" translate="no"><b>${n(r.qty)}</b> ${esc(r.unit)}</td>
-      <td class="num">${r.average_rate ? money(r.average_rate) : '—'}</td>
+      <td class="num" translate="no">${fmtQtyCell(r)}</td>
+      <td class="num" translate="no">${fmtRate(r)}</td>
       <td class="num"><b>${money(r.amount)}</b></td></tr>`).join('')}</tbody>
     <tfoot><tr><td><b>Total</b></td><td class="num"><b>${nf.format(totalEnt)}</b></td><td></td><td></td><td class="num"><b>${money(totalAmt)}</b></td></tr></tfoot></table></div></details>`;
   $$('[data-ss-filter]', el).forEach(row => {
@@ -198,7 +216,7 @@ K.stockOverview = async host => {
       const m = d.materials.filter(x => Number(x.came) || Number(x.left));
       const bought = d.totals_from_entries || [];
       if (m.length || bought.length) {
-        const boughtLine = bought.length ? `<div class="ss-ov-bought"><span class="faint">Total bought:</span>${bought.slice(0, 8).map(x => `<span class="ss-ov-mat"><span translate="no">${esc(x.item)}</span> <b>${n(x.qty)}</b> <span translate="no">${esc(x.unit)}</span></span>`).join('')}</div>` : '';
+        const boughtLine = bought.length ? `<div class="ss-ov-bought"><span class="faint">Total bought:</span>${bought.slice(0, 8).map(x => `<span class="ss-ov-mat"><span translate="no">${esc(x.item)}</span> ${fmtQtyChip(x)}</span>`).join('')}</div>` : '';
         parts.push(`<div class="ss-ov-plot"><b translate="no">${esc(L.name)}</b><div class="ss-ov-mats">${m.map(x => `<span class="ss-ov-mat"><span translate="no">${esc(x.item)}</span> <b>${n(x.left)}</b> <span translate="no">${esc(x.unit)}</span></span>`).join('')}</div>${boughtLine}<button class="btn plain sm" data-go-stock="${esc(L.id)}">Stock and each work ${I.chevR}</button></div>`);
       }
     } catch (e) { /* the page itself shows the reason */ }
