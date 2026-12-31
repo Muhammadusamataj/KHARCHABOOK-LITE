@@ -69,11 +69,10 @@ class TestRelease2911(unittest.TestCase):
         self.assertEqual(len(ranked), 4)
         self.assertEqual(ranked[-1], 'text-embedding-004')
         features = (WIN / 'static' / 'features.js').read_text(encoding='utf-8')
-        self.assertIn('autoLoadModels', features)
         self.assertIn('A.cloudErr', features)
         self.assertIn('A.cloudMsg', features)
         saathi_js = (WIN / 'static' / 'saathi.js').read_text(encoding='utf-8')
-        self.assertIn("api('saathi/cloud/models'", saathi_js)
+        self.assertIn("saathi/cloud/", saathi_js)
 
 
 if __name__ == '__main__':

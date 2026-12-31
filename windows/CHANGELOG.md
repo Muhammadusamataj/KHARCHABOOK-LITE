@@ -1,3 +1,9 @@
+## 2.9.12 (sequence 88) - Fix Voucher Sequence refresh error & 1-click Cloud AI auto-connect
+
+- **Fixed Voucher Sequence error after saving**: `refreshView` is now exported on `K` (`windows/static/app.js`) and awaited safely in `windows/static/missing_vouchers.js`, eliminating the `K.refreshView is not a function` error toast and refreshing the register immediately after applying voucher numbers.
+- **Cloud AI 1-click auto-connect latest model**: saving an API key (or clicking **Auto-connect latest model**) now automatically ranks available models by latest stable version (preferring e.g. latest stable Gemini Flash/Pro over preview/embedding/TTS models), tests up to the top 3 candidates, and turns Cloud AI ON automatically. Manual model selection is now neatly tucked inside an optional collapsed **Choose model manually (optional)** section in both Settings → AI assistant and Books Assistant.
+- Android stays 1.1.4 (carried byte-for-byte). No change to the data format (14).
+
 ## 2.9.11 (sequence 87) - Instant Show Amounts fix & customizable top floating Quick Pill
 
 - **Instant `Show amounts` fix**: entering the right PIN now immediately disconnects the masking observer, removes `kb-hide-amounts`, closes the PIN modal, and redraws the screen in-place without relying on a full browser reload. Pressing `F5` / `Ctrl+R` or background status polling also syncs `privacy/status` so stale masking never stays stuck.

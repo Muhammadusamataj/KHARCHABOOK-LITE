@@ -3243,7 +3243,7 @@ async function toggleDensity(){
 }
 Object.assign(K, {saveWithDuplicateReview, parseQty, qtyUnitFmt, searchMatcher, visibleRows, paintTable, itemById, signed, exportFiltered, setLastDate, defaultDate, $, $$, esc, I, money, nf, fdate, fdateShort, api, upload, toast, openSheet, closeSheet, openMenu, closeMenu, go, route, S, loadLedgers, findLedger,
   emptyState, render, download, store, setTheme, themePref, getMeta, invalidate, attachAC, suggestionsFor, parseAmount, parseRate, today, qtyFmt, defaultLedgerId,
-  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, setLanguage, toggleDensity, paintTopPill, toggleSidebar, getPillPrefs, PILL_CATALOG, tool: {openExpense, openRegister, openSupplierHistory, openNeedsAttention, openPlotBudget, openHeadBudgets, openContractorAgreements, exportXlsx, exportPdf}, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
+  MOD, ago, reveal, guessCategory, refreshStatus, refreshView, boot, openRegister, openExpense, setLanguage, toggleDensity, paintTopPill, toggleSidebar, getPillPrefs, PILL_CATALOG, tool: {openExpense, openRegister, openSupplierHistory, openNeedsAttention, openPlotBudget, openHeadBudgets, openContractorAgreements, exportXlsx, exportPdf}, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
 applyTheme(themePref());
 document.addEventListener('DOMContentLoaded', boot);
 })();

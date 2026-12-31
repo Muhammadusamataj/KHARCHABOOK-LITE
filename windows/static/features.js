@@ -695,10 +695,10 @@ SECTION.ai = {
     const found = (A.cloudModels && A.cloudModels.length) ? A.cloudModels : [];
     const curModel = cloud.model || defModel;
     const status = cloud.on
-      ? `✓ Running: <strong>${esc((cloud.providers || {})[cloud.provider] || cloud.provider)}</strong> · ${esc(cloud.model || '')}`
+      ? `✓ Connected: <strong>${esc((cloud.providers || {})[cloud.provider] || cloud.provider)}</strong> · <strong>${esc(cloud.model || '')}</strong> (auto-ready)`
       : cloud.has_key
-        ? `✓ Key saved for <strong>${esc((cloud.providers || {})[cloud.provider] || cloud.provider)}</strong> (protected on this PC). ${found.length ? 'Pick a model below and click Test and use.' : 'Loading available models…'}`
-        : 'Off. Add a Gemini, Claude, ChatGPT, OpenRouter, or Groq key to understand plain words and handwritten parchi photos.';
+        ? `✓ Key saved for <strong>${esc((cloud.providers || {})[cloud.provider] || cloud.provider)}</strong> (protected on this PC). Click <strong>Auto-connect latest model</strong> to activate.`
+        : 'Off. Paste a Gemini, Claude, ChatGPT, OpenRouter, or Groq key — the latest model will connect automatically.';
     const noteHtml = (A.cloudErr ? `<p class="hint" style="color:var(--danger);margin:6px 0 0" role="alert">${esc(A.cloudErr)}</p>` : '')
       + (A.cloudMsg && !A.cloudErr ? `<p class="hint" style="color:var(--success);margin:6px 0 0" role="status">${esc(A.cloudMsg)}</p>` : '');
     const modelOpts = found.length
@@ -711,12 +711,13 @@ SECTION.ai = {
           <label class="field c3">API key<input class="input" id="aiCloudKey" name="key" type="password" autocomplete="off" placeholder="${cloud.has_key ? 'Saved (paste a new key to replace)' : 'Paste your API key here'}"></label>
           <div class="field c6" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <button type="submit" class="btn sm primary" id="aiCloudSaveBtn" ${busy ? 'disabled' : ''}>Save key</button>
-            ${cloud.has_key ? `<button type="button" class="btn sm" id="aiCloudFind" ${busy ? 'disabled' : ''}>Find models</button>` : ''}
+            ${cloud.has_key ? `<button type="button" class="btn sm${cloud.on ? '' : ' primary'}" id="aiCloudAuto" ${busy ? 'disabled' : ''}>Auto-connect latest model</button>` : ''}
             ${cloud.on ? `<button type="button" class="btn sm" id="aiCloudOff" ${busy ? 'disabled' : ''}>Turn off</button>` : ''}
             ${cloud.has_key ? `<button type="button" class="btn sm plain" id="aiCloudForget" ${busy ? 'disabled' : ''}>Delete key</button>` : ''}
           </div>
         </form>
-        ${cloud.has_key ? `<div class="pass-row" style="width:100%;margin-top:8px">${modelOpts}<button type="button" class="btn sm primary" id="aiCloudUse" ${busy ? 'disabled' : ''}>Test and use</button></div>` : ''}
+        ${cloud.has_key ? `<details class="ai-manual-models" style="width:100%;margin-top:8px"><summary class="faint" style="cursor:pointer;font-size:12.5px">Choose model manually (optional${found.length ? ` · ${found.length} available` : ''})</summary>
+          <div class="pass-row" style="width:100%;margin-top:8px">${modelOpts}<button type="button" class="btn sm" id="aiCloudFind" ${busy ? 'disabled' : ''}>Find models</button><button type="button" class="btn sm primary" id="aiCloudUse" ${busy ? 'disabled' : ''}>Test and use</button></div></details>` : ''}
         ${noteHtml}
       </div>`,
       'Stored securely on this PC with Windows DPAPI (never shared or printed). Sent to the cloud: only the message or bill/parchi photo you choose to send, stage/item names, today’s date, draft lines, and your personal rules below. Never your database or full register.') +
@@ -792,45 +793,48 @@ SECTION.ai = {
     const pick = async title => { try { return (await api('pick-folder', {method:'POST', body: JSON.stringify({title})})).path; } catch(e){ return null; } };
     const cProv = $('#aiCloudProv'), cForm = $('#aiCloudKeyForm');
     if (cProv) cProv.onchange = () => { A.cloudDraftProv = cProv.value; A.cloudModels = null; A.cloudErr = ''; A.cloudMsg = ''; const mi = $('#aiCloudModel'); if (mi && mi.tagName === 'INPUT') mi.value = (A.cloud?.default_model || {})[cProv.value] || ''; };
-    const autoLoadModels = async (silent) => {
+    const runAuto = async () => {
       try {
-        const r = await api('saathi/cloud/models', {method: 'POST', body: '{}'});
-        A.cloudModels = r.models || [];
-        A.cloudErr = '';
-        A.cloudMsg = A.cloudModels.length ? `✓ Key saved — ${A.cloudModels.length} available models loaded. Click Test and use.` : 'Key saved, but no models were returned.';
-        if (!silent || $('#aiCloudKeyForm')) await render();
+        const r = await api('saathi/cloud/auto', {method: 'POST', body: '{}'});
+        A.cloud = r; A.cloudModels = r.models || []; A.cloudErr = '';
+        A.cloudMsg = `✓ Connected automatically to latest model: ${r.model}`;
+        toast({text: `Connected to ${r.model}`});
+        await render();
       } catch(err){
         A.cloudMsg = '';
-        A.cloudErr = 'Key saved, but could not fetch models: ' + err.message;
-        if (!silent || $('#aiCloudKeyForm')) await render();
+        A.cloudErr = 'Could not auto-connect: ' + err.message;
+        try { const m = await api('saathi/cloud/models', {method: 'POST', body: '{}'}); A.cloudModels = m.models || []; } catch(e2){}
+        toast({text: err.message, err: true});
+        await render();
       }
     };
-    if (A.cloud?.has_key && !A.cloudModels && !A.cloudAutoTried){
-      A.cloudAutoTried = true;
-      autoLoadModels(true);
-    }
     if (cForm) cForm.onsubmit = async e => {
       e.preventDefault();
       const btn = $('#aiCloudSaveBtn');
-      if (btn){ btn.disabled = true; btn.textContent = 'Saving & finding models…'; }
+      if (btn){ btn.disabled = true; btn.textContent = 'Saving & connecting latest model…'; }
       A.cloudErr = ''; A.cloudMsg = '';
       try {
         A.cloud = await api('saathi/cloud/key', {method: 'POST', body: JSON.stringify({provider: cProv.value, key: $('#aiCloudKey').value})});
-        A.cloudDraftProv = A.cloud.provider; A.cloudModels = null; A.cloudAutoTried = true;
-        A.cloudMsg = 'API key saved. Loading available models…';
-        toast({text: 'API key saved securely on this PC.'});
-        await autoLoadModels(false);
+        A.cloudDraftProv = A.cloud.provider; A.cloudModels = null;
+        await runAuto();
       } catch(err){
         A.cloudErr = err.message;
         if (btn){ btn.disabled = false; btn.textContent = 'Save key'; }
         toast({text: err.message, err: true});
       }
     };
+    const cAuto = $('#aiCloudAuto');
+    if (cAuto) cAuto.onclick = async () => {
+      cAuto.disabled = true; cAuto.textContent = 'Connecting latest model…';
+      A.cloudErr = ''; A.cloudMsg = '';
+      await runAuto();
+    };
     const cFind = $('#aiCloudFind');
     if (cFind) cFind.onclick = async () => {
       cFind.disabled = true; cFind.textContent = 'Finding…';
       A.cloudErr = ''; A.cloudMsg = '';
-      await autoLoadModels(false);
+      try { const r = await api('saathi/cloud/models', {method: 'POST', body: '{}'}); A.cloudModels = r.models || []; A.cloudMsg = `${A.cloudModels.length} available models loaded.`; await render(); }
+      catch(err){ A.cloudErr = err.message; toast({text: err.message, err: true}); await render(); }
     };
     const cUse = $('#aiCloudUse');
     if (cUse) cUse.onclick = async () => {
@@ -847,7 +851,7 @@ SECTION.ai = {
     const cForget = $('#aiCloudForget');
     if (cForget) cForget.onclick = async () => {
       if (!confirm('Delete the saved Cloud AI API key from this PC?')) return;
-      try { A.cloud = await api('saathi/cloud/forget', {method: 'POST', body: '{}'}); A.cloudModels = null; A.cloudDraftProv = null; A.cloudAutoTried = false; A.cloudMsg = ''; A.cloudErr = ''; await render(); }
+      try { A.cloud = await api('saathi/cloud/forget', {method: 'POST', body: '{}'}); A.cloudModels = null; A.cloudDraftProv = null; A.cloudMsg = ''; A.cloudErr = ''; await render(); }
       catch(err){ toast({text: err.message, err: true}); }
     };
     const rSave = $('#aiRulesSave');

@@ -328,24 +328,48 @@ def _err_detail(http_err):
         return ''
 
 
+_NON_CHAT_RE = re.compile(r'(embedding|imagen|veo|tts|whisper|audio|realtime|transcribe|moderation|aqa|robotics|computer-use|learnlm|bisheng|gemma|dall-e)', re.I)
+_PREVIEW_RE = re.compile(r'(preview|exp|experimental|beta|alpha|latest|thinking|lite)', re.I)
+_VER_RE = re.compile(r'(\d+)(?:\.(\d+))?')
+
+
 def _sort_models(provider, names):
-    """Put the provider's recommended/current chat models at the top of the list."""
+    """Rank the newest stable general-purpose chat models first for automatic selection."""
     unique = sorted({str(n) for n in (names or []) if n})
     default = DEFAULT_MODEL.get(provider) or ''
+
     def rank(m):
         low = m.casefold()
-        if m == default:
-            return (0, low)
+        if _NON_CHAT_RE.search(low):
+            return (9, 0, 0, 9, low)
+        is_preview = 1 if _PREVIEW_RE.search(low) else 0
         if provider == 'gemini':
-            if 'gemini-2.5-flash' in low: return (1, low)
-            if 'gemini-2.5-pro' in low: return (2, low)
-            if 'gemini-2.5' in low: return (3, low)
-            if 'gemini-2.0-flash' in low: return (4, low)
-            if 'gemini-1.5-flash' in low: return (5, low)
-            if 'gemini-1.5-pro' in low: return (6, low)
-            if 'embedding' in low or 'imagen' in low or 'tts' in low or 'veo' in low: return (9, low)
-            return (7, low)
-        return (1, low)
+            if not low.startswith('gemini-'):
+                return (6, is_preview, 0, 9, low)
+            mv = _VER_RE.search(low)
+            maj, min_ = (int(mv.group(1)), int(mv.group(2) or 0)) if mv else (0, 0)
+            tier = 0 if 'flash' in low else (1 if 'pro' in low else 2)
+            # Prefer latest stable Gemini Flash/Pro (e.g. 3.x / 2.5 / 2.0), never preview over stable
+            return (0 if not is_preview else 2, -maj, -min_, tier, 0 if m == default else 1, low)
+        if provider == 'anthropic':
+            if not low.startswith('claude-'):
+                return (6, is_preview, 0, 9, low)
+            mv = _VER_RE.search(low)
+            maj, min_ = (int(mv.group(1)), int(mv.group(2) or 0)) if mv else (0, 0)
+            tier = 0 if 'sonnet' in low else (1 if 'opus' in low else 2)
+            return (0 if not is_preview else 2, -maj, -min_, tier, 0 if m == default else 1, low)
+        if provider in ('openai', 'openrouter'):
+            if m == default:
+                return (0, 0, 0, 0, 0, low)
+            if any(k in low for k in ('gpt-5', 'gpt-4.1', 'gpt-4o', 'gemini-2.5', 'gemini-3', 'claude-')):
+                mv = _VER_RE.search(low)
+                maj, min_ = (int(mv.group(1)), int(mv.group(2) or 0)) if mv else (0, 0)
+                return (1 if not is_preview else 2, -maj, -min_, 0 if ('flash' in low or 'mini' in low or 'sonnet' in low) else 1, low)
+            return (4, is_preview, 0, 0, low)
+        if m == default:
+            return (0, 0, 0, 0, low)
+        return (1 if not is_preview else 2, 0, 0, 0, low)
+
     return sorted(unique, key=rank)
 
 
@@ -669,6 +693,21 @@ class Cloud:
                    seconds=round(time.time() - t0, 1))
         self.log(f'saathi cloud: {cfg["provider"]} {model} tested in {time.time() - t0:.1f}s')
         return self.status()
+
+    def auto_use(self, models_fn=None, use_fn=None):
+        """Automatically pick the latest ranked available model, test it (trying up to 3), and turn Cloud AI ON."""
+        models = (models_fn or self.models)()
+        if not models:
+            raise AIError(W.t('Is API key ke liye koi model nahi mila.', 'No models were found for this API key.'))
+        use_call = use_fn or self.use
+        last_err = None
+        for candidate in models[:3]:
+            try:
+                st = use_call(candidate)
+                return {**st, 'models': models, 'auto_model': candidate}
+            except AIError as e:
+                last_err = e
+        raise last_err or AIError(W.t('Koi model connect nahi ho saka.', 'Could not connect to an available model.'))
 
     def off(self):
         self._save(on=False)
