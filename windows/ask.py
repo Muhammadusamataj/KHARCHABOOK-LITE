@@ -34,11 +34,13 @@ PERIOD_WORDS = {'aaj', 'today', 'kal', 'yesterday', 'is', 'this', 'current', 'pi
                 'mahine', 'mahina', 'month', 'saal', 'year', 'se', 'from', 'to', 'till', 'until', 'tak'}
 # Same item, different spellings people actually type. Matching is substring-based like the register search.
 SYNONYMS = [{'steel', 'sariya', 'sarya', 'saria', 'sarria'}, {'cement', 'siment'}, {'brick', 'eent', 'eenten'},
-            {'labour', 'labor', 'mazdoor', 'mazdori', 'mazduri'}, {'electric', 'bijli'}, {'water', 'pani'}]
+            {'labour', 'labor', 'mazdoor', 'mazdori', 'mazduri'}, {'electric', 'bijli'}, {'water', 'pani'},
+            {'bowser', 'bouzer', 'bozer', 'tanker'}]
 UNITS = ('bags', 'bag', 'boriyan', 'bori', 'kgs', 'kg', 'tons', 'ton', 'tonnes', 'tonne', 'cft', 'sft', 'rft', 'ft', 'feet', 'pcs', 'pc',
          'pieces', 'piece', 'nag', 'trolleys', 'trolley', 'trolly', 'trucks', 'truck', 'dumpers', 'dumper', 'loads', 'load', 'ltrs', 'ltr',
          'litres', 'litre', 'liters', 'liter', 'bundles', 'bundle', 'rolls', 'roll', 'coils', 'coil', 'boxes', 'box', 'dozen', 'packets',
-         'packet', 'meters', 'meter', 'metres', 'metre', 'gaz', 'maunds', 'maund', 'mann', 'days', 'day', 'din')
+         'packet', 'meters', 'meter', 'metres', 'metre', 'gaz', 'maunds', 'maund', 'mann', 'days', 'day', 'din',
+         'bowsers', 'bowser', 'bouzers', 'bouzer', 'bozers', 'bozer', 'tankers', 'tanker', 'bricks', 'brick', 'eent')
 _QTY = re.compile(r'(\d[\d,]*(?:\.\d+)?)\s*(' + '|'.join(UNITS) + r')\b', re.I)
 _AT = re.compile(r'@\s*(?:rs\.?\s*)?(\d[\d,]*(?:\.\d+)?)', re.I)
 _ISO_DAY = re.compile(r'(?<![\d/.\-])(20\d{2})-(\d{1,2})-(\d{1,2})(?![\d/\-]|\.\d)')
@@ -59,9 +61,11 @@ def _num(s):
 
 def unit_name(u):
     u = str(u or '').strip().lower()
-    for long, short in (('tonnes', 'ton'), ('tonne', 'ton'), ('tons', 'ton'), ('boriyan', 'bori'), ('kgs', 'kg'), ('trolly', 'trolley'),
+    for long, short in (('tonnes', 'ton'), ('tonne', 'ton'), ('tons', 'ton'), ('boriyan', 'bag'), ('bori', 'bag'), ('bags', 'bag'), ('kgs', 'kg'), ('trolly', 'trolley'),
                         ('litres', 'litre'), ('liters', 'litre'), ('liter', 'litre'), ('ltrs', 'litre'), ('ltr', 'litre'),
-                        ('metres', 'meter'), ('metre', 'meter'), ('pieces', 'pc'), ('piece', 'pc'), ('pcs', 'pc'), ('maunds', 'maund')):
+                        ('metres', 'meter'), ('metre', 'meter'), ('pieces', 'pc'), ('piece', 'pc'), ('pcs', 'pc'), ('maunds', 'maund'),
+                        ('bowsers', 'bowser'), ('bouzers', 'bowser'), ('bouzer', 'bowser'), ('bozers', 'bowser'), ('bozer', 'bowser'),
+                        ('tankers', 'bowser'), ('tanker', 'bowser'), ('bricks', 'brick'), ('eent', 'brick')):
         if u == long:
             return short
     if len(u) > 3 and u.endswith('s') and u[:-1] in UNITS:
@@ -69,16 +73,39 @@ def unit_name(u):
     return u
 
 
+def _infer_unit(text):
+    low = ' ' + str(text or '').lower() + ' '
+    if re.search(r'\b(bouzer|bowser|bozer|tanker)s?\b', low):
+        return 'bowser'
+    if re.search(r'\b(bricks?|eent|eint)\b', low):
+        return 'brick'
+    if re.search(r'\b(cement|siment|semint)\b', low):
+        return 'bag'
+    if re.search(r'\b(rait|sand|crush|bajri|gravel|gera|gaira)\b', low):
+        return 'dumper'
+    if re.search(r'\b(steel|sariya|saria|sarya|rebar|binding wire|wire|taar)\b', low):
+        return 'kg'
+    return ''
+
+
 def quantity(row):
     """(qty, unit) from the quantity field, else from the description ("GERA 3 DUMPER"); (None, '') if unknown."""
     q, u = row.get('qty'), (row.get('unit') or '').strip()
-    if u or (q not in (None, '') and float(q) != 1):
+    if u:
         return float(q or 1), unit_name(u)
-    m = _QTY.search(row.get('description') or '')
+    desc = row.get('description') or ''
+    m = _QTY.search(desc)
     if m:
+        if q not in (None, '') and float(q) > 1:
+            return float(q), unit_name(m.group(2))
         v = _num(m.group(1))
         if v:
             return v, unit_name(m.group(2))
+    if q not in (None, '') and float(q) > 1:
+        inferred = _infer_unit(f"{desc} {row.get('subcategory') or ''}")
+        return float(q), inferred
+    if re.search(r'\b(bouzer|bowser|bozer|tanker)s?\b', desc, re.I):
+        return float(q or 1) if q not in (None, '') and float(q) > 0 else 1.0, 'bowser'
     return None, ''
 
 

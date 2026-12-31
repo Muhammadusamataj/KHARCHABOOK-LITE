@@ -39,6 +39,13 @@ UNIT_WORDS = {'bag': 'bag', 'bags': 'bag', 'bori': 'bag', 'boriyan': 'bag', 'dum
               'trolley': 'trolley', 'truck': 'truck', 'trucks': 'truck'}
 PENDING = re.compile(r'\b(pending|booked|booking|advance|not received|baqi hai|aana hai)\b', re.I)
 QTY_UNIT = re.compile(r'(\d+(?:\.\d+)?)\s*(bags?|bori(?:yan)?|dumpers?|dumpar|tons?|tonne|kgs?|bricks?|trolley|trucks?)\b', re.I)
+WATER_BOWSER_RE = re.compile(r'\b(bouzer|bowser|bozer|water\s*tanker|tanker)s?\b', re.I)
+BOWSER_QTY_RE = re.compile(r'(\d+(?:\.\d+)?)\s*(?:water\s*)?(?:bouzer|bowser|bozer|tanker)s?\b', re.I)
+MATERIAL_SEARCH = {
+    'Bricks': 'brick', 'Cement': 'cement', 'Steel': 'steel', 'Rait': 'rait',
+    'Crush': 'crush', 'Gera': 'gera', 'Binding Wire': 'binding wire', 'Polythene': 'polythene',
+    'Water Bowser': 'bouzer, bowser, bozer, tanker',
+}
 
 
 def _d(x):
@@ -199,8 +206,9 @@ def state(c, lid):
     confirm = book.get('confirm', {})
     formal = _formal(c, lid)
     by_entry, f_came, f_used, f_out, f_counts, f_labour = formal
+    entries = _entries(c, lid)
     came, check = [], []
-    for e in _entries(c, lid):
+    for e in entries:
         got = read_entry(e)
         fixed = confirm.get(e['id'])
         if fixed is not None:
@@ -268,7 +276,7 @@ def state(c, lid):
             elif kind == 'count': g['count_diff'] += q - left; left = q
         rate = (g['cost'] / g['priced_qty']) if g['priced_qty'] else None
         materials.append({'item': g['item'], 'unit': g['unit'], 'came': _fmt(g['came']), 'used': _fmt(g['used']), 'out': _fmt(g['out']),
-                          'count_difference': _fmt(g['count_diff']), 'left': _fmt(left),
+                          'count_difference': _fmt(g['count_diff']), 'left': _fmt(left), 'total_amount': int(g['cost']),
                           'average_rate': None if rate is None else _fmt(rate.quantize(Decimal('0.01')))})
     materials.sort(key=lambda m: m['item'].casefold())
     rates = {(m['item'].casefold(), m['unit'].casefold()): _d(m['average_rate']) for m in materials if m['average_rate']}
@@ -299,7 +307,9 @@ def state(c, lid):
                           'material_cost': int(mcost), 'labour': w['labour'], 'total': int(mcost) + w['labour'], 'unpriced': unpriced})
     work_rows.sort(key=lambda w: (w['last'] or ''), reverse=True)
     known_works = sorted({w['work'] for w in work_rows} | {s for subs in _stages().values() for s in subs}, key=str.casefold)
-    return {'ledger': {'id': L['id'], 'name': L['name']}, 'materials': materials, 'works': work_rows,
+    totals_from_entries = _totals_from_entries(entries, came)
+    return {'ledger': {'id': L['id'], 'name': L['name']}, 'materials': materials, 'totals_from_entries': totals_from_entries,
+            'works': work_rows,
             'uses': [{**u, 'lines': [{**l, 'qty': _fmt(l['qty'])} for l in u['lines']]} for u in uses],
             'counts': [{**k, 'qty': _fmt(k['qty'])} for k in counts], 'check': check, 'not_counted': not_counted,
             'uses_off': [{**u, 'lines': [{**l, 'qty': _fmt(l['qty'])} for l in u['lines']]} for u in off],
@@ -343,6 +353,47 @@ def _date(v):
         return datetime.date.fromisoformat(str(v)).isoformat()
     except Exception:
         raise store.Invalid('Enter a valid date.')
+
+
+def _totals_from_entries(entries, came):
+    """Total quantity and rupees bought per item directly from register entries (independent of site use).
+    Includes Water Bowsers even though they are not leftover physical site stock."""
+    groups = {}
+    def add_row(item, unit, qty, amount, eid):
+        key = (item.casefold(), unit.casefold())
+        g = groups.setdefault(key, {'item': item, 'unit': unit, 'qty': Decimal(0), 'amount': Decimal(0),
+                                    'entries': set(), 'priced_qty': Decimal(0)})
+        q = _d(qty)
+        g['qty'] += q
+        amt = _d(amount or 0)
+        g['amount'] += amt
+        if amt > 0 and q > 0:
+            g['priced_qty'] += q
+        if eid:
+            g['entries'].add(eid)
+    for r in came:
+        if r.get('expense_id'):
+            add_row(r['item'], r['unit'], r['qty'], r.get('amount') or 0, r['expense_id'])
+    for e in entries:
+        if e.get('direction') == 'adjustment':
+            continue
+        desc = e.get('description') or ''
+        if not WATER_BOWSER_RE.search(desc):
+            continue
+        qty = _d(e.get('qty') or 0)
+        if qty <= 1:
+            m = BOWSER_QTY_RE.search(desc)
+            qty = _d(m.group(1)) if m else (qty if qty > 0 else Decimal(1))
+        add_row('Water Bowser', 'bowser', qty, e.get('amount') or 0, e['id'])
+    out = []
+    for g in groups.values():
+        rate = (g['amount'] / g['priced_qty']) if g['priced_qty'] else None
+        out.append({'item': g['item'], 'unit': g['unit'], 'qty': _fmt(g['qty']),
+                    'entries': len(g['entries']), 'amount': int(g['amount']),
+                    'average_rate': None if rate is None else _fmt(rate.quantize(Decimal('0.01'))),
+                    'search': MATERIAL_SEARCH.get(g['item'], g['item'].casefold())})
+    out.sort(key=lambda r: (-r['amount'], r['item'].casefold()))
+    return out
 
 
 def save_use(c, lid, data, source='desktop'):

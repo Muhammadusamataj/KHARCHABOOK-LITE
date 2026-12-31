@@ -579,6 +579,7 @@ async function viewLedger(r){
   <div class="qp-register-stat-group"><div class="card strip qp-register-strip" id="strip"></div>
 
   </div>
+  ${plot && !K.info.remote ? '<div id="regMatTotals"></div>' : ''}
   <section class="card qp-entries-workspace">
     <div class="qp-entries-heading"><h2>Entries</h2></div>
     <div class="toolbar qp-register-filters">
@@ -613,6 +614,7 @@ async function viewLedger(r){
 viewLedger.after = () => {
   if (!S.led) return;
   paintStrip(); paintTable();
+  if (S.led.type === 'plot' && K.mountRegisterMaterialTotals) K.mountRegisterMaterialTotals(S.led.id);
   const upd = () => {
     const f = S.filters;
     Object.assign(f, {q: $('#q').value, from: $('#from').value, to: $('#to').value, added: $('#added').value, direction: $('#entryType').value, sort: $('#entrySort').value});
@@ -917,6 +919,49 @@ function statusPill(x){
   if (x.unpaid && !x.pay) return '<span class="pill warn" title="Amount not yet paid to supplier">Unpaid</span>';
   return '<span class="pill ok">Paid</span>';
 }
+function filteredQtySummary(rows){
+  const normUnit = u => {
+    const k = String(u || '').trim().toLowerCase();
+    if (/^(bags?|bori|boriyan)$/.test(k)) return 'bag';
+    if (/^(tons?|tonnes?)$/.test(k)) return 'ton';
+    if (/^kgs?$/.test(k)) return 'kg';
+    if (/^(dumpers?|dumpar)$/.test(k)) return 'dumper';
+    if (/^(bouzers?|bowsers?|bozers?|tankers?)$/.test(k)) return 'bowser';
+    if (/^(bricks?|eent|eint)$/.test(k)) return 'brick';
+    if (/^(trolleys?|trolly)$/.test(k)) return 'trolley';
+    if (/^trucks?$/.test(k)) return 'truck';
+    if (/^(pcs?|pieces?)$/.test(k)) return 'pc';
+    if (/^rolls?$/.test(k)) return 'roll';
+    if (/^box(es)?$/.test(k)) return 'box';
+    return k;
+  };
+  const inferUnit = text => {
+    const s = ' ' + String(text || '').toLowerCase() + ' ';
+    if (/\b(bouzer|bowser|bozer|tanker)s?\b/.test(s)) return 'bowser';
+    if (/\b(bricks?|eent|eint)\b/.test(s)) return 'brick';
+    if (/\b(cement|siment|semint)\b/.test(s)) return 'bag';
+    if (/\b(rait|sand|crush|bajri|gravel|gera|gaira)\b/.test(s)) return 'dumper';
+    if (/\b(steel|sariya|saria|sarya|rebar|binding wire|wire|taar)\b/.test(s)) return 'kg';
+    return '';
+  };
+  const descQtyRe = /(\d+(?:\.\d+)?)\s*(bags?|boriyan|bori|dumpers?|dumpar|tons?|tonne|kgs?|bricks?|eent|trolleys?|trolly|trucks?|bouzers?|bowsers?|bozers?|tankers?)\b/i;
+  const totals = new Map();
+  for (const x of rows){
+    if (x.direction === 'adjustment') continue;
+    let q = Number(x.qty || 0), u = normUnit(x.unit);
+    const desc = `${x.description || ''} ${x.subcategory || ''}`;
+    if (!u){
+      const m = descQtyRe.exec(x.description || '');
+      if (m){ u = normUnit(m[2]); if (!(q > 1)) q = Number(m[1]); }
+      else if (q > 1){ u = inferUnit(desc); }
+      else if (/\b(bouzer|bowser|bozer|tanker)s?\b/i.test(x.description || '')){ u = 'bowser'; q = q > 0 ? q : 1; }
+    }
+    if (u && q > 0) totals.set(u, (totals.get(u) || 0) + q);
+  }
+  if (!totals.size) return '';
+  return [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([u, v]) => `${(Math.round(v * 1000) / 1000).toLocaleString('en-US', {maximumFractionDigits: 3})} ${u}`).join(' + ');
+}
 function paintTable(){
   const l = S.led, plot = l.type === 'plot', all = visibleRows(), f = S.filters;
   const filtered = !!(f.q || f.from || f.to || f.added || f.direction);
@@ -943,13 +988,15 @@ function paintTable(){
     </tr>`).join('')
     : `<tr><td colspan="${cols}">${filtered ? emptyState(I.search, 'No matching entries', 'Check the expense date and entry creation filters, or try another search.') : emptyState(I.wallet, 'No expenses yet', 'Add the first expense to this register.', `<button class="btn primary" data-action="add">${I.plus} Add Expense</button>`)}</td></tr>`;
   const sub = all.reduce((a, x) => a + signed(x), 0);
+  const qtyText = filtered ? filteredQtySummary(all) : '';
   const matchingIds = new Set(all.map(row => row.id));
   const lastId = S.items.findLast(row => matchingIds.has(row.id))?.id;
   const last = all.find(row => row.id === lastId)?.running ?? +l.opening;
-  $('#tfoot').innerHTML = rows.length ? `<tr><td colspan="${plot ? 6 : 4}">${filtered ? `Filtered total · ${nf.format(all.length)} of ${nf.format(S.items.length)} entries` : 'Total'} <button type="button" class="btn plain sm foot-sel" data-action="select-all" title="Select every amount ${filtered ? 'shown by this filter' : 'in this register'} (Ctrl+A)">Select all</button></td><td class="r money">${nf.format(sub)}</td><td class="r money">${nf.format(last)}</td><td></td></tr>` : '';
+  const footLeft = `${filtered ? `Filtered total · ${nf.format(all.length)} of ${nf.format(S.items.length)} entries` : 'Total'} <button type="button" class="btn plain sm foot-sel" data-action="select-all" title="Select every amount ${filtered ? 'shown by this filter' : 'in this register'} (Ctrl+A)">Select all</button>`;
+  $('#tfoot').innerHTML = rows.length ? `<tr>${plot && qtyText ? `<td colspan="4">${footLeft}</td><td class="r num"><b>${esc(qtyText)}</b></td><td></td>` : `<td colspan="${plot ? 6 : 4}">${footLeft}</td>`}<td class="r money">${nf.format(sub)}</td><td class="r money">${nf.format(last)}</td><td></td></tr>` : '';
   const hiddenMatches = f.q && (f.from || f.to || f.added) ? S.items.filter(searchMatcher(f.q)).length - all.length : 0;
   K.paintStageCard?.();   // stagesearch.js: a stage or sub-stage name shows that stage's materials and cost
-  $('#count').textContent = filtered ? `${nf.format(all.length)} of ${nf.format(S.items.length)} entries · ${money(sub)}` : `${nf.format(S.items.length)} entries`;
+  $('#count').textContent = filtered ? `${nf.format(all.length)} of ${nf.format(S.items.length)} entries${qtyText ? ` · ${qtyText}` : ''} · ${money(sub)}` : `${nf.format(S.items.length)} entries`;
   if (f.from || f.to || f.added){
     const active = [f.from && `from ${fdate(f.from)}`, f.to && `to ${fdate(f.to)}`, f.added && ADDED_LABELS[f.added]].filter(Boolean);
     $('#count').textContent += ` · Active: ${active.join(', ')}`;

@@ -17,19 +17,33 @@ async function viewStock(r){
   let d; try { d = await api(q(L.id)); } catch (e) { return `<div class="card"><p class="empty">${esc(e.message)}</p></div>`; }
   S.siteStock = {L, d};
   const mats = d.materials.filter(m => Number(m.came) || Number(m.used) || Number(m.left));
-  return `<div class="page-head"><div><h1 class="title">Stock</h1><div class="subtitle">What came (from your entries), what each work took, and what is left on site.</div></div>
+  const totals = d.totals_from_entries || [];
+  const totalAmt = totals.reduce((a, r) => a + Number(r.amount || 0), 0);
+  const totalEnt = totals.reduce((a, r) => a + Number(r.entries || 0), 0);
+  const totalsCard = totals.length ? `<section class="card ss-card" id="ssEntryTotals"><h2>Total bought (from your entries)</h2>
+      <p class="hint">Total quantity and rupees read directly from your register entries, regardless of what was used on site. Click any row to view its entries.</p>
+      <table class="ss-table"><thead><tr><th>Material</th><th class="num">Entries</th><th class="num">Total quantity</th><th class="num">Avg rate</th><th class="num">Total amount</th></tr></thead>
+      <tbody>${totals.map((r, i) => `<tr class="ss-row ss-summary-row" data-ss-search="${esc(r.search || r.item)}" tabindex="0">
+        <td><b translate="no">${esc(r.item)}</b></td><td class="num">${nf.format(r.entries)}</td>
+        <td class="num" translate="no"><b>${n(r.qty)}</b> ${esc(r.unit)}</td>
+        <td class="num">${r.average_rate ? money(r.average_rate) : '—'}</td>
+        <td class="num"><b>${money(r.amount)}</b></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td><b>Total</b></td><td class="num"><b>${nf.format(totalEnt)}</b></td><td></td><td></td><td class="num"><b>${money(totalAmt)}</b></td></tr></tfoot></table></section>` : '';
+  return `<div class="page-head"><div><h1 class="title">Stock</h1><div class="subtitle">Total bought from your entries, what each work took, and what is left on site.</div></div>
       <div class="actions"><button class="btn primary" id="ssUse">${I.plus} Used on work</button><button class="btn" id="ssCount">Site count</button></div></div>
     ${plots.length > 1 ? `<div class="ss-plot"><select class="input" id="ssPlot" aria-label="Plot">${plots.map(l => `<option value="${esc(l.id)}" ${l.id === L.id ? 'selected' : ''} translate="no">${esc(l.name)}</option>`).join('')}</select></div>` : ''}
     ${d.check.length ? `<section class="card ss-check"><h2>Check these entries</h2><p class="hint">The app could not be sure what these entries brought. Confirm once; it is remembered.</p>
       ${d.check.map((x, i) => `<div class="ss-check-row"><div><b translate="no">${esc(x.description)}</b> <span class="faint">${esc(fdate(x.date))}${x.voucher ? ' · ' + esc(x.voucher) : ''}</span>
         <div class="hint">${x.why.includes('maybe_not_arrived') ? 'This entry says the delivery may be pending. It is not counted until you confirm it arrived.' : 'Read as'} <span translate="no">${esc(x.item)} ${n(x.qty)} ${esc(x.unit)}</span></div></div>
         <button class="btn sm" data-ss-confirm="${i}">Confirm</button></div>`).join('')}</section>` : ''}
+    ${totalsCard}
     <section class="ss-mats">${mats.length ? mats.map(m => `<div class="card ss-mat"><div class="ss-mat-name" translate="no">${esc(m.item)}</div>
         <div class="ss-left"><b>${n(m.left)}</b> <span translate="no">${esc(m.unit)}</span></div><div class="ss-left-label">left on site</div>
         <div class="ss-mat-line"><span>Came</span><b>${n(m.came)}</b></div><div class="ss-mat-line"><span>Used</span><b>${n(m.used)}</b></div>
         ${Number(m.out) ? `<div class="ss-mat-line"><span>Returned / wasted</span><b>${n(m.out)}</b></div>` : ''}
         ${Number(m.count_difference) ? `<div class="ss-mat-line"><span>Site count difference</span><b>${n(m.count_difference)}</b></div>` : ''}
-        ${m.average_rate ? `<div class="ss-mat-line"><span>Average rate</span><b>${money(m.average_rate)}</b></div>` : ''}</div>`).join('')
+        ${m.average_rate ? `<div class="ss-mat-line"><span>Average rate</span><b>${money(m.average_rate)}</b></div>` : ''}
+        ${m.total_amount ? `<div class="ss-mat-line"><span>Total spent</span><b>${money(m.total_amount)}</b></div>` : ''}</div>`).join('')
       : '<div class="card"><p class="empty">No material entries yet in this register.</p></div>'}</section>
     <section class="card ss-card"><h2>Each work</h2>
       ${d.works.length ? `<table class="ss-table"><thead><tr><th>Work</th><th>Material used</th><th class="num">Material cost</th><th class="num">Labour</th><th class="num">Total</th></tr></thead>
@@ -64,6 +78,7 @@ viewStock.after = () => {
   $('#ssFull')?.addEventListener('click', () => K.openConstructionStock(st.L.id));
   $('#ssUse')?.addEventListener('click', () => useSheet(st));
   $('#ssCount')?.addEventListener('click', () => countSheet(st));
+  $$('[data-ss-search]').forEach(r => { const open = () => { S.filters = {ledger: st.L.id, q: r.dataset.ssSearch, from: '', to: '', added: '', direction: '', sort: 'date'}; go('ledger', st.L.id); }; r.onclick = open; r.onkeydown = e => { if (e.key === 'Enter') open(); }; });
   $$('[data-ss-work]').forEach(r => { const t = () => { const x = $(`[data-ss-wd="${r.dataset.ssWork}"]`); x.hidden = !x.hidden; }; r.onclick = e => { if (!e.target.closest('button')) t(); }; r.onkeydown = e => { if (e.key === 'Enter') t(); }; });
   $$('[data-ss-edit]').forEach(b => b.onclick = () => useSheet(st, st.d.uses.find(u => u.id === b.dataset.ssEdit)));
   $$('[data-ss-del]').forEach(b => b.onclick = async () => { try { await post(st.L.id, 'use/delete', {id: b.dataset.ssDel}); toast({text: 'Removed. Undo from Change history.'}); go('stock', st.L.id, true); } catch (e) { toast({text: e.message, err: true}); } });
@@ -134,15 +149,58 @@ function confirmSheet(st, x){
   $('#ssKSkip', sh).onclick = () => send({skip: true});
 }
 
-/** Overview card: what is left of each material on each plot, one look (2.9.2). */
+/** In-register summary (2.9.9): "Materials bought" right at the top of every Plot register,
+ *  so the owner sees total qty and rupees for Bricks, Cement, Steel, Water Bowsers etc. without
+ *  having to remember Stock, My Pages or Books Assistant. Click any row to filter the table below. */
+K.mountRegisterMaterialTotals = async lid => {
+  const el = document.getElementById('regMatTotals');
+  if (!el || K.info.remote || !lid) return;
+  let d;
+  try { d = await api(q(lid)); } catch (e) { return; }
+  if (!document.getElementById('regMatTotals') || S.led?.id !== lid) return;
+  const totals = d.totals_from_entries || [];
+  if (!totals.length) { el.innerHTML = ''; return; }
+  const totalAmt = totals.reduce((a, r) => a + Number(r.amount || 0), 0);
+  const totalEnt = totals.reduce((a, r) => a + Number(r.entries || 0), 0);
+  el.innerHTML = `<details class="card ss-reg-totals"><summary><b>Materials bought</b>
+      <span class="ss-reg-chips">${totals.slice(0, 7).map(r =>
+        `<span class="ss-reg-chip"><span translate="no">${esc(r.item)}</span> <b>${n(r.qty)}</b> <span translate="no">${esc(r.unit)}</span></span>`).join('')}</span>
+      <span class="ss-reg-toggle">Full table ▾</span></summary>
+    <p class="hint" style="margin:0 0 8px">Read directly from this register’s entries, regardless of what was used on site. Click any row to filter the entries below.</p>
+    <div class="tbl-wrap"><table class="ss-table"><thead><tr><th>Material</th><th class="num">Entries</th><th class="num">Total quantity</th><th class="num">Avg rate</th><th class="num">Total amount</th></tr></thead>
+    <tbody>${totals.map(r => `<tr class="ss-row ss-summary-row" data-ss-filter="${esc(r.search || r.item)}" tabindex="0">
+      <td><b translate="no">${esc(r.item)}</b></td><td class="num">${nf.format(r.entries)}</td>
+      <td class="num" translate="no"><b>${n(r.qty)}</b> ${esc(r.unit)}</td>
+      <td class="num">${r.average_rate ? money(r.average_rate) : '—'}</td>
+      <td class="num"><b>${money(r.amount)}</b></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td><b>Total</b></td><td class="num"><b>${nf.format(totalEnt)}</b></td><td></td><td></td><td class="num"><b>${money(totalAmt)}</b></td></tr></tfoot></table></div></details>`;
+  $$('[data-ss-filter]', el).forEach(row => {
+    const apply = () => {
+      const inp = document.getElementById('q');
+      const term = row.dataset.ssFilter;
+      S.filters = {...S.filters, q: term};
+      if (inp) { inp.value = term; inp.dispatchEvent(new Event('input', {bubbles: true})); inp.scrollIntoView({behavior: 'smooth', block: 'center'}); }
+    };
+    row.onclick = apply;
+    row.onkeydown = e => { if (e.key === 'Enter') apply(); };
+  });
+};
+
+/** Overview card: what was bought (from entries) and what is left on each plot, one look (2.9.2 / 2.9.9). */
 K.stockOverview = async host => {
   const el = document.getElementById(host); if (!el || K.info.remote) return;
   if (!S.ledgers.length) await loadLedgers();
   const plots = S.ledgers.filter(l => l.type === 'plot'); if (!plots.length) return;
   const parts = [];
   for (const L of plots.slice(0, 3)) {
-    try { const d = await api(q(L.id)); const m = d.materials.filter(x => Number(x.came) || Number(x.left));
-      if (m.length) parts.push(`<div class="ss-ov-plot"><b translate="no">${esc(L.name)}</b><div class="ss-ov-mats">${m.map(x => `<span class="ss-ov-mat"><span translate="no">${esc(x.item)}</span> <b>${n(x.left)}</b> <span translate="no">${esc(x.unit)}</span></span>`).join('')}</div><button class="btn plain sm" data-go-stock="${esc(L.id)}">Stock and each work ${I.chevR}</button></div>`);
+    try {
+      const d = await api(q(L.id));
+      const m = d.materials.filter(x => Number(x.came) || Number(x.left));
+      const bought = d.totals_from_entries || [];
+      if (m.length || bought.length) {
+        const boughtLine = bought.length ? `<div class="ss-ov-bought"><span class="faint">Total bought:</span>${bought.slice(0, 8).map(x => `<span class="ss-ov-mat"><span translate="no">${esc(x.item)}</span> <b>${n(x.qty)}</b> <span translate="no">${esc(x.unit)}</span></span>`).join('')}</div>` : '';
+        parts.push(`<div class="ss-ov-plot"><b translate="no">${esc(L.name)}</b><div class="ss-ov-mats">${m.map(x => `<span class="ss-ov-mat"><span translate="no">${esc(x.item)}</span> <b>${n(x.left)}</b> <span translate="no">${esc(x.unit)}</span></span>`).join('')}</div>${boughtLine}<button class="btn plain sm" data-go-stock="${esc(L.id)}">Stock and each work ${I.chevR}</button></div>`);
+      }
     } catch (e) { /* the page itself shows the reason */ }
   }
   if (!parts.length || !document.getElementById(host)) return;
