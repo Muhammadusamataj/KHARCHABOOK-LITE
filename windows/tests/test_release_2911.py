@@ -57,6 +57,24 @@ class TestRelease2911(unittest.TestCase):
         self.assertIn('id="stPillReset"', features)
         self.assertIn('data-pill-tog=', features)
 
+    def test_cloud_key_strips_quotes_and_sorts_models_and_auto_fetches(self):
+        import saathi_ai
+        mem = {}
+        cloud = saathi_ai.Cloud(lambda: mem, lambda fn: fn(mem), lambda k: 'ENC:' + k, lambda e: e[4:])
+        st = cloud.set_key('gemini', '  "AIzaSyFakeKeyWithQuotes0123456789"  ')
+        self.assertTrue(st['has_key'])
+        self.assertEqual(cloud.key(), 'AIzaSyFakeKeyWithQuotes0123456789')
+        ranked = saathi_ai._sort_models('gemini', ['text-embedding-004', 'gemini-1.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'])
+        self.assertEqual(ranked[0], 'gemini-2.5-flash')
+        self.assertEqual(len(ranked), 4)
+        self.assertEqual(ranked[-1], 'text-embedding-004')
+        features = (WIN / 'static' / 'features.js').read_text(encoding='utf-8')
+        self.assertIn('autoLoadModels', features)
+        self.assertIn('A.cloudErr', features)
+        self.assertIn('A.cloudMsg', features)
+        saathi_js = (WIN / 'static' / 'saathi.js').read_text(encoding='utf-8')
+        self.assertIn("api('saathi/cloud/models'", saathi_js)
+
 
 if __name__ == '__main__':
     unittest.main()

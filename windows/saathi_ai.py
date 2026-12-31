@@ -309,11 +309,51 @@ def _anthropic(key, model, text, test=False, system=None, schema=None, image_b64
         raise AIError(W.t('Claude ka jawab parha nahi ja saka.', 'Could not read Claude’s answer.')) from None
 
 
+def _err_detail(http_err):
+    """Extract a short safe provider error message (never leaking keys)."""
+    try:
+        raw = http_err.read(4096).decode('utf-8', errors='replace')
+        msg = ''
+        try:
+            d = json.loads(raw)
+            err = d.get('error')
+            msg = err.get('message') if isinstance(err, dict) else (err or d.get('message') or '')
+        except ValueError:
+            msg = ''
+        msg = ' '.join(str(msg or '').split())[:140]
+        if any(tok in msg for tok in ('AIza', 'sk-', 'gsk_')):
+            return ''
+        return f' ({msg})' if msg else ''
+    except Exception:
+        return ''
+
+
+def _sort_models(provider, names):
+    """Put the provider's recommended/current chat models at the top of the list."""
+    unique = sorted({str(n) for n in (names or []) if n})
+    default = DEFAULT_MODEL.get(provider) or ''
+    def rank(m):
+        low = m.casefold()
+        if m == default:
+            return (0, low)
+        if provider == 'gemini':
+            if 'gemini-2.5-flash' in low: return (1, low)
+            if 'gemini-2.5-pro' in low: return (2, low)
+            if 'gemini-2.5' in low: return (3, low)
+            if 'gemini-2.0-flash' in low: return (4, low)
+            if 'gemini-1.5-flash' in low: return (5, low)
+            if 'gemini-1.5-pro' in low: return (6, low)
+            if 'embedding' in low or 'imagen' in low or 'tts' in low or 'veo' in low: return (9, low)
+            return (7, low)
+        return (1, low)
+    return sorted(unique, key=rank)
+
+
 def _anthropic_models(key):
     anthropic = _sdk()
     client = anthropic.Anthropic(api_key=key, timeout=20, max_retries=1)
     try:
-        return sorted({m.id for m in client.models.list()})
+        return _sort_models('anthropic', [m.id for m in client.models.list()])
     except anthropic.AuthenticationError:
         raise AIError(W.t('Claude ne API key qubool nahi ki.', 'Claude did not accept the API key.')) from None
     except anthropic.APIConnectionError:
@@ -329,13 +369,14 @@ def _gemini_call(path, key, body=None, timeout=TIMEOUT):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read(4 << 20))
     except urllib.error.HTTPError as e:
+        detail = _err_detail(e)
         if e.code in (400, 401, 403):
-            raise AIError(W.t('Gemini ne API key ya request qubool nahi ki. Key aur model check karein.', 'Gemini did not accept the API key or the request. Check the key and model.')) from None
+            raise AIError(W.t(f'Gemini ne API key ya request qubool nahi ki. Key aur model check karein.{detail}', f'Gemini did not accept the API key or the request. Check the key and model.{detail}')) from None
         if e.code == 404:
-            raise AIError(W.t('Gemini model nahi mila. “Find models” se chunein.', 'The Gemini model was not found. Choose one with “Find models”.')) from None
+            raise AIError(W.t(f'Gemini model nahi mila. “Find models” se chunein.{detail}', f'The Gemini model was not found. Choose one with “Find models”.{detail}')) from None
         if e.code == 429:
-            raise AIError(W.t('Gemini abhi masroof hai (limit). Thori der baad koshish karein.', 'Gemini is busy right now (limit). Try again in a little while.')) from None
-        raise AIError(W.t(f'Gemini ne error diya ({e.code}).', f'Gemini gave an error ({e.code}).')) from None
+            raise AIError(W.t(f'Gemini abhi masroof hai (limit). Thori der baad koshish karein.{detail}', f'Gemini is busy right now (limit). Try again in a little while.{detail}')) from None
+        raise AIError(W.t(f'Gemini ne error diya ({e.code}).{detail}', f'Gemini gave an error ({e.code}).{detail}')) from None
     except (urllib.error.URLError, OSError, ValueError):
         raise AIError(W.t('Internet se Gemini tak nahi pohanch saka.', 'Could not reach Gemini over the internet.')) from None
 
@@ -358,8 +399,8 @@ def _gemini(key, model, text, test=False, system=None, schema=None, image_b64=No
 
 def _gemini_models(key):
     d = _gemini_call('/models?pageSize=200', key, timeout=20)
-    return sorted(m['name'][7:] for m in d.get('models') or []
-                  if 'generateContent' in (m.get('supportedGenerationMethods') or []) and str(m.get('name', '')).startswith('models/'))
+    return _sort_models('gemini', [m['name'][7:] for m in d.get('models') or []
+                                   if 'generateContent' in (m.get('supportedGenerationMethods') or []) and str(m.get('name', '')).startswith('models/')])
 
 
 def _openai_compat_call(base_url, label, path, key, body=None, extra_headers=None, timeout=TIMEOUT):
@@ -370,13 +411,14 @@ def _openai_compat_call(base_url, label, path, key, body=None, extra_headers=Non
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read(4 << 20))
     except urllib.error.HTTPError as e:
+        detail = _err_detail(e)
         if e.code in (401, 403):
-            raise AIError(W.t(f'{label} ne API key qubool nahi ki. Key check karein.', f'{label} did not accept the API key. Check the key.')) from None
+            raise AIError(W.t(f'{label} ne API key qubool nahi ki. Key check karein.{detail}', f'{label} did not accept the API key. Check the key.{detail}')) from None
         if e.code == 404:
-            raise AIError(W.t(f'{label} model nahi mila. “Find models” se chunein.', f'The {label} model was not found. Choose one with “Find models”.')) from None
+            raise AIError(W.t(f'{label} model nahi mila. “Find models” se chunein.{detail}', f'The {label} model was not found. Choose one with “Find models”.{detail}')) from None
         if e.code == 429:
-            raise AIError(W.t(f'{label} abhi masroof hai (limit). Thori der baad koshish karein.', f'{label} is busy right now (limit). Try again in a little while.')) from None
-        raise AIError(W.t(f'{label} ne error diya ({e.code}).', f'{label} gave an error ({e.code}).')) from None
+            raise AIError(W.t(f'{label} abhi masroof hai (limit). Thori der baad koshish karein.{detail}', f'{label} is busy right now (limit). Try again in a little while.{detail}')) from None
+        raise AIError(W.t(f'{label} ne error diya ({e.code}).{detail}', f'{label} gave an error ({e.code}).{detail}')) from None
     except (urllib.error.URLError, OSError, ValueError):
         raise AIError(W.t(f'Internet se {label} tak nahi pohanch saka.', f'Could not reach {label} over the internet.')) from None
 
@@ -412,7 +454,7 @@ def _make_openai_models(provider):
     base_url, label, extra = OPENAI_COMPAT[provider]
     def _models(key):
         d = _openai_compat_call(base_url, label, '/models', key, extra_headers=extra, timeout=20)
-        return sorted({str(m['id']) for m in (d.get('data') or []) if isinstance(m, dict) and m.get('id')})
+        return _sort_models(provider, [str(m['id']) for m in (d.get('data') or []) if isinstance(m, dict) and m.get('id')])
     return _models
 
 
@@ -590,7 +632,7 @@ class Cloud:
     def set_key(self, provider, key):
         if provider not in PROVIDERS:
             raise AIError(W.t('Provider chunein.', 'Choose a provider.'))
-        key = str(key or '').strip()
+        key = str(key or '').strip().strip('"\'').strip()
         if not 20 <= len(key) <= 300 or any(ch.isspace() for ch in key):
             raise AIError(W.t('Ye API key sahi nahi lagti. Poori key paste karein.', 'This API key does not look right. Paste the whole key.'))
         self._save(provider=provider, key=self.protect(key), on=False, model=None, tested_at=None)

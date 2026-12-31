@@ -310,7 +310,14 @@
         const f = new FormData(e.target);
         try {
           cloud = await api('saathi/cloud/key', {method: 'POST', body: JSON.stringify({provider: f.get('provider'), key: f.get('key'), lang: view?.lang})});
-          toast({text: S('Key mehfooz kar li (sirf is PC par).', 'Key saved (on this PC only).')}); paintSettings();
+          toast({text: S('Key mehfooz kar li — models load ho rahe hain…', 'Key saved — loading available models…')});
+          try {
+            const r = await api('saathi/cloud/models', {method: 'POST', body: JSON.stringify({lang: view?.lang})});
+            paintSettings(r.models);
+          } catch (mErr) {
+            toast({text: mErr.message, err: true});
+            paintSettings();
+          }
         }
         catch (err) { toast({text: err.message, err: true}); }
       });
