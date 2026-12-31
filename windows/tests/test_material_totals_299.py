@@ -45,7 +45,7 @@ class MaterialTotals299Tests(unittest.TestCase):
         self._add('2026-10-08', 'RAIT 01 DUMPER', sub='Sand', qty=1, unit='Dumper', amt=45000)
         self._add('2026-10-09', 'WATER BOUZER', cat='Water', qty=1, unit='', amt=3500)
         self._add('2026-10-10', 'WATER BOUZER for slab', cat='Utilities', sub='Water bill', qty=3, unit='Bozer', amt=9000)
-        self._add('2026-10-11', 'Steel bars 12mm', sub='', qty=1, unit='', amt=15000)
+        self._add('2026-10-11', 'Site hardware 12mm', sub='', qty=1, unit='', amt=15000)
 
         # Physical read_entry must still exclude Water Bowser from leftover site stock
         self.assertIsNone(site_stock.read_entry({'description': 'WATER BOUZER', 'qty': 1, 'unit': ''}))

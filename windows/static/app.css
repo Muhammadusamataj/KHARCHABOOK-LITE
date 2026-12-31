@@ -904,3 +904,12 @@ details.up-advanced{margin-top:14px}details.up-advanced>summary{font-size:13px;c
 .tbl tbody tr{transition:background-color .12s ease}
 .ss-summary-row{cursor:pointer}
 .ss-summary-row:hover td{background:var(--accent-soft)}
+.ss-reg-totals{padding:10px 14px;margin:0 0 14px}
+.ss-reg-totals>summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;list-style:none}
+.ss-reg-totals>summary::-webkit-details-marker{display:none}
+.ss-reg-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.ss-reg-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--fill-2);font-size:12.5px;border:1px solid var(--line);white-space:nowrap}
+.ss-reg-chip b{font-variant-numeric:tabular-nums}
+.ss-reg-toggle{margin-left:auto;font-size:12px;color:var(--accent-text);white-space:nowrap}
+.ss-reg-totals[open]>summary{margin-bottom:10px}
+.ss-ov-bought{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--text-2)}

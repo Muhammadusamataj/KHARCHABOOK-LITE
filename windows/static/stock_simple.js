@@ -149,15 +149,58 @@ function confirmSheet(st, x){
   $('#ssKSkip', sh).onclick = () => send({skip: true});
 }
 
-/** Overview card: what is left of each material on each plot, one look (2.9.2). */
+/** In-register summary (2.9.9): "Materials bought" right at the top of every Plot register,
+ *  so the owner sees total qty and rupees for Bricks, Cement, Steel, Water Bowsers etc. without
+ *  having to remember Stock, My Pages or Books Assistant. Click any row to filter the table below. */
+K.mountRegisterMaterialTotals = async lid => {
+  const el = document.getElementById('regMatTotals');
+  if (!el || K.info.remote || !lid) return;
+  let d;
+  try { d = await api(q(lid)); } catch (e) { return; }
+  if (!document.getElementById('regMatTotals') || S.led?.id !== lid) return;
+  const totals = d.totals_from_entries || [];
+  if (!totals.length) { el.innerHTML = ''; return; }
+  const totalAmt = totals.reduce((a, r) => a + Number(r.amount || 0), 0);
+  const totalEnt = totals.reduce((a, r) => a + Number(r.entries || 0), 0);
+  el.innerHTML = `<details class="card ss-reg-totals"><summary><b>Materials bought</b>
+      <span class="ss-reg-chips">${totals.slice(0, 7).map(r =>
+        `<span class="ss-reg-chip"><span translate="no">${esc(r.item)}</span> <b>${n(r.qty)}</b> <span translate="no">${esc(r.unit)}</span></span>`).join('')}</span>
+      <span class="ss-reg-toggle">Full table ▾</span></summary>
+    <p class="hint" style="margin:0 0 8px">Read directly from this register’s entries, regardless of what was used on site. Click any row to filter the entries below.</p>
+    <div class="tbl-wrap"><table class="ss-table"><thead><tr><th>Material</th><th class="num">Entries</th><th class="num">Total quantity</th><th class="num">Avg rate</th><th class="num">Total amount</th></tr></thead>
+    <tbody>${totals.map(r => `<tr class="ss-row ss-summary-row" data-ss-filter="${esc(r.search || r.item)}" tabindex="0">
+      <td><b translate="no">${esc(r.item)}</b></td><td class="num">${nf.format(r.entries)}</td>
+      <td class="num" translate="no"><b>${n(r.qty)}</b> ${esc(r.unit)}</td>
+      <td class="num">${r.average_rate ? money(r.average_rate) : '—'}</td>
+      <td class="num"><b>${money(r.amount)}</b></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td><b>Total</b></td><td class="num"><b>${nf.format(totalEnt)}</b></td><td></td><td></td><td class="num"><b>${money(totalAmt)}</b></td></tr></tfoot></table></div></details>`;
+  $$('[data-ss-filter]', el).forEach(row => {
+    const apply = () => {
+      const inp = document.getElementById('q');
+      const term = row.dataset.ssFilter;
+      S.filters = {...S.filters, q: term};
+      if (inp) { inp.value = term; inp.dispatchEvent(new Event('input', {bubbles: true})); inp.scrollIntoView({behavior: 'smooth', block: 'center'}); }
+    };
+    row.onclick = apply;
+    row.onkeydown = e => { if (e.key === 'Enter') apply(); };
+  });
+};
+
+/** Overview card: what was bought (from entries) and what is left on each plot, one look (2.9.2 / 2.9.9). */
 K.stockOverview = async host => {
   const el = document.getElementById(host); if (!el || K.info.remote) return;
   if (!S.ledgers.length) await loadLedgers();
   const plots = S.ledgers.filter(l => l.type === 'plot'); if (!plots.length) return;
   const parts = [];
   for (const L of plots.slice(0, 3)) {
-    try { const d = await api(q(L.id)); const m = d.materials.filter(x => Number(x.came) || Number(x.left));
-      if (m.length) parts.push(`<div class="ss-ov-plot"><b translate="no">${esc(L.name)}</b><div class="ss-ov-mats">${m.map(x => `<span class="ss-ov-mat"><span translate="no">${esc(x.item)}</span> <b>${n(x.left)}</b> <span translate="no">${esc(x.unit)}</span></span>`).join('')}</div><button class="btn plain sm" data-go-stock="${esc(L.id)}">Stock and each work ${I.chevR}</button></div>`);
+    try {
+      const d = await api(q(L.id));
+      const m = d.materials.filter(x => Number(x.came) || Number(x.left));
+      const bought = d.totals_from_entries || [];
+      if (m.length || bought.length) {
+        const boughtLine = bought.length ? `<div class="ss-ov-bought"><span class="faint">Total bought:</span>${bought.slice(0, 8).map(x => `<span class="ss-ov-mat"><span translate="no">${esc(x.item)}</span> <b>${n(x.qty)}</b> <span translate="no">${esc(x.unit)}</span></span>`).join('')}</div>` : '';
+        parts.push(`<div class="ss-ov-plot"><b translate="no">${esc(L.name)}</b><div class="ss-ov-mats">${m.map(x => `<span class="ss-ov-mat"><span translate="no">${esc(x.item)}</span> <b>${n(x.left)}</b> <span translate="no">${esc(x.unit)}</span></span>`).join('')}</div>${boughtLine}<button class="btn plain sm" data-go-stock="${esc(L.id)}">Stock and each work ${I.chevR}</button></div>`);
+      }
     } catch (e) { /* the page itself shows the reason */ }
   }
   if (!parts.length || !document.getElementById(host)) return;

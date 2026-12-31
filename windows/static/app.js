@@ -579,6 +579,7 @@ async function viewLedger(r){
   <div class="qp-register-stat-group"><div class="card strip qp-register-strip" id="strip"></div>
 
   </div>
+  ${plot && !K.info.remote ? '<div id="regMatTotals"></div>' : ''}
   <section class="card qp-entries-workspace">
     <div class="qp-entries-heading"><h2>Entries</h2></div>
     <div class="toolbar qp-register-filters">
@@ -613,6 +614,7 @@ async function viewLedger(r){
 viewLedger.after = () => {
   if (!S.led) return;
   paintStrip(); paintTable();
+  if (S.led.type === 'plot' && K.mountRegisterMaterialTotals) K.mountRegisterMaterialTotals(S.led.id);
   const upd = () => {
     const f = S.filters;
     Object.assign(f, {q: $('#q').value, from: $('#from').value, to: $('#to').value, added: $('#added').value, direction: $('#entryType').value, sort: $('#entrySort').value});
