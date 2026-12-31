@@ -78,6 +78,25 @@ SECTION.general = {
     + group('Appearance', srow('Theme', REMOTE() ? 'Applies to this device' : 'Saved with your data, so it follows you to another computer',
       `<div class="seg" id="stTheme" role="group" aria-label="Theme">${['system','light','dark'].map(x => `<button type="button" data-v="${x}" aria-pressed="${t===x}">${x[0].toUpperCase()+x.slice(1)}</button>`).join('')}</div>`)
       + (REMOTE() ? '' : srow('Table rows', 'Compact fits more entries on screen', seg('stDensity', 'Table rows', [['comfortable','Comfortable'],['compact','Compact']], tb.density || 'comfortable'))))
+    + (REMOTE() ? '' : (() => {
+      const pp = K.getPillPrefs ? K.getPillPrefs() : {enabled: true, items: []};
+      const cat = K.PILL_CATALOG || [];
+      const ordered = [...pp.items.map(id => cat.find(c => c.id === id)).filter(Boolean), ...cat.filter(c => !pp.items.includes(c.id))];
+      const rows = ordered.map(c => {
+        const idx = pp.items.indexOf(c.id), on = idx >= 0;
+        return `<div class="pill-cfg-row${on ? ' on' : ''}">
+          <div class="main"><div class="t">${esc(c.label)}</div><div class="s">${esc(c.desc)}</div></div>
+          <div class="actions">
+            ${on ? `<button type="button" class="icon-btn sm" data-pill-mv="${esc(c.id)}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Move ${esc(c.label)} left">↑</button><button type="button" class="icon-btn sm" data-pill-mv="${esc(c.id)}" data-dir="1" ${idx === pp.items.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(c.label)} right">↓</button>` : ''}
+            <button type="button" class="switch sm" role="switch" data-pill-tog="${esc(c.id)}" aria-checked="${on}" aria-label="${esc(c.label)} in top bar"></button>
+          </div></div>`;
+      }).join('');
+      return `<div id="stPillGroup">` + group('Top floating bar (Quick Pill)',
+        srow('Show top floating bar', 'A frosted glass quick bar at the top of the screen for your everyday buttons.',
+          `<button type="button" class="switch" role="switch" id="stPillOn" aria-checked="${pp.enabled}" aria-label="Show top floating bar"></button>`)
+        + (pp.enabled ? `<div class="pill-cfg-list">${rows}</div><div class="settings-row"><span class="faint" style="font-size:12.5px">Changes apply immediately at the top of the window.</span><button type="button" class="btn sm" id="stPillReset">Reset to default</button></div>` : ''),
+        'Tip: press Ctrl+\\ anytime to hide or show the left sidebar for a wide Excel-style view.') + `</div>`;
+    })())
     + (REMOTE() ? '' : group('Entering expenses',
         srow('Enter key', 'In the quick-entry row and expense form', seg('stEnter', 'Enter key', [['save','Saves'],['next','Next field']], en.enter || 'save'))
       + srow('New entries start on', '', seg('stDate', 'Default date', [['last','Last date used'],['today','Today']], en.date_default || 'last')),
@@ -93,6 +112,7 @@ SECTION.general = {
         <span>Overview · Registers · Reports</span><span><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span></span>
         <span>Export Excel · PDF (in a register)</span><span><span class="kbd">E</span><span class="kbd">P</span></span>
         <span>Edit cell · row actions</span><span><span class="kbd">Double-click</span><span class="kbd">↵</span><span class="kbd">⌫</span><span class="kbd">D</span></span>
+        <span>Toggle sidebar</span><span><span class="kbd">Ctrl</span><span class="kbd">\</span></span>
         <span>Settings</span><span><span class="kbd">,</span></span>
       </div></div>`);
   },
@@ -112,6 +132,28 @@ SECTION.general = {
     windowPref('stCloseMode', v => ({close_to_tray:v === 'tray'}));
     windowPref('stStartup', v => ({startup:v === 'on'}));
     pref('stDensity', v => ({table: {density: v}})); pref('stEnter', v => ({entry: {enter: v}})); pref('stDate', v => ({entry: {date_default: v}}));
+    const savePill = async patch => {
+      try {
+        K.prefs = await api('prefs/set', {method: 'POST', body: JSON.stringify({pill: patch})});
+        K.info.prefs = K.prefs;
+        K.paintTopPill?.();
+        await render();
+      } catch (err) { toast({text: err.message, err: true}); }
+    };
+    $('#stPillOn')?.addEventListener('click', () => { const cur = K.getPillPrefs(); savePill({...cur, enabled: !cur.enabled}); });
+    $('#stPillReset')?.addEventListener('click', () => { const def = (K.PILL_CATALOG || []).filter(x => x.def).map(x => x.id); savePill({enabled: true, items: def}); toast({text: 'Top bar reset to default'}); });
+    $$('[data-pill-tog]').forEach(b => b.onclick = () => {
+      const id = b.dataset.pillTog, cur = K.getPillPrefs();
+      const items = cur.items.includes(id) ? cur.items.filter(x => x !== id) : [...cur.items, id];
+      savePill({...cur, items});
+    });
+    $$('[data-pill-mv]').forEach(b => b.onclick = () => {
+      const id = b.dataset.pillMv, dir = Number(b.dataset.dir), cur = K.getPillPrefs();
+      const items = [...cur.items], i = items.indexOf(id), j = i + dir;
+      if (i < 0 || j < 0 || j >= items.length) return;
+      [items[i], items[j]] = [items[j], items[i]];
+      savePill({...cur, items});
+    });
   }
 };
 
@@ -653,12 +695,14 @@ SECTION.ai = {
     const found = (A.cloudModels && A.cloudModels.length) ? A.cloudModels : [];
     const curModel = cloud.model || defModel;
     const status = cloud.on
-      ? `Running: <strong>${esc((cloud.providers || {})[cloud.provider] || cloud.provider)}</strong> · ${esc(cloud.model || '')}`
+      ? `✓ Running: <strong>${esc((cloud.providers || {})[cloud.provider] || cloud.provider)}</strong> · ${esc(cloud.model || '')}`
       : cloud.has_key
-        ? 'API key saved (protected on this PC). Test a model to turn it on.'
+        ? `✓ Key saved for <strong>${esc((cloud.providers || {})[cloud.provider] || cloud.provider)}</strong> (protected on this PC). ${found.length ? 'Pick a model below and click Test and use.' : 'Loading available models…'}`
         : 'Off. Add a Gemini, Claude, ChatGPT, OpenRouter, or Groq key to understand plain words and handwritten parchi photos.';
+    const noteHtml = (A.cloudErr ? `<p class="hint" style="color:var(--danger);margin:6px 0 0" role="alert">${esc(A.cloudErr)}</p>` : '')
+      + (A.cloudMsg && !A.cloudErr ? `<p class="hint" style="color:var(--success);margin:6px 0 0" role="status">${esc(A.cloudMsg)}</p>` : '');
     const modelOpts = found.length
-      ? `<select class="input" id="aiCloudModel">${found.map(m => `<option value="${esc(m)}" ${m === curModel ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`
+      ? `<select class="input" id="aiCloudModel">${found.map(m => `<option value="${esc(m)}" ${m === (found.includes(curModel) ? curModel : found[0]) ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`
       : `<input class="input" id="aiCloudModel" value="${esc(curModel)}" placeholder="${esc(defModel || 'model name')}" autocomplete="off">`;
     return group('Cloud AI (API Key — Gemini, Claude, ChatGPT &amp; more)',
       `<div class="settings-row col"><p class="hint" style="margin:0 0 8px">${status}</p>
@@ -666,13 +710,14 @@ SECTION.ai = {
           <label class="field c3">Provider<select class="input" id="aiCloudProv" name="provider">${providers.map(([v, n]) => `<option value="${esc(v)}" ${selProv === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
           <label class="field c3">API key<input class="input" id="aiCloudKey" name="key" type="password" autocomplete="off" placeholder="${cloud.has_key ? 'Saved (paste a new key to replace)' : 'Paste your API key here'}"></label>
           <div class="field c6" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <button type="submit" class="btn sm primary" ${busy ? 'disabled' : ''}>Save key</button>
+            <button type="submit" class="btn sm primary" id="aiCloudSaveBtn" ${busy ? 'disabled' : ''}>Save key</button>
             ${cloud.has_key ? `<button type="button" class="btn sm" id="aiCloudFind" ${busy ? 'disabled' : ''}>Find models</button>` : ''}
             ${cloud.on ? `<button type="button" class="btn sm" id="aiCloudOff" ${busy ? 'disabled' : ''}>Turn off</button>` : ''}
             ${cloud.has_key ? `<button type="button" class="btn sm plain" id="aiCloudForget" ${busy ? 'disabled' : ''}>Delete key</button>` : ''}
           </div>
         </form>
         ${cloud.has_key ? `<div class="pass-row" style="width:100%;margin-top:8px">${modelOpts}<button type="button" class="btn sm primary" id="aiCloudUse" ${busy ? 'disabled' : ''}>Test and use</button></div>` : ''}
+        ${noteHtml}
       </div>`,
       'Stored securely on this PC with Windows DPAPI (never shared or printed). Sent to the cloud: only the message or bill/parchi photo you choose to send, stage/item names, today’s date, draft lines, and your personal rules below. Never your database or full register.') +
     group('My Rules for AI (Mera Tareeqa)',
@@ -746,35 +791,63 @@ SECTION.ai = {
     const post = async (act, body) => { try { await api('ai/' + act, {method: 'POST', body: JSON.stringify(body || {})}); await render(); A.poll(); } catch(e){ toast({text: e.message, err: true}); } };
     const pick = async title => { try { return (await api('pick-folder', {method:'POST', body: JSON.stringify({title})})).path; } catch(e){ return null; } };
     const cProv = $('#aiCloudProv'), cForm = $('#aiCloudKeyForm');
-    if (cProv) cProv.onchange = () => { A.cloudDraftProv = cProv.value; A.cloudModels = null; const mi = $('#aiCloudModel'); if (mi && mi.tagName === 'INPUT') mi.value = (A.cloud?.default_model || {})[cProv.value] || ''; };
+    if (cProv) cProv.onchange = () => { A.cloudDraftProv = cProv.value; A.cloudModels = null; A.cloudErr = ''; A.cloudMsg = ''; const mi = $('#aiCloudModel'); if (mi && mi.tagName === 'INPUT') mi.value = (A.cloud?.default_model || {})[cProv.value] || ''; };
+    const autoLoadModels = async (silent) => {
+      try {
+        const r = await api('saathi/cloud/models', {method: 'POST', body: '{}'});
+        A.cloudModels = r.models || [];
+        A.cloudErr = '';
+        A.cloudMsg = A.cloudModels.length ? `✓ Key saved — ${A.cloudModels.length} available models loaded. Click Test and use.` : 'Key saved, but no models were returned.';
+        if (!silent || $('#aiCloudKeyForm')) await render();
+      } catch(err){
+        A.cloudMsg = '';
+        A.cloudErr = 'Key saved, but could not fetch models: ' + err.message;
+        if (!silent || $('#aiCloudKeyForm')) await render();
+      }
+    };
+    if (A.cloud?.has_key && !A.cloudModels && !A.cloudAutoTried){
+      A.cloudAutoTried = true;
+      autoLoadModels(true);
+    }
     if (cForm) cForm.onsubmit = async e => {
       e.preventDefault();
+      const btn = $('#aiCloudSaveBtn');
+      if (btn){ btn.disabled = true; btn.textContent = 'Saving & finding models…'; }
+      A.cloudErr = ''; A.cloudMsg = '';
       try {
         A.cloud = await api('saathi/cloud/key', {method: 'POST', body: JSON.stringify({provider: cProv.value, key: $('#aiCloudKey').value})});
-        A.cloudDraftProv = A.cloud.provider; A.cloudModels = null;
-        toast({text: 'API key saved securely on this PC.'}); await render();
-      } catch(err){ toast({text: err.message, err: true}); }
+        A.cloudDraftProv = A.cloud.provider; A.cloudModels = null; A.cloudAutoTried = true;
+        A.cloudMsg = 'API key saved. Loading available models…';
+        toast({text: 'API key saved securely on this PC.'});
+        await autoLoadModels(false);
+      } catch(err){
+        A.cloudErr = err.message;
+        if (btn){ btn.disabled = false; btn.textContent = 'Save key'; }
+        toast({text: err.message, err: true});
+      }
     };
     const cFind = $('#aiCloudFind');
     if (cFind) cFind.onclick = async () => {
       cFind.disabled = true; cFind.textContent = 'Finding…';
-      try { const r = await api('saathi/cloud/models', {method: 'POST', body: '{}'}); A.cloudModels = r.models || []; await render(); }
-      catch(err){ toast({text: err.message, err: true}); cFind.disabled = false; cFind.textContent = 'Find models'; }
+      A.cloudErr = ''; A.cloudMsg = '';
+      await autoLoadModels(false);
     };
     const cUse = $('#aiCloudUse');
     if (cUse) cUse.onclick = async () => {
       cUse.disabled = true; cUse.textContent = 'Testing…';
+      A.cloudErr = ''; A.cloudMsg = '';
       try {
         A.cloud = await api('saathi/cloud/use', {method: 'POST', body: JSON.stringify({model: $('#aiCloudModel').value.trim()})});
+        A.cloudMsg = `✓ Connected to ${A.cloud.model}`;
         toast({text: 'Cloud AI is tested and ready.'}); await render();
-      } catch(err){ toast({text: err.message, err: true}); cUse.disabled = false; cUse.textContent = 'Test and use'; }
+      } catch(err){ A.cloudErr = err.message; toast({text: err.message, err: true}); await render(); }
     };
     const cOff = $('#aiCloudOff');
-    if (cOff) cOff.onclick = async () => { try { A.cloud = await api('saathi/cloud/off', {method: 'POST', body: '{}'}); await render(); } catch(err){ toast({text: err.message, err: true}); } };
+    if (cOff) cOff.onclick = async () => { try { A.cloud = await api('saathi/cloud/off', {method: 'POST', body: '{}'}); A.cloudMsg = 'Cloud AI turned off.'; A.cloudErr = ''; await render(); } catch(err){ toast({text: err.message, err: true}); } };
     const cForget = $('#aiCloudForget');
     if (cForget) cForget.onclick = async () => {
       if (!confirm('Delete the saved Cloud AI API key from this PC?')) return;
-      try { A.cloud = await api('saathi/cloud/forget', {method: 'POST', body: '{}'}); A.cloudModels = null; A.cloudDraftProv = null; await render(); }
+      try { A.cloud = await api('saathi/cloud/forget', {method: 'POST', body: '{}'}); A.cloudModels = null; A.cloudDraftProv = null; A.cloudAutoTried = false; A.cloudMsg = ''; A.cloudErr = ''; await render(); }
       catch(err){ toast({text: err.message, err: true}); }
     };
     const rSave = $('#aiRulesSave');
