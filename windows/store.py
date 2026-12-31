@@ -22,9 +22,12 @@ GENERAL_CATEGORIES=['Salary','Household','Groceries','Education','Hostel','Utili
 DEFAULT_CATEGORIES=PLOT_CATEGORIES   # kept for older callers
 SUBCATEGORY_SEED={'Material':['Cement','Steel','Sand','Crush','Bricks'],'Utilities':['Electricity','Gas','Water bill','Internet']}
 FALLBACK_CATEGORY='Miscellaneous'
+PILL_ITEMS=('sidebar','registers','ask','new','stock','vouchers','assistant','privacy','reports','settings','lock')
+DEFAULT_PILL_ITEMS=['sidebar','registers','ask','new','stock','privacy']
 DEFAULT_PREFS={'theme':'system','language':'en',   # 2.9.2: 'en' or 'ur' (Roman Urdu), screens and PDFs
  'entry':{'enter':'save','date_default':'last','fixed_categories':False},
  'table':{'density':'comfortable'},
+ 'pill':{'enabled':True,'items':list(DEFAULT_PILL_ITEMS)},
  'export':{'pdf_summary':True,'pdf_vouchers':False,'pdf_signatures':None,'pdf_receipts':False},
  'report':{'mode':'full'},
  'assist':{'receipt':True,'amount':True,'parse':True}}   # smart entry help switches (Settings > Smart help)
@@ -1032,11 +1035,25 @@ def suggestions(c,lid=None,limit=500):
 # ---------------------------------------------------------------------------
 # preferences that travel with the data (theme, entry behaviour, report defaults)
 # ---------------------------------------------------------------------------
+def _clean_pill_items(items):
+ out,seen=[],set()
+ for x in items or []:
+  if isinstance(x,str) and x in PILL_ITEMS and x not in seen:
+   out.append(x);seen.add(x)
+ return out
 def get_prefs(c):
  p=get_meta(c,'prefs',{}) or {}
  out={}
  for k,v in DEFAULT_PREFS.items():
-  out[k]={**v,**(p.get(k) or {})} if isinstance(v,dict) else p.get(k,v)
+  if isinstance(v,dict):
+   merged={**v,**(p.get(k) or {})}
+   if k=='pill':
+    merged['enabled']=bool(merged.get('enabled',True))
+    raw=merged.get('items')
+    merged['items']=_clean_pill_items(raw) if isinstance(raw,list) else list(DEFAULT_PILL_ITEMS)
+   out[k]=merged
+  else:
+   out[k]=p.get(k,v)
  return out
 def set_prefs(c,patch):
  p=get_meta(c,'prefs',{}) or {}
@@ -1044,7 +1061,13 @@ def set_prefs(c,patch):
   if k not in DEFAULT_PREFS:continue
   if isinstance(DEFAULT_PREFS[k],dict):
    if not isinstance(v,dict):raise Invalid('Invalid preference.')
-   p[k]={**(p.get(k) or {}),**{kk:vv for kk,vv in v.items() if kk in DEFAULT_PREFS[k]}}
+   cleaned={kk:vv for kk,vv in v.items() if kk in DEFAULT_PREFS[k]}
+   if k=='pill':
+    if 'enabled' in cleaned and not isinstance(cleaned['enabled'],bool):raise Invalid('Quick bar switch must be on or off.')
+    if 'items' in cleaned:
+     if not isinstance(cleaned['items'],list):raise Invalid('Invalid quick bar items.')
+     cleaned['items']=_clean_pill_items(cleaned['items'])
+   p[k]={**(p.get(k) or {}),**cleaned}
   else:p[k]=v
  if p.get('theme') not in(None,'system','light','dark'):raise Invalid('Unknown theme.')
  if p.get('language') not in(None,'en','ur'):raise Invalid('Unknown language.')

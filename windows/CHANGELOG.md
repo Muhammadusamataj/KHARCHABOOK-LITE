@@ -1,3 +1,10 @@
+## 2.9.11 (sequence 87) - Instant Show Amounts fix & customizable top floating Quick Pill
+
+- **Instant `Show amounts` fix**: entering the right PIN now immediately disconnects the masking observer, removes `kb-hide-amounts`, closes the PIN modal, and redraws the screen in-place without relying on a full browser reload. Pressing `F5` / `Ctrl+R` or background status polling also syncs `privacy/status` so stale masking never stays stuck.
+- **Customizable top floating "Liquid Glass" Quick Pill + collapsible sidebar (`Ctrl+\`)**: translucent frosted-glass command bar floating at the top center of desktop windows with quick access to sidebar toggle, plot/register switcher, Spotlight Search & Ask (`Ctrl+K`), `+ New` entry, Stock & Materials, Show/Hide amounts, and more.
+- **Full customization in Settings → General** (or via the sliders icon on the pill): turn the floating bar on or off, add or remove any of the 11 buttons, reorder them with arrow buttons, or reset to default — changes apply instantly and are saved with your preferences (no data format change).
+- Android stays 1.1.4 (carried byte-for-byte). No change to the data format (14).
+
 ## 2.9.10 (sequence 86) - Accurate material rates, Fix Voucher Sequence & multi-provider Cloud AI
 
 - **Accurate average rates & units in Materials bought / Stock**: Bricks display per 1,000 (with per-brick rate underneath), Steel at 1 ton or more displays in tons and per ton (with kg total and per-kg rate underneath), and every material rate shows its exact unit without rounding fractional rates to integers. Existing `average_rate` API values stay unchanged.

@@ -68,6 +68,26 @@ function startMasking(){
   observer.observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label', 'data-tip']});
   const t = document.title; if (/\d/.test(t)) document.title = maskText(t, false);
 }
+function stopMasking(){
+  document.documentElement.classList.remove('kb-hide-amounts');
+  if (observer){ observer.disconnect(); observer = null; }
+  if (document.title.includes(DOTS)) document.title = 'Diwan-e-Hisaab';
+}
+P.syncStatus = async () => {
+  if (!desktop()) return;
+  try {
+    const prev = P.amountsHidden();
+    P.state = await api('privacy/status');
+    if (P.state.demo_mode) return;
+    if (P.state.locked){ showLock(); return; }
+    if (P.state.amounts_hidden){ startMasking(); if (!prev) render(); }
+    else if (prev || observer || document.documentElement.classList.contains('kb-hide-amounts')){
+      stopMasking();
+      if (K.S?.led && K.invalidate) K.invalidate(K.S.led.id);
+      render();
+    }
+  } catch(e){ if (e.status === 423) P.onLocked(); }
+};
 P.amountsHidden = () => !!(P.state && P.state.amounts_hidden);
 P.maskText = maskText;
 P.hideAmounts = async () => {
@@ -81,11 +101,24 @@ P.showAmounts = () => {
     <div class="field"><label for="kbShowPin">PIN</label><input id="kbShowPin" class="input kb-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off"></div>
     <div class="kb-lock-err" id="kbShowErr" role="alert"></div></form>
     <div class="sheet-foot"><button class="btn primary" id="kbShowGo">Show amounts</button></div></div>`);
-  $('#kbShowPin').focus();
+  $('#kbShowPin', sheet).focus();
   const go = async e => {
     e && e.preventDefault();
-    try { await post('privacy/show', {pin: $('#kbShowPin').value}); location.reload(); }
-    catch(x){ $('#kbShowPin').value = ''; $('#kbShowPin').focus(); $('#kbShowErr').textContent = x.message; }
+    const btn = $('#kbShowGo', sheet);
+    if (btn) btn.disabled = true;
+    try {
+      P.state = await post('privacy/show', {pin: $('#kbShowPin', sheet).value});
+      stopMasking();
+      closeSheet(true);
+      if (K.S?.led && K.invalidate) K.invalidate(K.S.led.id);
+      await render();
+      toast({text: 'Amounts are visible again.'});
+    } catch(x){
+      if (btn) btn.disabled = false;
+      $('#kbShowPin', sheet).value = '';
+      $('#kbShowPin', sheet).focus();
+      $('#kbShowErr', sheet).textContent = x.message;
+    }
   };
   $('#kbShowForm', sheet).addEventListener('submit', go);
   $('#kbShowGo', sheet).onclick = go;

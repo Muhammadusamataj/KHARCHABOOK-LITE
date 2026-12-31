@@ -250,8 +250,9 @@ function paintNav(){
     if (b && !K.info.remote){ const late = !b.last_ok || (Date.now() - new Date(b.last_ok)) > 8 * 864e5;
       st = `<button class="side-status ${b.last_error || (b.enabled && late && (K.info.counts?.ledgers || 0)) ? 'warn' : ''}" data-go="settings" data-sec-link="backup" title="Backup & Transfer">${b.last_error ? I.alert : I.shield}<span>${b.last_error ? 'Backup needs attention' : b.last_ok ? 'Backed up ' + ago(b.last_ok) : (b.enabled ? 'Not backed up yet' : 'Automatic backup is off')}</span></button>`; }
     foot.innerHTML = st + (K.privacy ? K.privacy.navButtons(cur) : '') + `<button class="side-item ${cur==='deleted'?'active':''}" data-go="deleted">${I.trash}<span>Recently Deleted</span>${del ? `<span class="count">${del}</span>` : ''}</button><button class="side-item ${cur==='settings'?'active':''}" data-go="settings">${I.gear}<span>Settings</span><span class="kbd">,</span></button>${K.info.remote ? '' : `<button class="side-item side-lang" data-lang-switch="${(K.prefs?.language || 'en') === 'ur' ? 'en' : 'ur'}" translate="no" title="${(K.prefs?.language || 'en') === 'ur' ? 'Switch to English' : 'Roman Urdu mein dekhein'}">${I.doc}<span>${(K.prefs?.language || 'en') === 'ur' ? 'English' : 'Roman Urdu'}</span></button>`}`; }
+  paintTopPill();
 }
-async function refreshStatus(){ try { Object.assign(K.info, await api('info')); paintNav(); } catch(e){} }
+async function refreshStatus(){ try { Object.assign(K.info, await api('info')); paintNav(); } catch(e){} K.privacy?.syncStatus?.(); }
 let updateNoticeShown = null;
 function updateReadyNotice(){   // once per version; group 'update' so it never pushes away an Undo toast
   const u = K.info.update; if (!u || u.state !== 'ready' || updateNoticeShown === u.version) return;
@@ -264,7 +265,118 @@ function paintSide(){
   $('#sideRegisters').innerHTML = S.ledgers.map(l => `<button class="side-reg ${r.view==='ledger' && r.id===l.id ? 'active' : ''}" data-ledger="${esc(l.id)}" title="${esc(l.name)}"><span class="dot ${l.type}"></span><span class="nm">${esc(l.name)}</span>${l.is_sample ? '<span class="tag xs">Sample</span>' : ''}</button>`).join('') ||
     `<div class="faint" style="padding:4px 10px;font-size:12.5px">No registers yet</div>`;
   if (K.paintPages) K.paintPages();   // My Pages (mypages.js)
+  paintTopPill();
 }
+
+/* ---------- 2.9.11: Customizable top floating "Liquid Glass" Quick Pill + collapsible sidebar ---------- */
+const PILL_CATALOG = [
+  {id:'sidebar', label:'Sidebar toggle', desc:'Hide or show the left sidebar (Ctrl+\\)', def:true},
+  {id:'registers', label:'Plot / Register switcher', desc:'Quickly switch between Overview and registers', def:true},
+  {id:'ask', label:'Search & Ask', desc:'Open Spotlight search & Quick Jump (Ctrl+K)', def:true},
+  {id:'new', label:'+ New entry', desc:'Add a new expense from anywhere', def:true},
+  {id:'stock', label:'Stock & Materials', desc:'Open total bought and stock left on site', def:true},
+  {id:'vouchers', label:'Fix vouchers', desc:'Fix voucher sequence or assign missing numbers', def:false},
+  {id:'assistant', label:'Books Assistant', desc:'Draft entries from words or a bill/parchi photo', def:false},
+  {id:'privacy', label:'Show / Hide amounts', desc:'Mask or reveal all amounts with your PIN', def:true},
+  {id:'reports', label:'Reports', desc:'Open PDF & Excel reports', def:false},
+  {id:'settings', label:'Settings', desc:'Open Preferences', def:false},
+  {id:'lock', label:'Lock app', desc:'Lock Diwan-e-Hisaab with your PIN (Ctrl+L)', def:false},
+];
+const PILL_DEFAULT_ITEMS = PILL_CATALOG.filter(x => x.def).map(x => x.id);
+const PILL_ICON_SIDE = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="3.5" width="14.4" height="13" rx="2.4"/><path d="M7.5 3.5v13"/></svg>';
+const PILL_ICON_SLIDERS = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 14h12"/><circle cx="7.5" cy="6" r="1.8" fill="var(--surface)"/><circle cx="12.5" cy="14" r="1.8" fill="var(--surface)"/></svg>';
+function getPillPrefs(){
+  const raw = K.prefs?.pill;
+  const known = new Set(PILL_CATALOG.map(x => x.id));
+  const enabled = raw && typeof raw.enabled === 'boolean' ? raw.enabled : true;
+  const list = raw && Array.isArray(raw.items) ? raw.items.filter((x, i, a) => known.has(x) && a.indexOf(x) === i) : [...PILL_DEFAULT_ITEMS];
+  return {enabled, items: list};
+}
+function toggleSidebar(force){
+  const h = document.documentElement;
+  const next = typeof force === 'boolean' ? force : !h.classList.contains('kb-side-collapsed');
+  h.classList.toggle('kb-side-collapsed', next);
+  try { localStorage.setItem('kb.sidebar.collapsed', next ? '1' : '0'); } catch(e){}
+  const btn = $('#topPill [data-pill-act="sidebar"]');
+  if (btn) btn.setAttribute('aria-pressed', String(!next));
+}
+function paintTopPill(){
+  const wrap = $('#topPillWrap'), pill = $('#topPill');
+  if (!wrap || !pill) return;
+  const cfg = getPillPrefs();
+  const show = cfg.enabled && !K.info.remote && !K.info.safe_mode && !document.body.classList.contains('kb-locked') && !(K.privacy?.state?.demo_mode);
+  wrap.hidden = !show;
+  if (!show) return;
+  const r = route();
+  const curLed = (r.view === 'ledger' && findLedger(r.id)) || S.led;
+  const ledName = r.view === 'dashboard' ? 'Overview' : curLed ? curLed.name : (r.view === 'registers' ? 'Registers' : r.view === 'stock' ? 'Stock' : r.view === 'report' ? 'Reports' : 'Plots');
+  const hiddenAmt = !!K.privacy?.amountsHidden?.();
+  const sideCollapsed = document.documentElement.classList.contains('kb-side-collapsed');
+  const renderItem = id => {
+    if (id === 'sidebar') return `<button type="button" class="kb-pb kb-pb-icon" data-pill-act="sidebar" aria-pressed="${!sideCollapsed}" title="${sideCollapsed ? 'Show sidebar (Ctrl+\\)' : 'Hide sidebar (Ctrl+\\)'}" aria-label="${sideCollapsed ? 'Show sidebar' : 'Hide sidebar'}">${PILL_ICON_SIDE}</button>`;
+    if (id === 'registers') return `<button type="button" class="kb-pb kb-pb-reg" data-pill-act="registers" aria-haspopup="menu" title="Switch plot or register"><span class="dot ${curLed?.type || 'plot'}"></span><span class="kb-pb-label" translate="no">${esc(ledName)}</span>${I.chevD}</button>`;
+    if (id === 'ask') return `<button type="button" class="kb-pb kb-pb-ask" data-pill-act="ask" title="Search, jump or ask (Ctrl+K)">${I.search}<span>Search, jump or ask…</span><span class="kbd">Ctrl K</span></button>`;
+    if (id === 'new') return `<button type="button" class="kb-pb kb-pb-new" data-pill-act="new" title="Add new expense (N)">${I.plus}<span>New</span></button>`;
+    if (id === 'stock') return `<button type="button" class="kb-pb" data-pill-act="stock" title="Stock &amp; Materials bought">${I.layers}<span class="kb-pb-tx">Stock</span></button>`;
+    if (id === 'vouchers') return `<button type="button" class="kb-pb" data-pill-act="vouchers" title="Fix voucher sequence">${I.doc}<span class="kb-pb-tx">Vouchers</span></button>`;
+    if (id === 'assistant') return `<button type="button" class="kb-pb" data-pill-act="assistant" title="Books Assistant">${I.tools}<span class="kb-pb-tx">Assistant</span></button>`;
+    if (id === 'privacy'){
+      const eye = hiddenAmt ? (I.eyeOpen || I.info) : (I.eyeOff || I.info);
+      return `<button type="button" class="kb-pb kb-pb-priv${hiddenAmt ? ' warn' : ' kb-pb-icon'}" data-pill-act="privacy" title="${hiddenAmt ? 'Show amounts (needs your PIN)' : 'Hide amounts'}" aria-label="${hiddenAmt ? 'Show amounts' : 'Hide amounts'}">${eye}${hiddenAmt ? '<span>Show amounts</span>' : ''}</button>`;
+    }
+    if (id === 'reports') return `<button type="button" class="kb-pb kb-pb-icon" data-pill-act="reports" title="Reports" aria-label="Reports">${I.pdf}</button>`;
+    if (id === 'settings') return `<button type="button" class="kb-pb kb-pb-icon" data-pill-act="settings" title="Settings" aria-label="Settings">${I.gear}</button>`;
+    if (id === 'lock') return `<button type="button" class="kb-pb kb-pb-icon" data-pill-act="lock" title="Lock app (Ctrl+L)" aria-label="Lock app">${I.lock || I.shield}</button>`;
+    return '';
+  };
+  const body = cfg.items.map(renderItem).filter(Boolean).join('');
+  pill.innerHTML = `${body}${body ? '<span class="kb-psep" aria-hidden="true"></span>' : ''}<button type="button" class="kb-pb kb-pb-icon kb-pb-cust" data-pill-act="customize" title="Customize top bar" aria-label="Customize top bar">${PILL_ICON_SLIDERS}</button>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#topPill [data-pill-act]');
+  if (!b) return;
+  const act = b.dataset.pillAct;
+  if (act === 'sidebar') toggleSidebar();
+  else if (act === 'registers'){
+    const items = `<button class="mi" data-pm-go="dashboard">${I.overview}Overview</button>`
+      + (S.ledgers.length ? `<div class="sep"></div>` + S.ledgers.map(l => `<button class="mi" data-pm-led="${esc(l.id)}"><span class="dot ${l.type}" style="width:8px;height:8px;border-radius:50%;background:${l.type === 'plot' ? 'var(--accent)' : 'var(--text-3)'};flex:none"></span><span translate="no">${esc(l.name)}</span></button>`).join('') : '')
+      + `<div class="sep"></div><button class="mi" data-pm-go="registers">${I.book}All Registers</button>`;
+    const m = openMenu(b, items);
+    m.onclick = ev => {
+      const goBtn = ev.target.closest('[data-pm-go]'), ledBtn = ev.target.closest('[data-pm-led]');
+      if (!goBtn && !ledBtn) return;
+      closeMenu();
+      if (goBtn) go(goBtn.dataset.pmGo);
+      else go('ledger', ledBtn.dataset.pmLed);
+    };
+  } else if (act === 'ask') $('#askOpen')?.click();
+  else if (act === 'new') openExpense({ledgerId: S.led?.id || defaultLedgerId()});
+  else if (act === 'stock') go('stock', S.led?.type === 'plot' ? S.led.id : null);
+  else if (act === 'vouchers'){
+    const lid = S.led?.id || defaultLedgerId();
+    if (!lid) return toast({text: 'Create a register first.'});
+    K.openVoucherSequence ? K.openVoucherSequence(lid) : toast({text: 'Voucher tool is loading…'});
+  } else if (act === 'assistant'){
+    const plot = (S.led?.type === 'plot' && S.led) || S.ledgers.find(l => l.type === 'plot');
+    if (!plot) return toast({text: 'Create a plot register first.'});
+    K.openSaathi ? K.openSaathi(plot.id, b) : toast({text: 'Books Assistant is loading…'});
+  } else if (act === 'privacy'){
+    if (K.privacy?.amountsHidden?.()) K.privacy.showAmounts();
+    else K.privacy?.hideAmounts?.();
+  } else if (act === 'reports') go('report', S.led?.id || null);
+  else if (act === 'settings') go('settings');
+  else if (act === 'lock') K.privacy?.lockNow?.();
+  else if (act === 'customize'){
+    history.pushState({}, '', '?view=settings&section=general');
+    Promise.resolve(render()).then(() => setTimeout(() => $('#stPillGroup')?.scrollIntoView({behavior: 'smooth', block: 'center'}), 80));
+  }
+});
+window.addEventListener('scroll', () => { const w = $('#topPillWrap'); if (w) w.classList.toggle('scrolled', window.scrollY > 12); }, {passive: true});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === '\\' && !document.body.classList.contains('kb-locked') && !K.info.remote){
+    e.preventDefault(); toggleSidebar();
+  }
+});
 
 async function render(){
   const r = route();
@@ -3060,6 +3172,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   if (sheetOpen() || e.repeat) return;
   if (S.led) invalidate(S.led.id);
+  K.privacy?.syncStatus?.();
   loadLedgers().catch(() => {}); render();
 }, true);
 // Links and pictures cannot be dragged out of the window like web page content.
@@ -3095,6 +3208,7 @@ async function boot(){
   if (K.info.safe_mode){ paintNav(); render(); return; }
   K.prefs = K.info.prefs || {};
   document.documentElement.classList.toggle('compact', K.prefs.table?.density === 'compact');
+  try { if (!K.info.remote && localStorage.getItem('kb.sidebar.collapsed') === '1') document.documentElement.classList.add('kb-side-collapsed'); } catch(e){}
   const summary = await summaryP;
   if (summary){ S.ledgers = summary.ledgers; paintSide(); } else { try { await loadLedgers(); } catch(e){} }
   render();
@@ -3129,7 +3243,7 @@ async function toggleDensity(){
 }
 Object.assign(K, {saveWithDuplicateReview, parseQty, qtyUnitFmt, searchMatcher, visibleRows, paintTable, itemById, signed, exportFiltered, setLastDate, defaultDate, $, $$, esc, I, money, nf, fdate, fdateShort, api, upload, toast, openSheet, closeSheet, openMenu, closeMenu, go, route, S, loadLedgers, findLedger,
   emptyState, render, download, store, setTheme, themePref, getMeta, invalidate, attachAC, suggestionsFor, parseAmount, parseRate, today, qtyFmt, defaultLedgerId,
-  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, setLanguage, toggleDensity, tool: {openExpense, openRegister, openSupplierHistory, openNeedsAttention, openPlotBudget, openHeadBudgets, openContractorAgreements, exportXlsx, exportPdf}, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
+  MOD, ago, reveal, guessCategory, refreshStatus, boot, openRegister, openExpense, setLanguage, toggleDensity, paintTopPill, toggleSidebar, getPillPrefs, PILL_CATALOG, tool: {openExpense, openRegister, openSupplierHistory, openNeedsAttention, openPlotBudget, openHeadBudgets, openContractorAgreements, exportXlsx, exportPdf}, attachCatPicker, catLabel, parseCat, suggestCat, defaultDate, enterNext, rememberLedger, openEntryPreview});
 applyTheme(themePref());
 document.addEventListener('DOMContentLoaded', boot);
 })();

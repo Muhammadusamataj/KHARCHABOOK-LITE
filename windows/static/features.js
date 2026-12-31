@@ -78,6 +78,25 @@ SECTION.general = {
     + group('Appearance', srow('Theme', REMOTE() ? 'Applies to this device' : 'Saved with your data, so it follows you to another computer',
       `<div class="seg" id="stTheme" role="group" aria-label="Theme">${['system','light','dark'].map(x => `<button type="button" data-v="${x}" aria-pressed="${t===x}">${x[0].toUpperCase()+x.slice(1)}</button>`).join('')}</div>`)
       + (REMOTE() ? '' : srow('Table rows', 'Compact fits more entries on screen', seg('stDensity', 'Table rows', [['comfortable','Comfortable'],['compact','Compact']], tb.density || 'comfortable'))))
+    + (REMOTE() ? '' : (() => {
+      const pp = K.getPillPrefs ? K.getPillPrefs() : {enabled: true, items: []};
+      const cat = K.PILL_CATALOG || [];
+      const ordered = [...pp.items.map(id => cat.find(c => c.id === id)).filter(Boolean), ...cat.filter(c => !pp.items.includes(c.id))];
+      const rows = ordered.map(c => {
+        const idx = pp.items.indexOf(c.id), on = idx >= 0;
+        return `<div class="pill-cfg-row${on ? ' on' : ''}">
+          <div class="main"><div class="t">${esc(c.label)}</div><div class="s">${esc(c.desc)}</div></div>
+          <div class="actions">
+            ${on ? `<button type="button" class="icon-btn sm" data-pill-mv="${esc(c.id)}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Move ${esc(c.label)} left">↑</button><button type="button" class="icon-btn sm" data-pill-mv="${esc(c.id)}" data-dir="1" ${idx === pp.items.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(c.label)} right">↓</button>` : ''}
+            <button type="button" class="switch sm" role="switch" data-pill-tog="${esc(c.id)}" aria-checked="${on}" aria-label="${esc(c.label)} in top bar"></button>
+          </div></div>`;
+      }).join('');
+      return `<div id="stPillGroup">` + group('Top floating bar (Quick Pill)',
+        srow('Show top floating bar', 'A frosted glass quick bar at the top of the screen for your everyday buttons.',
+          `<button type="button" class="switch" role="switch" id="stPillOn" aria-checked="${pp.enabled}" aria-label="Show top floating bar"></button>`)
+        + (pp.enabled ? `<div class="pill-cfg-list">${rows}</div><div class="settings-row"><span class="faint" style="font-size:12.5px">Changes apply immediately at the top of the window.</span><button type="button" class="btn sm" id="stPillReset">Reset to default</button></div>` : ''),
+        'Tip: press Ctrl+\\ anytime to hide or show the left sidebar for a wide Excel-style view.') + `</div>`;
+    })())
     + (REMOTE() ? '' : group('Entering expenses',
         srow('Enter key', 'In the quick-entry row and expense form', seg('stEnter', 'Enter key', [['save','Saves'],['next','Next field']], en.enter || 'save'))
       + srow('New entries start on', '', seg('stDate', 'Default date', [['last','Last date used'],['today','Today']], en.date_default || 'last')),
@@ -93,6 +112,7 @@ SECTION.general = {
         <span>Overview · Registers · Reports</span><span><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span></span>
         <span>Export Excel · PDF (in a register)</span><span><span class="kbd">E</span><span class="kbd">P</span></span>
         <span>Edit cell · row actions</span><span><span class="kbd">Double-click</span><span class="kbd">↵</span><span class="kbd">⌫</span><span class="kbd">D</span></span>
+        <span>Toggle sidebar</span><span><span class="kbd">Ctrl</span><span class="kbd">\</span></span>
         <span>Settings</span><span><span class="kbd">,</span></span>
       </div></div>`);
   },
@@ -112,6 +132,28 @@ SECTION.general = {
     windowPref('stCloseMode', v => ({close_to_tray:v === 'tray'}));
     windowPref('stStartup', v => ({startup:v === 'on'}));
     pref('stDensity', v => ({table: {density: v}})); pref('stEnter', v => ({entry: {enter: v}})); pref('stDate', v => ({entry: {date_default: v}}));
+    const savePill = async patch => {
+      try {
+        K.prefs = await api('prefs/set', {method: 'POST', body: JSON.stringify({pill: patch})});
+        K.info.prefs = K.prefs;
+        K.paintTopPill?.();
+        await render();
+      } catch (err) { toast({text: err.message, err: true}); }
+    };
+    $('#stPillOn')?.addEventListener('click', () => { const cur = K.getPillPrefs(); savePill({...cur, enabled: !cur.enabled}); });
+    $('#stPillReset')?.addEventListener('click', () => { const def = (K.PILL_CATALOG || []).filter(x => x.def).map(x => x.id); savePill({enabled: true, items: def}); toast({text: 'Top bar reset to default'}); });
+    $$('[data-pill-tog]').forEach(b => b.onclick = () => {
+      const id = b.dataset.pillTog, cur = K.getPillPrefs();
+      const items = cur.items.includes(id) ? cur.items.filter(x => x !== id) : [...cur.items, id];
+      savePill({...cur, items});
+    });
+    $$('[data-pill-mv]').forEach(b => b.onclick = () => {
+      const id = b.dataset.pillMv, dir = Number(b.dataset.dir), cur = K.getPillPrefs();
+      const items = [...cur.items], i = items.indexOf(id), j = i + dir;
+      if (i < 0 || j < 0 || j >= items.length) return;
+      [items[i], items[j]] = [items[j], items[i]];
+      savePill({...cur, items});
+    });
   }
 };
 
