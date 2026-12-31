@@ -902,3 +902,5 @@ details.up-advanced{margin-top:14px}details.up-advanced>summary{font-size:13px;c
 .kb-skel{border-radius:8px;background:linear-gradient(90deg,var(--fill-2) 25%,var(--surface-2) 50%,var(--fill-2) 75%);background-size:200% 100%;animation:kbSkel 1.2s ease-in-out infinite}
 @keyframes kbSkel{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .tbl tbody tr{transition:background-color .12s ease}
+.ss-summary-row{cursor:pointer}
+.ss-summary-row:hover td{background:var(--accent-soft)}

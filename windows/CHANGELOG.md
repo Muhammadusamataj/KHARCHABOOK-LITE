@@ -1,3 +1,10 @@
+## 2.9.9 (sequence 85) - One-page material totals, register search qty & Ask qty fixes
+
+- **One-page "Total bought (from your entries)" on Stock**: shows every material's total quantity, entry count, average rate and total rupees read directly from your register entries — regardless of what was used or left on site. Also includes **Water Bowsers** (`bouzer`/`bowser`/`bozer`/`tanker`). Click any row to open its entries in the register. Existing "left on site" cards also display **Total spent (Rs)**.
+- **Register search bar shows Filtered Quantity**: when searching or filtering a Plot register, total quantity per unit now appears beside the filtered total and right underneath the **Qty** column (handles empty-unit entries like `BRICKS 9000`, `Cement 350 bags`, and `WATER BOUZER` without editing old entries).
+- **Ask (`Ctrl+K`) empty-unit & Water Bowser fix**: `ask.quantity()` reads units from descriptions when `unit` is empty, infers the natural unit when `qty > 1`, normalizes `bouzer`/`bozer`/`bowser`/`tanker` → `bowser`, `bricks`/`eent` → `brick`, and `bori`/`boriyan` → `bag`, while leaving ambiguous `qty=1` entries uncounted.
+- Android stays 1.1.4 (carried byte-for-byte). No change to the data format (14).
+
 ## 2.9.8 (sequence 84) - Faster updates, Ctrl+K Quick Jump & UI/UX polish
 
 - **Settings → Software Updates never hangs on loading**: `checking` and `staging` both auto-poll cleanly on a single cleared timer (800 ms); clicking Check for Updates runs in the background (`?async=1`) with instant button feedback; Safety backup folder scans are cached for 30 seconds (mtime-keyed) so `/api/updates` polling does zero repeated disk scans.
